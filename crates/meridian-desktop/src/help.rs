@@ -174,6 +174,7 @@ impl Panel {
                 "J Jump | Shift+J Clue Journal | P Pause | Shift+4 Reception | Shift+5 Close",
                 "Shift+1 Flight lesson | Shift+2 Cancel | C Lesson details",
                 "Tab Next scanner target (no core: mark) | F Manual/assist | Delete Release",
+                "Shift+M Next rock or ore (fitted targeting core + Mining Targeting Module)",
                 "Basic aligns | Advanced approaches | Docking+nav docks | Specialists auto-work",
                 "I Mission details | Shift+I Target details | Occupied: Enter/Escape",
                 "Hold U 10 seconds: EMP | Release U cancels unfinished charge",
