@@ -69,3 +69,9 @@ class RegisteredInspectionTests(unittest.TestCase):
             "integration/sh007-impala-voyager/SOURCE.json",
             "SH007", "Impala Voyager", 5044, 264,
         )
+
+    def test_goshawk_scout_registered_meshes(self):
+        self.check_package(
+            "integration/sh011-goshawk-scout/SOURCE.json",
+            "SH011", "Goshawk Scout", 3532, 1012,
+        )

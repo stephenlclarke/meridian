@@ -18,6 +18,7 @@ from the repository root.
 | SH005 | Bison | 2,212 | 492 | No | [Source](../integration/sh005-bison/SOURCE.json) |
 | SH006 | Bison Mk II | 2,212 | 492 | No | [Source](../integration/sh006-bison-mk-ii/SOURCE.json) |
 | SH007 | Impala Voyager | 5,044 | 264 | Yes | [Source](../integration/sh007-impala-voyager/SOURCE.json) |
+| SH011 | Goshawk Scout | 3,532 | 1,012 | Yes | [Source](../integration/sh011-goshawk-scout/SOURCE.json) |
 
 Bison uses the 492-face native mesh from the registered ship resource. The [earlier 876-face native archive](../assets/fleet/sh005/archived-native.json) is retained for comparison. Its digest is recorded in the Bison source receipt.
 
