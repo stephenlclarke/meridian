@@ -81,3 +81,12 @@ class RegisteredInspectionTests(unittest.TestCase):
             "integration/sh024-peregrine-mk-iv/SOURCE.json",
             "SH024", "Peregrine Mk IV", 3484, 964,
         )
+
+    def test_lion_citadel_registered_meshes(self):
+        self.check_package(
+            "integration/sh028-lion-citadel/SOURCE.json",
+            "SH028", "Lion Citadel", 10056, 488,
+        )
+
+    def test_lion_citadel_retains_the_earlier_native_archive(self):
+        self.check_earlier_native_archive("SH028", "integration/sh028-lion-citadel/SOURCE.json", 2408)
