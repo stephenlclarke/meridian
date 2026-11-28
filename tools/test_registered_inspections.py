@@ -75,3 +75,9 @@ class RegisteredInspectionTests(unittest.TestCase):
             "integration/sh011-goshawk-scout/SOURCE.json",
             "SH011", "Goshawk Scout", 3532, 1012,
         )
+
+    def test_peregrine_mk_iv_registered_meshes(self):
+        self.check_package(
+            "integration/sh024-peregrine-mk-iv/SOURCE.json",
+            "SH024", "Peregrine Mk IV", 3484, 964,
+        )
