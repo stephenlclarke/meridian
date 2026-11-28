@@ -730,3 +730,6 @@ assets/fleet/sh007/resource.toml -text
 assets/fleet/sh011/resource.toml -text
 
 assets/fleet/sh024/resource.toml -text
+
+assets/fleet/sh028/resource.toml -text
+assets/fleet/sh028/archived-native.json -text
