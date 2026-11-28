@@ -14,3 +14,4 @@ from the repository root.
 | --- | --- | ---: | ---: | --- | --- |
 | SH002 | Gyrfalcon Assault | 4,600 | 340 | Yes | [Source](../integration/sh002-gyrfalcon-assault/SOURCE.json) |
 | SH003 | Gyrfalcon Command | 7,480 | 364 | Yes | [Source](../integration/sh003-gyrfalcon-command/SOURCE.json) |
+| SH004 | Gyrfalcon Patrol | 3,640 | 252 | Yes | [Source](../integration/sh004-gyrfalcon-patrol/SOURCE.json) |
