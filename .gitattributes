@@ -721,3 +721,6 @@ assets/fleet/sh004/resource.toml -text
 
 assets/fleet/sh005/resource.toml -text whitespace=-blank-at-eof
 assets/fleet/sh005/archived-native.json -text
+
+assets/fleet/sh006/resource.toml -text
+assets/fleet/sh006/archived-native.json -text

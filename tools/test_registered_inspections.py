@@ -44,10 +44,22 @@ class RegisteredInspectionTests(unittest.TestCase):
         )
 
     def test_bison_retains_the_earlier_native_archive(self):
-        receipt = json.loads((ROOT / "integration/sh005-bison/SOURCE.json").read_bytes())
-        raw = (ROOT / "assets/fleet/sh005/archived-native.json").read_bytes()
+        self.check_earlier_native_archive("SH005", "integration/sh005-bison/SOURCE.json", 876)
+
+    def check_earlier_native_archive(self, identity, receipt_path, faces):
+        receipt = json.loads((ROOT / receipt_path).read_bytes())
+        raw = (ROOT / "assets/fleet" / identity.lower() / "archived-native.json").read_bytes()
         self.assertEqual(hashlib.sha256(raw).hexdigest(), receipt["archivedNativeSHA256"])
         self.assertFalse(receipt["registeredNativeMatchesOriginalArchive"])
         archive = json.loads(raw)
-        self.assertEqual(archive["id"], "SH005")
-        self.assertEqual(len(archive["nativeDesign"]["faces"]), 876)
+        self.assertEqual(archive["id"], identity)
+        self.assertEqual(len(archive["nativeDesign"]["faces"]), faces)
+
+    def test_bison_mk_ii_registered_meshes(self):
+        self.check_package(
+            "integration/sh006-bison-mk-ii/SOURCE.json",
+            "SH006", "Bison Mk II", 2212, 492,
+        )
+
+    def test_bison_mk_ii_retains_the_earlier_native_archive(self):
+        self.check_earlier_native_archive("SH006", "integration/sh006-bison-mk-ii/SOURCE.json", 876)
