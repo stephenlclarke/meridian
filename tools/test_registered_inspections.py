@@ -29,3 +29,9 @@ class RegisteredInspectionTests(unittest.TestCase):
             "integration/sh003-gyrfalcon-command/SOURCE.json",
             "SH003", "Gyrfalcon Command", 7480, 364,
         )
+
+    def test_gyrfalcon_patrol_registered_meshes(self):
+        self.check_package(
+            "integration/sh004-gyrfalcon-patrol/SOURCE.json",
+            "SH004", "Gyrfalcon Patrol", 3640, 252,
+        )
