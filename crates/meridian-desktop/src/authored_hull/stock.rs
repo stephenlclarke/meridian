@@ -71,6 +71,12 @@ const DESCRIPTORS: &[StockDescriptor] = &[
         "integration/sh004-gyrfalcon-patrol/SH004-STUDIO.json",
         0x11e5_c139_b24e_cce5
     ),
+    stock_package!(
+        "SH005",
+        "Bison",
+        "integration/sh005-bison/SH005-STUDIO.json",
+        0x6495_ec70_c70a_29e9
+    ),
     StockDescriptor {
         model: AvailableModel {
             object: "SH026",
@@ -995,7 +1001,7 @@ mod tests {
     #[test]
     fn every_stock_descriptor_authenticates_its_own_source_and_real_preview() {
         let catalogue = ok(crate::docked_screens::Catalogue::bundled());
-        assert_eq!(STOCK_MODELS.len(), 132);
+        assert_eq!(STOCK_MODELS.len(), 133);
         for held in [
             "SH102", "SH112", "SH113", "SH114", "SH115", "SH116", "SH117", "SH118", "SH119",
             "SH120", "SH121", "SH122", "SH123", "SH124", "SH125",
