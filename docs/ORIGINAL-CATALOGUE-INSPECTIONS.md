@@ -1,0 +1,15 @@
+# Original catalogue inspections
+
+Select the catalogue ID in the station Showroom to inspect its installed L337 artwork.
+The registered detailed mesh supplies the visible triangles, materials and corner UVs.
+The read-only package also contains the installed native mesh. Studio refuses flight
+export. Inspection groups follow connected source vertices with 2 cm rounding.
+
+Each source receipt identifies the installed resource, original design, showroom
+archive and the scale used for inspection. Reproduce any row by running
+`python3 tools/prepare_registered_inspection.py PATH/TO/SOURCE.json --check`
+from the repository root.
+
+| ID | Catalogue name | Detailed faces | Installed native faces | Archived native matches installed | Source receipt |
+| --- | --- | ---: | ---: | --- | --- |
+| SH002 | Gyrfalcon Assault | 4,600 | 340 | Yes | [Source](../integration/sh002-gyrfalcon-assault/SOURCE.json) |
