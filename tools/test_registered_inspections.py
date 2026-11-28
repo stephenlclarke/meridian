@@ -1,4 +1,5 @@
 """Check stock packages against the registered source meshes and their inspection boundary."""
+import hashlib
 import json
 import unittest
 
@@ -35,3 +36,18 @@ class RegisteredInspectionTests(unittest.TestCase):
             "integration/sh004-gyrfalcon-patrol/SOURCE.json",
             "SH004", "Gyrfalcon Patrol", 3640, 252,
         )
+
+    def test_bison_registered_meshes(self):
+        self.check_package(
+            "integration/sh005-bison/SOURCE.json",
+            "SH005", "Bison", 2212, 492,
+        )
+
+    def test_bison_retains_the_earlier_native_archive(self):
+        receipt = json.loads((ROOT / "integration/sh005-bison/SOURCE.json").read_bytes())
+        raw = (ROOT / "assets/fleet/sh005/archived-native.json").read_bytes()
+        self.assertEqual(hashlib.sha256(raw).hexdigest(), receipt["archivedNativeSHA256"])
+        self.assertFalse(receipt["registeredNativeMatchesOriginalArchive"])
+        archive = json.loads(raw)
+        self.assertEqual(archive["id"], "SH005")
+        self.assertEqual(len(archive["nativeDesign"]["faces"]), 876)
