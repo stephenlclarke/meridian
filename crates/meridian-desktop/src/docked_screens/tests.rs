@@ -205,7 +205,7 @@ fn exact_catalogue_taxonomy_is_162_ships_not_171_ships() {
     assert_eq!(c.worlds.len(), 2048);
     assert_eq!(c.objects.len(), 171);
     assert_eq!(c.ship_count(), 162);
-    assert_eq!(c.search_showroom("").len(), 170);
+    assert_eq!(c.search_showroom("").len(), 171);
     assert_eq!(c.object("SH028").map(|o| o.kind), Some("station"));
     assert_eq!(c.object("SH025").map(|o| o.name), Some("Peregrine Mk V"));
     assert_eq!(
@@ -659,6 +659,16 @@ fn frog_station_showroom_inspection_preserves_catalogue_kind_and_refuses_exchang
         "Frog Station",
         "station",
         "integration/sh034-frog-station/SH034-STUDIO.json",
+    );
+}
+
+#[test]
+fn dhole_haven_showroom_inspection_preserves_catalogue_kind_and_refuses_exchange() {
+    assert_inspection_only_catalogue_object(
+        "SH102",
+        "Dhole Haven",
+        "station",
+        "integration/sh102-dhole-haven/SH102-STUDIO.json",
     );
 }
 
