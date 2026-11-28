@@ -1,0 +1,19 @@
+{
+  "id": "SH024",
+  "name": "Peregrine Mk IV",
+  "revision": "0d8cc9ebe0018bf74b0d9fa10ef23b70339dd6b0",
+  "resource": "Sources/L337Core/Resources/Ships/SH024.toml",
+  "resourceSHA256": "1f51038d878610b3e43961380ce0cdabea70825a7bda3f799632165e6bf7b643",
+  "originalGeometry": "replacement-hulls/SH024-design.toml",
+  "originalGeometrySHA256": "3148e8e17afe9a7be6e903cb563afd5e9547a4bb5c4f6267def86fbc78f37dbf",
+  "contract": "docs/fleet-design-v2/ships/SH024.toml",
+  "contractSHA256": "2117edc243ad7386d00555caa6c05bf155f0d91f32af288d04c5e67ee914844c",
+  "archivedNative": "Sources/L337Core/Resources/OriginalFleetShowroomModels/SH024.json",
+  "archivedNativeSHA256": "e1284e3a252035ccdbfc12b49555c505c324832534dae1f62b90456f5de1c136",
+  "registeredNativeMatchesOriginalArchive": true,
+  "metresPerUnitExact": "500000/39353",
+  "nativeSource": "nativeDesign of the registered ship resource",
+  "license": "MIT",
+  "physicalRecord": "Sources/L337Core/Resources/OriginalFleetPhysical/SH024.json",
+  "physicalRecordSHA256": "d94b50b1bff0797cf7dbabfb8c3315f039ef4b2ca245d364c2099261e1415d77"
+}
