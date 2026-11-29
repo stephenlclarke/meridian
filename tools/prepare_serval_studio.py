@@ -1,5 +1,6 @@
 """Authenticate original SH041 and prepare its exact source-local Studio package."""
 import argparse
+from decimal import Decimal
 import json
 import math
 from pathlib import Path
@@ -61,10 +62,22 @@ def require(condition,message):
 def encode(value):return (json.dumps(value,separators=(',',':'),allow_nan=False)+'\n').encode()
 
 
+def read_authored_contract(resource_text, contract_text):
+    speed = tomllib.loads(resource_text, parse_float=Decimal)['game']['speed']
+    contract = tomllib.loads(contract_text, parse_float=Decimal)
+    require(speed == contract['performance']['maxSpeed'] == Decimal('43.6'),
+            'Wrong authored speed')
+    require(contract['geometry']['nativeFaceLimit'] == 512, 'Wrong native face cap')
+    return contract
+
+
 def authenticate(folder):
     raw={name:(folder/name).read_bytes() for name in PINS}
     for name,value in raw.items():require(pin(value)['sha256']==PINS[name],f'Changed original SH041 {name}')
-    resource,contract=(tomllib.loads(raw[name].decode()) for name in ('resource.toml','contract.toml'))
+    resource_text = raw['resource.toml'].decode()
+    contract = read_authored_contract(resource_text, raw['contract.toml'].decode())
+    # Geometry uses the same binary floats as the native JSON export and Studio.
+    resource = tomllib.loads(resource_text)
     export,physical,dry=(json.loads(raw[name]) for name in ('native-export.json','engineering-budget.json','finite-dry-reference.json'))
     require(all(x['id']=='SH041' for x in (resource,contract,export,physical,dry)) and resource['name']==contract['name']==dry['name']=='Serval Fighter','Wrong SH041 identity')
     require(export['sourcePath']==contract['source']['geometryFile']==NATIVE_PATH and export['sourceSHA256']==contract['source']['geometrySHA256']==dry['nativeSourceSHA256']==NATIVE_SHA,'Wrong original native identity')
@@ -72,7 +85,6 @@ def authenticate(folder):
     require(export['coordinateUnits']==physical['coordinateUnits']==dry['coordinateUnits']=='metres' and physical['metresPerSourceUnit']==dry['metresPerSourceUnit']==1,'Wrong original metre calibration')
     require(dry['nativeVertices']==128 and dry['nativeTriangles']==224 and dry['emptyDryReference']['massKg']==physical['dryMassKilograms']==23775 and dry['emptyStateOnly'] and not dry['nativeEvidenceQualified'] and not dry['operatingAuthorityGranted'] and not dry['peopleOrFuelCargoEquipmentGranted'],'Wrong finite dry authority')
     require(dry['r3SHA256']==PINS['contract.toml'] and dry['engineeringSHA256']==PINS['engineering-budget.json'] and dry['resourceSHA256']==PINS['resource.toml'],'Wrong finite dry source identity')
-    require(contract['geometry']['nativeFaceLimit']==512 and resource['game']['speed']==contract['performance']['maxSpeed']==43.6,'Wrong authored performance or cap')
     for name,digest in TEXTURE_PINS.items():
         value=(folder.parent/'sh001'/f'{name}.rgba').read_bytes(); require(len(value)==4194304 and pin(value)['sha256']==digest,f'Changed original map {name}')
     return resource,raw
