@@ -264,6 +264,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     output = studio_output(args.output, OUTPUT)
     fixtures = studio_output(args.fixtures, FIXTURES)
+    if args.check:
+        require(output.is_file() and fixtures.is_file(), 'Scout check requires both generated files to exist')
     # New scratch files can also coincide on case- or normalization-insensitive volumes.
     if output.parent.samefile(fixtures.parent):
         names = {unicodedata.normalize('NFC', path.name).casefold() for path in (output, fixtures)}

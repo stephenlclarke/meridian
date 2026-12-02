@@ -90,6 +90,22 @@ class PantherScoutStudioTests(unittest.TestCase):
                     self.assertEqual(path.read_bytes(), b'stale')
                     path.write_bytes(prior)
 
+    def test_check_rejects_either_missing_file_before_generation_or_content_reads(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            missing = folder / 'missing.json'
+            stale = folder / 'stale.json'
+            stale.write_bytes(b'stale')
+            for output, fixtures in ((missing, stale), (stale, missing)):
+                with self.subTest(output=output, fixtures=fixtures):
+                    with patch.object(studio, 'definition') as build, patch.object(Path, 'read_bytes') as read:
+                        with self.assertRaisesRegex(ValueError, 'both generated files'):
+                            studio.main(['--check', '--output', str(output), '--fixtures', str(fixtures)])
+                        build.assert_not_called()
+                        read.assert_not_called()
+                    self.assertEqual(stale.read_bytes(), b'stale')
+                    self.assertFalse(missing.exists())
+
     def test_invalid_destination_preserves_both_files_in_each_mode(self):
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp)
