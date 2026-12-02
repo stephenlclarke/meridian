@@ -10,7 +10,9 @@ import struct
 import subprocess
 import tempfile
 import tomllib
+import unicodedata
 
+from atomic_asset_output import checked_directory, checked_file, replace_output, temporary_path
 from import_goshawk_envelope_source import components
 
 
@@ -241,23 +243,41 @@ def validate_with(validator, package, evidence):
     return {'validatorSHA256': executable_sha, 'positive': positive, 'negative': refusals}
 
 
-def main():
+def studio_output(selected, canonical):
+    require('..' not in selected.parts, 'Scout output must not contain parent components')
+    path, scratch = temporary_path(selected.absolute())
+    if path != canonical:
+        require(path.suffix == '.json' and path.is_relative_to(scratch) and not path.is_relative_to(ROOT),
+                'Choose the canonical Scout file or a temporary JSON file')
+    checked_directory(path.parent)
+    return checked_file(path)
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', type=Path, default=OUTPUT)
-    parser.add_argument('--fixtures', type=Path, default=FIXTURES)
+    parser.add_argument('--output', type=Path, default=OUTPUT,
+                        help='canonical Scout definition or a temporary JSON file')
+    parser.add_argument('--fixtures', type=Path, default=FIXTURES,
+                        help='canonical Scout fixtures or a separate temporary JSON file')
     parser.add_argument('--check', action='store_true')
     parser.add_argument('--validator', type=Path, help='Run the already-built actual validator on open and solid route fixtures')
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    output = studio_output(args.output, OUTPUT)
+    fixtures = studio_output(args.fixtures, FIXTURES)
+    # New scratch files can also coincide on case- or normalization-insensitive volumes.
+    if output.parent.samefile(fixtures.parent):
+        names = {unicodedata.normalize('NFC', path.name).casefold() for path in (output, fixtures)}
+        require(len(names) == 2, 'Choose distinct Scout definition and fixture filenames')
     package = definition()
     encoded = (json.dumps(package, allow_nan=False, separators=(',', ':')) + '\n').encode()
     witnesses = clearance_fixtures(package)
     evidence = (json.dumps(witnesses, allow_nan=False, indent=2) + '\n').encode()
     if args.check:
-        require(args.output.read_bytes() == encoded, 'Changed generated SH033 definition')
-        require(args.fixtures.read_bytes() == evidence, 'Changed generated SH033 clearance evidence')
+        require(output.read_bytes() == encoded, 'Changed generated SH033 definition')
+        require(fixtures.read_bytes() == evidence, 'Changed generated SH033 clearance evidence')
     else:
-        args.output.write_bytes(encoded)
-        args.fixtures.write_bytes(evidence)
+        replace_output(output, encoded)
+        replace_output(fixtures, evidence)
     if args.validator:
         result = validate_with(args.validator, package, witnesses)
         result['sourcePackageSHA256'] = hashlib.sha256(encoded).hexdigest()
