@@ -3,6 +3,7 @@
 from copy import deepcopy
 import hashlib
 import json
+import math
 from pathlib import Path
 import shutil
 import tempfile
@@ -68,6 +69,16 @@ class NewtEscapePodTests(unittest.TestCase):
         for domain in ('detailed','native'):
             self.assertEqual(actual['summary'][domain]['largestSample']['certifiedLowerMillimetres'],19)
             self.assertEqual(actual['summary'][domain]['fullUpperMillimetres'],29)
+
+    def test_support_rounding_requires_exact_value(self):
+        package=json.loads(OUTPUT.read_bytes())
+        report=json.loads(OUTPUT.with_name('NORMALIZED-VALIDATOR-REPORT.json').read_bytes())
+        check_group(report,package)
+        for invalid in (math.nextafter(.02,0),math.nextafter(.02,math.inf),0,1,True,'0.02',None,math.nan,math.inf):
+            with self.subTest(rounding=invalid):
+                report['supportGroups'][0]['roundingMetres']=invalid
+                with self.assertRaisesRegex(ValueError,'Wrong physical support group'):
+                    check_group(report,package)
 
     def test_source_mutation_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
