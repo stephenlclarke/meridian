@@ -76,7 +76,10 @@ def geometry():
 
 def check_group(report,package):
     expected=[tuple(v*package['metresPerUnit'] for v in p) for mesh in (package['detail'],package['native']) for p in mesh['vertices']]
-    groups=report['supportGroups']; require(len(groups)==1 and groups[0]['id']==0 and groups[0]['roundingMetres']==.02,'Wrong physical support group')
+    groups=report['supportGroups']; require(len(groups)==1 and groups[0]['id']==0,'Wrong physical support group')
+    rounding=groups[0]['roundingMetres']
+    # This is the exact authored radius, not a measured coordinate.
+    require(isinstance(rounding,float) and math.isclose(rounding,.02,rel_tol=0,abs_tol=0),'Wrong physical support group')
     observed=[tuple(p) for p in groups[0]['points']]
     require(len(observed)==len(expected)==304,'Wrong support vertex count')
     require(all(all(math.isclose(a,b,rel_tol=1e-14,abs_tol=1e-14) for a,b in zip(x,y,strict=True))
