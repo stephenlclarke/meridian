@@ -131,6 +131,7 @@ To check either archive against a local clone of the original L337 sources, run
 the following commands from the Meridian checkout. The verifier also compares
 each vertex’s group with its pinned Meridian archive. In a shallow checkout,
 fetch the relevant archive commit first.
+The package argument must select one of these two bundled archive files, not an external file or redirected path. Select the root of a local L337 clone or a bare Git repository as the second argument. The verifier rejects metadata and interior directories, ignores inherited Git environment overrides, and reads fixed Git objects without replacement refs or changes to either repository.
 
 ```sh
 git fetch origin 92cdee004accf6f8f1d6b27671391e3aa8391502

@@ -1,64 +1,34 @@
-use super::{MEMBERSHIP, OkapiHullSource, VERTICES, decode_point};
+use super::{MEMBERSHIP, OkapiHullSource, VERTICES};
 use crate::OriginalStationData;
-use crate::docking::{Basis3, RigidPose, Vec3};
+use crate::docking::Vec3;
+use crate::hull_package::source_contract_tests::{
+    assert_solid_contacts, assert_support_streams, inward, translated,
+};
 use crate::mule::EnvelopeError;
 
 const TRIANGLES: &[u8] = include_bytes!("../../../../assets/fleet/sh029/source-triangles.bin");
+
+fn decode_point(point: &[u8; 24]) -> Vec3 {
+    let mut coordinates = [0.0; 3];
+    for (value, word) in coordinates.iter_mut().zip(point.as_chunks::<8>().0) {
+        *value = f64::from_le_bytes(*word);
+    }
+    Vec3::new(coordinates[0], coordinates[1], coordinates[2])
+}
 
 #[test]
 fn okapi_original_detailed_and_native_faces_share_complete_local_supports()
 -> Result<(), EnvelopeError> {
     let hull = OkapiHullSource::bundled()?;
-    let points = VERTICES[16..].as_chunks::<24>().0;
-    assert_eq!(hull.pieces().len(), 26);
-    assert_eq!(points.len(), 1324);
-    assert_eq!(TRIANGLES.len(), (2376 + 120) * 12);
-    for (index, slot) in MEMBERSHIP.iter().copied().enumerate() {
-        let point = decode_point(&points[index]);
-        let piece = &hull.pieces()[usize::from(slot)];
-        assert!(piece.source_points().contains(&point));
-        assert_eq!(piece.rounding_metres(), 0.02);
-    }
-    for face in TRIANGLES.as_chunks::<12>().0 {
-        let [a, b, c] = face.as_chunks::<4>().0 else {
-            return Err(EnvelopeError::InvalidContent);
-        };
-        let indices = [*a, *b, *c].map(|i| u32::from_le_bytes(i) as usize);
-        let slot = MEMBERSHIP[indices[0]];
-        assert!(indices.iter().all(|&i| MEMBERSHIP[i] == slot));
-        let [a, b, c] = indices.map(|i| decode_point(&points[i]));
-        let center = Vec3::new(
-            (a.x + b.x + c.x) / 3.0,
-            (a.y + b.y + c.y) / 3.0,
-            (a.z + b.z + c.z) / 3.0,
-        );
-        assert!(hull.pieces()[usize::from(slot)].contains(center));
-    }
-    let mut rewritten = VERTICES.to_vec();
-    rewritten[16] ^= 1;
-    assert_eq!(
-        OkapiHullSource::from_bytes(&rewritten, MEMBERSHIP),
-        Err(EnvelopeError::ChangedSource)
-    );
-    let explorer = include_bytes!("../../../../assets/fleet/sh008/source.vertices");
-    assert_eq!(
-        OkapiHullSource::from_bytes(explorer, MEMBERSHIP),
-        Err(EnvelopeError::ChangedSource)
-    );
-    let mut shifted = MEMBERSHIP.to_vec();
-    shifted[0] ^= 1;
-    assert_eq!(
-        OkapiHullSource::from_bytes(VERTICES, &shifted),
-        Err(EnvelopeError::ChangedSource)
-    );
-    Ok(())
-}
-
-fn translated(z: f64) -> RigidPose {
-    RigidPose {
-        position: Vec3::new(0.0, 0.0, z),
-        orientation: Basis3::IDENTITY,
-    }
+    assert_support_streams(
+        hull.pieces(),
+        VERTICES,
+        MEMBERSHIP,
+        TRIANGLES,
+        (26, 1324, 2376 + 120),
+        decode_point,
+        OkapiHullSource::from_bytes,
+    )
 }
 
 #[test]
@@ -89,27 +59,11 @@ fn okapi_pallet_and_pipe_lanes_and_rail_gaps_clear_but_original_rails_contact()
         ];
         assert!(hull.sweep_clears_triangle(translated(0.0), translated(10.0), 0.0, rail)?);
     }
-    for index in [210, 226, 242] {
-        let vertex = decode_point(&VERTICES[16..].as_chunks::<24>().0[index]);
-        let triangle = [
-            vertex,
-            Vec3::new(vertex.x + 0.001, vertex.y, vertex.z),
-            Vec3::new(vertex.x, vertex.y + 0.001, vertex.z),
-        ];
-        assert!(!hull.sweep_clears_triangle(translated(0.0), translated(0.0), 0.0, triangle)?);
-    }
-    Ok(())
-}
-
-fn inward(x: f64, z: f64) -> RigidPose {
-    RigidPose {
-        position: Vec3::new(x, 0.0, z),
-        orientation: Basis3 {
-            x: Vec3::new(-1.0, 0.0, 0.0),
-            y: Vec3::new(0.0, 1.0, 0.0),
-            z: Vec3::new(0.0, 0.0, -1.0),
-        },
-    }
+    assert_solid_contacts(
+        &[210, 226, 242],
+        |index| decode_point(&VERTICES[16..].as_chunks::<24>().0[index]),
+        |start, end, angular, triangle| hull.sweep_clears_triangle(start, end, angular, triangle),
+    )
 }
 
 #[test]
