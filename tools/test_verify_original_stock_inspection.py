@@ -201,6 +201,18 @@ class StockArchiveReplayTests(unittest.TestCase):
             verifier.checked_repository(self.paths["SH038"])
         verifier.main([str(self.paths["SH038"]), str(bare)])
 
+    @unittest.skipUnless(os.name == "posix", "Windows does not permit CR or LF in directory names")
+    def test_posix_repository_root_preserves_trailing_carriage_return_and_line_feed(self):
+        for bare in (False, True):
+            for suffix in ("\r", "\n"):
+                with self.subTest(bare=bare, suffix=repr(suffix)):
+                    name = ("bare" if bare else "worktree") + suffix
+                    target = self.legacy.parent / name
+                    mode = ["--bare"] if bare else []
+                    subprocess.run(["git", "clone", "-q", *mode, str(self.legacy), str(target)], check=True)
+                    self.assertEqual(verifier.checked_repository(target), target)
+                    verifier.main([str(self.paths["SH038"]), str(target)])
+
     def test_inherited_repository_selectors_do_not_redirect_either_archive(self):
         foreign = self.group_repo / ".git"
         overrides = {"GIT_DIR": str(foreign), "GIT_WORK_TREE": str(self.group_repo),

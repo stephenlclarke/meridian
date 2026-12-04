@@ -83,7 +83,11 @@ def checked_repository(repository):
         bare = git_bytes(directory, "rev-parse", "--is-bare-repository").strip()
         require(bare in (b"true", b"false"), "Unexpected legacy repository type")
         flag = "--absolute-git-dir" if bare == b"true" else "--show-toplevel"
-        root = Path(os.fsdecode(git_bytes(directory, "rev-parse", flag).rstrip(b"\r\n"))).resolve(strict=True)
+        reported = git_bytes(directory, "rev-parse", flag)
+        require(reported.endswith(b"\n"), "Missing Git repository path terminator")
+        # On POSIX a CR or LF before the final LF may be part of the path.
+        terminator = b"\r\n" if os.name == "nt" and reported.endswith(b"\r\n") else b"\n"
+        root = Path(os.fsdecode(reported.removesuffix(terminator))).resolve(strict=True)
     except (subprocess.CalledProcessError, OSError) as error:
         raise ValueError("Choose the root of the legacy repository") from error
     require(root == directory, "Choose the root of the legacy repository")
