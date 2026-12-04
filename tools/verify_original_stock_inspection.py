@@ -3,6 +3,7 @@ import argparse
 from fractions import Fraction
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import tomllib
@@ -46,10 +47,18 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def git_bytes(directory, *arguments):
+    # Do not inherit repository selectors, alternate object stores, Git config
+    # injection or replacement-ref settings from the invoking environment.
+    environment = {key: value for key, value in os.environ.items() if not key.upper().startswith("GIT_")}
+    return subprocess.check_output(["git", "--no-replace-objects", *arguments], cwd=directory,
+                                   env=environment, stderr=subprocess.PIPE)
+
+
 def read_group_archive(identity):
     pin = GROUP_SOURCES[identity]
     blob = f"{pin['meridianRevision']}:{pin['path']}"
-    data = subprocess.check_output(["git", "cat-file", "blob", "--", blob], cwd=MERIDIAN_REPO)
+    data = git_bytes(MERIDIAN_REPO, "cat-file", "blob", "--", blob)
     require(hashlib.sha256(data).hexdigest() == pin["sha256"], "Meridian group archive hash mismatch")
     return json.loads(data)
 
@@ -68,10 +77,16 @@ def selected_package(package_path):
 def checked_repository(repository):
     directory = Path(repository).resolve(strict=True)
     require(directory.is_dir(), "Legacy repository must be a directory")
-    # Git interprets only the fixed argument vector; the selected local clone
-    # is a working directory, never a command option or object specification.
-    prefix = subprocess.check_output(["git", "rev-parse", "--show-prefix"], cwd=directory)
-    require(not prefix.strip(), "Choose the root of the legacy repository")
+    # The selected local clone is a working directory, never a Git option.
+    # An empty prefix is insufficient: Git also reports it inside metadata.
+    try:
+        bare = git_bytes(directory, "rev-parse", "--is-bare-repository").strip()
+        require(bare in (b"true", b"false"), "Unexpected legacy repository type")
+        flag = "--absolute-git-dir" if bare == b"true" else "--show-toplevel"
+        root = Path(os.fsdecode(git_bytes(directory, "rev-parse", flag).rstrip(b"\r\n"))).resolve(strict=True)
+    except (subprocess.CalledProcessError, OSError) as error:
+        raise ValueError("Choose the root of the legacy repository") from error
+    require(root == directory, "Choose the root of the legacy repository")
     return directory
 
 
@@ -91,8 +106,7 @@ def verify_package(package, identity, repository):
     directory = checked_repository(repository)
     raw = {}
     for key, path in paths.items():
-        content = subprocess.check_output(
-            ["git", "cat-file", "blob", "--", f"{LEGACY_REVISION}:{path}"], cwd=directory)
+        content = git_bytes(directory, "cat-file", "blob", "--", f"{LEGACY_REVISION}:{path}")
         pin = provenance["sourceFiles"][key]
         require(pin == {"path": path, "sha256": hashlib.sha256(content).hexdigest()},
                 f"Source mismatch for {path}")

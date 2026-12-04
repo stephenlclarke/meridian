@@ -2,6 +2,7 @@
 from copy import deepcopy
 import hashlib
 import json
+import os
 from pathlib import Path
 import runpy
 import subprocess
@@ -58,10 +59,13 @@ class StockArchiveGroupTests(unittest.TestCase):
         with patch.object(verifier.subprocess, "check_output", return_value=b"wrong archive") as read:
             with self.assertRaisesRegex(ValueError, "Meridian group archive hash mismatch"):
                 verifier.read_group_archive("SH038")
-            read.assert_called_once_with([
-                "git", "cat-file", "blob", "--",
+            read.assert_called_once()
+            self.assertEqual(read.call_args.args[0], [
+                "git", "--no-replace-objects", "cat-file", "blob", "--",
                 f"{pin['meridianRevision']}:{pin['path']}",
-            ], cwd=verifier.MERIDIAN_REPO)
+            ])
+            self.assertEqual(read.call_args.kwargs["cwd"], verifier.MERIDIAN_REPO)
+            self.assertFalse(any(key.upper().startswith("GIT_") for key in read.call_args.kwargs["env"]))
 
 
 def json_bytes(value):
@@ -152,11 +156,13 @@ class StockArchiveReplayTests(unittest.TestCase):
                                                                wraps=subprocess.check_output) as read:
                 verifier.main([str(path), str(self.legacy)])
                 calls = read.call_args_list
-                self.assertEqual(len(calls), 8)
-                self.assertEqual(calls[1].args[0], ["git", "rev-parse", "--show-prefix"])
-                for call in [calls[0], *calls[2:]]:
-                    self.assertEqual(call.args[0][:4], ["git", "cat-file", "blob", "--"])
+                self.assertEqual(len(calls), 9)
+                self.assertEqual(calls[1].args[0], ["git", "--no-replace-objects", "rev-parse", "--is-bare-repository"])
+                self.assertEqual(calls[2].args[0], ["git", "--no-replace-objects", "rev-parse", "--show-toplevel"])
+                for call in [calls[0], *calls[3:]]:
+                    self.assertEqual(call.args[0][:5], ["git", "--no-replace-objects", "cat-file", "blob", "--"])
                     self.assertIn(call.kwargs["cwd"], (self.group_repo, self.legacy))
+                    self.assertFalse(any(key.upper().startswith("GIT_") for key in call.kwargs["env"]))
 
     def test_invalid_package_selection_does_not_read_or_run_git(self):
         canonical = self.paths["SH038"]
@@ -183,10 +189,44 @@ class StockArchiveReplayTests(unittest.TestCase):
                 runpy.run_path(verifier.__file__, run_name="__main__")
 
     def test_repository_selection_is_a_directory_at_git_root(self):
-        with self.assertRaisesRegex(ValueError, "root of the legacy repository"):
-            verifier.checked_repository(self.legacy / "Sources")
+        bare = self.legacy.parent / "bare repo.git"
+        subprocess.run(["git", "clone", "--bare", "-q", str(self.legacy), str(bare)], check=True)
+        for selected in (self.legacy, bare):
+            self.assertEqual(verifier.checked_repository(selected), selected)
+        for selected in (self.legacy / "Sources", self.legacy / ".git", self.legacy / ".git" / "objects",
+                         bare / "objects", self.legacy.parent):
+            with self.subTest(path=selected), self.assertRaisesRegex(ValueError, "root of the legacy repository"):
+                verifier.checked_repository(selected)
         with self.assertRaisesRegex(ValueError, "must be a directory"):
             verifier.checked_repository(self.paths["SH038"])
+        verifier.main([str(self.paths["SH038"]), str(bare)])
+
+    def test_inherited_repository_selectors_do_not_redirect_either_archive(self):
+        foreign = self.group_repo / ".git"
+        overrides = {"GIT_DIR": str(foreign), "GIT_WORK_TREE": str(self.group_repo),
+                     "GIT_COMMON_DIR": str(foreign), "GIT_OBJECT_DIRECTORY": str(foreign / "objects"),
+                     "GIT_ALTERNATE_OBJECT_DIRECTORIES": str(foreign / "objects"),
+                     "GIT_NAMESPACE": "unrelated", "GIT_CONFIG_COUNT": "1",
+                     "GIT_CONFIG_KEY_0": "core.worktree", "GIT_CONFIG_VALUE_0": str(self.group_repo)}
+        with patch.dict(os.environ, overrides):
+            for path in self.paths.values():
+                verifier.main([str(path), str(self.legacy)])
+            with self.assertRaisesRegex(ValueError, "root of the legacy repository"):
+                verifier.checked_repository(self.legacy / ".git")
+
+    def test_replacement_refs_do_not_change_immutable_legacy_or_meridian_reads(self):
+        identity = "SH038"
+        group_pin = verifier.GROUP_SOURCES[identity]
+        for repository, spec in ((self.legacy, f"{verifier.LEGACY_REVISION}:LICENSE"),
+                                 (self.group_repo, f"{group_pin['meridianRevision']}:{group_pin['path']}")):
+            original = subprocess.check_output(["git", "rev-parse", spec], cwd=repository).decode().strip()
+            changed_bytes = b"different fixture object\n"
+            changed = subprocess.check_output(["git", "hash-object", "-w", "--stdin"], cwd=repository,
+                                              input=changed_bytes).decode().strip()
+            subprocess.run(["git", "replace", original, changed], cwd=repository, check=True)
+            self.assertEqual(subprocess.check_output(["git", "cat-file", "blob", spec], cwd=repository), changed_bytes)
+            self.assertNotEqual(verifier.git_bytes(repository, "cat-file", "blob", "--", spec), changed_bytes)
+        verifier.main([str(self.paths[identity]), str(self.legacy)])
 
     def test_group_archive_identity_and_group_types_are_independent_checks(self):
         package = deepcopy(self.packages["SH038"])
