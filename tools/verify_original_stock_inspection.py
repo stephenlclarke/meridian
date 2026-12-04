@@ -24,36 +24,12 @@ GROUP_SOURCES = {
         "sha256": "10f3bdab6409ab73c7603966b506893d7534b2fe1917f4428f283c334b879fc8",
     },
 }
-
-
-def require(condition, message):
-    if not condition:
-        raise ValueError(message)
-
-
-def read_group_archive(pin):
-    blob = f"{pin['meridianRevision']}:{pin['path']}"
-    data = subprocess.check_output(["git", "-C", MERIDIAN_REPO, "cat-file", "blob", blob])
-    require(hashlib.sha256(data).hexdigest() == pin["sha256"], "Meridian group archive hash mismatch")
-    return json.loads(data)
-
-
-def verify(package_path, repository):
-    package = json.loads(package_path.read_bytes())
-    provenance = package["provenance"]
-    identity = package["id"]
-    require(identity.startswith("SH") and len(identity) == 5 and identity[2:].isascii()
-            and identity[2:].isdigit(), "Invalid stock identity")
-    require(provenance["legacyRevision"] == LEGACY_REVISION, "Unexpected legacy revision")
-    pin = GROUP_SOURCES.get(identity)
-    require(pin is not None and provenance.get("groupSource") == pin, "Unexpected Meridian group source")
-    archive = read_group_archive(pin)
-    require(archive["id"] == identity, "Meridian group archive identity mismatch")
-    for level in ("detail", "native"):
-        groups = package[level]["groups"]
-        require(isinstance(groups, list) and all(type(group) is int for group in groups)
-                and groups == archive[level]["groups"], f"Changed {level} group membership")
-    paths = {
+PACKAGE_PATHS = {
+    "SH038": MERIDIAN_REPO / "integration/sh038-vulture-mk-ii/ORIGINAL-INSPECTION.json",
+    "SH039": MERIDIAN_REPO / "integration/sh039-vulture-mk-iii/ORIGINAL-INSPECTION.json",
+}
+LEGACY_PATHS = {
+    identity: {
         "resource": f"Sources/L337Core/Resources/Ships/{identity}.toml",
         "native": f"Sources/L337Core/Resources/OriginalFleetShowroomModels/{identity}.json",
         "ownership": f"docs/milestones/fleet-physical/distinct-creator-ownership-records/{identity}.json",
@@ -61,10 +37,62 @@ def verify(package_path, repository):
         "contract": f"docs/fleet-design-v2/ships/{identity}.toml",
         "license": "LICENSE",
     }
+    for identity in PACKAGE_PATHS
+}
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def read_group_archive(identity):
+    pin = GROUP_SOURCES[identity]
+    blob = f"{pin['meridianRevision']}:{pin['path']}"
+    data = subprocess.check_output(["git", "cat-file", "blob", "--", blob], cwd=MERIDIAN_REPO)
+    require(hashlib.sha256(data).hexdigest() == pin["sha256"], "Meridian group archive hash mismatch")
+    return json.loads(data)
+
+
+def selected_package(package_path):
+    selected = Path(package_path).absolute()
+    require(".." not in selected.parts, "Invalid stock package path")
+    for identity, canonical in PACKAGE_PATHS.items():
+        if selected == canonical:
+            require(canonical.is_file() and not canonical.is_symlink()
+                    and canonical.resolve(strict=True) == canonical, "Stock package path redirects or is missing")
+            return identity, canonical
+    raise ValueError("Choose a bundled stock inspection package")
+
+
+def checked_repository(repository):
+    directory = Path(repository).resolve(strict=True)
+    require(directory.is_dir(), "Legacy repository must be a directory")
+    # Git interprets only the fixed argument vector; the selected local clone
+    # is a working directory, never a command option or object specification.
+    prefix = subprocess.check_output(["git", "rev-parse", "--show-prefix"], cwd=directory)
+    require(not prefix.strip(), "Choose the root of the legacy repository")
+    return directory
+
+
+def verify_package(package, identity, repository):
+    provenance = package["provenance"]
+    require(identity in PACKAGE_PATHS and package["id"] == identity, "Invalid stock identity")
+    require(provenance["legacyRevision"] == LEGACY_REVISION, "Unexpected legacy revision")
+    pin = GROUP_SOURCES.get(identity)
+    require(pin is not None and provenance.get("groupSource") == pin, "Unexpected Meridian group source")
+    archive = read_group_archive(identity)
+    require(archive["id"] == identity, "Meridian group archive identity mismatch")
+    for level in ("detail", "native"):
+        groups = package[level]["groups"]
+        require(isinstance(groups, list) and all(type(group) is int for group in groups)
+                and groups == archive[level]["groups"], f"Changed {level} group membership")
+    paths = LEGACY_PATHS[identity]
+    directory = checked_repository(repository)
     raw = {}
     for key, path in paths.items():
         content = subprocess.check_output(
-            ["git", "-C", repository, "cat-file", "blob", f"{LEGACY_REVISION}:{path}"])
+            ["git", "cat-file", "blob", "--", f"{LEGACY_REVISION}:{path}"], cwd=directory)
         pin = provenance["sourceFiles"][key]
         require(pin == {"path": path, "sha256": hashlib.sha256(content).hexdigest()},
                 f"Source mismatch for {path}")
@@ -102,9 +130,18 @@ def verify(package_path, repository):
     print(f"{identity} matches all six original inputs, both meshes, both material streams and both Meridian group arrays.")
 
 
-if __name__ == "__main__":
+def verify(package_path, repository):
+    identity, canonical = selected_package(package_path)
+    verify_package(json.loads(canonical.read_bytes()), identity, repository)
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("package", type=Path)
     parser.add_argument("legacy_repository", type=Path)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     verify(args.package, args.legacy_repository)
+
+
+if __name__ == "__main__":
+    main()
