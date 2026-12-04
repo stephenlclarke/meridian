@@ -89,6 +89,7 @@ diagnostics. The exported JSON equals the input except for its final
 line feed. The authoring record preserves that export and the original positive report.
 
 Regenerate with `python3 -B tools/prepare_panther_explorer_studio.py`.
+The optional `--output` selects the canonical definition or an existing-directory JSON path beneath the system temporary directory. The generator refuses redirected destinations and paths outside those locations. `--check` compares an existing permitted file without writing it.
 Add `--check` for byte comparison.
 
 ## Ordinary stock Showroom
