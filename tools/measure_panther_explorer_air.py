@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import trimesh
 
-import measure_goshawk_surface_fit as fit
+from hull_fit_replay import measured_original_difference, measured_surface
 from prepare_panther_explorer_geometry import DETAIL, NATIVE, PIECE_COUNT, SUPPORT_VERTICES, require
 
 
@@ -41,59 +41,14 @@ def load():
 
 def audit():
     vertices, names, groups, meshes = load()
-    pieces = []
-    for ids, name in zip(groups, names, strict=True):
-        unique, first = np.unique(vertices[ids], axis=0, return_index=True)
-        try:
-            piece = fit.audit_fan(unique)
-        except AssertionError as error:
-            raise ValueError('geometry audit could not certify ' + name) from error
-        piece['sourceIds'] = ids[first]
-        pieces.append(piece)
-    _, scale, exact = fit.integer_source(vertices, meshes)
-    target = {'detailed': 550, 'native': 2180}
-    witnesses = {key: [] for key in meshes}
-    rows = []
-    for name, piece in zip(names, pieces, strict=True):
-        samples = fit.exposed_samples(piece, pieces)
-        comparisons = {}
-        for key, (_, mesh) in meshes.items():
-            row, index = fit.worst_sample(mesh, samples[0])
-            if row is not None:
-                witnesses[key].append((row, index, samples, piece))
-            comparisons[key] = {
-                'largestExposedSample': row,
-                'fullPieceSurfaceUpperMillimetres': fit.certified_upper(mesh, piece, target[key]),
-            }
-        rows.append({'piece': name, 'exposedSamples': len(samples[0]), 'sourceComparisons': comparisons})
-    summary = {}
-    for key, candidates in witnesses.items():
-        first = sorted(candidates, key=lambda row: -row[0]['metres'])[:2]
-        for row, index, samples, piece in first:
-            fit.certify_exposed_sample(row, index, samples, piece, pieces, (exact[key], scale))
-        summary[key] = {
-            'largestSample': first[0][0],
-            'fullUpperMillimetres': max(row['sourceComparisons'][key]['fullPieceSurfaceUpperMillimetres']
-                                       for row in rows),
-        }
-    return {'hull': 'SH032', 'nominalPaddingMetres': .02, 'summary': summary, 'pieces': rows}
+    return measured_surface(vertices, names, groups, meshes, {'detailed': 550, 'native': 2180}, 'SH032')
 
 
 def original_difference():
     vertices, _, _, meshes = load()
-    exact, scale, triangles = fit.integer_source(vertices, meshes)
-    result = {}
-    for key, source in [('detailed', range(SUPPORT_VERTICES[0], SUPPORT_VERTICES[0] + NATIVE[0])),
-                        ('native', range(DETAIL[0]))]:
-        ids = np.asarray(source)
-        _, distances, faces = fit.nearest(meshes[key][1], vertices[ids])
-        at = distances.argmax()
-        vertex = int(ids[at])
-        lower = int(distances[at] * 1000) - 1
-        fit.verify_lower(exact[vertex], triangles[key], scale, lower)
-        result[key] = {'mandatoryOppositeSourceVertex': vertex, 'nearestFace': int(faces[at]),
-                       'sampledMetres': float(distances[at]), 'strictLowerMillimetres': lower}
-    return result
+    return measured_original_difference(vertices, meshes,
+                                        [('detailed', range(SUPPORT_VERTICES[0], SUPPORT_VERTICES[0] + NATIVE[0])),
+                                         ('native', range(DETAIL[0]))])
 
 
 def main():

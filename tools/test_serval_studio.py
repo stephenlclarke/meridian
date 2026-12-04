@@ -44,6 +44,20 @@ class ServalSourceTests(unittest.TestCase):
         for row in self.witness['contacts']:
             self.assertGreater(min(row['detailed']['barycentric']),0);self.assertGreater(min(row['archivedNative']['barycentric']),0)
 
+    def test_authored_speed_is_exact_in_both_toml_sources(self):
+        def check(resource_speed, contract_speed, cap=512):
+            resource = f'[game]\nspeed = {resource_speed}'
+            contract = f'[performance]\nmaxSpeed = {contract_speed}\n[geometry]\nnativeFaceLimit = {cap}'
+            generator.read_authored_contract(resource, contract)
+
+        check('43.6', '43.60')
+        for nearby in ('43.599999999999999999', '43.600000000000000001'):
+            for speeds in ((nearby, '43.6'), ('43.6', nearby), (nearby, nearby)):
+                with self.subTest(speeds=speeds), self.assertRaisesRegex(ValueError, 'Wrong authored speed'):
+                    check(*speeds)
+        with self.assertRaisesRegex(ValueError, 'Wrong native face cap'):
+            check('43.6', '43.6', cap=513)
+
     def test_wrong_original_bytes_refused(self):
         with tempfile.TemporaryDirectory() as temporary:
             folder=Path(temporary)

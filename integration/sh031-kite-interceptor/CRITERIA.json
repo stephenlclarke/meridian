@@ -72,13 +72,18 @@
   },
   "independentReplay": {
     "tools": {
-      "tools/measure_kite_interceptor_air.py": "8813749ef948e8562a024d977aa20bb1c7672c7a7f1fbb1544ac9c2ed5c26b3f",
+      "tools/measure_kite_interceptor_air.py": "6eddee9d628e63e7af1c8f301344617df25d326df4cfc515f0be5dd90252fdbd",
       "tools/measure_goshawk_surface_fit.py": "5407ef1e5fad41810aa95444ca1338fe33a91e5c9857dcb752b4e4cf2fca6d0b",
-      "tools/prepare_kite_interceptor_geometry.py": "23fc3abfbdef59cfbb3998437eba327e57a53dd0b25efc2111174ce400cc8790",
-      "tools/verify_kite_interceptor_geometry.py": "5e14c5da4b5d5b132ee92479b9fcfe669a7bf652ba9ef35f65fecd66ae4ae923",
+      "tools/prepare_kite_interceptor_geometry.py": "0908738aefc55ff0ca2899ebaaef7b6493849584b1313d617fb97846dc44c3ff",
+      "tools/verify_kite_interceptor_geometry.py": "590d5605b46a192b3a0cc12d7b1d4afaa4d04d522feb8b61b61e72686bb06d67",
       "tools/encode_goshawk_visual.py": "9e524e9a32a237d71d212c8b5c34ecf12cde5a8e08885b1d03991b95c278f61c",
       "tools/import_goshawk_envelope_source.py": "14b530725629ee3eaa5b3fd69f01fe00fe371564a1a52cb398d3969142db977e",
-      "tools/prepare_kite_interceptor_studio.py": "ebc106812cd3c81b6758c6591093b6f5689df1a544c896862443cd73ae7d6fdd"
+      "tools/prepare_kite_interceptor_studio.py": "b6d9d38a7bbe7457d7f36a54a34964f0464f5c0727809b1aac0d28f70f77594e",
+      "tools/hull_source_replay.py": "79440244f3f1ad9d2dc21b49f5d337c5160028835903b96e8c59d309cb7f2fae",
+      "tools/hull_contact_replay.py": "c800a3d3daa85ad9c6d16c287516464b867a99dd850bfe5093067f92015e4189",
+      "tools/hull_contact_geometry.py": "07606202e6a298ad375a7504991fe6fb93da6a07f9b5cc4a22167bd570b07839",
+      "tools/hull_fit_replay.py": "9517df0b9465872f06000fa9837a300f8f41f58e6295d6896c2b3372464ba6e7",
+      "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6"
     },
     "fixtures": {
       "integration/sh031-kite-interceptor/FIXTURES.json": "11d8b7109aedd56450ae92c2a856748fa1e2f69d237cab97338d041dacec73fb"
