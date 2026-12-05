@@ -3,7 +3,7 @@ import contextlib
 import hashlib
 from io import BytesIO, TextIOWrapper
 import json
-from math import hypot
+from math import hypot, inf, nextafter
 from pathlib import Path
 import runpy
 import shutil
@@ -89,6 +89,83 @@ class TestVultureMkISources(unittest.TestCase):
         self.assertEqual(engineering['targetDetailedLengthMetres'], 30.0)
         self.assertEqual(engineering['dryMassKilograms'], 51330)
         self.assertEqual(sources[1][0]['faces'], resource['nativeDesign']['faces'])
+
+    def test_engineering_requires_exact_binary64_scale_and_length(self):
+        with tempfile.TemporaryDirectory() as temp:
+            assets = Path(temp).resolve()
+            for name in vulture_mk_i.PINS:
+                shutil.copyfile(vulture_mk_i.ASSETS / name, assets / name)
+            path = assets / 'engineering.json'
+            engineering = json.loads(path.read_bytes())
+            for field in ('metresPerSourceUnit', 'targetDetailedLengthMetres'):
+                with self.subTest(field=field):
+                    revised = dict(engineering, **{field: nextafter(engineering[field], inf)})
+                    path.write_text(json.dumps(revised), encoding='utf-8')
+                    # Exercise the engineering check after the independent file digest check.
+                    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+                    with mock.patch.dict(vulture_mk_i.PINS, {path.name: digest}):
+                        with self.assertRaisesRegex(ValueError, 'wrong adopted SH037 engineering'):
+                            vulture_mk_i.authenticate(assets)
+
+    def test_studio_cli_validates_both_read_and_write_destinations_before_generation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp).resolve()
+            valid = folder / 'result.json'
+            self.assertEqual(studio.studio_output(valid), valid)
+            self.assertEqual(studio.studio_output(studio.OUTPUT), studio.OUTPUT)
+            misplaced = [proof.INTEGRATION / 'FIXTURES.json', folder / 'notes.txt',
+                         folder / '..' / valid.name, folder / 'missing' / valid.name]
+            for path in misplaced:
+                for mode in ([], ['--check']):
+                    with self.subTest(path=path, mode=mode), mock.patch.object(studio, 'definition') as build:
+                        with self.assertRaises(ValueError):
+                            studio.main(['--output', str(path), *mode])
+                        build.assert_not_called()
+
+    def test_studio_rejects_redirected_files_and_parent_directories(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp).resolve()
+            real = folder / 'exports'
+            real.mkdir()
+            output = real / 'hull.json'
+            output.write_bytes(b'original')
+            alias = folder / 'alias'
+            linked = folder / 'linked.json'
+            try:
+                alias.symlink_to(real, target_is_directory=True)
+                linked.symlink_to(output)
+            except OSError as error:
+                self.skipTest(f'Symbolic links are unavailable: {error}')
+            for path in (linked, alias / output.name):
+                with self.subTest(path=path), self.assertRaises(ValueError):
+                    studio.studio_output(path)
+            self.assertEqual(output.read_bytes(), b'original')
+
+    def test_studio_replaces_a_scratch_entry_without_changing_its_other_hard_link(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            original = folder / 'previous.json'
+            original.write_bytes(b'previous export')
+            output = folder / 'result.json'
+            output.hardlink_to(original)
+            with mock.patch.object(studio, 'definition', return_value={'id': 'SH037'}):
+                studio.main(['--output', str(output)])
+                studio.main(['--output', str(output), '--check'])
+            self.assertEqual(json.loads(output.read_bytes()), {'id': 'SH037'})
+            self.assertEqual(original.read_bytes(), b'previous export')
+
+    def test_geometry_rejects_invalid_output_before_replacing_any_stream(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp).resolve() / 'sh037'
+            shutil.copytree(vulture_mk_i.ASSETS, folder)
+            first = folder / 'source.vertices'
+            first.write_bytes(b'previous output')
+            last = folder / 'SOURCE-GEOMETRY.json'
+            last.unlink()
+            last.mkdir()
+            with self.assertRaisesRegex(ValueError, 'regular file'):
+                vulture_mk_i.main(['--assets', str(folder)])
+            self.assertEqual(first.read_bytes(), b'previous output')
 
     def test_proxy_refuses_shrunken_and_open_surfaces(self):
         _, _, source = vulture_mk_i.source_models(vulture_mk_i.ASSETS)
