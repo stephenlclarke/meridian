@@ -56,6 +56,12 @@ macro_rules! stock_registry {
 
 // One descriptor registers a checked-in schema package throughout catalogue, visual lookup and cache.
 const DESCRIPTORS: &[StockDescriptor] = stock_registry! {
+    stock_package!(
+        SH001,
+        "Mule",
+        "integration/sh001-mule/MULE-STUDIO.json",
+        0xed65_ba88_2088_aa68
+    ),
     StockDescriptor {
         model: AvailableModel {
             object: "SH026",
@@ -867,7 +873,7 @@ mod tests {
     #[test]
     fn every_stock_descriptor_authenticates_its_own_source_and_real_preview() {
         let catalogue = ok(crate::docked_screens::Catalogue::bundled());
-        assert_eq!(STOCK_MODELS.len(), 128);
+        assert_eq!(STOCK_MODELS.len(), 129);
         assert!(
             STOCK_MODELS
                 .windows(2)
@@ -939,6 +945,22 @@ mod tests {
             ))
             .is_err()
         );
+    }
+
+    #[test]
+    fn stock_mule_preserves_the_original_flight_renderer_corners() {
+        let entry = descriptor("SH001");
+        let visual = ok(load_stock(entry, entry.package));
+        let original = include_bytes!("../../../../assets/fleet/sh001/visual.bin");
+        assert_eq!(&original[..8], b"MULEVIS1");
+        // Original source bounds, with the same uniform metre scale used in flight.
+        let scale = 40_000.0 / 3_411.0;
+        let center = [
+            0.0,
+            (0.671 - 0.361726) * scale / 2.0,
+            (1.702 - 1.709) * scale / 2.0,
+        ];
+        assert_original_corners(&visual, original, center, 40.0, 21_708, 0, true);
     }
 
     fn assert_original_corners(
