@@ -1,19 +1,16 @@
 """Recheck the original SH032 fit witnesses and complete support bounds on every platform."""
 import argparse
-from fractions import Fraction
 import hashlib
 import json
-from math import isqrt
 import sys
 
 import numpy as np
 
-import measure_goshawk_surface_fit as fit
+from hull_fit_replay import certified_piece, certify_surface, exact_original_difference
 from measure_panther_explorer_air import ASSETS, load
 from prepare_panther_explorer_geometry import DETAIL, NATIVE, SUPPORT_VERTICES, require
 from prepare_panther_explorer_studio import OUTPUT
 from verify_panther_explorer_geometry import verify as verify_contacts
-from vulture_mk_i_exact_fit import TriangleIndex, bound_fan, full_upper, grid_index
 
 
 INTEGRATION = OUTPUT.parent
@@ -44,53 +41,8 @@ def pinned_json(name, digest):
 
 def certified_pieces(vertices, groups, fans):
     require(list(fans) == list(groups), "Incomplete SH032 support fan registry")
-    pieces = {}
-    for name, ids in groups.items():
-        faces = np.asarray(fans[name], dtype=np.int64)
-        local = np.searchsorted(ids, faces)
-        require(len(local) > 0 and np.all(local < len(ids)) and np.array_equal(ids[local], faces),
-                f"Wrong source group in SH032 fan {name}")
-        bound_fan(vertices[ids], local)
-        triangles = vertices[faces]
-        normals = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
-        normals /= np.linalg.norm(normals, axis=1)[:, None]
-        pieces[name] = {"vertices": vertices[ids], "sourceIds": ids, "normals": normals,
-                        "triangles": triangles}
-    return pieces
-
-
-def exposed_lower(summary, pieces, triangles, scale):
-    # Replay one authored barycentric witness. The exact lower proof tests every
-    # original triangle and strict separation from every other rounded piece.
-    authored = summary["largestSample"]
-    vertex = authored["supportFacetGlobalVertices"][0]
-    (piece,) = (group for group in pieces.values() if vertex in group["sourceIds"])
-    ids = np.searchsorted(piece["sourceIds"], authored["supportFacetGlobalVertices"])
-    weights = authored["supportFacetWeightNumeratorsOver12"]
-    require(np.all(ids < len(piece["sourceIds"])) and
-            piece["sourceIds"][ids].tolist() == authored["supportFacetGlobalVertices"],
-            "Witness facet crosses SH032 groups")
-    support = piece["vertices"][ids]
-    cloud, _ = fit.dyadic(np.vstack((support, piece["vertices"])))
-    normal = fit.cross(fit.sub(cloud[1], cloud[0]), fit.sub(cloud[2], cloud[0]))
-    require(any(normal) and all(fit.dot(normal, fit.sub(p, cloud[0])) <= 0 for p in cloud[3:]),
-            "Witness facet does not support SH032")
-    require(min(weights) >= 0 and sum(weights) == 12, "Invalid SH032 witness weights")
-    samples = np.asarray([authored["point"]]), np.asarray([ids]), np.asarray([weights])
-    result = {"metres": authored["metres"]}
-    fit.certify_exposed_sample(result, 0, samples, piece, pieces.values(), (triangles, scale))
-    return result["certifiedLowerMillimetres"]
-
-
-def piece_upper(index, triangles, target):
-    bound = full_upper(index, triangles, target)
-    if bound <= target:
-        return bound
-    # Split twice before the standard integer refinement, as in the depth-eight
-    # author audit. All coordinates are below 32 m. A further millimetre
-    # covers both binary64 midpoint roundings before the usual grid allowance.
-    refined = fit.split(fit.split(triangles))
-    return min(bound, full_upper(index, refined, target - 1) + 1)
+    return {name: certified_piece(vertices, ids, fans[name], f'SH032 fan {name}')
+            for name, ids in groups.items()}
 
 
 def surface_fit(mode):
@@ -98,35 +50,14 @@ def surface_fit(mode):
     fans = pinned_json("SUPPORT-FAN.json", FAN_SHA256)[mode]
     pieces = certified_pieces(vertices, groups, fans)
     original = pinned_json(*REPORTS[mode])["summary"]
-    _, scale, triangles = fit.integer_source(vertices, meshes)
-    result = {}
-    for lod, (_, mesh) in meshes.items():
-        target = original[lod]["fullUpperMillimetres"]
-        index = grid_index(mesh)
-        upper = {name: piece_upper(index, piece["triangles"], target) for name, piece in pieces.items()}
-        require(max(upper.values()) <= target, f"Uncertified SH032 {lod} upper bound")
-        result[lod] = {"strictExposedLowerMillimetres": exposed_lower(original[lod], pieces, triangles[lod], scale),
-                       "completeUpperMillimetres": max(upper.values()), "pieceUpperMillimetres": upper}
-    return result
+    return certify_surface(vertices, meshes, pieces, original, 'SH032')
 
 
 def original_difference():
     vertices, _, meshes = geometry("split")
-    exact, scale, triangles = fit.integer_source(vertices, meshes)
     split = meshes["native"][0]
-    result = {}
-    for target, ids in (("detailed", range(split, split + NATIVE[0])), ("native", range(DETAIL[0]))):
-        index = TriangleIndex(triangles[target])
-        def candidate(vertex):
-            distance, faces = index.nearest(exact[vertex])
-            return Fraction(*distance), vertex, faces
-        distance, vertex, faces = max(map(candidate, ids), key=lambda row: row[0])
-        metres_squared = distance / scale**2
-        lower = isqrt(metres_squared.numerator * 1_000_000 // metres_squared.denominator) - 1
-        fit.verify_lower(exact[vertex], triangles[target], scale, lower)
-        result[target] = {"oppositeSourceVertex": vertex, "nearestFaces": faces,
-                          "strictLowerMillimetres": lower}
-    return result
+    return exact_original_difference(vertices, meshes,
+                                     (("detailed", range(split, split + NATIVE[0])), ("native", range(DETAIL[0]))))
 
 
 if __name__ == "__main__":
