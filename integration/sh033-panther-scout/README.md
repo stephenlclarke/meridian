@@ -20,6 +20,8 @@ python3 -B tools/verify_panther_scout_station.py
 python3 -B tools/measure_panther_scout_fit.py
 ```
 
+The default write and `--check` modes use the committed definition and clearance fixtures. For scratch copies, pass `--output` or `--fixtures` with a JSON path under the system temporary directory outside the checkout. Use separate filenames that can be distinguished on case-insensitive filesystems. Both directories must already exist.
+
 The optional validator argument uses the already-built actual executable, not a mock or a compiler. `VALIDATOR-RECEIPT.json` records the actual author-stage run using the release binary from the earlier Hull Studio source `1789030980e0d2a7897c2dc48518fad728c9bbf2` (tree `fb22a072408e94b4553ea9c5e586916ff7e6ecae`): four open paths passed together with exit zero, and each of the four solid paths independently refused with exit one. The validator and input hashes are retained. The fit replay requires the existing pinned scientific requirements and Python assertions enabled. This receipt records the original author-stage validator. The candidate also reruns these five cases through its own hull tool.
 
 ## Ordinary stock Showroom

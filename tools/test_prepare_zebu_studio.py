@@ -1,4 +1,5 @@
 """SH036 original-data, envelope and tangible source-contact regressions."""
+import hashlib
 import json
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
@@ -31,6 +32,13 @@ class ZebuStudioTests(unittest.TestCase):
             for name, data in files.items():
                 with self.subTest(name=name):
                     self.assertEqual((folder / name).read_bytes(), data)
+
+    def test_all_declared_replay_pins_match(self):
+        criteria = json.loads((INTEGRATION / 'CRITERIA.json').read_bytes())
+        root = INTEGRATION.parents[1]
+        for name, expected in criteria['replayPins'].items():
+            with self.subTest(pin=name):
+                self.assertEqual(hashlib.sha256((root / name).read_bytes()).hexdigest(), expected)
 
     def test_identity_units_and_unknown_operational_authority(self):
         d = self.definition
