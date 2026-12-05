@@ -620,6 +620,72 @@ fn wolf_citadel_showroom_inspection_preserves_catalogue_kind_and_refuses_exchang
 }
 
 #[test]
+fn showroom_empty_search_hides_models_and_refuses_stale_exchange_selection() {
+    let catalogue = catalogue();
+    let world = world();
+    let before_world = world.save_bytes().unwrap_or_else(|error| panic!("{error}"));
+    for id in ["SH141", "SH156", "SH161"] {
+        let offers = [ShipExchange {
+            object: id,
+            purchase_tenths: 1,
+            trade_in_tenths: 0,
+            refusal: None,
+        }];
+        let mut ctx = context(&world, &catalogue);
+        ctx.models = &crate::authored_hull::STOCK_MODELS;
+        ctx.exchanges = &offers;
+        let mut ui = DockedScreens::new(SystemId::AVENOR, id);
+        ui.open(Screen::Showroom);
+        assert!(
+            ui.frame(&ctx, view())
+                .models
+                .iter()
+                .any(|model| model.object == id)
+        );
+        assert_eq!(key(&mut ui, &ctx, Key::Search), Outcome::Updated);
+        let frame = ui.frame(&ctx, view());
+        let query = "no-such-catalogue-object-141-156-161";
+        assert!(catalogue.search_showroom(query).is_empty());
+        assert_eq!(
+            ui.handle(Input::Text(query.into()), &frame, &ctx),
+            Outcome::Updated
+        );
+        assert_eq!(ui.selected_ship(), id);
+        let empty = ui.frame(&ctx, view());
+        assert!(
+            empty
+                .labels
+                .iter()
+                .any(|label| label.text == "No matching catalogue object"
+                    && label.ink == Ink::Orange)
+        );
+        assert!(empty.models.is_empty());
+        assert!(!empty.hits.iter().any(|hit| matches!(
+            hit.control,
+            Control::SelectShip(_) | Control::Key(Key::Exchange)
+        )));
+        assert_eq!(key(&mut ui, &ctx, Key::Confirm), Outcome::Updated);
+        assert_eq!(
+            key(&mut ui, &ctx, Key::Exchange),
+            Outcome::Refused("Select a visible catalogue entry".into())
+        );
+        assert_eq!(key(&mut ui, &ctx, Key::Search), Outcome::Updated);
+        assert_eq!(key(&mut ui, &ctx, Key::ClearSearch), Outcome::Updated);
+        assert!(
+            ui.frame(&ctx, view())
+                .models
+                .iter()
+                .any(|model| model.object == id)
+        );
+        assert_eq!(ui.selected_ship(), id);
+    }
+    assert_eq!(
+        world.save_bytes().unwrap_or_else(|error| panic!("{error}")),
+        before_world
+    );
+}
+
+#[test]
 fn newt_capsule_is_searchable_and_its_never_purchase_policy_refuses_an_offer() {
     let catalogue = catalogue();
     let world = world();
