@@ -715,3 +715,5 @@ tools/measure_harrier_air.py text eol=lf
 tools/prepare_harrier_geometry.py text eol=lf
 tools/prepare_harrier_studio.py text eol=lf
 tools/verify_harrier_geometry.py text eol=lf
+
+assets/fleet/sh002/resource.toml -text
