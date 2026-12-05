@@ -717,3 +717,5 @@ tools/prepare_harrier_studio.py text eol=lf
 tools/verify_harrier_geometry.py text eol=lf
 
 assets/fleet/sh002/resource.toml -text
+
+assets/fleet/sh003/resource.toml -text

@@ -13,3 +13,4 @@ from the repository root.
 | ID | Catalogue name | Detailed faces | Installed native faces | Archived native matches installed | Source receipt |
 | --- | --- | ---: | ---: | --- | --- |
 | SH002 | Gyrfalcon Assault | 4,600 | 340 | Yes | [Source](../integration/sh002-gyrfalcon-assault/SOURCE.json) |
+| SH003 | Gyrfalcon Command | 7,480 | 364 | Yes | [Source](../integration/sh003-gyrfalcon-command/SOURCE.json) |
