@@ -1,6 +1,7 @@
 //! Source-bound SH029 rounded supports for explicit geometric qualification.
 use crate::docking::{RigidPose, Vec3};
-use crate::mule::{EnvelopeError, MULE_CLEARANCE_METRES, SmoothPiece};
+use crate::goshawk::{calibrated_pieces, source_sweep_clears};
+use crate::mule::{EnvelopeError, SmoothPiece};
 use std::sync::Arc;
 
 pub const OKAPI_PIECES: usize = 26;
@@ -24,35 +25,14 @@ impl OkapiHullSource {
         if vertices != VERTICES || membership != MEMBERSHIP {
             return Err(EnvelopeError::ChangedSource);
         }
-        let count = DETAILED_VERTICES + NATIVE_VERTICES;
-        let header = vertices.get(..16).ok_or(EnvelopeError::InvalidContent)?;
-        let data = vertices.get(16..).ok_or(EnvelopeError::InvalidContent)?;
-        let (points, trailing) = data.as_chunks::<24>();
-        if header.get(..8) != Some(b"MSH029V1")
-            || header.get(8..12) != Some(&(DETAILED_VERTICES as u32).to_le_bytes())
-            || header.get(12..16) != Some(&(NATIVE_VERTICES as u32).to_le_bytes())
-            || !trailing.is_empty()
-            || points.len() != count
-            || membership.len() != count
-        {
-            return Err(EnvelopeError::InvalidContent);
-        }
-        let mut assigned: [Vec<Vec3>; OKAPI_PIECES] = core::array::from_fn(|_| Vec::new());
-        for (point, slot) in points.iter().zip(membership) {
-            let group = assigned
-                .get_mut(usize::from(*slot))
-                .ok_or(EnvelopeError::InvalidContent)?;
-            group.push(decode_point(point));
-        }
-        let built = assigned
-            .into_iter()
-            .map(|points| SmoothPiece::new(points, MULE_CLEARANCE_METRES))
-            .collect::<Result<Vec<_>, _>>()?;
-        let pieces: [SmoothPiece; OKAPI_PIECES] = built
-            .try_into()
-            .map_err(|_| EnvelopeError::InvalidContent)?;
         Ok(Self {
-            pieces: Arc::new(pieces),
+            pieces: calibrated_pieces(
+                vertices,
+                membership,
+                b"MSH029V1",
+                DETAILED_VERTICES,
+                NATIVE_VERTICES,
+            )?,
         })
     }
 
@@ -68,21 +48,14 @@ impl OkapiHullSource {
         angular_travel: f64,
         triangle: [Vec3; 3],
     ) -> Result<bool, EnvelopeError> {
-        for piece in self.pieces.iter() {
-            if !piece.sweep_clears_triangle(start, end, angular_travel, triangle)? {
-                return Ok(false);
-            }
-        }
-        Ok(true)
+        source_sweep_clears(
+            self.pieces.as_ref(),
+            start,
+            end,
+            angular_travel,
+            &[triangle],
+        )
     }
-}
-
-fn decode_point(point: &[u8; 24]) -> Vec3 {
-    let mut coordinates = [0.0; 3];
-    for (value, word) in coordinates.iter_mut().zip(point.as_chunks::<8>().0) {
-        *value = f64::from_le_bytes(*word);
-    }
-    Vec3::new(coordinates[0], coordinates[1], coordinates[2])
 }
 
 #[cfg(test)]
