@@ -33,9 +33,12 @@ SteveMBA verified the source geometry, fit, contact and original-to-original dif
 
 ```bash
 python3 -B tools/prepare_okapi_geometry.py --check
+python3 -B tools/prepare_okapi_studio.py --check
 python3 -B tools/verify_okapi_geometry.py
 cargo test --locked -p meridian-core okapi::tests:: -- --nocapture
 ```
+
+The Studio generator uses the committed definition by default. To write or check a scratch copy, pass `--output` with a JSON path in the system temporary directory outside the checkout.
 
 ## Stock Showroom and engineering references
 

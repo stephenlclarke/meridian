@@ -5,7 +5,8 @@ import json
 import math
 from pathlib import Path
 
-from prepare_vulture_mk_i_geometry import ASSETS, LEGACY, PINS, PROXY, SCALE, prepare, require, source_models
+from atomic_asset_output import checked_directory, checked_file, replace_output, temporary_path
+from prepare_vulture_mk_i_geometry import ASSETS, LEGACY, PINS, PROXY, ROOT, SCALE, prepare, require, source_models
 from verify_vulture_mk_i_geometry import INTEGRATION, verify
 
 
@@ -62,16 +63,28 @@ def definition():
     }
 
 
-def main():
+def studio_output(selected):
+    require('..' not in selected.parts, 'Vulture Studio output must not contain parent components')
+    path, scratch = temporary_path(selected.absolute())
+    if path != OUTPUT:
+        require(path.suffix == '.json' and path.is_relative_to(scratch) and not path.is_relative_to(ROOT),
+                'Choose the Vulture Studio definition or a temporary JSON file')
+    checked_directory(path.parent)
+    return checked_file(path)
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', type=Path, default=OUTPUT)
+    parser.add_argument('--output', type=Path, default=OUTPUT,
+                        help='canonical definition or a JSON file in the system temporary directory')
     parser.add_argument('--check', action='store_true')
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    output = studio_output(args.output)
     data = (json.dumps(definition(), allow_nan=False, separators=(',', ':')) + '\n').encode()
     if args.check:
-        require(args.output.read_bytes() == data, 'changed Vulture Mk I Studio definition')
+        require(output.read_bytes() == data, 'changed Vulture Mk I Studio definition')
     else:
-        args.output.write_bytes(data)
+        replace_output(output, data)
 
 
 if __name__ == '__main__':

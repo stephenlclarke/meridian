@@ -7,10 +7,15 @@ from pathlib import Path
 import re
 import tomllib
 
-from atomic_asset_output import replace_output
+from atomic_asset_output import checked_directory, checked_file, replace_output
 from import_goshawk_envelope_source import components
 
 ROOT = Path(__file__).resolve().parents[1]
+REGISTERED_RECEIPTS = {
+    "SH002": "integration/sh002-gyrfalcon-assault/SOURCE.json",
+    "SH003": "integration/sh003-gyrfalcon-command/SOURCE.json",
+    "SH004": "integration/sh004-gyrfalcon-patrol/SOURCE.json",
+}
 
 
 def mesh(model, start):
@@ -26,8 +31,9 @@ def definition(receipt):
     identity = receipt["id"]
     if not re.fullmatch(r"SH[0-9]{3}", identity):
         raise ValueError("Invalid original catalogue ID")
-    folder = ROOT / "assets/fleet" / identity.lower()
-    data = (folder / "resource.toml").read_bytes()
+    folder = checked_directory(ROOT / "assets/fleet" / identity.lower())
+    resource = checked_file(folder / "resource.toml")
+    data = resource.read_bytes()
     if sha256(data).hexdigest() != receipt["resourceSHA256"]:
         raise ValueError("Changed registered ship resource")
     source = tomllib.loads(data.decode())
@@ -56,14 +62,32 @@ def definition(receipt):
     return package
 
 
-def main():
+def checked_receipt(selected):
+    selection = selected.absolute()
+    if ".." in selection.parts:
+        raise ValueError("Receipt path must not contain parent components")
+    for identity, relative in REGISTERED_RECEIPTS.items():
+        canonical = ROOT / relative
+        if selection == canonical:
+            checked_directory(canonical.parent)
+            receipt = checked_file(canonical)
+            if receipt.is_file():
+                return identity, receipt
+    raise ValueError("Choose a stock SOURCE.json receipt registered with this producer")
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("receipt", type=Path, help="SOURCE.json beside the stock package")
+    parser.add_argument("receipt", type=Path, help="bundled SOURCE.json beside the stock package under integration/")
     parser.add_argument("--check", action="store_true")
-    args = parser.parse_args()
-    package = definition(json.loads(args.receipt.read_bytes()))
+    args = parser.parse_args(argv)
+    identity, receipt_path = checked_receipt(args.receipt)
+    receipt = json.loads(receipt_path.read_bytes())
+    if not isinstance(receipt, dict) or receipt.get("id") != identity:
+        raise ValueError("Receipt identity differs from its integration directory")
+    path = checked_file(receipt_path.with_name(identity + "-STUDIO.json"))
+    package = definition(receipt)
     data = (json.dumps(package, separators=(",", ":"), allow_nan=False) + "\n").encode()
-    path = args.receipt.with_name(package["id"] + "-STUDIO.json")
     if args.check:
         if path.read_bytes() != data:
             raise ValueError("Changed registered inspection package")
