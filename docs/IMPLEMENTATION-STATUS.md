@@ -50,7 +50,7 @@ The [ordinary clue journal](../integration/unwritten-route/README.md) reads the 
 
 The [six paid passenger cabin layouts](PASSENGER-CABINS.md) use actual hold and equipment capacity. The original G04 finite pair requires separate current consent, two distinct private awake cabin reservations, physical Renas reception or Avenor cancellation, and durable settlement once. The source candidate includes focused core and desktop regressions but awaits owned compilation, review, hosted and native testing. General life-support damage, hull-loss custody and other passenger contracts are open.
 
-[G05 Three-view Orbital Outlook](ORBITAL-OUTLOOK.md) uses its own passenger batch, two cabin reservations, ordered views of three Renas markers, and a physical Avenor care receipt. The source candidate handles unread and completed marker loss after laser hits, and closes passenger custody after fatal hull loss. Mac focused tests at `5d62b509` passed the two marker outcomes and the fatal solar approach. The later laser receipt checks, full native play and the shared G05/G10 targeting path need separate acceptance.
+[G05 Three-view Orbital Outlook](ORBITAL-OUTLOOK.md) uses its own passenger batch, two cabin reservations, ordered views of three Renas markers, and a physical Avenor care receipt. The source candidate handles unread and completed marker loss after laser hits, and closes passenger custody after fatal hull loss. Mac focused tests at `c7785fcc` passed the marker outcomes, laser receipt validation and fatal solar approach. The unpaid return regression passed at `f53bd93d`. Full native play and shared G05/G10 targeting need separate acceptance.
 
 ## Medusa Showroom inspection
 
