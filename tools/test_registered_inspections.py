@@ -111,6 +111,15 @@ class RegisteredInspectionTests(unittest.TestCase):
     def test_frog_station_retains_the_earlier_native_archive(self):
         self.check_earlier_native_archive("SH034", "integration/sh034-frog-station/SOURCE.json", 1624)
 
+    def test_dhole_haven_registered_meshes(self):
+        self.check_package(
+            "integration/sh102-dhole-haven/SOURCE.json",
+            "SH102", "Dhole Haven", 6336, 512,
+        )
+
+    def test_dhole_haven_retains_the_earlier_native_archive(self):
+        self.check_earlier_native_archive("SH102", "integration/sh102-dhole-haven/SOURCE.json", 1624)
+
     def test_documented_relative_check(self):
         script = ROOT / "tools/prepare_registered_inspection.py"
         with chdir(ROOT), patch.object(sys, "argv", [str(script), str(ASSAULT_RECEIPT), "--check"]):
