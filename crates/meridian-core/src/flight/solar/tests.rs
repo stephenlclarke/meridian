@@ -1480,7 +1480,7 @@ fn senn_permit_binds_paid_fit_and_reserves_one_tonne_across_continue() {
     assert!(!lost.recorder_complete());
     assert_eq!(lost.credits_tenths(), cash_before_loss);
     assert_eq!(lost.service_snapshot().unwrap().used_tonnes, before);
-    let scene = lost.recorder_encounter().expect("surviving SH141 exterior");
+    let scene = lost.recorder_encounter().unwrap();
     assert!(lost.recorder_cradle_intact() && !lost.recorder_in_space());
     assert!(
         !lost
