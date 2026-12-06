@@ -88,6 +88,15 @@ pub struct SystemId {
     pub system: u16,
 }
 impl SystemId {
+    pub const CEDAMAR: Self = Self {
+        galaxy: 0,
+        system: 85,
+    };
+    pub const CELALEN: Self = Self {
+        galaxy: 0,
+        system: 241,
+    };
+
     pub const LARERIA: Self = Self {
         galaxy: 0,
         system: 91,

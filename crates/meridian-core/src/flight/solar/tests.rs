@@ -975,3 +975,54 @@ fn fitted_partially_charged_emp_keeps_actual_final_transfer_when_solar_heat_kill
     assert_eq!(cold.emp_snapshot(), Some(emp));
     assert_eq!(cold.combat_snapshot(), world.combat_snapshot());
 }
+
+#[test]
+fn original_clinic_ports_require_physical_entry_and_retain_the_current_visit_on_continue() {
+    use crate::navigation::{DockOrigin, OriginalNavigation};
+
+    let mut world = earned_world(19407);
+    module(&mut world, ModuleKind::FuelScoops);
+    world.request_refuel(world.snapshot().tick).unwrap();
+    let catalogue = OriginalNavigation::bundled().unwrap();
+    let origin = world.current_dock_context().unwrap().system();
+    let route = catalogue
+        .fewest_jumps(origin, SystemId::CEDAMAR, 9.0, 9.0)
+        .unwrap();
+    let owner = world.commander_id().unwrap();
+    for station in route.into_iter().skip(1).chain([SystemId::CELALEN]) {
+        let departure = world.current_dock_context().unwrap();
+        let distance = catalogue.distance_ly(departure.system(), station).unwrap();
+        let minimum_fuel = (10.0 * distance).ceil() as u16;
+        if fuel(&world) < minimum_fuel {
+            solar_approach(&mut world);
+            let needed = minimum_fuel - fuel(&world).min(minimum_fuel);
+            if needed > 0 {
+                refill_solar(&mut world, needed);
+            }
+        } else {
+            launch(&mut world);
+        }
+        assert!(!world.dock_context_is_current(&departure));
+        world.request_jump(station, world.snapshot().tick).unwrap();
+        let ticks = world
+            .snapshot()
+            .navigation
+            .unwrap()
+            .travel
+            .unwrap()
+            .remaining_ticks;
+        for _ in 0..ticks {
+            world.step(FlightInput::default()).unwrap();
+        }
+        assert!(world.current_dock_context().is_none());
+        crate::flight::missiles::tests::dock(&mut world);
+        let admission = world.current_dock_context().unwrap();
+        assert_eq!(admission.origin(), DockOrigin::PhysicalEntry);
+        assert_eq!(admission.owner(), owner);
+        assert_eq!(admission.station_class(), "main-orbital");
+        assert_eq!(admission.system(), station);
+        assert!(admission.visit() > departure.visit());
+        world = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+        assert_eq!(world.current_dock_context(), Some(admission));
+    }
+}
