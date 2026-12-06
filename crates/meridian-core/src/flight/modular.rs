@@ -1015,6 +1015,37 @@ fn validate_module_purchase(e: &Event, owner: u64, mut transaction: u32) -> Resu
 }
 
 impl State {
+    pub(super) fn extraction_scoop_at(
+        &self,
+        revision: u64,
+        owner: u64,
+    ) -> Result<Option<u64>, SaveError> {
+        let ledger = self.ledger_at_revision(owner, revision)?;
+        Ok((|| {
+            ledger.fitted(ModuleSlot::Targeting)?;
+            ledger.fitted(ModuleSlot::MiningTargeting)?;
+            Some(ledger.fitted(ModuleSlot::UtilityFuelScoops)?.id)
+        })())
+    }
+    pub(super) fn extraction_fit_at(
+        &self,
+        revision: u64,
+        owner: u64,
+    ) -> Result<Option<[u64; 4]>, SaveError> {
+        let ledger = self.ledger_at_revision(owner, revision)?;
+        let items = (|| {
+            Some([
+                ledger.fitted(ModuleSlot::Targeting)?.id,
+                ledger.fitted(ModuleSlot::MiningTargeting)?.id,
+                ledger
+                    .fitted(ModuleSlot::FrontLaser)
+                    .filter(|i| i.kind == ModuleKind::MiningLaser)?
+                    .id,
+                ledger.fitted(ModuleSlot::UtilityFuelScoops)?.id,
+            ])
+        })();
+        Ok(items)
+    }
     fn ledger_at_revision(&self, owner: u64, revision: u64) -> Result<Ledger, SaveError> {
         let mut ledger = self.born_ledger(owner)?;
         let mut counters = [0; 2];

@@ -53,6 +53,12 @@ impl State {
             collected: Arc::clone(&self.collected),
         }
     }
+    pub(crate) fn expiry_for(&self, id: super::AsteroidId) -> Option<(u64, u64)> {
+        self.expired
+            .get(usize::from(id.ordinal()))
+            .copied()
+            .flatten()
+    }
     pub(crate) fn expiry_receipts(&self) -> impl Iterator<Item = (u64, u64)> + '_ {
         self.expired.iter().flatten().copied()
     }

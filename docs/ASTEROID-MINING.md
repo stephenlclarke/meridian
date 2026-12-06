@@ -45,3 +45,11 @@ Six pure component tests cover source literals, damage/release/grid/motion, exac
 ## Fuel Scoops follow-up source closure
 
 The [Fuel Scoops trace](FUEL-SCOOPS.md) now pins the original base 1,900 CR/TL4 catalogue, genuine paid utility fit, native manual/automatic pickup differences and real ore offer/actor/binding/collection chain. All 171 inspected ship TOMLs and retained activations supply no cargo nativeHull record; the reached cargo shape is Geometry's generic asteroid/cargo octahedron. The following assignment forbids placeholder geometry or fallback preservation, so positive physical collection remains blocked on a concrete eligible original cargo/ore geometry definition and its provenance/physical binding. That fallback was not promoted, copied or shrunk, and NoScoops was not reclassified as acceptance. Existing work/resources/caps, source assertions and 15 UNRUN tests are unchanged.
+
+## Measured extraction at Avenor
+
+Fit a targeting core, Mining Targeting Module, Mining Laser and Fuel Scoops. Leave twelve tonnes of hold space and enough fuel for Renas. At the Avenor main orbital, open Commander Details and press **M** to review the permit. **Enter** accepts and **B** returns to the board.
+
+In Avenor space select field 5, rock 0. Its original yield is twenty tonnes of Minerals. Use the selected mining tool and collect the first twelve original fragments. The contract keeps these tonnes in protected custody. Ordinary market Minerals cannot complete it. Each scoop must enclose the whole fragment below and in front of the hull. Match its speed and steady the ship before intake.
+
+Fly to Renas and enter the main orbital. Press **M** to review grading, then confirm. Each original tonne becomes one linked 1,000 kg product. Press **M** again to review delivery. Confirming delivery pays 890 CR and records the measured-extraction family trace. **U** at Avenor reviews an unpaid return. Leaving Avenor after extraction with originals still in space forfeits those reservations. Return surviving held property to Avenor.

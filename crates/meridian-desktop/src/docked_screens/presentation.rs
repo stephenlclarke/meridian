@@ -115,8 +115,9 @@ pub(crate) fn commander_frame(
     profile: &crate::profile::Profile,
     v: Viewport,
     notice: Option<&str>,
+    extraction: Option<meridian_core::ExtractionReview>,
 ) -> Frame {
-    use meridian_core::{FlightMode, navigation::OriginalNavigation};
+    use meridian_core::{ExtractionAction, FlightMode, navigation::OriginalNavigation};
 
     let mut f = empty_frame(
         v,
@@ -135,6 +136,51 @@ pub(crate) fn commander_frame(
         ink: Ink::Cyan,
         clip: canvas,
     });
+    if let Some(review) = extraction {
+        let (title, detail) = match review.action {
+            ExtractionAction::Accept => (
+                "Measured extraction permit",
+                "Reserve 12 hold tonnes for Avenor field 5, rock 0. Use your fitted mining targeting module and laser. Scoop the first twelve original fragments and take them to Renas for grading. Delivery pays 890 CR.",
+            ),
+            ExtractionAction::Process => (
+                "Grade twelve measured fragments",
+                "Renas will convert each original tonne into its own graded product. Deliver the twelve products separately at the receiving desk.",
+            ),
+            ExtractionAction::Receive => (
+                "Deliver graded products",
+                "Renas will take custody of the twelve products, pay 890 CR and record the family trace.",
+            ),
+            ExtractionAction::Return => (
+                "Return the extraction permit",
+                "Avenor will recover the remaining contract property and close the permit without payment.",
+            ),
+        };
+        label(&mut f, title, 16.0, 67.0, Ink::Yellow, canvas);
+        let rows = wrapped(detail, ((v.width - 32.0) / 7.5) as usize);
+        for (i, row) in rows.iter().enumerate() {
+            label(
+                &mut f,
+                row,
+                16.0,
+                93.0 + i as f64 * 18.0,
+                Ink::White,
+                canvas,
+            );
+        }
+        let bottom = 112.0 + rows.len() as f64 * 18.0;
+        label(
+            &mut f,
+            "Enter Confirm | B Back",
+            16.0,
+            bottom,
+            Ink::Cyan,
+            canvas,
+        );
+        if let Some(message) = notice {
+            label(&mut f, message, 16.0, bottom + 24.0, Ink::Orange, canvas);
+        }
+        return f;
+    }
     let controls = if !profile.playing() {
         label(
             &mut f,
@@ -229,8 +275,41 @@ pub(crate) fn commander_frame(
         }
     };
     label(&mut f, controls, 16.0, 175.0, Ink::Cyan, canvas);
+    let mut notice_top = 199.0;
+    if profile.playing() && !profile.is_medusa_preview() {
+        let world = &profile.world;
+        if let Some(review) = world.next_extraction_review() {
+            let title = match review.action {
+                ExtractionAction::Accept => "M Review measured extraction permit",
+                ExtractionAction::Process => "M Review Renas grading",
+                ExtractionAction::Receive => "M Review product delivery",
+                ExtractionAction::Return => unreachable!(),
+            };
+            label(&mut f, title, 16.0, notice_top, Ink::Cyan, canvas);
+            notice_top += 20.0;
+        }
+        if world
+            .review_measured_extraction(ExtractionAction::Return)
+            .is_some()
+        {
+            label(
+                &mut f,
+                "U Review unpaid permit return",
+                16.0,
+                notice_top,
+                Ink::Cyan,
+                canvas,
+            );
+            notice_top += 20.0;
+        }
+    }
     if let Some(notice) = notice {
-        let area = Rect::new(16.0, 199.0, v.width - 32.0, v.height - 231.0);
+        let area = Rect::new(
+            16.0,
+            notice_top,
+            v.width - 32.0,
+            v.height - notice_top - 32.0,
+        );
         for (index, row) in wrapped(notice, (area.width / 7.5) as usize)
             .into_iter()
             .enumerate()

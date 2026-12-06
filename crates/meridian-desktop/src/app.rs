@@ -202,6 +202,7 @@ struct App {
     focused: bool,
     docked: Option<Docked>,
     commander_open: bool,
+    extraction_review: Option<meridian_core::ExtractionReview>,
     modifiers: ModifiersState,
     cursor: [f64; 2],
     dragging: bool,
@@ -312,6 +313,7 @@ impl App {
             focused: true,
             docked: None,
             commander_open: false,
+            extraction_review: None,
             modifiers: ModifiersState::empty(),
             cursor: [0.0; 2],
             dragging: false,
@@ -740,12 +742,42 @@ impl App {
 
     fn leave_commander(&mut self) {
         self.commander_open = false;
+        self.extraction_review = None;
         self.quit_failed = false;
         self.reset_input();
     }
 
     // Returns false for shared profile and window shortcuts handled by key().
     fn commander_key(&mut self, code: KeyCode) -> bool {
+        use meridian_core::ExtractionAction;
+        if let Some(review) = self.extraction_review {
+            match code {
+                KeyCode::Escape | KeyCode::KeyB => self.extraction_review = None,
+                KeyCode::Enter => match self.game.settle_extraction(review) {
+                    Ok(message) => {
+                        self.extraction_review = None;
+                        self.notice.set(message)
+                    }
+                    Err(reason) => self.notice.warn(reason),
+                },
+                _ => {}
+            }
+            return true;
+        }
+        if self.game.playing() && !self.game.is_medusa_preview() {
+            self.extraction_review = match code {
+                KeyCode::KeyM => self.game.world.next_extraction_review(),
+                KeyCode::KeyU => self
+                    .game
+                    .world
+                    .review_measured_extraction(ExtractionAction::Return),
+                _ => None,
+            };
+            if self.extraction_review.is_some() {
+                self.notice = Notice::default();
+                return true;
+            }
+        }
         match code {
             KeyCode::Escape => return false,
             KeyCode::KeyN | KeyCode::KeyC if !self.game.playing() => return false,
@@ -1436,7 +1468,12 @@ impl App {
             return Ok(viewport(renderer)
                 .and_then(|[width, height]| ui::Viewport::new(width, height))
                 .map(|viewport| {
-                    ui::commander_frame(&self.game, viewport, self.notice.text.as_deref())
+                    ui::commander_frame(
+                        &self.game,
+                        viewport,
+                        self.notice.text.as_deref(),
+                        self.extraction_review,
+                    )
                 }));
         }
         Self::build_docked_frame(
