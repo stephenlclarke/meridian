@@ -1,5 +1,9 @@
 # Implementation and validation status
 
+## Cedamar clinic corridor
+
+The development chart admits individual stock-drive jumps between Lareria, Ilris, Cesarin, Vavetha, Celis, Cedamar and Celalen. A core regression follows the ordinary earned route from Renas, pays for two tanks and Fuel Scoops, flies each leg, docks through the physical port and reloads at every stop. The proposed paid Wayfarer campaign is a separate content package. [Pilot route](CEDAMAR-CLINIC-CORRIDOR.md)
+
 ## Published Preview 12
 
 Meridian `v0.12.0-preview.1` was published on 28 November 2026 at 04:10 UTC. Its annotated tag points to protected main `83ceae733d6e4f9cffc81c517fabb3eb7b39fba8`. All four public assets passed download verification. The Mac archive was compiled at the tagged commit. The Windows archive was compiled at `af8e64272e403d670d0a5f2f460ec07e4fc889ce`. Both revisions have Git tree `cc0d4d1caa4e69cc98db5498af91e834eb11e5e9`. All six exact-main CI jobs passed, including the Sonar quality gate. Sonar analysis `855e276d-b1f4-431a-9038-660dfd04b480` records the tagged commit as both revision and project version. [Release and checksums](https://github.com/stephenlclarke/meridian/releases/tag/v0.12.0-preview.1) · [Exact-main CI](https://github.com/stephenlclarke/meridian/actions/runs/46095731143)
