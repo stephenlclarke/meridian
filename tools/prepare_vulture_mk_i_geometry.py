@@ -11,6 +11,7 @@ from pathlib import Path
 import struct
 import tomllib
 
+from atomic_asset_output import checked_directory, checked_file, replace_output, temporary_path
 from import_goshawk_envelope_source import components, pin
 
 
@@ -26,8 +27,9 @@ LEGACY = 'a11fe16924d87d06021816f9037952afcbac08db'
 SCALE = Fraction(6000, 611)
 SOURCE_PATH = 'replacement-hulls/SH037-design.toml'
 SOURCE_SHA = 'c00f8163a07a5c90c2867334d03e275311afb3060ea5434841b6ab6005553f23'
+CONTRACT = 'contract.toml'
 PINS = {
-    'contract.toml': '1205c491e12819aaed94eff59ab4c8e22bc52cea61abbdbdb77834fa03301099',
+    CONTRACT: '1205c491e12819aaed94eff59ab4c8e22bc52cea61abbdbdb77834fa03301099',
     'engineering.json': '0043c48d88c2c86063ad8aaaf99870dba03fbef733d5ed553f0db3066db50345',
     'native-export.json': 'e56098421799168e67178fe5fee7c8b5d829142af921a24e425d7f508d556ca6',
     'resource.toml': '4719491723bbaffa5901691987a7b980053d5d0b63c8afc10f3882c31139de78',
@@ -47,11 +49,16 @@ def document(data):
     return (json.dumps(data, indent=2, allow_nan=False) + '\n').encode()
 
 
+def read_asset(folder, name):
+    path, _ = temporary_path((folder / name).absolute())
+    return checked_file(path).read_bytes()
+
+
 def authenticate(folder):
-    raw = {name: (folder / name).read_bytes() for name in PINS}
+    raw = {name: read_asset(folder, name) for name in PINS}
     for name, data in raw.items():
         require(hashlib.sha256(data).hexdigest() == PINS[name], 'changed SH037 original: ' + name)
-    resource, contract = (tomllib.loads(raw[name].decode()) for name in ('resource.toml', 'contract.toml'))
+    resource, contract = (tomllib.loads(raw[name].decode()) for name in ('resource.toml', CONTRACT))
     export, engineering = (json.loads(raw[name]) for name in ('native-export.json', 'engineering.json'))
     require(resource['id'] == contract['id'] == export['id'] == engineering['id'] == 'SH037'
             and resource['name'] == contract['name'] == 'Vulture Mk I', 'wrong SH037 variant')
@@ -59,10 +66,10 @@ def authenticate(folder):
             and export['sourceSHA256'] == contract['source']['geometrySHA256']
             == engineering['detailedSourceSHA256'] == SOURCE_SHA
             and export.get('coordinateUnits') is None, 'wrong SH037 relative source')
-    require(engineering['contractSHA256'] == PINS['contract.toml']
+    require(engineering['contractSHA256'] == PINS[CONTRACT]
             and Fraction(engineering['metresPerSourceUnitExact']) == SCALE
-            and engineering['metresPerSourceUnit'] == float(SCALE)
-            and engineering['targetDetailedLengthMetres'] == 30.0
+            and engineering['metresPerSourceUnit'].as_integer_ratio() == float(SCALE).as_integer_ratio()
+            and engineering['targetDetailedLengthMetres'].as_integer_ratio() == (30, 1)
             and engineering['dryMassKilograms'] == 51330, 'wrong adopted SH037 engineering')
     require(resource['nativeDesign'] == export['nativeDesign']
             and contract['geometry']['nativeFaceLimit'] == 512, 'wrong SH037 native archive')
@@ -142,7 +149,7 @@ def certify_proxy(proxy, source):
     require(all(len(face) == len(set(face)) == 3
                 and all(type(i) is int and 0 <= i < len(vertices) and slots[i] == slots[face[0]] for i in face)
                 for face in faces), 'proxy face leaves its support')
-    require(set(i for face in faces for i in face) == set(range(len(vertices))), 'unused proxy vertex')
+    require({i for face in faces for i in face} == set(range(len(vertices))), 'unused proxy vertex')
     source_vertices = [metres(point) for model, _ in source for point in model['vertices']]
     source_groups = b''.join(groups for _, groups in source)
     cloud = dyadic(source_vertices + [metres(point) for point in vertices])
@@ -181,7 +188,7 @@ def encode_visual(model):
 
 def prepare(folder):
     _, _, originals = source_models(folder)
-    raw_proxy = (folder / PROXY).read_bytes()
+    raw_proxy = read_asset(folder, PROXY)
     proxy = json.loads(raw_proxy)
     certify_proxy(proxy, originals)
     model_entries = [*originals, ({'vertices': proxy['vertices'], 'faces': proxy['triangles']}, bytes(proxy['groups']))]
@@ -219,17 +226,21 @@ def prepare(folder):
     return output
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--assets', type=Path, default=ASSETS)
     parser.add_argument('--check', action='store_true')
-    args = parser.parse_args()
-    for name, data in prepare(args.assets).items():
-        target = args.assets / name
+    args = parser.parse_args(argv)
+    folder, _ = temporary_path(args.assets.absolute())
+    checked_directory(folder)
+    outputs = prepare(folder)
+    targets = {name: checked_file(folder / name) for name in outputs}
+    for name, data in outputs.items():
+        target = targets[name]
         if args.check:
             require(target.read_bytes() == data, 'changed encoded SH037 file: ' + name)
         else:
-            target.write_bytes(data)
+            replace_output(target, data)
 
 
 if __name__ == '__main__':

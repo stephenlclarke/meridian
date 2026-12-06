@@ -190,11 +190,63 @@ class TestPantherExplorerSources(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'misses a separating plane'):
             proof.separating_planes([[(0, 0, 0), (2, 0, 0)]], [(1, 0, 0)], [(1, 0, 0)])
 
+    def test_studio_cli_validates_destinations_before_generation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            existing = folder / 'original.json'
+            existing.write_bytes(b'unchanged')
+            bad_paths = [folder / 'wrong.txt', folder / 'missing' / 'result.json',
+                         folder / '..' / 'outside.json', proof.INTEGRATION / 'other.json']
+            directory = folder / 'directory.json'
+            directory.mkdir()
+            bad_paths.append(directory)
+            redirect = folder / 'redirect.json'
+            try:
+                redirect.symlink_to(existing)
+            except OSError:
+                pass  # Windows can deny symlink creation without developer mode.
+            else:
+                bad_paths.append(redirect)
+                redirected_directory = folder / 'redirected-directory'
+                redirected_directory.symlink_to(directory, target_is_directory=True)
+                bad_paths.append(redirected_directory / 'result.json')
+            for path in bad_paths:
+                for mode in ([], ['--check']):
+                    with self.subTest(path=path, mode=mode), mock.patch.object(studio, 'definition') as generate:
+                        with self.assertRaises(ValueError):
+                            studio.main(['--output', str(path), *mode])
+                        generate.assert_not_called()
+            with mock.patch.object(studio, 'definition') as generate:
+                with self.assertRaisesRegex(ValueError, 'requires an existing definition'):
+                    studio.main(['--output', str(folder / 'not-generated.json'), '--check'])
+                generate.assert_not_called()
+            self.assertEqual(existing.read_bytes(), b'unchanged')
+            self.assertEqual(list(directory.iterdir()), [])
+
+    def test_studio_cli_replaces_only_selected_scratch_entry(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            retained = folder / 'original.json'
+            retained.write_bytes(b'unchanged')
+            output = folder / 'new.json'
+            try:
+                output.hardlink_to(retained)
+            except OSError:
+                self.skipTest('Hard links unavailable on this filesystem')
+            studio.main(['--output', str(output)])
+            studio.main(['--output', str(output), '--check'])
+            self.assertEqual(retained.read_bytes(), b'unchanged')
+            self.assertEqual(output.read_bytes(), studio.OUTPUT.read_bytes())
+
     def test_fit_contact_and_numerical_helper_pins(self):
         criteria = json.loads((proof.INTEGRATION / 'CRITERIA.json').read_bytes())
         replay = criteria['independentReplay']
         for name, expected in (replay['tools'] | replay['fixtures']).items():
             self.assertEqual(hashlib.sha256((proof.ROOT / name).read_bytes()).hexdigest(), expected)
+        for name, expected in criteria['replayPins'].items():
+            with self.subTest(pin=name):
+                self.assertEqual(hashlib.sha256((proof.ROOT / name).read_bytes()).hexdigest(), expected)
+        self.assertRegex(criteria['hullStudio']['installedExport']['testedConfigurationRevision'], r'^[0-9a-f]{40}$')
         for name, expected in criteria['air']['reports'].items():
             self.assertEqual(hashlib.sha256((proof.INTEGRATION / name).read_bytes()).hexdigest(), expected)
         summary = json.loads((proof.INTEGRATION / 'SURFACE-FIT.json').read_bytes())['summary']
