@@ -140,7 +140,7 @@ impl World {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::docking::Basis3;
 
@@ -159,7 +159,7 @@ mod tests {
         }
         panic!("ship did not stop");
     }
-    fn reach_first_receiver() -> World {
+    pub(in crate::flight::charter_inquiry) fn reach_first_receiver() -> World {
         let mut world = ok(World::new_commander(936));
         let review = ok(world.review_charter_inquiry());
         ok(world.confirm_charter_inquiry(review, |_| Ok(())));

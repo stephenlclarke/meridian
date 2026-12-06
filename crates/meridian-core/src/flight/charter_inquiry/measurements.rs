@@ -379,3 +379,33 @@ impl World {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn c01_charter_recovers_on_the_next_step_when_the_dwell_witness_is_unavailable() {
+        let mut world = super::super::sight::tests::reach_first_receiver();
+        let step = |w: &mut World| {
+            w.step(FlightInput::default())
+                .unwrap_or_else(|e| panic!("{e:?}"))
+        };
+        for _ in 0..59 {
+            step(&mut world);
+        }
+        let trace = world
+            .charter_inquiry
+            .capture
+            .as_mut()
+            .unwrap_or_else(|| panic!("active sight"));
+        trace.peers.clear();
+        step(&mut world);
+        assert!(world.charter_reference_exposure().is_none());
+        for _ in 0..719 {
+            step(&mut world);
+        }
+        assert_eq!(world.charter_measured_receivers(), 0);
+        step(&mut world);
+        assert_eq!(world.charter_measured_receivers(), 1);
+    }
+}
