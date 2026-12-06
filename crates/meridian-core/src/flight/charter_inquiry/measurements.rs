@@ -31,6 +31,38 @@ impl Trace {
             ticks: 0,
         }
     }
+    pub(super) fn clear_for_step(
+        &self,
+        world: &World,
+        observer: Anchor,
+        current: &MissileScene,
+        range: f64,
+    ) -> bool {
+        let elapsed = self.ticks % CHUNK;
+        let scene = if elapsed == 0 {
+            current
+        } else if let Some(scene) = self.peers.last() {
+            scene
+        } else {
+            return false;
+        };
+        let Some(pose) = observer.observer() else {
+            return false;
+        };
+        let origin = pose.position;
+        let d = pose.orientation.z;
+        world.charter_history_clear(
+            observer,
+            scene,
+            elapsed,
+            origin,
+            Vec3::new(
+                origin.x + d.x * range,
+                origin.y + d.y * range,
+                origin.z + d.z * range,
+            ),
+        )
+    }
     pub(super) fn push(&mut self, input: FlightInput, peers: MissileScene) {
         if self.ticks.is_multiple_of(CHUNK) {
             self.peers.push(peers);
@@ -255,10 +287,10 @@ impl World {
         first_pulse: u64,
         last_pulse: u64,
         period: u64,
-    ) {
+    ) -> bool {
         let ordinal = self.charter_measured_receivers();
         if ordinal >= 3 {
-            return;
+            return false;
         }
         let m = Measurement {
             trace,
@@ -268,12 +300,14 @@ impl World {
             period,
         };
         if m.validate(self, ordinal as u8).is_err() {
-            return;
+            return false;
         }
         self.charter_inquiry.measurements.0.push(m);
         if self.save_bytes().is_err() {
             self.charter_inquiry.measurements.0.pop();
+            return false;
         }
+        true
     }
 
     pub(super) fn charter_history_clear(
@@ -364,5 +398,35 @@ impl World {
                 missile_radius + 1.0 + (dt * crate::MISSILE_SPEED / 60.0).min(crate::MISSILE_RANGE),
             )
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn c01_charter_recovers_on_the_next_step_when_the_dwell_witness_is_unavailable() {
+        let mut world = super::super::sight::tests::reach_first_receiver();
+        let step = |w: &mut World| {
+            w.step(FlightInput::default())
+                .unwrap_or_else(|e| panic!("{e:?}"))
+        };
+        for _ in 0..59 {
+            step(&mut world);
+        }
+        let trace = world
+            .charter_inquiry
+            .capture
+            .as_mut()
+            .unwrap_or_else(|| panic!("active sight"));
+        trace.peers.clear();
+        step(&mut world);
+        assert!(world.charter_reference_exposure().is_none());
+        for _ in 0..719 {
+            step(&mut world);
+        }
+        assert_eq!(world.charter_measured_receivers(), 0);
+        step(&mut world);
+        assert_eq!(world.charter_measured_receivers(), 1);
     }
 }
