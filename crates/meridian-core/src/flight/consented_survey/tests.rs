@@ -97,6 +97,9 @@ fn survey_flies_three_physical_observations_and_pays_only_after_reception() {
     let cash = world.credits_tenths().unwrap();
     let clues = world.unwritten_route_clue_progress().unwrap().earned;
     settle(&mut world, SurveyAction::Accept);
+    let mut altered = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    altered.survey.as_mut().unwrap().permission.fuel -= 1;
+    assert!(altered.save_bytes().is_err());
     let mut cancelled = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
     settle(&mut cancelled, SurveyAction::Cancel);
     assert_eq!(cancelled.credits_tenths(), Some(cash));

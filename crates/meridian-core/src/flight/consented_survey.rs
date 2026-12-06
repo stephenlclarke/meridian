@@ -91,7 +91,7 @@ impl State {
     pub(super) fn account_events(&self) -> impl Iterator<Item = AccountEvent> {
         let accepted = AccountEvent {
             revision: self.permission.account_revision,
-            effect: AccountEffect::Debit(0),
+            effect: AccountEffect::ObserveFuel(self.permission.fuel),
         };
         std::iter::once(accepted).chain(self.receiving_event())
     }
@@ -456,16 +456,10 @@ impl World {
             return Vec::new();
         };
         let opening = s.permission.dock;
-        let Some(first) = opening.visit().checked_sub(opening.sequence()) else {
-            return Vec::new();
-        };
         if self.state.mode != crate::FlightMode::Flight
             || carrier.hull != opening.ship().ordinal()
             || carrier.owner != opening.owner().seed()
             || carrier.visit <= opening.visit()
-            || !self
-                .jump_journal
-                .matches_route_prefix(first, &[SystemId::AVENOR, SystemId::RENAS])
         {
             return Vec::new();
         }

@@ -54,7 +54,6 @@ The [six paid passenger cabin layouts](PASSENGER-CABINS.md) use actual hold and 
 
 [G10 Consented orbital survey](CONSENTED-SURVEY.md) connects Avenor permission, three ordered Renas readings and the 730 CR Avenor reception. The Commander can cancel at Avenor. The earned journey test flies each approach with ordinary controls and cold-loads each complete reading.
 
-
 ## Medusa Showroom inspection
 
 The empty stock reference exposes 40,712 kg in the Showroom. The MacBook Air replayed the original 14 finite distributions and passed all six source tests. The `5a924315` Mac desktop test also checked this stock mass and the ordinary Showroom purchase refusal. Final native verification of the ordinary inspection screen remains separate. Ordinary player acquisition, exchange and PLUGH fabrication remain unavailable.
