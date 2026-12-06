@@ -87,6 +87,12 @@ class RegisteredInspectionTests(unittest.TestCase):
             "SH011", "Goshawk Scout", 3532, 1012,
         )
 
+    def test_peregrine_mk_iv_registered_meshes(self):
+        self.check_package(
+            "integration/sh024-peregrine-mk-iv/SOURCE.json",
+            "SH024", "Peregrine Mk IV", 3484, 964,
+        )
+
     def test_documented_relative_check(self):
         script = ROOT / "tools/prepare_registered_inspection.py"
         with chdir(ROOT), patch.object(sys, "argv", [str(script), str(ASSAULT_RECEIPT), "--check"]):
