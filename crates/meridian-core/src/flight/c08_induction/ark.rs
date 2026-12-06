@@ -152,3 +152,25 @@ impl World {
         Ok(result)
     }
 }
+
+#[cfg(all(test, c08_original_ark_pack))]
+mod tests {
+    #[test]
+    fn c08_original_haflinger_and_registered_saiga_share_the_entire_native_design()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use std::{fs, path::Path};
+
+        // The packs stay external. This test reads the same historical input as build.rs.
+        let provider = std::env::var("MERIDIAN_C08_DEVELOPMENT_ARK_PACK")?;
+        let original: serde_json::Value = serde_json::from_slice(&fs::read(
+            Path::new(&provider).join("models/haflinger.json"),
+        )?)?;
+        let registered: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../../../assets/fleet/sh061/native-export.json"
+        ))?;
+        assert_eq!(registered["id"], "SH061");
+        assert!(original.is_object());
+        assert_eq!(registered.get("nativeDesign"), Some(&original));
+        Ok(())
+    }
+}
