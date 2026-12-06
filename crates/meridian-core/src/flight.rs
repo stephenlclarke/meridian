@@ -618,6 +618,11 @@ impl World {
         let previous_docking = self.auto_docking;
         let occupied_motion = self.occupied_motion_opening();
         let input = self.flight_computer_input(input);
+        let input = if self.emp.electrical_disabled() {
+            FlightInput::default()
+        } else {
+            input
+        };
         let opening_receiver = self.charter_exposure_endpoint();
         let result = self.step_flight(input);
         if result.is_err() {
@@ -639,11 +644,6 @@ impl World {
     }
 
     fn step_flight(&mut self, input: FlightInput) -> Result<(), StepError> {
-        let input = if self.emp.electrical_disabled() {
-            FlightInput::default()
-        } else {
-            input
-        };
         if self.combat_snapshot().is_some_and(|s| s.player.destroyed) {
             return Err(StepError::InvalidMode);
         }
