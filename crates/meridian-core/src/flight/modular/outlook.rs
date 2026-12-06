@@ -379,7 +379,7 @@ impl World {
     }
 
     pub fn outlook_unread_marker_lost(&self) -> bool {
-        self.modular.outlook.unread_lost()
+        self.active_outlook_revision().is_some() && self.modular.outlook.unread_lost()
     }
 
     pub fn outlook_passengers_lost(&self) -> bool {

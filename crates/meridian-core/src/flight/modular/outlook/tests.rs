@@ -236,6 +236,7 @@ fn orbital_outlook_destroyed_unread_marker_requires_unpaid_return_care() {
             .is_err()
     );
     command(&mut world, PassengerAction::Cancel);
+    assert!(!world.outlook_unread_marker_lost());
     assert_eq!(world.credits_tenths(), Some(cash));
     assert_eq!(
         world.outlook_passengers().unwrap().status,
