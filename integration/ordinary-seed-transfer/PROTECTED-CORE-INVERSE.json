@@ -1,0 +1,121 @@
+{
+  "base": "9e5588f529879c0f8461aa19faeeca31a37a6753",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "f702408d564e91c0f0e3c9a50895322a06ea9f615ac9ef7e616bda201b89a52f",
+      "afterSHA256": "7d4c67a9fcbc8fddafe736753bcbb7497ffc4bc43dae3284cfbfeaf4c2ee7d83",
+      "hunks": [
+        {
+          "offset": 8500,
+          "before": "",
+          "after": "    seeds: cold_chain::State,\n"
+        },
+        {
+          "offset": 10460,
+          "before": "",
+          "after": "            seeds: cold_chain::State::seeds(),\n"
+        },
+        {
+          "offset": 24481,
+          "before": "                        self.cold_chain.active() + self.repair_loop.active(),\n",
+          "after": "                        self.cold_chain.active() + self.seeds.active() + self.repair_loop.active(),\n"
+        }
+      ]
+    },
+    "flight/emp/tests.rs": {
+      "beforeSHA256": "3cb919d15790361a8ab1b1661a0d7c6f48ca10a4104afb5b8fe1c11bb0332e9d",
+      "afterSHA256": "9543e90837bf821ef9e7d1fa14f7e564677fc1e5e2c47e03ac4c118c32554a94",
+      "hunks": [
+        {
+          "offset": 24743,
+          "before": "",
+          "after": "        seeds: decoded.seeds,\n"
+        }
+      ]
+    },
+    "flight/flight_reception.rs": {
+      "beforeSHA256": "dc0a5f079f2c0bc664175889d2e63719abea53e5004f7ac961081dc1e7a10975",
+      "afterSHA256": "c1235a94fa27b9b207e5a3cba022d07c189ecd233227f86b8ae2e7b2ce03f656",
+      "hunks": [
+        {
+          "offset": 8683,
+          "before": "",
+          "after": "                + self.seeds.issued()\n"
+        },
+        {
+          "offset": 9045,
+          "before": "                + usize::from(self.cold_chain.active() + self.repair_loop.active())\n",
+          "after": "                + usize::from(\n                    self.cold_chain.active() + self.seeds.active() + self.repair_loop.active(),\n                )\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "013d3bac53512279b5761ef5fe772a8c5e82327fce7389f7e83471f9a0e2140b",
+      "afterSHA256": "e7f88f03dcf12efb6977ed5b86ef34cc2ad1f072ebc2feccddd49abe234e9bba",
+      "hunks": [
+        {
+          "offset": 913,
+          "before": "",
+          "after": "const SEED_EXTENSION: &[u8; 8] = b\"MSED0001\";\n"
+        },
+        {
+          "offset": 16037,
+          "before": "",
+          "after": "        if self.seeds.issued() > 0 {\n            w.bytes.extend(SEED_EXTENSION);\n            self.seeds.encode(&mut w);\n        }\n"
+        },
+        {
+          "offset": 23999,
+          "before": "",
+          "after": "            seeds: super::cold_chain::State::seeds(),\n"
+        },
+        {
+          "offset": 26686,
+          "before": "",
+          "after": "            tag = next_tag(&mut r)?;\n        }\n        if tag == Some(*SEED_EXTENSION) {\n            candidate.seeds = super::cold_chain::State::decode_seeds(&mut r)?;\n"
+        },
+        {
+          "offset": 35185,
+          "before": "",
+          "after": "        self.seeds.validate(self)?;\n"
+        },
+        {
+          "offset": 35389,
+          "before": "            self.cold_chain.active() + self.repair_loop.tonnes(),\n",
+          "after": "            self.cold_chain.active() + self.seeds.tonnes() + self.repair_loop.tonnes(),\n"
+        },
+        {
+          "offset": 38268,
+          "before": "                        revisions\n                            .checked_add(self.cold_chain.revisions() + self.repair_loop.revisions())\n",
+          "after": "                        revisions.checked_add(\n                            self.cold_chain.revisions()\n                                + self.seeds.revisions()\n                                + self.repair_loop.revisions(),\n                        )\n"
+        },
+        {
+          "offset": 38687,
+          "before": "                    .checked_add(self.cold_chain.income() + self.repair_loop.income())\n",
+          "after": "                    .checked_add(\n                        self.cold_chain.income() + self.seeds.income() + self.repair_loop.income(),\n                    )\n"
+        }
+      ]
+    },
+    "flight/xyzzy.rs": {
+      "beforeSHA256": "29854b00ef1afbc06745b9bd26ad0603d8dff0770a43d91f6137d0c54bbe7700",
+      "afterSHA256": "3b4abf31652217a274ac9a1d99e56356e104e3e862a2eef64c9a82f933784684",
+      "hunks": [
+        {
+          "offset": 20669,
+          "before": "",
+          "after": "            && self.seeds.active() == 0\n"
+        }
+      ]
+    },
+    "flight/xyzzy/history.rs": {
+      "beforeSHA256": "70bf09c80f69a55559474ce848148a41b5fe9c75352b1dc43d46639384d13b0c",
+      "afterSHA256": "bc9cdcbce9e6845213607b4bdb50002be19a0bc0711a338fd0dc2186ed374323",
+      "hunks": [
+        {
+          "offset": 3572,
+          "before": "",
+          "after": "        events.extend(world.seeds.account_events());\n"
+        }
+      ]
+    }
+  }
+}

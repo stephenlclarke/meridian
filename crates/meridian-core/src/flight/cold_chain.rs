@@ -1,5 +1,7 @@
 //! Ordinary Cedamar clinic service, frozen L337 l337-cold-chain, 19a177e6.
 mod persistence;
+mod seed_custody;
+use seed_custody::{Custodian, Custody};
 
 use super::{AccountEffect, AccountEvent, World};
 use crate::freight::g02::CommanderAccount;
@@ -9,6 +11,44 @@ use crate::save::SaveError;
 const STOCK: usize = 6;
 const BUDGET: u64 = 2700 * 60;
 const REWARD: u32 = 4050;
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum Service {
+    #[default]
+    Clinic,
+    Seeds,
+}
+impl Service {
+    fn source(self) -> SystemId {
+        match self {
+            Self::Clinic => SystemId::CEDAMAR,
+            Self::Seeds => SystemId::CELALEN,
+        }
+    }
+    fn destination(self) -> SystemId {
+        match self {
+            Self::Clinic => SystemId::CELALEN,
+            Self::Seeds => SystemId::CEDAMAR,
+        }
+    }
+    fn tonnes(self) -> u16 {
+        match self {
+            Self::Clinic => 1,
+            Self::Seeds => 3,
+        }
+    }
+    fn reward(self) -> u32 {
+        match self {
+            Self::Clinic => REWARD,
+            Self::Seeds => 6050,
+        }
+    }
+    fn state(self, world: &World) -> &State {
+        match self {
+            Self::Clinic => &world.cold_chain,
+            Self::Seeds => &world.seeds,
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ClinicAction {
@@ -35,6 +75,8 @@ enum End {
 struct Sample {
     pickup: Contact,
     pickup_revision: u64,
+    release: Option<Custody>,
+    acceptance: Option<Custody>,
     objective: Option<Contact>,
     end: Option<End>,
 }
@@ -43,9 +85,19 @@ struct Sample {
 pub(super) struct State {
     // The row ordinal is the original unit serial in this commander's finite clinic batch.
     samples: Vec<Sample>,
+    service: Service,
 }
 
 impl State {
+    pub(super) fn seeds() -> Self {
+        Self {
+            service: Service::Seeds,
+            ..Self::default()
+        }
+    }
+    pub(super) fn tonnes(&self) -> u16 {
+        self.active() * self.service.tonnes()
+    }
     pub(super) fn active(&self) -> u16 {
         self.samples.iter().filter(|s| s.end.is_none()).count() as u16
     }
@@ -59,7 +111,7 @@ impl State {
             .count() as u32
     }
     pub(super) fn income(&self) -> u32 {
-        self.received() * REWARD
+        self.received() * self.service.reward()
     }
     pub(super) fn revisions(&self) -> u64 {
         self.issued() as u64
@@ -74,7 +126,7 @@ impl State {
             let terminal = s.end.map(|end| AccountEvent {
                 revision: end.revision(),
                 effect: AccountEffect::Reward(if matches!(end, End::Received(..)) {
-                    REWARD
+                    self.service.reward()
                 } else {
                     0
                 }),
@@ -88,7 +140,9 @@ impl State {
     }
     pub(super) fn mass_events(&self) -> impl Iterator<Item = (u64, i16)> + '_ {
         self.samples.iter().flat_map(|s| {
-            std::iter::once((s.pickup_revision, 1)).chain(s.end.map(|e| (e.revision(), -1)))
+            let tonnes = self.service.tonnes() as i16;
+            std::iter::once((s.pickup_revision, tonnes))
+                .chain(s.end.map(|e| (e.revision(), -tonnes)))
         })
     }
 }
@@ -106,18 +160,27 @@ pub struct ClinicReview {
     pub action: ClinicAction,
     pub serial: u8,
     pub remaining_ticks: u64,
+    service: Service,
     dock: DockContext,
     epoch: u64,
     revision: u64,
 }
 
+impl ClinicReview {
+    pub fn is_seed_transfer(self) -> bool {
+        self.service == Service::Seeds
+    }
+}
+
 pub(super) enum Change {
     Clinic(State),
     Repair(super::repair_loop::State),
+    Seeds(State),
 }
 impl Change {
     fn swap(&mut self, world: &mut World) {
         match self {
+            Self::Seeds(state) => std::mem::swap(state, &mut world.seeds),
             Self::Clinic(state) => std::mem::swap(state, &mut world.cold_chain),
             Self::Repair(state) => std::mem::swap(state, &mut world.repair_loop),
         }
@@ -142,7 +205,14 @@ impl PreparedClinic<'_> {
 
 impl World {
     pub fn oldest_clinic_sample(&self) -> Option<(u8, u64)> {
-        self.cold_chain
+        self.oldest_perishable(Service::Clinic)
+    }
+    pub fn oldest_seed_lot(&self) -> Option<(u8, u64)> {
+        self.oldest_perishable(Service::Seeds)
+    }
+    fn oldest_perishable(&self, service: Service) -> Option<(u8, u64)> {
+        service
+            .state(self)
             .samples
             .iter()
             .enumerate()
@@ -156,14 +226,20 @@ impl World {
     }
 
     pub fn review_clinic_desk(&self) -> Result<ClinicReview, &'static str> {
+        self.review_perishable_desk(Service::Clinic)
+    }
+    pub fn review_seed_desk(&self) -> Result<ClinicReview, &'static str> {
+        self.review_perishable_desk(Service::Seeds)
+    }
+    fn review_perishable_desk(&self, service: Service) -> Result<ClinicReview, &'static str> {
         if self
             .current_dock_context()
-            .is_some_and(|dock| dock.system() == SystemId::CELALEN)
+            .is_some_and(|dock| dock.system() == service.destination())
         {
             let (id, _) = self
-                .oldest_clinic_sample()
-                .ok_or("No viable clinic sample on board")?;
-            let stage = if self.cold_chain.samples[usize::from(id - 1)]
+                .oldest_perishable(service)
+                .ok_or("No viable consignment for this receiver")?;
+            let stage = if service.state(self).samples[usize::from(id - 1)]
                 .objective
                 .is_some()
             {
@@ -171,13 +247,16 @@ impl World {
             } else {
                 ClinicAction::VerifyArrival(id)
             };
-            self.review_clinic(stage)
+            self.review_perishable(service, stage)
         } else {
-            self.review_clinic(ClinicAction::Collect)
+            self.review_perishable(service, ClinicAction::Collect)
         }
     }
 
     pub(super) fn review_celalen_leg(&self) -> Result<(), &'static str> {
+        self.review_perishable_leg(Service::Clinic)
+    }
+    fn review_perishable_leg(&self, service: Service) -> Result<(), &'static str> {
         let account = self
             .commander_account
             .as_ref()
@@ -187,7 +266,7 @@ impl World {
             .as_ref()
             .and_then(|catalogue| {
                 catalogue
-                    .distance_ly(SystemId::CEDAMAR, SystemId::CELALEN)
+                    .distance_ly(service.source(), service.destination())
                     .ok()
             })
             .ok_or("The clinic destination is unavailable")?;
@@ -196,12 +275,26 @@ impl World {
             .unwrap_or_default()
             .min(f64::from(account.fuel_tenths()) / 10.0);
         if range < leg {
-            return Err("Pickup requires enough fuel and drive range to reach Celalen");
+            return Err(match service {
+                Service::Clinic => "Pickup requires enough fuel and drive range to reach Celalen",
+                Service::Seeds => "Pickup requires enough fuel and drive range to reach Cedamar",
+            });
         }
         Ok(())
     }
 
     pub fn review_clinic(&self, action: ClinicAction) -> Result<ClinicReview, &'static str> {
+        self.review_perishable(Service::Clinic, action)
+    }
+    pub fn review_seed_transfer(&self, action: ClinicAction) -> Result<ClinicReview, &'static str> {
+        self.review_perishable(Service::Seeds, action)
+    }
+    fn review_perishable(
+        &self,
+        service: Service,
+        action: ClinicAction,
+    ) -> Result<ClinicReview, &'static str> {
+        let stock = service.state(self);
         let dock = self
             .current_dock_context()
             .ok_or("Dock at the clinic main orbital")?;
@@ -220,37 +313,45 @@ impl World {
         }
         let (serial, remaining_ticks) = match action {
             ClinicAction::Collect => {
-                if dock.system() != SystemId::CEDAMAR {
-                    return Err("Collect at Cedamar clinic");
+                if dock.system() != service.source() {
+                    return Err(match service {
+                        Service::Clinic => "Collect at Cedamar clinic",
+                        Service::Seeds => "Collect at Celalen seed bank",
+                    });
                 }
-                if self.cold_chain.samples.len() >= STOCK {
-                    return Err("Cedamar's six samples are exhausted");
+                if stock.samples.len() >= STOCK {
+                    return Err(match service {
+                        Service::Clinic => "Cedamar's six samples are exhausted",
+                        Service::Seeds => "Celalen's six seed lots are exhausted",
+                    });
                 }
                 if self.test_tank_overfit() || !self.original_service_has_capacity() {
                     return Err("No available ordinary service slot");
                 }
-                self.review_celalen_leg()?;
+                self.review_perishable_leg(service)?;
                 let cargo = self
                     .service_snapshot()
                     .ok_or("Cargo manifest unavailable")?;
-                if cargo.used_tonnes >= cargo.hold_capacity_tonnes {
-                    return Err("One free cargo tonne is required");
+                if cargo.hold_capacity_tonnes.saturating_sub(cargo.used_tonnes) < service.tonnes() {
+                    return Err(match service {
+                        Service::Clinic => "One free cargo tonne is required",
+                        Service::Seeds => "Three free cargo tonnes are required",
+                    });
                 }
-                (self.cold_chain.samples.len() as u8 + 1, BUDGET)
+                (stock.samples.len() as u8 + 1, BUDGET)
             }
             ClinicAction::VerifyArrival(serial) | ClinicAction::Receive(serial) => {
-                let sample = self
-                    .cold_chain
+                let sample = stock
                     .samples
                     .get(usize::from(serial.checked_sub(1).ok_or("Unknown sample")?))
                     .ok_or("Unknown sample")?;
-                if dock.system() != SystemId::CELALEN
+                if dock.system() != service.destination()
                     || sample.pickup.dock.ship() != dock.ship()
                     || sample.pickup.dock.owner() != dock.owner()
                     || dock.visit() <= sample.pickup.dock.visit()
                     || sample.end.is_some()
                 {
-                    return Err("This original sample must reach the Celalen receiver");
+                    return Err("Carry the original consignment to its receiving station");
                 }
                 if matches!(action, ClinicAction::Receive(_)) != sample.objective.is_some() {
                     return Err("Review the current clinic stage");
@@ -265,6 +366,7 @@ impl World {
         };
         Ok(ClinicReview {
             action,
+            service,
             serial,
             remaining_ticks,
             dock,
@@ -277,7 +379,7 @@ impl World {
         &mut self,
         review: ClinicReview,
     ) -> Result<PreparedClinic<'_>, &'static str> {
-        if self.review_clinic(review.action)? != review {
+        if self.review_perishable(review.service, review.action)? != review {
             return Err("Clinic review has changed");
         }
         let contact = Contact {
@@ -285,7 +387,7 @@ impl World {
             tick: self.state.tick,
             clock: self.combat.physical_tick(),
         };
-        let mut state = self.cold_chain.clone();
+        let mut state = review.service.state(self).clone();
         let mut reward = 0;
         let account_change = !matches!(review.action, ClinicAction::VerifyArrival(_));
         let revision = review
@@ -295,6 +397,10 @@ impl World {
         match review.action {
             ClinicAction::Collect => state.samples.push(Sample {
                 pickup: contact,
+                release: (review.service == Service::Seeds).then(|| {
+                    Custody::new(Custodian::Release, review.serial, review.epoch, contact)
+                }),
+                acceptance: None,
                 pickup_revision: revision,
                 objective: None,
                 end: None,
@@ -303,12 +409,25 @@ impl World {
                 state.samples[usize::from(i - 1)].objective = Some(contact)
             }
             ClinicAction::Receive(i) => {
-                reward = REWARD;
+                reward = review.service.reward();
+                if review.service == Service::Seeds {
+                    state.samples[usize::from(i - 1)].acceptance =
+                        Some(Custody::new(Custodian::Receiver, i, review.epoch, contact));
+                }
                 state.samples[usize::from(i - 1)].end = Some(End::Received(contact, revision));
             }
         }
-        let tonnes = state.active() + self.repair_loop.tonnes();
-        self.prepare_wayfarer_change(Change::Clinic(state), tonnes, reward, revision)
+        let (change, tonnes) = match review.service {
+            Service::Clinic => {
+                let tonnes = state.tonnes() + self.seeds.tonnes();
+                (Change::Clinic(state), tonnes)
+            }
+            Service::Seeds => {
+                let tonnes = state.tonnes() + self.cold_chain.tonnes();
+                (Change::Seeds(state), tonnes)
+            }
+        };
+        self.prepare_wayfarer_change(change, tonnes + self.repair_loop.tonnes(), reward, revision)
     }
     pub(super) fn prepare_wayfarer_change(
         &mut self,
@@ -338,7 +457,7 @@ impl World {
     }
 
     pub(super) fn observe_clinic(&mut self) {
-        if self.cold_chain.active() == 0 {
+        if self.cold_chain.active() + self.seeds.active() == 0 {
             return;
         }
         let clock = self.combat.physical_tick();
@@ -346,16 +465,21 @@ impl World {
         let Some(account) = &mut self.commander_account else {
             return;
         };
-        for sample in &mut self.cold_chain.samples {
-            if sample.end.is_none() && (clock - sample.pickup.clock >= BUDGET || lost) {
-                let revision = account.release_service_cargo(1);
-                sample.end = Some(if lost {
-                    End::Lost { clock, revision }
-                } else {
-                    End::Expired(revision)
-                });
+        for state in [&mut self.cold_chain, &mut self.seeds] {
+            for sample in &mut state.samples {
+                if sample.end.is_none() && (clock - sample.pickup.clock >= BUDGET || lost) {
+                    let revision = account.release_service_cargo(state.service.tonnes());
+                    sample.end = Some(if lost {
+                        End::Lost { clock, revision }
+                    } else {
+                        End::Expired(revision)
+                    });
+                }
             }
         }
+    }
+    pub fn seed_transfer_completed(&self) -> bool {
+        self.seeds.received() > 0
     }
     pub fn clinic_family_completed(&self) -> bool {
         self.cold_chain.received() > 0
