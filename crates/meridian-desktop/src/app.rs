@@ -477,9 +477,10 @@ impl App {
             && self.game.world.wayfarer_induction_offer().is_some()
         {
             let review = self.game.world.review_wayfarer_induction();
+            let action = review.as_ref().ok().map(|r| r.action());
             let result = review.as_ref().err().copied();
             self.game.session.c08_review = review.ok();
-            self.help = Some(crate::help::Panel::wayfarer_commission(result));
+            self.help = Some(crate::help::Panel::wayfarer_commission(action, result));
             self.clear_held_input();
             self.request_redraw();
             return true;
@@ -494,7 +495,7 @@ impl App {
                     .game
                     .confirm_wayfarer_commission()
                     .unwrap_or_else(|error| error);
-                self.help = Some(crate::help::Panel::wayfarer_commission(Some(&result)));
+                self.help = Some(crate::help::Panel::wayfarer_commission(None, Some(&result)));
                 self.request_redraw();
                 return true;
             }

@@ -1,5 +1,7 @@
 //! Senn's original private development commission at the Avenor main orbital.
+pub(super) mod clinic;
 use super::World;
+use super::cold_chain::Contact;
 use crate::navigation::{DockContext, DockOrigin, SystemId};
 use crate::save::{Reader, SaveError, Writer};
 use std::sync::Arc;
@@ -8,6 +10,7 @@ use std::sync::Arc;
 pub(super) struct State {
     scope: Arc<()>,
     pub(super) commission: Option<Commission>,
+    pub(super) sample: Option<clinic::Sample>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -18,8 +21,15 @@ pub(super) struct Commission {
     account_revision: u64,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InductionAction {
+    Accept,
+    Collect,
+    Receive,
+}
 #[derive(Debug, Clone)]
 pub struct InductionReview {
+    action: InductionAction,
     scope: Arc<()>,
     dock: DockContext,
     epoch: u64,
@@ -98,27 +108,49 @@ impl World {
         }
         let dock = self
             .current_dock_context()
-            .filter(|dock| dock.system() == SystemId::AVENOR)
-            .ok_or("Visit Senn at the Avenor main orbital station.")?;
+            .ok_or("Use the registered main orbital berth.")?;
         if self.is_paused()
             || self.medusa_preview_fit.is_some()
             || self.combat_snapshot().is_some_and(|s| s.player.destroyed)
         {
-            return Err("Resume your living commander to speak to Senn.");
-        }
-        if self.c08.commission.is_some() {
-            return Err("Senn's commission is already recorded. Collect the sample at Renas.");
+            return Err("Resume a living commander at the current station desk.");
         }
         let trade_revision = self
             .first_induction_trade_revision()
             .ok_or("Complete a freight job or sell a commodity first.")?;
-        let space = self
-            .service_snapshot()
-            .ok_or("Check your current cargo hold.")?;
-        if space.used_tonnes >= space.hold_capacity_tonnes {
-            return Err("Free one tonne before accepting the induction.");
+        let action = match (self.c08.commission, self.c08.sample) {
+            (None, None) if dock.system() == SystemId::AVENOR => InductionAction::Accept,
+            (Some(c), None)
+                if dock.system() == SystemId::RENAS
+                    && dock.origin() == DockOrigin::PhysicalEntry
+                    && dock.ship() == c.dock.ship()
+                    && dock.visit() > c.dock.visit() =>
+            {
+                InductionAction::Collect
+            }
+            (Some(_), Some(s))
+                if dock.system() == SystemId::NAVIDOR
+                    && dock.origin() == DockOrigin::PhysicalEntry
+                    && s.receivable(self.combat.physical_tick()) =>
+            {
+                InductionAction::Receive
+            }
+            _ => {
+                return Err(self
+                    .wayfarer_clinic_state()
+                    .unwrap_or("Use the commission's next registered station desk."));
+            }
+        };
+        if action != InductionAction::Receive {
+            let space = self
+                .service_snapshot()
+                .ok_or("Check your current cargo hold.")?;
+            if self.test_tank_overfit() || space.used_tonnes >= space.hold_capacity_tonnes {
+                return Err("Free one lawful cargo tonne before accepting custody.");
+            }
         }
         Ok(InductionReview {
+            action,
             scope: self.c08.scope.clone(),
             dock,
             epoch: self
@@ -141,7 +173,8 @@ impl World {
         publish: impl FnOnce(&[u8]) -> Result<T, String>,
     ) -> Result<T, String> {
         let now = self.review_wayfarer_induction()?;
-        if !Arc::ptr_eq(&now.scope, &review.scope)
+        if now.action != review.action
+            || !Arc::ptr_eq(&now.scope, &review.scope)
             || (
                 now.dock,
                 now.epoch,
@@ -156,6 +189,9 @@ impl World {
         {
             return Err("The commission review expired. Speak to Senn again.".into());
         }
+        if now.action != InductionAction::Accept {
+            return self.confirm_induction_clinic(now, publish);
+        }
         let commission = Commission {
             dock: now.dock,
             tick: self.state.tick,
@@ -167,6 +203,56 @@ impl World {
         self.c08.commission = None;
         let result = publish(&candidate.map_err(|e| e.to_string())?)?;
         self.c08.commission = Some(commission);
+        Ok(result)
+    }
+}
+
+impl InductionReview {
+    pub fn action(&self) -> InductionAction {
+        self.action
+    }
+}
+impl World {
+    fn confirm_induction_clinic<T>(
+        &mut self,
+        review: InductionReview,
+        publish: impl FnOnce(&[u8]) -> Result<T, String>,
+    ) -> Result<T, String> {
+        let contact = Contact {
+            dock: review.dock,
+            tick: self.state.tick,
+            clock: self.combat.physical_tick(),
+        };
+        let revision = review
+            .account_revision
+            .checked_add(1)
+            .ok_or("Account revision exhausted")?;
+        let held = match review.action {
+            InductionAction::Collect => 1,
+            InductionAction::Receive => 0,
+            InductionAction::Accept => return Err("Use the commission intake".into()),
+        };
+        let candidate_account = self
+            .commander_account
+            .as_ref()
+            .ok_or("Commander required")?
+            .prepare_clinic_account(self.cold_chain.active() + held, 0, revision)
+            .ok_or("Cargo accounting refused")?;
+        let next = if held == 1 {
+            clinic::Sample::new(contact, revision)
+        } else {
+            let mut s = self.c08.sample.ok_or("Original sample required")?;
+            s.receive(contact, revision);
+            s
+        };
+        let old = self.c08.sample.replace(next);
+        let old_account = self.commander_account.replace(candidate_account);
+        let bytes = self.save_bytes();
+        self.c08.sample = old;
+        let published_account = std::mem::replace(&mut self.commander_account, old_account);
+        let result = publish(&bytes.map_err(|e| e.to_string())?)?;
+        self.c08.sample = Some(next);
+        self.commander_account = published_account;
         Ok(result)
     }
 }

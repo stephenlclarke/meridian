@@ -1,0 +1,131 @@
+{
+  "base": "1c978278158c3fd9816ecc9f7f0e6be096a016f3",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "191710d947c4e3f20cbf46c6f40aa28a66b8989069746c738133b56a1bc6af5e",
+      "afterSHA256": "28485dcaf7dda25052cb52acfcb0982660defac34b89e24d4f06bdf68fb60677",
+      "hunks": [
+        {
+          "offset": 3876,
+          "before": "pub use c08_induction::InductionReview;\n",
+          "after": "pub use c08_induction::{InductionAction, InductionReview};\n"
+        },
+        {
+          "offset": 24273,
+          "before": "            a.revision() > u64::MAX - 3\n                && a.revision()\n                    .checked_add(u64::from(self.cold_chain.active()))\n                    .is_none()\n",
+          "after": "            a.revision()\n                .checked_add(u64::from(\n                    self.cold_chain.active() + self.c08.active_tonnes(),\n                ))\n                .is_none()\n"
+        },
+        {
+          "offset": 41968,
+          "before": "",
+          "after": "        self.observe_c08_clinic();\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "a7fff2fbdb5737985055b1c6f1404c93273a8d4b75537353616690d6277cd060",
+      "afterSHA256": "ef357951b9c926b64640637f4c0b4501b3017f23cb61fd84cde712adc74ac9f9",
+      "hunks": [
+        {
+          "offset": 671,
+          "before": "",
+          "after": "const INDUCTION_SAMPLE: &[u8; 8] = b\"MERIND02\";\n"
+        },
+        {
+          "offset": 13341,
+          "before": "        w.bytes.extend(if self.c08.commission.is_some() {\n",
+          "after": "        w.bytes.extend(if self.c08.sample.is_some() {\n            INDUCTION_SAMPLE\n        } else if self.c08.commission.is_some() {\n"
+        },
+        {
+          "offset": 16529,
+          "before": "",
+          "after": "            if let Some(sample) = self.c08.sample {\n                sample.encode(&mut w);\n            }\n"
+        },
+        {
+          "offset": 19172,
+          "before": "        let induction = &magic == INDUCTION_COMMISSION;\n",
+          "after": "        let sample = &magic == INDUCTION_SAMPLE;\n        let induction = &magic == INDUCTION_COMMISSION || sample;\n"
+        },
+        {
+          "offset": 27511,
+          "before": "",
+          "after": "            if sample {\n                candidate.c08.sample = Some(super::c08_induction::clinic::Sample::decode(&mut r)?);\n            }\n"
+        },
+        {
+          "offset": 32235,
+          "before": "",
+          "after": "            if let Some(sample) = self.c08.sample {\n                sample.validate(commission, self)?;\n            }\n"
+        },
+        {
+          "offset": 35877,
+          "before": "            self.cold_chain.active(),\n",
+          "after": "            self.cold_chain.active() + self.c08.active_tonnes(),\n"
+        },
+        {
+          "offset": 38783,
+          "before": "",
+          "after": "                    .and_then(|revisions| {\n                        revisions.checked_add(self.c08.mass_events().count() as u64)\n                    })\n"
+        }
+      ]
+    },
+    "flight/services.rs": {
+      "beforeSHA256": "82e618ae3b000d5da57e7185dbff23037ca0f2b0e1a028f464a86aef28d573a9",
+      "afterSHA256": "6caf7c413ac2e83efb427d95cba0d2f2407cf5d8d4315ca4803c3d84dfcaaa18",
+      "hunks": [
+        {
+          "offset": 860,
+          "before": "        if !cfg!(c08_original_development_pack)\n            || self.current_dock_context()?.system() != SystemId::AVENOR\n        {\n",
+          "after": "        if !cfg!(c08_original_development_pack) {\n"
+        },
+        {
+          "offset": 945,
+          "before": "",
+          "after": "        let station = self.current_dock_context()?.system();\n"
+        },
+        {
+          "offset": 1049,
+          "before": "            return Some(\"Senn: Commission filed. Report to the Renas clinic.\");\n",
+          "after": "            if ![SystemId::AVENOR, SystemId::RENAS, SystemId::NAVIDOR].contains(&station) {\n                return None;\n            }\n            return Some(\n                self.wayfarer_clinic_state()\n                    .unwrap_or(\"Senn: Commission filed. Report to the Renas clinic.\"),\n            );\n        }\n        if station != SystemId::AVENOR {\n            return None;\n"
+        }
+      ]
+    },
+    "flight/xyzzy.rs": {
+      "beforeSHA256": "5bb1f5053398de366f80f19fb92aedbc47ee390bfb1a58ef2e5e1ae74e8bcba2",
+      "afterSHA256": "c5390a10221dd89ed2cf24e6215b84b5d7cfe23dc8169c08781f4c5edc2f5dad",
+      "hunks": [
+        {
+          "offset": 20669,
+          "before": "",
+          "after": "            && self.c08.active_tonnes() == 0\n"
+        }
+      ]
+    },
+    "flight/xyzzy/history.rs": {
+      "beforeSHA256": "c5dbe227dd8c959d19287e6d7d384f3e90364eb793b0e50c264285e0f1accc26",
+      "afterSHA256": "ea179118a673fd65ce7caac86d759f64ea59ff1e8ed5fd89c011b851f96b322f",
+      "hunks": [
+        {
+          "offset": 3572,
+          "before": "",
+          "after": "        events.extend(world.c08.account_events());\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "0aad1d010fec429a4324f345b7d0f2152a86b20358b98ebbd2a74836a8adbd21",
+      "afterSHA256": "0a0679fa7030ce9e8c248a805fa62293e9b8bce42067f05fdb6406dec88a4363",
+      "hunks": [
+        {
+          "offset": 2833,
+          "before": "pub use flight::InductionReview;\n",
+          "after": ""
+        },
+        {
+          "offset": 3225,
+          "before": "",
+          "after": "pub use flight::{InductionAction, InductionReview};\n"
+        }
+      ]
+    }
+  }
+}

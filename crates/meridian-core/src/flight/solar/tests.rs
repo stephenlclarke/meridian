@@ -1171,3 +1171,65 @@ fn induction_ports_are_reachable_on_the_original_player_itinerary() {
         journey_by_clinic_corridor(&mut world, destination);
     }
 }
+
+#[cfg(c08_original_development_pack)]
+#[test]
+fn c08_induction_original_renas_sample_reaches_navidor_once_through_physical_ports() {
+    use crate::flight::InductionAction;
+    let mut world = earned_world(19408);
+    module(&mut world, ModuleKind::FuelScoops);
+    module(&mut world, ModuleKind::FuelStorage);
+    module(&mut world, ModuleKind::FuelStorage);
+    world.request_refuel(world.snapshot().tick).unwrap();
+    assert!(world.review_wayfarer_induction().is_err());
+    journey_by_clinic_corridor(&mut world, SystemId::AVENOR);
+    let review = world.review_wayfarer_induction().unwrap();
+    assert_eq!(review.action(), InductionAction::Accept);
+    world
+        .confirm_wayfarer_induction(&review, |_| Ok(()))
+        .unwrap();
+    journey_by_clinic_corridor(&mut world, SystemId::RENAS);
+    let pickup = world.review_wayfarer_induction().unwrap();
+    assert_eq!(pickup.action(), InductionAction::Collect);
+    let before = world.save_bytes().unwrap();
+    let held = world.service_snapshot().unwrap().used_tonnes;
+    let cash = world.credits_tenths();
+    assert!(
+        world
+            .confirm_wayfarer_induction(&pickup, |_| Err::<(), _>("writer".into()))
+            .is_err()
+    );
+    assert_eq!(world.save_bytes().unwrap(), before);
+    let saved = world
+        .confirm_wayfarer_induction(&pickup, |b| Ok(b.to_vec()))
+        .unwrap();
+    assert_eq!(world.credits_tenths(), cash);
+    let mut world = World::from_save_bytes(&saved).unwrap();
+    assert_eq!(world.service_snapshot().unwrap().used_tonnes, held + 1);
+    assert!(world.review_wayfarer_induction().is_err());
+    assert!(world.oldest_clinic_sample().is_none());
+    assert!(!world.clinic_family_completed());
+    journey_by_clinic_corridor(&mut world, SystemId::NAVIDOR);
+    let receive = world.review_wayfarer_induction().unwrap();
+    assert_eq!(receive.action(), InductionAction::Receive);
+    let before = world.save_bytes().unwrap();
+    assert!(
+        world
+            .confirm_wayfarer_induction(&receive, |_| Err::<(), _>("writer".into()))
+            .is_err()
+    );
+    assert_eq!(world.save_bytes().unwrap(), before);
+    let cash = world.credits_tenths();
+    let saved = world
+        .confirm_wayfarer_induction(&receive, |b| Ok(b.to_vec()))
+        .unwrap();
+    assert_eq!(world.credits_tenths(), cash);
+    let world = World::from_save_bytes(&saved).unwrap();
+    assert_eq!(world.service_snapshot().unwrap().used_tonnes, held);
+    assert!(!world.clinic_family_completed());
+    assert_eq!(
+        world.wayfarer_clinic_state(),
+        Some("Navidor received the original sealed sample. Report to Enmadan.")
+    );
+    assert!(world.review_wayfarer_induction().is_err());
+}

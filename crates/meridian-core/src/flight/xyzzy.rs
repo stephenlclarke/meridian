@@ -559,6 +559,7 @@ impl World {
     pub(super) fn test_tank_custody_clear(&self) -> bool {
         self.active_freight_job().is_none()
             && self.cold_chain.active() == 0
+            && self.c08.active_tonnes() == 0
             && self.navigation_trade.occupancy().1 == 0
             && self.modular.passenger_occupancy().1 == 0
     }

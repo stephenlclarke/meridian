@@ -3,19 +3,23 @@ use crate::save::{Reader, Writer};
 const INVALID: SaveError = SaveError::InvalidState("original clinic custody");
 
 impl Contact {
-    fn encode(self, w: &mut Writer) {
+    pub(in crate::flight) fn encode(self, w: &mut Writer) {
         self.dock.encode_save(w);
         w.u64(self.tick);
         w.u64(self.clock);
     }
-    fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
+    pub(in crate::flight) fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
         Ok(Self {
             dock: DockContext::decode_save(r)?,
             tick: r.u64()?,
             clock: r.u64()?,
         })
     }
-    fn validate(self, system: SystemId, world: &World) -> Result<(), SaveError> {
+    pub(in crate::flight) fn validate(
+        self,
+        system: SystemId,
+        world: &World,
+    ) -> Result<(), SaveError> {
         if self.dock.origin() != DockOrigin::PhysicalEntry
             || self.dock.system() != system
             || Some(self.dock.owner()) != world.commander_id()

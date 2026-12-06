@@ -18,10 +18,10 @@ pub enum ClinicAction {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Contact {
-    dock: DockContext,
-    tick: u64,
-    clock: u64,
+pub(super) struct Contact {
+    pub(super) dock: DockContext,
+    pub(super) tick: u64,
+    pub(super) clock: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -287,7 +287,7 @@ impl World {
             .commander_account
             .as_ref()
             .ok_or("Commander required")?
-            .prepare_clinic_account(state.active(), reward, revision)
+            .prepare_clinic_account(state.active() + self.c08.active_tonnes(), reward, revision)
             .ok_or("Clinic payment exceeds account capacity")?;
         let old_account = self.commander_account.replace(account);
         let old_state = std::mem::replace(&mut self.cold_chain, state);

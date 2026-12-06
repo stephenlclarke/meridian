@@ -92,7 +92,7 @@ pub use practice::{
 mod c08_induction;
 mod profit_scan;
 mod services;
-pub use c08_induction::InductionReview;
+pub use c08_induction::{InductionAction, InductionReview};
 pub use profit_scan::{ProfitDestination, ProfitDetail};
 mod medusa_lasers;
 mod weapons;
@@ -611,10 +611,11 @@ impl World {
             return Err(StepError::Paused);
         }
         if self.commander_account.as_ref().is_some_and(|a| {
-            a.revision() > u64::MAX - 3
-                && a.revision()
-                    .checked_add(u64::from(self.cold_chain.active()))
-                    .is_none()
+            a.revision()
+                .checked_add(u64::from(
+                    self.cold_chain.active() + self.c08.active_tonnes(),
+                ))
+                .is_none()
         }) {
             return Err(StepError::TickOverflow);
         }
@@ -1051,6 +1052,7 @@ impl World {
         }
         self.refresh_deferred_renas_mule();
         self.observe_clinic();
+        self.observe_c08_clinic();
         self.observe_flight_reception(flight_reception_start);
         if let Some((session, epoch)) = self.freight_session.as_mut().zip(mission_epoch) {
             session.rebind_dock(navigation.and_then(NavigationState::dock), epoch);

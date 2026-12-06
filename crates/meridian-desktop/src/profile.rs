@@ -151,6 +151,7 @@ impl Profile {
             .store
             .as_ref()
             .ok_or("Open a writable commander save first.")?;
+        let action = review.action();
         let published = self.world.confirm_wayfarer_induction(&review, |bytes| {
             store
                 .save(bytes, MAX_SAVE_FILE_BYTES)
@@ -159,7 +160,18 @@ impl Profile {
         self.has_save = true;
         publication_message(
             published,
-            "Commission filed. Report to the Renas clinic.".into(),
+            match action {
+                meridian_core::InductionAction::Accept => {
+                    "Commission filed. Report to the Renas clinic."
+                }
+                meridian_core::InductionAction::Collect => {
+                    "Original sealed clinic sample aboard. Deliver it to Navidor."
+                }
+                meridian_core::InductionAction::Receive => {
+                    "Navidor received the sample. Continue to Enmadan."
+                }
+            }
+            .into(),
         )
     }
 

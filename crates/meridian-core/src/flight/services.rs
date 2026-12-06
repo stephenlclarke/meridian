@@ -19,13 +19,21 @@ impl World {
     /// Show Senn’s commission prerequisites at the actual Avenor berth in an
     /// authenticated development build. This read neither reserves cargo nor records acceptance.
     pub fn wayfarer_induction_offer(&self) -> Option<&'static str> {
-        if !cfg!(c08_original_development_pack)
-            || self.current_dock_context()?.system() != SystemId::AVENOR
-        {
+        if !cfg!(c08_original_development_pack) {
             return None;
         }
+        let station = self.current_dock_context()?.system();
         if self.c08.commission.is_some() {
-            return Some("Senn: Commission filed. Report to the Renas clinic.");
+            if ![SystemId::AVENOR, SystemId::RENAS, SystemId::NAVIDOR].contains(&station) {
+                return None;
+            }
+            return Some(
+                self.wayfarer_clinic_state()
+                    .unwrap_or("Senn: Commission filed. Report to the Renas clinic."),
+            );
+        }
+        if station != SystemId::AVENOR {
+            return None;
         }
         if self
             .station_markets

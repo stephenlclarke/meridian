@@ -94,7 +94,35 @@ impl Panel {
         )
     }
 
-    pub fn wayfarer_commission(status: Option<&str>) -> Self {
+    pub fn wayfarer_commission(
+        action: Option<meridian_core::InductionAction>,
+        status: Option<&str>,
+    ) -> Self {
+        use meridian_core::InductionAction;
+        match action {
+            Some(InductionAction::Collect) => {
+                return Self::new(
+                    "Wayfarer induction",
+                    &[
+                        "Renas clinic offers its original sealed 1 t sample and cooling unit.",
+                        "Receiver: Navidor main orbital clinic. No fee is due at delivery.",
+                        "The 1,800-second cooling allowance starts at confirmed pickup.",
+                        "Only armed flight spends the allowance. At zero the sample is spoiled.",
+                        "Enter takes the sample. Escape leaves it with the clinic.",
+                    ],
+                );
+            }
+            Some(InductionAction::Receive) => {
+                return Self::new(
+                    "Wayfarer induction",
+                    &[
+                        "Navidor clinic has identified the original sample and its working cooler.",
+                        "Enter hands the sample to the clinic. Escape retains it aboard.",
+                    ],
+                );
+            }
+            _ => {}
+        }
         let lines = [
             "Senn offers the Wayfarer network induction.",
             "First job: collect the sealed 1 t sample at Renas and deliver it to Navidor.",
