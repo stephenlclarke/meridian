@@ -10,7 +10,7 @@ use meridian_core::{
 };
 use std::sync::Arc;
 
-use meridian_core::navigation::ROUTE_SYSTEMS;
+use meridian_core::navigation::CHART_DESTINATIONS;
 pub const BINDINGS: &[ui::BindingHint<'static>] = &[
     ui::BindingHint {
         key: ui::Key::QuantityLess,
@@ -118,7 +118,7 @@ fn context<'a>(
         full_reach_ly: navigation
             .zip(reach)
             .map(|(n, reach)| reach.min(f64::from(n.fuel_capacity_units) / 10.0)),
-        route_targets: &ROUTE_SYSTEMS,
+        route_targets: &CHART_DESTINATIONS,
         models,
         planet_previews: navigation.is_some_and(|n| n.system == selected)
             && world.celestial_snapshot().is_some(),
@@ -414,7 +414,7 @@ impl Docked {
                 ))?;
             }
             ui::Request::ReviewRoute(target) => {
-                if !ROUTE_SYSTEMS.contains(&target)
+                if !CHART_DESTINATIONS.contains(&target)
                     || Some(target) == world.snapshot().navigation.map(|n| n.system)
                 {
                     return Err("This destination is not available for travel".into());
@@ -2142,7 +2142,7 @@ mod tests {
     #[test]
     fn lareria_is_an_admitted_route_but_the_stock_fit_refuses_its_distance() {
         let (_directory, mut profile, mut menu) = start();
-        assert!(ROUTE_SYSTEMS.contains(&SystemId::LARERIA));
+        assert!(CHART_DESTINATIONS.contains(&SystemId::LARERIA));
         let before = ok(profile.world.save_bytes());
         let refusal = menu
             .request(&mut profile, ui::Request::ReviewRoute(SystemId::LARERIA))

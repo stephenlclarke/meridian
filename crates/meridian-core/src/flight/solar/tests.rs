@@ -976,53 +976,105 @@ fn fitted_partially_charged_emp_keeps_actual_final_transfer_when_solar_heat_kill
     assert_eq!(cold.combat_snapshot(), world.combat_snapshot());
 }
 
+// Each pass leaves the hot corona before turning for another approach or spooling the drive.
+fn scoop_for_jump(world: &mut World, minimum: u16) {
+    use crate::flight::missiles::tests::stop;
+
+    solar_approach(world);
+    let sun = world.celestial_snapshot().unwrap().sun.position;
+    for _ in 0..60 {
+        aim_3d(world, sun);
+        for _ in 0..3000 {
+            if ratio(world) < 2.7 || fuel(world) >= minimum {
+                break;
+            }
+            cruise(world, 8.0);
+        }
+        stop(world);
+        let position = world.snapshot().position.map(f64::from);
+        aim_3d(
+            world,
+            Vec3::new(
+                2.0 * position[0] - sun.x,
+                2.0 * position[1] - sun.y,
+                2.0 * position[2] - sun.z,
+            ),
+        );
+        for _ in 0..3000 {
+            if ratio(world) >= 3.5 {
+                break;
+            }
+            cruise(world, 8.0);
+        }
+        stop(world);
+        if fuel(world) >= minimum {
+            return;
+        }
+    }
+    panic!("paid scoops failed to gather enough fuel for the selected jump");
+}
+
+pub(in crate::flight) fn journey_by_clinic_corridor(world: &mut World, station: SystemId) {
+    use crate::navigation::{CHART_DESTINATIONS, DockOrigin, OriginalNavigation};
+    assert!(CHART_DESTINATIONS.contains(&station));
+    let departure = world.current_dock_context().unwrap();
+    let distance = OriginalNavigation::bundled()
+        .unwrap()
+        .distance_ly(departure.system(), station)
+        .unwrap();
+    let minimum = (10.0 * distance).ceil() as u16;
+    if departure.system() == SystemId::LARERIA {
+        world.request_refuel(world.snapshot().tick).unwrap();
+    }
+    if fuel(world) < minimum {
+        scoop_for_jump(world, minimum);
+    } else {
+        launch(world);
+    }
+    assert!(!world.dock_context_is_current(&departure));
+    world.request_jump(station, world.snapshot().tick).unwrap();
+    let ticks = world
+        .snapshot()
+        .navigation
+        .unwrap()
+        .travel
+        .unwrap()
+        .remaining_ticks;
+    for _ in 0..ticks {
+        world.step(FlightInput::default()).unwrap();
+    }
+    assert!(world.current_dock_context().is_none());
+    crate::flight::missiles::tests::dock(world);
+    let arrival = world.current_dock_context().unwrap();
+    assert_eq!(arrival.origin(), DockOrigin::PhysicalEntry);
+    assert_eq!(arrival.owner(), departure.owner());
+    assert_eq!(arrival.station_class(), "main-orbital");
+    assert_eq!(arrival.system(), station);
+    assert!(arrival.visit() > departure.visit());
+    *world = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    assert_eq!(world.current_dock_context(), Some(arrival));
+}
+
+pub(in crate::flight) fn earned_cedamar(seed: u64) -> World {
+    let mut world = earned_world(seed);
+    module(&mut world, ModuleKind::FuelScoops);
+    module(&mut world, ModuleKind::FuelStorage);
+    module(&mut world, ModuleKind::FuelStorage);
+    world.request_refuel(world.snapshot().tick).unwrap();
+    let origin = world.current_dock_context().unwrap().system();
+    let reach = world.jump_reach_ly().unwrap();
+    let path = crate::navigation::OriginalNavigation::bundled()
+        .unwrap()
+        .fewest_jumps(origin, SystemId::CEDAMAR, reach, reach)
+        .unwrap();
+    for station in path.into_iter().skip(1) {
+        journey_by_clinic_corridor(&mut world, station);
+    }
+    world
+}
+
 #[test]
 fn original_clinic_ports_require_physical_entry_and_retain_the_current_visit_on_continue() {
-    use crate::navigation::{DockOrigin, OriginalNavigation};
-
-    let mut world = earned_world(19407);
-    module(&mut world, ModuleKind::FuelScoops);
-    world.request_refuel(world.snapshot().tick).unwrap();
-    let catalogue = OriginalNavigation::bundled().unwrap();
-    let origin = world.current_dock_context().unwrap().system();
-    let route = catalogue
-        .fewest_jumps(origin, SystemId::CEDAMAR, 9.0, 9.0)
-        .unwrap();
-    let owner = world.commander_id().unwrap();
-    for station in route.into_iter().skip(1).chain([SystemId::CELALEN]) {
-        let departure = world.current_dock_context().unwrap();
-        let distance = catalogue.distance_ly(departure.system(), station).unwrap();
-        let minimum_fuel = (10.0 * distance).ceil() as u16;
-        if fuel(&world) < minimum_fuel {
-            solar_approach(&mut world);
-            let needed = minimum_fuel - fuel(&world).min(minimum_fuel);
-            if needed > 0 {
-                refill_solar(&mut world, needed);
-            }
-        } else {
-            launch(&mut world);
-        }
-        assert!(!world.dock_context_is_current(&departure));
-        world.request_jump(station, world.snapshot().tick).unwrap();
-        let ticks = world
-            .snapshot()
-            .navigation
-            .unwrap()
-            .travel
-            .unwrap()
-            .remaining_ticks;
-        for _ in 0..ticks {
-            world.step(FlightInput::default()).unwrap();
-        }
-        assert!(world.current_dock_context().is_none());
-        crate::flight::missiles::tests::dock(&mut world);
-        let admission = world.current_dock_context().unwrap();
-        assert_eq!(admission.origin(), DockOrigin::PhysicalEntry);
-        assert_eq!(admission.owner(), owner);
-        assert_eq!(admission.station_class(), "main-orbital");
-        assert_eq!(admission.system(), station);
-        assert!(admission.visit() > departure.visit());
-        world = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
-        assert_eq!(world.current_dock_context(), Some(admission));
-    }
+    let mut world = earned_cedamar(19407);
+    journey_by_clinic_corridor(&mut world, SystemId::CELALEN);
 }

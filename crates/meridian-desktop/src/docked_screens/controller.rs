@@ -817,7 +817,11 @@ impl DockedScreens {
                 "Station scene and route admission are not available for this selection".into(),
             );
         }
-        if c.world.navigation_computer_grade() == NavigationGrade::Empty {
+        let has_market_route = c.world.snapshot().navigation.is_some_and(|nav| {
+            meridian_core::navigation::ROUTE_SYSTEMS.contains(&nav.system)
+                && meridian_core::navigation::ROUTE_SYSTEMS.contains(&self.selected_world)
+        });
+        if c.world.navigation_computer_grade() == NavigationGrade::Empty || !has_market_route {
             return Outcome::Request(Request::ReviewRoute(self.selected_world));
         }
         if c.world.active_route_progress().is_some_and(|progress| {

@@ -112,6 +112,32 @@ impl SystemId {
     };
 }
 
+/// Admitted physical destinations, including the stock-drive corridor from Lareria to Cedamar.
+/// Multi-stop market estimates continue to use their own original market catalogue.
+pub const CHART_DESTINATIONS: [SystemId; 9] = [
+    SystemId::AVENOR,
+    SystemId::RENAS,
+    SystemId::LARERIA,
+    SystemId {
+        galaxy: 0,
+        system: 109,
+    }, // Ilris
+    SystemId {
+        galaxy: 0,
+        system: 61,
+    }, // Cesarin
+    SystemId {
+        galaxy: 0,
+        system: 152,
+    }, // Vavetha
+    SystemId {
+        galaxy: 0,
+        system: 98,
+    }, // Celis
+    SystemId::CEDAMAR,
+    SystemId::CELALEN,
+];
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct OriginalSystem {
     pub id: SystemId,
