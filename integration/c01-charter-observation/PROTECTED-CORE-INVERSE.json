@@ -3,7 +3,7 @@
   "files": {
     "flight.rs": {
       "beforeSHA256": "b673d0c272c7c0512fb33bea941ca86ac9cf016f01027def71780d65dc821ded",
-      "afterSHA256": "b72ac45a487af9c1e8195cf46ef6585cea2af9ddf3ef91996e64fcab6181c637",
+      "afterSHA256": "7cda575575894c9e720fdbba77239e7b01921a26b0b04d1cf082e16f27627c52",
       "hunks": [
         {
           "offset": 1882,
@@ -13,12 +13,17 @@
         {
           "offset": 24601,
           "before": "",
-          "after": "        let opening_receiver = self.charter_exposure_endpoint();\n"
+          "after": "        let input = if self.emp.electrical_disabled() {\n            FlightInput::default()\n        } else {\n            input\n        };\n        let opening_receiver = self.charter_exposure_endpoint();\n"
         },
         {
-          "offset": 25366,
+          "offset": 25503,
           "before": "",
           "after": "            self.advance_charter_exposure(opening_receiver, input);\n"
+        },
+        {
+          "offset": 25680,
+          "before": "        let input = if self.emp.electrical_disabled() {\n            FlightInput::default()\n        } else {\n            input\n        };\n",
+          "after": ""
         }
       ]
     },
