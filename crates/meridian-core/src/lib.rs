@@ -136,6 +136,7 @@ pub mod wombat;
 pub mod yak;
 
 pub use flight::GoshawkCustomApproachSnapshot;
+pub use flight::InductionReview;
 pub use flight::PeregrineMkIApproachSnapshot;
 pub use flight::PreparedNavigationRoute;
 pub use flight::ShieldGrade;

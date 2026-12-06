@@ -89,8 +89,10 @@ pub use practice::{
     PracticeReceptionSnapshot, PracticeReview, PracticeSnapshot, PracticeStatus, PracticeTrace,
     PreparedPracticeConfirmation,
 };
+mod c08_induction;
 mod profit_scan;
 mod services;
+pub use c08_induction::InductionReview;
 pub use profit_scan::{ProfitDestination, ProfitDetail};
 mod medusa_lasers;
 mod weapons;
@@ -226,6 +228,7 @@ pub struct World {
     emp: emp::State,
     ecm: ecm::State,
     occupied_salvage: occupied_salvage::State,
+    c08: c08_induction::State,
     navigation_trade: navigation_trade::State,
     flight_reception: flight_reception::State,
     practice: Option<practice::Practice>,
@@ -281,6 +284,7 @@ impl World {
             emp: emp::State::default(),
             ecm: ecm::State::default(),
             occupied_salvage: occupied_salvage::State::default(),
+            c08: Default::default(),
             navigation_trade: navigation_trade::State::default(),
             flight_reception: flight_reception::State::default(),
             practice: None,

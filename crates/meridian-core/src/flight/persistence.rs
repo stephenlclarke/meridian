@@ -14,6 +14,7 @@ use crate::save::{
 };
 use crate::station_services::{SavedServiceSummary, StationMarkets};
 
+const INDUCTION_COMMISSION: &[u8; 8] = b"MERIND01";
 const MAGIC: &[u8; 8] = b"MERSAVE1";
 // A route is optional in v17. The exact legacy encoding is retained when no
 // route exists; a distinct tag separates the additive trailer from corruption.
@@ -334,7 +335,11 @@ impl World {
         commerce: &Commerce<'_>,
     ) -> Result<Writer, SaveError> {
         let mut w = Writer::new();
-        w.bytes.extend(MAGIC);
+        w.bytes.extend(if self.c08.commission.is_some() {
+            INDUCTION_COMMISSION
+        } else {
+            MAGIC
+        });
         w.u16(SAVE_VERSION);
         w.bytes.extend(CONTENT);
         let base_fingerprint = if self.solar.legacy_header() {
@@ -413,6 +418,10 @@ impl World {
             w.bytes.extend(OCCUPIED_CUT_EXTENSION);
             self.occupied_salvage.encode(&mut w);
         }
+        if let Some(commission) = self.c08.commission {
+            w.bytes.extend(INDUCTION_COMMISSION);
+            commission.encode(&mut w);
+        }
         // The checksum remains part of the original fixed ordinary budget.
         if w.bytes.len() + 8 > MAX_SAVE_BYTES {
             return Err(SaveError::TooLarge);
@@ -485,7 +494,9 @@ impl World {
             return Err(SaveError::ChecksumMismatch);
         }
         let mut header = Reader::new(body);
-        if &header.fixed::<8>()? != MAGIC {
+        let magic = header.fixed::<8>()?;
+        let induction = &magic == INDUCTION_COMMISSION;
+        if &magic != MAGIC && !induction {
             return Err(SaveError::InvalidEncoding);
         }
         let version = header.u16()?;
@@ -611,6 +622,7 @@ impl World {
             ecm: super::ecm::State::default(),
             occupied_salvage: super::occupied_salvage::State::default(),
             flight_reception,
+            c08: Default::default(),
             navigation_trade,
             practice_history,
             practice_trace,
@@ -668,6 +680,13 @@ impl World {
                 return Err(SaveError::InvalidEncoding);
             }
             candidate.occupied_salvage = super::occupied_salvage::State::decode(&mut r)?;
+            tag = next_tag(&mut r)?;
+        }
+        if induction {
+            if tag != Some(*INDUCTION_COMMISSION) {
+                return Err(SaveError::InvalidEncoding);
+            }
+            candidate.c08.commission = Some(super::c08_induction::Commission::decode(&mut r)?);
             tag = None;
         }
         if tag.is_some()
@@ -784,6 +803,9 @@ impl World {
             self.state.tick,
             account.fuel_tenths(),
         )?;
+        if let Some(commission) = self.c08.commission {
+            commission.validate(self, nav)?;
+        }
         self.solar.validate(self, account, commerce.modular)?;
         self.ecm.validate(self, commerce.modular)?;
         self.validate_saved_navigation_route()?;

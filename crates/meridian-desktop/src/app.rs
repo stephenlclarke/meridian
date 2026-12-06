@@ -465,7 +465,39 @@ impl App {
         let question = text == Some("?") || (code == KeyCode::Slash && self.modifiers.shift_key());
         let toggle = question || (code == KeyCode::KeyH && !searching);
         let journal = code == KeyCode::KeyJ && self.modifiers.shift_key() && !searching;
+        if !repeat
+            && code == KeyCode::KeyW
+            && self.commander_open
+            && self.game.playing()
+            && self.xyzzy.is_none()
+            && self
+                .help
+                .as_ref()
+                .is_none_or(|panel| panel.title == "Commander details")
+            && self.game.world.wayfarer_induction_offer().is_some()
+        {
+            let review = self.game.world.review_wayfarer_induction();
+            let result = review.as_ref().err().copied();
+            self.game.session.c08_review = review.ok();
+            self.help = Some(crate::help::Panel::wayfarer_commission(result));
+            self.clear_held_input();
+            self.request_redraw();
+            return true;
+        }
         if let Some(panel) = &self.help {
+            if !repeat
+                && code == KeyCode::Enter
+                && panel.title == "Wayfarer induction"
+                && self.game.session.c08_review.is_some()
+            {
+                let result = self
+                    .game
+                    .confirm_wayfarer_commission()
+                    .unwrap_or_else(|error| error);
+                self.help = Some(crate::help::Panel::wayfarer_commission(Some(&result)));
+                self.request_redraw();
+                return true;
+            }
             if !repeat && code == KeyCode::KeyN && panel.title == crate::help::FLIGHT_STATUS {
                 self.notice_placement = self.notice_placement.next();
                 self.help = Some(self.flight_status_panel());
@@ -482,6 +514,7 @@ impl App {
             }
             if !repeat && (toggle || journal || code == KeyCode::KeyH || code == KeyCode::Escape) {
                 self.help = None;
+                self.game.session.c08_review = None;
                 self.clear_held_input();
                 self.request_redraw();
             }

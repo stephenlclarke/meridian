@@ -94,6 +94,18 @@ impl Panel {
         )
     }
 
+    pub fn wayfarer_commission(status: Option<&str>) -> Self {
+        let lines = [
+            "Senn offers the Wayfarer network induction.",
+            "First job: collect the sealed 1 t sample at Renas and deliver it to Navidor.",
+            "The cooling unit allows 30 minutes of armed flight after pickup.",
+            "Preparation is untimed. Pausing preserves the remaining allowance.",
+            "Induction pays 7,600 CR only at final accreditation.",
+            status.unwrap_or("Enter accepts the commission. Escape leaves the offer open."),
+        ];
+        Self::new("Wayfarer induction", &lines)
+    }
+
     pub fn commander(has_berth: bool, wayfarer_offer: Option<&str>) -> Self {
         let mut panel = Self::new(
             "Commander details",
@@ -118,6 +130,9 @@ impl Panel {
         }
         if let Some(offer) = wayfarer_offer {
             panel.lines.push(offer.into());
+            panel
+                .lines
+                .push("W Review Senn’s Wayfarer commission".into());
         }
         panel
     }

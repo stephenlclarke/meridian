@@ -1,0 +1,121 @@
+{
+  "base": "f5ad9b91803425a0923d26bc7063579ddaf9661d",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "8ecff00a7adf27f9c16c73015760e3d0d374df9774688f49d108a40f737a285f",
+      "afterSHA256": "191710d947c4e3f20cbf46c6f40aa28a66b8989069746c738133b56a1bc6af5e",
+      "hunks": [
+        {
+          "offset": 3826,
+          "before": "",
+          "after": "mod c08_induction;\n"
+        },
+        {
+          "offset": 3876,
+          "before": "",
+          "after": "pub use c08_induction::InductionReview;\n"
+        },
+        {
+          "offset": 8887,
+          "before": "",
+          "after": "    c08: c08_induction::State,\n"
+        },
+        {
+          "offset": 10928,
+          "before": "",
+          "after": "            c08: Default::default(),\n"
+        }
+      ]
+    },
+    "flight/emp/tests.rs": {
+      "beforeSHA256": "9c6b76bf7962615e2dc23a2a2f9845cf86727c914b653061958e8144d44aa3b2",
+      "afterSHA256": "59d0e67ace1074f842597fea6ef04448a34ab78358588d09f8d1d8bdf69f8eed",
+      "hunks": [
+        {
+          "offset": 24305,
+          "before": "",
+          "after": "        c08: w.c08.clone(),\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "b4f27b21dfec9cceb1d1a6d9f38878596251ba40d7831730720f441f9982614d",
+      "afterSHA256": "a7fff2fbdb5737985055b1c6f1404c93273a8d4b75537353616690d6277cd060",
+      "hunks": [
+        {
+          "offset": 671,
+          "before": "",
+          "after": "const INDUCTION_COMMISSION: &[u8; 8] = b\"MERIND01\";\n"
+        },
+        {
+          "offset": 13293,
+          "before": "        w.bytes.extend(MAGIC);\n",
+          "after": "        w.bytes.extend(if self.c08.commission.is_some() {\n            INDUCTION_COMMISSION\n        } else {\n            MAGIC\n        });\n"
+        },
+        {
+          "offset": 16261,
+          "before": "",
+          "after": "        if let Some(commission) = self.c08.commission {\n            w.bytes.extend(INDUCTION_COMMISSION);\n            commission.encode(&mut w);\n        }\n"
+        },
+        {
+          "offset": 18902,
+          "before": "        if &header.fixed::<8>()? != MAGIC {\n",
+          "after": "        let magic = header.fixed::<8>()?;\n        let induction = &magic == INDUCTION_COMMISSION;\n        if &magic != MAGIC && !induction {\n"
+        },
+        {
+          "offset": 24399,
+          "before": "",
+          "after": "            c08: Default::default(),\n"
+        },
+        {
+          "offset": 26936,
+          "before": "",
+          "after": "            tag = next_tag(&mut r)?;\n        }\n        if induction {\n            if tag != Some(*INDUCTION_COMMISSION) {\n                return Err(SaveError::InvalidEncoding);\n            }\n            candidate.c08.commission = Some(super::c08_induction::Commission::decode(&mut r)?);\n"
+        },
+        {
+          "offset": 31709,
+          "before": "",
+          "after": "        if let Some(commission) = self.c08.commission {\n            commission.validate(self, nav)?;\n        }\n"
+        }
+      ]
+    },
+    "flight/services.rs": {
+      "beforeSHA256": "7b84d91c729d118965fe59d04b30ff925c89ad4de855c3d70b852ffeb85db843",
+      "afterSHA256": "82e618ae3b000d5da57e7185dbff23037ca0f2b0e1a028f464a86aef28d573a9",
+      "hunks": [
+        {
+          "offset": 1016,
+          "before": "",
+          "after": "        }\n        if self.c08.commission.is_some() {\n            return Some(\"Senn: Commission filed. Report to the Renas clinic.\");\n"
+        },
+        {
+          "offset": 10302,
+          "before": "",
+          "after": "    }\n\n    #[test]\n    fn c08_commission_requires_real_admission_and_separate_durable_consent() {\n        let mut world = World::new_commander(936).unwrap();\n        assert!(world.review_wayfarer_induction().is_err());\n        action(&mut world, Command::BuyFood).unwrap();\n        action(&mut world, Command::SellFood).unwrap();\n        if !cfg!(c08_original_development_pack) {\n            assert!(world.review_wayfarer_induction().is_err());\n            return;\n        }\n        let review = world.review_wayfarer_induction().unwrap();\n        let before = world.save_bytes().unwrap();\n        assert!(\n            world\n                .confirm_wayfarer_induction(&review, |_| Err::<(), _>(\"writer\".into()))\n                .is_err()\n        );\n        assert_eq!(world.save_bytes().unwrap(), before);\n        action(&mut world, Command::BuyFood).unwrap();\n        assert!(\n            world\n                .confirm_wayfarer_induction(&review, |_| Ok(()))\n                .is_err()\n        );\n        let current = world.review_wayfarer_induction().unwrap();\n        let wallet = world.credits_tenths();\n        let saved = world\n            .confirm_wayfarer_induction(&current, |bytes| Ok(bytes.to_vec()))\n            .unwrap();\n        let cold = World::from_save_bytes(&saved).unwrap();\n        assert!(cold.review_wayfarer_induction().is_err());\n        assert_eq!(\n            cold.wayfarer_induction_offer(),\n            Some(\"Senn: Commission filed. Report to the Renas clinic.\")\n        );\n        assert_eq!(cold.credits_tenths(), wallet);\n        assert_eq!(cold.service_snapshot(), world.service_snapshot());\n        assert!(\n            cold.unwritten_route_clue_progress()\n                .unwrap()\n                .earned\n                .is_empty()\n        );\n"
+        }
+      ]
+    },
+    "freight/g02.rs": {
+      "beforeSHA256": "11c5e448481a12244f0db0c471038bbc17ef53e55124b685c50d054f9a8d545b",
+      "afterSHA256": "bf88e97deb6f760ec780377f82dcb1e74ed51273964148d687da7065b2ee346f",
+      "hunks": [
+        {
+          "offset": 29422,
+          "before": "",
+          "after": "    pub(crate) fn account_revision(self) -> u64 {\n        self.account_revision\n    }\n\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "bd92f05aefe8a8bf9af4520db4bc4495d91f3224d314cbf11d2cbc17f4e861a4",
+      "afterSHA256": "0aad1d010fec429a4324f345b7d0f2152a86b20358b98ebbd2a74836a8adbd21",
+      "hunks": [
+        {
+          "offset": 2833,
+          "before": "",
+          "after": "pub use flight::InductionReview;\n"
+        }
+      ]
+    }
+  }
+}

@@ -66,6 +66,7 @@ pub(crate) enum PracticeSelection {
 pub struct Session {
     job: Option<JobId>,
     pending: Option<(Review, Choice)>,
+    pub(crate) c08_review: Option<meridian_core::InductionReview>,
     pub(crate) pending_trade: Option<NavigationTradeReview>,
     show_trade_lesson: bool,
     pub(crate) pending_flight: Option<FlightReceptionReview>,
@@ -82,6 +83,7 @@ impl Default for Session {
         Self {
             job: None,
             pending: None,
+            c08_review: None,
             pending_trade: None,
             show_trade_lesson: false,
             pending_flight: None,
@@ -105,6 +107,7 @@ impl Session {
     }
 
     pub fn invalidate(&mut self) {
+        self.c08_review = None;
         self.pending_trade = None;
         self.show_trade_lesson = false;
         self.pending_flight = None;

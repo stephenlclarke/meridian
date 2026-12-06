@@ -141,6 +141,28 @@ impl Profile {
         }
         Ok(())
     }
+    pub(crate) fn confirm_wayfarer_commission(&mut self) -> Result<String, String> {
+        let review = self
+            .session
+            .c08_review
+            .take()
+            .ok_or("Review Senn’s commission first.")?;
+        let store = self
+            .store
+            .as_ref()
+            .ok_or("Open a writable commander save first.")?;
+        let published = self.world.confirm_wayfarer_induction(&review, |bytes| {
+            store
+                .save(bytes, MAX_SAVE_FILE_BYTES)
+                .map_err(|err| err.to_string())
+        })?;
+        self.has_save = true;
+        publication_message(
+            published,
+            "Commission filed. Report to the Renas clinic.".into(),
+        )
+    }
+
     pub fn playing(&self) -> bool {
         self.playing
     }
