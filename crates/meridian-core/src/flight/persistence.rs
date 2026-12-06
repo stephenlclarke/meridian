@@ -14,6 +14,7 @@ use crate::save::{
 };
 use crate::station_services::{SavedServiceSummary, StationMarkets};
 
+const INDUCTION_SAMPLE: &[u8; 8] = b"MERIND02";
 const INDUCTION_COMMISSION: &[u8; 8] = b"MERIND01";
 const MAGIC: &[u8; 8] = b"MERSAVE1";
 // A route is optional in v17. The exact legacy encoding is retained when no
@@ -335,7 +336,9 @@ impl World {
         commerce: &Commerce<'_>,
     ) -> Result<Writer, SaveError> {
         let mut w = Writer::new();
-        w.bytes.extend(if self.c08.commission.is_some() {
+        w.bytes.extend(if self.c08.sample.is_some() {
+            INDUCTION_SAMPLE
+        } else if self.c08.commission.is_some() {
             INDUCTION_COMMISSION
         } else {
             MAGIC
@@ -421,6 +424,9 @@ impl World {
         if let Some(commission) = self.c08.commission {
             w.bytes.extend(INDUCTION_COMMISSION);
             commission.encode(&mut w);
+            if let Some(sample) = self.c08.sample {
+                sample.encode(&mut w);
+            }
         }
         // The checksum remains part of the original fixed ordinary budget.
         if w.bytes.len() + 8 > MAX_SAVE_BYTES {
@@ -495,7 +501,8 @@ impl World {
         }
         let mut header = Reader::new(body);
         let magic = header.fixed::<8>()?;
-        let induction = &magic == INDUCTION_COMMISSION;
+        let sample = &magic == INDUCTION_SAMPLE;
+        let induction = &magic == INDUCTION_COMMISSION || sample;
         if &magic != MAGIC && !induction {
             return Err(SaveError::InvalidEncoding);
         }
@@ -687,6 +694,9 @@ impl World {
                 return Err(SaveError::InvalidEncoding);
             }
             candidate.c08.commission = Some(super::c08_induction::Commission::decode(&mut r)?);
+            if sample {
+                candidate.c08.sample = Some(super::c08_induction::clinic::Sample::decode(&mut r)?);
+            }
             tag = None;
         }
         if tag.is_some()
@@ -805,6 +815,9 @@ impl World {
         )?;
         if let Some(commission) = self.c08.commission {
             commission.validate(self, nav)?;
+            if let Some(sample) = self.c08.sample {
+                sample.validate(commission, self)?;
+            }
         }
         self.solar.validate(self, account, commerce.modular)?;
         self.ecm.validate(self, commerce.modular)?;
@@ -889,7 +902,7 @@ impl World {
             &session.state,
             nav,
             session.epoch(),
-            self.cold_chain.active(),
+            self.cold_chain.active() + self.c08.active_tonnes(),
         )?;
         if !self.damage.enabled() && !self.traffic.player_hits().is_empty() {
             return Err(SaveError::InvalidState(
@@ -959,6 +972,9 @@ impl World {
                     .and_then(|revisions| revisions.checked_add(modular.passenger_totals().1))
                     .and_then(|revisions| revisions.checked_add(emp.1))
                     .and_then(|revisions| revisions.checked_add(self.cold_chain.revisions()))
+                    .and_then(|revisions| {
+                        revisions.checked_add(self.c08.mass_events().count() as u64)
+                    })
                     .ok_or(SaveError::SequenceExhausted)?,
                 modular
                     .passenger_totals()

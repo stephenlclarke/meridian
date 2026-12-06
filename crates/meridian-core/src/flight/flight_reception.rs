@@ -283,6 +283,7 @@ impl World {
         (
             records
                 + self.cold_chain.issued()
+                + usize::from(self.c08.sample.is_some())
                 + passenger_records
                 + t04_records
                 + practice_count
@@ -292,6 +293,7 @@ impl World {
                     .map_or(0, |s| s.state.retained_mission_records()),
             active
                 + usize::from(self.cold_chain.active())
+                + usize::from(self.c08.active_tonnes())
                 + passenger_active
                 + t04_active
                 + usize::from(self.active_freight_job().is_some())
