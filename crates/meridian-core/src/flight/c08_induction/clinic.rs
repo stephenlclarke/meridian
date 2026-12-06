@@ -1,4 +1,4 @@
-//! One commander-bound original Renas sample and its integral sealed cooler.
+//! Serial custody of the original clinic sample and failed workshop cassette.
 //! Stock index zero is the only original unit issued by the development pack.
 use super::{Commission, State};
 use crate::flight::cold_chain::Contact;
@@ -7,10 +7,10 @@ use crate::navigation::SystemId;
 use crate::save::{Reader, SaveError, Writer};
 
 const BUDGET: u64 = 1800 * 60;
-const INVALID: SaveError = SaveError::InvalidState("C08 original sealed clinic sample");
+const INVALID: SaveError = SaveError::InvalidState("C08 original consignment custody");
 
 #[derive(Debug, Clone, Copy)]
-pub(in crate::flight) struct Sample {
+pub(in crate::flight) struct Consignment {
     pickup: Contact,
     revision: u64,
     end: Option<End>,
@@ -28,7 +28,7 @@ impl End {
     }
 }
 
-impl Sample {
+impl Consignment {
     pub(super) fn new(pickup: Contact, revision: u64) -> Self {
         Self {
             pickup,
@@ -80,13 +80,53 @@ impl Sample {
             end,
         })
     }
+    pub(super) fn received(self) -> Option<(Contact, u64)> {
+        if let Some(End::Received(at, revision)) = self.end {
+            Some((at, revision))
+        } else {
+            None
+        }
+    }
+    pub(super) fn aboard(self) -> bool {
+        self.end.is_none()
+    }
     pub(in crate::flight) fn validate(self, c: Commission, w: &World) -> Result<(), SaveError> {
+        self.validate_leg(
+            (c.dock, c.tick, c.account_revision),
+            w,
+            SystemId::RENAS,
+            SystemId::NAVIDOR,
+            Some(BUDGET),
+        )
+    }
+    pub(in crate::flight) fn validate_workshop(
+        self,
+        clinic: Self,
+        w: &World,
+    ) -> Result<(), SaveError> {
+        let (at, revision) = clinic.received().ok_or(INVALID)?;
+        self.validate_leg(
+            (at.dock, at.tick, revision),
+            w,
+            SystemId::ENMADAN,
+            SystemId::RENAS,
+            None,
+        )
+    }
+    fn validate_leg(
+        self,
+        (prior_dock, prior_tick, prior_revision): (crate::navigation::DockContext, u64, u64),
+        w: &World,
+        source: SystemId,
+        receiver: SystemId,
+        cooling: Option<u64>,
+    ) -> Result<(), SaveError> {
         let p = self.pickup;
-        p.validate(SystemId::RENAS, w)?;
-        if p.tick <= c.tick
-            || p.dock.ship() != c.dock.ship()
-            || p.dock.visit() <= c.dock.visit()
-            || self.revision <= c.account_revision
+        p.validate(source, w)?;
+        if p.tick <= prior_tick
+            || p.dock.ship() != prior_dock.ship()
+            || p.dock.visit() <= prior_dock.visit()
+            || self.revision <= prior_revision
             || self.end.is_some_and(|end| end.revision() <= self.revision)
         {
             return Err(INVALID);
@@ -94,11 +134,11 @@ impl Sample {
         match self.end {
             None if !w.pulse.alive() => Err(INVALID),
             Some(End::Received(at, _)) => {
-                at.validate(SystemId::NAVIDOR, w)?;
+                at.validate(receiver, w)?;
                 if at.dock.visit() <= p.dock.visit()
                     || at.tick <= p.tick
                     || at.clock <= p.clock
-                    || at.clock - p.clock >= BUDGET
+                    || cooling.is_some_and(|budget| at.clock - p.clock >= budget)
                 {
                     return Err(INVALID);
                 }
@@ -116,11 +156,13 @@ impl Sample {
 
 impl State {
     pub(in crate::flight) fn active_tonnes(&self) -> u16 {
-        u16::from(self.sample.is_some_and(|s| s.end.is_none()))
+        u16::from(self.sample.is_some_and(Consignment::aboard))
+            + u16::from(self.cassette.is_some_and(Consignment::aboard))
     }
     pub(in crate::flight) fn mass_events(&self) -> impl Iterator<Item = (u64, i16)> {
         self.sample
             .into_iter()
+            .chain(self.cassette)
             .flat_map(|s| std::iter::once((s.revision, 1)).chain(s.end.map(|e| (e.revision(), -1))))
     }
     pub(in crate::flight) fn account_events(&self) -> impl Iterator<Item = AccountEvent> {
@@ -158,11 +200,28 @@ impl World {
             None => "The cooling allowance expired. Navidor refuses the spoiled sample.",
         })
     }
+    pub fn wayfarer_workshop_state(&self) -> Option<&'static str> {
+        let cassette = self.c08.cassette?;
+        Some(match cassette.end {
+            None => "Enmadan owns this 1 t cassette. Diagnosis: FAILED, open relay.",
+            Some(End::Received(..)) => {
+                "Renas restored relay continuity. Enmadan's original unit was returned."
+            }
+            Some(End::Lost { .. }) => {
+                "The original failed workshop cassette was lost with its carrier."
+            }
+        })
+    }
+
     pub(in crate::flight) fn observe_c08_clinic(&mut self) {
         if self.pulse.alive() || self.c08.active_tonnes() == 0 {
             return;
         }
-        if let (Some(s), Some(a)) = (&mut self.c08.sample, &mut self.commander_account) {
+        let aboard = [&mut self.c08.sample, &mut self.c08.cassette]
+            .into_iter()
+            .flatten()
+            .find(|s| s.aboard());
+        if let (Some(s), Some(a)) = (aboard, &mut self.commander_account) {
             s.end = Some(End::Lost {
                 clock: self.combat.physical_tick(),
                 revision: a.release_clinic_tonne(),

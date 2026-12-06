@@ -14,6 +14,7 @@ use crate::save::{
 };
 use crate::station_services::{SavedServiceSummary, StationMarkets};
 
+const INDUCTION_CASSETTE: &[u8; 8] = b"MERIND03";
 const INDUCTION_SAMPLE: &[u8; 8] = b"MERIND02";
 const INDUCTION_COMMISSION: &[u8; 8] = b"MERIND01";
 const MAGIC: &[u8; 8] = b"MERSAVE1";
@@ -336,7 +337,9 @@ impl World {
         commerce: &Commerce<'_>,
     ) -> Result<Writer, SaveError> {
         let mut w = Writer::new();
-        w.bytes.extend(if self.c08.sample.is_some() {
+        w.bytes.extend(if self.c08.cassette.is_some() {
+            INDUCTION_CASSETTE
+        } else if self.c08.sample.is_some() {
             INDUCTION_SAMPLE
         } else if self.c08.commission.is_some() {
             INDUCTION_COMMISSION
@@ -427,6 +430,9 @@ impl World {
             if let Some(sample) = self.c08.sample {
                 sample.encode(&mut w);
             }
+            if let Some(cassette) = self.c08.cassette {
+                cassette.encode(&mut w);
+            }
         }
         // The checksum remains part of the original fixed ordinary budget.
         if w.bytes.len() + 8 > MAX_SAVE_BYTES {
@@ -501,7 +507,8 @@ impl World {
         }
         let mut header = Reader::new(body);
         let magic = header.fixed::<8>()?;
-        let sample = &magic == INDUCTION_SAMPLE;
+        let cassette = &magic == INDUCTION_CASSETTE;
+        let sample = &magic == INDUCTION_SAMPLE || cassette;
         let induction = &magic == INDUCTION_COMMISSION || sample;
         if &magic != MAGIC && !induction {
             return Err(SaveError::InvalidEncoding);
@@ -695,7 +702,12 @@ impl World {
             }
             candidate.c08.commission = Some(super::c08_induction::Commission::decode(&mut r)?);
             if sample {
-                candidate.c08.sample = Some(super::c08_induction::clinic::Sample::decode(&mut r)?);
+                candidate.c08.sample =
+                    Some(super::c08_induction::clinic::Consignment::decode(&mut r)?);
+            }
+            if cassette {
+                candidate.c08.cassette =
+                    Some(super::c08_induction::clinic::Consignment::decode(&mut r)?);
             }
             tag = None;
         }
@@ -817,6 +829,9 @@ impl World {
             commission.validate(self, nav)?;
             if let Some(sample) = self.c08.sample {
                 sample.validate(commission, self)?;
+                if let Some(cassette) = self.c08.cassette {
+                    cassette.validate_workshop(sample, self)?;
+                }
             }
         }
         self.solar.validate(self, account, commerce.modular)?;

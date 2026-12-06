@@ -161,6 +161,12 @@ impl Profile {
         publication_message(
             published,
             match action {
+                meridian_core::InductionAction::CollectCassette => {
+                    "Original failed Enmadan cassette aboard. Return it to Renas."
+                }
+                meridian_core::InductionAction::RepairAndReturn => {
+                    "Relay continuity restored. Enmadan received its original cassette."
+                }
                 meridian_core::InductionAction::Accept => {
                     "Commission filed. Report to the Renas clinic."
                 }

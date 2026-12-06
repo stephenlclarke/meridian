@@ -10,7 +10,8 @@ use std::sync::Arc;
 pub(super) struct State {
     scope: Arc<()>,
     pub(super) commission: Option<Commission>,
-    pub(super) sample: Option<clinic::Sample>,
+    pub(super) sample: Option<clinic::Consignment>,
+    pub(super) cassette: Option<clinic::Consignment>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,6 +24,8 @@ pub(super) struct Commission {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InductionAction {
+    CollectCassette,
+    RepairAndReturn,
     Accept,
     Collect,
     Receive,
@@ -129,6 +132,21 @@ impl World {
                 InductionAction::Collect
             }
             (Some(_), Some(s))
+                if s.received().is_some()
+                    && self.c08.cassette.is_none()
+                    && dock.system() == SystemId::ENMADAN
+                    && dock.origin() == DockOrigin::PhysicalEntry =>
+            {
+                InductionAction::CollectCassette
+            }
+            (Some(_), Some(_))
+                if self.c08.cassette.is_some_and(clinic::Consignment::aboard)
+                    && dock.system() == SystemId::RENAS
+                    && dock.origin() == DockOrigin::PhysicalEntry =>
+            {
+                InductionAction::RepairAndReturn
+            }
+            (Some(_), Some(s))
                 if dock.system() == SystemId::NAVIDOR
                     && dock.origin() == DockOrigin::PhysicalEntry
                     && s.receivable(self.combat.physical_tick()) =>
@@ -137,14 +155,22 @@ impl World {
             }
             _ => {
                 return Err(self
-                    .wayfarer_clinic_state()
+                    .wayfarer_workshop_state()
+                    .or_else(|| self.wayfarer_clinic_state())
                     .unwrap_or("Use the commission's next registered station desk."));
             }
         };
-        if action == InductionAction::Collect && !self.original_service_has_capacity() {
+        if matches!(
+            action,
+            InductionAction::Collect | InductionAction::CollectCassette
+        ) && !self.original_service_has_capacity()
+        {
             return Err("No available ordinary service slot");
         }
-        if action != InductionAction::Receive {
+        if !matches!(
+            action,
+            InductionAction::Receive | InductionAction::RepairAndReturn
+        ) {
             let space = self
                 .service_snapshot()
                 .ok_or("Check your current cargo hold.")?;
@@ -231,8 +257,8 @@ impl World {
             .checked_add(1)
             .ok_or("Account revision exhausted")?;
         let held = match review.action {
-            InductionAction::Collect => 1,
-            InductionAction::Receive => 0,
+            InductionAction::Collect | InductionAction::CollectCassette => 1,
+            InductionAction::Receive | InductionAction::RepairAndReturn => 0,
             InductionAction::Accept => return Err("Use the commission intake".into()),
         };
         let candidate_account = self
@@ -241,20 +267,29 @@ impl World {
             .ok_or("Commander required")?
             .prepare_clinic_account(self.cold_chain.active() + held, 0, revision)
             .ok_or("Cargo accounting refused")?;
-        let next = if held == 1 {
-            clinic::Sample::new(contact, revision)
-        } else {
-            let mut s = self.c08.sample.ok_or("Original sample required")?;
-            s.receive(contact, revision);
-            s
+        let mut next = self.c08.clone();
+        let original = match review.action {
+            InductionAction::Collect | InductionAction::Receive => &mut next.sample,
+            InductionAction::CollectCassette | InductionAction::RepairAndReturn => {
+                &mut next.cassette
+            }
+            InductionAction::Accept => return Err("Review the cargo desk".into()),
         };
-        let old = self.c08.sample.replace(next);
+        if held == 1 {
+            *original = Some(clinic::Consignment::new(contact, revision));
+        } else {
+            original
+                .as_mut()
+                .ok_or("The original unit is required")?
+                .receive(contact, revision);
+        }
+        let previous = std::mem::replace(&mut self.c08, next);
         let old_account = self.commander_account.replace(candidate_account);
         let bytes = self.save_bytes();
-        self.c08.sample = old;
+        let next = std::mem::replace(&mut self.c08, previous);
         let published_account = std::mem::replace(&mut self.commander_account, old_account);
         let result = publish(&bytes.map_err(|e| e.to_string())?)?;
-        self.c08.sample = Some(next);
+        self.c08 = next;
         self.commander_account = published_account;
         Ok(result)
     }

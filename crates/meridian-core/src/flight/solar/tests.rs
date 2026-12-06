@@ -1363,3 +1363,52 @@ fn c08_sample_respects_the_three_occupied_original_service_slots() {
         "No available ordinary service slot"
     );
 }
+
+#[cfg(c08_original_development_pack)]
+#[test]
+fn c08_workshop_original_failed_cassette_is_serviced_and_returned_to_enmadan_at_renas() {
+    use crate::flight::InductionAction;
+    let mut world = c08_commissioned_renas_visit();
+    let confirm = |w: &mut World, action| {
+        let r = w.review_wayfarer_induction().unwrap();
+        assert_eq!(r.action(), action);
+        w.confirm_wayfarer_induction(&r, |_| Ok(())).unwrap();
+    };
+    journey_by_clinic_corridor(&mut world, SystemId::ENMADAN);
+    assert!(world.review_wayfarer_induction().is_err());
+    journey_by_clinic_corridor(&mut world, SystemId::RENAS);
+    confirm(&mut world, InductionAction::Collect);
+    journey_by_clinic_corridor(&mut world, SystemId::NAVIDOR);
+    confirm(&mut world, InductionAction::Receive);
+    journey_by_clinic_corridor(&mut world, SystemId::ENMADAN);
+    let baseline = world.service_snapshot().unwrap().used_tonnes;
+    confirm(&mut world, InductionAction::CollectCassette);
+    let mut world = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    assert_eq!(world.service_snapshot().unwrap().used_tonnes, baseline + 1);
+    assert_eq!(
+        world.wayfarer_workshop_state(),
+        Some("Enmadan owns this 1 t cassette. Diagnosis: FAILED, open relay.")
+    );
+    assert!(world.review_wayfarer_induction().is_err());
+    journey_by_clinic_corridor(&mut world, SystemId::RENAS);
+    let receipt = world.review_wayfarer_induction().unwrap();
+    assert_eq!(receipt.action(), InductionAction::RepairAndReturn);
+    let cash = world.credits_tenths();
+    let before = world.save_bytes().unwrap();
+    assert!(
+        world
+            .confirm_wayfarer_induction(&receipt, |_| Err::<(), _>("writer".into()))
+            .is_err()
+    );
+    assert_eq!(world.save_bytes().unwrap(), before);
+    confirm(&mut world, InductionAction::RepairAndReturn);
+    let world = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    assert_eq!(
+        world.wayfarer_workshop_state(),
+        Some("Renas restored relay continuity. Enmadan's original unit was returned.")
+    );
+    assert_eq!(world.credits_tenths(), cash);
+    assert_eq!(world.service_snapshot().unwrap().used_tonnes, baseline);
+    assert!(world.review_wayfarer_induction().is_err());
+    assert!(!world.clinic_family_completed());
+}

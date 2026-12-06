@@ -27,3 +27,9 @@ For internal source qualification, use the original development pack from commit
 After Senn accepts the commission, dock at the Renas main orbital and press **W** in Commander. Check the Navidor destination and the one-tonne hold requirement. Press **Enter** to take custody. The sealed cooler starts with 1,800 seconds of flight. Pausing, reviewing the desk and cold Continue preserve the remaining allowance.
 
 Dock at the Navidor main orbital with the original sample still usable. Review the handover and press **Enter**. The clinic takes the sample and releases its tonne in your hold. The next contact is the Enmadan workshop. This handover carries no independent payment. A spoiled sample is refused, and losing the carrier records a loss. The original Renas operator has one sample assigned to this commission. Cedamar’s ordinary clinic stock and payments are independent.
+
+## Returning the failed workshop cassette
+
+After the Navidor clinic records its receiving receipt, dock at Enmadan. At the Wayfarer desk (**W**), review the workshop’s one-tonne cassette. Its relay is open. Press **Enter** to take the original unit. Its identity and failed condition remain with your commander through Continue.
+
+Fly to the Renas main orbital. The repair desk can restore continuity on that cassette and record its return to the Enmadan owner. **Enter** confirms both operations. **Escape** leaves the failed unit aboard. The owner receives one serviced unit and the hold regains one tonne. No fee is due at this stage. The next original contact is the Enlirin seed custodian.

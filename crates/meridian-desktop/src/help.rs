@@ -100,6 +100,26 @@ impl Panel {
     ) -> Self {
         use meridian_core::InductionAction;
         match action {
+            Some(InductionAction::CollectCassette) => {
+                return Self::new(
+                    "Wayfarer induction",
+                    &[
+                        "Enmadan workshop: original 1 t cassette. Diagnosis: FAILED, open relay.",
+                        "Carry this owner's cassette to the Renas repair desk. It carries no fee.",
+                        "Enter takes the failed unit. Escape leaves it at Enmadan.",
+                    ],
+                );
+            }
+            Some(InductionAction::RepairAndReturn) => {
+                return Self::new(
+                    "Wayfarer induction",
+                    &[
+                        "Renas repair desk: the Enmadan cassette has an open relay.",
+                        "Enter services the original unit and records its return to its owner.",
+                        "Escape leaves it aboard in its current condition.",
+                    ],
+                );
+            }
             Some(InductionAction::Collect) => {
                 return Self::new(
                     "Wayfarer induction",

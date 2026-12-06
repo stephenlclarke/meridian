@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "c08-workshop-cassette",
+  "undoBefore": [
+    "c08-renas-clinic"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/c08-workshop-cassette/PROTECTED-CORE-INVERSE.json",
+  "sha256": "f0a5124c9cfe4340d83bf6fcc4b869e0fe58cfd0f109be1151356a49a56751d3",
+  "base": "a2d8cddf8adfd2a52bb9b83bc95c2a91bf061ad6",
+  "label": "Enmadan failed cassette and Renas owner reception"
+}
