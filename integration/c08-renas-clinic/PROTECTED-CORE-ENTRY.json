@@ -8,7 +8,7 @@
   "undoAfter": [],
   "kind": "inverse",
   "manifest": "integration/c08-renas-clinic/PROTECTED-CORE-INVERSE.json",
-  "sha256": "9d426c18c4a877727138543140d1060f0d60c8dfba7a6af6cfeb82a87e7ae6fa",
+  "sha256": "365f9175e465c8ada72dbae3cd933dc71386b6f710bd3e7243e02f3fe59ed47b",
   "base": "1c978278158c3fd9816ecc9f7f0e6be096a016f3",
   "label": "Renas sealed clinic sample and Navidor reception"
 }

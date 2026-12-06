@@ -22,6 +22,22 @@
         }
       ]
     },
+    "flight/flight_reception.rs": {
+      "beforeSHA256": "eea72e0075697607cf5c900a5b25a581e79d0da4f5543cd1476b551ef571e403",
+      "afterSHA256": "9e8b2d7687b660ec146d950cd3821a6b4810ea021a646252d9c171c51f5d7e8c",
+      "hunks": [
+        {
+          "offset": 8683,
+          "before": "",
+          "after": "                + usize::from(self.c08.sample.is_some())\n"
+        },
+        {
+          "offset": 9076,
+          "before": "",
+          "after": "                + usize::from(self.c08.active_tonnes())\n"
+        }
+      ]
+    },
     "flight/persistence.rs": {
       "beforeSHA256": "a7fff2fbdb5737985055b1c6f1404c93273a8d4b75537353616690d6277cd060",
       "afterSHA256": "ef357951b9c926b64640637f4c0b4501b3017f23cb61fd84cde712adc74ac9f9",

@@ -141,6 +141,9 @@ impl World {
                     .unwrap_or("Use the commission's next registered station desk."));
             }
         };
+        if action == InductionAction::Collect && !self.original_service_has_capacity() {
+            return Err("No available ordinary service slot");
+        }
         if action != InductionAction::Receive {
             let space = self
                 .service_snapshot()

@@ -1173,7 +1173,7 @@ fn induction_ports_are_reachable_on_the_original_player_itinerary() {
 }
 
 #[cfg(c08_original_development_pack)]
-fn c08_commissioned_renas_visit() -> World {
+fn c08_commissioned_avenor_visit() -> World {
     use crate::flight::InductionAction;
     let mut world = earned_world(19408);
     module(&mut world, ModuleKind::FuelScoops);
@@ -1187,6 +1187,12 @@ fn c08_commissioned_renas_visit() -> World {
     world
         .confirm_wayfarer_induction(&review, |_| Ok(()))
         .unwrap();
+    world
+}
+
+#[cfg(c08_original_development_pack)]
+fn c08_commissioned_renas_visit() -> World {
+    let mut world = c08_commissioned_avenor_visit();
     journey_by_clinic_corridor(&mut world, SystemId::RENAS);
     world
 }
@@ -1196,6 +1202,7 @@ fn c08_commissioned_renas_visit() -> World {
 fn c08_induction_original_renas_sample_reaches_navidor_once_through_physical_ports() {
     use crate::flight::InductionAction;
     let mut world = c08_commissioned_renas_visit();
+    let (records, active) = world.original_service_occupancy();
     let pickup = world.review_wayfarer_induction().unwrap();
     assert_eq!(pickup.action(), InductionAction::Collect);
     let before = world.save_bytes().unwrap();
@@ -1212,6 +1219,10 @@ fn c08_induction_original_renas_sample_reaches_navidor_once_through_physical_por
         .unwrap();
     assert_eq!(world.credits_tenths(), cash);
     let mut world = World::from_save_bytes(&saved).unwrap();
+    assert_eq!(
+        world.original_service_occupancy(),
+        (records + 1, active + 1)
+    );
     assert_eq!(world.service_snapshot().unwrap().used_tonnes, held + 1);
     assert!(world.review_wayfarer_induction().is_err());
     assert!(world.oldest_clinic_sample().is_none());
@@ -1232,6 +1243,7 @@ fn c08_induction_original_renas_sample_reaches_navidor_once_through_physical_por
         .unwrap();
     assert_eq!(world.credits_tenths(), cash);
     let world = World::from_save_bytes(&saved).unwrap();
+    assert_eq!(world.original_service_occupancy(), (records + 1, active));
     assert_eq!(world.service_snapshot().unwrap().used_tonnes, held);
     assert!(!world.clinic_family_completed());
     assert_eq!(
@@ -1321,4 +1333,33 @@ fn c08_clinic_cooling_remains_fixed_over_pause_continue_and_expires_on_the_last_
         Some("The cooling allowance expired. Navidor refuses the spoiled sample.")
     );
     assert!(!cold.clinic_family_completed());
+}
+
+#[cfg(c08_original_development_pack)]
+#[test]
+fn c08_sample_respects_the_three_occupied_original_service_slots() {
+    let mut world = c08_commissioned_avenor_visit();
+    let tick = world.snapshot().tick;
+    let review = world
+        .review_navigation_trade(crate::NavigationTradeAction::Accept, tick)
+        .unwrap();
+    world
+        .prepare_navigation_trade(review, tick)
+        .unwrap()
+        .commit();
+    let review = world
+        .review_flight_reception(crate::FlightReceptionAction::Accept, tick)
+        .unwrap();
+    world
+        .prepare_flight_reception(review, tick)
+        .unwrap()
+        .commit();
+    crate::flight::practice::tests::consent(&mut world);
+    journey_by_clinic_corridor(&mut world, SystemId::RENAS);
+    let cold = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    assert_eq!(cold.original_service_occupancy().1, 3);
+    assert_eq!(
+        cold.review_wayfarer_induction().unwrap_err(),
+        "No available ordinary service slot"
+    );
 }
