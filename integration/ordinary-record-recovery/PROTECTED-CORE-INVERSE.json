@@ -1,0 +1,246 @@
+{
+  "base": "ab05199662e20fab07fff1c437042ba9b3340bc5",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "ded8934bb80fb130141f1281c3a7dfaf76a8c9e14b666065dc7377acbed2985e",
+      "afterSHA256": "0efbc8b108c279b1bf768fb0397c4695eca4f720edda73d60cc3df19e1d0fe73",
+      "hunks": [
+        {
+          "offset": 3316,
+          "before": "",
+          "after": "pub mod record_recovery;\n"
+        },
+        {
+          "offset": 8796,
+          "before": "",
+          "after": "    recorder_pending: Option<record_recovery::observations::Interval>,\n    record_recovery: record_recovery::State,\n"
+        },
+        {
+          "offset": 11060,
+          "before": "",
+          "after": "            recorder_pending: None,\n            record_recovery: Default::default(),\n"
+        },
+        {
+          "offset": 25710,
+          "before": "                            + self.field_relief.active(),\n",
+          "after": "                            + self.field_relief.active()\n                            + self.record_recovery.reserved(),\n"
+        },
+        {
+          "offset": 31288,
+          "before": "",
+          "after": "            if let Some(nav) = self.state.navigation\n                && !self.recorder_motion_clear(\n                    nav.system,\n                    next.tick,\n                    data,\n                    before,\n                    after,\n                    angular_travel,\n                )\n            {\n                let mut stopped = self.state;\n                stopped.tick = next.tick;\n                stopped.speed = 0.;\n                stopped.motion_refusal = Some(MotionRefusal::NpcContact);\n                return self.publish_step(\n                    stopped,\n                    Some(solar::Motion::Stopped {\n                        input,\n                        kind: solar::StopKind::RecoveryActor,\n                    }),\n                );\n            }\n"
+        },
+        {
+          "offset": 35134,
+          "before": "",
+          "after": "        let recorder_start = self.recorder_sample(false);\n"
+        },
+        {
+          "offset": 47274,
+          "before": "",
+          "after": "        self.observe_recorder_loss();\n        self.observe_recorder(recorder_start, motion);\n"
+        }
+      ]
+    },
+    "flight/combat.rs": {
+      "beforeSHA256": "b3383ba6cf70a9d77f0dac1484ef04be1b95baec16bf1f379921037b1057b5ff",
+      "afterSHA256": "f99ffb7df4ba84af9a572d7fbf55eb332b77d273cefe8136e9ac275aa9c2c1cd",
+      "hunks": [
+        {
+          "offset": 19559,
+          "before": "                matches!(shot.contact, PulseContact::UtilityStation { .. }),\n",
+          "after": "                matches!(\n                    shot.contact,\n                    PulseContact::UtilityStation { .. } | PulseContact::RecoveryActor { .. }\n                ),\n"
+        }
+      ]
+    },
+    "flight/damage.rs": {
+      "beforeSHA256": "894a82de3dc8cce8d6625728b7c11d284f002a94cca9945f39365d309b59f925",
+      "afterSHA256": "7f5992f7cfb3007e5690049f8e06cb51f3bd891137146cafefbfc261fda61f55",
+      "hunks": [
+        {
+          "offset": 22758,
+          "before": "    if lasers.iter().filter(|shot| shot.utility).count() != world.utility_condition.strikes().len()\n",
+          "after": "    if lasers.iter().filter(|shot| shot.utility).count()\n        != world.utility_condition.strikes().len() + world.record_recovery.strikes().len()\n"
+        },
+        {
+          "offset": 22947,
+          "before": "    for strike in world.utility_condition.strikes() {\n        let shot = spend(strike.emission)?;\n        if !shot.utility\n            || (shot.clock, shot.weapon) != (strike.clock, strike.weapon)\n            || practice_emissions.contains(&strike.emission)\n            || player_beams.clone().any(|(_, _, e)| e == strike.emission)\n            || ordinary.clone().any(|hit| hit.emission == strike.emission)\n",
+          "after": "    let mut used_emissions = std::collections::BTreeSet::new();\n    let mut scripted_facing = |emission, clock, weapon| {\n        let shot = spend(emission)?;\n        if !used_emissions.insert(emission)\n            || !shot.utility\n            || (shot.clock, shot.weapon) != (clock, weapon)\n            || practice_emissions.contains(&emission)\n            || player_beams.clone().any(|(_, _, e)| e == emission)\n            || ordinary.clone().any(|hit| hit.emission == emission)\n"
+        },
+        {
+          "offset": 23514,
+          "before": "                .any(|(e, _)| e == strike.emission)\n",
+          "after": "                .any(|(e, _)| e == emission)\n"
+        },
+        {
+          "offset": 23612,
+          "before": "        strike.validate_ray(world, shot.facing)?;\n",
+          "after": "        Ok(shot.facing)\n    };\n    for strike in world.utility_condition.strikes() {\n        strike.validate_ray(\n            world,\n            scripted_facing(strike.emission, strike.clock, strike.weapon)?,\n        )?;\n    }\n    for strike in world.record_recovery.strikes() {\n        strike.validate_ray(\n            world,\n            scripted_facing(strike.emission, strike.clock, strike.weapon)?,\n        )?;\n"
+        }
+      ]
+    },
+    "flight/emp/tests.rs": {
+      "beforeSHA256": "e966cd33787afd86d8fa2de2d0575ab36551254bf9cc211cabb3d8c92c3d0540",
+      "afterSHA256": "fce6fc6cedb6608575acd9049d331c9e20f19ab8de5283c5ae7ba9deff73c8b6",
+      "hunks": [
+        {
+          "offset": 24703,
+          "before": "",
+          "after": "        recorder_pending: None,\n        record_recovery: Default::default(),\n"
+        }
+      ]
+    },
+    "flight/flight_reception.rs": {
+      "beforeSHA256": "e95b6df49fe714e465355848d22cd5a65abf619c4ce5d2e2fe867603dfa86071",
+      "afterSHA256": "4f6c293a77a00f7cdc097e2213305b36b3a70746dedbf39dd78b5d8a04b3b292",
+      "hunks": [
+        {
+          "offset": 8810,
+          "before": "",
+          "after": "                + self.record_recovery.issued()\n"
+        },
+        {
+          "offset": 9312,
+          "before": "                        + self.active_relief_missions(),\n",
+          "after": "                        + self.active_relief_missions()\n                        + self.record_recovery.reserved(),\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "6108d8cd4247186f40fe87419c4ce135989244b9fab979455be37f71b3d3ff5c",
+      "afterSHA256": "3ddd6d60ecb0d1a2b23e70b51e7fbc0e090545fbb2e75fb70b5105608b174a60",
+      "hunks": [
+        {
+          "offset": 865,
+          "before": "",
+          "after": "const RECORDER_EXTENSION: &[u8; 8] = b\"MSEN0001\";\n"
+        },
+        {
+          "offset": 16903,
+          "before": "",
+          "after": "        if self.record_recovery.issued() > 0 {\n            w.bytes.extend(RECORDER_EXTENSION);\n            self.record_recovery.encode(&mut w);\n        }\n"
+        },
+        {
+          "offset": 25221,
+          "before": "",
+          "after": "            recorder_pending: None,\n            record_recovery: Default::default(),\n"
+        },
+        {
+          "offset": 28740,
+          "before": "",
+          "after": "            tag = next_tag(&mut r)?;\n        }\n        if tag == Some(*RECORDER_EXTENSION) {\n            candidate.record_recovery = super::record_recovery::State::decode(&mut r)?;\n"
+        },
+        {
+          "offset": 37691,
+          "before": "",
+          "after": "        self.record_recovery.validate(self)?;\n"
+        },
+        {
+          "offset": 38025,
+          "before": "                + self.field_relief.tonnes(),\n",
+          "after": "                + self.field_relief.tonnes()\n                + self.record_recovery.reserved(),\n"
+        },
+        {
+          "offset": 41135,
+          "before": "                                + self.field_relief.account_events().count() as u64,\n",
+          "after": "                                + self.field_relief.account_events().count() as u64\n                                + self.record_recovery.account_events().count() as u64,\n"
+        },
+        {
+          "offset": 41691,
+          "before": "                            + self.field_relief.income(),\n",
+          "after": "                            + self.field_relief.income()\n                            + 6500 * u32::from(self.recorder_complete()),\n"
+        }
+      ]
+    },
+    "flight/weapons.rs": {
+      "beforeSHA256": "d5a7917316c7380d651f5576722113e6bf31885a784b19d05d3f3d36e7a291ce",
+      "afterSHA256": "2f546938a4aa3d46c96239dafec2a2dd7972a5a5c86c054d8c2eba883984ff9f",
+      "hunks": [
+        {
+          "offset": 2392,
+          "before": "",
+          "after": "    RecoveryActor {\n        recorder: bool,\n        distance: f64,\n    },\n"
+        },
+        {
+          "offset": 16032,
+          "before": "",
+          "after": "        let recovery = self\n            .recorder_laser_contact(pose, distance.unwrap_or(PULSE_RANGE))\n            .filter(|(_, d)| distance.is_none_or(|wall| *d < wall));\n        let distance = recovery.map(|(_, d)| d).or(distance);\n"
+        },
+        {
+          "offset": 19092,
+          "before": "                if remote.is_some() {\n",
+          "after": "                if let Some((recorder, _)) = recovery {\n                    PulseContact::RecoveryActor { recorder, distance }\n                } else if remote.is_some() {\n"
+        },
+        {
+          "offset": 26305,
+          "before": "",
+          "after": "        let recovery = if let PulseContact::RecoveryActor { recorder, .. } = contact {\n            if remaining < super::record_recovery::loss::Strike::MAX_SAVE_GROWTH {\n                return Err(FireError::SequenceExhausted);\n            }\n            Some(super::record_recovery::loss::Strike::current(\n                self,\n                recorder,\n                impact.emission(),\n                self.selected_fit().ok_or(FireError::NoFittedFrontLaser)?.1,\n            )?)\n        } else {\n            None\n        };\n"
+        },
+        {
+          "offset": 26862,
+          "before": "",
+          "after": "        if let Some(s) = recovery {\n            self.record_recorder_strike(s);\n        }\n"
+        }
+      ]
+    },
+    "flight/xyzzy.rs": {
+      "beforeSHA256": "489995c9c736f52d0be07915217d7fd99b1038cd2a0df3d9326ba7488e4a3f53",
+      "afterSHA256": "942196e16ee5da5ca605faca9d897bb8857aa93b4783308b114969b70c01a1cd",
+      "hunks": [
+        {
+          "offset": 20802,
+          "before": "",
+          "after": "            && self.record_recovery.reserved() == 0\n"
+        }
+      ]
+    },
+    "flight/xyzzy/history.rs": {
+      "beforeSHA256": "159d8b52009447ce832e9464dda403e757bb9484b4d183eb58201cc15cf0a79c",
+      "afterSHA256": "adc195a8c6468010f56c26cbd5bb8c59235074023432cb9806c7b7d83aaaaeea",
+      "hunks": [
+        {
+          "offset": 3744,
+          "before": "",
+          "after": "        events.extend(world.record_recovery.account_events());\n"
+        },
+        {
+          "offset": 5368,
+          "before": "",
+          "after": "                || !world.record_recovery.accepts_fuel(event.revision, fuel)\n"
+        }
+      ]
+    },
+    "freight/g02.rs": {
+      "beforeSHA256": "d3b2e9b2ebaf6775b56241256f2b68326ae9291a97c6cc78d78f89b57541c40b",
+      "afterSHA256": "ce4073c6cd489c3cf8bb76485fb801470dccbc4b4b8274d64bc780fab5673913",
+      "hunks": [
+        {
+          "offset": 9174,
+          "before": "    pub(crate) fn prepare_service_cargo_account(\n",
+          "after": "    pub(crate) fn prepare_service_cargo_delta(\n"
+        },
+        {
+          "offset": 9236,
+          "before": "        held: u16,\n",
+          "after": "        before: u16,\n        after: u16,\n"
+        },
+        {
+          "offset": 9437,
+          "before": "        data.other_tonnes = held;\n",
+          "after": "        data.other_tonnes = data.other_tonnes.checked_sub(before)?.checked_add(after)?;\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "2979b8bae18e035fa5d69b1b52d70b6b7f4abfb1b48030b4df1eb32dfb095bbc",
+      "afterSHA256": "4c10a8bd961fc1a3a5eb5bc4f1726c25d9ec89b5898ce4c3e46479cefbbdf0c7",
+      "hunks": [
+        {
+          "offset": 2949,
+          "before": "",
+          "after": "pub use flight::record_recovery::geometry::Scene as CrewRecorderScene;\npub use flight::record_recovery::{RecorderAction, RecorderLoss, RecorderReview};\n"
+        }
+      ]
+    }
+  }
+}

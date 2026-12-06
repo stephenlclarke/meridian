@@ -230,6 +230,7 @@ fn capture_scanner_targets(
                 return Err("World produced a non-finite selectable scanner contact".into());
             }
             let color = match identity {
+                TargetIdentity::CrewRecorder { .. } => CYAN,
                 TargetIdentity::Station { .. } => GREEN,
                 TargetIdentity::Work(WorkTargetId::Asteroid(_)) => YELLOW,
                 TargetIdentity::Work(WorkTargetId::Ore(_)) => CYAN,

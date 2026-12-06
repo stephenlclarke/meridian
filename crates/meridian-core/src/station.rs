@@ -8,6 +8,7 @@ use core::fmt;
 pub(crate) mod beam;
 mod medusa;
 mod mule;
+pub mod recovery;
 pub mod remote_utility;
 
 const STATION_BYTES: &[u8] = include_bytes!("../../../assets/legacy/sh028.physics");

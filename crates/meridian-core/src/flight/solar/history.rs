@@ -182,6 +182,7 @@ impl Motion {
                 StopKind::Asteroid => 5,
                 StopKind::Station => 6,
                 StopKind::Entry => 7,
+                StopKind::RecoveryActor => 8,
             },
         };
         let input = self.input();
@@ -211,6 +212,7 @@ impl Motion {
             5 => StopKind::Asteroid,
             6 => StopKind::Station,
             7 => StopKind::Entry,
+            8 => StopKind::RecoveryActor,
             _ => return Err(INVALID),
         };
         Ok(Self::Stopped { input, kind })
@@ -303,35 +305,45 @@ pub(in crate::flight) fn replay_launch_step(
                 FlightMode::Launching,
             )
         } else {
-            use crate::station::remote_utility::Contact;
-            match data
-                .station_contact(
-                    owner.system == crate::navigation::SystemId::MAMANAR
-                        && world.utility_alive_at_world_tick(opening.tick),
-                    before,
-                    after,
-                    f64::from(attempted.speed * super::super::DISTANCE_PER_SPEED_UNIT),
-                    f64::from(input.roll * roll_rate),
-                    angular,
+            if !world.recorder_motion_clear(owner.system, tick, data, before, after, angular) {
+                (
+                    Motion::Stopped {
+                        input,
+                        kind: StopKind::RecoveryActor,
+                    },
+                    FlightMode::Launching,
                 )
-                .map_err(|_| INVALID)?
-            {
-                Contact::Enter(_) => (Motion::Active(input), FlightMode::Docked),
-                Contact::UnsafeEntry => (
-                    Motion::Stopped {
-                        input,
-                        kind: StopKind::Entry,
-                    },
-                    FlightMode::Flight,
-                ),
-                Contact::Obstruction => (
-                    Motion::Stopped {
-                        input,
-                        kind: StopKind::Station,
-                    },
-                    FlightMode::Flight,
-                ),
-                Contact::Clear => (Motion::Active(input), FlightMode::Flight),
+            } else {
+                use crate::station::remote_utility::Contact;
+                match data
+                    .station_contact(
+                        owner.system == crate::navigation::SystemId::MAMANAR
+                            && world.utility_alive_at_world_tick(opening.tick),
+                        before,
+                        after,
+                        f64::from(attempted.speed * super::super::DISTANCE_PER_SPEED_UNIT),
+                        f64::from(input.roll * roll_rate),
+                        angular,
+                    )
+                    .map_err(|_| INVALID)?
+                {
+                    Contact::Enter(_) => (Motion::Active(input), FlightMode::Docked),
+                    Contact::UnsafeEntry => (
+                        Motion::Stopped {
+                            input,
+                            kind: StopKind::Entry,
+                        },
+                        FlightMode::Flight,
+                    ),
+                    Contact::Obstruction => (
+                        Motion::Stopped {
+                            input,
+                            kind: StopKind::Station,
+                        },
+                        FlightMode::Flight,
+                    ),
+                    Contact::Clear => (Motion::Active(input), FlightMode::Flight),
+                }
             }
         };
     if motion != expected {
@@ -459,7 +471,11 @@ pub(super) fn replay_motion<'a>(
             .map_err(|_| INVALID)
     };
     let Motion::Stopped { kind, .. } = motion else {
-        if contact != Contact::Clear || !asteroid_clear() || mule_blocked()? {
+        if contact != Contact::Clear
+            || !asteroid_clear()
+            || mule_blocked()?
+            || !world.recorder_motion_clear(anchor.system, next_tick, data, before, after, angular)
+        {
             return Err(INVALID);
         }
         return Ok(attempted);
@@ -480,6 +496,9 @@ pub(super) fn replay_motion<'a>(
                 .traffic
                 .validate_missile_scene(s, world.state.tick, data)?;
             !s.player_motion_clear(before.position, after.position, data.player_npc_clearance())
+        }
+        StopKind::RecoveryActor => {
+            !world.recorder_motion_clear(anchor.system, next_tick, data, before, after, angular)
         }
         StopKind::Mule => mule_blocked()?,
         StopKind::Asteroid => !asteroid_clear(),

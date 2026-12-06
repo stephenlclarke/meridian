@@ -65,6 +65,10 @@ pub enum PulseContact {
         distance: f64,
     },
     Clear,
+    RecoveryActor {
+        recorder: bool,
+        distance: f64,
+    },
     UtilityStation {
         distance: f64,
     },
@@ -421,6 +425,10 @@ impl World {
             None
         };
         let distance = remote.or(distance);
+        let recovery = self
+            .recorder_laser_contact(pose, distance.unwrap_or(PULSE_RANGE))
+            .filter(|(_, d)| distance.is_none_or(|wall| *d < wall));
+        let distance = recovery.map(|(_, d)| d).or(distance);
         let npc = self
             .traffic_beam_contact(pose, PULSE_RANGE)
             .filter(|contact| distance.is_none_or(|station| contact.distance < station));
@@ -502,7 +510,9 @@ impl World {
         Ok((
             practice,
             distance.map_or(PulseContact::Clear, |distance| {
-                if remote.is_some() {
+                if let Some((recorder, _)) = recovery {
+                    PulseContact::RecoveryActor { recorder, distance }
+                } else if remote.is_some() {
                     PulseContact::UtilityStation { distance }
                 } else {
                     PulseContact::StationBlocked { distance }
@@ -678,7 +688,23 @@ impl World {
         if utility.is_some() && remaining < self.utility_condition.growth() {
             return Err(FireError::SequenceExhausted);
         }
+        let recovery = if let PulseContact::RecoveryActor { recorder, .. } = contact {
+            if remaining < super::record_recovery::loss::Strike::MAX_SAVE_GROWTH {
+                return Err(FireError::SequenceExhausted);
+            }
+            Some(super::record_recovery::loss::Strike::current(
+                self,
+                recorder,
+                impact.emission(),
+                self.selected_fit().ok_or(FireError::NoFittedFrontLaser)?.1,
+            )?)
+        } else {
+            None
+        };
         impact.commit(self)?;
+        if let Some(s) = recovery {
+            self.record_recorder_strike(s);
+        }
         if let Some(strike) = utility {
             self.utility_condition.record(strike);
         }

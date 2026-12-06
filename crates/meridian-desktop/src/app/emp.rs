@@ -21,6 +21,9 @@ impl App {
         ticks: usize,
     ) -> Result<Option<MotionRefusal>, StepError> {
         let mut refusal = None;
+        if !self.publish_pending_recorder() {
+            return Ok(None);
+        }
         for _ in 0..ticks {
             if player_destroyed(&self.game.world) {
                 self.clear_held_input();
@@ -47,6 +50,9 @@ impl App {
                 || fired = true,
             )?
             .or(refusal);
+            if !self.publish_pending_recorder() {
+                break;
+            }
             self.emp_feedback(previous);
             self.publish_audio(fired);
             if player_destroyed(&self.game.world) {
@@ -60,6 +66,21 @@ impl App {
             }
         }
         Ok(refusal)
+    }
+    fn publish_pending_recorder(&mut self) -> bool {
+        if !self.game.world.recorder_observation_pending() {
+            return true;
+        }
+        match self.game.publish_recorder_observation() {
+            Ok(message) => {
+                self.notice.set(message);
+                true
+            }
+            Err(message) => {
+                self.notice.set(message);
+                false
+            }
+        }
     }
     fn emp_feedback(&mut self, previous: Option<meridian_core::EmpChargePhase>) {
         use meridian_core::EmpChargePhase::{Cancelled, Charging, Released};

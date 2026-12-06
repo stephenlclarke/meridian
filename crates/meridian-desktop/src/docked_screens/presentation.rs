@@ -776,6 +776,27 @@ fn system(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
         dock.system() == s.selected_world
             && (dock.system() == SystemId::AVENOR || c.world.at_remote_utility())
     });
+    let recorder_site = local_service && s.selected_world == SystemId::CEDAMAR;
+    if recorder_site {
+        button(
+            f,
+            "SENN recorder (O)",
+            Rect::new(body.x, body.y + body.height - 53., 166., 24.),
+            Control::Key(Key::RecorderDesk),
+            !c.paused,
+            None,
+        );
+        if c.world.recorder_permitted() {
+            button(
+                f,
+                "Cancel permit",
+                Rect::new(body.x + 170., body.y + body.height - 53., 125., 24.),
+                Control::Key(Key::CancelRecorder),
+                !c.paused,
+                None,
+            );
+        }
+    }
     if relief_site {
         button(
             f,

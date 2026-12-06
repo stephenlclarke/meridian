@@ -312,6 +312,27 @@ impl Profile {
         self.publish_wayfarer(|world| world.prepare_clinic(review), result)
     }
 
+    pub(crate) fn recorder(
+        &mut self,
+        review: meridian_core::RecorderReview,
+    ) -> Result<String, String> {
+        let result = match review.action {
+            meridian_core::RecorderAction::Permit => {
+                "SENN authorised one original recorder at Celalen."
+            }
+            meridian_core::RecorderAction::Cancel => "SENN closed the permit without payment.",
+            meridian_core::RecorderAction::Receive => "SENN received CDR-001 and paid 650 CR.",
+        };
+        self.publish_wayfarer(|w| w.prepare_recorder(review), result)
+    }
+    pub(crate) fn publish_recorder_observation(&mut self) -> Result<String, String> {
+        let message = if self.world.recorder_identified() {
+            "CDR-001 aboard. Return to SENN at Cedamar."
+        } else {
+            "CDR-001 identified. Approach the scoop below the nose at 15 m/s or less."
+        };
+        self.publish_wayfarer(World::prepare_recorder_observation, message)
+    }
     pub(crate) fn field_relief(
         &mut self,
         review: meridian_core::ReliefReview,

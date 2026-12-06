@@ -106,6 +106,7 @@ impl State {
         events.extend(world.seeds.account_events());
         events.extend(world.repair_loop.account_events());
         events.extend(world.field_relief.account_events());
+        events.extend(world.record_recovery.account_events());
         events.extend(world.solar.receipts().map(|receipt| AccountEvent {
             revision: receipt.revision,
             effect: AccountEffect::Solar {
@@ -146,6 +147,7 @@ impl State {
             if !world
                 .field_relief
                 .accepts_opening_fuel(event.revision, fuel)
+                || !world.record_recovery.accepts_fuel(event.revision, fuel)
             {
                 return Err(INVALID);
             }

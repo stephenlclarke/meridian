@@ -332,11 +332,7 @@ impl World {
                 state.batches[i].end = Some(End::Returned(record));
             }
         }
-        let tonnes = self.cold_chain.active()
-            + self.seeds.tonnes()
-            + self.repair_loop.tonnes()
-            + state.tonnes();
-        self.prepare_wayfarer_change(Change::Relief(state), tonnes, payment, revision)
+        self.prepare_wayfarer_change(Change::Relief(state), payment, revision)
     }
     pub(super) fn observe_relief_carrier_loss(&mut self) {
         if self.pulse.alive() {

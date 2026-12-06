@@ -24,6 +24,8 @@ In a normal Fleet commander slot, dock and press **Ctrl+Shift+X**. Choose **Acti
 
 The development chart also reaches Mamanar’s main orbital from Avenor via Navidor and Orvia. In Mamanar, the SH025 can enter Dhole Haven through its own door and resume there after Continue. Press **U** on System at Avenor to review a four-tonne Field Relief consignment. At the Dhole Haven berth, use **U** to install the materials, then return to the desk for the engineer’s paid inspection. Development builds support single-hop travel along the [Cedamar clinic corridor](docs/CEDAMAR-CLINIC-CORRIDOR.md).
 
+At Cedamar’s main orbital, press **O** on System to review SENN’s permit for CDR-001. Fit targeting, salvage targeting and Fuel Scoops. Keep one tonne free. Fly to Celalen, select the recorder in front view and hold its surface in sight at 250–1,500 metres. Make a separate slow pass with the recorder below the nose to scoop it. Return the original to SENN at Cedamar for 650 CR. **Shift+O** reviews cancellation. A destroyed recorder ends this permit.
+
 ## Goshawk Explorer in the Ship Showroom
 
 In Preview 10, press 3 at a station and search for Goshawk Explorer. Compare shows the Peregrine Mk V beside the Goshawk for a new commander. Press C for a single-ship view. Mac testing verified the original dark green hull, silver cross-member, open wishbone and refusal of an unavailable exchange. Preview 9 predates this ship. [Goshawk geometry and Showroom controls](docs/GOSHAWK-GAMEPLAY-ENVELOPE.md)

@@ -19,6 +19,7 @@ pub(crate) fn flight_projection(width: u32, height: u32) -> [f32; 4] {
 pub struct StationScene<'a> {
     pub remote_dock: bool,
     pub utility_alive: bool,
+    pub senn_bodies: Option<(bool, bool)>,
     pub pose: StationPose,
     pub port: &'a DockingPort,
     pub docked: bool,
@@ -109,6 +110,9 @@ pub struct Renderer {
     station: Vec<Vertex>,
     remote_utility: Vec<Vertex>,
     mamanar_stations: Vec<Vertex>,
+    senn_geometry: Vec<Vertex>,
+    senn_cradle_end: usize,
+    senn_recorder_only: Vec<Vertex>,
     frame: Vec<Vertex>,
     vertex_capacity: usize,
     device_lost: Arc<AtomicBool>,
@@ -266,8 +270,10 @@ impl Renderer {
             vertex.position[1] += meridian_core::station::remote_utility::OFFSET.y as f32;
             vertex
         }));
+        let (senn_geometry, senn_cradle_end) = mesh::senn_geometry(&station)?;
+        let senn_recorder_only = [station.as_slice(), &senn_geometry[senn_cradle_end..]].concat();
         let vertex_capacity = ship.len()
-            + mamanar_stations.len()
+            + mamanar_stations.len().max(senn_geometry.len())
             + 3 * 32 * 6
             + mesh::PULSE_VERTEX_COUNT
             + mesh::PRACTICE_VERTEX_COUNT
@@ -311,6 +317,9 @@ impl Renderer {
             station,
             remote_utility,
             mamanar_stations,
+            senn_geometry,
+            senn_cradle_end,
+            senn_recorder_only,
             frame: Vec::with_capacity(vertex_capacity),
             vertex_capacity,
             device_lost,
@@ -643,6 +652,13 @@ impl Renderer {
         let station = station.map(|scene| mesh::StationRender {
             vertices: if scene.remote_dock {
                 &self.remote_utility
+            } else if let Some(bodies) = scene.senn_bodies {
+                match bodies {
+                    (true, true) => &self.senn_geometry,
+                    (true, false) => &self.senn_geometry[..self.senn_cradle_end],
+                    (false, true) => &self.senn_recorder_only,
+                    (false, false) => &self.station,
+                }
             } else if scene.utility_alive
                 && snapshot
                     .navigation

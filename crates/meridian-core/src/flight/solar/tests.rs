@@ -1387,3 +1387,224 @@ fn destruction_of_the_original_haven_ends_station_receiving_and_preserves_the_he
     assert_eq!(opening, cold.credits_tenths());
     assert!(!cold.field_relief_completed());
 }
+
+#[test]
+fn senn_permit_binds_paid_fit_and_reserves_one_tonne_across_continue() {
+    use crate::equipment::TargetingTier;
+    use crate::{RecorderAction, TargetIdentity};
+    let mut w = earned_world(19425);
+    assert!(w.review_recorder(RecorderAction::Permit).is_err());
+    for item in [
+        ModuleKind::Targeting(TargetingTier::Basic),
+        ModuleKind::SalvageTargeting,
+        ModuleKind::FuelScoops,
+    ] {
+        module(&mut w, item);
+    }
+    w.request_refuel(w.snapshot().tick).unwrap();
+    let start = w.current_dock_context().unwrap().system();
+    let reach = w.jump_reach_ly().unwrap();
+    let path = crate::navigation::OriginalNavigation::bundled()
+        .unwrap()
+        .fewest_jumps(start, SystemId::CEDAMAR, reach, reach)
+        .unwrap();
+    for s in path.into_iter().skip(1) {
+        journey_to_orbital(&mut w, s, s == SystemId::CEDAMAR);
+    }
+    let before = w.service_snapshot().unwrap().used_tonnes;
+    let cash = w.credits_tenths();
+    let review = w.review_recorder(RecorderAction::Permit).unwrap();
+    let bytes = w.save_bytes().unwrap();
+    drop(w.prepare_recorder(review).unwrap());
+    assert_eq!(w.save_bytes().unwrap(), bytes);
+    w.prepare_recorder(review).unwrap().commit();
+    assert_eq!(w.credits_tenths(), cash);
+    assert_eq!(w.service_snapshot().unwrap().used_tonnes, before + 1);
+    assert!(w.review_recorder(RecorderAction::Permit).is_err());
+    w = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();
+    let mut cancelled = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();
+    let review = cancelled.review_recorder(RecorderAction::Cancel).unwrap();
+    cancelled.prepare_recorder(review).unwrap().commit();
+    assert_eq!(cancelled.service_snapshot().unwrap().used_tonnes, before);
+    assert!(cancelled.review_recorder(RecorderAction::Permit).is_err());
+    journey_by_clinic_corridor(&mut w, SystemId::CELALEN);
+    assert!(w.review_recorder(RecorderAction::Cancel).is_err());
+    launch(&mut w);
+    assert!(w.recorder_encounter().is_some());
+    assert!(
+        w.scanner_targets()
+            .iter()
+            .any(|(id, _)| matches!(id, TargetIdentity::CrewRecorder { .. }))
+    );
+    let target = w.recorder_encounter().unwrap().recorder.position;
+    let before_scan = Vec3::new(target.x, target.y, target.z - 600.);
+    approach_recorder_waypoint(&mut w, before_scan);
+    aim_3d(&mut w, target);
+    for _ in 0..128 {
+        w.cycle_scanner_target(w.snapshot().tick, [1280, 720])
+            .unwrap();
+        if w.targeting_snapshot()
+            .is_some_and(|s| matches!(s.identity, TargetIdentity::CrewRecorder { .. }))
+        {
+            break;
+        }
+    }
+    w.step(FlightInput::default()).unwrap();
+    assert!(
+        w.recorder_observation_pending(),
+        "recorder scan pose {:?}",
+        w.snapshot()
+    );
+    drop(w.prepare_recorder_observation().unwrap());
+    assert!(!w.recorder_identified());
+    w.prepare_recorder_observation().unwrap().commit();
+    assert!(w.recorder_identified() && !w.recorder_aboard());
+    w = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();
+    let mut lost = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();
+    let cash_before_loss = lost.credits_tenths();
+    for _ in 0..7 {
+        while lost.pulse_laser_snapshot().unwrap().cooldown_ticks > 0 {
+            lost.step(FlightInput::default()).unwrap();
+        }
+        let shot = lost.request_fire_front_pulse(lost.snapshot().tick).unwrap();
+        assert!(matches!(
+            shot.contact,
+            crate::PulseContact::RecoveryActor { recorder: true, .. }
+        ));
+        lost = World::from_save_bytes(&lost.save_bytes().unwrap()).unwrap();
+    }
+    assert_eq!(
+        lost.recorder_source_loss(),
+        Some(crate::RecorderLoss::Destroyed)
+    );
+    assert!(!lost.recorder_complete());
+    assert_eq!(lost.credits_tenths(), cash_before_loss);
+    assert_eq!(lost.service_snapshot().unwrap().used_tonnes, before);
+    let scene = lost.recorder_encounter().unwrap();
+    assert!(lost.recorder_cradle_intact() && !lost.recorder_in_space());
+    assert!(
+        !lost
+            .scanner_targets()
+            .iter()
+            .any(|(id, _)| matches!(id, TargetIdentity::CrewRecorder { .. }))
+    );
+    let mesh = crate::station::recovery::RecoveryModel::SalamanderCradle
+        .mesh()
+        .unwrap();
+    let face = mesh.triangles.first().unwrap();
+    let vertex = scene.cradle.orientation.apply(mesh.vertices[face[0]]);
+    aim_3d(
+        &mut lost,
+        Vec3::new(
+            scene.cradle.position.x + vertex.x,
+            scene.cradle.position.y + vertex.y,
+            scene.cradle.position.z + vertex.z,
+        ),
+    );
+    let hit = lost.request_fire_front_pulse(lost.snapshot().tick).unwrap();
+    assert!(
+        matches!(
+            hit.contact,
+            crate::PulseContact::RecoveryActor {
+                recorder: false,
+                ..
+            }
+        ),
+        "{:?}",
+        hit.contact
+    );
+    let cold = World::from_save_bytes(&lost.save_bytes().unwrap()).unwrap();
+    assert!(cold.recorder_cradle_intact() && !cold.recorder_in_space());
+    // Approach parallel to the +Z axis. The package must fit through the lower forward scoop.
+    approach_recorder_waypoint(&mut w, Vec3::new(target.x, target.y + 45., target.z - 300.));
+    let opening = w.snapshot().position.map(f64::from);
+    aim_3d(
+        &mut w,
+        Vec3::new(opening[0], opening[1], opening[2] + 1200.),
+    );
+    let pose =
+        crate::station::flight_pose(w.snapshot().position, w.snapshot().orientation).unwrap();
+    let up = pose.orientation.inverse_coordinates(Vec3::new(0., 1., 0.));
+    let angle = (-up.x).atan2(up.y) as f32;
+    let rate = super::super::ROLL_RATE * super::super::FIXED_DELTA_SECONDS;
+    let ticks = (angle.abs() / rate).ceil() as u16;
+    for _ in 0..ticks {
+        w.step(FlightInput {
+            roll: angle / (rate * f32::from(ticks)),
+            ..Default::default()
+        })
+        .unwrap();
+    }
+    for _ in 0..3000 {
+        cruise(&mut w, 0.75);
+        if w.recorder_observation_pending() {
+            break;
+        }
+    }
+    assert!(
+        w.recorder_observation_pending(),
+        "scoop pose {:?}",
+        w.snapshot()
+    );
+    w.prepare_recorder_observation().unwrap().commit();
+    assert!(w.recorder_aboard());
+    assert_eq!(w.service_snapshot().unwrap().used_tonnes, before + 1);
+    w = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();
+    assert!(w.recorder_aboard());
+    approach_recorder_waypoint(&mut w, Vec3::new(0., 0., 2200.));
+    crate::flight::missiles::tests::dock(&mut w);
+    journey_by_clinic_corridor(&mut w, SystemId::CEDAMAR);
+    let cash = w.credits_tenths().unwrap();
+    let mut carrier = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();
+    solar_approach(&mut carrier);
+    for _ in 0..3000 {
+        if carrier.combat_snapshot().unwrap().player.destroyed {
+            break;
+        }
+        let speed = if ratio(&carrier) > 1.95 { 34.3 } else { 0.0 };
+        cruise(&mut carrier, speed);
+    }
+    let carrier = World::from_save_bytes(&carrier.save_bytes().unwrap()).unwrap();
+    assert_eq!(
+        carrier.recorder_source_loss(),
+        Some(crate::RecorderLoss::CarrierLost)
+    );
+    assert!(!carrier.recorder_aboard() && !carrier.recorder_complete());
+    assert_eq!(carrier.service_snapshot().unwrap().used_tonnes, before);
+    assert_eq!(carrier.credits_tenths(), Some(cash));
+    let receive = w.review_recorder(RecorderAction::Receive).unwrap();
+    w.prepare_recorder(receive).unwrap().commit();
+    w = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();
+    assert!(w.recorder_complete());
+    assert!(
+        w.unwritten_route_clue_progress()
+            .unwrap()
+            .earned
+            .iter()
+            .any(|c| c.clue_id == "exchange-service-record-recovery")
+    );
+    assert_eq!(w.credits_tenths(), Some(cash + 6500));
+    assert_eq!(w.service_snapshot().unwrap().used_tonnes, before);
+    assert!(w.prepare_recorder(receive).is_err());
+}
+
+fn approach_recorder_waypoint(w: &mut World, target: Vec3) {
+    aim_3d(w, target);
+    for _ in 0..15000 {
+        let p = w.snapshot().position.map(f64::from);
+        let d = Vec3::new(target.x - p[0], target.y - p[1], target.z - p[2]);
+        let dist = d.dot(d).sqrt();
+        if dist < 1. {
+            stop(w);
+            return;
+        }
+        let pose =
+            crate::station::flight_pose(w.snapshot().position, w.snapshot().orientation).unwrap();
+        if d.dot(pose.orientation.z) / dist < 0.999 {
+            aim_3d(w, target);
+        }
+        cruise(w, ((dist / 50.).clamp(0.2, 30.)) as f32);
+        assert_eq!(w.snapshot().motion_refusal, None);
+    }
+    panic!("SENN waypoint not reached {:?}", w.snapshot().position);
+}

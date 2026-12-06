@@ -627,6 +627,9 @@ impl DockedScreens {
             Key::Seeds if self.screen == Screen::System => {
                 return Outcome::Request(Request::ReviewSeeds);
             }
+            Key::RecorderDesk | Key::CancelRecorder if self.screen == Screen::System => {
+                return Outcome::Request(Request::ReviewRecorder(key == Key::CancelRecorder));
+            }
             Key::ReliefDesk if self.screen == Screen::System => {
                 return Outcome::Request(Request::ReviewRelief);
             }
