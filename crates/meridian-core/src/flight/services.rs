@@ -24,11 +24,19 @@ impl World {
         }
         let station = self.current_dock_context()?.system();
         if self.c08.commission.is_some() {
-            if ![SystemId::AVENOR, SystemId::RENAS, SystemId::NAVIDOR].contains(&station) {
+            if ![
+                SystemId::AVENOR,
+                SystemId::RENAS,
+                SystemId::NAVIDOR,
+                SystemId::ENMADAN,
+            ]
+            .contains(&station)
+            {
                 return None;
             }
             return Some(
-                self.wayfarer_clinic_state()
+                self.wayfarer_workshop_state()
+                    .or_else(|| self.wayfarer_clinic_state())
                     .unwrap_or("Senn: Commission filed. Report to the Renas clinic."),
             );
         }

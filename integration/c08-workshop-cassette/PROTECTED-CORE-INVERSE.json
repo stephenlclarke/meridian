@@ -1,0 +1,68 @@
+{
+  "base": "a2d8cddf8adfd2a52bb9b83bc95c2a91bf061ad6",
+  "files": {
+    "flight/flight_reception.rs": {
+      "beforeSHA256": "9e8b2d7687b660ec146d950cd3821a6b4810ea021a646252d9c171c51f5d7e8c",
+      "afterSHA256": "4cbe6b3c87af5c25855369631d8fbe27351591c7e04a4977b16cfc7edd87a27b",
+      "hunks": [
+        {
+          "offset": 8740,
+          "before": "",
+          "after": "                + usize::from(self.c08.cassette.is_some())\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "ef357951b9c926b64640637f4c0b4501b3017f23cb61fd84cde712adc74ac9f9",
+      "afterSHA256": "4e84f7bca1de28a8ee38c8016bc9cf0118c39cbd239dc7ec43b2055716d43a8f",
+      "hunks": [
+        {
+          "offset": 671,
+          "before": "",
+          "after": "const INDUCTION_CASSETTE: &[u8; 8] = b\"MERIND03\";\n"
+        },
+        {
+          "offset": 13391,
+          "before": "        w.bytes.extend(if self.c08.sample.is_some() {\n",
+          "after": "        w.bytes.extend(if self.c08.cassette.is_some() {\n            INDUCTION_CASSETTE\n        } else if self.c08.sample.is_some() {\n"
+        },
+        {
+          "offset": 16763,
+          "before": "",
+          "after": "            if let Some(cassette) = self.c08.cassette {\n                cassette.encode(&mut w);\n            }\n"
+        },
+        {
+          "offset": 19412,
+          "before": "        let sample = &magic == INDUCTION_SAMPLE;\n",
+          "after": "        let cassette = &magic == INDUCTION_CASSETTE;\n        let sample = &magic == INDUCTION_SAMPLE || cassette;\n"
+        },
+        {
+          "offset": 27840,
+          "before": "                candidate.c08.sample = Some(super::c08_induction::clinic::Sample::decode(&mut r)?);\n",
+          "after": "                candidate.c08.sample =\n                    Some(super::c08_induction::clinic::Consignment::decode(&mut r)?);\n            }\n            if cassette {\n                candidate.c08.cassette =\n                    Some(super::c08_induction::clinic::Consignment::decode(&mut r)?);\n"
+        },
+        {
+          "offset": 32836,
+          "before": "",
+          "after": "                if let Some(cassette) = self.c08.cassette {\n                    cassette.validate_workshop(sample, self)?;\n                }\n"
+        }
+      ]
+    },
+    "flight/services.rs": {
+      "beforeSHA256": "6caf7c413ac2e83efb427d95cba0d2f2407cf5d8d4315ca4803c3d84dfcaaa18",
+      "afterSHA256": "a79bb9270e5330abda784b819a3f02690c972fe4fd1cc7b515c33bad78c2e93c",
+      "hunks": [
+        {
+          "offset": 1049,
+          "before": "            if ![SystemId::AVENOR, SystemId::RENAS, SystemId::NAVIDOR].contains(&station) {\n",
+          "after": "            if ![\n                SystemId::AVENOR,\n                SystemId::RENAS,\n                SystemId::NAVIDOR,\n                SystemId::ENMADAN,\n            ]\n            .contains(&station)\n            {\n"
+        },
+        {
+          "offset": 1332,
+          "before": "                self.wayfarer_clinic_state()\n",
+          "after": "                self.wayfarer_workshop_state()\n                    .or_else(|| self.wayfarer_clinic_state())\n"
+        }
+      ]
+    }
+  }
+}
