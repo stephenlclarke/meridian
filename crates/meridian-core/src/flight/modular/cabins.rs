@@ -271,7 +271,7 @@ impl Ledger {
                     .items
                     .iter()
                     .filter(|item| fitted_cabin(item).is_some_and(CabinGrade::supports_awake))
-                    .filter(|item| !other.occupied(item.id))
+                    .filter(|item| !other.occupied(item.id) && !self.evacuation.occupied(item.id))
                     .map(|item| item.id);
                 let eligible = ids.next().zip(ids.next()).map(|(a, b)| [a, b]);
                 let eligible = eligible.filter(|_| {
@@ -494,6 +494,8 @@ impl World {
                             .cabins
                             .and_then(|ids| ids.iter().position(|id| *id == item.id))
                             .map(|index| outlook.people[index])
+                    } else if working {
+                        ledger.evacuation.occupant(item.id)
                     } else {
                         None
                     };
