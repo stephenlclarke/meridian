@@ -2201,10 +2201,16 @@ mod tests {
             key(&mut menu, &mut profile, ui::Key::Confirm);
         }
         let mut profile = reopen(profile, &dir, 0);
-        assert!(profile.world.bonded_offers().is_empty());
+        let offers = profile.world.bonded_offers();
+        assert_eq!(
+            offers.iter().map(|offer| offer.tier).collect::<Vec<_>>(),
+            [0, 1, 2]
+        );
+        assert!(offers.iter().all(|offer| offer.board_revision == 0));
+        assert!(profile.world.bonded_records()[0].complete());
         let mut menu = ok(Docked::new(&profile.world));
         board(&mut menu, &mut profile);
-        assert_visible_feedback(&mut menu, &profile, "No TOREN offer available");
+        assert_visible_feedback(&mut menu, &profile, "Bonded machinery / premium H0");
         assert_visible_feedback(&mut menu, &profile, "575 CR fee and 75 CR bond returned");
     }
 
