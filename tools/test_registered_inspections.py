@@ -19,6 +19,7 @@ ASSAULT_RESOURCE = Path("assets/fleet/sh002/resource.toml")
 class RegisteredInspectionTests(unittest.TestCase):
     def check_package(self, receipt_path, identity, name, detail_faces, native_faces):
         path = ROOT / receipt_path
+        self.assertEqual(producer.checked_receipt(path), (identity, path))
         receipt = json.loads(path.read_bytes())
         package = definition(receipt)
         encoded = (json.dumps(package, separators=(",", ":"), allow_nan=False) + "\n").encode()
@@ -39,6 +40,12 @@ class RegisteredInspectionTests(unittest.TestCase):
         self.check_package(
             "integration/sh003-gyrfalcon-command/SOURCE.json",
             "SH003", "Gyrfalcon Command", 7480, 364,
+        )
+
+    def test_gyrfalcon_patrol_registered_meshes(self):
+        self.check_package(
+            "integration/sh004-gyrfalcon-patrol/SOURCE.json",
+            "SH004", "Gyrfalcon Patrol", 3640, 252,
         )
 
     def test_documented_relative_check(self):

@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 REGISTERED_RECEIPTS = {
     "SH002": "integration/sh002-gyrfalcon-assault/SOURCE.json",
     "SH003": "integration/sh003-gyrfalcon-command/SOURCE.json",
+    "SH004": "integration/sh004-gyrfalcon-patrol/SOURCE.json",
 }
 
 

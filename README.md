@@ -44,7 +44,7 @@ The development catalogue also includes [Besra (SH108)](docs/BESRA-INSPECTION.md
 
 The station Showroom also displays the [existing SH001 Mule flight model](docs/MULE-RENDERER.md#station-showroom) with its original artwork and 34 support groups.
 
-The [original catalogue inspection table](docs/ORIGINAL-CATALOGUE-INSPECTIONS.md) lists further models by ID and source. The source Showroom now has 137 previews.
+The [original catalogue inspection table](docs/ORIGINAL-CATALOGUE-INSPECTIONS.md) lists further models by ID and source. The source Showroom now has 138 previews.
 
 The separate [Medusa player flight preview](integration/sh171-medusa-preview/README.md) uses a dedicated profile and the admitted reduced flight geometry. On signed Mac build `5a924315`, the original SH171 artwork was visible in actual flight at 50.30/50.30. A cold restart restored the same ship, speed and expanded 32 t hold. Native docking return and fit-limit refusal were not observed in that run. Ordinary progression, fabrication and exchange do not grant the Medusa. See the [Preview 12 validation record](docs/IMPLEMENTATION-STATUS.md#published-preview-12) for final-package checks.
 
