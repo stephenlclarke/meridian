@@ -192,6 +192,15 @@ fn arrival_retires_the_original_range_and_away_berth_cannot_offer_it() {
     let mut world = World::new_commander(581).unwrap();
     consent(&mut world);
     launch(&mut world);
+    let opening = world.snapshot();
+    let visit = opening.navigation.unwrap().visit;
+    let poses = world
+        .practice_snapshot()
+        .unwrap()
+        .beacons
+        .unwrap()
+        .map(|b| b.pose);
+    assert_eq!(world.practice_bodies_at(visit, opening.tick), Some(poses));
     shoot(&mut world);
     world
         .request_jump(SystemId::RENAS, world.snapshot().tick)
@@ -209,6 +218,12 @@ fn arrival_retires_the_original_range_and_away_berth_cannot_offer_it() {
         }
     );
     let mut world = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    assert_eq!(world.practice_bodies_at(visit, opening.tick), Some(poses));
+    assert!(
+        world
+            .practice_bodies_at(visit, world.snapshot().tick)
+            .is_none()
+    );
     assert_eq!(world.practice_snapshot(), Some(retired));
     assert_eq!(shoot(&mut world).contact, PulseContact::Clear);
     for _ in 0..9000 {

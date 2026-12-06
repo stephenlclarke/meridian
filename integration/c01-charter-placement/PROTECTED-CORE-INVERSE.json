@@ -12,6 +12,33 @@
         }
       ]
     },
+    "flight/practice.rs": {
+      "beforeSHA256": "50fa7692dac817f02ff75607d88b05ca1ffad84992ff6ccfb4602a7ead8038ef",
+      "afterSHA256": "fda758b55a48a7d4a55210c36b3584d8b9ecd4586508891b2d3ef805365ba636",
+      "hunks": [
+        {
+          "offset": 18162,
+          "before": "",
+          "after": "    /// Actual range geometry at the end of an earlier visit tick. Later hits,\n    /// retirement, and settlement leave the range opening in the attempt ledger.\n    pub(super) fn practice_bodies_at(&self, visit: u64, tick: u64) -> Option<[RigidPose; 3]> {\n        lifecycle::lessons(self.practice, &self.practice_history).find_map(|attempt| {\n            let range = attempt.range?;\n            if attempt.sortie() != Some(visit)\n                || range.opened_tick > tick\n                || attempt.retired.is_some_and(|end| end.tick <= tick)\n                || attempt.ordinary_hit.is_some_and(|hit| hit.tick <= tick)\n                || attempt.terminal_tick().is_some_and(|end| end <= tick)\n            {\n                return None;\n            }\n            let opening = range.opening.pose()?;\n            Some(std::array::from_fn(|i| geometry::beacon_pose(opening, i)))\n        })\n    }\n\n"
+        }
+      ]
+    },
+    "flight/practice/tests.rs": {
+      "beforeSHA256": "90cd924c64a1f3c8d3a84d07f04edc910b9fd21d583e736daa00fa852f99bd5b",
+      "afterSHA256": "b798cf0aa3763dff10ac1eb2c14d4de2260937e0d7fb54979752f4791868ef33",
+      "hunks": [
+        {
+          "offset": 6867,
+          "before": "",
+          "after": "    let opening = world.snapshot();\n    let visit = opening.navigation.unwrap().visit;\n    let poses = world\n        .practice_snapshot()\n        .unwrap()\n        .beacons\n        .unwrap()\n        .map(|b| b.pose);\n    assert_eq!(world.practice_bodies_at(visit, opening.tick), Some(poses));\n"
+        },
+        {
+          "offset": 7657,
+          "before": "",
+          "after": "    assert_eq!(world.practice_bodies_at(visit, opening.tick), Some(poses));\n    assert!(\n        world\n            .practice_bodies_at(visit, world.snapshot().tick)\n            .is_none()\n    );\n"
+        }
+      ]
+    },
     "lib.rs": {
       "beforeSHA256": "250a845000495d1de7735322494e5eb79d029fe962965439fdf444dd80279b41",
       "afterSHA256": "df74e328f1bf70762a5f9eb78bb49f65a3f10af2f68783021011e20b06cab96c",

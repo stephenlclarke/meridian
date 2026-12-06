@@ -64,10 +64,9 @@ impl World {
                 occupied.push((ore.position, radius));
             }
         }
-        if let Some(beacons) = self.practice_snapshot().and_then(|p| p.beacons) {
-            occupied.extend(
-                beacons.map(|b| (b.pose.position, 3.0_f64.sqrt() * crate::PRACTICE_HALF_SIDE)),
-            );
+        if let Some(beacons) = self.practice_bodies_at(identity.visit, self.state.tick) {
+            occupied
+                .extend(beacons.map(|b| (b.position, 3.0_f64.sqrt() * crate::PRACTICE_HALF_SIDE)));
         }
         if let Some(mule) = self.mule_actor_snapshot() {
             let radius = mule
