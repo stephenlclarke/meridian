@@ -19,8 +19,15 @@ orbital position when you move or Continue. The long support carries three
 receiver heads. Their exposed front faces are amber. Your ship stops before
 the hull crosses a receiver or the support. Point the ship’s nose at an amber
 face from 250 to 1,500 metres. Open the inquiry journal to read the receiver
-number and surface range while it is in sight. Three flight measurements, bench
-calibration and independent audit are still required to earn the clue.
+number and surface range while it is in sight.
+
+Measure receivers 1, 2 and 3 in order. Keep the front sight on the exposed
+face for 12 uninterrupted seconds of flight. Braking to a stop can help keep
+the sight steady. The journal shows the time in sight and the period between
+observed reference pulses. A completed measurement increases the recorded
+count. After Continue, you keep completed measurements and start any unfinished
+measurement again. Bench calibration and independent audit are still required
+to earn the clue.
 
 ## Source
 
