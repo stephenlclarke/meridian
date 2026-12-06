@@ -1078,3 +1078,35 @@ fn original_clinic_ports_require_physical_entry_and_retain_the_current_visit_on_
     let mut world = earned_cedamar(19407);
     journey_by_clinic_corridor(&mut world, SystemId::CELALEN);
 }
+
+#[test]
+fn induction_ports_are_reachable_on_the_original_player_itinerary() {
+    let mut world = earned_world(19408);
+    module(&mut world, ModuleKind::FuelScoops);
+    module(&mut world, ModuleKind::FuelStorage);
+    module(&mut world, ModuleKind::FuelStorage);
+    world.request_refuel(world.snapshot().tick).unwrap();
+    assert_eq!(
+        world.current_dock_context().unwrap().system(),
+        SystemId::RENAS
+    );
+    for destination in [
+        SystemId::AVENOR,
+        SystemId::RENAS,
+        SystemId::NAVIDOR,
+        SystemId::ENMADAN,
+        SystemId::RENAS,
+        SystemId::NAVIDOR,
+        SystemId::ENLIRIN,
+        SystemId::NAVIDOR,
+        SystemId::LARERIA,
+        SystemId::CEVILIS,
+        SystemId::LARERIA,
+        SystemId::ENMADAN,
+        SystemId::ENRON,
+        SystemId::NAVIDOR,
+        SystemId::AVENOR,
+    ] {
+        journey_by_clinic_corridor(&mut world, destination);
+    }
+}

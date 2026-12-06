@@ -1,5 +1,9 @@
 # Implementation and validation status
 
+## Wayfarer Exchange destinations
+
+The development chart includes Navidor, Enmadan, Enlirin, Cevilis and Enron. Pilots can select each leg of the original C08 itinerary. Mission-specific custody, receiving and accreditation are separate implementation work. [Pilot route](WAYFARER-INDUCTION-PORTS.md)
+
 ## Cedamar clinic corridor
 
 The development chart admits individual stock-drive jumps between Lareria, Ilris, Cesarin, Vavetha, Celis, Cedamar and Celalen. A core regression follows the ordinary earned route from Renas, pays for two tanks and Fuel Scoops, flies each leg, docks through the physical port and reloads at every stop. The proposed paid Wayfarer campaign is a separate content package. [Pilot route](CEDAMAR-CLINIC-CORRIDOR.md)
