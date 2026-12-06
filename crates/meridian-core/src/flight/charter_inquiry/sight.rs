@@ -303,29 +303,48 @@ mod tests {
                 .turn_charter_repeater::<()>(true, |_| Err("write failure".into()))
                 .is_err()
         );
-        assert_eq!(world.charter_repeaters().unwrap()[2].requested_detent, 0);
+        assert_eq!(
+            world
+                .charter_repeaters()
+                .unwrap_or_else(|| panic!("installed repeaters"))[2]
+                .requested_detent,
+            0
+        );
         ok(world.turn_charter_repeater(true, |_| Ok(())));
         ok(world.turn_charter_repeater(true, |_| Ok(())));
         world = ok(World::from_save_bytes(&ok(world.save_bytes())));
-        let head = world.charter_repeaters().unwrap()[2];
+        let head = world
+            .charter_repeaters()
+            .unwrap_or_else(|| panic!("installed repeaters"))[2];
         assert_eq!((head.applied_detent, head.requested_detent), (0, 2));
         loop {
             ok(world.step(crate::FlightInput::default()));
-            if world.charter_reference_pulse().unwrap().just_emitted() {
+            if world
+                .charter_reference_pulse()
+                .unwrap_or_else(|| panic!("installed reference"))
+                .just_emitted()
+            {
                 break;
             }
         }
-        let head = world.charter_repeaters().unwrap()[2];
+        let head = world
+            .charter_repeaters()
+            .unwrap_or_else(|| panic!("installed repeaters"))[2];
         assert_eq!((head.applied_detent, head.output_phase_ticks), (2, 180));
         for _ in 0..59 {
             ok(world.step(crate::FlightInput::default()));
         }
         assert_eq!(
-            world.charter_repeaters().unwrap()[2].output_cycle,
+            world
+                .charter_repeaters()
+                .unwrap_or_else(|| panic!("installed repeaters"))[2]
+                .output_cycle,
             head.output_cycle
         );
         ok(world.step(crate::FlightInput::default()));
-        let pulse = world.charter_repeaters().unwrap()[2];
+        let pulse = world
+            .charter_repeaters()
+            .unwrap_or_else(|| panic!("installed repeaters"))[2];
         assert_eq!(
             (pulse.output_phase_ticks, pulse.output_cycle),
             (0, head.output_cycle + 1)
