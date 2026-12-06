@@ -1,6 +1,6 @@
 # Implementation and validation status
 
-The [C01 charter desk](CHARTER-INQUIRY.md) supports first intake and cold restoration of its survey mandate. Flight measurements, corrective calibration, independent audit and clue settlement are pending.
+The [C01 charter desk](CHARTER-INQUIRY.md) issues a free survey mandate at a main orbital station. Its flight computer admits a clear orbital site and renders the receiver assembly. The ship can measure each of three receiver faces for 12 uninterrupted seconds. Continue restores completed observations and resets partial exposure. Eleven Mac CPU tests passed, including a new commander flying to the fixture and measuring all three receivers. Strict core and desktop Clippy passed. Foreground flight acceptance, corrective calibration, independent audit and clue settlement remain open.
 
 ## Published Preview 12
 
