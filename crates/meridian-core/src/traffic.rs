@@ -544,7 +544,7 @@ fn unit(a: Vec3) -> Option<Vec3> {
 fn finite(a: Vec3) -> bool {
     [a.x, a.y, a.z].into_iter().all(f64::is_finite)
 }
-fn segment_distance(a: Vec3, b: Vec3, p: Vec3) -> f64 {
+pub(crate) fn segment_distance(a: Vec3, b: Vec3, p: Vec3) -> f64 {
     let d = sub(b, a);
     let t = if d.dot(d) > 0.0 {
         (sub(p, a).dot(d) / d.dot(d)).clamp(0.0, 1.0)

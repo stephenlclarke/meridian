@@ -219,6 +219,7 @@ impl World {
         session.epoch = epoch;
         session.paused = paused;
         if paused {
+            self.interrupt_defensive_observation();
             self.cancel_auto_docking();
             self.cancel_targeting();
         }

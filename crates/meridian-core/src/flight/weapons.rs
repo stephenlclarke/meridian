@@ -646,6 +646,7 @@ impl World {
         self.missiles = missiles;
         self.practice = practice;
 
+        self.defensive_failure(super::DefensiveFailure::Discharge);
         Ok(shot)
     }
 }

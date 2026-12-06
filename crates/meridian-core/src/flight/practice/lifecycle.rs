@@ -253,6 +253,7 @@ impl World {
     ) -> (usize, usize) {
         let (t01_records, t01_active) = self.flight_reception.occupancy();
         let (t04_records, t04_active) = self.navigation_trade.occupancy();
+        let (defensive_records, defensive_active) = self.defensive.occupancy();
         let (passenger_records, passenger_active) = self.modular.passenger_occupancy();
         let records = self
             .freight_session
@@ -266,8 +267,9 @@ impl World {
                 + usize::from(current.is_some())
                 + t01_records
                 + t04_records
+                + defensive_records
                 + passenger_records,
-            active + t01_active + t04_active + passenger_active,
+            active + t01_active + t04_active + defensive_active + passenger_active,
         )
     }
     pub(in crate::flight) fn check_practice_capacity(&self) -> Result<(), PracticeError> {

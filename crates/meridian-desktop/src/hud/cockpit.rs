@@ -80,7 +80,7 @@ impl Cockpit {
         {
             contacts[0] = station.map(|position| (position, GREEN));
         }
-        if let Some(beacons) = world.practice_snapshot().and_then(|p| p.beacons) {
+        if let Some(beacons) = world.visible_practice_beacons() {
             for (i, b) in beacons.into_iter().enumerate() {
                 contacts[i + 1] = Some((relative(flight, b.pose.position), CYAN));
             }

@@ -159,6 +159,7 @@ The table describes the current source. Use the number row for views, training a
 | T in flight; 8; 9; =; - | Lock the selected ship for missiles; next ship/practice lock; arm/safe; launch one missile; safe/unlock |
 | Shift+5; Shift+4; Shift+3 | Review attempt closure; reception; fresh consent |
 | Shift+1; Shift+2; C; 0/1/2/3 | Flight lesson consent/reception; cancellation; details; view direction |
+| Shift+6 / Shift+7 / Shift+8 | [Defensive flight](docs/DEFENSIVE-FLIGHT.md) consent or debrief / close attempt / show course instruments |
 | P; Ctrl+Enter; Ctrl+S; Ctrl+R | Pause; fullscreen; save; reload the current qualified save |
 | Escape / window close | Save before exit; failure keeps the app open |
 

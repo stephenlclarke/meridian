@@ -226,6 +226,22 @@ impl OriginalStationData {
     pub(crate) fn npc_geometry(&self) -> &Self {
         self.npc_geometry.as_deref().unwrap_or(self)
     }
+    pub(crate) fn practice_station_vertices(
+        &self,
+        pose: RigidPose,
+    ) -> impl Iterator<Item = Vec3> + '_ {
+        self.station
+            .vertices
+            .iter()
+            .map(move |&v| pose.system_point(v))
+    }
+    pub(crate) fn practice_npc_vertices(&self, pose: RigidPose) -> impl Iterator<Item = Vec3> + '_ {
+        self.npc_geometry()
+            .hull
+            .vertices
+            .iter()
+            .map(move |&v| pose.system_point(v))
+    }
     pub(crate) fn player_npc_clearance(&self) -> f64 {
         self.player_clearance_radius() + self.npc_geometry().player_clearance_radius()
     }

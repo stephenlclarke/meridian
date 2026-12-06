@@ -17,6 +17,8 @@ use crate::station_services::{SavedServiceSummary, StationMarkets};
 const MAGIC: &[u8; 8] = b"MERSAVE1";
 // A route is optional in v17. The exact legacy encoding is retained when no
 // route exists; a distinct tag separates the additive trailer from corruption.
+const DEFENSIVE_V1: &[u8; 8] = b"MT030001";
+const DEFENSIVE_EXTENSION: &[u8; 8] = b"MT030002";
 const ROUTE_EXTENSION: &[u8; 8] = b"MRTE0001";
 const SOLAR_EXTENSION: &[u8; 8] = b"MSOL0003";
 const ECM_EXTENSION: &[u8; 8] = b"MECM0002";
@@ -111,7 +113,7 @@ impl World {
             &self.flight_reception,
             &Commerce::current(self),
         )
-        .map(|w| w.bytes.len() + 8)
+        .map(|w| w.bytes.len() + 8 + self.defensive.remaining_bytes())
     }
     /// Return a complete checked memory save. The host must atomically publish these bytes itself.
     pub fn save_bytes(&self) -> Result<Vec<u8>, SaveError> {
@@ -150,7 +152,9 @@ impl World {
     /// The normalized bytes are fingerprint input only, never a save or a mutated World.
     pub(super) fn flight_reception_material_fingerprint(&self) -> Result<u64, SaveError> {
         let mut bytes = self.save_bytes()?;
-        let flight_start = MAGIC.len() + size_of::<u16>() + CONTENT.len() + size_of::<u64>();
+        let defensive_header = usize::from(!self.defensive.is_empty()) * DEFENSIVE_EXTENSION.len();
+        let flight_start =
+            defensive_header + MAGIC.len() + size_of::<u16>() + CONTENT.len() + size_of::<u64>();
         let mut material = self.state;
         material.tick = 0;
         let mut encoded = Writer::new();
@@ -336,6 +340,9 @@ impl World {
         w.bytes.extend(MAGIC);
         w.u16(SAVE_VERSION);
         w.bytes.extend(CONTENT);
+        if !self.defensive.is_empty() {
+            w.bytes.extend(DEFENSIVE_EXTENSION);
+        }
         let base_fingerprint = if self.solar.legacy_header() {
             compiled_content_fingerprint(CONTENT)
         } else {
@@ -404,12 +411,16 @@ impl World {
             });
             self.ecm.encode(&mut w);
         }
+        if !self.defensive.is_empty() {
+            w.bytes.extend(DEFENSIVE_EXTENSION);
+            self.defensive.encode(&mut w);
+        }
         if !self.occupied_salvage.is_empty() {
             w.bytes.extend(OCCUPIED_CUT_EXTENSION);
             self.occupied_salvage.encode(&mut w);
         }
         // The checksum remains part of the original fixed ordinary budget.
-        if w.bytes.len() + 8 > MAX_SAVE_BYTES {
+        if w.bytes.len() + 8 + self.defensive.remaining_bytes() > MAX_SAVE_BYTES {
             return Err(SaveError::TooLarge);
         }
         Ok(w)
@@ -490,7 +501,10 @@ impl World {
         if header.fixed::<{ CONTENT.len() }>()?.as_slice() != CONTENT {
             return Err(SaveError::ContentMismatch);
         }
-        let fingerprint = header.u64()?;
+        let first = header.u64()?;
+        let defensive_tag = first.to_le_bytes();
+        let has_defensive = defensive_tag == *DEFENSIVE_EXTENSION || defensive_tag == *DEFENSIVE_V1;
+        let fingerprint = if has_defensive { header.u64()? } else { first };
         let (fingerprint, cut_expected) = [
             compiled_content_fingerprint(CONTENT),
             solar_content_fingerprint(true),
@@ -606,6 +620,7 @@ impl World {
             occupied_salvage: super::occupied_salvage::State::default(),
             flight_reception,
             navigation_trade,
+            defensive: Default::default(),
             practice_history,
             practice_trace,
             practice: read_practice(&mut r, version)?,
@@ -653,6 +668,17 @@ impl World {
             candidate.ecm = super::ecm::State::decode(&mut r, field)?;
             tag = next_tag(&mut r)?;
         }
+        if has_defensive {
+            if tag != Some(defensive_tag) {
+                return Err(SaveError::InvalidEncoding);
+            }
+            candidate.defensive = super::defensive::State::decode(
+                &mut r,
+                defensive_tag == *DEFENSIVE_EXTENSION,
+                candidate.xyzzy_medusa_issue(),
+            )?;
+            tag = next_tag(&mut r)?;
+        }
         if cut_expected {
             if tag != Some(*OCCUPIED_CUT_EXTENSION) {
                 return Err(SaveError::InvalidEncoding);
@@ -681,6 +707,9 @@ impl World {
             let mut solar = super::solar::State::default();
             solar.initialize_legacy_origin(&candidate)?;
             candidate.solar = solar;
+        }
+        if base_end + 8 + candidate.defensive.remaining_bytes() > MAX_SAVE_BYTES {
+            return Err(SaveError::TooLarge);
         }
         candidate.validate_saved_world(
             candidate.practice,
@@ -789,6 +818,12 @@ impl World {
         for attempt in practice::lifecycle::lessons(practice, history) {
             attempt.validate(nav, navigation, self.state, station, self)?;
         }
+        if self.defensive.beacons_live()
+            && practice.is_some_and(practice::Practice::has_live_beacons)
+        {
+            return Err(SaveError::InvalidState("two live practice ranges"));
+        }
+        self.defensive.validate(self, nav)?;
         lesson.validate(self, nav, practice, history)?;
         commerce.lesson.validate(
             self,

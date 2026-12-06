@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "defensive-flight",
+  "undoBefore": [
+    "sh026-harrier",
+    "sh027-ibex",
+    "sh029-okapi",
+    "sh032-panther-explorer",
+    "sh037-vulture-mk-i",
+    "trade-lesson-chart"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/defensive-flight/PROTECTED-CORE-INVERSE.json",
+  "sha256": "11e76d1497ee91f9f42db2832c97adab2cd53b83d9cb68286c3a0cb59a294ea6",
+  "base": "f41faada6c57fcf24e17b65e461ff758c736c771",
+  "label": "Avenor defensive flight practice"
+}

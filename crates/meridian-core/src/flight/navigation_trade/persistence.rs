@@ -23,8 +23,10 @@ impl State {
         t01: (usize, usize),
         t02: (usize, usize),
     ) -> Result<(), SaveError> {
+        let (defensive_records, defensive_active) = world.defensive.occupancy();
         let (passenger_records, passenger_active) = commerce.modular.passenger_occupancy();
         let records = self.attempts.len()
+            + defensive_records
             + passenger_records
             + t01.0
             + t02.0
@@ -33,6 +35,7 @@ impl State {
                 .as_ref()
                 .map_or(0, |s| s.state.retained_mission_records());
         let active = usize::from(self.active().is_some())
+            + defensive_active
             + passenger_active
             + t01.1
             + t02.1

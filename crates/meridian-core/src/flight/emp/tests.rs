@@ -682,6 +682,7 @@ fn actual_secret_base_release_spends_once_drains_shield_and_preserves_hull_cargo
         emp: w.emp.clone(),
         ecm: w.ecm.clone(),
         navigation_trade: w.navigation_trade.clone(),
+        defensive: w.defensive.clone(),
         flight_reception: w.flight_reception.clone(),
         practice: w.practice,
         practice_history: w.practice_history.clone(),

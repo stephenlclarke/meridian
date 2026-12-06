@@ -4,7 +4,7 @@ use crate::docking::{RigidPose, Vec3};
 use crate::navigation::{DockContext, DockOrigin, PlayerShipId, SavedNavigationSummary};
 use crate::save::{Reader, SaveError, Writer};
 
-mod persistence;
+pub(super) mod persistence;
 mod sight;
 
 pub const FLIGHT_RECEPTION_MAX_BERTH_RECORDS: usize = 16;
@@ -263,10 +263,12 @@ impl World {
     pub(super) fn original_service_occupancy(&self) -> (usize, usize) {
         let (records, active) = self.flight_reception.occupancy();
         let (t04_records, t04_active) = self.navigation_trade.occupancy();
+        let (defensive_records, defensive_active) = self.defensive.occupancy();
         let (passenger_records, passenger_active) = self.modular.passenger_occupancy();
         let practice_count = self.practice_history.len() + usize::from(self.practice.is_some());
         (
             records
+                + defensive_records
                 + passenger_records
                 + t04_records
                 + practice_count
@@ -275,6 +277,7 @@ impl World {
                     .as_ref()
                     .map_or(0, |s| s.state.retained_mission_records()),
             active
+                + defensive_active
                 + passenger_active
                 + t04_active
                 + usize::from(self.active_freight_job().is_some())

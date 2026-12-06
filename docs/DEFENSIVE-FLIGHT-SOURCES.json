@@ -1,0 +1,102 @@
+{
+  "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+  "tree": "68fec574df12ddf74acb14747e0dd6839f478642",
+  "files": [
+    {
+      "path": "Sources/L337Core/NativeDefensiveFlightAdmission.swift",
+      "gitBlob": "4ba979bbfd19110d9e6a760bdfac50577d1b2e38",
+      "bytes": 4054,
+      "sha256": "ec2f3ccc28c5d01c8a087785eeca82f64bec2dfd6db4923eabad959823e00bd7"
+    },
+    {
+      "path": "Sources/L337Core/NativeDefensiveFlightBoard.swift",
+      "gitBlob": "deb90215ce6e46bf5ab21728843a4d01c8a9b5bb",
+      "bytes": 10673,
+      "sha256": "4413d463a8b7be0429cc4462ce7101497406cc6ce57cb0198c780e1771dcc5fd"
+    },
+    {
+      "path": "Sources/L337Core/NativeDefensiveFlightDisplay.swift",
+      "gitBlob": "fbd39841a54e44e706039ec57a0c80ff449a4d3a",
+      "bytes": 2922,
+      "sha256": "61028aaab949763cd47fb18de8d3d2bcaf034a93979a65b7084da5eafc7eef8e"
+    },
+    {
+      "path": "Sources/L337Core/NativeDefensiveFlightGeometry.swift",
+      "gitBlob": "eecc7eb9c18c2f57613dbccb54a0ba1fda8a32f6",
+      "bytes": 5586,
+      "sha256": "37d96b156d16f6257ce6cf431410f123f38eff7f2b40cadb32ccd4152362eb2c"
+    },
+    {
+      "path": "Sources/L337Core/NativeDefensiveFlightObservation.swift",
+      "gitBlob": "ab79a7192d9a8968ebe54056df0d03c825aa61d8",
+      "bytes": 2920,
+      "sha256": "03e40b5e39a1a040236ff233fb0b2fca45175aa034d44eb61dca578d21602a91"
+    },
+    {
+      "path": "Sources/L337Core/NativeDefensiveFlightReception.swift",
+      "gitBlob": "a5b882592584efd766ea7add20a3f977ec5a1943",
+      "bytes": 747,
+      "sha256": "389eed0ed76ee448a4ae7e07ac1af55e1d6fdeb50bbc6d7ef8218b6bce3c8fe2"
+    },
+    {
+      "path": "Sources/L337Core/NativeDefensiveFlightRuntime.swift",
+      "gitBlob": "b90677853a5147c03e3ee3da7a8f9f5363c24ecd",
+      "bytes": 9225,
+      "sha256": "7121803fc20fdc1967ddc68950c9377dfcd79655a45148abb8af0dd7b03eaba5"
+    },
+    {
+      "path": "Sources/L337Core/NativeDefensiveFlightSave.swift",
+      "gitBlob": "bb80389a0464b02eb400879f51032bf526882455",
+      "bytes": 11930,
+      "sha256": "8320d8b33a19038b1377f6f5e61db7924ff628cec24f6778b4c8274d2fdc4489"
+    },
+    {
+      "path": "Sources/L337Core/NativeDefensiveFlightState.swift",
+      "gitBlob": "82a9587447d7a90a196f1a13b5be9e750c2ffd42",
+      "bytes": 19154,
+      "sha256": "b37bfa837bc933206e60f4cf70ad6445c7ef374b5bc6964fbd7f310c0f9705da"
+    },
+    {
+      "path": "Sources/L337Core/NativePracticeSource.swift",
+      "gitBlob": "cec1c4905cc240eca57b57aea2384e7fefafa637",
+      "bytes": 1633,
+      "sha256": "e766fdf0f8251b1ca1b98d3ce8cf10bc0d3fbf9063a96cd977e2769eafa7bffd"
+    },
+    {
+      "path": "Sources/L337Core/OriginalServiceReservationPolicy.swift",
+      "gitBlob": "3da14a80aab9fcdb68346ad743e672a54c140e8b",
+      "bytes": 1982,
+      "sha256": "4084be20f133ee6dd4fe29d2abc85d90949f307e2d0339b7e0398628cd9cdeff"
+    },
+    {
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-defensive-flight/manifest.toml",
+      "gitBlob": "af8843c9636c7f8c4513c2d04bcd568ce272e4ff",
+      "bytes": 2541,
+      "sha256": "9e1b675d9749b77262e55e79620c15e7cb9df5d42a1dc62d863cc6c2f13b0ba8"
+    },
+    {
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-defensive-flight/scripts/main.lua",
+      "gitBlob": "437030bcefe34d0657e48cde82ff8a0b207e4676",
+      "bytes": 476,
+      "sha256": "4486f6edc298142215ec78befc79b13461a6913ba7aa7a0e0ad7ab5771b5f7c4"
+    },
+    {
+      "path": "Sources/L337Core/ScriptBaseClueCatalog.swift",
+      "gitBlob": "c3b82735611964becfd1a60457f7170a6391cc43",
+      "bytes": 13702,
+      "sha256": "e910323278e77a75eefd36bacd51368d9ecbde77c25936c91c7f1ca5bc9b1de5"
+    },
+    {
+      "path": "Tests/L337CoreTests/NativeDefensiveFlightUnitTests.swift",
+      "gitBlob": "703e93c8b72175e58e89a06e519f1dbab755d756",
+      "bytes": 39856,
+      "sha256": "8d8458da67845858374c85b1ee2997c3eeff534bb6cecec54b8204696a3678e6"
+    },
+    {
+      "path": "docs/meridian/missions/gameplay/T03-DEFENSIVE-FLIGHT.md",
+      "gitBlob": "427421b69526e4942ceb9fea7d4e33e80a2cd9b8",
+      "bytes": 6689,
+      "sha256": "63d58cfaa2f7e2170a79a0f93cfdf283df60e4a65b26e4d2ff7b57fd0fcd4bac"
+    }
+  ]
+}
