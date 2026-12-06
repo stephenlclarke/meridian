@@ -18,6 +18,7 @@ the table below.
 | SH004 | Gyrfalcon Patrol | 3,640 | 252 | Yes | [Source](../integration/sh004-gyrfalcon-patrol/SOURCE.json) |
 | SH005 | Bison | 2,212 | 492 | No | [Source](../integration/sh005-bison/SOURCE.json) |
 | SH006 | Bison Mk II | 2,212 | 492 | No | [Source](../integration/sh006-bison-mk-ii/SOURCE.json) |
+| SH007 | Impala Voyager | 5,044 | 264 | Yes | [Source](../integration/sh007-impala-voyager/SOURCE.json) |
 
 Bison uses the 492-face native mesh from the registered ship resource. The [earlier 876-face native archive](../assets/fleet/sh005/archived-native.json) is retained for comparison. Its digest is recorded in the Bison source receipt.
 

@@ -75,6 +75,12 @@ class RegisteredInspectionTests(unittest.TestCase):
     def test_bison_mk_ii_retains_the_earlier_native_archive(self):
         self.check_earlier_native_archive("SH006", "integration/sh006-bison-mk-ii/SOURCE.json", 876)
 
+    def test_impala_voyager_registered_meshes(self):
+        self.check_package(
+            "integration/sh007-impala-voyager/SOURCE.json",
+            "SH007", "Impala Voyager", 5044, 264,
+        )
+
     def test_documented_relative_check(self):
         script = ROOT / "tools/prepare_registered_inspection.py"
         with chdir(ROOT), patch.object(sys, "argv", [str(script), str(ASSAULT_RECEIPT), "--check"]):
