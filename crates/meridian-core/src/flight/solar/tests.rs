@@ -1630,3 +1630,55 @@ fn c08_original_ark_drive_charges_for_a_full_physical_window_and_preserves_its_f
     cold.advance_ark_drive();
     assert_eq!(cold.wayfarer_ark_drive_charge(), Some((target, 0)));
 }
+
+#[cfg(c08_original_ark_pack)]
+#[test]
+fn c08_same_physical_ark_accelerates_and_crosses_its_own_disk_before_fuel_debit() {
+    let mut w = c08_earned_enlirin_key();
+    let review = w.review_wayfarer_induction().unwrap();
+    w.confirm_wayfarer_induction(&review, |_| Ok(())).unwrap();
+    let registered = w.wayfarer_registered_ark().unwrap();
+    let echo = fuel(&w);
+    w.request_launch(w.snapshot().tick).unwrap();
+    for _ in 0..726 {
+        w.step(FlightInput::default()).unwrap();
+    }
+    let (opening, _, target) = w.wayfarer_ark_entrance().unwrap();
+    let origin = w.wayfarer_ark_pose().unwrap();
+    for _ in 0..75 {
+        w.step(FlightInput::default()).unwrap();
+    }
+    let moving = w.wayfarer_ark_pose().unwrap();
+    assert!(origin.position.z < moving.position.z && moving.position.z < opening.position.z);
+    assert_eq!(w.wayfarer_ark_fuel_ly(), Some(13.0));
+    let mut cold = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();
+    assert_eq!(cold.wayfarer_ark_pose(), Some(moving));
+    for _ in 0..90 {
+        if cold.wayfarer_ark_pose().is_none() {
+            break;
+        }
+        cold.step(FlightInput::default()).unwrap();
+    }
+    assert!(cold.wayfarer_ark_pose().is_none());
+    assert_eq!(
+        cold.snapshot().navigation.unwrap().system,
+        SystemId::ENLIRIN
+    );
+    let distance = crate::navigation::OriginalNavigation::bundled()
+        .unwrap()
+        .distance_ly(SystemId::ENLIRIN, target)
+        .unwrap();
+    assert_eq!(cold.wayfarer_ark_fuel_ly(), Some(13.0 - distance));
+    assert_eq!(fuel(&cold), echo);
+    let retained = World::from_save_bytes(&cold.save_bytes().unwrap()).unwrap();
+    assert!(retained.wayfarer_ark_pose().is_none());
+    assert_eq!(
+        retained
+            .wayfarer_registered_ark()
+            .unwrap()
+            .stock()
+            .collect::<Vec<_>>(),
+        registered.stock().collect::<Vec<_>>()
+    );
+    assert_eq!(retained.wayfarer_ark_fuel_ly(), cold.wayfarer_ark_fuel_ly());
+}

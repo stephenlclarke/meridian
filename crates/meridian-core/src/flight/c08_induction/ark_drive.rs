@@ -60,7 +60,7 @@ fn within(a: Vec3, b: Vec3, distance: f64) -> bool {
     delta.dot(delta) < distance * distance
 }
 impl World {
-    fn ready_ark_leg(&self) -> Option<(u64, SystemId)> {
+    pub(super) fn ready_ark_leg(&self) -> Option<(u64, SystemId)> {
         let pose = self.wayfarer_ark_pose()?;
         let nav = self.navigation?.snapshot(0);
         let registration = self.c08.ark.as_ref()?;

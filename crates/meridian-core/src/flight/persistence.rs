@@ -14,6 +14,7 @@ use crate::save::{
 };
 use crate::station_services::{SavedServiceSummary, StationMarkets};
 
+const INDUCTION_ARK_MOTION: &[u8; 8] = b"MERIND09";
 const INDUCTION_ARK_OPENING: &[u8; 8] = b"MERIND08";
 const INDUCTION_ARK_CHARGE: &[u8; 8] = b"MERIND07";
 const INDUCTION_ARK_BODY: &[u8; 8] = b"MERIND06";
@@ -342,7 +343,9 @@ impl World {
         commerce: &Commerce<'_>,
     ) -> Result<Writer, SaveError> {
         let mut w = Writer::new();
-        w.bytes.extend(if self.c08.ark_opening.is_some() {
+        w.bytes.extend(if !self.c08.ark_motion.empty() {
+            INDUCTION_ARK_MOTION
+        } else if self.c08.ark_opening.is_some() {
             INDUCTION_ARK_OPENING
         } else if self.c08.ark_charge.is_some() {
             INDUCTION_ARK_CHARGE
@@ -457,12 +460,15 @@ impl World {
             if let Some(body) = self.c08.ark_body {
                 body.encode(&mut w);
             }
-            if self.c08.ark_opening.is_some() {
+            if self.c08.ark_opening.is_some() || !self.c08.ark_motion.empty() {
                 w.option(self.c08.ark_charge.as_ref(), |w, c| c.encode(w));
             } else if let Some(charge) = self.c08.ark_charge {
                 charge.encode(&mut w);
             }
-            if let Some(opening) = self.c08.ark_opening {
+            if !self.c08.ark_motion.empty() {
+                w.option(self.c08.ark_opening.as_ref(), |w, o| o.encode(w));
+                self.c08.ark_motion.encode(&mut w)?;
+            } else if let Some(opening) = self.c08.ark_opening {
                 opening.encode(&mut w);
             }
         }
@@ -539,7 +545,8 @@ impl World {
         }
         let mut header = Reader::new(body);
         let magic = header.fixed::<8>()?;
-        let opening = &magic == INDUCTION_ARK_OPENING;
+        let motion = &magic == INDUCTION_ARK_MOTION;
+        let opening = motion || &magic == INDUCTION_ARK_OPENING;
         let charge = opening || &magic == INDUCTION_ARK_CHARGE;
         let ark_body = charge || &magic == INDUCTION_ARK_BODY;
         let ark = ark_body || &magic == INDUCTION_ARK;
@@ -761,9 +768,13 @@ impl World {
                 candidate.c08.ark_charge =
                     Some(super::c08_induction::ark_drive::Charge::decode(&mut r)?);
             }
-            if opening {
+            if opening && (!motion || r.bool()?) {
                 candidate.c08.ark_opening =
                     Some(super::c08_induction::ark_passage::Opening::decode(&mut r)?);
+            }
+            if motion {
+                candidate.c08.ark_motion =
+                    super::c08_induction::ark_motion::Motion::decode(&mut r)?;
             }
             tag = None;
         }
@@ -899,6 +910,7 @@ impl World {
                                 if let Some(opening) = self.c08.ark_opening {
                                     opening.validate(self)?;
                                 }
+                                self.c08.ark_motion.validate(self)?;
                             }
                         }
                     }

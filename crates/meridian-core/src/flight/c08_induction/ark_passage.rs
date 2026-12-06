@@ -14,9 +14,9 @@ const LIFETIME_SECONDS: f64 = 120.0;
 const INVALID: SaveError = SaveError::InvalidState("Enlirin ark opening");
 #[derive(Debug, Clone, Copy)]
 pub(in crate::flight) struct Opening {
-    visit: u64,
-    tick: u64,
-    clock: u64,
+    pub(super) visit: u64,
+    pub(super) tick: u64,
+    pub(super) clock: u64,
 }
 #[derive(Deserialize)]
 struct Archive {
@@ -28,7 +28,7 @@ struct Design {
     vertices: Vec<[f64; 3]>,
 }
 
-fn hull_radius() -> Option<f64> {
+pub(super) fn hull_radius() -> Option<f64> {
     static RADIUS: OnceLock<Option<f64>> = OnceLock::new();
     *RADIUS.get_or_init(|| {
         let archive: Archive = serde_json::from_slice(include_bytes!(
@@ -47,7 +47,7 @@ fn hull_radius() -> Option<f64> {
 fn scale(v: Vec3, k: f64) -> Vec3 {
     Vec3::new(v.x * k, v.y * k, v.z * k)
 }
-fn forward(p: RigidPose, d: f64) -> Vec3 {
+pub(super) fn forward(p: RigidPose, d: f64) -> Vec3 {
     let by = scale(p.orientation.z, d);
     Vec3::new(
         p.position.x + by.x,
@@ -68,7 +68,7 @@ impl Opening {
             clock: r.u64()?,
         })
     }
-    fn elapsed_seconds(self, world: &World) -> Option<f64> {
+    pub(super) fn elapsed_seconds(self, world: &World) -> Option<f64> {
         let calendar = world
             .jump_journal
             .travel_seconds_since(self.clock, world.navigation_catalogue.as_ref()?)?;
@@ -89,7 +89,7 @@ impl Opening {
             .ok_or(INVALID)?
             .max(arrival.unwrap_or(0))
             .max(body.clock);
-        if elapsed > LIFETIME_SECONDS
+        if (elapsed > LIFETIME_SECONDS && world.c08.ark_motion.departed().is_none())
             || self
                 .clock
                 .checked_sub(origin)
@@ -110,6 +110,9 @@ impl Opening {
 }
 impl World {
     pub(in crate::flight) fn advance_ark_opening(&mut self) {
+        if self.c08.ark_motion.departed().is_some() {
+            return;
+        }
         if let Some(opening) = self.c08.ark_opening {
             if opening
                 .elapsed_seconds(self)
@@ -141,7 +144,8 @@ impl World {
         if nav.system != SystemId::ENLIRIN || opening.elapsed_seconds(self)? > LIFETIME_SECONDS {
             return None;
         }
-        let start = station_pose(self.station_data.as_ref()?)?;
+        let mut start = station_pose(self.station_data.as_ref()?)?;
+        start.position = forward(start, self.c08.ark_motion.distance_at(opening.tick));
         let radius = hull_radius()?;
         let basis = Basis3 {
             x: scale(start.orientation.x, -1.0),

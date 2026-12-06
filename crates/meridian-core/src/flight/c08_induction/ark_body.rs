@@ -159,7 +159,24 @@ impl World {
             return None;
         }
         self.c08.ark_body?;
-        station_pose(self.station_data.as_ref()?)
+        self.local_ark_pose_at(self.station_data.as_ref()?, self.state.tick)
+    }
+    pub(super) fn local_ark_pose_at(
+        &self,
+        data: &OriginalStationData,
+        tick: u64,
+    ) -> Option<RigidPose> {
+        if self
+            .c08
+            .ark_motion
+            .departed()
+            .is_some_and(|(left, _)| tick >= left)
+        {
+            return None;
+        }
+        let mut pose = station_pose(data)?;
+        pose.position = super::ark_passage::forward(pose, self.c08.ark_motion.distance_at(tick));
+        Some(pose)
     }
     pub(in crate::flight) fn ark_blocks_motion(
         &self,
@@ -176,10 +193,12 @@ impl World {
         if system != SystemId::ENLIRIN || tick <= body.tick {
             return false;
         }
-        !station_pose(data)
-            .zip(geometry())
-            .is_some_and(|(pose, hull)| {
-                data.rounded_ordinary_player_clear(hull.pieces(), pose, before, after, angle)
-            })
+        // The player's sweep precedes the ark update at this tick.
+        let Some(pose) = self.local_ark_pose_at(data, tick.saturating_sub(1)) else {
+            return false;
+        };
+        !Some(pose).zip(geometry()).is_some_and(|(pose, hull)| {
+            data.rounded_ordinary_player_clear(hull.pieces(), pose, before, after, angle)
+        })
     }
 }

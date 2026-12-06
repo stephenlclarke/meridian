@@ -134,7 +134,7 @@ impl World {
                 key_issue_revision: self.c08.seed_key?.revision,
             },
             route: registration.route.clone(),
-            fuel_tenths_ly: 130,
+            fuel_tenths_ly: (self.wayfarer_ark_fuel_ly()? * 10.0).floor() as u16,
             custodian_escrow_tenths: 10_000,
         })
     }
