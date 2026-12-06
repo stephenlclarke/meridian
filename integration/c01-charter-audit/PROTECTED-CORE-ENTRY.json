@@ -7,7 +7,7 @@
   "undoAfter": [],
   "kind": "inverse",
   "manifest": "integration/c01-charter-audit/PROTECTED-CORE-INVERSE.json",
-  "base": "5a0c470bd85bffa381450fbef26b5f5696a53d43",
+  "base": "00077521afa72cb3c5f07932099f8239690e65bf",
   "label": "Charter independent audit and source clue",
-  "sha256": "28ff5360c166132ef800e9789195636f3dbd02d0525f1d452cdb7c6cbcd3ed88"
+  "sha256": "3a6aede7975bd3497d2ecd5d876d1699f960f831c0781ab34c717d4b6c5d97c5"
 }
