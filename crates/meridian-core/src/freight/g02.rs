@@ -884,6 +884,10 @@ pub struct CompletionReceipt {
 }
 
 impl CompletionReceipt {
+    pub(crate) fn account_revision(self) -> u64 {
+        self.account_revision
+    }
+
     /// The original G02 transaction's validated Renas main orbital berth.
     pub(crate) fn renas_departure_binding(self) -> Option<(u64, u64, u64, u64)> {
         (self.dock.system == RENAS

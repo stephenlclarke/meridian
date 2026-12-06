@@ -24,6 +24,9 @@ impl World {
         {
             return None;
         }
+        if self.c08.commission.is_some() {
+            return Some("Senn: Commission filed. Report to the Renas clinic.");
+        }
         if self
             .station_markets
             .as_ref()?
@@ -255,6 +258,51 @@ mod tests {
         let bytes = world.save_bytes().unwrap();
         let cold = World::from_save_bytes(&bytes).unwrap();
         assert_eq!(cold.wayfarer_induction_offer(), eligible);
+    }
+
+    #[test]
+    fn c08_commission_requires_real_admission_and_separate_durable_consent() {
+        let mut world = World::new_commander(936).unwrap();
+        assert!(world.review_wayfarer_induction().is_err());
+        action(&mut world, Command::BuyFood).unwrap();
+        action(&mut world, Command::SellFood).unwrap();
+        if !cfg!(c08_original_development_pack) {
+            assert!(world.review_wayfarer_induction().is_err());
+            return;
+        }
+        let review = world.review_wayfarer_induction().unwrap();
+        let before = world.save_bytes().unwrap();
+        assert!(
+            world
+                .confirm_wayfarer_induction(&review, |_| Err::<(), _>("writer".into()))
+                .is_err()
+        );
+        assert_eq!(world.save_bytes().unwrap(), before);
+        action(&mut world, Command::BuyFood).unwrap();
+        assert!(
+            world
+                .confirm_wayfarer_induction(&review, |_| Ok(()))
+                .is_err()
+        );
+        let current = world.review_wayfarer_induction().unwrap();
+        let wallet = world.credits_tenths();
+        let saved = world
+            .confirm_wayfarer_induction(&current, |bytes| Ok(bytes.to_vec()))
+            .unwrap();
+        let cold = World::from_save_bytes(&saved).unwrap();
+        assert!(cold.review_wayfarer_induction().is_err());
+        assert_eq!(
+            cold.wayfarer_induction_offer(),
+            Some("Senn: Commission filed. Report to the Renas clinic.")
+        );
+        assert_eq!(cold.credits_tenths(), wallet);
+        assert_eq!(cold.service_snapshot(), world.service_snapshot());
+        assert!(
+            cold.unwritten_route_clue_progress()
+                .unwrap()
+                .earned
+                .is_empty()
+        );
     }
 
     #[test]

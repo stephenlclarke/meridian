@@ -2,7 +2,7 @@
 
 ## Wayfarer Exchange destinations
 
-The development chart includes Navidor, Enmadan, Enlirin, Cevilis and Enron. Pilots can select each leg of the original C08 itinerary. Mission-specific custody, receiving and accreditation are separate implementation work. [Pilot route](WAYFARER-INDUCTION-PORTS.md)
+The development chart includes Navidor, Enmadan, Enlirin, Cevilis and Enron. Pilots can select each leg of the original C08 itinerary. A private build with the original development pack exposes Senn’s commissioning desk at Avenor. Confirmation persists the actual berth, carrier and qualifying sale or freight record. The ordinary build omits the offer. Two focused core tests passed in both configurations, and strict core and desktop Clippy passed. Foreground desktop acceptance, clinic custody, subsequent stages and accreditation remain open on this candidate. [Pilot route](WAYFARER-INDUCTION-PORTS.md)
 
 ## Cedamar clinic corridor
 

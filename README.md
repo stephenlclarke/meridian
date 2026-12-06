@@ -22,7 +22,7 @@ In Preview 12, press **Tab** to mark the nearest contact. Press again to move th
 
 In a normal Fleet commander slot, dock and press **Ctrl+Shift+X**. Choose **Activate / refit SH171 Medusa**, press **Enter** to review, then **Enter** to confirm. Launch from that berth to fly the issued ship. Its 32-tonne expanded hold, five loaded missile positions and fitted equipment travel with the commander through Save and Continue. Existing CLARKE commanders use the same row and keep their current credits. [Medusa test outfit and limits](docs/EQUIPMENT-PLAYABLE.md#fleet-xyzzy-medusa)
 
-Development builds support single-hop travel along the [Cedamar clinic corridor](docs/CEDAMAR-CLINIC-CORRIDOR.md) and the [Wayfarer Exchange itinerary](docs/WAYFARER-INDUCTION-PORTS.md).
+Development builds support single-hop travel along the [Cedamar clinic corridor](docs/CEDAMAR-CLINIC-CORRIDOR.md) and the Wayfarer Exchange itinerary. In a private build with the verified original development pack, an eligible commander can review and accept Senn’s commission at the Avenor main orbital. Open Commander, press **W**, then confirm the terms with **Enter**. [Pilot route and commission](docs/WAYFARER-INDUCTION-PORTS.md)
 
 ## Goshawk Explorer in the Ship Showroom
 
