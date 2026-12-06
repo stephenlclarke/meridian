@@ -881,6 +881,9 @@ fn measured_approach(w: &mut World, point: impl Fn(&World) -> crate::docking::Ve
                 d < 1150. && local.x.hypot(local.y) < 0.5 && local.z > 0.
             }
         {
+            if scoop {
+                ok(w.step(FlightInput::default()));
+            }
             return;
         }
         ok(w.step(FlightInput {
@@ -902,9 +905,8 @@ fn measured_approach(w: &mut World, point: impl Fn(&World) -> crate::docking::Ve
     );
 }
 
-#[test]
-fn measured_extraction_collects_twelve_originals_and_settles_once_at_renas() {
-    use crate::{ExtractionAction, equipment::WorkTargetId};
+fn measured_release() -> World {
+    use crate::equipment::WorkTargetId;
     let mut w = measured_permit(12005);
     launch(&mut w);
     stop(&mut w);
@@ -924,24 +926,23 @@ fn measured_extraction_collects_twelve_originals_and_settles_once_at_renas() {
         w.automatic_work_status()
     );
     w.cancel_targeting();
+    w
+}
+
+#[test]
+fn measured_extraction_collects_twelve_originals_and_settles_once_at_renas() {
+    use crate::ExtractionAction;
+    let mut w = measured_release();
     let issued = some(w.mining_belt_snapshot()).pending_ore;
     let cash = w.credits_tenths();
     for ore in issued.iter().take(12) {
         measured_approach(&mut w, |w| some(w.mining_ore_target(ore.id)).position, true);
-        let pos = some(flight_pose(w.snapshot().position, w.snapshot().orientation));
-        let target = some(w.mining_ore_target(ore.id));
-        assert!(
-            target.scoop_admissible(pos, w.snapshot().speed, true),
-            "fragment {target:?} pose {pos:?} speed {}",
-            w.snapshot().speed
-        );
-        w.request_collect_mined_ore(w.snapshot().tick)
-            .unwrap_or_else(|e| {
-                panic!(
-                    "{e:?} with actual fragment {target:?}, counts {:?}",
-                    w.measured_extraction_counts()
-                )
-            });
+        designate(&mut w, crate::equipment::WorkTargetId::Ore(ore.id));
+        if !w.pilot_operates_selected_tool() {
+            ok(w.toggle_scanner_assistance());
+        }
+        ok(w.request_manual_ore_collection());
+        w.cancel_targeting();
         assert_eq!(
             w.measured_extraction_counts(),
             Some((u16::from(ore.id.fragment()) + 1, 0))
@@ -962,6 +963,16 @@ fn measured_extraction_collects_twelve_originals_and_settles_once_at_renas() {
     ok(w.publish_measured_extraction(process, |_| Ok::<_, String>(())));
     let mut w = cold(&w);
     assert_eq!(w.measured_extraction_counts(), Some((12, 12)));
+    let products = w.measured_extraction_products();
+    assert_eq!(products.len(), 12);
+    for (i, p) in products.iter().enumerate() {
+        assert_eq!(usize::from(p.input.fragment()), i);
+        assert_eq!(p.mass_kg, 1000);
+        assert_eq!(p.custody, crate::ExtractionCustody::Held);
+        assert!(
+            p.permission_revision < p.intake_revision && p.intake_revision < p.processing_revision
+        );
+    }
     assert_eq!(w.credits_tenths(), cash);
     let receive = some(w.review_measured_extraction(ExtractionAction::Receive));
     ok(w.publish_measured_extraction(receive, |_| Ok::<_, String>(())));
@@ -972,4 +983,53 @@ fn measured_extraction_collects_twelve_originals_and_settles_once_at_renas() {
         w.review_measured_extraction(ExtractionAction::Receive)
             .is_none()
     );
+}
+
+#[test]
+fn measured_extraction_partial_departure_preserves_raw_for_unpaid_return() {
+    use crate::ExtractionAction;
+    let mut w = measured_release();
+    let ore = some(w.mining_belt_snapshot()).pending_ore[0];
+    measured_approach(&mut w, |w| some(w.mining_ore_target(ore.id)).position, true);
+    ok(w.request_collect_mined_ore(w.snapshot().tick));
+    let full = some(w.service_snapshot()).used_tonnes;
+    ok(w.request_jump(SystemId::RENAS, w.snapshot().tick));
+    let ticks = some(some(w.snapshot().navigation).travel).remaining_ticks;
+    for _ in 0..ticks {
+        ok(w.step(FlightInput::default()));
+    }
+    dock(&mut w);
+    let mut w = cold(&w);
+    assert_eq!(some(w.service_snapshot()).used_tonnes + 11, full);
+    assert!(
+        w.review_measured_extraction(ExtractionAction::Process)
+            .is_none()
+    );
+    crate::flight::equipment::tests::journey(&mut w, SystemId::AVENOR);
+    let cash = w.credits_tenths();
+    let review = some(w.review_measured_extraction(ExtractionAction::Return));
+    ok(w.publish_measured_extraction(review, |_| Ok::<_, String>(())));
+    let w = cold(&w);
+    assert_eq!(some(w.service_snapshot()).used_tonnes + 12, full);
+    assert_eq!(w.credits_tenths(), cash);
+    assert!(!w.extraction_clue());
+}
+
+#[test]
+fn measured_extraction_unselected_terminal_work_releases_the_permit_without_goods() {
+    let mut w = measured_permit(12005);
+    let reserved = some(w.service_snapshot()).used_tonnes;
+    launch(&mut w);
+    stop(&mut w);
+    let source = some(w.mining_belt_snapshot()).bodies[4];
+    measured_approach(&mut w, |_| source.position, false);
+    while work(&mut w).extracted_units == 0 {
+        steps(&mut w, 18);
+    }
+    let w = cold(&w);
+    assert_eq!(some(w.service_snapshot()).used_tonnes + 12, reserved);
+    assert_eq!(w.measured_extraction_counts(), Some((0, 0)));
+    assert!(w.measured_extraction_products().is_empty());
+    assert_eq!(w.extraction_occupancy(), (1, 0));
+    assert!(!w.extraction_clue());
 }

@@ -44,6 +44,7 @@ pub enum ExtractionCustody {
     Held,
     Received(u64),
     Returned(u64),
+    Lost(u64),
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Desk {
@@ -66,6 +67,10 @@ pub(super) struct State {
     // A nonzero value names its actual scoop publication in the commander's account.
     captured: [u64; COUNT],
     lost_on_departure: Option<u64>,
+    released_reservations: Option<u64>,
+    hull_loss: Option<(u64, u64)>,
+    turn_rate: f64,
+    capture_turns: [f64; COUNT],
     processed: Option<Desk>,
     closed: Option<(Desk, bool)>,
 }
@@ -78,13 +83,15 @@ impl State {
         self.captured.iter().filter(|v| **v != 0).count() as u16
     }
     fn failed(&self) -> bool {
-        self.work.is_some_and(|w| !w.designated) || self.lost_on_departure.is_some()
+        self.work.is_some_and(|w| !w.designated)
+            || self.lost_on_departure.is_some()
+            || self.hull_loss.is_some()
     }
     pub(super) fn active(&self) -> bool {
         self.closed.is_none() && !self.failed()
     }
     pub(super) fn tonnes(&self) -> u16 {
-        if self.closed.is_some() {
+        if self.closed.is_some() || self.hull_loss.is_some() {
             0
         } else if self.failed() {
             self.captures()
@@ -104,6 +111,19 @@ impl State {
     pub(super) fn owns_intake(&self, revision: u64) -> bool {
         revision != 0 && self.captured.contains(&revision)
     }
+    pub(super) fn mass_events(&self) -> impl Iterator<Item = (u64, i16)> {
+        let allocated = COUNT as i16;
+        let held = self.captures() as i16;
+        let prior = if self.released_reservations.is_some() {
+            held
+        } else {
+            allocated
+        };
+        std::iter::once((self.opening.revision, allocated))
+            .chain(self.released_reservations.map(|r| (r, held - allocated)))
+            .chain(self.hull_loss.map(|(_, r)| (r, -prior)))
+            .chain(self.closed.map(|(d, _)| (d.revision, -prior)))
+    }
     pub(super) fn events(&self) -> impl Iterator<Item = AccountEvent> + '_ {
         std::iter::once(AccountEvent {
             revision: self.opening.revision,
@@ -114,6 +134,15 @@ impl State {
                 .iter()
                 .copied()
                 .filter(|v| *v != 0)
+                .map(|revision| AccountEvent {
+                    revision,
+                    effect: AccountEffect::Debit(0),
+                }),
+        )
+        .chain(
+            self.released_reservations
+                .into_iter()
+                .chain(self.hull_loss.map(|(_, r)| r))
                 .map(|revision| AccountEvent {
                     revision,
                     effect: AccountEffect::Debit(0),
@@ -130,11 +159,30 @@ impl State {
     }
     pub(super) fn revisions(&self) -> u64 {
         1 + u64::from(self.captures())
+            + u64::from(self.released_reservations.is_some())
+            + u64::from(self.hull_loss.is_some())
             + u64::from(self.processed.is_some())
             + u64::from(self.closed.is_some())
     }
     pub(super) fn income(&self) -> u32 {
         if self.paid() { REWARD } else { 0 }
+    }
+    pub(super) fn turn_rate(&self) -> f64 {
+        self.turn_rate
+    }
+    pub(super) fn observe_rotation(&mut self, old: [f32; 4], new: [f32; 4]) {
+        if old == new || !self.active() || self.captures() == COUNT as u16 {
+            self.turn_rate = 0.;
+            return;
+        }
+        // Quaternion sign does not affect orientation. Normalise the f32 values in f64
+        // so that rounding does not create apparent rotation at low angular speeds.
+        let a = old.map(f64::from);
+        let b = new.map(f64::from);
+        let norm = |v: [f64; 4]| v.iter().map(|x| x * x).sum::<f64>().sqrt();
+        let cos = a.iter().zip(b).map(|(a, b)| a * b).sum::<f64>() / (norm(a) * norm(b));
+        self.turn_rate =
+            2.0 * cos.abs().clamp(0., 1.).acos() / f64::from(crate::flight::FIXED_DELTA_SECONDS);
     }
     pub(super) fn record_work(&mut self, emission: u64, designated: bool) {
         if self.active() && self.work.is_none() {
@@ -151,6 +199,7 @@ impl State {
     }
     pub(super) fn capture(&mut self, index: usize, revision: u64) {
         self.captured[index] = revision;
+        self.capture_turns[index] = self.turn_rate;
     }
 }
 fn original_rock(id: AsteroidId) -> bool {
@@ -185,11 +234,28 @@ impl State {
             w.u64(revision);
         }
         w.option(self.lost_on_departure.as_ref(), |w, v| w.u64(*v));
+        if let Some(r) = self.released_reservations {
+            w.u64(r);
+        }
         w.option(self.processed.as_ref(), |w, d| d.encode(w));
         w.option(self.closed.as_ref(), |w, (d, paid)| {
             d.encode(w);
             w.u8(u8::from(*paid))
         });
+        if self.hull_loss.is_some()
+            || self.turn_rate != 0.
+            || self.capture_turns.iter().any(|v| *v != 0.)
+        {
+            w.bytes.extend(b"MG12MOT1");
+            w.option(self.hull_loss.as_ref(), |w, (tick, revision)| {
+                w.u64(*tick);
+                w.u64(*revision)
+            });
+            w.u64(self.turn_rate.to_bits());
+            for rate in self.capture_turns {
+                w.u64(rate.to_bits());
+            }
+        }
     }
     pub(super) fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
         fn flag(r: &mut Reader<'_>) -> Result<bool, SaveError> {
@@ -215,15 +281,41 @@ impl State {
         for v in &mut captured {
             *v = r.u64()?;
         }
+        let lost_on_departure = r.option(|r| r.u64())?;
+        let released_reservations =
+            if lost_on_departure.is_some() || work.is_some_and(|w| !w.designated) {
+                Some(r.u64()?)
+            } else {
+                None
+            };
+        let processed = r.option(Desk::decode)?;
+        let closed = r.option(|r| Ok((Desk::decode(r)?, flag(r)?)))?;
+        let mut hull_loss = None;
+        let mut turn_rate = 0.0;
+        let mut capture_turns = [0.; COUNT];
+        if !r.finished() {
+            if r.fixed::<8>()? != *b"MG12MOT1" {
+                return Err(INVALID);
+            }
+            hull_loss = r.option(|r| Ok((r.u64()?, r.u64()?)))?;
+            turn_rate = f64::from_bits(r.u64()?);
+            for v in &mut capture_turns {
+                *v = f64::from_bits(r.u64()?);
+            }
+        }
         Ok(Self {
             opening,
             fuel,
             fit,
             work,
             captured,
-            lost_on_departure: r.option(|r| r.u64())?,
-            processed: r.option(Desk::decode)?,
-            closed: r.option(|r| Ok((Desk::decode(r)?, flag(r)?)))?,
+            lost_on_departure,
+            released_reservations,
+            hull_loss,
+            turn_rate,
+            capture_turns,
+            processed,
+            closed,
         })
     }
 }
@@ -242,9 +334,35 @@ impl World {
             return;
         }
         if let Some(s) = self.extraction.as_mut() {
+            let before = s.tonnes();
             s.record_departure(tick);
-            if let Some(a) = self.commander_account.as_mut() {
-                a.set_extraction_tonnes(s.tonnes());
+            if before > s.tonnes()
+                && let Some(a) = self.commander_account.as_mut()
+            {
+                s.released_reservations = Some(a.release_service_cargo(before - s.tonnes()));
+            }
+        }
+    }
+    pub(super) fn observe_extraction_hull_loss(&mut self, tick: u64) {
+        let Some(s) = self.extraction.as_mut() else {
+            return;
+        };
+        if !self.pulse.alive()
+            && s.closed.is_none()
+            && s.tonnes() > 0
+            && let Some(a) = self.commander_account.as_mut()
+        {
+            s.hull_loss = Some((tick, a.release_service_cargo(s.tonnes())));
+        }
+    }
+    pub(super) fn extraction_source_work(&mut self, emission: u64, designated: bool) {
+        if let Some(s) = self.extraction.as_mut() {
+            let before = s.tonnes();
+            s.record_work(emission, designated);
+            if before > s.tonnes()
+                && let Some(a) = self.commander_account.as_mut()
+            {
+                s.released_reservations = Some(a.release_service_cargo(before - s.tonnes()));
             }
         }
     }
@@ -252,7 +370,7 @@ impl World {
         self.extraction.as_ref().map(|s| {
             (
                 s.captures(),
-                if s.processed.is_some() && s.closed.is_none() {
+                if s.processed.is_some() && s.closed.is_none() && s.hull_loss.is_none() {
                     COUNT as u16
                 } else {
                     0
@@ -270,7 +388,9 @@ impl World {
             return Vec::new();
         };
         let custody = match s.closed {
-            None => ExtractionCustody::Held,
+            None => s.hull_loss.map_or(ExtractionCustody::Held, |(_, rev)| {
+                ExtractionCustody::Lost(rev)
+            }),
             Some((desk, true)) => ExtractionCustody::Received(desk.revision),
             Some((desk, false)) => ExtractionCustody::Returned(desk.revision),
         };
@@ -311,6 +431,12 @@ impl World {
                     == Some(item)
             })
     }
+    pub(super) fn extraction_occupancy(&self) -> (usize, usize) {
+        (
+            usize::from(self.extraction.is_some()),
+            usize::from(self.extraction.as_ref().is_some_and(State::active)),
+        )
+    }
     pub(super) fn extraction_fit_current(&self) -> bool {
         self.actual_extraction_fit().is_some()
     }
@@ -329,8 +455,16 @@ impl World {
         let epoch = self.station_command_admission(tick).ok()?.epoch();
         let dock = self.current_dock_context()?;
         let account = self.commander_account.as_ref()?;
+        if !self.pulse.alive() {
+            return None;
+        }
         let captures = match (&self.extraction, action) {
             (None, ExtractionAction::Accept) if dock.system() == SystemId::AVENOR => {
+                if self.test_tank_overfit()
+                    || self.xyzzy_snapshot().is_some_and(|s| s.unlimited_fuel)
+                {
+                    return None;
+                }
                 self.actual_extraction_fit()?;
                 let body = self
                     .mining
@@ -368,6 +502,7 @@ impl World {
                         if receiving && s.active() && s.processed.is_some() => {}
                     ExtractionAction::Return
                         if dock.system() == SystemId::AVENOR
+                            && s.hull_loss.is_none()
                             && (s.active() || s.captures() > 0) => {}
                     _ => return None,
                 }
@@ -423,6 +558,10 @@ impl World {
                     work: None,
                     captured: [0; COUNT],
                     lost_on_departure: None,
+                    released_reservations: None,
+                    hull_loss: None,
+                    turn_rate: 0.,
+                    capture_turns: [0.; COUNT],
                     processed: None,
                     closed: None,
                 });
@@ -461,6 +600,15 @@ impl World {
 
 impl State {
     pub(super) fn validate(&self, world: &World) -> Result<(), SaveError> {
+        if !(0.0..=400.0).contains(&self.turn_rate)
+            || self
+                .capture_turns
+                .iter()
+                .zip(self.captured)
+                .any(|(v, rev)| !(0.0..=400.0).contains(v) || rev == 0 && *v != 0.)
+        {
+            return Err(INVALID);
+        }
         let owner = world.commander_id().ok_or(INVALID)?.seed();
         let fuel = stock_jump_fuel_cost(
             OriginalNavigation::bundled()
@@ -563,7 +711,9 @@ impl State {
                 || !world
                     .mining
                     .fragment_at(c.id, c.physical_tick)
-                    .is_some_and(|ore| ore.measured_intake(c.pose, c.speed))
+                    .is_some_and(|ore| {
+                        ore.measured_intake(c.pose, c.speed, self.capture_turns[index])
+                    })
             {
                 return Err(INVALID);
             }
@@ -571,14 +721,35 @@ impl State {
         }
         if let Some(tick) = self.lost_on_departure
             && (self.captures() == COUNT as u16
-                || !world.mining.expiry_receipts().any(|(t, _)| t == tick)
+                || world
+                    .mining
+                    .expiry_for(body.id)
+                    .is_none_or(|(t, _)| t != tick)
                 || self.work.is_none())
+        {
+            return Err(INVALID);
+        }
+        if let Some(rev) = self.released_reservations {
+            if rev <= last
+                || (self.lost_on_departure.is_none() && !self.work.is_some_and(|w| !w.designated))
+            {
+                return Err(INVALID);
+            }
+            last = rev;
+        }
+        if let Some((tick, rev)) = self.hull_loss
+            && (world.pulse.alive()
+                || tick > world.state.tick
+                || tick < self.opening.tick
+                || self.closed.is_some()
+                || rev <= last
+                || self.processed.is_some_and(|p| rev <= p.revision))
         {
             return Err(INVALID);
         }
         if let Some(p) = self.processed {
             validate_desk(p, SystemId::RENAS)?;
-            if self.failed()
+            if self.released_reservations.is_some()
                 || self.captures() != COUNT as u16
                 || p.revision <= last
                 || p.dock.origin() != DockOrigin::PhysicalEntry

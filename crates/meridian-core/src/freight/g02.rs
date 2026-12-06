@@ -318,8 +318,10 @@ impl CommanderAccount {
         data.revision = data.revision.checked_add(1)?;
         Some(Self { data })
     }
-    pub(crate) fn set_extraction_tonnes(&mut self, tonnes: u16) {
-        self.data.other_tonnes = tonnes;
+    pub(crate) fn release_service_cargo(&mut self, tonnes: u16) -> u64 {
+        self.data.other_tonnes -= tonnes;
+        self.data.revision += 1;
+        self.data.revision
     }
     pub(crate) fn modular_revision(&self) -> u64 {
         self.data.modular_revision

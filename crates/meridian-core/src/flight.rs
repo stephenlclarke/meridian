@@ -1035,6 +1035,9 @@ impl World {
             next.position = [0.0; 3];
             next.orientation = [0.0, 0.0, 0.0, 1.0];
         }
+        if let Some(s) = self.extraction.as_mut() {
+            s.observe_rotation(self.state.orientation, next.orientation);
+        }
         self.state = next;
         self.navigation = navigation;
         if entry && let Some(dock) = navigation.and_then(NavigationState::dock) {
@@ -1045,6 +1048,7 @@ impl World {
         }
         self.refresh_deferred_renas_mule();
         self.observe_flight_reception(flight_reception_start);
+        self.observe_extraction_hull_loss(next.tick);
         if let Some((session, epoch)) = self.freight_session.as_mut().zip(mission_epoch) {
             session.rebind_dock(navigation.and_then(NavigationState::dock), epoch);
         }

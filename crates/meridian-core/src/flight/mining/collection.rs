@@ -185,7 +185,11 @@ impl World {
             .and_then(|s| s.reserved_fragment(ore.id));
         let account = if protected.is_some() {
             if !self.extraction_scoop_current(scoop.item)
-                || !ore.measured_intake(pose, self.state.speed)
+                || !ore.measured_intake(
+                    pose,
+                    self.state.speed,
+                    self.extraction.as_ref().map_or(0., |s| s.turn_rate()),
+                )
             {
                 return Err(MiningError::NoEligibleOreBody);
             }

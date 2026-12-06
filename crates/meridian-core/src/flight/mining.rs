@@ -321,12 +321,8 @@ impl World {
         if released == 20
             && contact.asteroid.original_field() == 5
             && contact.asteroid.original_rock() == 0
-            && let Some(s) = self.extraction.as_mut()
         {
-            s.record_work(emission, designated);
-            if let Some(a) = self.commander_account.as_mut() {
-                a.set_extraction_tonnes(s.tonnes());
-            }
+            self.extraction_source_work(emission, designated);
         }
         self.mining = mining;
         self.pulse = pulse;

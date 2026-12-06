@@ -45,13 +45,22 @@ impl OreSnapshot {
         ]
         .map(|offset| add(self.position, offset))
     }
-    pub(crate) fn measured_intake(self, pose: RigidPose, speed: f32) -> bool {
+    pub(crate) fn measured_intake(self, pose: RigidPose, speed: f32, turn_rate: f64) -> bool {
         let centre = pose.orientation.inverse_coordinates(Vec3::new(
             self.position.x - pose.position.x,
             self.position.y - pose.position.y,
             self.position.z - pose.position.z,
         ));
-        centre.x.abs() <= 16.0
+        let velocity = add(
+            self.velocity,
+            scale(
+                pose.orientation.z,
+                -f64::from(speed * crate::station::DISTANCE_PER_SPEED_UNIT),
+            ),
+        );
+        let aperture_speed = velocity.dot(velocity).sqrt() + turn_rate * 45.0_f64.hypot(55.);
+        aperture_speed <= SCOOP_MAX_RELATIVE_SPEED
+            && centre.x.abs() <= 16.0
             && (centre.y + 45.0).abs() <= 16.0
             && (centre.z - 55.0).abs() <= 16.0
             && self.scoop_admissible(pose, speed, true)

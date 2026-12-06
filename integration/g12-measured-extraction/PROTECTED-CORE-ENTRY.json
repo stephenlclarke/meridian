@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "g12-measured-extraction",
+  "kind": "inverse",
+  "undoBefore": [
+    "player-laser-fittings",
+    "sh026-harrier",
+    "sh027-ibex",
+    "sh029-okapi",
+    "sh032-panther-explorer",
+    "sh037-vulture-mk-i"
+  ],
+  "undoAfter": [],
+  "manifest": "integration/g12-measured-extraction/PROTECTED-CORE-INVERSE.json",
+  "base": "8e0da40ec4cb5947a6d9d7f7b0f71570aff21bdc",
+  "sha256": "2249723e908fb8675802beba032f5ae4d87d09bf05ce20bdda1730b32c865e5f",
+  "label": "measured asteroid extraction"
+}
