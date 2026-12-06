@@ -1608,9 +1608,18 @@ fn c08_original_ark_drive_charges_for_a_full_physical_window_and_preserves_its_f
         cold.step(FlightInput::default()).unwrap();
     }
     assert_eq!(cold.wayfarer_ark_drive_charge(), Some((target, 719)));
+    assert!(cold.wayfarer_ark_entrance().is_none());
     cold.step(FlightInput::default()).unwrap();
     assert_eq!(cold.wayfarer_ark_drive_charge(), Some((target, 720)));
     assert_eq!(cold.wayfarer_registered_ark(), Some(issued));
+    let opening = cold.wayfarer_ark_entrance().unwrap();
+    let (entrance, radius, destination) = opening;
+    assert_eq!(destination, target);
+    assert_eq!(entrance.position, Vec3::new(10000.0, 10000.0, 3500.0));
+    assert_eq!(entrance.orientation.z, Vec3::new(0.0, 0.0, -1.0));
+    assert!((radius - 86.4060029176214).abs() < 1e-11);
+    let restored = World::from_save_bytes(&cold.save_bytes().unwrap()).unwrap();
+    assert_eq!(restored.wayfarer_ark_entrance(), Some(opening));
     // Isolate the original 600 metre interruption boundary in the earned scene.
     // Moving the test pilot never changes the ark, its visit, or its stored drive clock.
     let ark = cold.wayfarer_ark_pose().unwrap().position;

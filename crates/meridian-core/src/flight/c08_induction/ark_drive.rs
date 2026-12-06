@@ -5,14 +5,14 @@ use crate::navigation::{BASIC_MASS_LOCK_DISTANCE, SystemId};
 use crate::save::{Reader, SaveError, Writer};
 use crate::station::FlightMode;
 
-const ACTIVATION: u64 = 12 * 60;
+pub(super) const ACTIVATION: u64 = 12 * 60;
 const INVALID: SaveError = SaveError::InvalidState("SH061 first-hop drive charge");
 
 #[derive(Debug, Clone, Copy)]
 pub(in crate::flight) struct Charge {
-    visit: u64,
-    start: u64,
-    last: u64,
+    pub(super) visit: u64,
+    pub(super) start: u64,
+    pub(super) last: u64,
 }
 
 impl Charge {

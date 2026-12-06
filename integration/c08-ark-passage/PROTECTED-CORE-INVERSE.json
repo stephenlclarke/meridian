@@ -1,0 +1,73 @@
+{
+  "base": "52ca30391739653b6268fc9cfaa29414c1bbcef3",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "82635adde5e185ca9b051b636fc88ea862a3fa5fb42ef2e37d60488e3d7d82f5",
+      "afterSHA256": "650b6f1292a9c49aa810a77ae154bbbff3795caa94630e163898eec41a768d9e",
+      "hunks": [
+        {
+          "offset": 42887,
+          "before": "",
+          "after": "        self.advance_ark_opening();\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "1b61fe77122311840c1d21e7a8b011f18f39a1f9b37f6831913cd49c986df768",
+      "afterSHA256": "6b89e4d8cc1c6fda6f20ce3000c727a907b6603a05ad011bc276df1fa7e5014a",
+      "hunks": [
+        {
+          "offset": 671,
+          "before": "",
+          "after": "const INDUCTION_ARK_OPENING: &[u8; 8] = b\"MERIND08\";\n"
+        },
+        {
+          "offset": 13636,
+          "before": "        w.bytes.extend(if self.c08.ark_charge.is_some() {\n",
+          "after": "        w.bytes.extend(if self.c08.ark_opening.is_some() {\n            INDUCTION_ARK_OPENING\n        } else if self.c08.ark_charge.is_some() {\n"
+        },
+        {
+          "offset": 17810,
+          "before": "            if let Some(charge) = self.c08.ark_charge {\n",
+          "after": "            if self.c08.ark_opening.is_some() {\n                w.option(self.c08.ark_charge.as_ref(), |w, c| c.encode(w));\n            } else if let Some(charge) = self.c08.ark_charge {\n"
+        },
+        {
+          "offset": 18036,
+          "before": "",
+          "after": "            }\n            if let Some(opening) = self.c08.ark_opening {\n                opening.encode(&mut w);\n"
+        },
+        {
+          "offset": 20700,
+          "before": "        let charge = &magic == INDUCTION_ARK_CHARGE;\n",
+          "after": "        let opening = &magic == INDUCTION_ARK_OPENING;\n        let charge = opening || &magic == INDUCTION_ARK_CHARGE;\n"
+        },
+        {
+          "offset": 30192,
+          "before": "            if charge {\n",
+          "after": "            if charge && (!opening || r.bool()?) {\n"
+        },
+        {
+          "offset": 30370,
+          "before": "",
+          "after": "            }\n            if opening {\n                candidate.c08.ark_opening =\n                    Some(super::c08_induction::ark_passage::Opening::decode(&mut r)?);\n"
+        },
+        {
+          "offset": 35861,
+          "before": "",
+          "after": "                                }\n                                if let Some(opening) = self.c08.ark_opening {\n                                    opening.validate(self)?;\n"
+        }
+      ]
+    },
+    "navigation/journal.rs": {
+      "beforeSHA256": "1da2ad0d4712fb6583ee9154648868784a62e9a1029719512d0fcd46200320ed",
+      "afterSHA256": "7178e6460f05a2a4d0c82595d506da997ac89f97982c18f01ebd6cf946a08ac7",
+      "hunks": [
+        {
+          "offset": 7449,
+          "before": "",
+          "after": "    }\n    /// The original calendar advances by d\u00b2 hours on each completed original-world jump.\n    pub(crate) fn travel_seconds_since(\n        &self,\n        clock: u64,\n        catalogue: &super::OriginalNavigation,\n    ) -> Option<f64> {\n        self.legs\n            .iter()\n            .filter(|leg| leg.physical_tick > clock)\n            .try_fold(0.0, |total, leg| {\n                let distance = catalogue.distance_ly(leg.source, leg.destination).ok()?;\n                Some(total + distance.powi(2) * 3600.0)\n            })\n"
+        }
+      ]
+    }
+  }
+}

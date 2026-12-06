@@ -12,12 +12,12 @@ const INVALID: SaveError = SaveError::InvalidState("Enlirin SH061 local admissio
 const INITIAL_DELAY: u64 = 6; // The original local timer's 0.1 s at 60 Hz.
 const OFFSET: Vec3 = Vec3::new(10000.0, 10000.0, 3000.0);
 
-fn geometry() -> Option<&'static SaigaHullSource> {
+pub(super) fn geometry() -> Option<&'static SaigaHullSource> {
     static SOURCE: OnceLock<Result<SaigaHullSource, crate::mule::EnvelopeError>> = OnceLock::new();
     SOURCE.get_or_init(SaigaHullSource::bundled).as_ref().ok()
 }
 
-fn station_pose(data: &OriginalStationData) -> Option<RigidPose> {
+pub(super) fn station_pose(data: &OriginalStationData) -> Option<RigidPose> {
     let frame = data.station_pose().model_pose().ok()?;
     let offset = frame.orientation.apply(OFFSET);
     Some(RigidPose {

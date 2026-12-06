@@ -14,6 +14,7 @@ use crate::save::{
 };
 use crate::station_services::{SavedServiceSummary, StationMarkets};
 
+const INDUCTION_ARK_OPENING: &[u8; 8] = b"MERIND08";
 const INDUCTION_ARK_CHARGE: &[u8; 8] = b"MERIND07";
 const INDUCTION_ARK_BODY: &[u8; 8] = b"MERIND06";
 const INDUCTION_ARK: &[u8; 8] = b"MERIND05";
@@ -341,7 +342,9 @@ impl World {
         commerce: &Commerce<'_>,
     ) -> Result<Writer, SaveError> {
         let mut w = Writer::new();
-        w.bytes.extend(if self.c08.ark_charge.is_some() {
+        w.bytes.extend(if self.c08.ark_opening.is_some() {
+            INDUCTION_ARK_OPENING
+        } else if self.c08.ark_charge.is_some() {
             INDUCTION_ARK_CHARGE
         } else if self.c08.ark_body.is_some() {
             INDUCTION_ARK_BODY
@@ -454,8 +457,13 @@ impl World {
             if let Some(body) = self.c08.ark_body {
                 body.encode(&mut w);
             }
-            if let Some(charge) = self.c08.ark_charge {
+            if self.c08.ark_opening.is_some() {
+                w.option(self.c08.ark_charge.as_ref(), |w, c| c.encode(w));
+            } else if let Some(charge) = self.c08.ark_charge {
                 charge.encode(&mut w);
+            }
+            if let Some(opening) = self.c08.ark_opening {
+                opening.encode(&mut w);
             }
         }
         // The checksum remains part of the original fixed ordinary budget.
@@ -531,7 +539,8 @@ impl World {
         }
         let mut header = Reader::new(body);
         let magic = header.fixed::<8>()?;
-        let charge = &magic == INDUCTION_ARK_CHARGE;
+        let opening = &magic == INDUCTION_ARK_OPENING;
+        let charge = opening || &magic == INDUCTION_ARK_CHARGE;
         let ark_body = charge || &magic == INDUCTION_ARK_BODY;
         let ark = ark_body || &magic == INDUCTION_ARK;
         let key = ark || &magic == INDUCTION_KEY;
@@ -748,9 +757,13 @@ impl World {
                 candidate.c08.ark_body =
                     Some(super::c08_induction::ark_body::Admission::decode(&mut r)?);
             }
-            if charge {
+            if charge && (!opening || r.bool()?) {
                 candidate.c08.ark_charge =
                     Some(super::c08_induction::ark_drive::Charge::decode(&mut r)?);
+            }
+            if opening {
+                candidate.c08.ark_opening =
+                    Some(super::c08_induction::ark_passage::Opening::decode(&mut r)?);
             }
             tag = None;
         }
@@ -882,6 +895,9 @@ impl World {
                                 body.validate(ark, self)?;
                                 if let Some(charge) = self.c08.ark_charge {
                                     charge.validate(self)?;
+                                }
+                                if let Some(opening) = self.c08.ark_opening {
+                                    opening.validate(self)?;
                                 }
                             }
                         }
