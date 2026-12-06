@@ -409,8 +409,8 @@ impl World {
             self.occupied_salvage.encode(&mut w);
         }
         if let Some(s) = &self.extraction {
-            w.bytes.extend(b"MG120001");
-            s.encode(&mut w);
+            w.bytes.extend(b"MG120002");
+            s.encode_record(&mut w)?;
         }
         // The checksum remains part of the original fixed ordinary budget.
         if w.bytes.len() + 8 > MAX_SAVE_BYTES {
@@ -665,8 +665,18 @@ impl World {
             candidate.occupied_salvage = super::occupied_salvage::State::decode(&mut r)?;
             tag = next_tag(&mut r)?;
         }
-        if tag == Some(*b"MG120001") {
+        if tag == Some(*b"MG120002") {
+            candidate.extraction = Some(super::measured_extraction::State::decode_record(&mut r)?);
+            tag = next_tag(&mut r)?;
+        } else if tag == Some(*b"MG120001") {
+            let start = r.consumed();
             candidate.extraction = Some(super::measured_extraction::State::decode(&mut r)?);
+            let migrated = base_end - (r.consumed() - start)
+                + 2
+                + super::measured_extraction::SAVE_RECORD_BYTES;
+            if migrated + 8 > MAX_SAVE_BYTES {
+                return Err(SaveError::TooLarge);
+            }
             tag = None;
         }
         if tag.is_some()

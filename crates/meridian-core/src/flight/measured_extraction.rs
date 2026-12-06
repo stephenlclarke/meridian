@@ -12,6 +12,9 @@ const INVALID: SaveError = SaveError::InvalidState("measured extraction custody"
 const COUNT: usize = 12;
 const REWARD: u32 = 8900;
 const RELEASE: u8 = 20;
+// Three desk receipts, the source work and twelve intakes, including their maximum
+// motion and loss evidence, must fit before the pilot can accept the finite permit.
+pub(super) const SAVE_RECORD_BYTES: usize = 493;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ExtractionAction {
@@ -220,6 +223,33 @@ impl Desk {
     }
 }
 impl State {
+    pub(super) fn encode_record(&self, w: &mut Writer) -> Result<(), SaveError> {
+        if w.bytes.len() + 2 + SAVE_RECORD_BYTES + 8 > crate::save::MAX_SAVE_BYTES {
+            return Err(SaveError::TooLarge);
+        }
+        let mut payload = Writer::new();
+        self.encode(&mut payload);
+        if payload.bytes.len() > SAVE_RECORD_BYTES {
+            return Err(SaveError::TooLarge);
+        }
+        w.u16(payload.bytes.len() as u16);
+        payload.bytes.resize(SAVE_RECORD_BYTES, 0);
+        w.bytes.extend(payload.bytes);
+        Ok(())
+    }
+    pub(super) fn decode_record(r: &mut Reader<'_>) -> Result<Self, SaveError> {
+        let used = usize::from(r.u16()?);
+        let bytes = r.fixed::<SAVE_RECORD_BYTES>()?;
+        if used > SAVE_RECORD_BYTES || bytes[used..].iter().any(|b| *b != 0) {
+            return Err(INVALID);
+        }
+        let mut payload = Reader::new(&bytes[..used]);
+        let state = Self::decode(&mut payload)?;
+        if !payload.finished() {
+            return Err(INVALID);
+        }
+        Ok(state)
+    }
     pub(super) fn encode(&self, w: &mut Writer) {
         self.opening.encode(w);
         w.u16(self.fuel);
@@ -460,7 +490,8 @@ impl World {
         }
         let captures = match (&self.extraction, action) {
             (None, ExtractionAction::Accept) if dock.system() == SystemId::AVENOR => {
-                if self.test_tank_overfit()
+                if !self.mining.enabled()
+                    || self.test_tank_overfit()
                     || self.xyzzy_snapshot().is_some_and(|s| s.unlimited_fuel)
                 {
                     return None;
@@ -600,7 +631,8 @@ impl World {
 
 impl State {
     pub(super) fn validate(&self, world: &World) -> Result<(), SaveError> {
-        if !(0.0..=400.0).contains(&self.turn_rate)
+        if !world.mining.enabled()
+            || !(0.0..=400.0).contains(&self.turn_rate)
             || self
                 .capture_turns
                 .iter()
@@ -704,7 +736,14 @@ impl State {
                 .find(|s| s.emission == work.emission)
                 .ok_or(INVALID)?;
             if rev <= self.opening.revision
-                || c.owner != stroke.owner
+                || c.owner.owner != stroke.owner.owner
+                || c.owner.hull != stroke.owner.hull
+                || c.owner.system != stroke.owner.system
+                || c.owner.visit < stroke.owner.visit
+                || world
+                    .jump_journal
+                    .system_at_visit(c.owner.visit, c.world_tick)?
+                    != c.owner.system
                 || c.world_tick < stroke.world_tick
                 || !c.full_aperture
                 || world.modular.extraction_scoop_at(rev, owner)? != Some(c.item)
@@ -774,4 +813,38 @@ impl State {
         }
         Ok(())
     }
+}
+
+#[test]
+fn measured_extraction_reserves_its_full_record_before_acceptance() -> Result<(), SaveError> {
+    use crate::save::{MAX_SAVE_BYTES, Reader, SaveError, Writer};
+    let bytes = include_bytes!(
+        "../../../../integration/g12-measured-extraction/renas-before-grading.meridian"
+    );
+    let w = World::from_save_bytes(bytes)?;
+    let mut state = w.extraction.ok_or(INVALID)?;
+    // Exercise every optional field of the wire format, including mutually exclusive outcomes.
+    state.processed = Some(state.opening);
+    state.closed = Some((state.opening, false));
+    state.lost_on_departure = Some(1);
+    state.released_reservations = Some(1);
+    state.hull_loss = Some((1, 1));
+    let mut maximum = Writer::new();
+    state.encode(&mut maximum);
+    assert_eq!(maximum.bytes.len(), SAVE_RECORD_BYTES);
+    state.hull_loss = None;
+    let mut prefix = Writer::new();
+    prefix
+        .bytes
+        .resize(MAX_SAVE_BYTES - 8 - 2 - SAVE_RECORD_BYTES, 0);
+    let start = prefix.bytes.len();
+    state.encode_record(&mut prefix)?;
+    assert_eq!(prefix.bytes.len() + 8, MAX_SAVE_BYTES);
+    State::decode_record(&mut Reader::new(&prefix.bytes[start..]))?;
+    *prefix.bytes.last_mut().ok_or(INVALID)? = 1;
+    assert!(State::decode_record(&mut Reader::new(&prefix.bytes[start..])).is_err());
+    prefix.bytes.truncate(start + 1);
+    assert_eq!(state.encode_record(&mut prefix), Err(SaveError::TooLarge));
+    assert_eq!(prefix.bytes.len(), start + 1);
+    Ok(())
 }

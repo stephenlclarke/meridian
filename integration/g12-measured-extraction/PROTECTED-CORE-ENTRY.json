@@ -13,6 +13,6 @@
   "undoAfter": [],
   "manifest": "integration/g12-measured-extraction/PROTECTED-CORE-INVERSE.json",
   "base": "8e0da40ec4cb5947a6d9d7f7b0f71570aff21bdc",
-  "sha256": "2249723e908fb8675802beba032f5ae4d87d09bf05ce20bdda1730b32c865e5f",
+  "sha256": "674bf56fd94406e363cd631d1a972415f460a134dc4fc80e72787d3a96cc1387",
   "label": "measured asteroid extraction"
 }

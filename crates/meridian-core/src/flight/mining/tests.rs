@@ -856,8 +856,17 @@ fn measured_extraction_reserved_permit_can_be_returned_unpaid_after_cold_continu
 }
 
 fn measured_approach(w: &mut World, point: impl Fn(&World) -> crate::docking::Vec3, scoop: bool) {
+    measured_approach_at(w, point, scoop, if scoop { 50.0 } else { 1100.0 });
+}
+
+fn measured_approach_at(
+    w: &mut World,
+    point: impl Fn(&World) -> crate::docking::Vec3,
+    scoop: bool,
+    stop_at: f64,
+) {
     use crate::docking::Vec3;
-    for _ in 0..16000 {
+    for _ in 0..32000 {
         let s = w.snapshot();
         let p = some(flight_pose(s.position, s.orientation));
         let q = point(w);
@@ -868,7 +877,7 @@ fn measured_approach(w: &mut World, point: impl Fn(&World) -> crate::docking::Ve
         let yaw = local.x.atan2(local.z);
         let aperture = scoop && d < 73.;
         let angle = if aperture { 0.68 } else { 0.0 };
-        let stop_at = if scoop { 50.0 } else { 1100.0 };
+
         let speed = if yaw.abs() > 0.08 || pitch.abs() > 0.09 || aperture {
             0.
         } else {
@@ -878,7 +887,7 @@ fn measured_approach(w: &mut World, point: impl Fn(&World) -> crate::docking::Ve
             && if scoop {
                 aperture && (pitch + angle).abs() < 0.02 && yaw.abs() < 0.02
             } else {
-                d < 1150. && local.x.hypot(local.y) < 0.5 && local.z > 0.
+                d < stop_at + 1. && local.x.hypot(local.y) < 0.5 && local.z > 0.
             }
         {
             if scoop {
@@ -1032,4 +1041,41 @@ fn measured_extraction_unselected_terminal_work_releases_the_permit_without_good
     assert!(w.measured_extraction_products().is_empty());
     assert_eq!(w.extraction_occupancy(), (1, 0));
     assert!(!w.extraction_clue());
+}
+
+#[test]
+fn measured_extraction_collector_can_redock_and_relaunch_in_the_source_system() {
+    use crate::docking::Vec3;
+    let mut w = measured_release();
+    let ore = some(w.mining_belt_snapshot()).pending_ore[0];
+    measured_approach_at(&mut w, |_| Vec3::new(0., 0., 4200.), false, 3.);
+    // Align with the port before handing over to the physical docking controls.
+    let distance = some(flight_pose(w.snapshot().position, w.snapshot().orientation)).position;
+    measured_approach_at(
+        &mut w,
+        |_| Vec3::new(0., 0., 0.),
+        false,
+        distance.dot(distance).sqrt(),
+    );
+    for _ in 0..400 {
+        let axes = some(flight_pose(w.snapshot().position, w.snapshot().orientation)).orientation;
+        if axes.y.y > 0.99999 {
+            break;
+        }
+        let roll = (-axes.x.y).atan2(axes.y.y);
+        ok(w.step(FlightInput {
+            roll: (roll * 60.).clamp(-1., 1.) as f32,
+            ..FlightInput::default()
+        }));
+    }
+    dock(&mut w);
+    launch(&mut w);
+    stop(&mut w);
+    measured_approach(&mut w, |w| some(w.mining_ore_target(ore.id)).position, true);
+    designate(&mut w, crate::equipment::WorkTargetId::Ore(ore.id));
+    if !w.pilot_operates_selected_tool() {
+        ok(w.toggle_scanner_assistance());
+    }
+    ok(w.request_manual_ore_collection());
+    assert_eq!(cold(&w).measured_extraction_counts(), Some((1, 0)));
 }
