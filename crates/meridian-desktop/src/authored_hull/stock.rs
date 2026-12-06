@@ -130,6 +130,12 @@ const DESCRIPTORS: &[StockDescriptor] = stock_registry! {
         fnv: 0x40a4_dcd8_ccc1_1d7b,
         export_fnv: Some(0x9ef6_84dd_3023_c113),
     },
+    stock_package!(
+        SH028,
+        "Lion Citadel",
+        "integration/sh028-lion-citadel/SH028-STUDIO.json",
+        0x97da_8cb8_7afd_c247
+    ),
     StockDescriptor {
         model: AvailableModel {
             object: "SH029",
@@ -921,7 +927,7 @@ mod tests {
     #[test]
     fn every_stock_descriptor_authenticates_its_own_source_and_real_preview() {
         let catalogue = ok(crate::docked_screens::Catalogue::bundled());
-        assert_eq!(STOCK_MODELS.len(), 137);
+        assert_eq!(STOCK_MODELS.len(), 138);
         assert!(
             STOCK_MODELS
                 .windows(2)

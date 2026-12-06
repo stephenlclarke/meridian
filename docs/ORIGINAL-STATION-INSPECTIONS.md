@@ -1,0 +1,17 @@
+# Original station inspections
+
+Select the catalogue ID in the station Showroom to inspect its installed L337 artwork.
+The registered detailed mesh supplies the visible triangles, materials and corner UVs.
+The read-only package also contains the installed native mesh. Studio refuses flight
+export. Inspection groups follow connected source vertices with 2 cm rounding.
+
+Each source receipt identifies the installed resource, original design, showroom
+archive and the scale used for inspection. Reproduce any row by running
+`python3 tools/prepare_registered_inspection.py integration/sh028-lion-citadel/SOURCE.json --check`
+from the repository root.
+
+| ID | Catalogue name | Detailed faces | Installed native faces | Archived native matches installed | Source receipt |
+| --- | --- | ---: | ---: | --- | --- |
+| SH028 | Lion Citadel | 10,056 | 488 | No | [Source](../integration/sh028-lion-citadel/SOURCE.json) |
+
+Lion Citadel uses 488 registered native faces. The [earlier 2,408-face archive](../assets/fleet/sh028/archived-native.json) remains available under the digest in the source receipt.

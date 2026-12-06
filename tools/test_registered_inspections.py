@@ -93,6 +93,15 @@ class RegisteredInspectionTests(unittest.TestCase):
             "SH024", "Peregrine Mk IV", 3484, 964,
         )
 
+    def test_lion_citadel_registered_meshes(self):
+        self.check_package(
+            "integration/sh028-lion-citadel/SOURCE.json",
+            "SH028", "Lion Citadel", 10056, 488,
+        )
+
+    def test_lion_citadel_retains_the_earlier_native_archive(self):
+        self.check_earlier_native_archive("SH028", "integration/sh028-lion-citadel/SOURCE.json", 2408)
+
     def test_documented_relative_check(self):
         script = ROOT / "tools/prepare_registered_inspection.py"
         with chdir(ROOT), patch.object(sys, "argv", [str(script), str(ASSAULT_RECEIPT), "--check"]):
