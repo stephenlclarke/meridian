@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "original-recovery-models",
+  "kind": "inverse",
+  "undoBefore": [
+    "fleet-xyzzy-medusa"
+  ],
+  "undoAfter": [],
+  "manifest": "integration/original-recovery-models/PROTECTED-CORE-INVERSE.json",
+  "base": "8e0da40ec4cb5947a6d9d7f7b0f71570aff21bdc",
+  "sha256": "ce5af8d08d93210728157ab107218e74b17a2508db8f5c23cd79536dd1181afa",
+  "label": "original scripted recovery models"
+}
