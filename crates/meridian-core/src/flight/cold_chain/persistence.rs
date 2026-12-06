@@ -46,6 +46,10 @@ impl State {
     pub(in crate::flight) fn encode(&self, w: &mut Writer) {
         w.u8(self.samples.len() as u8);
         for sample in &self.samples {
+            if self.service == Service::Seeds {
+                w.option(sample.release.as_ref(), |w, r| r.encode(w));
+                w.option(sample.acceptance.as_ref(), |w, r| r.encode(w));
+            }
             sample.pickup.encode(w);
             w.u64(sample.pickup_revision);
             w.option(sample.objective.as_ref(), |w, c| c.encode(w));
@@ -69,6 +73,12 @@ impl State {
         }
     }
     pub(in crate::flight) fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
+        Self::decode_stock(r, Service::Clinic)
+    }
+    pub(in crate::flight) fn decode_seeds(r: &mut Reader<'_>) -> Result<Self, SaveError> {
+        Self::decode_stock(r, Service::Seeds)
+    }
+    fn decode_stock(r: &mut Reader<'_>, service: Service) -> Result<Self, SaveError> {
         let count = usize::from(r.u8()?);
         if !(1..=STOCK).contains(&count) {
             return Err(INVALID);
@@ -76,6 +86,16 @@ impl State {
         let mut samples = Vec::with_capacity(count);
         for _ in 0..count {
             samples.push(Sample {
+                release: if service == Service::Seeds {
+                    r.option(Custody::decode)?
+                } else {
+                    None
+                },
+                acceptance: if service == Service::Seeds {
+                    r.option(Custody::decode)?
+                } else {
+                    None
+                },
                 pickup: Contact::decode(r)?,
                 pickup_revision: r.u64()?,
                 objective: r.option(Contact::decode)?,
@@ -91,13 +111,38 @@ impl State {
                 },
             });
         }
-        Ok(Self { samples })
+        Ok(Self { samples, service })
     }
     pub(in crate::flight) fn validate(&self, world: &World) -> Result<(), SaveError> {
         let mut prior = None;
-        for sample in &self.samples {
+        for (i, sample) in self.samples.iter().enumerate() {
             let p = sample.pickup;
-            p.validate(SystemId::CEDAMAR, world)?;
+            p.validate(self.service.source(), world)?;
+            if self.service == Service::Seeds {
+                let id = (i + 1) as u8;
+                let current = world.freight_session.as_ref().ok_or(INVALID)?.epoch();
+                let release = sample.release.ok_or(INVALID)?;
+                if release.epoch == 0
+                    || release.epoch > current
+                    || release != Custody::new(Custodian::Release, id, release.epoch, p)
+                {
+                    return Err(INVALID);
+                }
+                match (sample.end, sample.acceptance) {
+                    (Some(End::Received(contact, _)), Some(receipt))
+                        if receipt.epoch > release.epoch
+                            && receipt.epoch <= current
+                            && receipt
+                                == Custody::new(
+                                    Custodian::Receiver,
+                                    id,
+                                    receipt.epoch,
+                                    contact,
+                                ) => {}
+                    (Some(End::Received(..)), _) | (_, Some(_)) => return Err(INVALID),
+                    _ => {}
+                }
+            }
             let deadline = p.clock.checked_add(BUDGET).ok_or(INVALID)?;
             if sample
                 .end
@@ -111,7 +156,7 @@ impl State {
             }
             prior = Some((sample.pickup_revision, p.tick, p.clock));
             if let Some(o) = sample.objective {
-                o.validate(SystemId::CELALEN, world)?;
+                o.validate(self.service.destination(), world)?;
                 if o.dock.visit() <= p.dock.visit()
                     || o.tick <= p.tick
                     || o.clock <= p.clock
@@ -123,7 +168,7 @@ impl State {
             match sample.end {
                 Some(End::Received(c, _)) => {
                     let o = sample.objective.ok_or(INVALID)?;
-                    c.validate(SystemId::CELALEN, world)?;
+                    c.validate(self.service.destination(), world)?;
                     if c.dock.visit() < o.dock.visit()
                         || c.tick < o.tick
                         || c.clock < o.clock

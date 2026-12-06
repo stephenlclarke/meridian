@@ -848,6 +848,12 @@ impl Session {
             };
             lines.push(format!("Repair loan {serial} | 2 t | {state}"));
         }
+        if let Some((serial, ticks)) = world.oldest_seed_lot() {
+            lines.push(format!(
+                "Seed lot {serial} | Oren Hale, Cedamar | {} seconds remaining",
+                ticks.div_ceil(60)
+            ));
+        }
         if let Some((serial, ticks)) = world.oldest_clinic_sample() {
             lines.push(format!(
                 "Clinic sample {serial} | Celalen main orbital | {} seconds remaining",

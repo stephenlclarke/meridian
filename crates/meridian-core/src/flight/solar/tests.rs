@@ -1018,7 +1018,11 @@ pub(in crate::flight) fn journey_by_clinic_corridor(world: &mut World, station: 
     journey_to_orbital(world, station, station == SystemId::CEDAMAR);
 }
 
-fn journey_to_orbital(world: &mut World, station: SystemId, reserve_clinic_fuel: bool) {
+pub(in crate::flight) fn journey_to_orbital(
+    world: &mut World,
+    station: SystemId,
+    reserve_clinic_fuel: bool,
+) {
     use crate::navigation::{CHART_DESTINATIONS, DockOrigin, OriginalNavigation};
     assert!(CHART_DESTINATIONS.contains(&station));
     let departure = world.current_dock_context().unwrap();
@@ -1030,7 +1034,14 @@ fn journey_to_orbital(world: &mut World, station: SystemId, reserve_clinic_fuel:
     let onward = if reserve_clinic_fuel {
         OriginalNavigation::bundled()
             .unwrap()
-            .distance_ly(station, SystemId::CELALEN)
+            .distance_ly(
+                station,
+                if station == SystemId::CELALEN {
+                    SystemId::CEDAMAR
+                } else {
+                    SystemId::CELALEN
+                },
+            )
             .unwrap()
     } else {
         0.0

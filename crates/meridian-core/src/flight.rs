@@ -217,6 +217,7 @@ pub struct World {
     jump_journal: crate::navigation::JumpJournal,
     commander_account: Option<CommanderAccount>,
     cold_chain: cold_chain::State,
+    seeds: cold_chain::State,
     repair_loop: repair_loop::State,
     freight_session: Option<mission::FreightSession>,
     station_markets: Option<crate::station_services::StationMarkets>,
@@ -273,6 +274,7 @@ impl World {
             jump_journal: crate::navigation::JumpJournal::default(),
             commander_account: None,
             cold_chain: cold_chain::State::default(),
+            seeds: cold_chain::State::seeds(),
             repair_loop: repair_loop::State::default(),
             freight_session: None,
             station_markets: None,
@@ -614,7 +616,7 @@ impl World {
             a.revision() > u64::MAX - 3
                 && a.revision()
                     .checked_add(u64::from(
-                        self.cold_chain.active() + self.repair_loop.active(),
+                        self.cold_chain.active() + self.seeds.active() + self.repair_loop.active(),
                     ))
                     .is_none()
         }) {

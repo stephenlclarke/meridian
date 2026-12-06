@@ -284,6 +284,20 @@ impl Profile {
     }
 
     pub(crate) fn clinic(&mut self, review: meridian_core::ClinicReview) -> Result<String, String> {
+        if review.is_seed_transfer() {
+            let result = match review.action {
+                meridian_core::ClinicAction::Collect => {
+                    "Lysa Verin released the seed lot. Fly to Cedamar."
+                }
+                meridian_core::ClinicAction::VerifyArrival(_) => {
+                    "Arrival verified. Review Oren Hale's acceptance."
+                }
+                meridian_core::ClinicAction::Receive(_) => {
+                    "Oren Hale received the original seed lot and paid 605 CR."
+                }
+            };
+            return self.publish_wayfarer(|world| world.prepare_clinic(review), result);
+        }
         let result = match review.action {
             meridian_core::ClinicAction::Collect => {
                 "Sample collected. Fly to Celalen with its seal intact."

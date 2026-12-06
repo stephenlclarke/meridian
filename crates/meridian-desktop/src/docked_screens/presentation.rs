@@ -768,11 +768,24 @@ fn system(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
             && [SystemId::CEDAMAR, SystemId::CELALEN].contains(&dock.system())
     });
     let width = if local_service {
-        ((body.width - 8.0) / 3.0).min(154.0)
+        ((body.width - 12.0) / 4.0).min(154.0)
     } else {
         160.0
     };
     if local_service {
+        button(
+            f,
+            "Seeds (I)",
+            Rect::new(
+                body.x + 3.0 * (width + 4.0),
+                body.y + body.height - 26.0,
+                width,
+                24.0,
+            ),
+            Control::Key(Key::Seeds),
+            !c.paused,
+            None,
+        );
         button(
             f,
             "Repair (J)",

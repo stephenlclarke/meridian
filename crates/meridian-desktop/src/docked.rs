@@ -417,7 +417,7 @@ impl Docked {
                     station_services::Command::RefillFuel,
                 ))?;
             }
-            ui::Request::ReviewClinic | ui::Request::ReviewRepair => {
+            ui::Request::ReviewClinic | ui::Request::ReviewSeeds | ui::Request::ReviewRepair => {
                 if self.screen() != ui::Screen::System
                     || world
                         .current_dock_context()
@@ -446,6 +446,26 @@ impl Docked {
                                 .into(),
                         ],
                     );
+                }
+                if matches!(request, ui::Request::ReviewSeeds) {
+                    let review = world.review_seed_desk()?;
+                    let title = match review.action {
+                        meridian_core::ClinicAction::Collect => {
+                            "Accept release from Custodian Lysa Verin"
+                        }
+                        meridian_core::ClinicAction::VerifyArrival(_) => {
+                            "Confirm arrival at Cedamar seed bank"
+                        }
+                        meridian_core::ClinicAction::Receive(_) => {
+                            "Hand the seed lot to Custodian Oren Hale"
+                        }
+                    };
+                    return self.review(world,Intent::Clinic(review),title,vec![
+                        format!("Celalen seed bank | lot {} of 6 | 3 tonnes",review.serial),
+                        "Lysa Verin releases each lot. Oren Hale receives it at Cedamar main orbital.".into(),
+                        format!("Integrity: {} armed-flight seconds remaining",review.remaining_ticks.div_ceil(60)),
+                        "605 CR on receipt (510 + 95 for one leg).".into(),
+                    ]);
                 }
                 let review = world.review_clinic_desk()?;
                 let stage = match review.action {
@@ -1731,6 +1751,7 @@ pub fn key(code: winit::keyboard::KeyCode, shift: bool, screen: ui::Screen) -> O
     use ui::Key as K;
     use winit::keyboard::KeyCode as C;
     Some(match code {
+        C::KeyI if screen == ui::Screen::System && !shift => K::Seeds,
         C::KeyK if screen == ui::Screen::System => K::Clinic,
         C::KeyJ if screen == ui::Screen::System && !shift => K::RepairDesk,
         C::Tab if shift => K::PreviousTab,

@@ -46,6 +46,10 @@ impl World {
                 "l337.wayfarer-service/repair-loop",
                 "exchange-service-repair-loop",
             )),
+            self.seed_transfer_completed().then_some(BaseClue::new(
+                "l337.wayfarer-service/seed-transfer",
+                "exchange-service-seed-transfer",
+            )),
             self.clinic_family_completed().then_some(BaseClue::new(
                 "l337.wayfarer-service/cold-chain",
                 "exchange-service-cold-chain",

@@ -19,3 +19,9 @@ At Celalen, open the clinic desk and confirm arrival. Open it again to confirm t
 At Cedamar, open the local System screen, select **Repair (J)**, and confirm collection of a failed scoop controller. One of the six original serials occupies two tonnes in the hold. Check the serial and open-relay condition under Fuel Scoops on the Equipment screen. A transport loan stays separate from any fitted scoops.
 
 Take the original unit to Celalen. Review the workshop operation and confirm repair. The same serial now shows restored relay continuity and the recorded operation. Fly back to Cedamar and confirm return to its owner for 610 CR. Collecting or repairing the unit pays nothing. The service has no deposit, workshop fee or deadline. Continue retains the item and its condition. The first owner return records the repair service clue.
+
+## Seed-bank transfer
+
+At Celalen main orbital, open the local System screen and select **Seeds (I)**. Custodian Lysa Verin releases one numbered lot when you confirm. You need three free tonnes, an ordinary service slot and enough fuel and drive range for the leg to Cedamar. The bank has six lots. Each has 2,700 seconds of armed flight after pickup. Time at berth and pause preserve the lot.
+
+Fly the same ship to Cedamar main orbital. At the seed desk, confirm arrival. Review the same lot again and confirm handoff to Custodian Oren Hale. Acceptance frees all three tonnes and pays 605 CR. The first receipt records the seed-transfer clue. Continue preserves the original lot, release, receiver and remaining time. An expired or lost lot earns no payment. [Original service terms](https://github.com/stephenlclarke/l337/blob/19a177e66093716928947f7246e0b664e4a6ad07/Sources/L337Core/Resources/ScriptPacks/l337-seed-transfer/manifest.toml)

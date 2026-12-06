@@ -268,6 +268,7 @@ impl World {
         (
             records
                 + self.cold_chain.issued()
+                + self.seeds.issued()
                 + self.repair_loop.issued()
                 + passenger_records
                 + t04_records
@@ -277,7 +278,9 @@ impl World {
                     .as_ref()
                     .map_or(0, |s| s.state.retained_mission_records()),
             active
-                + usize::from(self.cold_chain.active() + self.repair_loop.active())
+                + usize::from(
+                    self.cold_chain.active() + self.seeds.active() + self.repair_loop.active(),
+                )
                 + passenger_active
                 + t04_active
                 + usize::from(self.active_freight_job().is_some())
