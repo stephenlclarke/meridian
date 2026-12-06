@@ -1,0 +1,312 @@
+{
+  "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+  "tree": "68fec574df12ddf74acb14747e0dd6839f478642",
+  "files": [
+    {
+      "path": "Sources/L337Core/NativeC01ClinicCradle.swift",
+      "gitBlob": "e7ad9da3b0bef59db8c1ebcc382ada3f192a12df",
+      "sha256": "48c535ee708ba9cdf3acb6d6052b51974bd9ae2b5b45daf13d3c6eff15574b7b",
+      "bytes": 4100
+    },
+    {
+      "path": "Sources/L337Core/NativeC01ClinicEscortAdmission.swift",
+      "gitBlob": "53cbb9d3b8d6e7071c28044b63071cdd8eb3be2d",
+      "sha256": "4d59dd55d618e53eb2c8ad10ace86d858593a32a219e84f1f75f27f076a4853b",
+      "bytes": 19869
+    },
+    {
+      "path": "Sources/L337Core/NativeC01ClinicEscortArrival.swift",
+      "gitBlob": "1c6af73671bd455bece0c7f61ad2dd8e82f42c7e",
+      "sha256": "d32d169a0169969e61657b89e244c59f2b79003fc2c7451517a5575ab73276d2",
+      "bytes": 18606
+    },
+    {
+      "path": "Sources/L337Core/NativeC01ClinicEscortBoard.swift",
+      "gitBlob": "febe0c4f206ae9905fa0c147effff8ab012168fb",
+      "sha256": "9d524020dc7c931008065fdb5f625cf3d84de15520ebe98d18a7006030ee3876",
+      "bytes": 3927
+    },
+    {
+      "path": "Sources/L337Core/NativeC01ClinicEscortFlight.swift",
+      "gitBlob": "e0eab5d6c70fc26d668d9b52011130f6e9a86421",
+      "sha256": "843b8849c75dc2eed550b8d986c1b951c55efd8e553558e0a08e550f0473ac2b",
+      "bytes": 16034
+    },
+    {
+      "path": "Sources/L337Core/NativeC01ClinicEscortInput.swift",
+      "gitBlob": "6d96c80f13bc1772de5d787bbac6744b28accc0c",
+      "sha256": "69dfa9e75c6e45d0b27366ceb8521c717c7a02407470783fea85fa30822c6de7",
+      "bytes": 4333
+    },
+    {
+      "path": "Sources/L337Core/NativeC01ClinicEscortRuntime.swift",
+      "gitBlob": "4ff09c9dbb5868d6590cccb4c646c88a0b908f74",
+      "sha256": "1b24fac5e2f5b36aeec56b6adc500edf99efa3d4e3bc1c527aa9bfdc62ed4168",
+      "bytes": 13651
+    },
+    {
+      "path": "Sources/L337Core/NativeC01ClinicEscortSave.swift",
+      "gitBlob": "0495a1977d5935fc5805cc4b567ea3ac1ef8f7b5",
+      "sha256": "9d3b8f1574c24ee43b05b2b1244ed0b61abd60c784668a251a2fe2bbe147a35d",
+      "bytes": 16102
+    },
+    {
+      "path": "Sources/L337Core/NativeC01ClinicEscortState.swift",
+      "gitBlob": "ecfd566868ea273cbadda32db11a8d087f887dcc",
+      "sha256": "9cd1b7d461f0c86a1679c7b769f5983a1087e20d851b63dd84f59960e9e4a43e",
+      "bytes": 7222
+    },
+    {
+      "path": "Sources/L337Core/NativeC01ClinicPeople.swift",
+      "gitBlob": "490384daa07dabca78e12a989b80c460cff256ed",
+      "sha256": "fca4988728aea5ccdb82dc420fcb81a254b222ce716b03bb85e1b04e8df247ca",
+      "bytes": 13857
+    },
+    {
+      "path": "Sources/L337Core/NativeC01ClinicPeopleRuntime.swift",
+      "gitBlob": "e0885bed25e6750617cbe6a6b99d7aaff9d8eaaf",
+      "sha256": "5b09f50f37c333d4420ee5368a069bf578312ed85e708d4dd652e2ce5ccc37b1",
+      "bytes": 30483
+    },
+    {
+      "path": "Sources/L337Core/NativeC01ClinicPeopleSave.swift",
+      "gitBlob": "6444ac4892ff3558a08fecb84b9e5f5592b4f2b0",
+      "sha256": "257e8b6b8a0c560a80108cfa4fb033c615029736d0b1a119e777bcc31cd127c2",
+      "bytes": 20168
+    },
+    {
+      "path": "Sources/L337Core/NativeC01Completion.swift",
+      "gitBlob": "1270ddcc23f552fd8eb566ab3cd1569397fbe6f1",
+      "sha256": "744c5782f1a40dd38090a535c7ee00a061ffed17b5edd60ec4d86b15bdacd521",
+      "bytes": 12320
+    },
+    {
+      "path": "Sources/L337Core/NativeC01CompletionBoard.swift",
+      "gitBlob": "fa3304ff92c6470cb902b479e8d8c22baca47981",
+      "sha256": "6694775ad06ccc5e4fc6b2403694efb4ccc90390d979e39188fd3645a362937b",
+      "bytes": 16882
+    },
+    {
+      "path": "Sources/L337Core/NativeC01CompletionSave.swift",
+      "gitBlob": "322c72fc97f69bad9eb749ab85f4b47a170b2fd1",
+      "sha256": "f8beb8abc514a2880f8ce4922e30f45201b10d59871510d8eb4a772a1ee9ab95",
+      "bytes": 27005
+    },
+    {
+      "path": "Sources/L337Core/NativeC01LaneRepairAdmission.swift",
+      "gitBlob": "11227a23ca246aecd97aafcc755ddc14e481de8a",
+      "sha256": "6003c8fd8cc2d8e6299b148e7815666de1d189524e8355470273b4a40488fe61",
+      "bytes": 14057
+    },
+    {
+      "path": "Sources/L337Core/NativeC01LaneRepairBoard.swift",
+      "gitBlob": "a7c2ecb4e3ccf89f6622b4d11459d9d5841aa8e3",
+      "sha256": "23cf11acc363f7d3de96879c76e275bca114edb0850334d3dcb3c6c6078d05e5",
+      "bytes": 3243
+    },
+    {
+      "path": "Sources/L337Core/NativeC01LaneRepairSave.swift",
+      "gitBlob": "7c62b2f54246d76ad88e40436530fcc7b0b02e01",
+      "sha256": "1b98e66460f695a2ebc89be9e7a57a5ded95293c951acbac651d1e8f689aa460",
+      "bytes": 14387
+    },
+    {
+      "path": "Sources/L337Core/NativeC01LaneRepairState.swift",
+      "gitBlob": "e1de42128a11645f9c5294c5954d9a48b8a9e77a",
+      "sha256": "38dcdc6e53834d25b77037a298994f0b8f0923933c56b891dfd8df17fa6ad624",
+      "bytes": 6239
+    },
+    {
+      "path": "Sources/L337Core/NativeC01LaneRepairWorkContact.swift",
+      "gitBlob": "f8b5227aa4c9ce17e37f2053ac163ace63224a46",
+      "sha256": "a77fdeae52f3383b5bd0f881a6b9da7c4affc4c7cad5602bd619087791ad198a",
+      "bytes": 14900
+    },
+    {
+      "path": "Sources/L337Core/NativeC01LaneRepairWorkInput.swift",
+      "gitBlob": "7e44edf7f3c2bee7eba9fbc81c1f17c0b92772be",
+      "sha256": "4fa8b339b1d2e4ae786933d0fc88295c7d62e0af59953b4df9784880f782b23b",
+      "bytes": 5130
+    },
+    {
+      "path": "Sources/L337Core/NativeC01LaneRepairWorkRuntime.swift",
+      "gitBlob": "69a899257c50aa4ea8da1676aa5c0186bc36fd5c",
+      "sha256": "b896b22f01b6435c21d7799a97c113ed894b8bce71944937943b2a08186022f7",
+      "bytes": 8603
+    },
+    {
+      "path": "Sources/L337Core/NativeC01Props.swift",
+      "gitBlob": "23442e96f2a04314d5303bee3c0b4debb48a929b",
+      "sha256": "8abb680ef76a2c499896f016df3ab1cab38b95ebac758d8300b2237e133db00c",
+      "bytes": 11815
+    },
+    {
+      "path": "Sources/L337Core/NativeC01ReservationAudit.swift",
+      "gitBlob": "f8fe62f1033ee5cb70c799ef236e6970b00b5c36",
+      "sha256": "726fdd65f4338acb54e1e09a11aea588e96826643de1a3c5b218aafa0c9cc455",
+      "bytes": 12771
+    },
+    {
+      "path": "Sources/L337Core/NativeC01ReservationAuditBoard.swift",
+      "gitBlob": "6e9a3533b5368dabebd4de94850f8670643a2ee3",
+      "sha256": "d15ce2e21518b55d484a30f89bfcd396b19e633cce623fbed9b48b5e500ac58d",
+      "bytes": 7667
+    },
+    {
+      "path": "Sources/L337Core/NativeC01ReservationAuditSave.swift",
+      "gitBlob": "aab339819fefe1e2d99e8ceef0c872f0c51b402c",
+      "sha256": "11efb0c17694d847c7d1db0d0fcea5ff43d1d9d244d7ca4034f0e3aa2cc35bc4",
+      "bytes": 10051
+    },
+    {
+      "path": "Sources/L337Core/NativeC01ReservationSource.swift",
+      "gitBlob": "377a1afee92926f47ec9db1512cfc7d2f25a6120",
+      "sha256": "40c2dc2d1c58903369e3dba9478e2b8fa20734505184903a4061b5408a310723",
+      "bytes": 17468
+    },
+    {
+      "path": "Sources/L337Core/NativeC01SurveyorAdmission.swift",
+      "gitBlob": "85091474bed40a9003d981f779d72d9c16e513c0",
+      "sha256": "8cda6ca22e07e4559d934a3a58fa08fdad7970a0961665ebbc9ba24478453dc5",
+      "bytes": 13075
+    },
+    {
+      "path": "Sources/L337Core/NativeC01SurveyorGeometry.swift",
+      "gitBlob": "3d960ad613ef74f8137e3e112c1951f0a4dab8f1",
+      "sha256": "a80e607cec4ba4d3d03e722243728d2595e26065528f4c8d773d7e681972fdf0",
+      "bytes": 5466
+    },
+    {
+      "path": "Sources/L337Core/NativeC01SurveyorPickup.swift",
+      "gitBlob": "19527c1f4b96c8e4b41b80ca88edd6b2fdca24ad",
+      "sha256": "a2b17bf264ad19a66be8f3ef49a7aa049bc250e93b09e4265df77cb03edfcc33",
+      "bytes": 9424
+    },
+    {
+      "path": "Sources/L337Core/NativeC01SurveyorSave.swift",
+      "gitBlob": "640f0b3a5412c8f18ef813741353b860e244d3a5",
+      "sha256": "c5dcbcb624a74f03d17d44a843d55253e38ed72f7f9c674e97ff296093ff7169",
+      "bytes": 8874
+    },
+    {
+      "path": "Sources/L337Core/NativeC01SurveyorState.swift",
+      "gitBlob": "bee21f6b8911830f8a304b6ba7fff351eaa3b0a9",
+      "sha256": "488e8f5908c6beb1862bd7106985e287dcad06a8882e6f2d281b483086ed517c",
+      "bytes": 14090
+    },
+    {
+      "path": "Sources/L337Core/NativeC01TimingStandardAdmission.swift",
+      "gitBlob": "8c6ccddf3f8a1d1fe2bcc2fd7ecdcc655b024273",
+      "sha256": "9cf6b413f65c692921445d0455f92745539bccb3b841cf6967353e507add81d8",
+      "bytes": 17229
+    },
+    {
+      "path": "Sources/L337Core/NativeC01TimingStandardPickup.swift",
+      "gitBlob": "e9da53e6c229912b7f975eaee7ea7b35cdd05876",
+      "sha256": "5082bd889211b978f7953ae7da18dc75b5029bbad440287cd26fdbce19f3f8a6",
+      "bytes": 25277
+    },
+    {
+      "path": "Sources/L337Core/NativeC01TimingStandardSave.swift",
+      "gitBlob": "bc64a269e6d89caf4d3e093ead9e119676514312",
+      "sha256": "5e4391d7d5aa272836eee4bd70693b0de7f99a33837a2e50fde51e72daa4dfbb",
+      "bytes": 16065
+    },
+    {
+      "path": "Sources/L337Core/NativeC01TimingStandardState.swift",
+      "gitBlob": "1b798a15c16d0d81d067e99e4331e8e81ba982c9",
+      "sha256": "ca6f9ffbfbea5d0d0387eade15e1d8d0db87e63ac8e82684226fe1396860aa8e",
+      "bytes": 11864
+    },
+    {
+      "path": "Sources/L337Core/NativeFleetDiscovery.swift",
+      "gitBlob": "413c0b5f4df98bf1d6f848bd86fec6e488ead7d0",
+      "sha256": "654e68184bcd6172b0b7cba494e5d7a3b8c521ec79d3dcf6dff5001d7a049f57",
+      "bytes": 13123
+    },
+    {
+      "path": "Sources/L337Core/NativeGlassMeridian.swift",
+      "gitBlob": "60975ee1ce8631de26e241fdce8fc34d2d0a0843",
+      "sha256": "f42cf40184f8a683513b35e28a1bdfe2e82f48b802e1970b513886f247a55300",
+      "bytes": 18611
+    },
+    {
+      "path": "Sources/L337Core/NativeGlassMeridianBoard.swift",
+      "gitBlob": "f2990d5448b897496197fbff9eac4643d5a4833c",
+      "sha256": "35c5e0eb433197616522edfd641592beef481ef86986f512abbaa18de076cf62",
+      "bytes": 12288
+    },
+    {
+      "path": "Sources/L337Core/NativeGlassMeridianSave.swift",
+      "gitBlob": "3f24a71c18237684d649ca61d004f0f2eab8ea32",
+      "sha256": "341375d7ad145a9195028b38791846b4041ee471fb4a17df788758a09309beb5",
+      "bytes": 9666
+    },
+    {
+      "path": "Sources/L337Core/NativeGlassMeridianScan.swift",
+      "gitBlob": "0ec973d8b0406bf0da22a9af44538780949ade49",
+      "sha256": "e6d1319bdbd5225236cc6dc9f3c780a443c714a9cf774e5c387ab287a2e6450b",
+      "bytes": 6731
+    },
+    {
+      "path": "Sources/L337Core/NativeGlassMeridianSource.swift",
+      "gitBlob": "f7497e1afb51961024a4be4bf1777793b0dc7fb5",
+      "sha256": "6c51e15c26211833762bd6a94e9f148e039f5f89fc4ba4485f570adc03297578",
+      "bytes": 6507
+    },
+    {
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-glass-meridian/manifest.toml",
+      "gitBlob": "e1c8c45b39ffdac9ed15b757eb676fb9ee5bb462",
+      "sha256": "cf7154ba29e37fbc1cb9a432d7d5d9fa14d0f56de4c3875d403a3e3f977e56d6",
+      "bytes": 3258
+    },
+    {
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-glass-meridian/native-props/maintenance-cradle.json",
+      "gitBlob": "db49223b5c0055f4623ae8eccd30ff488ff1949b",
+      "sha256": "a6437839508054cbe79ad3dc15ffa5e0dac95e17cd60926a35dff8ed30b62654",
+      "bytes": 97343
+    },
+    {
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-glass-meridian/native-props/relay-node.json",
+      "gitBlob": "eb8f9c584b829d09f3a7a6fe32f2cb303e0f5777",
+      "sha256": "d85b7772ead49584d20c83ac1510c6fb3b8ea2869213c324134e3b7914086714",
+      "bytes": 1974970
+    },
+    {
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-glass-meridian/native-props/timing-standard.json",
+      "gitBlob": "f242e4fd2cad904bb247956b6e3a2cbfcdc0cfce",
+      "sha256": "858220b86b7b1b293aaf288803e9b389ef1005c6fa55fb90eeaaef835a468336",
+      "bytes": 1061221
+    },
+    {
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-glass-meridian/scripts/main.lua",
+      "gitBlob": "40e3521e657a7175717a437bb2c8ff4c34425e6a",
+      "sha256": "dec782fa5bf17241d4450a56d6e663c6256feab5a84ba29f87ea8e87cdc9042c",
+      "bytes": 431
+    },
+    {
+      "path": "docs/meridian/missions/gameplay/C01-GLASS-MERIDIAN.md",
+      "gitBlob": "3da983bae244495ef1c7e52c4d14d8c4d76fb2b3",
+      "sha256": "112942c40c89dd969d2ce76c2e2b91d8d47ce7f473a5c7309813a3b98349be7c",
+      "bytes": 14969
+    }
+  ],
+  "authored": {
+    "revision": "c70110b292077588a0855fb48127adfb1b611c9d",
+    "tree": "014748cd38c5d17e97ebe25cda4ab6342e692ff0",
+    "files": [
+      {
+        "path": "docs/meridian/missions/C01.md",
+        "gitBlob": "b513ca81b627665ce8c4991c4765425be4401997",
+        "sha256": "b9363d59613ac654ce2e9a9fc63e4b1a6a9f6efd6c58f3832d504aa3e5bc2e2b",
+        "bytes": 26633
+      },
+      {
+        "path": "docs/meridian/missions/definitions/glass-meridian.json",
+        "gitBlob": "3e26136e9277fc477149327b1e5badbcbd1d24d0",
+        "sha256": "14e29571b5c6335ecca5068516448224944e6881462aa329f14bb6a1cb2ea572",
+        "bytes": 32509
+      }
+    ]
+  }
+}
