@@ -70,6 +70,18 @@ impl World {
                         receipt.clue_id()?,
                     )
                 }),
+            self.evacuation_passengers()
+                .and_then(|snapshot| snapshot.terminal)
+                .filter(|receipt| {
+                    receipt.dock.owner().seed() == owner && receipt.dock.ship().ordinal() == hull
+                })
+                .and_then(|receipt| {
+                    BaseClue::from_receipt(
+                        "l337.contract/orbital-evacuation",
+                        "orbital-evacuation-family-trace",
+                        receipt.clue_id()?,
+                    )
+                }),
             self.outlook_passengers()
                 .and_then(|snapshot| snapshot.clue)
                 .filter(|receipt| receipt.owner == owner && receipt.hull == hull)

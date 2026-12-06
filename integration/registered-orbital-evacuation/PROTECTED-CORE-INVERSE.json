@@ -1,0 +1,179 @@
+{
+  "base": "344f8ca5a4ebebb801fa8b7cee6ce98a85ea8254",
+  "files": {
+    "flight.rs": {
+      "afterSHA256": "594ff77b05b0e60c438841314b10e73946e5a018039632582567c47294d3c698",
+      "beforeSHA256": "fe44e2ca211f8ad5b587035caabafeec62f3ef3c4c48cc97b34779417c61cf52",
+      "hunks": [
+        {
+          "after": "    CABIN_TONNES, CabinGrade, CabinStatus, EvacuationReply, EvacuationSnapshot, EvacuationTerminal,\n    FittedFuelScoops, FittedMiningTool, FuelScoopsSnapshot, ModularEquipmentSnapshot, ModuleAction,\n    ModuleError, ModuleKind, ModuleOffer, ModuleProvenance, ModuleReview, ModuleSlot, OwnedModule,\n    PASSAGE_CLUE_ID, PASSAGE_REWARD_TENTHS, PassageStatus, PassageTerminalReceipt, PassengerAction,\n    PassengerIdentity, PassengerJourneySnapshot, PassengerLossReceipt, PreparedModule,\n",
+          "before": "    CABIN_TONNES, CabinGrade, CabinStatus, FittedFuelScoops, FittedMiningTool, FuelScoopsSnapshot,\n    ModularEquipmentSnapshot, ModuleAction, ModuleError, ModuleKind, ModuleOffer, ModuleProvenance,\n    ModuleReview, ModuleSlot, OwnedModule, PASSAGE_CLUE_ID, PASSAGE_REWARD_TENTHS, PassageStatus,\n    PassageTerminalReceipt, PassengerAction, PassengerIdentity, PassengerJourneySnapshot,\n    PassengerLossReceipt, PreparedModule,\n",
+          "offset": 2179
+        }
+      ]
+    },
+    "flight/modular.rs": {
+      "afterSHA256": "e038e0ac25a4570ee9d324cc467fd4ef4bb62e6a446ce37f9e4872defc0d7906",
+      "beforeSHA256": "94732aaa6d6662b0aa70119bcadfe2429a4de2a06f6800b1d6280f8875ce64b0",
+      "hunks": [
+        {
+          "after": "mod evacuation;\n",
+          "before": "",
+          "offset": 384
+        },
+        {
+          "after": "pub use evacuation::{EvacuationReply, EvacuationSnapshot, EvacuationTerminal};\n",
+          "before": "",
+          "offset": 492
+        },
+        {
+          "after": "    OrbitalEvacuation(PassengerAction),\n",
+          "before": "",
+          "offset": 16579
+        },
+        {
+          "after": "#[derive(Debug, Clone, Copy, PartialEq, Eq)]\nenum PassengerFamily {\n    Journey,\n    Outlook,\n    Evacuation,\n}\n\nimpl PassengerFamily {\n    fn reward(self) -> u32 {\n        match self {\n            Self::Journey => PASSAGE_REWARD_TENTHS,\n            Self::Outlook => outlook::REWARD_TENTHS,\n            Self::Evacuation => evacuation::REWARD_TENTHS,\n        }\n    }\n}\n\n",
+          "before": "",
+          "offset": 16851
+        },
+        {
+          "after": "    fn passenger_action(self) -> Option<(PassengerAction, PassengerFamily)> {\n",
+          "before": "    fn passenger_action(self) -> Option<(PassengerAction, bool)> {\n",
+          "offset": 17240
+        },
+        {
+          "after": "            Self::Passenger(action) => Some((action, PassengerFamily::Journey)),\n            Self::OrbitalOutlook(action) => Some((action, PassengerFamily::Outlook)),\n            Self::OrbitalEvacuation(action) => Some((action, PassengerFamily::Evacuation)),\n",
+          "before": "            Self::Passenger(action) => Some((action, false)),\n            Self::OrbitalOutlook(action) => Some((action, true)),\n",
+          "offset": 17339
+        },
+        {
+          "after": "    evacuation: evacuation::Evacuation,\n",
+          "before": "",
+          "offset": 21472
+        },
+        {
+          "after": "                + self.outlook.reward(outlook::REWARD_TENTHS)\n                + self.evacuation.reward(),\n            self.passage.events + self.outlook.events + self.evacuation.events,\n",
+          "before": "                + self.outlook.reward(outlook::REWARD_TENTHS),\n            self.passage.events + self.outlook.events,\n",
+          "offset": 21813
+        },
+        {
+          "after": "                    if self.passage.occupied(item)\n                        || self.outlook.occupied(item)\n                        || self.evacuation.occupied(item)\n                    {\n",
+          "before": "                    if self.passage.occupied(item) || self.outlook.occupied(item) {\n",
+          "offset": 34795
+        },
+        {
+          "after": "                }\n                ModuleAction::OrbitalEvacuation(action) => {\n                    return self.apply_evacuation(event, action);\n",
+          "before": "",
+          "offset": 37130
+        },
+        {
+          "after": "            } else if let Some((action, family)) = e.action.passenger_action() {\n",
+          "before": "            } else if let Some((action, outlook)) = e.action.passenger_action() {\n",
+          "offset": 41693
+        },
+        {
+          "after": "                    PassengerAction::Receive => super::AccountEffect::Reward(family.reward()),\n                    PassengerAction::Cancel if family == PassengerFamily::Evacuation => {\n                        super::AccountEffect::ObserveFuel(\n                            cabins::receipt_fuel(e.item).ok_or(INVALID)?,\n                        )\n                    }\n",
+          "before": "                    PassengerAction::Receive => super::AccountEffect::Reward(if outlook {\n                        outlook::REWARD_TENTHS\n                    } else {\n                        PASSAGE_REWARD_TENTHS\n                    }),\n",
+          "offset": 42068
+        },
+        {
+          "after": "    pub(in crate::flight) fn evacuation_aboard_at(&self, revision: u64) -> bool {\n        self.events\n            .iter()\n            .rev()\n            .find_map(|event| match event.action {\n                ModuleAction::OrbitalEvacuation(action) if event.revision <= revision => {\n                    Some(action == PassengerAction::Board)\n                }\n                _ => None,\n            })\n            .unwrap_or(false)\n    }\n\n",
+          "before": "",
+          "offset": 43460
+        },
+        {
+          "after": "        let mut boarded = [false; 3];\n        let mut aboard = [false; 3];\n",
+          "before": "        let mut boarded = [false; 2];\n        let mut aboard = [false; 2];\n",
+          "offset": 44094
+        },
+        {
+          "after": "                    boarded[family as usize] = true;\n                    aboard[family as usize] = true;\n",
+          "before": "                    boarded[usize::from(family)] = true;\n                    aboard[usize::from(family)] = true;\n",
+          "offset": 44417
+        },
+        {
+          "after": "                    aboard[family as usize] = false\n",
+          "before": "                    aboard[usize::from(family)] = false\n",
+          "offset": 44628
+        },
+        {
+          "after": "            if let Some((action, family)) = e.action.passenger_action() {\n",
+          "before": "            if let Some((action, is_outlook)) = e.action.passenger_action() {\n",
+          "offset": 52879
+        },
+        {
+          "after": "                if family == PassengerFamily::Evacuation {\n                    if self.history.current_berth_at(e.tick) != Some(e.dock) {\n                        return Err(INVALID);\n                    }\n                    ledger\n                        .evacuation\n                        .validate_context(world, *e)\n                        .map_err(|_| INVALID)?;\n                }\n                if family == PassengerFamily::Outlook && action == PassengerAction::Receive {\n",
+          "before": "                if is_outlook && action == PassengerAction::Receive {\n",
+          "offset": 53186
+        },
+        {
+          "after": "                        && (action == PassengerAction::Board\n                            || ledger.awake_cabin_count()\n                                >= if family == PassengerFamily::Evacuation {\n                                    4\n                                } else {\n                                    2\n                                })\n",
+          "before": "                        && (action == PassengerAction::Board || ledger.awake_cabin_count() >= 2)\n",
+          "offset": 55302
+        },
+        {
+          "after": "                ModuleAction::OrbitalEvacuation(action) => w.u8(match action {\n                    PassengerAction::RequestReplies => 36,\n                    PassengerAction::Board => 37,\n                    PassengerAction::Receive => 38,\n                    PassengerAction::Cancel => 39,\n                }),\n",
+          "before": "",
+          "offset": 69048
+        },
+        {
+          "after": "                36 => ModuleAction::OrbitalEvacuation(PassengerAction::RequestReplies),\n                37 => ModuleAction::OrbitalEvacuation(PassengerAction::Board),\n                38 => ModuleAction::OrbitalEvacuation(PassengerAction::Receive),\n                39 => ModuleAction::OrbitalEvacuation(PassengerAction::Cancel),\n",
+          "before": "",
+          "offset": 74154
+        },
+        {
+          "after": "            ModuleAction::OrbitalEvacuation(action) => evacuation::receipt_data(self, action)?,\n",
+          "before": "",
+          "offset": 88202
+        },
+        {
+          "after": "        let event = Event {\n            xyzzy: false,\n            action,\n            item,\n            dock,\n            tick,\n            revision: account.revision(),\n        };\n        if matches!(action, ModuleAction::OrbitalEvacuation(_)) {\n            ledger.evacuation.validate_context(self, event)?;\n        }\n        ledger.apply(event, 0)?;\n",
+          "before": "        ledger.apply(\n            Event {\n                xyzzy: false,\n                action,\n                item,\n                dock,\n                tick,\n                revision: account.revision(),\n            },\n            0,\n        )?;\n",
+          "offset": 88961
+        },
+        {
+          "after": "                ModuleAction::OrbitalEvacuation(action) => evacuation::receipt_data(self, action)?,\n",
+          "before": "",
+          "offset": 92371
+        },
+        {
+          "after": "        let account = if let Some((action, family)) = review.action.passenger_action() {\n",
+          "before": "        let account = if let Some((action, outlook)) = review.action.passenger_action() {\n",
+          "offset": 94396
+        },
+        {
+          "after": "                family.reward()\n",
+          "before": "                if outlook {\n                    outlook::REWARD_TENTHS\n                } else {\n                    PASSAGE_REWARD_TENTHS\n                }\n",
+          "offset": 94568
+        }
+      ]
+    },
+    "flight/xyzzy.rs": {
+      "afterSHA256": "0d4eeb28366e35f426a6b468c3314a174d66dbf6a63f9b6456d78af16ef9e9c4",
+      "beforeSHA256": "9a316098e5990787ebc2535c4ed1352c856c682e2ae10e87a992cc9841a4f732",
+      "hunks": [
+        {
+          "after": "            if r.action == XyzzyAction::ActivateMedusa\n                && !self.medusa_at(r.revision.saturating_sub(1))\n                && commerce.modular.evacuation_aboard_at(r.revision)\n            {\n                return Err(INVALID);\n            }\n",
+          "before": "",
+          "offset": 15575
+        },
+        {
+          "after": "        }\n        if action == XyzzyAction::ActivateMedusa\n            && !self.xyzzy_medusa_active()\n            && self.modular.evacuation_aboard_at(account.revision())\n        {\n            return Err(XyzzyError::ActiveContractCustody);\n",
+          "before": "",
+          "offset": 23264
+        }
+      ]
+    },
+    "lib.rs": {
+      "afterSHA256": "d7a95b3ad2c3b9f1f27c70b057ac17a51835d2e80c41df13e1146ea43db6f34b",
+      "beforeSHA256": "c3432d932e9632a8f8ed11ef80da264b2650b1d5c4292a0f7dab458051b12560",
+      "hunks": [
+        {
+          "after": "    CABIN_TONNES, CabinGrade, CabinStatus, EvacuationReply, EvacuationSnapshot, EvacuationTerminal,\n    FittedFuelScoops, FittedMiningTool, FuelScoopsSnapshot, ModularEquipmentSnapshot, ModuleAction,\n    ModuleError, ModuleKind, ModuleOffer, ModuleProvenance, ModuleReview, ModuleSlot, OwnedModule,\n    PASSAGE_CLUE_ID, PASSAGE_REWARD_TENTHS, PassageStatus, PassageTerminalReceipt, PassengerAction,\n    PassengerIdentity, PassengerJourneySnapshot, PassengerLossReceipt, PreparedModule,\n",
+          "before": "    CABIN_TONNES, CabinGrade, CabinStatus, FittedFuelScoops, FittedMiningTool, FuelScoopsSnapshot,\n    ModularEquipmentSnapshot, ModuleAction, ModuleError, ModuleKind, ModuleOffer, ModuleProvenance,\n    ModuleReview, ModuleSlot, OwnedModule, PASSAGE_CLUE_ID, PASSAGE_REWARD_TENTHS, PassageStatus,\n    PassageTerminalReceipt, PassengerAction, PassengerIdentity, PassengerJourneySnapshot,\n    PassengerLossReceipt, PreparedModule,\n",
+          "offset": 5797
+        }
+      ]
+    }
+  }
+}

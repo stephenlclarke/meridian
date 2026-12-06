@@ -38,6 +38,15 @@ struct Offer {
     replies: [EvacuationReply; 4],
 }
 
+impl Offer {
+    fn matches(self, current: Self) -> bool {
+        self.dock == current.dock
+            && self.epoch == current.epoch
+            && self.fit_revision == current.fit_revision
+            && self.replies == current.replies
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Boarding {
     revision: u64,
@@ -70,6 +79,7 @@ pub struct EvacuationSnapshot {
     pub status: PassageStatus,
     pub cabins: Option<[u64; 4]>,
     pub terminal: Option<EvacuationTerminal>,
+    pub loss: Option<super::PassengerLossReceipt<4>>,
 }
 
 #[derive(Default)]
@@ -78,12 +88,40 @@ pub(super) struct Evacuation {
     offers: u8,
     reply_count: u16,
     offer: Option<Offer>,
+    offer_expired: bool,
     aboard: Option<Boarding>,
     terminal: Option<EvacuationTerminal>,
     pub(super) events: u64,
 }
 
 impl Evacuation {
+    pub(super) fn loss(&self, world: &World) -> Option<super::PassengerLossReceipt<4>> {
+        let board = self.aboard?;
+        world.original_passenger_hull_loss(board.revision, board.dock, board.people, board.cabins)
+    }
+
+    pub(super) fn validate_loss(&self, world: &World) -> Result<(), crate::save::SaveError> {
+        if self.aboard.is_some() && self.loss(world).is_none() {
+            return Err(crate::save::SaveError::InvalidState(
+                "original evacuation carrier loss",
+            ));
+        }
+        Ok(())
+    }
+
+    pub(super) fn expire_conflicting_offer(&mut self, occupied: &[u64]) {
+        if self.status == PassageStatus::Accepted
+            && self.offer.is_some_and(|offer| {
+                offer
+                    .replies
+                    .iter()
+                    .any(|reply| reply.cabin.is_some_and(|id| occupied.contains(&id)))
+            })
+        {
+            self.offer_expired = true;
+        }
+    }
+
     pub(super) fn occupant(&self, item: u64) -> Option<PassengerIdentity> {
         let boarding = self.aboard?;
         let index = boarding.cabins.iter().position(|&id| id == item)?;
@@ -106,22 +144,23 @@ impl Evacuation {
         if self.offers >= 64 || self.reply_count > 248 {
             return Err(ModuleError::Capacity);
         }
-        if let Some(previous) = self.offer
-            && (status == PassageStatus::Cancelled
+        if let Some(previous) = self.offer {
+            let withdrawn = status == PassageStatus::Cancelled
                 || previous.dock != offer.dock
                 || previous.epoch != offer.epoch
-                || previous.fit_revision != offer.fit_revision
-                || previous
-                    .replies
-                    .iter()
-                    .zip(offer.replies)
-                    .any(|(a, b)| a.cabin != b.cabin && a.status == PassageStatus::Accepted))
-        {
-            self.reply_count += 4;
+                || previous.fit_revision != offer.fit_revision;
+            for (prior, current) in previous.replies.iter().zip(offer.replies) {
+                if withdrawn
+                    || (prior.status == PassageStatus::Accepted && prior.cabin != current.cabin)
+                {
+                    self.reply_count += 1;
+                }
+            }
         }
         self.reply_count += 4;
         self.offers += 1;
         self.offer = Some(offer);
+        self.offer_expired = false;
         self.status = status;
         Ok(())
     }
@@ -237,10 +276,8 @@ impl Ledger {
             PassengerAction::Board if self.evacuation.aboard.is_none() => {
                 let current = self.evacuation_offer(event, false)?;
                 let original = self.evacuation.offer.ok_or(ModuleError::PassageConsent)?;
-                if current.dock != original.dock
-                    || current.epoch != original.epoch
-                    || current.fit_revision != original.fit_revision
-                    || current.replies != original.replies
+                if self.evacuation.offer_expired
+                    || !original.matches(current)
                     || !current
                         .replies
                         .iter()
@@ -252,11 +289,14 @@ impl Ledger {
                 else {
                     return Err(ModuleError::PassageConsent);
                 };
+                let reserved = [a, b, c, d];
+                self.passage.expire_conflicting_offer(&reserved);
+                self.outlook.expire_conflicting_offer(&reserved);
                 self.evacuation.aboard = Some(Boarding {
                     revision: event.revision,
                     dock: event.dock,
                     people: current.replies.map(|reply| reply.person),
-                    cabins: [a, b, c, d],
+                    cabins: reserved,
                 });
                 self.evacuation.status = PassageStatus::Aboard;
             }
@@ -313,39 +353,47 @@ impl World {
         let account = self.commander_account.as_ref()?;
         let ledger = self.modular.ledger(self, account).ok()?;
         let state = &ledger.evacuation;
-        let reply_is_current = matches!(
-            state.status,
-            PassageStatus::Accepted | PassageStatus::Refused
-        ) && self.current_dock_context().is_some_and(|dock| {
-            let Ok(item) = receipt_data(self, PassengerAction::RequestReplies) else {
-                return false;
-            };
-            let event = Event {
-                xyzzy: false,
-                action: ModuleAction::OrbitalEvacuation(PassengerAction::RequestReplies),
-                item,
-                dock,
-                tick: self.state.tick,
-                revision: account.revision(),
-            };
-            state
-                .offer
-                .zip(ledger.evacuation_offer(event, false).ok())
-                .is_some_and(|(a, b)| {
-                    a.dock == b.dock
-                        && a.epoch == b.epoch
-                        && a.fit_revision == b.fit_revision
-                        && a.replies == b.replies
-                        && self.xyzzy.medusa_at(a.revision) == self.xyzzy_medusa_active()
-                })
-        });
+        let reply_is_current = !state.offer_expired
+            && matches!(
+                state.status,
+                PassageStatus::Accepted | PassageStatus::Refused
+            )
+            && self.current_dock_context().is_some_and(|dock| {
+                let Ok(item) = receipt_data(self, PassengerAction::RequestReplies) else {
+                    return false;
+                };
+                let event = Event {
+                    xyzzy: false,
+                    action: ModuleAction::OrbitalEvacuation(PassengerAction::RequestReplies),
+                    item,
+                    dock,
+                    tick: self.state.tick,
+                    revision: account.revision(),
+                };
+                state
+                    .offer
+                    .zip(ledger.evacuation_offer(event, false).ok())
+                    .is_some_and(|(a, b)| {
+                        a.matches(b)
+                            && self.xyzzy.medusa_at(a.revision) == self.xyzzy_medusa_active()
+                    })
+            });
+        let loss = state.loss(self);
         Some(EvacuationSnapshot {
+            loss,
             people: people(self.commander_id()?.seed()),
             replies: state.offer.map(|o| o.replies),
             reply_is_current,
-            status: state.status,
+            status: if loss.is_some() {
+                PassageStatus::Lost
+            } else {
+                state.status
+            },
             cabins: state.aboard.map(|b| b.cabins),
             terminal: state.terminal,
         })
     }
 }
+
+#[cfg(test)]
+mod tests;

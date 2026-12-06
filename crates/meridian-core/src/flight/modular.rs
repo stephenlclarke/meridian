@@ -1184,6 +1184,19 @@ impl State {
         self.passenger_counts_at(u64::MAX)
     }
 
+    pub(in crate::flight) fn evacuation_aboard_at(&self, revision: u64) -> bool {
+        self.events
+            .iter()
+            .rev()
+            .find_map(|event| match event.action {
+                ModuleAction::OrbitalEvacuation(action) if event.revision <= revision => {
+                    Some(action == PassengerAction::Board)
+                }
+                _ => None,
+            })
+            .unwrap_or(false)
+    }
+
     pub(super) fn passenger_aboard_at(&self, revision: u64) -> bool {
         self.passenger_counts_at(revision).1 > 0
     }
@@ -1416,6 +1429,9 @@ impl State {
                     return Err(INVALID);
                 }
                 if family == PassengerFamily::Evacuation {
+                    if self.history.current_berth_at(e.tick) != Some(e.dock) {
+                        return Err(INVALID);
+                    }
                     ledger
                         .evacuation
                         .validate_context(world, *e)

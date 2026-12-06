@@ -124,6 +124,16 @@ impl Passage {
         self.status == PassageStatus::Aboard && self.cabins.is_some_and(|ids| ids.contains(&item))
     }
 
+    pub(super) fn expire_conflicting_offer(&mut self, occupied: &[u64]) {
+        if self.status == PassageStatus::Accepted
+            && self
+                .cabins
+                .is_some_and(|cabins| cabins.iter().any(|id| occupied.contains(id)))
+        {
+            self.offer = None;
+        }
+    }
+
     pub(super) fn reward(&self, fee: u32) -> u32 {
         if self.status == PassageStatus::Delivered {
             fee
@@ -228,6 +238,7 @@ impl Ledger {
         world: &World,
     ) -> Result<(), SaveError> {
         if world.original_passenger_carrier_destroyed() {
+            self.evacuation.validate_loss(world)?;
             for (passage, outlook) in [(&self.passage, false), (&self.outlook, true)] {
                 if passage.boarding().is_some()
                     && passage
@@ -301,6 +312,8 @@ impl Ledger {
                 {
                     return Err(ModuleError::PassageConsent);
                 } else {
+                    self.evacuation
+                        .expire_conflicting_offer(&eligible.ok_or(ModuleError::PassageConsent)?);
                     passage.status = Status::Aboard;
                     passage.boarding = Some((event.revision, event.dock));
                 }

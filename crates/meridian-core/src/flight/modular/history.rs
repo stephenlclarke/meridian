@@ -120,6 +120,11 @@ impl History {
         }
     }
 
+    pub(super) fn current_berth_at(&self, tick: u64) -> Option<DockContext> {
+        let end = self.berths.partition_point(|dock| dock.tick() <= tick);
+        end.checked_sub(1).map(|index| self.berths[index])
+    }
+
     pub(super) fn owns_berth(&self, dock: DockContext) -> bool {
         self.berths.contains(&dock)
     }

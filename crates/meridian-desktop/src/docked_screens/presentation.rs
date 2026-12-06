@@ -1318,7 +1318,7 @@ fn equipment(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
     };
     let passage_service = matches!(
         panel.selected_slot.as_str(),
-        "passenger-service" | "orbital-outlook"
+        "passenger-service" | "orbital-outlook" | "orbital-evacuation"
     );
     let mut lines = vec![
         row.group.clone(),
