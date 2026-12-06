@@ -1,7 +1,7 @@
 use super::{
-    Attempt, Balance, Fit, Fuel, FuelAnchor, INVALID, Journey, MAX_ACTIVE, MAX_RECEIPTS,
-    MAX_RECORDS, NavigationTonneId, NavigationTradeOutcome as Outcome, Plan, Reader, SaveError,
-    State, Terminal, Trade, World, Writer, legal_tonne, same_carrier, site,
+    Attempt, Balance, Fit, Fuel, FuelAnchor, INVALID, Journey, MAX_RECEIPTS, MAX_RECORDS,
+    NavigationTonneId, NavigationTradeOutcome as Outcome, Plan, Reader, SaveError, State, Terminal,
+    Trade, World, Writer, legal_tonne, same_carrier, site,
 };
 use crate::flight::persistence::Commerce;
 use crate::navigation::{
@@ -21,26 +21,7 @@ impl State {
         world: &World,
         commerce: &Commerce<'_>,
         nav: SavedNavigationSummary,
-        t01: (usize, usize),
-        t02: (usize, usize),
     ) -> Result<(), SaveError> {
-        let (passenger_records, passenger_active) = commerce.modular.passenger_occupancy();
-        let records = self.attempts.len()
-            + passenger_records
-            + t01.0
-            + t02.0
-            + world
-                .freight_session
-                .as_ref()
-                .map_or(0, |s| s.state.retained_mission_records());
-        let active = usize::from(self.active().is_some())
-            + passenger_active
-            + t01.1
-            + t02.1
-            + usize::from(world.active_freight_job().is_some());
-        if records > MAX_RECORDS || active > MAX_ACTIVE {
-            return Err(INVALID);
-        }
         let context = Context {
             world,
             commerce,

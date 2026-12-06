@@ -1,5 +1,5 @@
 {
-  "base": "0753f811b8327f35b41936a335c751d2a3c92982",
+  "base": "9d5ea30c9466b0ccd77c9a5172c70144bf4dbc7a",
   "files": {
     "flight.rs": {
       "beforeSHA256": "8ecff00a7adf27f9c16c73015760e3d0d374df9774688f49d108a40f737a285f",
@@ -49,24 +49,24 @@
       ]
     },
     "flight/flight_reception.rs": {
-      "beforeSHA256": "33b91a792d9223260ff2d591e9db322ecc6ef32e28f366fb162052017bb15880",
-      "afterSHA256": "bdb0788b4fc68e4f7626b59bbb3dad8cb7543f077d2b039f6e29f6e978660d42",
+      "beforeSHA256": "eea72e0075697607cf5c900a5b25a581e79d0da4f5543cd1476b551ef571e403",
+      "afterSHA256": "dc0a5f079f2c0bc664175889d2e63719abea53e5004f7ac961081dc1e7a10975",
       "hunks": [
         {
-          "offset": 8270,
+          "offset": 8683,
           "before": "",
           "after": "                + self.repair_loop.issued()\n"
         },
         {
-          "offset": 8594,
+          "offset": 9007,
           "before": "                + usize::from(self.cold_chain.active())\n",
           "after": "                + usize::from(self.cold_chain.active() + self.repair_loop.active())\n"
         }
       ]
     },
     "flight/persistence.rs": {
-      "beforeSHA256": "5cb003e02c23f6868122c2f1a50d2a6f9a4875503f058ac37cf6a3564600082d",
-      "afterSHA256": "7bd69e406210c1e2112c765f8b9c54dc58a020141b35e4449eb2fcb52855767b",
+      "beforeSHA256": "b4f27b21dfec9cceb1d1a6d9f38878596251ba40d7831730720f441f9982614d",
+      "afterSHA256": "013d3bac53512279b5761ef5fe772a8c5e82327fce7389f7e83471f9a0e2140b",
       "hunks": [
         {
           "offset": 865,
@@ -89,22 +89,22 @@
           "after": "            tag = next_tag(&mut r)?;\n        }\n        if tag == Some(*REPAIR_EXTENSION) {\n            candidate.repair_loop = super::repair_loop::State::decode(&mut r)?;\n"
         },
         {
-          "offset": 34563,
+          "offset": 34787,
           "before": "",
           "after": "        self.repair_loop.validate(self)?;\n"
         },
         {
-          "offset": 34731,
+          "offset": 34955,
           "before": "            self.cold_chain.active(),\n",
           "after": "            self.cold_chain.active() + self.repair_loop.tonnes(),\n"
         },
         {
-          "offset": 37544,
+          "offset": 37768,
           "before": "                    .and_then(|revisions| revisions.checked_add(self.cold_chain.revisions()))\n",
           "after": "                    .and_then(|revisions| {\n                        revisions\n                            .checked_add(self.cold_chain.revisions() + self.repair_loop.revisions())\n                    })\n"
         },
         {
-          "offset": 37892,
+          "offset": 38116,
           "before": "                    .checked_add(self.cold_chain.income())\n",
           "after": "                    .checked_add(self.cold_chain.income() + self.repair_loop.income())\n"
         }
