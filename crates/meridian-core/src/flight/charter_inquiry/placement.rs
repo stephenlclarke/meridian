@@ -221,7 +221,7 @@ mod tests {
         // Furthest support corner is (301,101,3), L1 radius 405 m,
         // plus the separately specified 2 km exclusion margin.
         let radius = envelope(Basis3::IDENTITY);
-        assert!(radius > 2405.0 && radius < 2405.000_000_001);
+        assert!(radius > 2405.0 && radius < 2_405.000_000_001);
         let zero = Vec3::new(0.0, 0.0, 0.0);
         assert!(!outside(zero, 100.0, Vec3::new(110.0, 0.0, 0.0), 10.0));
         assert!(outside(zero, 100.0, Vec3::new(111.0, 0.0, 0.0), 10.0));
