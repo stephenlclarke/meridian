@@ -306,7 +306,8 @@ fn original_passenger_hull_loss_projects_the_same_g04_custody_after_continue() {
         &mut world,
         ModuleAction::Passenger(PassengerAction::RequestReplies),
     );
-    let revision = confirm(&mut world, ModuleAction::Passenger(PassengerAction::Board));
+    confirm(&mut world, ModuleAction::Passenger(PassengerAction::Board));
+    let revision = world.commander_account.as_ref().unwrap().revision();
     let boarding = world.current_dock_context().unwrap();
     let aboard = world.passenger_journey_snapshot().unwrap();
     let cabins = aboard.cabins.unwrap();
