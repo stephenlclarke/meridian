@@ -2074,11 +2074,15 @@ fn survey_commander_reviews_and_publishes_the_earned_avenor_save() {
         ok(std::fs::write(&slot, bytes));
         let mut profile = open(&directory.0);
         ok(profile.continue_saved());
-        let cash = profile.world.credits_tenths().expect("earned account");
+        let cash = profile
+            .world
+            .credits_tenths()
+            .unwrap_or_else(|| panic!("earned account"));
         let mut app = App::with_profile(profile);
         app.show_station_commander();
         assert!(app.commander_key(KeyCode::KeyY));
-        let frame = ok(app.docked_frame(10.0, |_| Some([640., 480.]))).expect("Commander screen");
+        let frame = ok(app.docked_frame(10.0, |_| Some([640., 480.])))
+            .unwrap_or_else(|| panic!("Commander screen"));
         assert!(frame.labels.iter().any(|label| label.text == title));
         assert!(app.commander_key(KeyCode::KeyB));
         assert_eq!(ok(std::fs::read(&slot)), bytes);
@@ -2099,7 +2103,7 @@ fn survey_commander_reviews_and_publishes_the_earned_avenor_save() {
             reopened
                 .world
                 .unwritten_route_clue_progress()
-                .expect("clues")
+                .unwrap_or_else(|| panic!("clues"))
                 .earned
                 .iter()
                 .filter(|clue| clue.clue_id == "consented-survey-family-trace")
