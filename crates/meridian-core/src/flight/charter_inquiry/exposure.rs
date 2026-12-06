@@ -22,11 +22,11 @@ pub struct CharterReferenceExposure {
     visit: u64,
 }
 pub(in crate::flight) struct Endpoint {
-    anchor: crate::flight::solar::Anchor,
-    peers: crate::traffic::MissileScene,
-    reading: CharterReceiverReading,
+    pub(super) anchor: crate::flight::solar::Anchor,
+    pub(super) peers: crate::traffic::MissileScene,
+    pub(super) reading: CharterReceiverReading,
     player: RigidPose,
-    pulse: CharterReferencePulse,
+    pub(super) pulse: CharterReferencePulse,
     tick: u64,
     clock: u64,
     visit: u64,
@@ -45,6 +45,7 @@ impl Endpoint {
 }
 impl World {
     pub(in crate::flight) fn interrupt_charter_observation(&mut self) {
+        self.stop_charter_trial("Trial interrupted by a change of view.");
         self.charter_inquiry.capture = None;
         self.charter_inquiry.exposure = None;
     }
@@ -179,6 +180,7 @@ impl World {
         ) {
             return;
         }
+        self.observe_charter_trial(&a, &b, input);
         let mut run = prior
             .filter(|v| {
                 v.ordinal == b.reading.ordinal

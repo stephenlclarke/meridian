@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "c01-charter-trial",
+  "undoBefore": [
+    "c01-charter-bench"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/c01-charter-trial/PROTECTED-CORE-INVERSE.json",
+  "base": "98c3c0f611e81d95c58aaf94b07d89f4d0a90aef",
+  "label": "Charter three-channel repeater trial",
+  "sha256": "374bbf69fdbc1da4ca4724159de1604f65f1e50132d7b7afe64774b24caf3430"
+}

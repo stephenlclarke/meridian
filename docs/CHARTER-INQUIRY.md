@@ -31,8 +31,16 @@ measurement again.
 After all three observations, sight a receiver and open the inquiry journal.
 Use **Left** or **Right** to turn its repeater by one detent. Each detent adds
 45 degrees of phase lag. The control wraps after eight positions. The applied
-setting changes on the next reference pulse. Bench calibration and independent audit are still required
-to earn the clue.
+setting changes on the next reference pulse.
+
+The archive requires offsets of 0, 45 and 90 degrees on receivers 1, 2 and 3.
+After setting them, return the front sight to receiver 1. Open the inquiry
+journal and press **T** to arm a trial, then close the journal. Keep each
+receiver in sight until four reference pulses delimit three complete cycles.
+The trial checks each output against its own archive offset. If the sight or
+configuration changes during a measurement, arm a fresh trial. Once a channel
+passes, turn to the next receiver. Continue retains a certified trial and ends
+an unfinished one. Independent review at the issuing station remains open.
 
 ## Source
 

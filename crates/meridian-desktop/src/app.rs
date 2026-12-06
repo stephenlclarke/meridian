@@ -492,7 +492,16 @@ impl App {
             .as_ref()
             .is_some_and(|p| p.title == crate::help::CHARTER_INQUIRY)
         {
-            if !repeat
+            if !repeat && code == KeyCode::KeyT && self.game.world.charter_measured_receivers() == 3
+            {
+                let result = self.game.world.arm_charter_trial().map_or_else(
+                    |e| e,
+                    |()| "Trial armed. Sight receivers 1, 2 and 3 in order.",
+                );
+                let (_, mut panel) = self.game.charter_review_panel();
+                panel.lines.push(result.into());
+                self.help = Some(panel);
+            } else if !repeat
                 && matches!(code, KeyCode::ArrowLeft | KeyCode::ArrowRight)
                 && self.game.world.charter_measured_receivers() == 3
             {

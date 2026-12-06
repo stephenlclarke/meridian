@@ -11,15 +11,33 @@ use crate::{
 const INVALID: SaveError = SaveError::InvalidState("C01 manual repeater control");
 
 #[derive(Debug)]
-struct Control {
-    observer: Anchor,
-    peers: MissileScene,
-    ordinal: u8,
-    increase: bool,
+pub(super) struct Control {
+    pub(super) observer: Anchor,
+    pub(super) peers: MissileScene,
+    pub(super) ordinal: u8,
+    pub(super) increase: bool,
 }
 
 impl Control {
-    fn reads(&self, world: &World) -> bool {
+    pub(super) fn encode(&self, w: &mut Writer) {
+        self.observer.encode(w);
+        self.peers.encode(w);
+        w.u8(self.ordinal);
+        w.u8(u8::from(self.increase));
+    }
+    pub(super) fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
+        Ok(Self {
+            observer: Anchor::decode(r)?,
+            peers: MissileScene::decode(r)?,
+            ordinal: r.u8()?,
+            increase: match r.u8()? {
+                0 => false,
+                1 => true,
+                _ => return Err(INVALID),
+            },
+        })
+    }
+    pub(super) fn reads(&self, world: &World) -> bool {
         let a = self.observer;
         let Some(pose) = a.observer() else {
             return false;
@@ -93,10 +111,7 @@ impl Bench {
     pub(in crate::flight) fn encode(&self, w: &mut Writer) {
         w.u16(self.0.len() as u16);
         for c in &self.0 {
-            c.observer.encode(w);
-            c.peers.encode(w);
-            w.u8(c.ordinal);
-            w.u8(u8::from(c.increase));
+            c.encode(w);
         }
     }
     pub(in crate::flight) fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
@@ -106,16 +121,7 @@ impl Bench {
         }
         let mut bench = Self::default();
         for _ in 0..count {
-            bench.0.push(Control {
-                observer: Anchor::decode(r)?,
-                peers: MissileScene::decode(r)?,
-                ordinal: r.u8()?,
-                increase: match r.u8()? {
-                    0 => false,
-                    1 => true,
-                    _ => return Err(INVALID),
-                },
-            });
+            bench.0.push(Control::decode(r)?);
         }
         Ok(bench)
     }
@@ -137,7 +143,19 @@ impl Bench {
         }
         Ok(())
     }
-    fn repeaters(&self, birth: u64, clock: u64) -> Option<[CharterRepeater; 3]> {
+    pub(super) fn controls_latched(&self, world: &World, clock: u64) -> bool {
+        let Some(d) = world.charter_inquiry.deployment.as_ref() else {
+            return false;
+        };
+        let birth = d.birth_clock();
+        self.0.last().is_none_or(|c| {
+            c.observer.clock >= birth
+                && clock >= c.observer.clock
+                && (clock - birth) / REFERENCE_PERIOD
+                    > (c.observer.clock - birth) / REFERENCE_PERIOD
+        })
+    }
+    pub(super) fn repeaters(&self, birth: u64, clock: u64) -> Option<[CharterRepeater; 3]> {
         let mut heads = [CharterRepeater::default(); 3];
         for (ordinal, head) in heads.iter_mut().enumerate() {
             let mut cursor = birth;
@@ -191,6 +209,9 @@ impl World {
         increase: bool,
         publish: impl FnOnce(&[u8]) -> Result<T, String>,
     ) -> Result<T, String> {
+        if self.charter_trial_certified() {
+            return Err("The three repeater channels are already certified.".into());
+        }
         if self.charter_measured_receivers() != 3 {
             return Err("Record all three receiver observations first.".into());
         }
@@ -214,6 +235,8 @@ impl World {
             .and_then(|b| publish(&b));
         if publication.is_err() {
             self.charter_inquiry.bench.0.pop();
+        } else {
+            self.stop_charter_trial("Trial interrupted by a repeater adjustment.");
         }
         publication
     }
