@@ -3,7 +3,10 @@
 
 pub mod g02;
 
-pub use crate::flight::{DispatchAction, DispatchOffer, DispatchRecord, DispatchTerminal};
+pub use crate::flight::{
+    BondedAction, BondedOffer, BondedRecord, BondedUnit, DispatchAction, DispatchOffer,
+    DispatchRecord, DispatchTerminal,
+};
 
 pub const REWARD_TENTHS: u32 = 7300;
 pub const CLUE_ID: &str = "consented-freight-family-trace";

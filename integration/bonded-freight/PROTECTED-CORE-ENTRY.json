@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "bonded-freight",
+  "undoBefore": [
+    "sealed-dispatch-custody"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/bonded-freight/PROTECTED-CORE-INVERSE.json",
+  "sha256": "6d14616b4309ff2440ab5a0beb7be223942067b07fcbd18660333c432caabb7e",
+  "base": "825e5176e2da0d54f4ada7f3fe69ec1d6265f204",
+  "label": "G03 bonded freight custody and workshop settlement"
+}

@@ -60,11 +60,117 @@ pub(super) fn collection_terms(item: u64) -> Option<(u16, bool)> {
     ))
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct RouteEnvelope {
+    fuel: u16,
+    capacity: u16,
+    reach: f64,
+}
+
+impl RouteEnvelope {
+    pub(super) const BOARD: Self = Self {
+        fuel: FUEL_CAPACITY,
+        capacity: FUEL_CAPACITY,
+        reach: BOARD_REACH_LY,
+    };
+
+    pub(super) fn from_collection(ledger: &Ledger, item: u64) -> Option<(Self, bool)> {
+        let (fuel, frozen) = collection_terms(item)?;
+        let capacity = fuel_capacity(ledger.fuel_storage_count());
+        (fuel <= capacity).then_some((
+            Self {
+                fuel,
+                capacity,
+                reach: ledger.jump_reach_ly(),
+            },
+            frozen,
+        ))
+    }
+
+    pub(super) fn accepts(self, path: &[SystemId]) -> bool {
+        dispatch_navigation().is_some_and(|nav| {
+            path.windows(2).enumerate().all(|(index, edge)| {
+                let available = if index == 0 { self.fuel } else { self.capacity };
+                nav.distance_ly(edge[0], edge[1]).is_ok_and(|distance| {
+                    distance <= self.reach.min(f64::from(available) / 10.0)
+                        && stock_jump_fuel_cost(distance).is_ok_and(|debit| debit <= available)
+                })
+            })
+        })
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Dispatch {
     pub(super) records: Vec<DispatchRecord>,
     pub(super) events: u64,
     pub(super) earnings: u32,
+}
+
+pub(super) fn board_draws(
+    dock: DockContext,
+    envelope: RouteEnvelope,
+    digest: &str,
+    board: &str,
+    revision: usize,
+) -> Vec<Vec<SystemId>> {
+    if !MARKETS_V1.contains(&dock.system()) {
+        return Vec::new();
+    }
+    let key = format!(
+        "contract-board-v1:{digest}/{board}/main-orbital:0:{}:{revision}",
+        dock.system().system
+    );
+    let hash = Sha256::digest(key.as_bytes());
+    let mut seed = u32::from_be_bytes([hash[4], hash[5], hash[6], hash[7]]);
+    if seed == 0 {
+        seed = 0x6d2b79f5;
+    }
+    let Some(nav) = dispatch_navigation() else {
+        return Vec::new();
+    };
+    let mut paths = vec![vec![dock.system()]];
+    let mut cursor = 0;
+    while cursor < paths.len() {
+        let path = paths[cursor].clone();
+        cursor += 1;
+        let Some(&from) = path.last() else { continue };
+        let available = if path.len() == 1 {
+            envelope.fuel
+        } else {
+            envelope.capacity
+        };
+        let reach = envelope.reach.min(f64::from(available) / 10.0);
+        if path.len() >= 4 {
+            continue;
+        }
+        for target in MARKETS_V1 {
+            if paths.iter().any(|p| p.last() == Some(&target)) {
+                continue;
+            }
+            if nav
+                .distance_ly(from, target)
+                .is_ok_and(|distance| distance <= reach)
+            {
+                let mut next = path.clone();
+                next.push(target);
+                paths.push(next);
+            }
+        }
+    }
+    paths.remove(0);
+    paths.sort_by_key(|path| path.last().map(|s| s.system));
+    if paths.is_empty() {
+        return Vec::new();
+    }
+    (0..6)
+        .map(|_| {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            paths[((u64::from(seed) * paths.len() as u64) >> 32) as usize].clone()
+        })
+        .collect()
 }
 
 impl Dispatch {
@@ -73,13 +179,7 @@ impl Dispatch {
             .last()
             .filter(|record| record.terminal.is_none())
     }
-    fn offers(
-        &self,
-        dock: DockContext,
-        fuel: u16,
-        capacity: u16,
-        reach: f64,
-    ) -> Vec<DispatchOffer> {
+    fn offers(&self, dock: DockContext, envelope: RouteEnvelope) -> Vec<DispatchOffer> {
         if self.active().is_some() || !MARKETS_V1.contains(&dock.system()) {
             return Vec::new();
         }
@@ -89,69 +189,22 @@ impl Dispatch {
             .filter(|r| r.issuer.system() == dock.system())
             .count()
             * 2;
-        let key = format!(
-            "contract-board-v1:{DISPATCH_DIGEST}/sealed-dispatch/main-orbital:0:{}:{revision}",
-            dock.system().system
-        );
-        let hash = Sha256::digest(key.as_bytes());
-        let mut seed = u32::from_be_bytes([hash[4], hash[5], hash[6], hash[7]]);
-        if seed == 0 {
-            seed = 0x6d2b79f5;
-        }
-        let Some(nav) = dispatch_navigation() else {
-            return Vec::new();
-        };
-        let mut paths = vec![vec![dock.system()]];
-        let mut cursor = 0;
-        while cursor < paths.len() {
-            let path = paths[cursor].clone();
-            cursor += 1;
-            let Some(&from) = path.last() else { continue };
-            let available = if path.len() == 1 { fuel } else { capacity };
-            let reach = reach.min(f64::from(available) / 10.0);
-            if path.len() >= 4 {
-                continue;
-            }
-            for target in MARKETS_V1 {
-                if paths.iter().any(|p| p.last() == Some(&target)) {
-                    continue;
-                }
-                if nav
-                    .distance_ly(from, target)
-                    .is_ok_and(|distance| distance <= reach)
-                {
-                    let mut next = path.clone();
-                    next.push(target);
-                    paths.push(next);
-                }
-            }
-        }
-        paths.remove(0);
-        paths.sort_by_key(|path| path.last().map(|s| s.system));
-        if paths.is_empty() {
-            return Vec::new();
-        }
-        let mut offers = Vec::new();
-        for row in 0..6 {
-            seed ^= seed << 13;
-            seed ^= seed >> 17;
-            seed ^= seed << 5;
-            if row % 2 == 1 {
-                let index = ((u64::from(seed) * paths.len() as u64) >> 32) as usize;
-                let path = paths[index].clone();
-                offers.push(DispatchOffer {
-                    row,
-                    board_revision: revision,
-                    fee_tenths: 3200 + 900 * (path.len() as u32 - 1),
-                    path,
-                });
-            }
-        }
-        offers
+        board_draws(dock, envelope, DISPATCH_DIGEST, "sealed-dispatch", revision)
+            .into_iter()
+            .enumerate()
+            .skip(1)
+            .step_by(2)
+            .map(|(row, path)| DispatchOffer {
+                row: row as u8,
+                board_revision: revision,
+                fee_tenths: 3200 + 900 * (path.len() as u32 - 1),
+                path,
+            })
+            .collect()
     }
 
     fn frozen_offers(&self, dock: DockContext) -> Vec<DispatchOffer> {
-        self.offers(dock, FUEL_CAPACITY, FUEL_CAPACITY, BOARD_REACH_LY)
+        self.offers(dock, RouteEnvelope::BOARD)
     }
 
     pub(super) fn settle_carrier_loss(
@@ -168,22 +221,7 @@ impl Dispatch {
         else {
             return Ok(());
         };
-        let invalid = crate::save::SaveError::InvalidState("sealed dispatch carrier loss");
-        let carrier = world.combat_identity().ok_or(invalid)?;
-        let tick = world.state.tick;
-        if carrier.owner != record.issuer.owner().seed()
-            || carrier.hull != record.issuer.ship().ordinal()
-            || carrier.visit <= record.issuer.visit()
-            || tick <= record.issuer.tick()
-            || world.jump_journal.system_at_visit(carrier.visit, tick)? != carrier.system
-        {
-            return Err(invalid);
-        }
-        record.terminal = Some(DispatchTerminal::CarrierLost {
-            carrier,
-            tick,
-            physical_tick: world.combat.physical_tick(),
-        });
+        record.terminal = Some(verified_carrier_loss(world, record.issuer)?);
         Ok(())
     }
 }
@@ -195,18 +233,27 @@ fn dispatch_navigation() -> Option<&'static OriginalNavigation> {
         .as_ref()
 }
 
-impl DispatchOffer {
-    fn flyable(&self, fuel: u16, capacity: u16, reach: f64) -> bool {
-        dispatch_navigation().is_some_and(|nav| {
-            self.path.windows(2).enumerate().all(|(index, edge)| {
-                let available = if index == 0 { fuel } else { capacity };
-                nav.distance_ly(edge[0], edge[1]).is_ok_and(|distance| {
-                    distance <= reach.min(f64::from(available) / 10.0)
-                        && stock_jump_fuel_cost(distance).is_ok_and(|debit| debit <= available)
-                })
-            })
-        })
+pub(super) fn verified_carrier_loss(
+    world: &World,
+    issuer: DockContext,
+) -> Result<DispatchTerminal, crate::save::SaveError> {
+    let invalid = crate::save::SaveError::InvalidState("original freight carrier loss");
+    let carrier = world.combat_identity().ok_or(invalid)?;
+    let tick = world.state.tick;
+    if !world.dispatch_carrier_destroyed()
+        || carrier.owner != issuer.owner().seed()
+        || carrier.hull != issuer.ship().ordinal()
+        || carrier.visit <= issuer.visit()
+        || tick <= issuer.tick()
+        || world.jump_journal.system_at_visit(carrier.visit, tick)? != carrier.system
+    {
+        return Err(invalid);
     }
+    Ok(DispatchTerminal::CarrierLost {
+        carrier,
+        tick,
+        physical_tick: world.combat.physical_tick(),
+    })
 }
 
 impl Ledger {
@@ -217,23 +264,18 @@ impl Ledger {
     ) -> Result<(), ModuleError> {
         match action {
             DispatchAction::Collect(row) => {
-                let (fuel, frozen) =
-                    collection_terms(event.item).ok_or(ModuleError::DispatchUnavailable)?;
-                let capacity = fuel_capacity(self.fuel_storage_count());
-                let reach = self.jump_reach_ly();
-                if fuel > capacity {
-                    return Err(ModuleError::DispatchUnavailable);
-                }
+                let (envelope, frozen) = RouteEnvelope::from_collection(self, event.item)
+                    .ok_or(ModuleError::DispatchUnavailable)?;
                 let offers = if frozen {
                     self.dispatch.frozen_offers(event.dock)
                 } else {
                     // Existing rehearsal saves retain the route quoted at their actual collection.
-                    self.dispatch.offers(event.dock, fuel, capacity, reach)
+                    self.dispatch.offers(event.dock, envelope)
                 };
                 let offer = offers
                     .into_iter()
                     .find(|o| o.row == row)
-                    .filter(|offer| !frozen || offer.flyable(fuel, capacity, reach))
+                    .filter(|offer| !frozen || envelope.accepts(&offer.path))
                     .ok_or(ModuleError::DispatchUnavailable)?;
                 self.dispatch.records.push(DispatchRecord {
                     issuer: event.dock,
