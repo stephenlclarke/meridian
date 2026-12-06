@@ -18,10 +18,10 @@ pub enum ClinicAction {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Contact {
-    dock: DockContext,
-    tick: u64,
-    clock: u64,
+pub(super) struct Contact {
+    pub(super) dock: DockContext,
+    pub(super) tick: u64,
+    pub(super) clock: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -111,9 +111,22 @@ pub struct ClinicReview {
     revision: u64,
 }
 
+pub(super) enum Change {
+    Clinic(State),
+    Repair(super::repair_loop::State),
+}
+impl Change {
+    fn swap(&mut self, world: &mut World) {
+        match self {
+            Self::Clinic(state) => std::mem::swap(state, &mut world.cold_chain),
+            Self::Repair(state) => std::mem::swap(state, &mut world.repair_loop),
+        }
+    }
+}
+
 pub struct PreparedClinic<'a> {
     world: &'a mut World,
-    state: State,
+    change: Change,
     account: CommanderAccount,
     bytes: Vec<u8>,
 }
@@ -121,8 +134,8 @@ impl PreparedClinic<'_> {
     pub fn bytes(&self) -> &[u8] {
         &self.bytes
     }
-    pub fn commit(self) {
-        self.world.cold_chain = self.state;
+    pub fn commit(mut self) {
+        self.change.swap(self.world);
         self.world.commander_account = Some(self.account);
     }
 }
@@ -164,6 +177,30 @@ impl World {
         }
     }
 
+    pub(super) fn review_celalen_leg(&self) -> Result<(), &'static str> {
+        let account = self
+            .commander_account
+            .as_ref()
+            .ok_or("Commander required")?;
+        let leg = self
+            .navigation_catalogue
+            .as_ref()
+            .and_then(|catalogue| {
+                catalogue
+                    .distance_ly(SystemId::CEDAMAR, SystemId::CELALEN)
+                    .ok()
+            })
+            .ok_or("The clinic destination is unavailable")?;
+        let range = self
+            .jump_reach_ly()
+            .unwrap_or_default()
+            .min(f64::from(account.fuel_tenths()) / 10.0);
+        if range < leg {
+            return Err("Pickup requires enough fuel and drive range to reach Celalen");
+        }
+        Ok(())
+    }
+
     pub fn review_clinic(&self, action: ClinicAction) -> Result<ClinicReview, &'static str> {
         let dock = self
             .current_dock_context()
@@ -192,20 +229,7 @@ impl World {
                 if self.test_tank_overfit() || !self.original_service_has_capacity() {
                     return Err("No available ordinary service slot");
                 }
-                let leg = self
-                    .navigation_catalogue
-                    .as_ref()
-                    .and_then(|catalogue| {
-                        catalogue.distance_ly(dock.system(), SystemId::CELALEN).ok()
-                    })
-                    .ok_or("The clinic destination is unavailable")?;
-                let range = self
-                    .jump_reach_ly()
-                    .unwrap_or_default()
-                    .min(f64::from(account.fuel_tenths()) / 10.0);
-                if range < leg {
-                    return Err("Pickup requires enough fuel and drive range to reach Celalen");
-                }
+                self.review_celalen_leg()?;
                 let cargo = self
                     .service_snapshot()
                     .ok_or("Cargo manifest unavailable")?;
@@ -283,23 +307,33 @@ impl World {
                 state.samples[usize::from(i - 1)].end = Some(End::Received(contact, revision));
             }
         }
+        let tonnes = state.active() + self.repair_loop.tonnes();
+        self.prepare_wayfarer_change(Change::Clinic(state), tonnes, reward, revision)
+    }
+    pub(super) fn prepare_wayfarer_change(
+        &mut self,
+        mut change: Change,
+        tonnes: u16,
+        reward: u32,
+        revision: u64,
+    ) -> Result<PreparedClinic<'_>, &'static str> {
         let account = self
             .commander_account
             .as_ref()
             .ok_or("Commander required")?
-            .prepare_clinic_account(state.active(), reward, revision)
-            .ok_or("Clinic payment exceeds account capacity")?;
+            .prepare_service_cargo_account(tonnes, reward, revision)
+            .ok_or("Payment exceeds account capacity")?;
         let old_account = self.commander_account.replace(account);
-        let old_state = std::mem::replace(&mut self.cold_chain, state);
+        change.swap(self);
         let bytes = self.save_bytes();
+        change.swap(self);
         let account = std::mem::replace(&mut self.commander_account, old_account)
             .ok_or("Commander required")?;
-        let state = std::mem::replace(&mut self.cold_chain, old_state);
         Ok(PreparedClinic {
             world: self,
+            change,
             account,
-            state,
-            bytes: bytes.map_err(|_| "Clinic history could not be saved")?,
+            bytes: bytes.map_err(|_| "Custody history could not be saved")?,
         })
     }
 
@@ -314,7 +348,7 @@ impl World {
         };
         for sample in &mut self.cold_chain.samples {
             if sample.end.is_none() && (clock - sample.pickup.clock >= BUDGET || lost) {
-                let revision = account.release_clinic_tonne();
+                let revision = account.release_service_cargo(1);
                 sample.end = Some(if lost {
                     End::Lost { clock, revision }
                 } else {

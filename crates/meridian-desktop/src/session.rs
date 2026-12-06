@@ -840,6 +840,14 @@ impl Session {
             }
             return lines;
         }
+        for (serial, operation) in world.held_repair_units() {
+            let state = if operation.is_some() {
+                "relay restored | return to Cedamar"
+            } else {
+                "open relay | Celalen workshop"
+            };
+            lines.push(format!("Repair loan {serial} | 2 t | {state}"));
+        }
         if let Some((serial, ticks)) = world.oldest_clinic_sample() {
             lines.push(format!(
                 "Clinic sample {serial} | Celalen main orbital | {} seconds remaining",

@@ -13,3 +13,9 @@ Dock at Cedamar main orbital, open the local System screen and select **Clinic d
 Carry the sample to Celalen main orbital within 2,700 seconds of flight after pickup. The flight display gives the oldest sample's time remaining. Time at berth and time spent paused preserve its integrity. Continue restores the original deadline.
 
 At Celalen, open the clinic desk and confirm arrival. Open it again to confirm the receiving handoff. The handoff releases the tonne and pays 405 CR. The first successful reception records the Cold-chain service clue. Expired and lost samples consume their original stock unit and pay nothing.
+
+## Closed repair exchange
+
+At Cedamar, open the local System screen, select **Repair (P)**, and confirm collection of a failed scoop controller. One of the six original serials occupies two tonnes in the hold. Check the serial and open-relay condition under Fuel Scoops on the Equipment screen. A transport loan stays separate from any fitted scoops.
+
+Take the original unit to Celalen. Review the workshop operation and confirm repair. The same serial now shows restored relay continuity and the recorded operation. Fly back to Cedamar and confirm return to its owner for 610 CR. Collecting or repairing the unit pays nothing. The service has no deposit, workshop fee or deadline. Continue retains the item and its condition. The first owner return records the repair service clue.

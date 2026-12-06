@@ -624,6 +624,9 @@ impl DockedScreens {
             }
             Key::NextGalaxy => self.change_galaxy(self.galaxy.saturating_add(1).min(7), c),
             Key::PreviousGalaxy => self.change_galaxy(self.galaxy.saturating_sub(1), c),
+            Key::RepairDesk if self.screen == Screen::System => {
+                return Outcome::Request(Request::ReviewRepair);
+            }
             Key::Clinic if self.screen == Screen::System => {
                 return Outcome::Request(Request::ReviewClinic);
             }

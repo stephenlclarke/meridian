@@ -17,6 +17,7 @@ use crate::station_services::{SavedServiceSummary, StationMarkets};
 const MAGIC: &[u8; 8] = b"MERSAVE1";
 // A route is optional in v17. The exact legacy encoding is retained when no
 // route exists; a distinct tag separates the additive trailer from corruption.
+const REPAIR_EXTENSION: &[u8; 8] = b"MRPR0001";
 const CLINIC_EXTENSION: &[u8; 8] = b"MCLN0001";
 const ROUTE_EXTENSION: &[u8; 8] = b"MRTE0001";
 const SOLAR_EXTENSION: &[u8; 8] = b"MSOL0003";
@@ -409,6 +410,10 @@ impl World {
             w.bytes.extend(CLINIC_EXTENSION);
             self.cold_chain.encode(&mut w);
         }
+        if self.repair_loop.issued() > 0 {
+            w.bytes.extend(REPAIR_EXTENSION);
+            self.repair_loop.encode(&mut w);
+        }
         if !self.occupied_salvage.is_empty() {
             w.bytes.extend(OCCUPIED_CUT_EXTENSION);
             self.occupied_salvage.encode(&mut w);
@@ -601,6 +606,7 @@ impl World {
             jump_journal: crate::navigation::JumpJournal::default(),
             commander_account: Some(commander_account),
             cold_chain: super::cold_chain::State::default(),
+            repair_loop: super::repair_loop::State::default(),
             freight_session: Some(freight_session),
             station_markets: Some(station_markets),
             missiles,
@@ -661,6 +667,10 @@ impl World {
         }
         if tag == Some(*CLINIC_EXTENSION) {
             candidate.cold_chain = super::cold_chain::State::decode(&mut r)?;
+            tag = next_tag(&mut r)?;
+        }
+        if tag == Some(*REPAIR_EXTENSION) {
+            candidate.repair_loop = super::repair_loop::State::decode(&mut r)?;
             tag = next_tag(&mut r)?;
         }
         if cut_expected {
@@ -859,11 +869,12 @@ impl World {
         }
         session.validate_save(navigation.dock())?;
         self.cold_chain.validate(self)?;
+        self.repair_loop.validate(self)?;
         let domain = account.validate_saved_domain(
             &session.state,
             nav,
             session.epoch(),
-            self.cold_chain.active(),
+            self.cold_chain.active() + self.repair_loop.tonnes(),
         )?;
         if !self.damage.enabled() && !self.traffic.player_hits().is_empty() {
             return Err(SaveError::InvalidState(
@@ -932,12 +943,15 @@ impl World {
                     .checked_add(modular.revision)
                     .and_then(|revisions| revisions.checked_add(modular.passenger_totals().1))
                     .and_then(|revisions| revisions.checked_add(emp.1))
-                    .and_then(|revisions| revisions.checked_add(self.cold_chain.revisions()))
+                    .and_then(|revisions| {
+                        revisions
+                            .checked_add(self.cold_chain.revisions() + self.repair_loop.revisions())
+                    })
                     .ok_or(SaveError::SequenceExhausted)?,
                 modular
                     .passenger_totals()
                     .0
-                    .checked_add(self.cold_chain.income())
+                    .checked_add(self.cold_chain.income() + self.repair_loop.income())
                     .ok_or(SaveError::SequenceExhausted)?,
             ),
             (

@@ -763,14 +763,38 @@ fn system(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
             None,
         );
     }
-    if c.world.current_dock_context().is_some_and(|dock| {
+    let local_service = c.world.current_dock_context().is_some_and(|dock| {
         dock.system() == s.selected_world
             && [SystemId::CEDAMAR, SystemId::CELALEN].contains(&dock.system())
-    }) {
+    });
+    let width = if local_service {
+        ((body.width - 8.0) / 3.0).min(154.0)
+    } else {
+        160.0
+    };
+    if local_service {
         button(
             f,
-            "Clinic desk (K)",
-            Rect::new(body.x + 166.0, body.y + body.height - 26.0, 144.0, 24.0),
+            "Repair (P)",
+            Rect::new(
+                body.x + 2.0 * (width + 4.0),
+                body.y + body.height - 26.0,
+                width,
+                24.0,
+            ),
+            Control::Key(Key::RepairDesk),
+            !c.paused,
+            None,
+        );
+        button(
+            f,
+            "Clinic (K)",
+            Rect::new(
+                body.x + width + 4.0,
+                body.y + body.height - 26.0,
+                width,
+                24.0,
+            ),
             Control::Key(Key::Clinic),
             !c.paused,
             None,
@@ -779,7 +803,7 @@ fn system(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
     button(
         f,
         "Review route",
-        Rect::new(body.x, body.y + body.height - 26.0, 160.0, 24.0),
+        Rect::new(body.x, body.y + body.height - 26.0, width, 24.0),
         Control::Key(Key::Route),
         c.route_targets.contains(&s.selected_world) && !c.paused,
         Some("This scene/route is not admitted or the game is paused"),

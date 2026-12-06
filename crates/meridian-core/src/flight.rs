@@ -78,7 +78,9 @@ pub use shield::ShieldGrade;
 mod equipment;
 pub use equipment::{EquipmentPreparationError, PreparedEquipment};
 mod cold_chain;
+mod repair_loop;
 pub use cold_chain::{ClinicAction, ClinicReview, PreparedClinic};
+pub use repair_loop::{RepairAction, RepairReview};
 mod mission;
 mod persistence;
 mod practice;
@@ -215,6 +217,7 @@ pub struct World {
     jump_journal: crate::navigation::JumpJournal,
     commander_account: Option<CommanderAccount>,
     cold_chain: cold_chain::State,
+    repair_loop: repair_loop::State,
     freight_session: Option<mission::FreightSession>,
     station_markets: Option<crate::station_services::StationMarkets>,
     pulse: weapons::PulseResources,
@@ -270,6 +273,7 @@ impl World {
             jump_journal: crate::navigation::JumpJournal::default(),
             commander_account: None,
             cold_chain: cold_chain::State::default(),
+            repair_loop: repair_loop::State::default(),
             freight_session: None,
             station_markets: None,
             pulse: weapons::PulseResources::default(),
@@ -609,7 +613,9 @@ impl World {
         if self.commander_account.as_ref().is_some_and(|a| {
             a.revision() > u64::MAX - 3
                 && a.revision()
-                    .checked_add(u64::from(self.cold_chain.active()))
+                    .checked_add(u64::from(
+                        self.cold_chain.active() + self.repair_loop.active(),
+                    ))
                     .is_none()
         }) {
             return Err(StepError::TickOverflow);
@@ -1047,6 +1053,7 @@ impl World {
         }
         self.refresh_deferred_renas_mule();
         self.observe_clinic();
+        self.observe_repair_loan_loss();
         self.observe_flight_reception(flight_reception_start);
         if let Some((session, epoch)) = self.freight_session.as_mut().zip(mission_epoch) {
             session.rebind_dock(navigation.and_then(NavigationState::dock), epoch);

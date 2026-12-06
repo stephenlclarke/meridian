@@ -1,0 +1,163 @@
+{
+  "base": "0753f811b8327f35b41936a335c751d2a3c92982",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "8ecff00a7adf27f9c16c73015760e3d0d374df9774688f49d108a40f737a285f",
+      "afterSHA256": "f702408d564e91c0f0e3c9a50895322a06ea9f615ac9ef7e616bda201b89a52f",
+      "hunks": [
+        {
+          "offset": 3298,
+          "before": "",
+          "after": "mod repair_loop;\n"
+        },
+        {
+          "offset": 3381,
+          "before": "",
+          "after": "pub use repair_loop::{RepairAction, RepairReview};\n"
+        },
+        {
+          "offset": 8500,
+          "before": "",
+          "after": "    repair_loop: repair_loop::State,\n"
+        },
+        {
+          "offset": 10430,
+          "before": "",
+          "after": "            repair_loop: repair_loop::State::default(),\n"
+        },
+        {
+          "offset": 24360,
+          "before": "                    .checked_add(u64::from(self.cold_chain.active()))\n",
+          "after": "                    .checked_add(u64::from(\n                        self.cold_chain.active() + self.repair_loop.active(),\n                    ))\n"
+        },
+        {
+          "offset": 42047,
+          "before": "",
+          "after": "        self.observe_repair_loan_loss();\n"
+        }
+      ]
+    },
+    "flight/emp/tests.rs": {
+      "beforeSHA256": "9c6b76bf7962615e2dc23a2a2f9845cf86727c914b653061958e8144d44aa3b2",
+      "afterSHA256": "3cb919d15790361a8ab1b1661a0d7c6f48ca10a4104afb5b8fe1c11bb0332e9d",
+      "hunks": [
+        {
+          "offset": 24743,
+          "before": "",
+          "after": "        repair_loop: decoded.repair_loop,\n"
+        }
+      ]
+    },
+    "flight/flight_reception.rs": {
+      "beforeSHA256": "33b91a792d9223260ff2d591e9db322ecc6ef32e28f366fb162052017bb15880",
+      "afterSHA256": "bdb0788b4fc68e4f7626b59bbb3dad8cb7543f077d2b039f6e29f6e978660d42",
+      "hunks": [
+        {
+          "offset": 8270,
+          "before": "",
+          "after": "                + self.repair_loop.issued()\n"
+        },
+        {
+          "offset": 8594,
+          "before": "                + usize::from(self.cold_chain.active())\n",
+          "after": "                + usize::from(self.cold_chain.active() + self.repair_loop.active())\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "5cb003e02c23f6868122c2f1a50d2a6f9a4875503f058ac37cf6a3564600082d",
+      "afterSHA256": "7bd69e406210c1e2112c765f8b9c54dc58a020141b35e4449eb2fcb52855767b",
+      "hunks": [
+        {
+          "offset": 865,
+          "before": "",
+          "after": "const REPAIR_EXTENSION: &[u8; 8] = b\"MRPR0001\";\n"
+        },
+        {
+          "offset": 15991,
+          "before": "",
+          "after": "        if self.repair_loop.issued() > 0 {\n            w.bytes.extend(REPAIR_EXTENSION);\n            self.repair_loop.encode(&mut w);\n        }\n"
+        },
+        {
+          "offset": 23823,
+          "before": "",
+          "after": "            repair_loop: super::repair_loop::State::default(),\n"
+        },
+        {
+          "offset": 26456,
+          "before": "",
+          "after": "            tag = next_tag(&mut r)?;\n        }\n        if tag == Some(*REPAIR_EXTENSION) {\n            candidate.repair_loop = super::repair_loop::State::decode(&mut r)?;\n"
+        },
+        {
+          "offset": 34563,
+          "before": "",
+          "after": "        self.repair_loop.validate(self)?;\n"
+        },
+        {
+          "offset": 34731,
+          "before": "            self.cold_chain.active(),\n",
+          "after": "            self.cold_chain.active() + self.repair_loop.tonnes(),\n"
+        },
+        {
+          "offset": 37544,
+          "before": "                    .and_then(|revisions| revisions.checked_add(self.cold_chain.revisions()))\n",
+          "after": "                    .and_then(|revisions| {\n                        revisions\n                            .checked_add(self.cold_chain.revisions() + self.repair_loop.revisions())\n                    })\n"
+        },
+        {
+          "offset": 37892,
+          "before": "                    .checked_add(self.cold_chain.income())\n",
+          "after": "                    .checked_add(self.cold_chain.income() + self.repair_loop.income())\n"
+        }
+      ]
+    },
+    "flight/xyzzy.rs": {
+      "beforeSHA256": "5bb1f5053398de366f80f19fb92aedbc47ee390bfb1a58ef2e5e1ae74e8bcba2",
+      "afterSHA256": "29854b00ef1afbc06745b9bd26ad0603d8dff0770a43d91f6137d0c54bbe7700",
+      "hunks": [
+        {
+          "offset": 20669,
+          "before": "",
+          "after": "            && self.repair_loop.active() == 0\n"
+        }
+      ]
+    },
+    "flight/xyzzy/history.rs": {
+      "beforeSHA256": "c5dbe227dd8c959d19287e6d7d384f3e90364eb793b0e50c264285e0f1accc26",
+      "afterSHA256": "70bf09c80f69a55559474ce848148a41b5fe9c75352b1dc43d46639384d13b0c",
+      "hunks": [
+        {
+          "offset": 3572,
+          "before": "",
+          "after": "        events.extend(world.repair_loop.account_events());\n"
+        }
+      ]
+    },
+    "freight/g02.rs": {
+      "beforeSHA256": "11c5e448481a12244f0db0c471038bbc17ef53e55124b685c50d054f9a8d545b",
+      "afterSHA256": "d3b2e9b2ebaf6775b56241256f2b68326ae9291a97c6cc78d78f89b57541c40b",
+      "hunks": [
+        {
+          "offset": 9174,
+          "before": "    pub(crate) fn prepare_clinic_account(\n",
+          "after": "    pub(crate) fn prepare_service_cargo_account(\n"
+        },
+        {
+          "offset": 9519,
+          "before": "    pub(crate) fn release_clinic_tonne(&mut self) -> u64 {\n        self.data.other_tonnes -= 1;\n",
+          "after": "    pub(crate) fn release_service_cargo(&mut self, tonnes: u16) -> u64 {\n        self.data.other_tonnes -= tonnes;\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "bd92f05aefe8a8bf9af4520db4bc4495d91f3224d314cbf11d2cbc17f4e861a4",
+      "afterSHA256": "30004f4fde05607bbdd3668c010fe7dc261d96ef4184e2c116637f08d4a16d2f",
+      "hunks": [
+        {
+          "offset": 2949,
+          "before": "pub use flight::{ClinicAction, ClinicReview, PreparedClinic};\n",
+          "after": "pub use flight::{ClinicAction, ClinicReview, PreparedClinic, RepairAction, RepairReview};\n"
+        }
+      ]
+    }
+  }
+}

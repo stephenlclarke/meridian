@@ -284,20 +284,6 @@ impl Profile {
     }
 
     pub(crate) fn clinic(&mut self, review: meridian_core::ClinicReview) -> Result<String, String> {
-        self.require_profile()?;
-        if !self.playing || self.is_medusa_preview() {
-            return Err("Open an ordinary commander to use the clinic".into());
-        }
-        let prepared = self.world.prepare_clinic(review)?;
-        let published = self
-            .store
-            .as_ref()
-            .ok_or("Clinic needs profile storage")?
-            .save(prepared.bytes(), MAX_SAVE_FILE_BYTES)
-            .map_err(|e| format!("Clinic confirmation could not be saved: {e}"))?;
-        prepared.commit();
-        self.has_save = true;
-        self.session.invalidate();
         let result = match review.action {
             meridian_core::ClinicAction::Collect => {
                 "Sample collected. Fly to Celalen with its seal intact."
@@ -309,6 +295,48 @@ impl Profile {
                 "Clinic received the sample and paid 405 CR."
             }
         };
+        self.publish_wayfarer(|world| world.prepare_clinic(review), result)
+    }
+
+    pub(crate) fn repair_loan(
+        &mut self,
+        review: meridian_core::RepairReview,
+    ) -> Result<String, String> {
+        let result = match review.action {
+            meridian_core::RepairAction::Collect => {
+                "Original failed scoop controller loaded for transport."
+            }
+            meridian_core::RepairAction::Restore(_) => {
+                "Celalen workshop restored relay continuity. Return the original unit to Cedamar."
+            }
+            meridian_core::RepairAction::Return(_) => {
+                "The owner received the serviced controller and paid 610 CR."
+            }
+        };
+        self.publish_wayfarer(|world| world.prepare_repair(review), result)
+    }
+
+    fn publish_wayfarer(
+        &mut self,
+        prepare: impl for<'a> FnOnce(
+            &'a mut World,
+        ) -> Result<meridian_core::PreparedClinic<'a>, &'static str>,
+        result: &str,
+    ) -> Result<String, String> {
+        self.require_profile()?;
+        if !self.playing || self.is_medusa_preview() {
+            return Err("Open an ordinary commander to use this service".into());
+        }
+        let prepared = prepare(&mut self.world)?;
+        let published = self
+            .store
+            .as_ref()
+            .ok_or("Service needs profile storage")?
+            .save(prepared.bytes(), MAX_SAVE_FILE_BYTES)
+            .map_err(|e| format!("Service confirmation could not be saved: {e}"))?;
+        prepared.commit();
+        self.has_save = true;
+        self.session.invalidate();
         publication_message(published, result.into())
     }
 

@@ -1107,6 +1107,8 @@ fn original_clinic_ports_require_physical_entry_and_retain_the_current_visit_on_
 #[test]
 fn destroying_the_loaded_clinic_carrier_ends_original_custody_without_reception() {
     let mut world = earned_cedamar(19410);
+    let loan = world.review_repair_desk().unwrap();
+    world.prepare_repair(loan).unwrap().commit();
     let pickup = world.review_clinic_desk().unwrap();
     world.prepare_clinic(pickup).unwrap().commit();
     let cash = world.credits_tenths();
@@ -1120,6 +1122,9 @@ fn destroying_the_loaded_clinic_carrier_ends_original_custody_without_reception(
     }
     assert!(world.combat_snapshot().unwrap().player.destroyed);
     let cold = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    assert_eq!(cold.repair_loop.issued(), 1);
+    assert_eq!(cold.held_repair_units().count(), 0);
+    assert!(!cold.repair_loop_completed());
     assert_eq!(cold.cold_chain.issued(), 1);
     assert_eq!(cold.oldest_clinic_sample(), None);
     assert!(!cold.clinic_family_completed());
