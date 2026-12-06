@@ -1,5 +1,5 @@
 //! Show the actual T03 course readings used by the flight simulation.
-use meridian_core::{DefensiveAction, World};
+use meridian_core::{DefensiveAction, DefensiveOutcome, DefensiveSnapshot, World};
 
 pub fn title(action: DefensiveAction) -> &'static str {
     match action {
@@ -57,13 +57,49 @@ pub fn details(world: &World) -> Vec<String> {
             lines.push("Launch and fly clear for the three inert beacons".into());
         }
     } else {
-        lines.push("Avenor main orbital | Shift+6 reviews a new attempt".into());
-        if state.last_outcome == Some(meridian_core::DefensiveOutcome::UnverifiedReception) {
-            lines.push("Earlier save: original carrier at reception could not be verified.".into());
-            lines.push("Flight retained. Complete a new exercise to earn its trace.".into());
-        } else if let Some(outcome) = state.last_outcome {
-            lines.push(format!("Last attempt: {outcome:?}"));
-        }
+        closed_attempt_details(&state, &mut lines);
     }
     lines
+}
+
+fn closed_attempt_details(state: &DefensiveSnapshot, lines: &mut Vec<String>) {
+    lines.push("Avenor main orbital | Shift+6 reviews a new attempt".into());
+    if state.last_outcome == Some(DefensiveOutcome::UnverifiedReception) {
+        lines.push("Earlier save: original carrier at reception could not be verified.".into());
+        let trace = if state.first_success.is_some() {
+            "Flight retained. You kept the trace from your earlier verified exercise."
+        } else {
+            "Flight retained. Complete a new exercise to earn its trace."
+        };
+        lines.push(trace.into());
+    } else if let Some(outcome) = state.last_outcome {
+        lines.push(format!("Last attempt: {outcome:?}"));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unverified_reception_text_reflects_the_earlier_trace() {
+        let mut state = World::new().defensive_snapshot();
+        state.last_outcome = Some(DefensiveOutcome::UnverifiedReception);
+        for (first_success, expected) in [
+            (
+                None,
+                "Flight retained. Complete a new exercise to earn its trace.",
+            ),
+            (
+                Some(0),
+                "Flight retained. You kept the trace from your earlier verified exercise.",
+            ),
+        ] {
+            state.first_success = first_success;
+            let mut lines = Vec::new();
+            closed_attempt_details(&state, &mut lines);
+            assert_eq!(lines.len(), 3);
+            assert_eq!(lines[2], expected);
+        }
+    }
 }
