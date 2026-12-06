@@ -245,6 +245,59 @@ mod tests {
     }
 
     #[test]
+    fn c01_charter_all_three_physical_receiver_observations_survive_continue_in_order() {
+        let mut world = reach_first_receiver();
+        let clues = world.unwritten_route_clue_progress();
+        let fixture = world
+            .charter_apparatus()
+            .unwrap_or_else(|| panic!("fixture"));
+        for (ordinal, (x, y)) in [(-300.0, 0.0), (0.0, 100.0), (300.0, 0.0)]
+            .into_iter()
+            .enumerate()
+        {
+            let target = fixture.world_point(Vec3::new(x, y, -1.0));
+            let (_, _, pitch_rate, yaw_rate, _) = world.player_hull_kind().flight_rates();
+            for _ in 0..600 {
+                let snapshot = world.snapshot();
+                let pose = flight_pose(snapshot.position, snapshot.orientation)
+                    .unwrap_or_else(|| panic!("flight pose"));
+                let aim = pose.orientation.inverse_coordinates(Vec3::new(
+                    target.x - pose.position.x,
+                    target.y - pose.position.y,
+                    target.z - pose.position.z,
+                ));
+                let yaw = aim.x.atan2(aim.z) as f32;
+                let pitch = aim.y.atan2(aim.x.hypot(aim.z)) as f32;
+                if yaw.abs().max(pitch.abs()) < 1e-5 {
+                    break;
+                }
+                ok(world.step(crate::FlightInput {
+                    pitch: (pitch * 60.0 / pitch_rate).clamp(-1.0, 1.0),
+                    yaw: (yaw * 60.0 / yaw_rate).clamp(-1.0, 1.0),
+                    ..crate::FlightInput::default()
+                }));
+            }
+            assert_eq!(
+                world
+                    .charter_receiver_reading()
+                    .map(|r| usize::from(r.ordinal)),
+                Some(ordinal)
+            );
+            // Interrupt any dwell accumulated while aiming and start the full measurement cold.
+            world = ok(World::from_save_bytes(&ok(world.save_bytes())));
+            for _ in 0..719 {
+                ok(world.step(crate::FlightInput::default()));
+            }
+            assert_eq!(world.charter_measured_receivers(), ordinal);
+            ok(world.step(crate::FlightInput::default()));
+            assert_eq!(world.charter_measured_receivers(), ordinal + 1);
+            world = ok(World::from_save_bytes(&ok(world.save_bytes())));
+            assert_eq!(world.charter_measured_receivers(), ordinal + 1);
+            assert_eq!(world.unwritten_route_clue_progress(), clues);
+        }
+    }
+
+    #[test]
     fn c01_charter_receiver_needs_its_exposed_face_and_physical_surface_interval() {
         let ray = |x, y, z| RigidPose {
             position: Vec3::new(x, y, z),
