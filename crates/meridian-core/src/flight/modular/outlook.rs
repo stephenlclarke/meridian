@@ -54,7 +54,6 @@ pub(in crate::flight) struct Key {
     id: MarkerId,
     visit: u64,
     item: u64,
-    epoch: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -447,21 +446,13 @@ impl World {
             .ok()?
             .fitted(super::ModuleSlot::Targeting)?
             .id;
-        let epoch = self.freight_session.as_ref()?.epoch();
         let sample = Sample {
             position: self.state.position.map(f32::to_bits),
             orientation: self.state.orientation.map(f32::to_bits),
         };
         let visit = self.combat_identity()?.visit;
-        self.outlook_readable(sample.ray()?, id).then_some((
-            Key {
-                id,
-                visit,
-                item,
-                epoch,
-            },
-            sample,
-        ))
+        self.outlook_readable(sample.ray()?, id)
+            .then_some((Key { id, visit, item }, sample))
     }
 
     pub(in crate::flight) fn record_outlook_laser_hit(
