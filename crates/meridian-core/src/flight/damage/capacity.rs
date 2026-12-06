@@ -89,7 +89,13 @@ impl World {
             size(|w| prepared.missiles.encode(w)) > size(|w| self.missiles.encode(w));
         let journal_grows = navigation.map(NavigationState::jump_sequence)
             != self.navigation.map(NavigationState::jump_sequence);
-        if *damage == self.damage
+        let remote_entry = next.mode == FlightMode::Docked
+            && self.state.mode != FlightMode::Docked
+            && navigation
+                .and_then(NavigationState::dock)
+                .is_some_and(|d| d.origin() == crate::navigation::DockOrigin::RemoteUtilityEntry);
+        if !remote_entry
+            && *damage == self.damage
             && mining.unchanged_since(&self.mining)
             && !traffic.proof_grows_from(&self.traffic)
             && !missile_growth
@@ -164,6 +170,11 @@ impl World {
                     .checked_add(size(|w| dock.encode_save(w)))
                     .ok_or(SaveError::TooLarge)?;
             }
+        }
+        if remote_entry {
+            total = total
+                .checked_add(self.utility_berths.entry_growth())
+                .ok_or(SaveError::TooLarge)?;
         }
         if journal_grows {
             total = total
