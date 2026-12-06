@@ -671,6 +671,7 @@ fn actual_secret_base_release_spends_once_drains_shield_and_preserves_hull_cargo
         navigation_route: decoded.navigation_route,
         jump_journal: decoded.jump_journal,
         commander_account: decoded.commander_account,
+        cold_chain: decoded.cold_chain,
         freight_session: decoded.freight_session,
         station_markets: decoded.station_markets,
         pulse: w.pulse,

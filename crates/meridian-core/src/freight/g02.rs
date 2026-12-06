@@ -311,6 +311,23 @@ impl CommanderAccount {
         self.data.fit.as_ref().map(|fit| StarterItems(&fit.items))
     }
 
+    pub(crate) fn prepare_clinic_account(
+        &self,
+        held: u16,
+        reward: u32,
+        revision: u64,
+    ) -> Option<Self> {
+        let mut data = self.data;
+        data.credits = data.credits.checked_add(reward)?;
+        data.other_tonnes = held;
+        data.revision = revision;
+        Some(Self { data })
+    }
+    pub(crate) fn release_clinic_tonne(&mut self) -> u64 {
+        self.data.other_tonnes -= 1;
+        self.data.revision += 1;
+        self.data.revision
+    }
     pub(crate) fn modular_revision(&self) -> u64 {
         self.data.modular_revision
     }

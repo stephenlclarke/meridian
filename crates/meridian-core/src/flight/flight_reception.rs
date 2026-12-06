@@ -8,8 +8,8 @@ mod persistence;
 mod sight;
 
 pub const FLIGHT_RECEPTION_MAX_BERTH_RECORDS: usize = 16;
-const MAX_RECORDS: usize = 128;
-const MAX_ACTIVE: usize = 3;
+pub(super) const MAX_RECORDS: usize = 128;
+pub(super) const MAX_ACTIVE: usize = 3;
 const INVALID: SaveError =
     SaveError::InvalidState("T01 permission, approach or terminal chronology");
 
@@ -259,14 +259,30 @@ impl World {
         }
         Ok(())
     }
-    // Only implemented owners count: original G02, G04, T02, T01 and T04.
     pub(super) fn original_service_occupancy(&self) -> (usize, usize) {
-        let (records, active) = self.flight_reception.occupancy();
-        let (t04_records, t04_active) = self.navigation_trade.occupancy();
-        let (passenger_records, passenger_active) = self.modular.passenger_occupancy();
-        let practice_count = self.practice_history.len() + usize::from(self.practice.is_some());
+        self.projected_service_occupancy(
+            &self.flight_reception,
+            self.practice,
+            &self.practice_history,
+            &self.navigation_trade,
+            &self.modular,
+        )
+    }
+    pub(super) fn projected_service_occupancy(
+        &self,
+        lesson: &State,
+        practice: Option<super::practice::Practice>,
+        history: &[super::practice::Practice],
+        trade: &super::navigation_trade::State,
+        modular: &super::modular::State,
+    ) -> (usize, usize) {
+        let (records, active) = lesson.occupancy();
+        let (t04_records, t04_active) = trade.occupancy();
+        let (passenger_records, passenger_active) = modular.passenger_occupancy();
+        let practice_count = history.len() + usize::from(practice.is_some());
         (
             records
+                + self.cold_chain.issued()
                 + passenger_records
                 + t04_records
                 + practice_count
@@ -275,10 +291,11 @@ impl World {
                     .as_ref()
                     .map_or(0, |s| s.state.retained_mission_records()),
             active
+                + usize::from(self.cold_chain.active())
                 + passenger_active
                 + t04_active
                 + usize::from(self.active_freight_job().is_some())
-                + usize::from(self.practice.is_some_and(|p| !p.reception_is_terminal())),
+                + usize::from(practice.is_some_and(|p| !p.reception_is_terminal())),
         )
     }
     pub(super) fn original_service_has_capacity(&self) -> bool {

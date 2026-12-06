@@ -5,3 +5,11 @@ From Renas, plot individual jumps to Lareria, Ilris, Cesarin, Vavetha, Celis and
 Refuel at Lareria. Beyond that stop, use fitted Fuel Scoops for the remaining journey. One tested ordinary loadout uses two purchased Fuel Storage Units and paid Fuel Scoops. Use shallow passes and let the cabin cool before spooling the drive. Existing three-station market route estimates remain available for their original destinations.
 
 The frozen L337 ordinary clinic service names Cedamar main orbital as G01-S085 and Celalen main orbital as G01-S241. Their original contract and route are in the [native clinic pack](https://github.com/stephenlclarke/l337/blob/19a177e66093716928947f7246e0b664e4a6ad07/Sources/L337Core/Resources/ScriptPacks/l337-cold-chain/manifest.toml). This navigation increment admits the physical journey.
+
+## Cold-chain clinic service
+
+Dock at Cedamar main orbital, open the local System screen and select **Clinic desk (K)**. Review the offer and confirm pickup. Before the jump into Cedamar, keep enough fuel for the onward leg to Celalen. The desk checks the current fuel and fitted drive range before issuing a sample. Each of the six numbered samples occupies one tonne. Ordinary service work shares a limit of three active jobs. This hazard-tier-zero offer requires no passenger berth or paid accreditation.
+
+Carry the sample to Celalen main orbital within 2,700 seconds of flight after pickup. The flight display gives the oldest sample's time remaining. Time at berth and time spent paused preserve its integrity. Continue restores the original deadline.
+
+At Celalen, open the clinic desk and confirm arrival. Open it again to confirm the receiving handoff. The handoff releases the tonne and pays 405 CR. The first successful reception records the Cold-chain service clue. Expired and lost samples consume their original stock unit and pay nothing.

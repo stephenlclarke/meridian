@@ -1015,6 +1015,10 @@ fn scoop_for_jump(world: &mut World, minimum: u16) {
 }
 
 pub(in crate::flight) fn journey_by_clinic_corridor(world: &mut World, station: SystemId) {
+    journey_to_orbital(world, station, station == SystemId::CEDAMAR);
+}
+
+fn journey_to_orbital(world: &mut World, station: SystemId, reserve_clinic_fuel: bool) {
     use crate::navigation::{CHART_DESTINATIONS, DockOrigin, OriginalNavigation};
     assert!(CHART_DESTINATIONS.contains(&station));
     let departure = world.current_dock_context().unwrap();
@@ -1022,7 +1026,16 @@ pub(in crate::flight) fn journey_by_clinic_corridor(world: &mut World, station: 
         .unwrap()
         .distance_ly(departure.system(), station)
         .unwrap();
-    let minimum = (10.0 * distance).ceil() as u16;
+    // A clinic offer checks the next leg against the fuel actually on board at pickup.
+    let onward = if reserve_clinic_fuel {
+        OriginalNavigation::bundled()
+            .unwrap()
+            .distance_ly(station, SystemId::CELALEN)
+            .unwrap()
+    } else {
+        0.0
+    };
+    let minimum = (10.0 * distance).ceil() as u16 + (10.0 * onward).ceil() as u16;
     if departure.system() == SystemId::LARERIA {
         world.request_refuel(world.snapshot().tick).unwrap();
     }
@@ -1056,7 +1069,15 @@ pub(in crate::flight) fn journey_by_clinic_corridor(world: &mut World, station: 
 }
 
 pub(in crate::flight) fn earned_cedamar(seed: u64) -> World {
+    earn_clinic_arrival(seed, true)
+}
+
+fn earn_clinic_arrival(seed: u64, reserve_clinic_fuel: bool) -> World {
     let mut world = earned_world(seed);
+    module(
+        &mut world,
+        ModuleKind::Cabin(crate::CabinGrade::PackedStasis),
+    );
     module(&mut world, ModuleKind::FuelScoops);
     module(&mut world, ModuleKind::FuelStorage);
     module(&mut world, ModuleKind::FuelStorage);
@@ -1068,7 +1089,11 @@ pub(in crate::flight) fn earned_cedamar(seed: u64) -> World {
         .fewest_jumps(origin, SystemId::CEDAMAR, reach, reach)
         .unwrap();
     for station in path.into_iter().skip(1) {
-        journey_by_clinic_corridor(&mut world, station);
+        journey_to_orbital(
+            &mut world,
+            station,
+            reserve_clinic_fuel && station == SystemId::CEDAMAR,
+        );
     }
     world
 }
@@ -1077,4 +1102,40 @@ pub(in crate::flight) fn earned_cedamar(seed: u64) -> World {
 fn original_clinic_ports_require_physical_entry_and_retain_the_current_visit_on_continue() {
     let mut world = earned_cedamar(19407);
     journey_by_clinic_corridor(&mut world, SystemId::CELALEN);
+}
+
+#[test]
+fn destroying_the_loaded_clinic_carrier_ends_original_custody_without_reception() {
+    let mut world = earned_cedamar(19410);
+    let pickup = world.review_clinic_desk().unwrap();
+    world.prepare_clinic(pickup).unwrap().commit();
+    let cash = world.credits_tenths();
+    solar_approach(&mut world);
+    for _ in 0..3000 {
+        if world.combat_snapshot().unwrap().player.destroyed {
+            break;
+        }
+        let speed = if ratio(&world) > 1.95 { 34.3 } else { 0.0 };
+        cruise(&mut world, speed);
+    }
+    assert!(world.combat_snapshot().unwrap().player.destroyed);
+    let cold = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    assert_eq!(cold.cold_chain.issued(), 1);
+    assert_eq!(cold.oldest_clinic_sample(), None);
+    assert!(!cold.clinic_family_completed());
+    assert_eq!(cold.credits_tenths(), cash);
+}
+
+#[test]
+fn clinic_refuses_an_offer_until_the_actual_onward_leg_is_fuelled() {
+    let world = earn_clinic_arrival(19413, false);
+    assert_eq!(
+        world.current_dock_context().unwrap().system(),
+        SystemId::CEDAMAR
+    );
+    assert_eq!(
+        world.review_clinic_desk().unwrap_err(),
+        "Pickup requires enough fuel and drive range to reach Celalen"
+    );
+    assert_eq!(world.cold_chain.issued(), 0);
 }

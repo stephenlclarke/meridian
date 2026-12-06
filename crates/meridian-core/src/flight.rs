@@ -77,6 +77,8 @@ pub use combat::{
 pub use shield::ShieldGrade;
 mod equipment;
 pub use equipment::{EquipmentPreparationError, PreparedEquipment};
+mod cold_chain;
+pub use cold_chain::{ClinicAction, ClinicReview, PreparedClinic};
 mod mission;
 mod persistence;
 mod practice;
@@ -212,6 +214,7 @@ pub struct World {
     navigation_route: Option<crate::navigation::RoutePlan>,
     jump_journal: crate::navigation::JumpJournal,
     commander_account: Option<CommanderAccount>,
+    cold_chain: cold_chain::State,
     freight_session: Option<mission::FreightSession>,
     station_markets: Option<crate::station_services::StationMarkets>,
     pulse: weapons::PulseResources,
@@ -266,6 +269,7 @@ impl World {
             navigation_route: None,
             jump_journal: crate::navigation::JumpJournal::default(),
             commander_account: None,
+            cold_chain: cold_chain::State::default(),
             freight_session: None,
             station_markets: None,
             pulse: weapons::PulseResources::default(),
@@ -601,6 +605,14 @@ impl World {
     pub fn step(&mut self, input: FlightInput) -> Result<(), StepError> {
         if self.is_paused() {
             return Err(StepError::Paused);
+        }
+        if self.commander_account.as_ref().is_some_and(|a| {
+            a.revision() > u64::MAX - 3
+                && a.revision()
+                    .checked_add(u64::from(self.cold_chain.active()))
+                    .is_none()
+        }) {
+            return Err(StepError::TickOverflow);
         }
         input.validate()?;
         if let Some(result) = self.controlled_hull_step(input) {
@@ -1034,6 +1046,7 @@ impl World {
             self.reconcile_navigation_route(entry);
         }
         self.refresh_deferred_renas_mule();
+        self.observe_clinic();
         self.observe_flight_reception(flight_reception_start);
         if let Some((session, epoch)) = self.freight_session.as_mut().zip(mission_epoch) {
             session.rebind_dock(navigation.and_then(NavigationState::dock), epoch);

@@ -283,6 +283,35 @@ impl Profile {
         Ok(())
     }
 
+    pub(crate) fn clinic(&mut self, review: meridian_core::ClinicReview) -> Result<String, String> {
+        self.require_profile()?;
+        if !self.playing || self.is_medusa_preview() {
+            return Err("Open an ordinary commander to use the clinic".into());
+        }
+        let prepared = self.world.prepare_clinic(review)?;
+        let published = self
+            .store
+            .as_ref()
+            .ok_or("Clinic needs profile storage")?
+            .save(prepared.bytes(), MAX_SAVE_FILE_BYTES)
+            .map_err(|e| format!("Clinic confirmation could not be saved: {e}"))?;
+        prepared.commit();
+        self.has_save = true;
+        self.session.invalidate();
+        let result = match review.action {
+            meridian_core::ClinicAction::Collect => {
+                "Sample collected. Fly to Celalen with its seal intact."
+            }
+            meridian_core::ClinicAction::VerifyArrival(_) => {
+                "Arrival verified. Review the clinic handoff to settle."
+            }
+            meridian_core::ClinicAction::Receive(_) => {
+                "Clinic received the sample and paid 405 CR."
+            }
+        };
+        publication_message(published, result.into())
+    }
+
     pub fn command(&mut self, action: Action) -> Result<String, String> {
         self.require_profile()?;
         if self.is_medusa_preview() {

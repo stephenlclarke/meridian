@@ -3,7 +3,7 @@ use super::{
     ObjectRecord, OfferQuantity, PlanetPreview, RangeRing, Rect, Review, Screen, Stamp, Viewport,
     controller::DockedScreens, money,
 };
-use meridian_core::station_services::CommodityId;
+use meridian_core::{navigation::SystemId, station_services::CommodityId};
 
 fn fit(text: &str, width: f64) -> String {
     text.chars()
@@ -760,6 +760,19 @@ fn system(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
             ),
             Control::Key(Key::NextBody),
             true,
+            None,
+        );
+    }
+    if c.world.current_dock_context().is_some_and(|dock| {
+        dock.system() == s.selected_world
+            && [SystemId::CEDAMAR, SystemId::CELALEN].contains(&dock.system())
+    }) {
+        button(
+            f,
+            "Clinic desk (K)",
+            Rect::new(body.x + 166.0, body.y + body.height - 26.0, 144.0, 24.0),
+            Control::Key(Key::Clinic),
+            !c.paused,
             None,
         );
     }
