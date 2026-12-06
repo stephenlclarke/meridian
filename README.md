@@ -32,7 +32,21 @@ The development source also provides a separate Goshawk Mk II Custom Showroom an
 
 Medusa (SH171) can be inspected in the station Showroom. The source package preserves both original meshes and the inspection shield. The Showroom lists the verified empty stock dry mass. [Medusa inspection and flight limits](integration/sh171-medusa/README.md)
 
-Preview 12 offers 115 selectable stock previews in the ordinary station Showroom. This includes 109 validated Hull Studio schema-1 fleet packages and six original stock models. Cheetah (SH082) and the 22 outstanding entries in the final fleet intake remain outside the preview registry. These are catalogue previews, not new ships for purchase or flight. [Hull Studio](docs/HULL-STUDIO.md) also opens a local or archived preview in a disposable Showroom session without changing the player's ship. The earlier 37-preview Mac build passed the stock loader and station Showroom tests; the final Mac package displayed a native nested Showroom frame. Interactive Windows Showroom rendering remains unverified. [Outstanding fleet scope](docs/IMPLEMENTATION-STATUS.md#outstanding-fleet-inspection-scope)
+Preview 12 offers 115 selectable stock previews in the ordinary station Showroom. This includes 109 validated Hull Studio schema-1 fleet packages and six original stock models. That release excluded Cheetah (SH082) and 22 entries in the final fleet intake. These are catalogue previews, not new ships for purchase or flight. [Hull Studio](docs/HULL-STUDIO.md) also opens a local or archived preview in a disposable Showroom session without changing the player's ship. The earlier 37-preview Mac build passed the stock loader and station Showroom tests; the final Mac package displayed a native nested Showroom frame. Interactive Windows Showroom rendering remains unverified. [Outstanding fleet scope](docs/IMPLEMENTATION-STATUS.md#outstanding-fleet-inspection-scope)
+
+The development source adds the [Serval Fighter](docs/SERVAL-GAMEPLAY-ENVELOPE.md), [Vulture Mk I](docs/VULTURE-MK-I-GAMEPLAY-ENVELOPE.md), [Newt Escape Pod](integration/sh040-newt-escape-pod/README.md), [Zebu](docs/ZEBU-GAMEPLAY-ENVELOPE.md), [Panther Scout](integration/sh033-panther-scout/README.md), [Panther Explorer](docs/PANTHER-EXPLORER-GAMEPLAY-ENVELOPE.md), [Okapi](docs/OKAPI-GAMEPLAY-ENVELOPE.md), [Ibex](docs/IBEX-GAMEPLAY-ENVELOPE.md) and [Harrier](docs/HARRIER-GAMEPLAY-ENVELOPE.md) for stock inspection.
+
+Stock inspection also includes Vulture Mk II (SH038) and Vulture Mk III (SH039). Each archive keeps all 8,272 detailed faces and 3,016 original native faces.
+
+The development build adds [Cheetah (SH082)](docs/CHEETAH-SHIELD.md) to the station Showroom. Its 512-face native candidate retains the 24 measured original contacts, including the four service-well contacts lost in the earlier candidate.
+
+The development build adds [Redtail Mk III (SH103)](docs/REDTAIL-MK-III-INSPECTION.md) to the station Showroom. Its original 2,328-face detailed mesh and 140-face native mesh use the source calibration of one metre per unit.
+
+The development catalogue also includes [Besra (SH108)](docs/BESRA-INSPECTION.md), [Salamander Station (SH141)](docs/SALAMANDER-STATION-INSPECTION.md), [Lion Bastion (SH156)](docs/LION-BASTION-INSPECTION.md), [Wolf Citadel (SH161)](docs/WOLF-CITADEL-INSPECTION.md), [Larvaal Probe (SH162)](docs/LARVAAL-PROBE-INSPECTION.md) and [Toad Drug Factory (SH164)](docs/TOAD-DRUG-FACTORY-INSPECTION.md).
+
+The station Showroom also displays the [existing SH001 Mule flight model](docs/MULE-RENDERER.md#station-showroom) with its original artwork and 34 support groups.
+
+The [original catalogue inspection table](docs/ORIGINAL-CATALOGUE-INSPECTIONS.md) lists further models by ID and source. The [station inspection table](docs/ORIGINAL-STATION-INSPECTIONS.md) records the registered station meshes. The source Showroom now has 144 previews.
 
 The separate [Medusa player flight preview](integration/sh171-medusa-preview/README.md) uses a dedicated profile and the admitted reduced flight geometry. On signed Mac build `5a924315`, the original SH171 artwork was visible in actual flight at 50.30/50.30. A cold restart restored the same ship, speed and expanded 32 t hold. Native docking return and fit-limit refusal were not observed in that run. Ordinary progression, fabrication and exchange do not grant the Medusa. See the [Preview 12 validation record](docs/IMPLEMENTATION-STATUS.md#published-preview-12) for final-package checks.
 

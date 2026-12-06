@@ -287,6 +287,9 @@ tools/prepare_saker_geometry.py text eol=lf
 tools/prepare_saker_studio.py text eol=lf
 tools/verify_saker_geometry.py text eol=lf
 tools/hull_contact_geometry.py text eol=lf
+tools/hull_contact_replay.py text eol=lf
+tools/hull_fit_replay.py text eol=lf
+tools/hull_source_replay.py text eol=lf
 tools/vulture_mk_i_exact_fit.py text eol=lf
 
 # Stag Liner replay helpers have published byte hashes.
@@ -647,3 +650,89 @@ integration/sh073-griffon-spectre/ARCHIVE-FIT-SUPPORT-FANS.json text eol=lf
 # Shared algorithm pinned by the directed hull measurement receipts.
 tools/directed_hull_fit.py text eol=lf
 tools/fleet_hull_measurement.py text eol=lf
+# SH041 exact certificate source tools; no broad newline override.
+tools/measure_serval_fighter.py text eol=lf
+tools/prepare_serval_studio.py text eol=lf
+tools/measure_serval_surface_fit.py text eol=lf
+tools/verify_serval_station.py text eol=lf
+tools/verify_serval_studio.py text eol=lf
+tools/measure_goshawk_surface_fit.py text eol=lf
+tools/import_goshawk_envelope_source.py text eol=lf
+tools/encode_goshawk_visual.py text eol=lf
+
+# Vulture Mk I replay helpers have published byte hashes.
+tools/measure_vulture_mk_i_air.py text eol=lf
+tools/prepare_vulture_mk_i_geometry.py text eol=lf
+tools/prepare_vulture_mk_i_studio.py text eol=lf
+tools/verify_vulture_mk_i_geometry.py text eol=lf
+
+# Newt source records and validator receipts have published byte hashes.
+assets/fleet/sh040/** -text
+integration/sh040-newt-escape-pod/*.json text eol=lf
+tools/measure_newt_escape_pod.py text eol=lf
+tools/measure_newt_escape_pod_fit.py text eol=lf
+tools/prepare_newt_escape_pod_studio.py text eol=lf
+tools/verify_newt_escape_pod.py text eol=lf
+
+# Zebu source and report hashes use LF on every platform.
+tools/measure_zebu.py text eol=lf
+tools/measure_zebu_surface_fit.py text eol=lf
+tools/prepare_zebu_studio.py text eol=lf
+tools/verify_zebu_station.py text eol=lf
+
+# Scout source and measurements must replay identically on CRLF checkouts.
+assets/fleet/sh033/** -text
+integration/sh033-panther-scout/*.json -text
+tools/measure_panther_scout.py text eol=lf
+tools/measure_panther_scout_fit.py text eol=lf
+tools/prepare_panther_scout_studio.py text eol=lf
+tools/verify_panther_scout_station.py text eol=lf
+
+# The Explorer certificates authenticate these source bytes.
+tools/measure_panther_explorer.py text eol=lf
+tools/measure_panther_explorer_air.py text eol=lf
+tools/prepare_panther_explorer_geometry.py text eol=lf
+tools/prepare_panther_explorer_studio.py text eol=lf
+tools/verify_panther_explorer_geometry.py text eol=lf
+
+# The Okapi certificates bind the original source and current measurement tools.
+tools/measure_okapi.py text eol=lf
+tools/measure_okapi_air.py text eol=lf
+tools/prepare_okapi_geometry.py text eol=lf
+tools/prepare_okapi_studio.py text eol=lf
+tools/verify_okapi_geometry.py text eol=lf
+
+# Ibex numerical and source certificate inputs use canonical bytes.
+tools/measure_ibex.py text eol=lf
+tools/measure_ibex_air.py text eol=lf
+tools/prepare_ibex_geometry.py text eol=lf
+tools/prepare_ibex_studio.py text eol=lf
+tools/verify_ibex_geometry.py text eol=lf
+
+# The Harrier source and probe calculations use pinned LF bytes.
+tools/measure_harrier.py text eol=lf
+tools/measure_harrier_air.py text eol=lf
+tools/prepare_harrier_geometry.py text eol=lf
+tools/prepare_harrier_studio.py text eol=lf
+tools/verify_harrier_geometry.py text eol=lf
+
+assets/fleet/sh002/resource.toml -text
+
+assets/fleet/sh003/resource.toml -text
+
+assets/fleet/sh004/resource.toml -text
+
+assets/fleet/sh005/resource.toml -text whitespace=-blank-at-eof
+assets/fleet/sh005/archived-native.json -text
+
+assets/fleet/sh006/resource.toml -text
+assets/fleet/sh006/archived-native.json -text
+
+assets/fleet/sh007/resource.toml -text
+
+assets/fleet/sh011/resource.toml -text
+
+assets/fleet/sh024/resource.toml -text
+
+assets/fleet/sh028/resource.toml -text
+assets/fleet/sh028/archived-native.json -text
