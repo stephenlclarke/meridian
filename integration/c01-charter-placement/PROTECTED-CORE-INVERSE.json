@@ -3,23 +3,28 @@
   "files": {
     "flight.rs": {
       "beforeSHA256": "def9bea7706ed2b7f02213c505a7f520079954e4b2d5dcf94a273e262a6d3220",
-      "afterSHA256": "7239b95d923446cf657cca91ab6bb2a1c340606ac652ed9367f22341473382c1",
+      "afterSHA256": "b673d0c272c7c0512fb33bea941ca86ac9cf016f01027def71780d65dc821ded",
       "hunks": [
         {
           "offset": 1785,
           "before": "    CharterAssignment, CharterChallenge, CharterInquiryReview, CharterMandate,\n",
-          "after": "    CharterAssignment, CharterChallenge, CharterInquiryReview, CharterMandate, CharterSurveySite,\n"
+          "after": "    CharterApparatus, CharterAssignment, CharterChallenge, CharterInquiryReview, CharterMandate,\n    CharterSurveySite,\n"
         },
         {
-          "offset": 25125,
+          "offset": 25147,
           "before": "",
           "after": "            self.admit_charter_site();\n"
+        },
+        {
+          "offset": 29489,
+          "before": "",
+          "after": "                    }),\n                );\n            }\n            if self\n                .charter_apparatus()\n                .is_some_and(|fixture| !fixture.motion_clear(data, before, after, angular_travel))\n            {\n                let mut stopped = self.state;\n                stopped.tick = next.tick;\n                stopped.speed = 0.0;\n                stopped.motion_refusal = Some(MotionRefusal::CharterFixtureContact);\n                return self.publish_step(\n                    stopped,\n                    Some(solar::Motion::Stopped {\n                        input,\n                        kind: solar::StopKind::CharterFixture,\n"
         }
       ]
     },
     "flight/persistence.rs": {
       "beforeSHA256": "37330187086a0c69c7ff722504decca21f1600942633d8261bf6a6d4a2cb4f43",
-      "afterSHA256": "f05ef533699de172fcd8fb3485b84a4eeebcfcbd158d7befbd35fbef39bf5a0c",
+      "afterSHA256": "6acfa5d3850a6f5c3797d2c1ce621e2da1d6f69d7bf376249a7a96af42b0c314",
       "hunks": [
         {
           "offset": 865,
@@ -47,9 +52,24 @@
           "after": "        if deployment_expected {\n            if tag != Some(*DEPLOYMENT_MAGIC) {\n                return Err(SaveError::InvalidEncoding);\n            }\n            candidate.charter_inquiry.deployment =\n                Some(super::charter_inquiry::Deployment::decode(&mut r)?);\n            tag = next_tag(&mut r)?;\n        }\n"
         },
         {
-          "offset": 32148,
+          "offset": 32050,
+          "before": "",
+          "after": "        if self.state.motion_refusal == Some(MotionRefusal::CharterFixtureContact)\n            && self.charter_apparatus().is_none()\n        {\n            return Err(SaveError::InvalidState(\n                \"C01 fixture contact without apparatus\",\n            ));\n        }\n"
+        },
+        {
+          "offset": 32422,
           "before": "",
           "after": "            if let Some(deployment) = &self.charter_inquiry.deployment {\n                deployment.validate(self, mandate)?;\n            }\n"
+        },
+        {
+          "offset": 43371,
+          "before": "",
+          "after": "        Some(MotionRefusal::CharterFixtureContact) => 6,\n"
+        },
+        {
+          "offset": 44206,
+          "before": "",
+          "after": "        6 if version >= 16 => Some(MotionRefusal::CharterFixtureContact),\n"
         }
       ]
     },
@@ -82,12 +102,12 @@
     },
     "lib.rs": {
       "beforeSHA256": "250a845000495d1de7735322494e5eb79d029fe962965439fdf444dd80279b41",
-      "afterSHA256": "df74e328f1bf70762a5f9eb78bb49f65a3f10af2f68783021011e20b06cab96c",
+      "afterSHA256": "72eed8cffa312ac4dcb726a5c42c4b8386ba0a3e1bfe41899b605a97ed5449a5",
       "hunks": [
         {
           "offset": 2949,
           "before": "pub use flight::{CharterAssignment, CharterChallenge, CharterInquiryReview, CharterMandate};\n",
-          "after": "pub use flight::{\n    CharterAssignment, CharterChallenge, CharterInquiryReview, CharterMandate, CharterSurveySite,\n};\n"
+          "after": "pub use flight::{\n    CharterApparatus, CharterAssignment, CharterChallenge, CharterInquiryReview, CharterMandate,\n    CharterSurveySite,\n};\n"
         }
       ]
     },
@@ -125,6 +145,22 @@
           "offset": 5531,
           "before": "",
           "after": "    // A later collection cannot erase the shard from a prior orbital site survey.\n    assert!(collected.pending_ore_at(36, 36).is_empty());\n    assert_eq!(collected.pending_ore_at(96, 95), state.pending_ore(95));\n    assert!(collected.pending_ore_at(97, 97).is_empty());\n    let departed = state.prepare_departure(receipt.owner, SystemId::RENAS, 105);\n    assert_eq!(departed.pending_ore_at(104, 100), state.pending_ore(100));\n    assert!(departed.pending_ore_at(105, 100).is_empty());\n"
+        }
+      ]
+    },
+    "station.rs": {
+      "beforeSHA256": "3d11e37faf7523d386a1cba86240b5de19403ed2a7d34f3ad5db2237041ad98a",
+      "afterSHA256": "e64c062affdd540c703d12f92311de2816e7dc5127716c039339a13c6e3e9065",
+      "hunks": [
+        {
+          "offset": 1303,
+          "before": "",
+          "after": "    CharterFixtureContact,\n"
+        },
+        {
+          "offset": 14923,
+          "before": "    fn motion_clear_geometry(\n",
+          "after": "    pub(crate) fn motion_clear_geometry(\n"
         }
       ]
     }

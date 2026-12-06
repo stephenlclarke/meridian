@@ -810,6 +810,13 @@ impl World {
             self.state.tick,
             account.fuel_tenths(),
         )?;
+        if self.state.motion_refusal == Some(MotionRefusal::CharterFixtureContact)
+            && self.charter_apparatus().is_none()
+        {
+            return Err(SaveError::InvalidState(
+                "C01 fixture contact without apparatus",
+            ));
+        }
         if let Some(mandate) = self.charter_mandate() {
             mandate.validate(self, nav)?;
             if let Some(deployment) = &self.charter_inquiry.deployment {
@@ -1084,6 +1091,7 @@ pub(super) fn write_flight(w: &mut Writer, s: &Snapshot) {
         Some(MotionRefusal::CelestialContact) => 3,
         Some(MotionRefusal::NpcContact) => 4,
         Some(MotionRefusal::AsteroidContact) => 5,
+        Some(MotionRefusal::CharterFixtureContact) => 6,
     });
 }
 pub(super) fn read_flight(r: &mut Reader<'_>, version: u16) -> Result<Snapshot, SaveError> {
@@ -1104,6 +1112,7 @@ pub(super) fn read_flight(r: &mut Reader<'_>, version: u16) -> Result<Snapshot, 
         3 => Some(MotionRefusal::CelestialContact),
         4 if version >= 15 => Some(MotionRefusal::NpcContact),
         5 if version >= 16 => Some(MotionRefusal::AsteroidContact),
+        6 if version >= 16 => Some(MotionRefusal::CharterFixtureContact),
         _ => return Err(SaveError::InvalidEncoding),
     };
     Ok(Snapshot {

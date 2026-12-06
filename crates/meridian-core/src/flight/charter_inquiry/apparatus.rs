@@ -1,6 +1,7 @@
 //! Closed meshes of the four C01 physical parts, in source metres.
 //! The receiver is face zero of each head. Its opposite face joins the support.
-use crate::docking::{Basis3, Vec3};
+use crate::docking::{Basis3, RigidPose, Vec3};
+use crate::station::OriginalStationData;
 
 #[derive(Clone, Copy)]
 pub(super) struct Part {
@@ -50,6 +51,72 @@ impl Part {
 
     fn face(self, index: usize) -> [Vec3; 4] {
         FACES[index].map(|i| self.vertex(i))
+    }
+}
+
+/// Geometry in the reserved host frame. Rendering and swept player contact use
+/// the same four closed indexed meshes, including both sides of each joint.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CharterApparatus {
+    pub(super) frame: RigidPose,
+}
+
+impl CharterApparatus {
+    pub fn frame(self) -> RigidPose {
+        self.frame
+    }
+    pub fn local_faces(self) -> impl Iterator<Item = (usize, usize, [Vec3; 4])> {
+        PARTS.into_iter().enumerate().flat_map(|(member, part)| {
+            (0..FACES.len()).map(move |face| (member, face, part.face(face)))
+        })
+    }
+    fn world_point(self, point: Vec3) -> Vec3 {
+        let offset = self.frame.orientation.apply(point);
+        let origin = self.frame.position;
+        Vec3::new(
+            origin.x + offset.x,
+            origin.y + offset.y,
+            origin.z + offset.z,
+        )
+    }
+    pub(in crate::flight) fn motion_clear(
+        self,
+        data: &OriginalStationData,
+        start: RigidPose,
+        end: RigidPose,
+        angular: f64,
+    ) -> bool {
+        // A rigid rotation cannot enlarge the source radius. The L1 bound
+        // 301 + 101 + 3 encloses all four parts. An axis separating the
+        // complete translation segment and both radii excludes any corner.
+        let r = (405.0 + data.player_radius() + 1.0).next_up();
+        let a = start.position;
+        let b = end.position;
+        let c = self.frame.position;
+        if [(a.x, b.x, c.x), (a.y, b.y, c.y), (a.z, b.z, c.z)]
+            .into_iter()
+            .any(|(u, v, center)| {
+                u.min(v) > (center + r).next_up() || u.max(v) < (center - r).next_down()
+            })
+        {
+            return true;
+        }
+        PARTS.into_iter().all(|part| {
+            let vertices: [Vec3; 8] = std::array::from_fn(|i| self.world_point(part.vertex(i)));
+            let mut low = vertices[0];
+            let mut high = vertices[0];
+            for p in &vertices[1..] {
+                low = Vec3::new(low.x.min(p.x), low.y.min(p.y), low.z.min(p.z));
+                high = Vec3::new(high.x.max(p.x), high.y.max(p.y), high.z.max(p.z));
+            }
+            let triangles = FACES.into_iter().flat_map(|[a, b, c, d]| {
+                [
+                    [vertices[a], vertices[b], vertices[c]],
+                    [vertices[a], vertices[c], vertices[d]],
+                ]
+            });
+            data.motion_clear_geometry(start, end, angular, (low, high), triangles)
+        })
     }
 }
 

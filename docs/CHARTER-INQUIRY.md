@@ -15,9 +15,10 @@ Continue to see the case and its issuing station.
 On departure from the issuing station, the flight computer screens the orbital
 approach, nearby ships and moving objects. It reserves the first clear survey
 site. Open **Shift+J** and press **I** to read the range. The site keeps its
-orbital position when you move or Continue. The case still needs the physical
-apparatus, three flight measurements, bench calibration and independent audit
-before it can issue its clue.
+orbital position when you move or Continue. The long support carries three
+receiver heads. Their exposed front faces are amber. Your ship stops before
+the hull crosses a receiver or the support. Three flight measurements, bench
+calibration and independent audit are still required to earn the clue.
 
 ## Source
 

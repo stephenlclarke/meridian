@@ -43,6 +43,7 @@ pub struct SceneEffects<'a> {
     pub pulse: Option<&'a PulseShot>,
     pub mining: Option<asteroid_render::Scene<'a>>,
     pub missiles: &'a [meridian_core::ProjectileSnapshot],
+    pub charter: Option<meridian_core::CharterApparatus>,
     pub practice: Option<&'a [PracticeBeaconSnapshot; 3]>,
     pub celestial: Option<&'a crate::celestial::Scene>,
     pub docked: Option<&'a crate::docked_screens::Frame>,
@@ -261,6 +262,7 @@ impl Renderer {
             + 3 * 32 * 6
             + mesh::PULSE_VERTEX_COUNT
             + mesh::PRACTICE_VERTEX_COUNT
+            + mesh::CHARTER_VERTEX_COUNT
             + mesh::MISSILE_VERTEX_COUNT
             + asteroid_render::VERTEX_COUNT
             + asteroid_render::ORE_VERTEX_COUNT
@@ -625,6 +627,7 @@ impl Renderer {
             mining,
             missiles,
             practice,
+            charter,
             celestial,
             ..
         } = effects;
@@ -706,6 +709,9 @@ impl Renderer {
             &mut self.frame,
         )?;
         let additional_start = self.frame.len();
+        if let (Some(station), Some(fixture)) = (station, charter) {
+            mesh::append_charter_apparatus(snapshot, station, fixture, &mut self.frame)?;
+        }
         if let (Some(station), Some(beacons)) = (station, practice) {
             mesh::append_practice_beacons(snapshot, station, beacons, &mut self.frame)?;
         }

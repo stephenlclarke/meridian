@@ -685,7 +685,7 @@ impl Profile {
             ));
             if let Some(site) = self.world.charter_deployment_site() {
                 panel.lines.push(format!(
-                    "Survey site {}: {:.1} km from your ship. Orbital position reserved.",
+                    "Survey site {}: {:.1} km from your ship. Three receivers on one orbital support.",
                     site.index + 1,
                     site.range_metres / 1000.0
                 ));

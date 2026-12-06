@@ -190,6 +190,7 @@ impl Motion {
                 StopKind::Asteroid => 5,
                 StopKind::Station => 6,
                 StopKind::Entry => 7,
+                StopKind::CharterFixture => 8,
             },
         };
         let input = self.input();
@@ -219,6 +220,7 @@ impl Motion {
             5 => StopKind::Asteroid,
             6 => StopKind::Station,
             7 => StopKind::Entry,
+            8 => StopKind::CharterFixture,
             _ => return Err(INVALID),
         };
         Ok(Self::Stopped { input, kind })
@@ -307,6 +309,17 @@ pub(in crate::flight) fn replay_launch_step(
                 Motion::Stopped {
                     input,
                     kind: StopKind::Asteroid,
+                },
+                FlightMode::Launching,
+            )
+        } else if world
+            .charter_apparatus_at(owner.system, opening.tick)
+            .is_some_and(|fixture| !fixture.motion_clear(data, before, after, angular))
+        {
+            (
+                Motion::Stopped {
+                    input,
+                    kind: StopKind::CharterFixture,
                 },
                 FlightMode::Launching,
             )
@@ -446,6 +459,11 @@ pub(super) fn replay_motion<'a>(
     let asteroid_clear = || {
         world.mining_motion_clear_at_step(data, anchor.system, next_tick, before, after, angular)
     };
+    let fixture_clear = || {
+        world
+            .charter_apparatus_at(anchor.system, anchor.tick)
+            .is_none_or(|fixture| fixture.motion_clear(data, before, after, angular))
+    };
     let crosses = || data.crosses_aperture(before, after);
     let station_clear = || data.motion_clear(before, after, angular);
     let mule_blocked = || {
@@ -454,7 +472,8 @@ pub(super) fn replay_motion<'a>(
             .map_err(|_| INVALID)
     };
     let Motion::Stopped { kind, .. } = motion else {
-        if crosses() || !station_clear() || !asteroid_clear() || mule_blocked()? {
+        if crosses() || !station_clear() || !asteroid_clear() || !fixture_clear() || mule_blocked()?
+        {
             return Err(INVALID);
         }
         return Ok(attempted);
@@ -478,9 +497,11 @@ pub(super) fn replay_motion<'a>(
         }
         StopKind::Mule => mule_blocked()?,
         StopKind::Asteroid => !asteroid_clear(),
-        StopKind::Station => asteroid_clear() && !crosses() && !station_clear(),
+        StopKind::CharterFixture => asteroid_clear() && !mule_blocked()? && !fixture_clear(),
+        StopKind::Station => asteroid_clear() && fixture_clear() && !crosses() && !station_clear(),
         StopKind::Entry => {
             asteroid_clear()
+                && fixture_clear()
                 && crosses()
                 && !data.entry_clear(
                     before,

@@ -1,7 +1,7 @@
 //! World-owned admission of a screened orbital site. The case, flight epoch
 //! and local traffic are retained so that Continue can repeat the admission.
 use super::{
-    CharterMandate, CharterSurveySite, World,
+    CharterApparatus, CharterMandate, CharterSurveySite, World,
     placement::{candidate_frame, distance},
 };
 use crate::{
@@ -102,9 +102,13 @@ impl World {
         }
     }
 
-    pub fn charter_deployment_site(&self) -> Option<CharterSurveySite> {
+    pub(in crate::flight) fn charter_apparatus_at(
+        &self,
+        system: SystemId,
+        tick: u64,
+    ) -> Option<CharterApparatus> {
         let deployment = self.charter_inquiry.deployment.as_ref()?;
-        if self.combat_identity()?.system != deployment.opening.system {
+        if system != deployment.opening.system || tick < deployment.opening.tick {
             return None;
         }
         let station = self.station_at_visit(deployment.opening.visit)?;
@@ -114,6 +118,14 @@ impl World {
             pose.entrance_frame(station.port()).ok()?.outward(),
             deployment.index,
         );
+        Some(CharterApparatus { frame })
+    }
+    pub fn charter_apparatus(&self) -> Option<CharterApparatus> {
+        self.charter_apparatus_at(self.combat_identity()?.system, self.state.tick)
+    }
+    pub fn charter_deployment_site(&self) -> Option<CharterSurveySite> {
+        let deployment = self.charter_inquiry.deployment.as_ref()?;
+        let frame = self.charter_apparatus()?.frame();
         let [x, y, z] = self.state.position.map(f64::from);
         Some(CharterSurveySite {
             index: deployment.index,
@@ -131,6 +143,45 @@ mod tests {
 
     fn ok<T, E: std::fmt::Debug>(value: Result<T, E>) -> T {
         value.unwrap_or_else(|error| panic!("{error:?}"))
+    }
+
+    #[test]
+    fn c01_charter_flight_reaches_source_apparatus_and_stops_before_contact() {
+        let mut world = ok(World::new_commander(928));
+        let review = ok(world.review_charter_inquiry());
+        ok(world.confirm_charter_inquiry(review, |_| Ok(())));
+        ok(world.request_launch(world.snapshot().tick));
+        ok(world.step(FlightInput::default()));
+        let fixture = world
+            .charter_apparatus()
+            .unwrap_or_else(|| panic!("fixture"));
+        for _ in 0..200 {
+            if world.snapshot().speed == 0.0 {
+                break;
+            }
+            ok(world.step(FlightInput {
+                brake: true,
+                ..FlightInput::default()
+            }));
+        }
+        crate::flight::practice::tests::aim_at(&mut world, fixture.frame().position);
+        for _ in 0..5000 {
+            let before = world.snapshot();
+            ok(world.step(FlightInput {
+                throttle: 1.0,
+                ..FlightInput::default()
+            }));
+            let after = world.snapshot();
+            if after.motion_refusal == Some(crate::MotionRefusal::CharterFixtureContact) {
+                assert_eq!(after.position, before.position);
+                assert_eq!(after.speed, 0.0);
+                let restored = ok(World::from_save_bytes(&ok(world.save_bytes())));
+                assert_eq!(restored.charter_apparatus(), Some(fixture));
+                assert_eq!(restored.snapshot().motion_refusal, after.motion_refusal);
+                return;
+            }
+        }
+        panic!("flight did not reach its orbital survey apparatus");
     }
 
     #[test]
@@ -155,8 +206,11 @@ mod tests {
         }
         let saved = ok(world.save_bytes());
         assert_eq!(&saved[..8], b"MERC01F1");
+        // The checked decoder preserves the entire checkpoint. Public Continue
+        // then deliberately advances the review epoch and retains the same site.
+        let decoded = ok(World::decode_saved_world(&saved));
+        assert_eq!(ok(decoded.save_bytes()), saved);
         let cold = ok(World::from_save_bytes(&saved));
-        assert_eq!(ok(cold.save_bytes()), saved);
         let kept = cold
             .charter_deployment_site()
             .unwrap_or_else(|| panic!("cold deployment"));

@@ -31,6 +31,7 @@ pub enum FlightMode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MotionRefusal {
     AsteroidContact,
+    CharterFixtureContact,
     StationContact,
     EntryConditions,
     CelestialContact,
@@ -428,7 +429,7 @@ impl OriginalStationData {
             }),
         )
     }
-    fn motion_clear_geometry(
+    pub(crate) fn motion_clear_geometry(
         &self,
         start: RigidPose,
         end: RigidPose,

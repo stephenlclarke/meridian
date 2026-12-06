@@ -6,6 +6,7 @@ mod placement;
 use super::World;
 use crate::navigation::{DockContext, DockOrigin, SavedNavigationSummary, SystemId};
 use crate::save::{Reader, SaveError, Writer, checksum};
+pub use apparatus::CharterApparatus;
 pub(super) use deployment::Deployment;
 pub use placement::CharterSurveySite;
 use std::sync::Arc;

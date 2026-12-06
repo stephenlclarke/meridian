@@ -137,6 +137,7 @@ pub(super) enum StopKind {
     Traffic,
     Mule,
     Asteroid,
+    CharterFixture,
     Station,
     Entry,
 }
@@ -209,6 +210,7 @@ impl Motion {
                 StopKind::Celestial => MotionRefusal::CelestialContact,
                 StopKind::Traffic | StopKind::Mule => MotionRefusal::NpcContact,
                 StopKind::Asteroid => MotionRefusal::AsteroidContact,
+                StopKind::CharterFixture => MotionRefusal::CharterFixtureContact,
                 StopKind::Station => MotionRefusal::StationContact,
                 StopKind::Entry => MotionRefusal::EntryConditions,
             }),
