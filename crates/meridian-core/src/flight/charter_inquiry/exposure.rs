@@ -21,8 +21,9 @@ pub struct CharterReferenceExposure {
     last_clock: u64,
     visit: u64,
 }
-#[derive(Clone, Copy)]
 pub(in crate::flight) struct Endpoint {
+    anchor: crate::flight::solar::Anchor,
+    peers: crate::traffic::MissileScene,
     reading: CharterReceiverReading,
     player: RigidPose,
     pulse: CharterReferencePulse,
@@ -102,7 +103,20 @@ impl World {
                 }
             }
         }
+        let anchor = crate::flight::solar::State::anchor(
+            self.state,
+            owner.system,
+            owner.visit,
+            self.combat.physical_tick(),
+        );
+        let peers = self.traffic.missile_scene(
+            owner.system,
+            self.state.tick,
+            crate::traffic::SceneStage::Command(self.combat.emissions),
+        );
         Some(Endpoint {
+            anchor,
+            peers,
             reading,
             player,
             pulse,
@@ -119,6 +133,7 @@ impl World {
         input: FlightInput,
     ) {
         let prior = self.charter_inquiry.exposure.take();
+        let mut capture = self.charter_inquiry.capture.take();
         let Some(a) = opening else { return };
         let Some(b) = self.charter_exposure_endpoint() else {
             return;
@@ -135,39 +150,18 @@ impl World {
         // With unchanged attitude, World translates along the same sight line.
         // Both endpoint intersections then bound the entire range interval.
         // For a turn, bound the swept beam's change at the receiver plane.
-        let (_, _, pitch, yaw, roll) = self.player_hull_kind().flight_rates();
-        let arc =
-            f64::from(input.pitch.abs() * pitch + input.yaw.abs() * yaw + input.roll.abs() * roll)
-                / 60.0;
-        if arc != 0.0 {
-            let Some(fixture) = self.charter_apparatus() else {
-                return;
-            };
-            let plane = fixture.frame();
-            let cosine = a.player.orientation.z.dot(plane.orientation.z) - arc;
-            if cosine <= 0.0 {
-                return;
-            }
-            let d = a.player.orientation.z;
-            let p = a.player.position;
-            let r = a.reading.surface_metres;
-            let hit = Vec3::new(
-                p.x + r * d.x - plane.position.x,
-                p.y + r * d.y - plane.position.y,
-                p.z + r * d.z - plane.position.z,
-            );
-            let local = plane.orientation.inverse_coordinates(hit);
-            let (x, y) =
-                [(-300.0, 0.0), (0.0, 100.0), (300.0, 0.0)][usize::from(a.reading.ordinal)];
-            let travel = distance(a.player.position, b.player.position);
-            let bound = (travel + 1500.0 * arc) * (1.0 + 1.0 / cosine) + 1e-7;
-            if bound >= 1.0 - (local.x - x).abs().max((local.y - y).abs())
-                || r - bound < 250.0
-                || r + bound > 1500.0
-                || a.reading.aim_degrees + (arc + (travel / (r - travel)).atan()).to_degrees() > 2.0
-            {
-                return;
-            }
+        let Some(fixture) = self.charter_apparatus() else {
+            return;
+        };
+        if !sight_interval(
+            fixture,
+            self.player_hull_kind(),
+            a.player,
+            b.player,
+            a.reading,
+            input,
+        ) {
+            return;
         }
         let mut run = prior
             .filter(|v| {
@@ -200,6 +194,65 @@ impl World {
             run.first_pulse.get_or_insert(b.clock);
             run.last_pulse = Some(b.clock);
         }
+        let target = self.charter_inquiry.measurements.len();
+        if usize::from(run.ordinal) == target && run.qualified_ticks <= 720 {
+            if run.qualified_ticks == 1 {
+                capture = Some(super::measurements::Trace::new(a.anchor));
+            }
+            if let Some(mut trace) = capture {
+                trace.push(input, a.peers);
+                if run.qualified_ticks == 720 {
+                    if let (Some(first), Some(last), Some(period)) =
+                        (run.first_pulse, run.last_pulse, run.measured_period_ticks)
+                    {
+                        self.retain_charter_measurement(trace, b.anchor, first, last, period);
+                    }
+                } else {
+                    self.charter_inquiry.capture = Some(trace);
+                }
+            }
+        }
         self.charter_inquiry.exposure = Some(run);
     }
+}
+
+pub(super) fn sight_interval(
+    fixture: super::CharterApparatus,
+    hull: crate::PlayerHullKind,
+    before: RigidPose,
+    after: RigidPose,
+    reading: CharterReceiverReading,
+    input: FlightInput,
+) -> bool {
+    let (_, _, pitch, yaw, roll) = hull.flight_rates();
+    let arc =
+        f64::from(input.pitch.abs() * pitch + input.yaw.abs() * yaw + input.roll.abs() * roll)
+            / 60.0;
+    if arc != 0.0 {
+        let plane = fixture.frame();
+        let cosine = before.orientation.z.dot(plane.orientation.z) - arc;
+        if cosine <= 0.0 {
+            return false;
+        }
+        let d = before.orientation.z;
+        let p = before.position;
+        let r = reading.surface_metres;
+        let hit = Vec3::new(
+            p.x + r * d.x - plane.position.x,
+            p.y + r * d.y - plane.position.y,
+            p.z + r * d.z - plane.position.z,
+        );
+        let local = plane.orientation.inverse_coordinates(hit);
+        let (x, y) = [(-300.0, 0.0), (0.0, 100.0), (300.0, 0.0)][usize::from(reading.ordinal)];
+        let travel = distance(before.position, after.position);
+        let bound = (travel + 1500.0 * arc) * (1.0 + 1.0 / cosine) + 1e-7;
+        if bound >= 1.0 - (local.x - x).abs().max((local.y - y).abs())
+            || r - bound < 250.0
+            || r + bound > 1500.0
+            || reading.aim_degrees + (arc + (travel / (r - travel)).atan()).to_degrees() > 2.0
+        {
+            return false;
+        }
+    }
+    true
 }

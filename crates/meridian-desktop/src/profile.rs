@@ -683,6 +683,10 @@ impl Profile {
                 location.galaxy + 1,
                 location.system
             ));
+            panel.lines.push(format!(
+                "Recorded measurements: {} of 3.",
+                self.world.charter_measured_receivers()
+            ));
             if let Some(site) = self.world.charter_deployment_site() {
                 panel.lines.push(format!(
                     "Survey site {}: {:.1} km from your ship. Three receivers on one orbital support.",

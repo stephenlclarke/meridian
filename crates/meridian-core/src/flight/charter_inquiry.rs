@@ -4,7 +4,9 @@ mod apparatus;
 mod deployment;
 mod exposure;
 pub use exposure::CharterReferenceExposure;
+mod measurements;
 mod placement;
+pub(super) use measurements::Measurements;
 mod sight;
 use super::World;
 use crate::navigation::{DockContext, DockOrigin, SavedNavigationSummary, SystemId};
@@ -27,6 +29,8 @@ pub(super) struct State {
     pub(super) mandate: Option<CharterMandate>,
     pub(super) deployment: Option<Deployment>,
     exposure: Option<CharterReferenceExposure>,
+    capture: Option<measurements::Trace>,
+    pub(super) measurements: Measurements,
 }
 
 #[derive(Debug, Clone)]

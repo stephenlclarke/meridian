@@ -35,6 +35,10 @@ impl Deployment {
         })
     }
 
+    pub(super) fn birth_clock(&self) -> u64 {
+        self.opening.clock
+    }
+
     pub(super) fn age(&self, world: &World) -> Option<u64> {
         world.combat.physical_tick().checked_sub(self.opening.clock)
     }

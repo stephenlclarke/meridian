@@ -9,5 +9,5 @@
   "manifest": "integration/c01-charter-observation/PROTECTED-CORE-INVERSE.json",
   "base": "adaf60bc323f94fcfed974b343ea4e3d2b7393f0",
   "label": "Free charter receiver sight",
-  "sha256": "ad7ac338ed51bc6355ae64cdaa2506611938367b2e3840770ccb369c4bbfc39d"
+  "sha256": "de6e4ffc60a0cb31c4c71f56ed3637cef244b71762b815b12f25c340ba89579f"
 }

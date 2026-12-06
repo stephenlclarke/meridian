@@ -37,7 +37,7 @@ pub struct CharterReceiverReading {
 }
 
 impl CharterApparatus {
-    fn receiver_along(self, ray: RigidPose) -> Option<CharterReceiverReading> {
+    pub(super) fn receiver_along(self, ray: RigidPose) -> Option<CharterReceiverReading> {
         if super::placement::distance(ray.position, self.frame().position) > 1906.0 {
             return None;
         }
@@ -211,6 +211,7 @@ mod tests {
         for _ in 0..720 {
             ok(world.step(crate::FlightInput::default()));
         }
+        assert_eq!(world.charter_measured_receivers(), 1);
         let run = world
             .charter_reference_exposure()
             .unwrap_or_else(|| panic!("qualified dwell"));
@@ -234,6 +235,7 @@ mod tests {
         ok(world.request_pause(false, tick));
         let cold = ok(World::from_save_bytes(&ok(world.save_bytes())));
         assert!(cold.charter_reference_exposure().is_none());
+        assert_eq!(cold.charter_measured_receivers(), 1);
         ok(world.step(crate::FlightInput {
             yaw: 1.0,
             ..crate::FlightInput::default()
