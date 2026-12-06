@@ -1,0 +1,17 @@
+{
+  "id": "SH034",
+  "name": "Frog Station",
+  "revision": "0d8cc9ebe0018bf74b0d9fa10ef23b70339dd6b0",
+  "resource": "Sources/L337Core/Resources/Ships/SH034.toml",
+  "resourceSHA256": "e9407310b62ebcfd603fb51266e11e6b5bc1c00df9143dd32e47d8de5cf8c8f7",
+  "originalGeometry": "replacement-hulls/SH034-design.toml",
+  "originalGeometrySHA256": "72b115f13920c18166a75fa9959ec8b0051af4a957773a7da1dccfd3fbb03e4e",
+  "contract": "docs/fleet-design-v2/ships/SH034.toml",
+  "contractSHA256": "cfa885e19c022d6dfe201d03c009f9fad1859cd3ee1966eb9daf379f557622c1",
+  "archivedNative": "Sources/L337Core/Resources/OriginalFleetShowroomModels/SH034.json",
+  "archivedNativeSHA256": "98f044a3c3ee0dd83ccedffff8e27c075c0ea1e2facd22a68f372c45d7093e20",
+  "registeredNativeMatchesOriginalArchive": false,
+  "metresPerUnitExact": "1",
+  "nativeSource": "nativeDesign of the registered ship resource",
+  "license": "MIT"
+}

@@ -190,6 +190,12 @@ const DESCRIPTORS: &[StockDescriptor] = stock_registry! {
         fnv: 0xc92a_0036_3138_2c1b,
         export_fnv: Some(0x32b7_c3fd_2e9a_e7f3),
     },
+    stock_package!(
+        SH034,
+        "Frog Station",
+        "integration/sh034-frog-station/SH034-STUDIO.json",
+        0xa086_c50e_ae11_2a12
+    ),
     StockDescriptor {
         model: AvailableModel {
             object: "SH035",
@@ -927,7 +933,7 @@ mod tests {
     #[test]
     fn every_stock_descriptor_authenticates_its_own_source_and_real_preview() {
         let catalogue = ok(crate::docked_screens::Catalogue::bundled());
-        assert_eq!(STOCK_MODELS.len(), 138);
+        assert_eq!(STOCK_MODELS.len(), 139);
         assert!(
             STOCK_MODELS
                 .windows(2)

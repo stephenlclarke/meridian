@@ -102,6 +102,15 @@ class RegisteredInspectionTests(unittest.TestCase):
     def test_lion_citadel_retains_the_earlier_native_archive(self):
         self.check_earlier_native_archive("SH028", "integration/sh028-lion-citadel/SOURCE.json", 2408)
 
+    def test_frog_station_registered_meshes(self):
+        self.check_package(
+            "integration/sh034-frog-station/SOURCE.json",
+            "SH034", "Frog Station", 6328, 512,
+        )
+
+    def test_frog_station_retains_the_earlier_native_archive(self):
+        self.check_earlier_native_archive("SH034", "integration/sh034-frog-station/SOURCE.json", 1624)
+
     def test_documented_relative_check(self):
         script = ROOT / "tools/prepare_registered_inspection.py"
         with chdir(ROOT), patch.object(sys, "argv", [str(script), str(ASSAULT_RECEIPT), "--check"]):
