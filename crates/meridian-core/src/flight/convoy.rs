@@ -73,6 +73,7 @@ pub struct ConvoyTransport {
     registration: ConvoyRegistration,
     vessels: [Vessel; 2],
     commands: Vec<Command>,
+    encoded_len: usize,
     start_tick: u64,
     tick: u64,
 }
@@ -121,6 +122,7 @@ impl ConvoyTransport {
             registration,
             vessels,
             commands: vec![],
+            encoded_len: replay::HEADER_BYTES,
             start_tick: w.snapshot().tick,
             tick: w.snapshot().tick,
         })
@@ -171,11 +173,13 @@ impl ConvoyTransport {
         {
             return Err("First carrier still occupies the launch corridor");
         }
+        self.require_journal_room(1)?;
         self.vessels[i]
             .navigation
             .launch()
             .map_err(|_| "Carrier launch refused")?;
         self.vessels[i].frame = Some(frame);
+        self.encoded_len += 1;
         self.commands.push(Command::Launch(role));
         Ok(())
     }
@@ -184,6 +188,7 @@ impl ConvoyTransport {
         role: Carrier,
         chart: &OriginalNavigation,
     ) -> Result<(), &'static str> {
+        self.require_journal_room(1)?;
         let v = &mut self.vessels[role.index()];
         let position = v
             .frame
@@ -204,6 +209,7 @@ impl ConvoyTransport {
                 (v.drive, DriveGrade::Basic),
             )
             .map_err(|_| "Carrier drive refused transit")?;
+        self.encoded_len += 1;
         self.commands.push(Command::Transit(role));
         Ok(())
     }
@@ -318,7 +324,7 @@ impl ConvoyTransport {
         {
             return Err("Occupied arrival path");
         }
-        self.record_step(inputs);
+        self.record_step(inputs)?;
         self.vessels = next;
         self.tick = next_tick;
         Ok(())
