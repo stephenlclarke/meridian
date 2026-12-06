@@ -236,6 +236,9 @@ mod tests {
         let cold = ok(World::from_save_bytes(&ok(world.save_bytes())));
         assert!(cold.charter_reference_exposure().is_none());
         assert_eq!(cold.charter_measured_receivers(), 1);
+        ok(world.request_flight_view(crate::FlightView::Rear, tick));
+        ok(world.request_flight_view(crate::FlightView::Front, tick));
+        assert!(world.charter_reference_exposure().is_none());
         ok(world.step(crate::FlightInput {
             yaw: 1.0,
             ..crate::FlightInput::default()

@@ -33,6 +33,11 @@ pub(in crate::flight) struct Endpoint {
     emissions: u64,
 }
 impl World {
+    pub(in crate::flight) fn interrupt_charter_observation(&mut self) {
+        self.charter_inquiry.capture = None;
+        self.charter_inquiry.exposure = None;
+    }
+
     pub fn charter_reference_exposure(&self) -> Option<CharterReferenceExposure> {
         self.charter_inquiry.exposure
     }

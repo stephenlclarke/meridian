@@ -22,6 +22,17 @@
         }
       ]
     },
+    "flight/flight_reception.rs": {
+      "beforeSHA256": "66613ec89ba35f5dc6a398f7548ddc1c304c39674a9d20a34ec4467fcfa80984",
+      "afterSHA256": "ff093f0aeed216e31ca975b7974e7f093ce090faf70ef9be9f5a5907b936c93c",
+      "hunks": [
+        {
+          "offset": 7223,
+          "before": "",
+          "after": "        }\n        if view != FlightView::Front {\n            self.interrupt_charter_observation();\n"
+        }
+      ]
+    },
     "flight/persistence.rs": {
       "beforeSHA256": "6acfa5d3850a6f5c3797d2c1ce621e2da1d6f69d7bf376249a7a96af42b0c314",
       "afterSHA256": "18b436781ee0f6f6e6d19d993baa3a84062353c87ffa0df7f15b7811337c3fa5",
