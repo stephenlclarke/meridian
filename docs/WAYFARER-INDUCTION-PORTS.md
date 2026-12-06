@@ -51,3 +51,11 @@ With the key aboard, return to **W** at Enlirin. **Enter** reserves the custodia
 Launch from Enlirin after registration. The source encounter admits the Saiga in the station frame at the offset (10,000, 10,000, 3,000) metres once its local timer is ready and its hull clears the station, player and traffic. The desktop draws the 5,776-face detailed mesh. The 72 rounded support pieces define contact with the ship. Continue retains the same ark and its stock.
 
 The archived script calls the ship Haflinger. Its 912-vertex, 1,720-face model agrees with the registered SH061 native archive. The registered name is Saiga. The separate 512-face flight candidate and 72-piece support envelope come from the SH061 qualification.
+
+### Original service and current hull
+
+On 30 October the native production matcher accepted the Haflinger service on L337 commit `4d0903d72683f3b031d5deafd74056301803d2f2`. The test compared the complete NPC definition, service digest and original model. The normal test report is in artifact `12981075257`, phase `1103987f-0f59-4ab3-b7cd-705f0b1a9f0e`. [Original native CI](https://github.com/stephenlclarke/l337/actions/runs/41048097616/job/124037909656)
+
+The 3 November fleet revision `4e5352d0f161dc10d5ec7374e601fd3b2bb11d22` changed the expected profile to Saiga. Both revisions have the same service tree `50e7331bd87a41936cb9c3e1720f893836139a09`. The historical pack specifies 612 m/s, 270 energy and 3.2 recharge. The registered SH061 fit specifies 588.6 m/s, 310 energy and 3.6 recharge. Both specify a 12-second drive activation, 9 LY reach and 13 LY of fuel.
+
+Meridian’s private development build authenticates the original manifest, script and model and independently authenticates the SH061 contract and native export. This binding applies to the Enlirin ark. The source test compares the complete historical model with the registered native design, including geometry and appearance.

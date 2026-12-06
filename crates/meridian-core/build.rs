@@ -40,6 +40,22 @@ fn main() {
                     ),
                 ],
             );
+            // Bind the exact original service to the independently preserved fleet revision.
+            // The historical pack names Haflinger. The November SH061 contract names Saiga.
+            let fleet = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fleet/sh061");
+            verify_original_pack(
+                &fleet,
+                &[
+                    (
+                        "contract.toml",
+                        "a5b9e65f897bebac9f94ab7ba88c5f38908bf13da7c85c5c3eff5b74ed96a4a4",
+                    ),
+                    (
+                        "native-export.json",
+                        "ac825d17ed17bfdec737597211647411b2e96ecd0bbf9788e8b449e0aaf2d312",
+                    ),
+                ],
+            );
             println!("cargo::rustc-cfg=c08_original_ark_pack");
         }
     }
