@@ -246,36 +246,12 @@ pub(in crate::flight) fn decode_history(
 }
 
 impl World {
-    fn practice_occupancy(
-        &self,
-        current: Option<Practice>,
-        history: &[Practice],
-    ) -> (usize, usize) {
-        let (t01_records, t01_active) = self.flight_reception.occupancy();
-        let (t04_records, t04_active) = self.navigation_trade.occupancy();
-        let (passenger_records, passenger_active) = self.modular.passenger_occupancy();
-        let records = self
-            .freight_session
-            .as_ref()
-            .map_or(0, |s| s.state.retained_mission_records());
-        let active = usize::from(self.active_freight_job().is_some())
-            + usize::from(current.is_some_and(|p| !p.reception_is_terminal()));
-        (
-            records
-                + history.len()
-                + usize::from(current.is_some())
-                + t01_records
-                + t04_records
-                + passenger_records,
-            active + t01_active + t04_active + passenger_active,
-        )
-    }
     pub(in crate::flight) fn check_practice_capacity(&self) -> Result<(), PracticeError> {
         if self.practice_history.len() + usize::from(self.practice.is_some()) >= PRACTICE_MAX_OFFERS
         {
             return Err(PracticeError::OfferCapacity);
         }
-        let (records, active) = self.practice_occupancy(self.practice, &self.practice_history);
+        let (records, active) = self.original_service_occupancy();
         if records >= MAX_MISSION_RECORDS {
             return Err(PracticeError::MissionCapacity);
         }
@@ -311,7 +287,7 @@ impl World {
     }
     pub fn practice_ledger_snapshot(&self) -> Option<PracticeLedgerSnapshot> {
         self.commander_account.as_ref()?;
-        let (records, active) = self.practice_occupancy(self.practice, &self.practice_history);
+        let (records, active) = self.original_service_occupancy();
         Some(PracticeLedgerSnapshot {
             attempts: lessons(self.practice, &self.practice_history)
                 .map(|p| PracticeAttemptSnapshot {
@@ -422,12 +398,7 @@ impl World {
         nav: SavedNavigationSummary,
     ) -> Result<(), SaveError> {
         let count = history.len() + usize::from(current.is_some());
-        let (records, active) = self.practice_occupancy(current, history);
-        if count > PRACTICE_MAX_OFFERS
-            || records > MAX_MISSION_RECORDS
-            || active > MAX_ACTIVE_SERVICES
-            || (!history.is_empty() && current.is_none())
-        {
+        if count > PRACTICE_MAX_OFFERS || (!history.is_empty() && current.is_none()) {
             return Err(INVALID);
         }
         let mut previous: Option<Practice> = None;

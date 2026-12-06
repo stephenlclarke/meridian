@@ -135,3 +135,35 @@ fn clinic_deadline_uses_only_armed_flight_and_spoiled_stock_stays_issued() {
     );
     assert!(!world.clinic_family_completed());
 }
+
+#[test]
+fn three_earned_clinic_jobs_refuse_practice_after_physical_return_and_continue() {
+    use crate::navigation::OriginalNavigation;
+    let mut w = earned_cedamar(19408);
+    for _ in 0..3 {
+        let pickup = w.review_clinic_desk().unwrap();
+        w.prepare_clinic(pickup).unwrap().commit();
+    }
+    let reach = w.jump_reach_ly().unwrap();
+    let route = OriginalNavigation::bundled()
+        .unwrap()
+        .fewest_jumps(SystemId::RENAS, SystemId::CEDAMAR, reach, reach)
+        .unwrap();
+    for station in route.into_iter().rev().skip(1).chain([SystemId::AVENOR]) {
+        journey_by_clinic_corridor(&mut w, station);
+    }
+    let snapshot = w.practice_ledger_snapshot().unwrap();
+    assert_eq!(snapshot.active_services, 3);
+    let bytes = w.save_bytes().unwrap();
+    assert_eq!(
+        w.review_practice(w.snapshot().tick),
+        Err(crate::PracticeError::SharedCapacity)
+    );
+    assert!(w.save_bytes().unwrap() == bytes);
+    let restored = World::from_save_bytes(&bytes).unwrap();
+    assert_eq!(restored.practice_ledger_snapshot().unwrap(), snapshot);
+    assert_eq!(
+        restored.review_practice(restored.snapshot().tick),
+        Err(crate::PracticeError::SharedCapacity)
+    );
+}
