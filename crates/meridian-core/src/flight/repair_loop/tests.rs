@@ -76,3 +76,24 @@ fn original_repair_loan_follows_its_failed_serial_through_the_workshop_and_owner
     );
     assert!(!w.clinic_family_completed());
 }
+
+#[test]
+fn three_held_service_units_block_gunnery_consent_after_the_return_to_avenor() {
+    let mut world = earned_cedamar(19416);
+    for _ in 0..2 {
+        let review = world.review_repair_desk().unwrap();
+        world.prepare_repair(review).unwrap().commit();
+    }
+    let pickup = world.review_clinic_desk().unwrap();
+    world.prepare_clinic(pickup).unwrap().commit();
+    // Retrace the published clinic corridor, docking on each leg.
+    for system in [98, 152, 61, 109, 91, 185, 7] {
+        journey_by_clinic_corridor(&mut world, SystemId { galaxy: 0, system });
+    }
+    let cold = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    assert_eq!(cold.original_service_occupancy().1, 3);
+    assert_eq!(
+        cold.review_practice(cold.snapshot().tick),
+        Err(crate::PracticeError::SharedCapacity)
+    );
+}
