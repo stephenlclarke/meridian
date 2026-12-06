@@ -149,6 +149,7 @@ The table describes the current source. Use the number row for views, training a
 | L; W/S; arrows; A/D; Q/E; Space | Launch; thrust; pitch; yaw; roll; brake |
 | N in flight (development) | Engage the fitted navigation computer for docking, or cancel the approach |
 | Tab / F / Delete / Shift+I in flight (development) | Cycle scanner contacts by distance / switch between assisted and manual targeting / release target / show target details |
+| Shift+M in flight (development) | Cycle live belt rocks and released ore; requires a fitted targeting core and Mining Targeting Module |
 | J; T (docked); R; Enter; B; F (docked) | Travel; select contact; review; confirm; cancel; buy fuel |
 | M; [ / ]; Left/Right; Shift+Left/Right; G / Shift+G | Market; commodity selection; adjust quantity by 1 / 10; review buy/sell |
 | O; K; U; Y | Equipment panel; buy/fit cargo bay; store when docked; refit |
