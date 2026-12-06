@@ -94,7 +94,7 @@ impl Panel {
         )
     }
 
-    pub fn commander(has_berth: bool) -> Self {
+    pub fn commander(has_berth: bool, wayfarer_offer: Option<&str>) -> Self {
         let mut panel = Self::new(
             "Commander details",
             &[
@@ -115,6 +115,9 @@ impl Panel {
             );
         } else {
             panel.lines.insert(0, "Enter Resume flight".into());
+        }
+        if let Some(offer) = wayfarer_offer {
+            panel.lines.push(offer.into());
         }
         panel
     }

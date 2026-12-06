@@ -1,0 +1,32 @@
+{
+  "base": "227c2b688cf5cbc91cbfc82c5e0b71678736c063",
+  "files": {
+    "flight/services.rs": {
+      "beforeSHA256": "0f04ca7aa634ea23241daf43902043e66f81f3d39b3f7746d99d6fbaf1b7f876",
+      "afterSHA256": "7b84d91c729d118965fe59d04b30ff925c89ad4de855c3d70b852ffeb85db843",
+      "hunks": [
+        {
+          "offset": 613,
+          "before": "",
+          "after": "    /// Show Senn\u2019s commission prerequisites at the actual Avenor berth in an\n    /// authenticated development build. This read neither reserves cargo nor records acceptance.\n    pub fn wayfarer_induction_offer(&self) -> Option<&'static str> {\n        if !cfg!(c08_original_development_pack)\n            || self.current_dock_context()?.system() != SystemId::AVENOR\n        {\n            return None;\n        }\n        if self\n            .station_markets\n            .as_ref()?\n            .first_sale_revision()\n            .is_none()\n            && self.mission_snapshot()?.freight.completed_jobs == 0\n        {\n            return Some(\"Wayfarer induction: complete a freight job or sell a commodity.\");\n        }\n        let space = self.service_snapshot()?;\n        if space.used_tonnes >= space.hold_capacity_tonnes {\n            return Some(\"Wayfarer induction: free one tonne for the clinic sample.\");\n        }\n        Some(\"Wayfarer induction: eligible for Senn\u2019s Renas to Navidor commission.\")\n    }\n\n"
+        },
+        {
+          "offset": 9223,
+          "before": "",
+          "after": "    }\n\n    #[test]\n    fn c08_original_pack_avenor_offer_uses_real_trade_history_and_survives_continue() {\n        let mut world = World::new_commander(936).unwrap();\n        let pending = cfg!(c08_original_development_pack)\n            .then_some(\"Wayfarer induction: complete a freight job or sell a commodity.\");\n        let eligible = cfg!(c08_original_development_pack)\n            .then_some(\"Wayfarer induction: eligible for Senn\u2019s Renas to Navidor commission.\");\n        assert_eq!(world.wayfarer_induction_offer(), pending);\n        action(&mut world, Command::BuyFood).unwrap();\n        assert_eq!(world.wayfarer_induction_offer(), pending);\n        action(&mut world, Command::SellFood).unwrap();\n        assert_eq!(world.wayfarer_induction_offer(), eligible);\n        let bytes = world.save_bytes().unwrap();\n        let cold = World::from_save_bytes(&bytes).unwrap();\n        assert_eq!(cold.wayfarer_induction_offer(), eligible);\n"
+        }
+      ]
+    },
+    "station_services/history.rs": {
+      "beforeSHA256": "dd40198c402f047a1406d2710e43cfac958b324bf457a12d0d3f513d8a3219df",
+      "afterSHA256": "bcb0fe268adc512ada7366551485cba3c1f9c4f8968b9334b57843f88a3d0793",
+      "hunks": [
+        {
+          "offset": 502,
+          "before": "",
+          "after": "    pub(crate) fn first_sale_revision(&self) -> Option<u64> {\n        self.receipts.iter().find_map(|receipt| {\n            matches!(\n                receipt.event,\n                Event::SoldFood { .. } | Event::SoldCommodity { .. }\n            )\n            .then_some(receipt.revision)\n        })\n    }\n\n"
+        }
+      ]
+    }
+  }
+}

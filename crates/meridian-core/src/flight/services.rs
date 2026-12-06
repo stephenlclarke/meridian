@@ -16,6 +16,30 @@ pub struct ServiceSnapshot {
 }
 
 impl World {
+    /// Show Senn’s commission prerequisites at the actual Avenor berth in an
+    /// authenticated development build. This read neither reserves cargo nor records acceptance.
+    pub fn wayfarer_induction_offer(&self) -> Option<&'static str> {
+        if !cfg!(c08_original_development_pack)
+            || self.current_dock_context()?.system() != SystemId::AVENOR
+        {
+            return None;
+        }
+        if self
+            .station_markets
+            .as_ref()?
+            .first_sale_revision()
+            .is_none()
+            && self.mission_snapshot()?.freight.completed_jobs == 0
+        {
+            return Some("Wayfarer induction: complete a freight job or sell a commodity.");
+        }
+        let space = self.service_snapshot()?;
+        if space.used_tonnes >= space.hold_capacity_tonnes {
+            return Some("Wayfarer induction: free one tonne for the clinic sample.");
+        }
+        Some("Wayfarer induction: eligible for Senn’s Renas to Navidor commission.")
+    }
+
     pub fn commodity_quote(&self, id: CommodityId) -> Option<CommodityQuote> {
         let site = service_site(self.current_dock_context()?.system())?;
         Some(self.station_markets.as_ref()?.commodity_quote(site, id))
@@ -214,6 +238,23 @@ mod tests {
             g02::Event::Accepted { job, units } => (job, units),
             event => panic!("expected original allocation, got {event:?}"),
         }
+    }
+
+    #[test]
+    fn c08_original_pack_avenor_offer_uses_real_trade_history_and_survives_continue() {
+        let mut world = World::new_commander(936).unwrap();
+        let pending = cfg!(c08_original_development_pack)
+            .then_some("Wayfarer induction: complete a freight job or sell a commodity.");
+        let eligible = cfg!(c08_original_development_pack)
+            .then_some("Wayfarer induction: eligible for Senn’s Renas to Navidor commission.");
+        assert_eq!(world.wayfarer_induction_offer(), pending);
+        action(&mut world, Command::BuyFood).unwrap();
+        assert_eq!(world.wayfarer_induction_offer(), pending);
+        action(&mut world, Command::SellFood).unwrap();
+        assert_eq!(world.wayfarer_induction_offer(), eligible);
+        let bytes = world.save_bytes().unwrap();
+        let cold = World::from_save_bytes(&bytes).unwrap();
+        assert_eq!(cold.wayfarer_induction_offer(), eligible);
     }
 
     #[test]

@@ -416,7 +416,10 @@ impl App {
             return menu.help();
         }
         if self.commander_open && self.game.playing() {
-            return crate::help::Panel::commander(self.has_berth());
+            return crate::help::Panel::commander(
+                self.has_berth(),
+                self.game.world.wayfarer_induction_offer(),
+            );
         }
         if !self.game.playing() {
             return crate::help::Panel::title();

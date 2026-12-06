@@ -15,3 +15,9 @@ From Avenor, fly to Renas and then Navidor. Return through Enmadan to Renas. Rea
 Check the fuel for each leg. The itinerary assumes a 9 LY drive with adequate fuel. Fitted Fuel Scoops can supply a later leg through shallow passes near the sun. Leave the corona and let the cabin cool before starting a jump.
 
 The original mission specifies separate receivers, cargo custody, utility work, charter signatures and accreditation. This change adds the pilot destinations to the development chart. [Original C08 route and receiving contract](https://github.com/stephenlclarke/l337/blob/a11fe16924d87d06021816f9037952afcbac08db/docs/meridian/missions/gameplay/C08-WAYFARER-EXCHANGE.md)
+
+## Reviewing Senn’s admission criteria
+
+In a private build with the original induction pack, open Commander at Avenor and read Help. Senn requires a completed ordinary freight delivery or an actual commodity sale and one free tonne. Buying goods and visiting Renas do not satisfy the trade requirement. This review creates no commission, cargo, payment or accreditation.
+
+For internal source qualification, use the original development pack from commit `a11fe16924d87d06021816f9037952afcbac08db`. Set `MERIDIAN_C08_DEVELOPMENT_PACK` to the absolute directory `Sources/L337Core/Resources/ScriptPacks/l337-wayfarer-induction` in that checkout. Build with `--features meridian-core/private-c08-development`. The build verifies the manifest and Lua module against their original SHA-256 values. The normal build omits this development offer. Commercial access to The Wayfarer Union requires separate publisher ownership evidence.
