@@ -9,7 +9,7 @@ const ARK_DRIVE_LY: f64 = 9.0;
 
 #[derive(Debug, Clone)]
 pub(in crate::flight) struct Registration {
-    authorization: Contact,
+    pub(super) authorization: Contact,
     account_revision: u64,
     // Derive this immutable quote from the original catalogue and the actual escort's
     // recorded fit on load. The player's later equipment is independent.

@@ -727,6 +727,28 @@ impl World {
                 };
                 return self.publish_step(stopped, Some(solar::Motion::Stopped { input, kind }));
             }
+            if self.navigation.is_some_and(|nav| {
+                self.ark_blocks_motion(
+                    nav.snapshot(0).system,
+                    next.tick,
+                    data,
+                    before,
+                    after,
+                    angular_travel,
+                )
+            }) {
+                let mut stopped = self.state;
+                stopped.tick = next.tick;
+                stopped.speed = 0.0;
+                stopped.motion_refusal = Some(MotionRefusal::NpcContact);
+                return self.publish_step(
+                    stopped,
+                    Some(solar::Motion::Stopped {
+                        input,
+                        kind: solar::StopKind::Ark,
+                    }),
+                );
+            }
             if !self.mining_motion_clear(before, after, angular_travel) {
                 let mut stopped = self.state;
                 stopped.tick = next.tick;
@@ -1053,6 +1075,7 @@ impl World {
         self.refresh_deferred_renas_mule();
         self.observe_clinic();
         self.observe_c08_clinic();
+        self.observe_enlirin_ark();
         self.observe_flight_reception(flight_reception_start);
         if let Some((session, epoch)) = self.freight_session.as_mut().zip(mission_epoch) {
             session.rebind_dock(navigation.and_then(NavigationState::dock), epoch);

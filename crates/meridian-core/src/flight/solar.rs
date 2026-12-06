@@ -136,6 +136,7 @@ pub(super) enum StopKind {
     Celestial,
     Traffic,
     Mule,
+    Ark,
     Asteroid,
     Station,
     Entry,
@@ -207,7 +208,7 @@ impl Motion {
             Self::Active(_) => None,
             Self::Stopped { kind, .. } => Some(match kind {
                 StopKind::Celestial => MotionRefusal::CelestialContact,
-                StopKind::Traffic | StopKind::Mule => MotionRefusal::NpcContact,
+                StopKind::Traffic | StopKind::Mule | StopKind::Ark => MotionRefusal::NpcContact,
                 StopKind::Asteroid => MotionRefusal::AsteroidContact,
                 StopKind::Station => MotionRefusal::StationContact,
                 StopKind::Entry => MotionRefusal::EntryConditions,

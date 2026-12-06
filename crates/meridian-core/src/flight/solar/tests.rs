@@ -1531,3 +1531,51 @@ fn c08_ark_registers_one_separate_crew_seed_stock_and_escrow_at_enlirin() {
     assert!(cold.review_wayfarer_induction().is_err());
     assert_eq!(w.wayfarer_registered_ark(), Some(manifest));
 }
+
+#[cfg(c08_original_ark_pack)]
+#[test]
+fn c08_ark_enters_enlirin_station_frame_only_after_physical_launch_then_survives_continue() {
+    let mut world = c08_earned_enlirin_key();
+    let review = world.review_wayfarer_induction().unwrap();
+    world
+        .confirm_wayfarer_induction(&review, |_| Ok(()))
+        .unwrap();
+    assert!(world.wayfarer_ark_pose().is_none());
+    world.request_launch(world.snapshot().tick).unwrap();
+    assert!(world.wayfarer_ark_pose().is_none());
+    for _ in 0..5 {
+        world.step(FlightInput::default()).unwrap();
+        assert!(world.wayfarer_ark_pose().is_none());
+    }
+    world.request_pause(true, world.snapshot().tick).unwrap();
+    assert!(world.step(FlightInput::default()).is_err());
+    world.request_pause(false, world.snapshot().tick).unwrap();
+    for _ in 0..2 {
+        world.step(FlightInput::default()).unwrap();
+    }
+    let pose = world.wayfarer_ark_pose().unwrap();
+    assert_eq!(pose.position, Vec3::new(10000.0, 10000.0, 3000.0));
+    let cold = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    assert_eq!(cold.wayfarer_ark_pose(), Some(pose));
+    assert_eq!(
+        world.wayfarer_registered_ark(),
+        cold.wayfarer_registered_ark()
+    );
+    let data = cold.station_data.as_ref().unwrap();
+    assert!(cold.ark_blocks_motion(
+        SystemId::ENLIRIN,
+        cold.state.tick + 1,
+        data,
+        pose,
+        pose,
+        0.0
+    ));
+    assert!(!cold.ark_blocks_motion(
+        SystemId::NAVIDOR,
+        cold.state.tick + 1,
+        data,
+        pose,
+        pose,
+        0.0
+    ));
+}

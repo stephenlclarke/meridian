@@ -45,3 +45,9 @@ The intended receiver is the Lareria seed ark desk. The ark must deliver its own
 For a development build with the verified induction pack, set `MERIDIAN_C08_DEVELOPMENT_ARK_PACK` to the absolute path of the separate frozen `l337-wayfarer-seed-ark` directory. The build checks the original manifest, Lua module and Haflinger model. The clinic and loan stages work with the induction pack alone.
 
 With the key aboard, return to **W** at Enlirin. **Enter** reserves the custodian’s SH061 for the actual least-hop route to Lareria. The fit limits the route by both drives and the escort tank. The ark has 13 LY of fuel and a 9 LY drive. Its forty identified seed tonnes, six identified crew and 1,000 CR fuel escrow belong to the custodian. The commander keeps the key. Registration records the reservation and route before the flight.
+
+## Departing with the ark
+
+Launch from Enlirin after registration. The source encounter admits the Saiga in the station frame at the offset (10,000, 10,000, 3,000) metres once its local timer is ready and its hull clears the station, player and traffic. The desktop draws the 5,776-face detailed mesh. The 72 rounded support pieces define contact with the ship. Continue retains the same ark and its stock.
+
+The archived script calls the ship Haflinger. Its 912-vertex, 1,720-face model agrees with the registered SH061 native archive. The registered name is Saiga. The separate 512-face flight candidate and 72-piece support envelope come from the SH061 qualification.

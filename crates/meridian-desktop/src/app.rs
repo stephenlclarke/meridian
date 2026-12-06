@@ -1782,6 +1782,7 @@ impl App {
                 &snapshot,
                 station,
                 SceneEffects {
+                    ark_pose: self.game.world.wayfarer_ark_pose(),
                     mule: mule_scene,
                     traffic: traffic.as_ref(),
                     targeting: targeting.as_ref(),

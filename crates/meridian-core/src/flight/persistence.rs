@@ -14,6 +14,7 @@ use crate::save::{
 };
 use crate::station_services::{SavedServiceSummary, StationMarkets};
 
+const INDUCTION_ARK_BODY: &[u8; 8] = b"MERIND06";
 const INDUCTION_ARK: &[u8; 8] = b"MERIND05";
 const INDUCTION_KEY: &[u8; 8] = b"MERIND04";
 const INDUCTION_CASSETTE: &[u8; 8] = b"MERIND03";
@@ -339,7 +340,9 @@ impl World {
         commerce: &Commerce<'_>,
     ) -> Result<Writer, SaveError> {
         let mut w = Writer::new();
-        w.bytes.extend(if self.c08.ark.is_some() {
+        w.bytes.extend(if self.c08.ark_body.is_some() {
+            INDUCTION_ARK_BODY
+        } else if self.c08.ark.is_some() {
             INDUCTION_ARK
         } else if self.c08.seed_key.is_some() {
             INDUCTION_KEY
@@ -445,6 +448,9 @@ impl World {
             if let Some(ark) = &self.c08.ark {
                 ark.encode(&mut w);
             }
+            if let Some(body) = self.c08.ark_body {
+                body.encode(&mut w);
+            }
         }
         // The checksum remains part of the original fixed ordinary budget.
         if w.bytes.len() + 8 > MAX_SAVE_BYTES {
@@ -519,7 +525,8 @@ impl World {
         }
         let mut header = Reader::new(body);
         let magic = header.fixed::<8>()?;
-        let ark = &magic == INDUCTION_ARK;
+        let ark_body = &magic == INDUCTION_ARK_BODY;
+        let ark = ark_body || &magic == INDUCTION_ARK;
         let key = ark || &magic == INDUCTION_KEY;
         let cassette = key || &magic == INDUCTION_CASSETTE;
         let sample = &magic == INDUCTION_SAMPLE || cassette;
@@ -730,6 +737,10 @@ impl World {
             if ark {
                 candidate.c08.ark = Some(super::c08_induction::ark::Registration::decode(&mut r)?);
             }
+            if ark_body {
+                candidate.c08.ark_body =
+                    Some(super::c08_induction::ark_body::Admission::decode(&mut r)?);
+            }
             tag = None;
         }
         if tag.is_some()
@@ -856,6 +867,9 @@ impl World {
                         key.validate_key(cassette, self)?;
                         if let Some(ark) = &self.c08.ark {
                             ark.validate(key, self)?;
+                            if let Some(body) = self.c08.ark_body {
+                                body.validate(ark, self)?;
+                            }
                         }
                     }
                 }

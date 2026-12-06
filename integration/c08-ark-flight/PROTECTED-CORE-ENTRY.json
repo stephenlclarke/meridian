@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "c08-ark-flight",
+  "undoBefore": [
+    "c08-enlirin-ark"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/c08-ark-flight/PROTECTED-CORE-INVERSE.json",
+  "sha256": "70b7b185271152f5b03d4277fc1a4f97f7783d7d6adaab8357521ad1108b0350",
+  "base": "56becf0b4f813b8725f1ea1b1966632ca6d1e2aa",
+  "label": "Enlirin physical SH061 admission and local flight geometry"
+}
