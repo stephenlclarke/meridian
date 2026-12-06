@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "c08-ark-drive",
+  "undoBefore": [
+    "c08-ark-flight"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/c08-ark-drive/PROTECTED-CORE-INVERSE.json",
+  "sha256": "dbad9eeb85cdcbcca5d8bbfbdac0d5fa6c9094639a461c9dd967df904b55b2de",
+  "base": "0c09dcdcc60c92fcd8ffac765f046639bf462920",
+  "label": "SH061 physical first-hop drive activation"
+}

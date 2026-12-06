@@ -34,7 +34,7 @@ fn station_pose(data: &OriginalStationData) -> Option<RigidPose> {
 pub(in crate::flight) struct Admission {
     visit: u64,
     tick: u64,
-    clock: u64,
+    pub(super) clock: u64,
 }
 impl Admission {
     pub(in crate::flight) fn encode(self, w: &mut Writer) {

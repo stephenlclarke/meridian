@@ -466,6 +466,13 @@ impl State {
             .filter(|a| a.id.system == system && a.solid())
             .all(|a| segment_distance(before, after, a.position) > clearance + 1.0)
     }
+    pub(crate) fn drive_mass_locked(&self, system: SystemId, centre: Vec3, distance: f64) -> bool {
+        self.actors.iter().flatten().any(|actor| {
+            actor.id.system == system
+                && actor.solid()
+                && segment_distance(centre, centre, actor.position) < distance
+        })
+    }
     fn actor_index(&self, id: NpcId) -> Option<usize> {
         self.actors
             .iter()

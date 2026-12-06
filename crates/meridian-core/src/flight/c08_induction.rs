@@ -1,6 +1,7 @@
 //! Senn's original private development commission at the Avenor main orbital.
 pub(super) mod ark;
 pub(super) mod ark_body;
+pub(super) mod ark_drive;
 pub(super) mod clinic;
 use super::World;
 use super::cold_chain::Contact;
@@ -16,6 +17,7 @@ pub(super) struct State {
     pub(super) sample: Option<clinic::Consignment>,
     pub(super) ark: Option<ark::Registration>,
     pub(super) ark_body: Option<ark_body::Admission>,
+    pub(super) ark_charge: Option<ark_drive::Charge>,
     pub(super) seed_key: Option<clinic::Consignment>,
     pub(super) cassette: Option<clinic::Consignment>,
 }

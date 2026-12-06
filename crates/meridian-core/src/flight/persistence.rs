@@ -14,6 +14,7 @@ use crate::save::{
 };
 use crate::station_services::{SavedServiceSummary, StationMarkets};
 
+const INDUCTION_ARK_CHARGE: &[u8; 8] = b"MERIND07";
 const INDUCTION_ARK_BODY: &[u8; 8] = b"MERIND06";
 const INDUCTION_ARK: &[u8; 8] = b"MERIND05";
 const INDUCTION_KEY: &[u8; 8] = b"MERIND04";
@@ -340,7 +341,9 @@ impl World {
         commerce: &Commerce<'_>,
     ) -> Result<Writer, SaveError> {
         let mut w = Writer::new();
-        w.bytes.extend(if self.c08.ark_body.is_some() {
+        w.bytes.extend(if self.c08.ark_charge.is_some() {
+            INDUCTION_ARK_CHARGE
+        } else if self.c08.ark_body.is_some() {
             INDUCTION_ARK_BODY
         } else if self.c08.ark.is_some() {
             INDUCTION_ARK
@@ -451,6 +454,9 @@ impl World {
             if let Some(body) = self.c08.ark_body {
                 body.encode(&mut w);
             }
+            if let Some(charge) = self.c08.ark_charge {
+                charge.encode(&mut w);
+            }
         }
         // The checksum remains part of the original fixed ordinary budget.
         if w.bytes.len() + 8 > MAX_SAVE_BYTES {
@@ -525,7 +531,8 @@ impl World {
         }
         let mut header = Reader::new(body);
         let magic = header.fixed::<8>()?;
-        let ark_body = &magic == INDUCTION_ARK_BODY;
+        let charge = &magic == INDUCTION_ARK_CHARGE;
+        let ark_body = charge || &magic == INDUCTION_ARK_BODY;
         let ark = ark_body || &magic == INDUCTION_ARK;
         let key = ark || &magic == INDUCTION_KEY;
         let cassette = key || &magic == INDUCTION_CASSETTE;
@@ -741,6 +748,10 @@ impl World {
                 candidate.c08.ark_body =
                     Some(super::c08_induction::ark_body::Admission::decode(&mut r)?);
             }
+            if charge {
+                candidate.c08.ark_charge =
+                    Some(super::c08_induction::ark_drive::Charge::decode(&mut r)?);
+            }
             tag = None;
         }
         if tag.is_some()
@@ -869,6 +880,9 @@ impl World {
                             ark.validate(key, self)?;
                             if let Some(body) = self.c08.ark_body {
                                 body.validate(ark, self)?;
+                                if let Some(charge) = self.c08.ark_charge {
+                                    charge.validate(self)?;
+                                }
                             }
                         }
                     }
