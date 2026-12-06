@@ -1,5 +1,9 @@
 # Implementation and validation status
 
+## Cedamar relief contribution
+
+After entering the Cedamar port, open Commander details and press R to review the relief reserve offer. A confirmed donation costs 500 CR. The first donation earns the mutual-contribution family clue. A donation uses one retained contract record and requires a free contract slot. Donations and declines consume the current simulation hour. Back leaves the offer open. The [earned Cedamar arrival](../integration/g13-mutual-contribution/cedamar-arrival.meridian) is a separate playable save captured from the core corridor regression. Copy it to an empty test profile as `commander.meridian` to try either decision with 2,571.9 CR.
+
 ## Cedamar clinic corridor
 
 The development chart admits individual stock-drive jumps between Lareria, Ilris, Cesarin, Vavetha, Celis, Cedamar and Celalen. A core regression follows the ordinary earned route from Renas, pays for two tanks and Fuel Scoops, flies each leg, docks through the physical port and reloads at every stop. The proposed paid Wayfarer campaign is a separate content package. [Pilot route](CEDAMAR-CLINIC-CORRIDOR.md)

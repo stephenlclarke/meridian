@@ -283,6 +283,30 @@ impl Profile {
         Ok(())
     }
 
+    pub(crate) fn settle_contribution(
+        &mut self,
+        review: meridian_core::ContributionReview,
+        donate: bool,
+    ) -> Result<String, String> {
+        self.require_profile()?;
+        if !self.playing || self.is_medusa_preview() {
+            return Err("Ordinary commander required".into());
+        }
+        let store = self.store.as_ref().ok_or("Commander storage unavailable")?;
+        let published = self
+            .world
+            .publish_mutual_contribution(review, donate, |bytes| {
+                store.save(bytes, MAX_SAVE_FILE_BYTES)
+            })?;
+        self.has_save = true;
+        let message = if donate {
+            "Cedamar Orbital Relief Reserve acknowledged 500 CR. Family trace retained in your journal."
+        } else {
+            "Cedamar relief offer declined for this hour. No credits transferred."
+        };
+        publication_message(published, message.into())
+    }
+
     pub fn command(&mut self, action: Action) -> Result<String, String> {
         self.require_profile()?;
         if self.is_medusa_preview() {

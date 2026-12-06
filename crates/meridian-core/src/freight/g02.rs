@@ -395,6 +395,18 @@ impl CommanderAccount {
         }
         Ok(Self { data })
     }
+    pub(crate) fn prepare_contribution(&self) -> Result<Self, Error> {
+        let mut data = self.data;
+        data.credits = data
+            .credits
+            .checked_sub(crate::flight::mutual_contribution::DONATION_TENTHS)
+            .ok_or(Error::InsufficientFunds)?;
+        data.revision = data
+            .revision
+            .checked_add(1)
+            .ok_or(Error::SequenceExhausted)?;
+        Ok(Self { data })
+    }
     pub(crate) fn revision(&self) -> u64 {
         self.data.revision
     }

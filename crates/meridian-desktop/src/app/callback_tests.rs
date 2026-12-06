@@ -2056,3 +2056,42 @@ fn shift_j_shows_the_actual_earned_cabin_journey_after_cold_profile_continue() {
     );
     assert_eq!(ok(app.game.world.save_bytes()), before);
 }
+
+#[test]
+fn cold_cedamar_commander_reviews_backs_out_and_settles_the_earned_offer() {
+    let arrival =
+        include_bytes!("../../../../integration/g13-mutual-contribution/cedamar-arrival.meridian");
+    for (action, count, cost) in [(KeyCode::Enter, 1, 5000), (KeyCode::KeyX, 0, 0)] {
+        let directory = TestDirectory::new();
+        let slot = directory.0.join("commander.meridian");
+        ok(std::fs::write(&slot, arrival));
+        let mut profile = open(&directory.0);
+        ok(profile.continue_saved());
+        let cash = profile
+            .world
+            .credits_tenths()
+            .unwrap_or_else(|| panic!("commander account required"));
+        let mut app = App::with_profile(profile);
+        app.show_station_commander();
+        assert!(app.commander_key(KeyCode::KeyR));
+        let frame = ok(app.docked_frame(10.0, |_| Some([640., 480.])))
+            .unwrap_or_else(|| panic!("Commander review required"));
+        assert!(
+            frame
+                .labels
+                .iter()
+                .any(|label| label.text == "Donate 500 CR from your wallet.")
+        );
+        assert!(app.commander_key(KeyCode::KeyB));
+        assert!(app.contribution_review.is_none());
+        assert_eq!(ok(std::fs::read(&slot)), arrival.as_slice());
+        assert!(app.commander_key(KeyCode::KeyR));
+        assert!(app.commander_key(action));
+        drop(app);
+        let mut reopened = open(&directory.0);
+        ok(reopened.continue_saved());
+        assert_eq!(reopened.world.mutual_contribution_count(), count);
+        assert_eq!(reopened.world.credits_tenths(), Some(cash - cost));
+        assert!(reopened.world.review_mutual_contribution().is_none());
+    }
+}

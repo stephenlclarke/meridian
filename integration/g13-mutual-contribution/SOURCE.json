@@ -1,0 +1,41 @@
+{
+  "source": "l337.contract/mutual-contribution",
+  "upstream": "https://github.com/stephenlclarke/l337",
+  "pins": [
+    {
+      "commit": "0cc45dca928c7bae18a388fa775d7b53c6653d21",
+      "path": "Sources/L337Core/OriginalMutualContribution.swift",
+      "sha256": "472027cbdd058d0c258dff8829f2e75ae0f7928ebb24958d144cc233e96df0fe"
+    },
+    {
+      "commit": "0cc45dca928c7bae18a388fa775d7b53c6653d21",
+      "path": "Sources/L337Core/ScriptPledgeLedger.swift",
+      "sha256": "682733eb8943fe4867d0c9acf50a5df203c718966cee23426239c9d1bce79714"
+    },
+    {
+      "commit": "0cc45dca928c7bae18a388fa775d7b53c6653d21",
+      "path": "Sources/L337Core/OriginalContractOfferPolicy.swift",
+      "sha256": "de892c815b114b883c33760dd19f6a219bbfa0a3dc847d5605d320046365f291"
+    },
+    {
+      "commit": "0cc45dca928c7bae18a388fa775d7b53c6653d21",
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-mutual-contribution/manifest.toml",
+      "sha256": "5f2c060764af41c5aeabeba25f71c1456c32bdfb1825774ef3eae4e502a03ec5"
+    },
+    {
+      "commit": "0cc45dca928c7bae18a388fa775d7b53c6653d21",
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-mutual-contribution/scripts/main.lua",
+      "sha256": "aa9156b5acad4fd1c35deb1ba0e1fcc722881441c4386f43d65a9850400d52d5"
+    },
+    {
+      "commit": "c70110b292077588a0855fb48127adfb1b611c9d",
+      "path": "docs/meridian/missions/definitions/original-families.json",
+      "sha256": "abf67f6506e9f392014913b3c9e9d08672283e9a8f830a7e4621f178fe8a40f5"
+    },
+    {
+      "commit": "c70110b292077588a0855fb48127adfb1b611c9d",
+      "path": "docs/meridian/missions/gameplay/contracts/ux/G13-MUTUAL-CONTRIBUTION-IMPLEMENTATION-HANDOFF-20261020.md",
+      "sha256": "85e9517de4cec79504109bacf31d348a7608e9badcd9026776d38e1eeb6df0be"
+    }
+  ]
+}

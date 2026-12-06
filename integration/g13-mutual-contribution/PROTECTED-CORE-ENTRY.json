@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "g13-mutual-contribution",
+  "kind": "inverse",
+  "undoBefore": [
+    "player-laser-fittings",
+    "sh026-harrier",
+    "sh027-ibex",
+    "sh029-okapi",
+    "sh032-panther-explorer",
+    "sh037-vulture-mk-i"
+  ],
+  "undoAfter": [],
+  "manifest": "integration/g13-mutual-contribution/PROTECTED-CORE-INVERSE.json",
+  "base": "1e591a733fe3b9d34267586d190025d063f0340e",
+  "sha256": "b1be8c677330dd4955decb5e895de4a04f5ab798177e27228f5cf902d91c7d89",
+  "label": "Cedamar mutual relief contribution"
+}

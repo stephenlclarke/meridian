@@ -155,6 +155,7 @@ The table describes the current source. Use the number row for views, training a
 | M; [ / ]; Left/Right; Shift+Left/Right; G / Shift+G | Market; commodity selection; adjust quantity by 1 / 10; review buy/sell |
 | O; K; U; Y | Equipment panel; buy/fit cargo bay; store when docked; refit |
 | Hold U in active flight | Charge the fitted EMP for 600 accepted ticks; early release cancels |
+| R in Commander details at Cedamar | Review the 500 CR relief contribution. Enter donates, X declines for this hour and B returns. |
 | I; V; X | Mission details; review all held freight deliveries; review abandonment |
 | T in flight; 8; 9; =; - | Lock the selected ship for missiles; next ship/practice lock; arm/safe; launch one missile; safe/unlock |
 | Shift+5; Shift+4; Shift+3 | Review attempt closure; reception; fresh consent |

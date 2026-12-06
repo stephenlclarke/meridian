@@ -10,6 +10,7 @@ pub(crate) struct AccountEvent {
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum AccountEffect {
     Debit(u32),
+    Contribution { before: u32 },
     Reward(u32),
     ObserveFuel(u16),
     Sale { bid: u32, credited: u32 },
@@ -101,6 +102,7 @@ impl State {
                     effect: AccountEffect::SecretRefill(index),
                 }),
         );
+        events.extend(world.contribution.account_events());
         events.extend(world.jump_journal.account_events());
         events.extend(world.solar.receipts().map(|receipt| AccountEvent {
             revision: receipt.revision,
@@ -141,6 +143,14 @@ impl State {
             }
             match event.effect {
                 AccountEffect::Debit(paid) => cash = cash.checked_sub(paid).ok_or(INVALID)?,
+                AccountEffect::Contribution { before } => {
+                    if cash != before {
+                        return Err(INVALID);
+                    }
+                    cash = cash
+                        .checked_sub(crate::flight::mutual_contribution::DONATION_TENTHS)
+                        .ok_or(INVALID)?;
+                }
                 AccountEffect::Reward(credit) => cash = cash.checked_add(credit).ok_or(INVALID)?,
                 AccountEffect::ObserveFuel(observed) => {
                     if observed != fuel {
