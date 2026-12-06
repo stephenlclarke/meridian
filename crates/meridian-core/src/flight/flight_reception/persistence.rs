@@ -61,6 +61,7 @@ impl State {
         let (passenger_records, passenger_active) = world.modular.passenger_occupancy();
         let records = own_records
             + world.extraction_occupancy().0
+            + world.pell_occupancy().0
             + passenger_records
             + t04_records
             + history.len()
@@ -71,6 +72,7 @@ impl State {
                 .map_or(0, |s| s.state.retained_mission_records());
         let active = own_active
             + world.extraction_occupancy().1
+            + world.pell_occupancy().1
             + passenger_active
             + t04_active
             + usize::from(practice.is_some_and(|p| !p.reception_is_terminal()))

@@ -381,6 +381,7 @@ impl State {
                     .filter_map(crate::station_services::CargoIntake::mass_event),
             )
             .chain(world.extraction.iter().flat_map(|s| s.mass_events()))
+            .chain(world.pell.iter().flat_map(|s| s.mass_events()))
         {
             if revision <= anchor.revision {
                 cargo = cargo.checked_add(delta).ok_or(INVALID)?;

@@ -2098,3 +2098,60 @@ fn measured_extraction_desk_reviews_and_settles_actual_earned_property() {
         assert_eq!(profile.world.credits_tenths(), cash.map(|c| c + reward));
     }
 }
+
+#[test]
+fn identified_salvage_commander_and_cockpit_use_the_earned_durable_profiles() {
+    use meridian_core::{PellAction, PellBody, TargetIdentity, equipment::WorkTargetId};
+    let desk = include_bytes!(
+        "../../../../integration/g09-identified-salvage/avenor-before-permission.meridian"
+    );
+    let directory = TestDirectory::new();
+    let slot = directory.0.join("commander.meridian");
+    ok(std::fs::write(&slot, desk));
+    let mut profile = open(&directory.0);
+    ok(profile.continue_saved());
+    let mut app = App::with_profile(profile);
+    app.show_station_commander();
+    assert!(app.commander_key(KeyCode::KeyJ));
+    let frame = ok(app.docked_frame(10., |_| Some([640., 480.])))
+        .unwrap_or_else(|| panic!("Missing PELL review"));
+    assert!(
+        frame
+            .labels
+            .iter()
+            .any(|s| s.text == "Identified salvage permission")
+    );
+    assert!(app.commander_key(KeyCode::KeyB));
+    assert_eq!(ok(std::fs::read(&slot)), desk);
+    assert!(app.commander_key(KeyCode::KeyJ));
+    ok(app.game.world.step(meridian_core::FlightInput::default()));
+    assert!(app.commander_key(KeyCode::Enter));
+    assert_eq!(app.game.world.pell_custody(), Some([false, false]));
+    let cash = app.game.world.credits_tenths();
+    assert!(app.commander_key(KeyCode::KeyK));
+    assert!(app.commander_key(KeyCode::Enter));
+    assert!(app.game.world.review_pell(PellAction::Accept).is_none());
+    assert_eq!(app.game.world.credits_tenths(), cash);
+    assert!(!app.game.world.pell_clue());
+    drop(app);
+    let approach = include_bytes!(
+        "../../../../integration/g09-identified-salvage/renas-regulator-approach.meridian"
+    );
+    ok(std::fs::write(&slot, approach));
+    let mut profile = open(&directory.0);
+    ok(profile.continue_saved());
+    let mut app = App::with_profile(profile);
+    let world = &mut app.game.world;
+    for _ in world.scanner_targets() {
+        ok(world.cycle_scanner_target(world.snapshot().tick, [1280, 720]));
+        if world.targeting_snapshot().is_some_and(|t|matches!(t.identity,TargetIdentity::Work(WorkTargetId::Pell(id)) if id.body==PellBody::Regulator)){break;}
+    }
+    if !world.pilot_operates_selected_tool() {
+        ok(world.toggle_scanner_assistance());
+    }
+    assert!(app.use_manual_tool());
+    drop(app);
+    let mut profile = open(&directory.0);
+    ok(profile.continue_saved());
+    assert_eq!(profile.world.pell_custody(), Some([true, true]));
+}

@@ -52,6 +52,10 @@ impl std::error::Error for FireError {}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PulseContact {
+    Pell {
+        id: crate::PellActorId,
+        distance: f64,
+    },
     AsteroidBlocked {
         id: crate::mining::AsteroidId,
         distance: f64,
@@ -409,6 +413,10 @@ impl World {
             .mining_beam_contact(pose, PULSE_RANGE)
             .filter(|c| first.is_none_or(|d| c.distance < d));
         let solid = rock.map(|c| c.distance).or(first);
+        let pell = self
+            .nearest_pell(pose, solid.unwrap_or(PULSE_RANGE))
+            .filter(|(_, d)| solid.is_none_or(|wall| *d < wall));
+        let solid = pell.map(|(_, d)| d).or(solid);
         let projectile = self
             .nearest_missile(pose, solid.unwrap_or(PULSE_RANGE))
             .filter(|(_, d)| solid.is_none_or(|wall| *d < wall));
@@ -441,6 +449,9 @@ impl World {
                 PulseContact::Projectile { id, distance },
                 distance,
             ));
+        }
+        if let Some((id, distance)) = pell {
+            return Ok((practice, PulseContact::Pell { id, distance }, distance));
         }
         if let Some(contact) = rock {
             if !self.traffic_beam_celestial_clear(
@@ -641,7 +652,11 @@ impl World {
         }
         self.check_fire_combat_capacity(&traffic, damage, &combat, &pulse, &missiles, practice)
             .map_err(|_| FireError::SequenceExhausted)?;
+        let emission = impact.emission();
         impact.commit(self)?;
+        if let PulseContact::Pell { id, .. } = contact {
+            self.record_pell_hit(id, emission, fitted_item_id, weapon, facing);
+        }
         self.traffic = traffic;
         self.missiles = missiles;
         self.practice = practice;

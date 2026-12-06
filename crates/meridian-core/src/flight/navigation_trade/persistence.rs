@@ -27,6 +27,7 @@ impl State {
         let (passenger_records, passenger_active) = commerce.modular.passenger_occupancy();
         let records = self.attempts.len()
             + world.extraction_occupancy().0
+            + world.pell_occupancy().0
             + passenger_records
             + t01.0
             + t02.0
@@ -36,6 +37,7 @@ impl State {
                 .map_or(0, |s| s.state.retained_mission_records());
         let active = usize::from(self.active().is_some())
             + world.extraction_occupancy().1
+            + world.pell_occupancy().1
             + passenger_active
             + t01.1
             + t02.1

@@ -412,6 +412,10 @@ impl World {
             w.bytes.extend(b"MG120002");
             s.encode_record(&mut w)?;
         }
+        if let Some(pell) = &self.pell {
+            w.bytes.extend(b"MG090001");
+            pell.write(&mut w)?;
+        }
         // The checksum remains part of the original fixed ordinary budget.
         if w.bytes.len() + 8 > MAX_SAVE_BYTES {
             return Err(SaveError::TooLarge);
@@ -608,6 +612,7 @@ impl World {
             emp,
             ecm: super::ecm::State::default(),
             extraction: None,
+            pell: None,
             occupied_salvage: super::occupied_salvage::State::default(),
             flight_reception,
             navigation_trade,
@@ -678,6 +683,10 @@ impl World {
                 return Err(SaveError::TooLarge);
             }
             tag = None;
+        }
+        if tag == Some(*b"MG090001") {
+            candidate.pell = Some(super::identified_salvage::State::read(&mut r)?);
+            tag = next_tag(&mut r)?;
         }
         if tag.is_some()
             || !r.finished()
@@ -867,6 +876,9 @@ impl World {
             }
         }
         session.validate_save(navigation.dock())?;
+        if let Some(pell) = &self.pell {
+            pell.validate(self)?;
+        }
         if let Some(s) = &self.extraction {
             s.validate(self)?;
         }
@@ -874,7 +886,7 @@ impl World {
             &session.state,
             nav,
             session.epoch(),
-            self.extraction.as_ref().map_or(0, |s| s.tonnes()),
+            self.original_contract_cargo(),
         )?;
         if !self.damage.enabled() && !self.traffic.player_hits().is_empty() {
             return Err(SaveError::InvalidState(
@@ -944,13 +956,17 @@ impl World {
                     .and_then(|revisions| revisions.checked_add(modular.passenger_totals().1))
                     .and_then(|revisions| revisions.checked_add(emp.1))
                     .and_then(|n| {
-                        n.checked_add(self.extraction.as_ref().map_or(0, |s| s.revisions()))
+                        n.checked_add(
+                            self.extraction.as_ref().map_or(0, |s| s.revisions())
+                                + self.pell.as_ref().map_or(0, |s| s.events().count() as u64),
+                        )
                     })
                     .ok_or(SaveError::SequenceExhausted)?,
                 modular
                     .passenger_totals()
                     .0
                     .checked_add(self.extraction.as_ref().map_or(0, |s| s.income()))
+                    .and_then(|n| n.checked_add(self.pell.as_ref().map_or(0, |s| s.reward())))
                     .ok_or(SaveError::SequenceExhausted)?,
             ),
             (

@@ -101,6 +101,8 @@ Moving EMP-disabled coast, Help interruption during held U, the exact native 1,8
 
 [Preview 7 v0.7.0-preview.1](https://github.com/stephenlclarke/meridian/releases/tag/v0.7.0-preview.1) retains main `a05c69e` and compiled `076639d`. Its 603 Rust, 99 Python and 48 Markdown checks per platform, 91.8% exact-main new coverage, bounded new-binary Help/activation/cold-Continue checks and broader earlier `c98fc86` journey retain those original identities. Preview 8 does not turn them into new native runs. Preview 7 was Developer ID signed without an EMP notarization claim.
 
+Avenor also offers [PELL identified salvage](integration/g09-identified-salvage/README.md). Fit salvage targeting and fuel scoops, recover both originals at the Renas wreck cradle and return them to the depot for 880 CR.
+
 The [Measured Extraction contract](docs/ASTEROID-MINING.md#measured-extraction-at-avenor) starts at the Avenor mining office in Commander Details. Recover twelve original fragments and take them to Renas for grading and delivery.
 
 ### Earlier Preview 6 mining evidence

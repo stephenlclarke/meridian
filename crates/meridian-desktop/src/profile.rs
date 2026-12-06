@@ -283,6 +283,42 @@ impl Profile {
         Ok(())
     }
 
+    pub(crate) fn settle_pell(
+        &mut self,
+        review: meridian_core::PellReview,
+    ) -> Result<String, String> {
+        self.require_profile()?;
+        let store = self.store.as_ref().ok_or("Commander storage unavailable")?;
+        let publication = self
+            .world
+            .publish_pell(review, |bytes| store.save(bytes, MAX_SAVE_FILE_BYTES))?;
+        self.has_save = true;
+        self.session.invalidate();
+        publication_message(
+            publication,
+            match review.action {
+                meridian_core::PellAction::Accept => {
+                    "Depot permission recorded. Recover PELL-01 and PELL-02 in Renas."
+                }
+                meridian_core::PellAction::Receive if self.world.pell_clue() => {
+                    "Avenor received both originals and paid 880 CR. Family trace recorded."
+                }
+                _ => "Avenor closed the depot permission without payment.",
+            }
+            .into(),
+        )
+    }
+    pub(crate) fn collect_pell(&mut self) -> Result<String, String> {
+        self.require_profile()?;
+        let store = self.store.as_ref().ok_or("Commander storage unavailable")?;
+        let publication = self
+            .world
+            .publish_selected_pell_intake(|bytes| store.save(bytes, MAX_SAVE_FILE_BYTES))?;
+        self.has_save = true;
+        self.session.invalidate();
+        publication_message(publication, "PELL package secured in depot custody.".into())
+    }
+
     pub(crate) fn settle_extraction(
         &mut self,
         review: meridian_core::ExtractionReview,

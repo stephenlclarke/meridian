@@ -116,6 +116,7 @@ pub(crate) fn commander_frame(
     v: Viewport,
     notice: Option<&str>,
     extraction: Option<meridian_core::ExtractionReview>,
+    pell: Option<meridian_core::PellReview>,
 ) -> Frame {
     use meridian_core::{ExtractionAction, FlightMode, navigation::OriginalNavigation};
 
@@ -136,8 +137,13 @@ pub(crate) fn commander_frame(
         ink: Ink::Cyan,
         clip: canvas,
     });
-    if let Some(review) = extraction {
-        let (title, detail) = match review.action {
+    use meridian_core::PellAction;
+    let pell_text=pell.map(|review|match review.action{
+        PellAction::Accept=>("Identified salvage permission","Avenor reserves two tonnes for the PELL depot. In Renas, select each detached package near the wreck cradle with your salvage targeting module. Align the lower scoop and recover both originals. Return them to this depot for 880 CR."),
+        PellAction::Receive=>("Return PELL depot property","Deliver the surviving originals. A complete, undamaged batch pays 880 CR and records the family trace."),
+        PellAction::Cancel=>("Cancel PELL permission","Return held depot property and release the remaining reservation without payment."),
+    });
+    let extraction_text=extraction.map(|review| match review.action {
             ExtractionAction::Accept => (
                 "Measured extraction permit",
                 "Reserve 12 hold tonnes for Avenor field 5, rock 0. Use your fitted mining targeting module and laser. Scoop the first twelve original fragments and take them to Renas for grading. Delivery pays 890 CR.",
@@ -154,7 +160,8 @@ pub(crate) fn commander_frame(
                 "Return the extraction permit",
                 "Avenor will recover the remaining contract property and close the permit without payment.",
             ),
-        };
+        });
+    if let Some((title, detail)) = pell_text.or(extraction_text) {
         label(&mut f, title, 16.0, 67.0, Ink::Yellow, canvas);
         let rows = wrapped(detail, ((v.width - 32.0) / 7.5) as usize);
         for (i, row) in rows.iter().enumerate() {
@@ -278,6 +285,16 @@ pub(crate) fn commander_frame(
     let mut notice_top = 199.0;
     if profile.playing() && !profile.is_medusa_preview() {
         let world = &profile.world;
+        for (action, text) in [
+            (PellAction::Accept, "J Review identified salvage"),
+            (PellAction::Receive, "J Review PELL delivery"),
+            (PellAction::Cancel, "K Review unpaid PELL return"),
+        ] {
+            if world.review_pell(action).is_some() {
+                label(&mut f, text, 16., notice_top, Ink::Cyan, canvas);
+                notice_top += 20.;
+            }
+        }
         if let Some(review) = world.next_extraction_review() {
             let title = match review.action {
                 ExtractionAction::Accept => "M Review measured extraction permit",

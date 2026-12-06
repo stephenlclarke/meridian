@@ -44,6 +44,11 @@ impl App {
         } else {
             let message = match work {
                 WorkTargetId::Wreck(_) => world.request_manual_wreck_recovery(),
+                WorkTargetId::Pell(_) => {
+                    self.notice
+                        .set(self.game.collect_pell().unwrap_or_else(|reason| reason));
+                    return true;
+                }
                 WorkTargetId::Ore(_) => match world.request_manual_ore_collection() {
                     Ok(()) => "Ore collected",
                     Err(MiningError::NoEligibleOreBody) => {

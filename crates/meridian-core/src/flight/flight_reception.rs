@@ -268,6 +268,7 @@ impl World {
         (
             records
                 + self.extraction_occupancy().0
+                + self.pell_occupancy().0
                 + passenger_records
                 + t04_records
                 + practice_count
@@ -277,6 +278,7 @@ impl World {
                     .map_or(0, |s| s.state.retained_mission_records()),
             active
                 + self.extraction_occupancy().1
+                + self.pell_occupancy().1
                 + passenger_active
                 + t04_active
                 + usize::from(self.active_freight_job().is_some())

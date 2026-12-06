@@ -28,7 +28,7 @@ impl Sight {
             FlightTrigger::Manual(WorkTargetId::Wreck(_)) => {
                 world.fitted_salvage_cutter().map(|_| Self::Cutter)
             }
-            FlightTrigger::Manual(WorkTargetId::Ore(_)) => {
+            FlightTrigger::Manual(WorkTargetId::Pell(_) | WorkTargetId::Ore(_)) => {
                 world.fitted_fuel_scoops().map(|_| Self::Scoop)
             }
             FlightTrigger::Manual(WorkTargetId::Asteroid(_)) => {

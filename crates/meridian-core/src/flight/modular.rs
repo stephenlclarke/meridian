@@ -1015,6 +1015,21 @@ fn validate_module_purchase(e: &Event, owner: u64, mut transaction: u32) -> Resu
 }
 
 impl State {
+    pub(super) fn recovery_fit_at(
+        &self,
+        revision: u64,
+        owner: u64,
+    ) -> Result<Option<[u64; 3]>, SaveError> {
+        let ledger = self.ledger_at_revision(owner, revision)?;
+        Ok((|| {
+            Some([
+                ledger.fitted(ModuleSlot::Targeting)?.id,
+                ledger.fitted(ModuleSlot::SalvageTargeting)?.id,
+                ledger.fitted(ModuleSlot::UtilityFuelScoops)?.id,
+            ])
+        })())
+    }
+
     pub(super) fn extraction_scoop_at(
         &self,
         revision: u64,
