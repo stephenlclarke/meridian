@@ -2,7 +2,7 @@
 
 ## Wayfarer Exchange destinations
 
-The development chart includes Navidor, Enmadan, Enlirin, Cevilis and Enron. Pilots can select each leg of the original C08 itinerary. Mission-specific custody, receiving and accreditation are separate implementation work. [Pilot route](WAYFARER-INDUCTION-PORTS.md)
+The development chart includes Navidor, Enmadan, Enlirin, Cevilis and Enron. Pilots can select each leg of the original C08 itinerary. A build with the original development pack admits an eligible commander to Senn’s commission at Avenor. The earned Mac CPU test confirmed the Renas pickup, cold Continue, failed-writer rollback and one physical Navidor handover. The one-tonne induction sample draws from Renas’s own stock and pays no fee at reception. The three focused W01 tests and strict core/desktop Clippy passed on the same tree. Foreground acceptance and subsequent induction stages remain open. [Pilot route](WAYFARER-INDUCTION-PORTS.md)
 
 ## Cedamar clinic corridor
 

@@ -480,7 +480,14 @@ impl App {
             let action = review.as_ref().ok().map(|r| r.action());
             let result = review.as_ref().err().copied();
             self.game.session.c08_review = review.ok();
-            self.help = Some(crate::help::Panel::wayfarer_commission(action, result));
+            let mut panel = crate::help::Panel::wayfarer_commission(action, result);
+            if let Some(ticks) = self.game.world.wayfarer_clinic_ticks_remaining() {
+                panel.lines.push(format!(
+                    "Sealed cooling unit: {} s of flight left.",
+                    ticks.div_ceil(60)
+                ));
+            }
+            self.help = Some(panel);
             self.clear_held_input();
             self.request_redraw();
             return true;

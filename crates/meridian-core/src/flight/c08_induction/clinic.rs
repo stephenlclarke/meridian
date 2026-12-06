@@ -131,6 +131,20 @@ impl State {
     }
 }
 impl World {
+    pub fn wayfarer_clinic_ticks_remaining(&self) -> Option<u64> {
+        let sample = self.c08.sample?;
+        if sample.end.is_some() {
+            return None;
+        }
+        Some(
+            BUDGET.saturating_sub(
+                self.combat
+                    .physical_tick()
+                    .checked_sub(sample.pickup.clock)?,
+            ),
+        )
+    }
+
     pub fn wayfarer_clinic_state(&self) -> Option<&'static str> {
         let sample = self.c08.sample?;
         Some(match sample.end {
