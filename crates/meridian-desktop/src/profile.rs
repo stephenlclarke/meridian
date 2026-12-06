@@ -720,9 +720,9 @@ impl Profile {
                 panel
                     .lines
                     .push("Inquiry closed. The missing instant.".into());
-                panel.lines.push(trace.into());
+                panel.push_wrapped(trace);
             } else if let Ok(review) = self.world.review_charter_reception() {
-                panel.lines.push(if review.closing(){"Independent audit accepted the three records. Press Enter to close the inquiry and receive its source clue."}else{"The independent desk can check all three observations and the trial against the signed archive. Press Enter to submit."}.into());
+                panel.push_wrapped(if review.closing(){"Independent audit accepted the three records. Press Enter to close the inquiry and receive its source clue."}else{"The independent desk can check all three observations and the trial against the signed archive. Press Enter to submit."});
                 panel
                     .lines
                     .push("Original paid case: no case created or original loss recorded.".into());

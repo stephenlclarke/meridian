@@ -155,6 +155,19 @@ impl Panel {
         }
         panel
     }
+    pub(crate) fn push_wrapped(&mut self, line: &str) {
+        let mut row = String::new();
+        for word in line.split_whitespace() {
+            if row.len() + 1 + word.len() > MAX_COLUMNS {
+                self.lines.push(std::mem::take(&mut row));
+            }
+            if !row.is_empty() {
+                row.push(' ');
+            }
+            row.push_str(word);
+        }
+        self.lines.push(row);
+    }
     pub(crate) fn flight_status(
         world: &meridian_core::World,
         last_notice: Option<&str>,
@@ -170,17 +183,7 @@ impl Panel {
             .into_iter()
             .chain(crate::session::Session::flight_status(world))
         {
-            let mut row = String::new();
-            for word in line.split_whitespace() {
-                if row.len() + 1 + word.len() > MAX_COLUMNS {
-                    panel.lines.push(std::mem::take(&mut row));
-                }
-                if !row.is_empty() {
-                    row.push(' ');
-                }
-                row.push_str(word);
-            }
-            panel.lines.push(row);
+            panel.push_wrapped(&line);
         }
         panel
     }
