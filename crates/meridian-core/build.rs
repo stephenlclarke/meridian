@@ -32,7 +32,10 @@ fn verify_original_pack(root: &Path) {
         println!("cargo::rerun-if-changed={}", path.display());
         let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         assert_eq!(
-            format!("{:x}", Sha256::digest(bytes)),
+            Sha256::digest(bytes)
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<String>(),
             expected,
             "Original C08 pack mismatch in {name}"
         );
