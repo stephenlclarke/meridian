@@ -1436,6 +1436,10 @@ fn c08_seed_custodian_loans_one_key_after_repair_and_keeps_it_open_at_lareria() 
     journey_by_clinic_corridor(&mut world, SystemId::NAVIDOR);
     journey_by_clinic_corridor(&mut world, SystemId::ENLIRIN);
     let review = world.review_wayfarer_induction().unwrap();
+    assert_eq!(
+        world.wayfarer_induction_offer(),
+        Some("Enlirin seed custodian: review the one-tonne vault key loan.")
+    );
     assert_eq!(review.action(), BorrowVaultKey);
     let before = world.save_bytes().unwrap();
     let hold = world.service_snapshot().unwrap().used_tonnes;

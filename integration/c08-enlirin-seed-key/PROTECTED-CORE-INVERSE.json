@@ -50,10 +50,20 @@
     },
     "flight/services.rs": {
       "beforeSHA256": "a79bb9270e5330abda784b819a3f02690c972fe4fd1cc7b515c33bad78c2e93c",
-      "afterSHA256": "66ff7a48273e78145cc12323a1292e6b0c3dec9a57b50135f10d0c7f4a76a495",
+      "afterSHA256": "0f76b732a8492b64b9f1a68288ce1675333f836ed85b69da6eb5d1443753a6da",
       "hunks": [
         {
-          "offset": 1332,
+          "offset": 1204,
+          "before": "",
+          "after": "                SystemId::ENLIRIN,\n                SystemId::LARERIA,\n"
+        },
+        {
+          "offset": 1377,
+          "before": "",
+          "after": "            if station == SystemId::ENLIRIN\n                && self.c08.seed_key.is_none()\n                && self\n                    .c08\n                    .cassette\n                    .and_then(super::c08_induction::clinic::Consignment::received)\n                    .is_some()\n            {\n                return Some(\"Enlirin seed custodian: review the one-tonne vault key loan.\");\n            }\n"
+        },
+        {
+          "offset": 1807,
           "before": "                self.wayfarer_workshop_state()\n",
           "after": "                self.wayfarer_vault_key_state()\n                    .or_else(|| self.wayfarer_workshop_state())\n"
         }

@@ -80,7 +80,7 @@ impl Consignment {
             end,
         })
     }
-    pub(super) fn received(self) -> Option<(Contact, u64)> {
+    pub(in crate::flight) fn received(self) -> Option<(Contact, u64)> {
         if let Some(End::Received(at, revision)) = self.end {
             Some((at, revision))
         } else {
