@@ -1,3 +1,4 @@
+pub mod convoy;
 pub(crate) mod emp;
 pub use emp::{
     EmpAxis, EmpChargePhase, EmpEquipmentAction, EmpEquipmentOffer, EmpEquipmentReview, EmpError,

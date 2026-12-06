@@ -1,0 +1,27 @@
+{
+  "base": "d3198c46d981a05975cf769fe9a42377091117b5",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "0efbc8b108c279b1bf768fb0397c4695eca4f720edda73d60cc3df19e1d0fe73",
+      "afterSHA256": "25eeba18684a51dc5c1279b2bd10e09d4675d9dc5c9051b319d3c58328f41e7e",
+      "hunks": [
+        {
+          "offset": 0,
+          "before": "",
+          "after": "pub mod convoy;\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "4c10a8bd961fc1a3a5eb5bc4f1726c25d9ec89b5898ce4c3e46479cefbbdf0c7",
+      "afterSHA256": "8bc694cd319feed9ceec58ad938bde7da884378ae82c58eba669291e4b2139d9",
+      "hunks": [
+        {
+          "offset": 906,
+          "before": "",
+          "after": "pub use flight::convoy;\n"
+        }
+      ]
+    }
+  }
+}

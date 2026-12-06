@@ -1,0 +1,35 @@
+{
+  "repository": "https://github.com/stephenlclarke/l337",
+  "files": [
+    {
+      "path": "docs/meridian/missions/gameplay/W06-CONVOY-WATCH.md",
+      "commit": "0d8cc9ebe0018bf74b0d9fa10ef23b70339dd6b0",
+      "sha256": "bd877abd887701d9edc06aec4819a5217a677b972f4e47c565f40bde62ae41ce"
+    },
+    {
+      "path": "Sources/L337Core/OrbitFormationController.swift",
+      "commit": "19a177e66093716928947f7246e0b664e4a6ad07",
+      "sha256": "eb526810b26b6db7eb6d36d65f2c86b2d8455f1bb26d4e56eaf03f85394c3da3"
+    },
+    {
+      "path": "Sources/L337Core/Resources/Ships/SH025.toml",
+      "commit": "19a177e66093716928947f7246e0b664e4a6ad07",
+      "sha256": "aa8fd7b22b8881d6c4bb1017d981fe8a29907ee8243e4bfe0dfd9215a5c80883"
+    },
+    {
+      "path": "Sources/L337Core/Resources/OriginalWorlds/catalogue.json",
+      "commit": "19a177e66093716928947f7246e0b664e4a6ad07",
+      "sha256": "120543eedc02a705cce0e37d026125bf926ec22651cff9337ca5d943f2ffd99d"
+    },
+    {
+      "path": "docs/meridian/missions/definitions/wayfarer-services.json",
+      "commit": "c70110b292077588a0855fb48127adfb1b611c9d",
+      "sha256": "45f522e0dc7a8bab84d50dbc6ad76c56c024b686ff4fb66403e19a57534b45f4"
+    },
+    {
+      "path": "docs/meridian/missions/gameplay/catalogue/CONTRACT.json",
+      "commit": "c70110b292077588a0855fb48127adfb1b611c9d",
+      "sha256": "74c8766ed88942db39d9cded103b30cf8bb2b847c98ff87b4aec5794355994eb"
+    }
+  ]
+}
