@@ -9,6 +9,8 @@ use crate::navigation::{
 use crate::save::SaveError;
 mod persistence;
 use crate::station::recovery::RecoveryModel;
+#[cfg(test)]
+pub(super) use persistence::assert_loss_history_is_authenticated;
 
 const INVALID: SaveError = SaveError::InvalidState("PELL depot custody");
 const PAY: u32 = 8800;
@@ -122,6 +124,13 @@ pub(super) struct State {
     turn: f64,
 }
 impl State {
+    pub(super) fn laser_contacts(
+        &self,
+    ) -> impl Iterator<Item = (u64, u64, super::FlightView, super::OrdinaryWeapon, u64)> + '_ {
+        self.hits
+            .iter()
+            .map(|h| (h.emission, h.site.clock, h.facing, h.weapon, h.item))
+    }
     fn held(&self) -> u16 {
         self.captures.iter().flatten().count() as u16
     }

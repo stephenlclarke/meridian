@@ -167,6 +167,7 @@ impl State {
             }
         }
         let mut previous = 0;
+        let mut first_package_loss = None;
         for h in &self.hits {
             h.site.validate(w)?;
             let ray = h.facing.laser_ray(h.site.pose().ok_or(INVALID)?);
@@ -187,7 +188,15 @@ impl State {
             {
                 return Err(INVALID);
             }
+            if h.body.index().is_some()
+                && self.energy(h.body, h.site.tick, h.emission) <= h.weapon.damage_hundredths()
+            {
+                first_package_loss.get_or_insert(h.site.tick);
+            }
             previous = h.emission;
+        }
+        if first_package_loss != self.failure.filter(|f| !f.carrier).map(|f| f.tick) {
+            return Err(INVALID);
         }
         if let Some(f) = self.failure
             && (f.tick > w.state.tick
@@ -199,13 +208,7 @@ impl State {
                     .iter()
                     .flatten()
                     .any(|c| c.revision >= f.revision || c.site.tick > f.tick)
-                || if f.carrier {
-                    w.pulse.alive()
-                } else {
-                    !PellBody::ALL[1..]
-                        .iter()
-                        .any(|b| self.energy(*b, f.tick, u64::MAX) == 0)
-                })
+                || f.carrier && w.pulse.alive())
         {
             return Err(INVALID);
         }
@@ -248,4 +251,23 @@ impl State {
         }
         Ok(())
     }
+}
+
+#[cfg(test)]
+pub(in crate::flight) fn assert_loss_history_is_authenticated(
+    original: &World,
+) -> Result<(), SaveError> {
+    let saved = original.save_bytes()?;
+    let mut changed = World::from_save_bytes(&saved)?;
+    changed.pell.as_mut().ok_or(INVALID)?.hits[0].site.clock -= 1;
+    assert!(World::from_save_bytes(&changed.unchecked_test_save()?).is_err());
+    let mut changed = World::from_save_bytes(&saved)?;
+    changed
+        .pell
+        .as_mut()
+        .and_then(|s| s.failure.as_mut())
+        .ok_or(INVALID)?
+        .tick += 1;
+    assert!(World::from_save_bytes(&changed.unchecked_test_save()?).is_err());
+    Ok(())
 }

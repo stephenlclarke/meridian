@@ -1263,6 +1263,7 @@ fn identified_salvage_failed_batch_returns_surviving_original_without_payment() 
         steps(&mut w, 120);
     }
     assert!(!w.pell_actors().iter().any(|a| a.id == actor.id));
+    ok(crate::flight::identified_salvage::assert_loss_history_is_authenticated(&w));
     let mut w = cold(&w);
     ok(w.request_jump(SystemId::AVENOR, w.snapshot().tick));
     let ticks = some(some(w.snapshot().navigation).travel).remaining_ticks;
