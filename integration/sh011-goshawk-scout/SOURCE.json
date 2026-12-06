@@ -1,0 +1,19 @@
+{
+  "id": "SH011",
+  "name": "Goshawk Scout",
+  "revision": "0d8cc9ebe0018bf74b0d9fa10ef23b70339dd6b0",
+  "resource": "Sources/L337Core/Resources/Ships/SH011.toml",
+  "resourceSHA256": "dec7c21964fd5e4521cde5c07fae024eb8c926607fc9223b2a3667830600729e",
+  "originalGeometry": "replacement-hulls/SH011-design.toml",
+  "originalGeometrySHA256": "f0e1bf789ccad1f445f9d576c03affc853b7beb41b6820c03739b7e45a5e6884",
+  "contract": "docs/fleet-design-v2/ships/SH011.toml",
+  "contractSHA256": "2d61d0afa8810dfec66208bee0b5b95555f64ddd9d2df76ce54b9a5c8a7c8ad1",
+  "archivedNative": "Sources/L337Core/Resources/OriginalFleetShowroomModels/SH011.json",
+  "archivedNativeSHA256": "0e118107ca6417817cfcda6c44ca22e57b5d5ae630e8ef03e37513d6fcd05a4a",
+  "registeredNativeMatchesOriginalArchive": true,
+  "metresPerUnitExact": "30000000/3391379",
+  "nativeSource": "nativeDesign of the registered ship resource",
+  "license": "MIT",
+  "physicalRecord": "Sources/L337Core/Resources/OriginalFleetPhysical/SH011.json",
+  "physicalRecordSHA256": "8b7526bcbbc93a6665cf3a288b7ebb5ce60ecc411e387626b2f602b39b88df51"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "SH007",
+  "name": "Impala Voyager",
+  "revision": "0d8cc9ebe0018bf74b0d9fa10ef23b70339dd6b0",
+  "resource": "Sources/L337Core/Resources/Ships/SH007.toml",
+  "resourceSHA256": "ff6069c1f22ffb1873d42de721f8a6c6bfb7c214d2043d7e291440a69b850490",
+  "originalGeometry": "fleet-completion-20261019/batch-01-native-lod/SH007-design.toml",
+  "originalGeometrySHA256": "911be33ac10be443afd3d33c6d20f65079bb9a5c20b58752597c52d50d12aad3",
+  "contract": "docs/fleet-design-v2/ships/SH007.toml",
+  "contractSHA256": "362f40c5d357d80c6559090d528a09f71858e09155b162996902c10aa4c7ff63",
+  "archivedNative": "Sources/L337Core/Resources/OriginalFleetShowroomModels/SH007.json",
+  "archivedNativeSHA256": "9344308af5054adc775fc4dc457f1babb85891895ee356d0bf2b008301e70f8f",
+  "registeredNativeMatchesOriginalArchive": true,
+  "metresPerUnitExact": "1",
+  "nativeSource": "nativeDesign of the registered ship resource",
+  "license": "MIT"
+}
