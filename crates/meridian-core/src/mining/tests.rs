@@ -153,6 +153,13 @@ fn moving_authored_shard_has_outward_faces_and_once_only_lower_forward_intake() 
     };
     let collected = ok(state.prepare_collection(receipt));
     assert!(collected.pending_ore(98).is_empty());
+    // A later collection cannot erase the shard from a prior orbital site survey.
+    assert!(collected.pending_ore_at(36, 36).is_empty());
+    assert_eq!(collected.pending_ore_at(96, 95), state.pending_ore(95));
+    assert!(collected.pending_ore_at(97, 97).is_empty());
+    let departed = state.prepare_departure(receipt.owner, SystemId::RENAS, 105);
+    assert_eq!(departed.pending_ore_at(104, 100), state.pending_ore(100));
+    assert!(departed.pending_ore_at(105, 100).is_empty());
     assert!(collected.prepare_collection(receipt).is_err());
     assert_eq!(
         collected.cargo_intakes().collect::<Vec<_>>(),

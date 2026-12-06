@@ -22,6 +22,43 @@
           "after": "pub use flight::{\n    CharterAssignment, CharterChallenge, CharterInquiryReview, CharterMandate, CharterSurveySite,\n};\n"
         }
       ]
+    },
+    "mining/ore.rs": {
+      "beforeSHA256": "0e7ddf61c804f79d28f3a76795e707cc868f8c34976edfa5b19e44f567a75ada",
+      "afterSHA256": "4ad087f1fb937062a6a7e38d6dc2370b871ad908c56ade706140f83e443a41f8",
+      "hunks": [
+        {
+          "offset": 3686,
+          "before": "",
+          "after": "        self.pending_ore_at(u64::MAX, physical_tick)\n    }\n\n    /// End-of-tick occupancy. World time orders releases, collections and\n    /// departures. Physical time alone determines each released shard's pose.\n    pub(crate) fn pending_ore_at(&self, world_tick: u64, physical_tick: u64) -> Vec<OreSnapshot> {\n"
+        },
+        {
+          "offset": 4152,
+          "before": "            if self.expired[slot].is_some() {\n",
+          "after": "            if self.expired[slot].is_some_and(|(left, _)| left <= world_tick) {\n"
+        },
+        {
+          "offset": 4272,
+          "before": "            if self.terminal_stroke(slot).is_none() {\n",
+          "after": "            if self\n                .terminal_stroke(slot)\n                .is_none_or(|s| s.world_tick > world_tick)\n            {\n"
+        },
+        {
+          "offset": 4617,
+          "before": "                if self.collected.iter().any(|c| c.id == id) {\n",
+          "after": "                if self\n                    .collected\n                    .iter()\n                    .any(|c| c.id == id && c.world_tick <= world_tick)\n                {\n"
+        }
+      ]
+    },
+    "mining/tests.rs": {
+      "beforeSHA256": "8d4ad383f7b4fd36fe60607de7dba006ed757c470b99e8ed8cd3a17979dbc54c",
+      "afterSHA256": "d87edca6817d6381cfdf12ccf095b4127d6db9cc5f435839075f0f32734340d8",
+      "hunks": [
+        {
+          "offset": 5531,
+          "before": "",
+          "after": "    // A later collection cannot erase the shard from a prior orbital site survey.\n    assert!(collected.pending_ore_at(36, 36).is_empty());\n    assert_eq!(collected.pending_ore_at(96, 95), state.pending_ore(95));\n    assert!(collected.pending_ore_at(97, 97).is_empty());\n    let departed = state.prepare_departure(receipt.owner, SystemId::RENAS, 105);\n    assert_eq!(departed.pending_ore_at(104, 100), state.pending_ore(100));\n    assert!(departed.pending_ore_at(105, 100).is_empty());\n"
+        }
+      ]
     }
   }
 }

@@ -7,7 +7,7 @@
   "undoAfter": [],
   "kind": "inverse",
   "manifest": "integration/c01-charter-placement/PROTECTED-CORE-INVERSE.json",
-  "sha256": "252904b94f19bb156fb42f8255808f2b943276c2c753338b9cf2cfc4f74ce468",
+  "sha256": "d2db84f767feb33e682851a6ef01fe36ad8e15b70faba78750656e52ec02cccd",
   "base": "6678bfaf14adfafe0ef4ca8900fedd35a6da2a3d",
   "label": "Free charter orbital site survey"
 }
