@@ -17,6 +17,7 @@ use crate::station_services::{SavedServiceSummary, StationMarkets};
 const MAGIC: &[u8; 8] = b"MERSAVE1";
 // A route is optional in v17. The exact legacy encoding is retained when no
 // route exists; a distinct tag separates the additive trailer from corruption.
+const TRIAL_MAGIC: &[u8; 8] = b"MERC01T1";
 const BENCH_MAGIC: &[u8; 8] = b"MERC01B1";
 const OBSERVATION_MAGIC: &[u8; 8] = b"MERC01O1";
 const DEPLOYMENT_MAGIC: &[u8; 8] = b"MERC01F1";
@@ -337,7 +338,9 @@ impl World {
         commerce: &Commerce<'_>,
     ) -> Result<Writer, SaveError> {
         let mut w = Writer::new();
-        w.bytes.extend(if !self.charter_inquiry.bench.is_empty() {
+        w.bytes.extend(if self.charter_inquiry.proof.is_some() {
+            TRIAL_MAGIC
+        } else if !self.charter_inquiry.bench.is_empty() {
             BENCH_MAGIC
         } else if !self.charter_inquiry.measurements.is_empty() {
             OBSERVATION_MAGIC
@@ -430,6 +433,10 @@ impl World {
                     if !self.charter_inquiry.bench.is_empty() {
                         w.bytes.extend(BENCH_MAGIC);
                         self.charter_inquiry.bench.encode(&mut w);
+                        if let Some(proof) = &self.charter_inquiry.proof {
+                            w.bytes.extend(TRIAL_MAGIC);
+                            proof.encode(&mut w);
+                        }
                     }
                 }
             }
@@ -511,7 +518,8 @@ impl World {
         }
         let mut header = Reader::new(body);
         let magic = header.fixed::<8>()?;
-        let bench_expected = &magic == BENCH_MAGIC;
+        let trial_expected = &magic == TRIAL_MAGIC;
+        let bench_expected = &magic == BENCH_MAGIC || trial_expected;
         let observation_expected = &magic == OBSERVATION_MAGIC || bench_expected;
         let deployment_expected = &magic == DEPLOYMENT_MAGIC || observation_expected;
         let charter_expected = &magic == CHARTER_MAGIC || deployment_expected;
@@ -719,6 +727,13 @@ impl World {
             candidate.charter_inquiry.bench = super::charter_inquiry::Bench::decode(&mut r)?;
             tag = next_tag(&mut r)?;
         }
+        if trial_expected {
+            if tag != Some(*TRIAL_MAGIC) {
+                return Err(SaveError::InvalidEncoding);
+            }
+            candidate.charter_inquiry.proof = Some(super::charter_inquiry::Proof::decode(&mut r)?);
+            tag = next_tag(&mut r)?;
+        }
         if cut_expected {
             if tag != Some(*OCCUPIED_CUT_EXTENSION) {
                 return Err(SaveError::InvalidEncoding);
@@ -853,6 +868,9 @@ impl World {
                 deployment.validate(self, mandate)?;
                 self.charter_inquiry.measurements.validate(self)?;
                 self.charter_inquiry.bench.validate(self)?;
+                if let Some(proof) = &self.charter_inquiry.proof {
+                    proof.validate(self)?;
+                }
             }
         }
         self.solar.validate(self, account, commerce.modular)?;

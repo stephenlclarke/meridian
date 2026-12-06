@@ -1,0 +1,41 @@
+{
+  "base": "e129dc2c3cf926744cde2f8df9fe5392b2af503c",
+  "files": {
+    "flight/persistence.rs": {
+      "beforeSHA256": "aec7d0e8bad0979724904e1f901f2e60a7cf6fdd1b8e733774e183da5e69f779",
+      "afterSHA256": "0aa24e270130d653379879aa3c15abb02cad96bb54eb6f1dbf8868e8a8253749",
+      "hunks": [
+        {
+          "offset": 865,
+          "before": "",
+          "after": "const TRIAL_MAGIC: &[u8; 8] = b\"MERC01T1\";\n"
+        },
+        {
+          "offset": 13421,
+          "before": "        w.bytes.extend(if !self.charter_inquiry.bench.is_empty() {\n",
+          "after": "        w.bytes.extend(if self.charter_inquiry.proof.is_some() {\n            TRIAL_MAGIC\n        } else if !self.charter_inquiry.bench.is_empty() {\n"
+        },
+        {
+          "offset": 17112,
+          "before": "",
+          "after": "                        if let Some(proof) = &self.charter_inquiry.proof {\n                            w.bytes.extend(TRIAL_MAGIC);\n                            proof.encode(&mut w);\n                        }\n"
+        },
+        {
+          "offset": 20071,
+          "before": "        let bench_expected = &magic == BENCH_MAGIC;\n",
+          "after": "        let trial_expected = &magic == TRIAL_MAGIC;\n        let bench_expected = &magic == BENCH_MAGIC || trial_expected;\n"
+        },
+        {
+          "offset": 29141,
+          "before": "",
+          "after": "        if trial_expected {\n            if tag != Some(*TRIAL_MAGIC) {\n                return Err(SaveError::InvalidEncoding);\n            }\n            candidate.charter_inquiry.proof = Some(super::charter_inquiry::Proof::decode(&mut r)?);\n            tag = next_tag(&mut r)?;\n        }\n"
+        },
+        {
+          "offset": 34779,
+          "before": "",
+          "after": "                if let Some(proof) = &self.charter_inquiry.proof {\n                    proof.validate(self)?;\n                }\n"
+        }
+      ]
+    }
+  }
+}

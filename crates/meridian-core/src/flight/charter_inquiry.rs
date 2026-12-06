@@ -11,6 +11,7 @@ mod measurements;
 mod placement;
 pub(super) use measurements::Measurements;
 mod sight;
+mod trial;
 use super::World;
 use crate::navigation::{DockContext, DockOrigin, SavedNavigationSummary, SystemId};
 use crate::save::{Reader, SaveError, Writer, checksum};
@@ -19,6 +20,7 @@ pub(super) use deployment::Deployment;
 pub use placement::CharterSurveySite;
 pub use sight::{CharterReceiverReading, CharterReferencePulse};
 use std::sync::Arc;
+pub(super) use trial::Proof;
 
 const OBSERVATIONS: &[u8] =
     include_bytes!("../../../../integration/c01-charter-inquiry/charter-archive-observations.json");
@@ -33,6 +35,9 @@ pub(super) struct State {
     pub(super) deployment: Option<Deployment>,
     exposure: Option<CharterReferenceExposure>,
     capture: Option<measurements::Trace>,
+    trial: Option<trial::Trial>,
+    trial_message: Option<&'static str>,
+    pub(super) proof: Option<Proof>,
     pub(super) bench: Bench,
     pub(super) measurements: Measurements,
 }

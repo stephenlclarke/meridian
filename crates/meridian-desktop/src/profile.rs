@@ -716,6 +716,25 @@ impl Profile {
                     head.applied_detent
                 ));
             }
+            if self.world.charter_trial_certified() {
+                panel.lines.push(
+                    "Repeaters certified. Return to the issuing station for independent review."
+                        .into(),
+                );
+            } else if let Some(count) = self.world.charter_trial_progress() {
+                panel.lines.push(format!(
+                    "Trial armed. Sight receiver {} for three complete reference cycles.",
+                    count + 1
+                ));
+            } else if self.world.charter_measured_receivers() == 3 {
+                panel.lines.push(
+                    "Archive offsets: 0, 45, 90 degrees. Sight receiver 1 and press T to arm."
+                        .into(),
+                );
+                if let Some(message) = self.world.charter_trial_message() {
+                    panel.lines.push(message.into());
+                }
+            }
             if let Some(run) = self.world.charter_reference_exposure() {
                 panel.lines.push(format!(
                     "Continuous sight {:.1} s. {}",

@@ -85,9 +85,9 @@ impl Trace {
     }
 }
 #[derive(Debug)]
-struct Measurement {
+pub(super) struct Measurement {
     trace: Trace,
-    closing: Anchor,
+    pub(super) closing: Anchor,
     first_pulse: u64,
     last_pulse: u64,
     period: u64,
@@ -108,11 +108,7 @@ impl Measurements {
     pub(in crate::flight) fn encode(&self, w: &mut Writer) {
         w.u8(self.0.len() as u8);
         for m in &self.0 {
-            m.trace.encode(w);
-            m.closing.encode(w);
-            for n in [m.first_pulse, m.last_pulse, m.period] {
-                w.u64(n);
-            }
+            m.encode(w);
         }
     }
     pub(in crate::flight) fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
@@ -122,13 +118,7 @@ impl Measurements {
         }
         let mut result = Self::default();
         for _ in 0..count {
-            result.0.push(Measurement {
-                trace: Trace::decode(r)?,
-                closing: Anchor::decode(r)?,
-                first_pulse: r.u64()?,
-                last_pulse: r.u64()?,
-                period: r.u64()?,
-            });
+            result.0.push(Measurement::decode(r)?);
         }
         Ok(result)
     }
@@ -146,7 +136,35 @@ impl Measurements {
 }
 
 impl Measurement {
-    fn validate(&self, world: &World, ordinal: u8) -> Result<(), SaveError> {
+    pub(super) fn opening(&self) -> Anchor {
+        self.trace.opening
+    }
+    pub(super) fn from_cycle_trace(trace: Trace, closing: Anchor, first: u64) -> Self {
+        Self {
+            trace,
+            closing,
+            first_pulse: first + REFERENCE_PERIOD,
+            last_pulse: closing.clock,
+            period: REFERENCE_PERIOD,
+        }
+    }
+    pub(super) fn encode(&self, w: &mut Writer) {
+        self.trace.encode(w);
+        self.closing.encode(w);
+        for n in [self.first_pulse, self.last_pulse, self.period] {
+            w.u64(n);
+        }
+    }
+    pub(super) fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
+        Ok(Self {
+            trace: Trace::decode(r)?,
+            closing: Anchor::decode(r)?,
+            first_pulse: r.u64()?,
+            last_pulse: r.u64()?,
+            period: r.u64()?,
+        })
+    }
+    pub(super) fn validate(&self, world: &World, ordinal: u8) -> Result<(), SaveError> {
         let t = &self.trace;
         let mut observer = t.opening;
         let deployment = world.charter_inquiry.deployment.as_ref().ok_or(INVALID)?;

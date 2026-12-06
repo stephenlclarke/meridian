@@ -247,6 +247,31 @@ mod tests {
         assert_eq!(world.unwritten_route_clue_progress(), clues);
     }
 
+    fn aim_receiver(world: &mut World, fixture: CharterApparatus, x: f64, y: f64) {
+        let target = fixture.world_point(Vec3::new(x, y, -1.0));
+        let (_, _, pitch_rate, yaw_rate, _) = world.player_hull_kind().flight_rates();
+        for _ in 0..600 {
+            let snapshot = world.snapshot();
+            let pose = flight_pose(snapshot.position, snapshot.orientation)
+                .unwrap_or_else(|| panic!("flight pose"));
+            let aim = pose.orientation.inverse_coordinates(Vec3::new(
+                target.x - pose.position.x,
+                target.y - pose.position.y,
+                target.z - pose.position.z,
+            ));
+            let yaw = aim.x.atan2(aim.z) as f32;
+            let pitch = aim.y.atan2(aim.x.hypot(aim.z)) as f32;
+            if yaw.abs().max(pitch.abs()) < 1e-5 {
+                break;
+            }
+            ok(world.step(crate::FlightInput {
+                pitch: (pitch * 60.0 / pitch_rate).clamp(-1.0, 1.0),
+                yaw: (yaw * 60.0 / yaw_rate).clamp(-1.0, 1.0),
+                ..crate::FlightInput::default()
+            }));
+        }
+    }
+
     #[test]
     fn c01_charter_all_three_physical_receiver_observations_survive_continue_in_order() {
         let mut world = reach_first_receiver();
@@ -258,28 +283,7 @@ mod tests {
             .into_iter()
             .enumerate()
         {
-            let target = fixture.world_point(Vec3::new(x, y, -1.0));
-            let (_, _, pitch_rate, yaw_rate, _) = world.player_hull_kind().flight_rates();
-            for _ in 0..600 {
-                let snapshot = world.snapshot();
-                let pose = flight_pose(snapshot.position, snapshot.orientation)
-                    .unwrap_or_else(|| panic!("flight pose"));
-                let aim = pose.orientation.inverse_coordinates(Vec3::new(
-                    target.x - pose.position.x,
-                    target.y - pose.position.y,
-                    target.z - pose.position.z,
-                ));
-                let yaw = aim.x.atan2(aim.z) as f32;
-                let pitch = aim.y.atan2(aim.x.hypot(aim.z)) as f32;
-                if yaw.abs().max(pitch.abs()) < 1e-5 {
-                    break;
-                }
-                ok(world.step(crate::FlightInput {
-                    pitch: (pitch * 60.0 / pitch_rate).clamp(-1.0, 1.0),
-                    yaw: (yaw * 60.0 / yaw_rate).clamp(-1.0, 1.0),
-                    ..crate::FlightInput::default()
-                }));
-            }
+            aim_receiver(&mut world, fixture, x, y);
             assert_eq!(
                 world
                     .charter_receiver_reading()
@@ -349,6 +353,48 @@ mod tests {
             (pulse.output_phase_ticks, pulse.output_cycle),
             (0, head.output_cycle + 1)
         );
+        // The third channel is correct, the second remains uncalibrated.
+        aim_receiver(&mut world, fixture, -300.0, 0.0);
+        ok(world.arm_charter_trial());
+        for _ in 0..970 {
+            ok(world.step(crate::FlightInput::default()));
+        }
+        assert_eq!(world.charter_trial_progress(), Some(1));
+        aim_receiver(&mut world, fixture, 0.0, 100.0);
+        for _ in 0..970 {
+            ok(world.step(crate::FlightInput::default()));
+        }
+        assert!(world.charter_trial_progress().is_none());
+        assert!(!world.charter_trial_certified());
+        ok(world.turn_charter_repeater(true, |_| Ok(())));
+        for _ in 0..240 {
+            ok(world.step(crate::FlightInput::default()));
+        }
+        aim_receiver(&mut world, fixture, -300.0, 0.0);
+        ok(world.arm_charter_trial());
+        // Continue retains the inputs but never starts a trial from decoded data.
+        world = ok(World::from_save_bytes(&ok(world.save_bytes())));
+        assert!(world.charter_trial_progress().is_none());
+        ok(world.arm_charter_trial());
+        for (chan, (x, y)) in [(-300.0, 0.0), (0.0, 100.0), (300.0, 0.0)]
+            .into_iter()
+            .enumerate()
+        {
+            aim_receiver(&mut world, fixture, x, y);
+            for _ in 0..970 {
+                ok(world.step(crate::FlightInput::default()));
+            }
+            if chan < 2 {
+                assert_eq!(world.charter_trial_progress(), Some(chan + 1));
+            }
+        }
+        assert!(
+            world.charter_trial_certified(),
+            "{:?}",
+            world.charter_trial_message()
+        );
+        world = ok(World::from_save_bytes(&ok(world.save_bytes())));
+        assert!(world.charter_trial_certified());
         assert_eq!(world.unwritten_route_clue_progress(), clues);
     }
 
