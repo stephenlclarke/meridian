@@ -2,13 +2,13 @@
 import argparse
 import hashlib
 import json
-import math
 from pathlib import Path
 import struct
 import tomllib
 
 from encode_goshawk_visual import TEXTURES
 from import_goshawk_envelope_source import components, pin
+from hull_source_replay import source_bounds as shared_source_bounds, encode_visual as encode_source_visual
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -69,18 +69,7 @@ def authenticate(folder):
 
 
 def source_bounds(mesh, counts):
-    coords, faces = mesh['vertices'], mesh['faces']
-    require((len(coords), len(faces)) == counts[:2], 'wrong original source counts')
-    require(mesh['license'] == mesh['appearanceLicense'] == 'MIT'
-            and mesh['paletteName'] == 'navy-copper', 'wrong appearance provenance')
-    require([item['asset'] for item in mesh['textures']] == TEXTURES
-            and all(t['repeat'] and t['license'] == 'MIT' for t in mesh['textures']),
-            'wrong original shared maps')
-    require(all(len(p) == 3 and all(math.isfinite(v) for v in p) for p in coords),
-            'invalid original coordinates')
-    require(all(len(f) == len(set(f)) == 3 and all(type(i) is int and 0 <= i < len(coords) for i in f)
-                for f in faces), 'invalid original triangle')
-    return [[func(axis) for axis in zip(*coords, strict=True)] for func in (min, max)]
+    return shared_source_bounds(mesh, counts, 'navy-copper')
 
 
 def owners(mesh, labels, counts, slots):
@@ -96,24 +85,7 @@ def owners(mesh, labels, counts, slots):
 
 
 def encode_visual(mesh):
-    faces = mesh['faces']
-    data = bytearray(struct.pack('<8sII', VISUAL_MAGIC, 3 * len(faces), 56))
-    for face, material_number, mapping in zip(faces, mesh['faceMaterials'], mesh['faceTextures'], strict=True):
-        points = [mesh['vertices'][i] for i in face]
-        ax, ay, az = (b - a for a, b in zip(points[0], points[1], strict=True))
-        bx, by, bz = (b - a for a, b in zip(points[0], points[2], strict=True))
-        normal = (ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx)
-        length = math.sqrt(sum(v * v for v in normal))
-        slot = mapping['texture']
-        require(length > 0 and math.isfinite(length) and -1 <= slot < len(TEXTURES),
-                'invalid Kite Interceptor visual face')
-        material = mesh['materials'][material_number]
-        rgba = ((material['colour'] >> shift & 255) / 255 for shift in (24, 16, 8, 0))
-        color = list(rgba)
-        n = [v / length for v in normal]
-        for p, uv in zip(points, mapping['uv'], strict=True):
-            data.extend(struct.pack('<12fII', *p, *n, *color, *uv, slot & UNMAPPED, int(material['emissive'])))
-    return bytes(data)
+    return encode_source_visual(mesh, VISUAL_MAGIC, 'invalid Kite Interceptor visual face')
 
 
 def prepare(folder):
