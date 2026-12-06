@@ -180,6 +180,9 @@ impl History {
                     crate::navigation::DockOrigin::InitialStart => {
                         dock.sequence() != 1 || dock.visit() != 1 || dock.tick() != 0
                     }
+                    crate::navigation::DockOrigin::RemoteUtilityEntry => {
+                        !world.utility_berths.contains(*dock)
+                    }
                     crate::navigation::DockOrigin::PhysicalEntry => {
                         dock.sequence() <= 1 || dock.tick() == 0
                     }
@@ -323,6 +326,13 @@ impl State {
     }
     pub(in crate::flight) fn history_active(&self) -> bool {
         self.history.active()
+    }
+    pub(in crate::flight) fn rejects_utility_berth(&self, dock: DockContext) -> bool {
+        self.history
+            .berths
+            .first()
+            .is_some_and(|first| dock.sequence() >= first.sequence())
+            && !self.history.owns_berth(dock)
     }
     pub(in crate::flight) fn has_berth_room(&self) -> bool {
         self.history.has_berth_room()

@@ -1158,6 +1158,9 @@ fn clinic_refuses_an_offer_until_the_actual_onward_leg_is_fuelled() {
 
 #[test]
 fn utility_route_reaches_mamanar_main_orbital_with_measured_fuel_and_cold_stops() {
+    earned_mamanar_main();
+}
+fn earned_mamanar_main() -> World {
     use crate::navigation::{OriginalNavigation, stock_jump_fuel_cost};
     let mut world = earned_world(19408);
     module(&mut world, ModuleKind::FuelScoops);
@@ -1198,4 +1201,74 @@ fn utility_route_reaches_mamanar_main_orbital_with_measured_fuel_and_cold_stops(
         assert_eq!(dock.system(), leg[1]);
         assert_eq!(dock.station_class(), "main-orbital");
     }
+    world
+}
+
+#[test]
+fn mamanar_remote_utility_requires_a_separate_physical_entry_and_relaunches_at_its_own_berth() {
+    let mut world = earned_mamanar_main();
+    let main = world.current_dock_context().unwrap();
+    launch(&mut world);
+    stop(&mut world);
+    let opening = world.snapshot().position;
+    aim_3d(
+        &mut world,
+        Vec3::new(f64::from(opening[0]), -6000.0, f64::from(opening[2])),
+    );
+    for _ in 0..15000 {
+        let remaining = world.snapshot().position[1] + 6000.0;
+        if remaining < 1.0 {
+            break;
+        }
+        cruise(&mut world, (remaining / 50.0).clamp(0.2, 24.0));
+        assert_eq!(world.snapshot().motion_refusal, None);
+    }
+    stop(&mut world);
+    let position = world.snapshot().position.map(f64::from);
+    assert!((position[1] + 6000.0).abs() < 2.0);
+    aim_3d(
+        &mut world,
+        Vec3::new(position[0], position[1], position[2] + 2000.0),
+    );
+    aim_3d(&mut world, Vec3::new(0.0, -6000.0, 0.0));
+    let snapshot = world.snapshot();
+    let pose = crate::station::flight_pose(snapshot.position, snapshot.orientation).unwrap();
+    let up = pose
+        .orientation
+        .inverse_coordinates(Vec3::new(0.0, 1.0, 0.0));
+    let angle = (-up.x).atan2(up.y) as f32;
+    let per_tick = super::super::ROLL_RATE * super::super::FIXED_DELTA_SECONDS;
+    let ticks = (angle.abs() / per_tick).ceil() as u16;
+    for _ in 0..ticks {
+        world
+            .step(FlightInput {
+                roll: angle / (per_tick * f32::from(ticks)),
+                ..Default::default()
+            })
+            .unwrap();
+    }
+    for _ in 0..7000 {
+        if world.current_dock_context().is_some() {
+            break;
+        }
+        cruise(&mut world, 4.0);
+        assert_eq!(world.snapshot().motion_refusal, None);
+    }
+    let berth = world.current_dock_context().unwrap();
+    assert_eq!(berth.station_class(), "remote-utility-sh102-g0-s237");
+    assert_ne!(main, berth);
+    let mut world = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    assert_eq!(world.current_dock_context(), Some(berth));
+    let genuine = world.save_bytes().unwrap();
+    let mut forged = World::from_save_bytes(&genuine).unwrap();
+    forged.utility_berths = Default::default();
+    assert!(
+        world
+            .restore_bytes(&forged.unchecked_test_save().unwrap())
+            .is_err()
+    );
+    assert_eq!(world.save_bytes().unwrap(), genuine);
+    launch(&mut world);
+    assert_eq!(world.snapshot().position[1], -6000.0);
+    World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
 }

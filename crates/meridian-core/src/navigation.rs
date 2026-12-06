@@ -397,6 +397,7 @@ impl PlayerShipId {
 pub enum DockOrigin {
     InitialStart,
     PhysicalEntry,
+    RemoteUtilityEntry,
 }
 
 /// A World-created binding, never reconstructed from a snapshot or caller-supplied location.
@@ -423,7 +424,11 @@ impl DockContext {
     }
     /// NativeMainStationDockReceipt uses actor entity1, distinct from SpaceBody index0.
     pub fn actor_entity(self) -> u64 {
-        1
+        if self.origin == DockOrigin::RemoteUtilityEntry {
+            2
+        } else {
+            1
+        }
     }
     pub fn visit(self) -> u64 {
         self.visit
@@ -438,7 +443,11 @@ impl DockContext {
         self.origin
     }
     pub fn station_class(self) -> &'static str {
-        "main-orbital"
+        if self.origin == DockOrigin::RemoteUtilityEntry {
+            "remote-utility-sh102-g0-s237"
+        } else {
+            "main-orbital"
+        }
     }
 }
 
@@ -643,6 +652,7 @@ impl NavigationState {
     }
     /// Advance a candidate only. World publishes flight and this state together after success.
     /// Returns the once-only fuel debit for this tick's actual hyperspace transition.
+    #[cfg(test)]
     pub(crate) fn step(
         &mut self,
         physical_entry: bool,
@@ -650,12 +660,31 @@ impl NavigationState {
         fuel: u16,
         fitted_drive: Option<(u64, DriveGrade)>,
     ) -> Result<Option<u16>, NavigationError> {
-        if physical_entry {
+        self.step_at_station(
+            physical_entry.then_some(DockOrigin::PhysicalEntry),
+            tick,
+            fuel,
+            fitted_drive,
+        )
+    }
+    pub(crate) fn step_at_station(
+        &mut self,
+        entry: Option<DockOrigin>,
+        tick: u64,
+        fuel: u16,
+        fitted_drive: Option<(u64, DriveGrade)>,
+    ) -> Result<Option<u16>, NavigationError> {
+        if let Some(origin) = entry {
+            if origin == DockOrigin::InitialStart
+                || (origin == DockOrigin::RemoteUtilityEntry && self.system != SystemId::MAMANAR)
+            {
+                return Err(NavigationError::WrongMode);
+            }
             self.dock_sequence = self
                 .dock_sequence
                 .checked_add(1)
                 .ok_or(NavigationError::SequenceExhausted)?;
-            self.dock = Some(self.context(tick, DockOrigin::PhysicalEntry));
+            self.dock = Some(self.context(tick, origin));
             self.pending = None; // Game.dock cancels the countdown without charging fuel.
             return Ok(None);
         }

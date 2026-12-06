@@ -548,11 +548,7 @@ impl Local {
         v: &Visit,
         steps: &[LaunchStep],
     ) -> Result<Option<u64>, SaveError> {
-        let start = world
-            .station_at_visit(v.owner.visit)
-            .ok_or(INVALID)?
-            .launch_start()
-            .map_err(|_| INVALID)?;
+        let start = world.historic_launch_start(v.owner.visit)?;
         let mut frame = Snapshot {
             position: start.position,
             orientation: start.orientation,

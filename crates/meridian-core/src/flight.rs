@@ -78,6 +78,7 @@ pub use shield::ShieldGrade;
 mod equipment;
 pub use equipment::{EquipmentPreparationError, PreparedEquipment};
 mod cold_chain;
+mod remote_utility;
 mod repair_loop;
 pub use cold_chain::{ClinicAction, ClinicReview, PreparedClinic};
 pub use repair_loop::{RepairAction, RepairReview};
@@ -216,6 +217,7 @@ pub struct World {
     navigation_route: Option<crate::navigation::RoutePlan>,
     jump_journal: crate::navigation::JumpJournal,
     commander_account: Option<CommanderAccount>,
+    utility_berths: remote_utility::Berths,
     cold_chain: cold_chain::State,
     seeds: cold_chain::State,
     repair_loop: repair_loop::State,
@@ -273,6 +275,7 @@ impl World {
             navigation_route: None,
             jump_journal: crate::navigation::JumpJournal::default(),
             commander_account: None,
+            utility_berths: Default::default(),
             cold_chain: cold_chain::State::default(),
             seeds: cold_chain::State::seeds(),
             repair_loop: repair_loop::State::default(),
@@ -526,7 +529,17 @@ impl World {
     }
 
     pub fn station_port(&self) -> Option<&crate::docking::DockingPort> {
-        self.station_data.as_ref().map(OriginalStationData::port)
+        let data = self.station_data.as_ref()?;
+        if self.at_remote_utility() {
+            Some(data.remote_utility_geometry().ok()?.port())
+        } else {
+            Some(data.port())
+        }
+    }
+
+    pub fn at_remote_utility(&self) -> bool {
+        self.current_dock_context()
+            .is_some_and(|dock| dock.origin() == crate::navigation::DockOrigin::RemoteUtilityEntry)
     }
 
     /// Stage the source-derived safe exterior spawn, then normal ticks finish launch.
@@ -555,7 +568,9 @@ impl World {
             return Err(StepError::InvalidMode);
         }
         let data = self.station_data.as_ref().ok_or(StepError::InvalidMode)?;
-        let start = data.launch_start().map_err(|_| StepError::UnsafeLaunch)?;
+        let start = self
+            .launch_at_berth(data, self.current_dock_context())
+            .map_err(|_| StepError::UnsafeLaunch)?;
         let mut next = self.state;
         next.position = start.position;
         next.orientation = start.orientation;
@@ -743,45 +758,51 @@ impl World {
                     }),
                 );
             }
-            if data.crosses_aperture(before, after) {
-                if !data.entry_clear(
+            use crate::station::remote_utility::Contact;
+            let utility = self
+                .navigation
+                .is_some_and(|n| n.snapshot(0).system == crate::navigation::SystemId::MAMANAR);
+            let contact = data
+                .station_contact(
+                    utility,
                     before,
                     after,
                     f64::from(next.speed * DISTANCE_PER_SPEED_UNIT),
                     f64::from(input.roll * roll_rate),
                     angular_travel,
-                ) {
+                )
+                .map_err(|_| StepError::InvalidMode)?;
+            match contact {
+                Contact::Enter(origin) => {
+                    let sweep = remote_utility::Sweep::capture(
+                        self.state,
+                        next,
+                        input.roll * roll_rate,
+                        angular_travel,
+                    );
+                    next.mode = FlightMode::Docked;
+                    next.speed = 0.0;
+                    return self.publish_station_step(
+                        next,
+                        Some(solar::Motion::Active(input)),
+                        Some((origin, sweep)),
+                    );
+                }
+                Contact::Obstruction | Contact::UnsafeEntry => {
+                    let (reason, kind) = if contact == Contact::Obstruction {
+                        (MotionRefusal::StationContact, solar::StopKind::Station)
+                    } else {
+                        (MotionRefusal::EntryConditions, solar::StopKind::Entry)
+                    };
                     let mut stopped = self.state;
                     stopped.tick = next.tick;
                     stopped.speed = 0.0;
                     stopped.mode = FlightMode::Flight;
-                    stopped.motion_refusal = Some(MotionRefusal::EntryConditions);
-                    return self.publish_step(
-                        stopped,
-                        Some(solar::Motion::Stopped {
-                            input,
-                            kind: solar::StopKind::Entry,
-                        }),
-                    );
+                    stopped.motion_refusal = Some(reason);
+                    return self
+                        .publish_step(stopped, Some(solar::Motion::Stopped { input, kind }));
                 }
-                next.mode = FlightMode::Docked;
-                next.speed = 0.0;
-            } else {
-                if !data.motion_clear(before, after, angular_travel) {
-                    let mut stopped = self.state;
-                    stopped.tick = next.tick;
-                    stopped.speed = 0.0;
-                    stopped.mode = FlightMode::Flight;
-                    stopped.motion_refusal = Some(MotionRefusal::StationContact);
-                    return self.publish_step(
-                        stopped,
-                        Some(solar::Motion::Stopped {
-                            input,
-                            kind: solar::StopKind::Station,
-                        }),
-                    );
-                }
-                next.mode = FlightMode::Flight;
+                Contact::Clear => next.mode = FlightMode::Flight,
             }
         }
         self.publish_step(next, Some(solar::Motion::Active(input)))
@@ -801,8 +822,16 @@ impl World {
 
     fn publish_step(
         &mut self,
+        next: Snapshot,
+        motion: Option<solar::Motion>,
+    ) -> Result<(), StepError> {
+        self.publish_station_step(next, motion, None)
+    }
+    fn publish_station_step(
+        &mut self,
         mut next: Snapshot,
         motion: Option<solar::Motion>,
+        entry_contact: Option<(crate::navigation::DockOrigin, remote_utility::Sweep)>,
     ) -> Result<(), StepError> {
         let flight_reception_start = self.flight_reception_start();
         let mut navigation = self.navigation;
@@ -834,7 +863,12 @@ impl World {
                 None
             };
             let arrival_debit = state
-                .step(entry, next.tick, account.fuel_tenths(), fitted_drive)
+                .step_at_station(
+                    entry_contact.map(|(origin, _)| origin),
+                    next.tick,
+                    account.fuel_tenths(),
+                    fitted_drive,
+                )
                 .map_err(|_| StepError::NonFiniteState)?;
             if entry || arrival_debit.is_some() {
                 mission_epoch = self
@@ -979,7 +1013,11 @@ impl World {
         }
         let navigation_trade =
             self.prepare_navigation_trade_step(navigation, planned_debit, next.tick)?;
-        if entry && !self.modular.has_berth_room() {
+        if (entry && !self.modular.has_berth_room())
+            || (entry_contact.is_some_and(|(origin, _)| {
+                origin == crate::navigation::DockOrigin::RemoteUtilityEntry
+            }) && !self.utility_berths.has_room())
+        {
             return Err(StepError::TickOverflow);
         }
         let ecm = self
@@ -1048,6 +1086,10 @@ impl World {
         self.state = next;
         self.navigation = navigation;
         if entry && let Some(dock) = navigation.and_then(NavigationState::dock) {
+            if let Some((crate::navigation::DockOrigin::RemoteUtilityEntry, sweep)) = entry_contact
+            {
+                self.utility_berths.record(dock, sweep);
+            }
             self.modular.record_berth(dock);
         }
         if entry || completed_leg.is_some() {

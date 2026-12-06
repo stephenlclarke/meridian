@@ -136,15 +136,7 @@ impl Anchor {
         let (origin, clock) = if let Some(arrival) = arrival {
             ([0.0_f32, 0.0, 16000.0], arrival)
         } else {
-            (
-                world
-                    .station_at_visit(self.visit)
-                    .ok_or(INVALID)?
-                    .launch_start()
-                    .map_err(|_| INVALID)?
-                    .position,
-                berth,
-            )
+            (world.historic_launch_start(self.visit)?.position, berth)
         };
         if clock < berth
             || world
@@ -310,34 +302,36 @@ pub(in crate::flight) fn replay_launch_step(
                 },
                 FlightMode::Launching,
             )
-        } else if data.crosses_aperture(before, after) {
-            if data.entry_clear(
-                before,
-                after,
-                f64::from(attempted.speed * super::super::DISTANCE_PER_SPEED_UNIT),
-                f64::from(input.roll * roll_rate),
-                angular,
-            ) {
-                (Motion::Active(input), FlightMode::Docked)
-            } else {
-                (
+        } else {
+            use crate::station::remote_utility::Contact;
+            match data
+                .station_contact(
+                    owner.system == crate::navigation::SystemId::MAMANAR,
+                    before,
+                    after,
+                    f64::from(attempted.speed * super::super::DISTANCE_PER_SPEED_UNIT),
+                    f64::from(input.roll * roll_rate),
+                    angular,
+                )
+                .map_err(|_| INVALID)?
+            {
+                Contact::Enter(_) => (Motion::Active(input), FlightMode::Docked),
+                Contact::UnsafeEntry => (
                     Motion::Stopped {
                         input,
                         kind: StopKind::Entry,
                     },
                     FlightMode::Flight,
-                )
+                ),
+                Contact::Obstruction => (
+                    Motion::Stopped {
+                        input,
+                        kind: StopKind::Station,
+                    },
+                    FlightMode::Flight,
+                ),
+                Contact::Clear => (Motion::Active(input), FlightMode::Flight),
             }
-        } else if !data.motion_clear(before, after, angular) {
-            (
-                Motion::Stopped {
-                    input,
-                    kind: StopKind::Station,
-                },
-                FlightMode::Flight,
-            )
-        } else {
-            (Motion::Active(input), FlightMode::Flight)
         };
     if motion != expected {
         return Err(INVALID);
@@ -446,15 +440,24 @@ pub(super) fn replay_motion<'a>(
     let asteroid_clear = || {
         world.mining_motion_clear_at_step(data, anchor.system, next_tick, before, after, angular)
     };
-    let crosses = || data.crosses_aperture(before, after);
-    let station_clear = || data.motion_clear(before, after, angular);
+    use crate::station::remote_utility::Contact;
+    let contact = data
+        .station_contact(
+            anchor.system == crate::navigation::SystemId::MAMANAR,
+            before,
+            after,
+            f64::from(attempted.speed * super::super::DISTANCE_PER_SPEED_UNIT),
+            f64::from(input.roll * roll_rate),
+            angular,
+        )
+        .map_err(|_| INVALID)?;
     let mule_blocked = || {
         world
             .historic_renas_mule_motion_blocked(mule, before, after, angular)
             .map_err(|_| INVALID)
     };
     let Motion::Stopped { kind, .. } = motion else {
-        if crosses() || !station_clear() || !asteroid_clear() || mule_blocked()? {
+        if contact != Contact::Clear || !asteroid_clear() || mule_blocked()? {
             return Err(INVALID);
         }
         return Ok(attempted);
@@ -478,18 +481,8 @@ pub(super) fn replay_motion<'a>(
         }
         StopKind::Mule => mule_blocked()?,
         StopKind::Asteroid => !asteroid_clear(),
-        StopKind::Station => asteroid_clear() && !crosses() && !station_clear(),
-        StopKind::Entry => {
-            asteroid_clear()
-                && crosses()
-                && !data.entry_clear(
-                    before,
-                    after,
-                    f64::from(attempted.speed * super::super::DISTANCE_PER_SPEED_UNIT),
-                    f64::from(input.roll * roll_rate),
-                    angular,
-                )
-        }
+        StopKind::Station => asteroid_clear() && contact == Contact::Obstruction,
+        StopKind::Entry => asteroid_clear() && contact == Contact::UnsafeEntry,
     };
     if !justified {
         return Err(INVALID);

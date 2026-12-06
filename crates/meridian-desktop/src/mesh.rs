@@ -28,6 +28,10 @@ pub fn load_station() -> Result<Vec<Vertex>, String> {
     Ok(mesh)
 }
 
+pub fn load_remote_utility() -> Result<Vec<Vertex>, String> {
+    decode_mesh(include_bytes!("../../../assets/legacy/sh102.mesh"))
+}
+
 /// Presentation borrows content and the authoritative station frame; it grants no admission.
 #[derive(Clone, Copy)]
 pub struct StationRender<'a> {

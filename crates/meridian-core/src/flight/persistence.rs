@@ -18,6 +18,7 @@ const MAGIC: &[u8; 8] = b"MERSAVE1";
 // A route is optional in v17. The exact legacy encoding is retained when no
 // route exists; a distinct tag separates the additive trailer from corruption.
 const REPAIR_EXTENSION: &[u8; 8] = b"MRPR0001";
+const UTILITY_BERTH_EXTENSION: &[u8; 8] = b"MUTB0001";
 const SEED_EXTENSION: &[u8; 8] = b"MSED0001";
 const CLINIC_EXTENSION: &[u8; 8] = b"MCLN0001";
 const ROUTE_EXTENSION: &[u8; 8] = b"MRTE0001";
@@ -407,6 +408,10 @@ impl World {
             });
             self.ecm.encode(&mut w);
         }
+        if !self.utility_berths.is_empty() {
+            w.bytes.extend(UTILITY_BERTH_EXTENSION);
+            self.utility_berths.encode(&mut w);
+        }
         if self.cold_chain.issued() > 0 {
             w.bytes.extend(CLINIC_EXTENSION);
             self.cold_chain.encode(&mut w);
@@ -610,6 +615,7 @@ impl World {
             navigation_route: None,
             jump_journal: crate::navigation::JumpJournal::default(),
             commander_account: Some(commander_account),
+            utility_berths: Default::default(),
             cold_chain: super::cold_chain::State::default(),
             seeds: super::cold_chain::State::seeds(),
             repair_loop: super::repair_loop::State::default(),
@@ -669,6 +675,10 @@ impl World {
                 return Err(SaveError::InvalidEncoding);
             }
             candidate.ecm = super::ecm::State::decode(&mut r, field)?;
+            tag = next_tag(&mut r)?;
+        }
+        if tag == Some(*UTILITY_BERTH_EXTENSION) {
+            candidate.utility_berths = super::remote_utility::Berths::decode(&mut r)?;
             tag = next_tag(&mut r)?;
         }
         if tag == Some(*CLINIC_EXTENSION) {
@@ -882,6 +892,7 @@ impl World {
             }
         }
         session.validate_save(navigation.dock())?;
+        self.utility_berths.validate(self)?;
         self.cold_chain.validate(self)?;
         self.seeds.validate(self)?;
         self.repair_loop.validate(self)?;

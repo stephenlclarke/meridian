@@ -2,7 +2,7 @@
 
 ## Mamanar main orbital
 
-A core regression flies an earned commander from Avenor through Navidor and Orvia to Mamanar, checks jump debits of 75, 89 and 74 tenths, docks at each main orbital and reopens the saved commander. A desktop chart regression covers destination selection. W04 at the separate Dhole Haven utility still needs physical berth, installation and engineer reception validation. The paid W06 convoy requires its own entitlement and journey acceptance.
+A core regression flies an earned commander from Avenor through Navidor and Orvia to Mamanar, checks jump debits of 75, 89 and 74 tenths, docks at each main orbital and reopens the saved commander. A desktop chart regression covers destination selection. A second core regression flies from that main orbital to the separate Dhole Haven utility, checks physical entry and a cold relaunch from the utility, and rejects a missing remote berth record. The flight renderer loads the registered SH102 detailed shape. Loaded transit, original materials and engineer reception remain open for W04. The paid W06 convoy requires its own entitlement and journey acceptance.
 
 ## Cedamar clinic corridor
 
