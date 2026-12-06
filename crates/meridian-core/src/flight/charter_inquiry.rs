@@ -1,0 +1,298 @@
+//! First C01 charter intake. Only a confirmed main-orbital visit can establish
+//! the two standing duties and the three challenges for this commander's case.
+use super::World;
+use crate::navigation::{DockContext, DockOrigin, SavedNavigationSummary, SystemId};
+use crate::save::{Reader, SaveError, Writer, checksum};
+use std::sync::Arc;
+
+const OBSERVATIONS: &[u8] =
+    include_bytes!("../../../../integration/c01-charter-inquiry/charter-archive-observations.json");
+const CALIBRATION: &[u8] =
+    include_bytes!("../../../../integration/c01-charter-inquiry/recovery-policy.json");
+
+#[derive(Debug, Default)]
+pub(super) struct State {
+    // Reviews are live capabilities. Reloading the same bytes creates a new scope.
+    scope: Arc<()>,
+    pub(super) mandate: Option<CharterMandate>,
+}
+
+#[derive(Debug, Clone)]
+pub struct CharterInquiryReview {
+    scope: Arc<()>,
+    dock: DockContext,
+    epoch: u64,
+}
+
+/// A first request has ordinal zero. The commander's identity, activation dock,
+/// time and immutable policy distinguish its duties and archive challenges.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CharterMandate {
+    dock: DockContext,
+    issued_tick: u64,
+}
+
+// The policy assigns these two subjects together when the first living host receives
+// a request. A subject identity contains its source birth; a bare ordinal is not
+// a portable operator ID.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CharterDuty {
+    Intake,
+    IndependentReview,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CharterAssignment {
+    birth: CharterMandate,
+    duty: CharterDuty,
+}
+
+impl CharterAssignment {
+    pub fn subject_key(self) -> &'static str {
+        match self.duty {
+            CharterDuty::Intake => "l337.glass-meridian/charter-subject/0",
+            CharterDuty::IndependentReview => "l337.glass-meridian/charter-subject/1",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CharterChallenge {
+    case: CharterMandate,
+    pub record_id: &'static str,
+    pub replica_id: &'static str,
+    pub payload_sha256: &'static str,
+    pub ordinal: u8,
+}
+impl CharterMandate {
+    pub fn assignments(self) -> [CharterAssignment; 2] {
+        [CharterDuty::Intake, CharterDuty::IndependentReview]
+            .map(|duty| CharterAssignment { birth: self, duty })
+    }
+
+    /// Mandate references are public model inputs. Reading one is not a measurement.
+    pub fn challenges(self) -> [CharterChallenge; 3] {
+        const CHANNELS: [(&str, &str, &str); 3] = [
+            (
+                "l337.glass-meridian/archive/traffic-notice",
+                "charter-replica-traffic",
+                "65e420e62faecda10489da8dfb293742b60a317847b381eef21456d9af4062bc",
+            ),
+            (
+                "l337.glass-meridian/archive/clock-notice",
+                "charter-replica-certification",
+                "c104ba048e4534998b3a41dcba2e1a31e9dd4ba39a57f54200eac9524b7bc8e0",
+            ),
+            (
+                "l337.glass-meridian/archive/trace-reference",
+                "charter-replica-reference",
+                "138dbdc2e2c7aa35996fba42d11942a0f69ac13970f94863352bf3cddabf2b9f",
+            ),
+        ];
+        std::array::from_fn(|index| {
+            let (record_id, replica_id, payload_sha256) = CHANNELS[index];
+            CharterChallenge {
+                case: self,
+                record_id,
+                replica_id,
+                payload_sha256,
+                ordinal: index as u8,
+            }
+        })
+    }
+    pub fn host(self) -> SystemId {
+        self.dock.system()
+    }
+    pub fn issued_tick(self) -> u64 {
+        self.issued_tick
+    }
+    pub(super) fn encode(self, w: &mut Writer) {
+        self.dock.encode_save(w);
+        w.u64(self.issued_tick);
+        w.u64(checksum(OBSERVATIONS));
+        w.u64(checksum(CALIBRATION));
+    }
+    pub(super) fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
+        let dock = DockContext::decode_save(r)?;
+        let issued_tick = r.u64()?;
+        if r.u64()? != checksum(OBSERVATIONS) || r.u64()? != checksum(CALIBRATION) {
+            return Err(SaveError::ContentMismatch);
+        }
+        Ok(Self { dock, issued_tick })
+    }
+    pub(super) fn validate(
+        self,
+        world: &World,
+        nav: SavedNavigationSummary,
+    ) -> Result<(), SaveError> {
+        let d = self.dock;
+        let invalid = SaveError::InvalidState("C01 charter intake arrival");
+        if d.owner().seed() != nav.owner
+            || d.ship().owner() != d.owner()
+            || d.ship().ordinal() != nav.hull
+            || d.sequence() == 0
+            || d.sequence() > nav.dock_sequence
+            || d.visit() < d.sequence()
+            || d.visit() > nav.visit
+            || d.tick() > self.issued_tick
+            || self.issued_tick > world.state.tick
+            || world
+                .current_dock_context()
+                .is_some_and(|actual| actual.sequence() == d.sequence() && actual != d)
+        {
+            return Err(invalid);
+        }
+        match d.origin() {
+            DockOrigin::InitialStart
+                if d.sequence() == 1
+                    && d.tick() == 0
+                    && d.visit() == 1
+                    && d.system() == SystemId::AVENOR => {}
+            DockOrigin::PhysicalEntry if d.sequence() > 1 && d.visit() > 1 && d.tick() > 0 => {}
+            _ => return Err(invalid),
+        }
+        world
+            .jump_journal
+            .validate_passenger_berth(d, self.issued_tick)
+    }
+}
+
+impl World {
+    pub fn charter_mandate(&self) -> Option<CharterMandate> {
+        self.charter_inquiry.mandate
+    }
+    pub fn review_charter_inquiry(&self) -> Result<CharterInquiryReview, &'static str> {
+        let dock = self
+            .current_dock_context()
+            .ok_or("Visit a main orbital station to request an inquiry.")?;
+        if self.is_paused()
+            || self.medusa_preview_fit.is_some()
+            || self.combat_snapshot().is_some_and(|s| s.player.destroyed)
+        {
+            return Err("A living commander at an operational main station is required.");
+        }
+        if self.charter_mandate().is_some() {
+            return Err("Your Glass Meridian survey mandate is already recorded.");
+        }
+        let session = self
+            .freight_session
+            .as_ref()
+            .ok_or("Open a commander profile first.")?;
+        Ok(CharterInquiryReview {
+            dock,
+            scope: self.charter_inquiry.scope.clone(),
+            epoch: session.epoch(),
+        })
+    }
+
+    /// Encode and validate the candidate first, then publish it through the host's
+    /// normal save writer. A failed write leaves the live case absent.
+    pub fn confirm_charter_inquiry<T>(
+        &mut self,
+        review: CharterInquiryReview,
+        publish: impl FnOnce(&[u8]) -> Result<T, String>,
+    ) -> Result<T, String> {
+        let actual = self.review_charter_inquiry()?;
+        if actual.dock != review.dock
+            || actual.epoch != review.epoch
+            || !Arc::ptr_eq(&actual.scope, &review.scope)
+        {
+            return Err("The intake review has expired. Review the current berth again.".into());
+        }
+        let mandate = CharterMandate {
+            dock: actual.dock,
+            issued_tick: self.state.tick,
+        };
+        self.charter_inquiry.mandate = Some(mandate);
+        let candidate = self.save_bytes();
+        self.charter_inquiry.mandate = None;
+        let published = publish(&candidate.map_err(|error| error.to_string())?)?;
+        self.charter_inquiry.mandate = Some(mandate);
+        Ok(published)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::Value;
+    fn ok<T, E: std::fmt::Debug>(result: Result<T, E>) -> T {
+        result.unwrap_or_else(|e| panic!("{e:?}"))
+    }
+    #[test]
+    fn c01_charter_first_request_binds_two_duties_and_three_original_archive_roles() {
+        let mut world = ok(World::new_commander(821));
+        let progress = world.unwritten_route_clue_progress();
+        let review = ok(world.review_charter_inquiry());
+        let before = ok(world.save_bytes());
+        let stale = review.clone();
+        assert!(
+            world
+                .confirm_charter_inquiry(review.clone(), |_| Err::<(), _>("disk full".into()))
+                .is_err()
+        );
+        assert_eq!(before, ok(world.save_bytes()));
+        let bytes = ok(world.confirm_charter_inquiry(review, |bytes| Ok(bytes.to_vec())));
+        assert!(
+            world
+                .confirm_charter_inquiry(stale, |_| panic!("duplicate writer"))
+                .is_err()
+        );
+        let loaded = ok(World::from_save_bytes(&bytes));
+        let mandate = loaded
+            .charter_mandate()
+            .unwrap_or_else(|| panic!("missing mandate"));
+        assert_eq!(world.charter_mandate(), Some(mandate));
+        assert_eq!(progress, loaded.unwritten_route_clue_progress());
+        assert_eq!(mandate.host(), SystemId::AVENOR);
+
+        let archive: Value = ok(serde_json::from_slice(OBSERVATIONS));
+        let source = &archive["sourceGroups"]["l337.glass-meridian"];
+        for (index, duty) in mandate.assignments().iter().enumerate() {
+            assert_eq!(
+                duty.subject_key(),
+                source["institutionalServiceSource"]["initialDutyMapping"][index]["subjectDefinitionKey"]
+            );
+            assert_eq!(duty.birth, mandate);
+        }
+        for challenge in mandate.challenges() {
+            let role = &source["challengeArchiveRoles"][usize::from(challenge.ordinal)];
+            assert_eq!(challenge.record_id, role["recordID"]);
+            assert_eq!(challenge.replica_id, role["replicaID"]);
+            assert_eq!(challenge.payload_sha256, role["recordPayloadSHA256"]);
+            assert_eq!(challenge.case, mandate);
+        }
+    }
+    #[test]
+    fn c01_charter_refuses_old_review_after_continue_or_departure_and_rejects_changed_archive_pin()
+    {
+        let mut world = ok(World::new_commander(822));
+        let review = ok(world.review_charter_inquiry());
+        let mut reopened = ok(World::from_save_bytes(&ok(world.save_bytes())));
+        assert!(
+            reopened
+                .confirm_charter_inquiry(review.clone(), |_| panic!("stale writer"))
+                .is_err()
+        );
+        ok(world.request_launch(world.snapshot().tick));
+        assert!(
+            world
+                .confirm_charter_inquiry(review, |_| panic!("departed writer"))
+                .is_err()
+        );
+        let review = ok(reopened.review_charter_inquiry());
+        let mut bytes = ok(reopened.confirm_charter_inquiry(review, |b| Ok(b.to_vec())));
+        let index = bytes
+            .windows(8)
+            .position(|span| span == checksum(OBSERVATIONS).to_le_bytes())
+            .unwrap_or_else(|| panic!("missing archive pin"));
+        bytes[index] ^= 1;
+        let end = bytes.len() - 8;
+        let digest = checksum(&bytes[..end]);
+        bytes[end..].copy_from_slice(&digest.to_le_bytes());
+        assert!(matches!(
+            World::from_save_bytes(&bytes),
+            Err(SaveError::ContentMismatch)
+        ));
+    }
+}

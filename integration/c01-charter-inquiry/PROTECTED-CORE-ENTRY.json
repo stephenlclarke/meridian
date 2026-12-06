@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "c01-charter-inquiry",
+  "undoBefore": [
+    "player-laser-fittings",
+    "sh026-harrier",
+    "sh027-ibex",
+    "sh029-okapi",
+    "sh032-panther-explorer",
+    "sh037-vulture-mk-i"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/c01-charter-inquiry/PROTECTED-CORE-INVERSE.json",
+  "sha256": "13dca6ca1893730c0835a2eb51bc0ac8ac93f7898e79c460fd599a1d9ac4143b",
+  "base": "8e0da40ec4cb5947a6d9d7f7b0f71570aff21bdc",
+  "label": "Free Glass Meridian charter intake"
+}

@@ -2056,3 +2056,35 @@ fn shift_j_shows_the_actual_earned_cabin_journey_after_cold_profile_continue() {
     );
     assert_eq!(ok(app.game.world.save_bytes()), before);
 }
+
+#[test]
+fn c01_charter_journal_and_station_desk_share_review_and_cold_mandate() {
+    let directory = TestDirectory::new();
+    let mut app = app(&directory);
+    let before = ok(app.game.world.save_bytes());
+    app.modifiers = winit::keyboard::ModifiersState::SHIFT;
+    assert!(app.route_help(KeyCode::KeyJ, false, None));
+    assert!(app.route_help(KeyCode::KeyI, false, None));
+    assert!(app.charter_review.is_some());
+    assert!(app.route_help(KeyCode::Escape, false, None));
+    assert_eq!(ok(app.game.world.save_bytes()), before);
+    assert!(app.open_menu_key(KeyCode::Digit4));
+    assert!(app.route_help(KeyCode::KeyI, false, None));
+    assert!(app.charter_review.is_some());
+    assert!(app.route_help(KeyCode::Enter, false, None));
+    let mandate = app.game.world.charter_mandate();
+    assert!(mandate.is_some());
+    let mut reopened = open(&directory.0);
+    ok(reopened.continue_saved());
+    assert_eq!(mandate, reopened.world.charter_mandate());
+    let (review, panel) = reopened.charter_review_panel();
+    assert!(review.is_none());
+    assert!(panel.lines.iter().any(|line| line.contains("G01-S007")));
+    assert_eq!(
+        reopened
+            .world
+            .unwritten_route_clue_progress()
+            .map(|p| p.earned.len()),
+        Some(0)
+    );
+}

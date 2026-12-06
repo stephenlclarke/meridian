@@ -662,6 +662,56 @@ impl Profile {
         Ok(publication_message(published, message.into()).unwrap_or_else(|warning| warning))
     }
 
+    pub(crate) fn charter_review_panel(
+        &self,
+    ) -> (
+        Option<meridian_core::CharterInquiryReview>,
+        crate::help::Panel,
+    ) {
+        use crate::help::Panel;
+        if !self.playing || self.store.is_none() || self.is_medusa_preview() {
+            return (
+                None,
+                Panel::charter_status("Open an ordinary commander profile first."),
+            );
+        }
+        if let Some(mandate) = self.world.charter_mandate() {
+            let location = mandate.host();
+            let mut panel = Panel::charter_status("Your zero-mass survey mandate is recorded.");
+            panel.lines.push(format!(
+                "Issuing station: G{:02}-S{:03}. Three archive challenges are bound.",
+                location.galaxy + 1,
+                location.system
+            ));
+            return (None, panel);
+        }
+        match self.world.review_charter_inquiry() {
+            Ok(review) => (Some(review), Panel::charter_review()),
+            Err(reason) => (None, Panel::charter_status(reason)),
+        }
+    }
+    pub(crate) fn confirm_charter(
+        &mut self,
+        review: meridian_core::CharterInquiryReview,
+    ) -> Result<String, String> {
+        self.require_profile()?;
+        let store = self
+            .store
+            .as_ref()
+            .ok_or("Choose a writable commander profile first.")?;
+        let published = self.world.confirm_charter_inquiry(review, |bytes| {
+            store
+                .save(bytes, MAX_SAVE_FILE_BYTES)
+                .map_err(|e| format!("Charter request could not be saved: {e}"))
+        })?;
+        self.has_save = true;
+        self.session.invalidate();
+        publication_message(
+            published,
+            "Survey mandate saved. Three challenges are bound to this case.".into(),
+        )
+    }
+
     pub fn save(&mut self) -> Result<String, String> {
         self.save_with_limits(MAX_SAVE_FILE_BYTES, MAX_SOLAR_HISTORY_BYTES)
     }

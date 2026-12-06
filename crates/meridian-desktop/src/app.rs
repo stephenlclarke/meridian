@@ -197,6 +197,7 @@ struct App {
     keys: HashSet<KeyCode>,
     paused: bool,
     help: Option<crate::help::Panel>,
+    charter_review: Option<meridian_core::CharterInquiryReview>,
     occupied_cut: Option<meridian_core::OccupiedCutReview>,
     xyzzy: Option<crate::xyzzy::Menu>,
     focused: bool,
@@ -307,6 +308,7 @@ impl App {
             keys: HashSet::new(),
             paused: internal,
             help: None,
+            charter_review: None,
             occupied_cut: None,
             xyzzy: None,
             focused: true,
@@ -462,6 +464,49 @@ impl App {
         let question = text == Some("?") || (code == KeyCode::Slash && self.modifiers.shift_key());
         let toggle = question || (code == KeyCode::KeyH && !searching);
         let journal = code == KeyCode::KeyJ && self.modifiers.shift_key() && !searching;
+        let in_journal = self
+            .help
+            .as_ref()
+            .is_some_and(|p| p.title == crate::help::CLUE_JOURNAL);
+        let at_desk = self.help.is_none()
+            && self.menu_active()
+            && !searching
+            && self
+                .docked
+                .as_ref()
+                .is_some_and(|d| d.screen() == ui::Screen::Trading);
+        if !repeat
+            && code == KeyCode::KeyI
+            && (in_journal || (at_desk && self.modifiers.shift_key()))
+        {
+            let (review, panel) = self.game.charter_review_panel();
+            self.charter_review = review;
+            self.help = Some(panel);
+            self.clear_held_input();
+            self.request_redraw();
+            return true;
+        }
+        if self
+            .help
+            .as_ref()
+            .is_some_and(|p| p.title == crate::help::CHARTER_INQUIRY)
+        {
+            if !repeat && code == KeyCode::Enter {
+                if let Some(review) = self.charter_review.take() {
+                    let message = self
+                        .game
+                        .confirm_charter(review)
+                        .unwrap_or_else(|error| error);
+                    self.help = Some(crate::help::Panel::charter_status(&message));
+                }
+            } else if !repeat && (code == KeyCode::Escape || journal || toggle) {
+                self.charter_review = None;
+                self.help = None;
+                self.clear_held_input();
+            }
+            self.request_redraw();
+            return true;
+        }
         if let Some(panel) = &self.help {
             if !repeat && code == KeyCode::KeyN && panel.title == crate::help::FLIGHT_STATUS {
                 self.notice_placement = self.notice_placement.next();
