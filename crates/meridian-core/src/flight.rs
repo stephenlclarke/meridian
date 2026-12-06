@@ -78,7 +78,9 @@ pub use shield::ShieldGrade;
 mod equipment;
 pub use equipment::{EquipmentPreparationError, PreparedEquipment};
 mod cold_chain;
+mod field_relief;
 mod remote_utility;
+pub use field_relief::{ReliefAction, ReliefReview};
 mod repair_loop;
 pub use cold_chain::{ClinicAction, ClinicReview, PreparedClinic};
 pub use repair_loop::{RepairAction, RepairReview};
@@ -220,6 +222,7 @@ pub struct World {
     utility_berths: remote_utility::Berths,
     cold_chain: cold_chain::State,
     seeds: cold_chain::State,
+    field_relief: field_relief::State,
     repair_loop: repair_loop::State,
     freight_session: Option<mission::FreightSession>,
     station_markets: Option<crate::station_services::StationMarkets>,
@@ -278,6 +281,7 @@ impl World {
             utility_berths: Default::default(),
             cold_chain: cold_chain::State::default(),
             seeds: cold_chain::State::seeds(),
+            field_relief: Default::default(),
             repair_loop: repair_loop::State::default(),
             freight_session: None,
             station_markets: None,
@@ -631,7 +635,10 @@ impl World {
             a.revision() > u64::MAX - 3
                 && a.revision()
                     .checked_add(u64::from(
-                        self.cold_chain.active() + self.seeds.active() + self.repair_loop.active(),
+                        self.cold_chain.active()
+                            + self.seeds.active()
+                            + self.repair_loop.active()
+                            + self.field_relief.active(),
                     ))
                     .is_none()
         }) {
@@ -1098,6 +1105,7 @@ impl World {
         self.refresh_deferred_renas_mule();
         self.observe_clinic();
         self.observe_repair_loan_loss();
+        self.observe_relief_carrier_loss();
         self.observe_flight_reception(flight_reception_start);
         if let Some((session, epoch)) = self.freight_session.as_mut().zip(mission_epoch) {
             session.rebind_dock(navigation.and_then(NavigationState::dock), epoch);

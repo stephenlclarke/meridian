@@ -561,6 +561,7 @@ impl World {
             && self.cold_chain.active() == 0
             && self.seeds.active() == 0
             && self.repair_loop.active() == 0
+            && self.field_relief.active() == 0
             && self.navigation_trade.occupancy().1 == 0
             && self.modular.passenger_occupancy().1 == 0
     }

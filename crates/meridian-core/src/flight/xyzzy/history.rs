@@ -105,6 +105,7 @@ impl State {
         events.extend(world.cold_chain.account_events());
         events.extend(world.seeds.account_events());
         events.extend(world.repair_loop.account_events());
+        events.extend(world.field_relief.account_events());
         events.extend(world.solar.receipts().map(|receipt| AccountEvent {
             revision: receipt.revision,
             effect: AccountEffect::Solar {
@@ -141,6 +142,12 @@ impl State {
                     return Err(INVALID);
                 }
                 let _ = solar_anchors.next();
+            }
+            if !world
+                .field_relief
+                .accepts_opening_fuel(event.revision, fuel)
+            {
+                return Err(INVALID);
             }
             match event.effect {
                 AccountEffect::Debit(paid) => cash = cash.checked_sub(paid).ok_or(INVALID)?,

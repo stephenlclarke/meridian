@@ -312,6 +312,24 @@ impl Profile {
         self.publish_wayfarer(|world| world.prepare_clinic(review), result)
     }
 
+    pub(crate) fn field_relief(
+        &mut self,
+        review: meridian_core::ReliefReview,
+    ) -> Result<String, String> {
+        use meridian_core::ReliefAction;
+        let message = match review.action {
+            ReliefAction::Collect => "Four original tonnes loaded for Dhole Haven.".into(),
+            ReliefAction::Return => "Avenor received the original materials back.".into(),
+            ReliefAction::Install => {
+                "Regulator installed. Return to the desk for engineer inspection.".into()
+            }
+            ReliefAction::Receive => format!(
+                "Engineer received the installation. Paid {} CR.",
+                review.payment_tenths / 10
+            ),
+        };
+        self.publish_wayfarer(|world| world.prepare_field_relief(review), &message)
+    }
     pub(crate) fn repair_loan(
         &mut self,
         review: meridian_core::RepairReview,

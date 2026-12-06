@@ -627,6 +627,9 @@ impl DockedScreens {
             Key::Seeds if self.screen == Screen::System => {
                 return Outcome::Request(Request::ReviewSeeds);
             }
+            Key::ReliefDesk if self.screen == Screen::System => {
+                return Outcome::Request(Request::ReviewRelief);
+            }
             Key::RepairDesk if self.screen == Screen::System => {
                 return Outcome::Request(Request::ReviewRepair);
             }
@@ -821,7 +824,9 @@ impl DockedScreens {
         if c.paused {
             return Outcome::Refused("Resume before reviewing travel".into());
         }
-        if !c.route_targets.contains(&self.selected_world) {
+        if !(c.route_targets.contains(&self.selected_world)
+            || c.world.field_relief_route().contains(&self.selected_world))
+        {
             return Outcome::Refused(
                 "Station scene and route admission are not available for this selection".into(),
             );

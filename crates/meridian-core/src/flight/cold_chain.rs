@@ -176,10 +176,12 @@ pub(super) enum Change {
     Clinic(State),
     Repair(super::repair_loop::State),
     Seeds(State),
+    Relief(super::field_relief::State),
 }
 impl Change {
     fn swap(&mut self, world: &mut World) {
         match self {
+            Self::Relief(state) => std::mem::swap(state, &mut world.field_relief),
             Self::Seeds(state) => std::mem::swap(state, &mut world.seeds),
             Self::Clinic(state) => std::mem::swap(state, &mut world.cold_chain),
             Self::Repair(state) => std::mem::swap(state, &mut world.repair_loop),
@@ -427,7 +429,12 @@ impl World {
                 (Change::Seeds(state), tonnes)
             }
         };
-        self.prepare_wayfarer_change(change, tonnes + self.repair_loop.tonnes(), reward, revision)
+        self.prepare_wayfarer_change(
+            change,
+            tonnes + self.repair_loop.tonnes() + self.field_relief.tonnes(),
+            reward,
+            revision,
+        )
     }
     pub(super) fn prepare_wayfarer_change(
         &mut self,

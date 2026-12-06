@@ -42,6 +42,10 @@ impl World {
         let owner = self.commander_id()?.seed();
         let hull = self.player_ship_id()?.ordinal();
         let receipts = [
+            self.field_relief_completed().then_some(BaseClue::new(
+                "l337.wayfarer-service/field-relief",
+                "exchange-service-field-relief",
+            )),
             self.repair_loop_completed().then_some(BaseClue::new(
                 "l337.wayfarer-service/repair-loop",
                 "exchange-service-repair-loop",
