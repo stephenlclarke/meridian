@@ -139,6 +139,14 @@ impl FreightSession {
 }
 
 impl World {
+    /// Three distinct actual system visits are part of Captain Venn's commission.
+    /// This query also works on existing commanders through their validated jump history.
+    pub fn logged_main_station_systems(&self) -> Option<Vec<SystemId>> {
+        self.commander_account.as_ref()?;
+        self.state.station?;
+        Some(self.jump_journal.visited_systems())
+    }
+
     pub fn mission_snapshot(&self) -> Option<MissionSnapshot> {
         self.freight_session
             .as_ref()

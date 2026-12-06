@@ -3,6 +3,12 @@
   "tree": "68fec574df12ddf74acb14747e0dd6839f478642",
   "files": [
     {
+      "path": "Sources/L337Core/GameplayScene.swift",
+      "gitBlob": "a1f6b816684086a2abdf4da0e728895c83876846",
+      "sha256": "f29e51f940a7e1453cbe5c015e7db20158acaf37a7fde70f5d7523eb66b771a0",
+      "bytes": 27703
+    },
+    {
       "path": "Sources/L337Core/NativeC01ClinicCradle.swift",
       "gitBlob": "e7ad9da3b0bef59db8c1ebcc382ada3f192a12df",
       "sha256": "48c535ee708ba9cdf3acb6d6052b51974bd9ae2b5b45daf13d3c6eff15574b7b",
@@ -255,6 +261,12 @@
       "bytes": 6507
     },
     {
+      "path": "Sources/L337Core/NativeStationRuntime.swift",
+      "gitBlob": "7494c166bfa0ffa8473fe02ac3eaa31a84765fb1",
+      "sha256": "dfcce4a42715eac848942eef3b697525dd2d8f01d1eea8f1992582caba55f50c",
+      "bytes": 97169
+    },
+    {
       "path": "Sources/L337Core/Resources/ScriptPacks/l337-glass-meridian/manifest.toml",
       "gitBlob": "e1c8c45b39ffdac9ed15b757eb676fb9ee5bb462",
       "sha256": "cf7154ba29e37fbc1cb9a432d7d5d9fa14d0f56de4c3875d403a3e3f977e56d6",
@@ -283,6 +295,18 @@
       "gitBlob": "40e3521e657a7175717a437bb2c8ff4c34425e6a",
       "sha256": "dec782fa5bf17241d4450a56d6e663c6256feab5a84ba29f87ea8e87cdc9042c",
       "bytes": 431
+    },
+    {
+      "path": "Sources/L337Core/Resources/Ships/SH001.toml",
+      "gitBlob": "e560220431dbe9cfb5fba1f9738d255d9e10b240",
+      "sha256": "1c8cce7fb8130c12780fb522592249805cb06e6b22fcffb169ae651556f47c82",
+      "bytes": 1108065
+    },
+    {
+      "path": "Sources/L337Core/Resources/Ships/SH025.toml",
+      "gitBlob": "ec62ccae9acfc05b92c3c4591f079fc7ba4bf1cf",
+      "sha256": "aa8fd7b22b8881d6c4bb1017d981fe8a29907ee8243e4bfe0dfd9215a5c80883",
+      "bytes": 690857
     },
     {
       "path": "docs/meridian/missions/gameplay/C01-GLASS-MERIDIAN.md",
