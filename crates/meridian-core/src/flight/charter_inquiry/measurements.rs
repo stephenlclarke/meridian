@@ -31,6 +31,38 @@ impl Trace {
             ticks: 0,
         }
     }
+    pub(super) fn clear_for_step(
+        &self,
+        world: &World,
+        observer: Anchor,
+        current: &MissileScene,
+        range: f64,
+    ) -> bool {
+        let elapsed = self.ticks % CHUNK;
+        let scene = if elapsed == 0 {
+            current
+        } else if let Some(scene) = self.peers.last() {
+            scene
+        } else {
+            return false;
+        };
+        let Some(pose) = observer.observer() else {
+            return false;
+        };
+        let origin = pose.position;
+        let d = pose.orientation.z;
+        world.charter_history_clear(
+            observer,
+            scene,
+            elapsed,
+            origin,
+            Vec3::new(
+                origin.x + d.x * range,
+                origin.y + d.y * range,
+                origin.z + d.z * range,
+            ),
+        )
+    }
     pub(super) fn push(&mut self, input: FlightInput, peers: MissileScene) {
         if self.ticks.is_multiple_of(CHUNK) {
             self.peers.push(peers);
@@ -234,10 +266,10 @@ impl World {
         first_pulse: u64,
         last_pulse: u64,
         period: u64,
-    ) {
+    ) -> bool {
         let ordinal = self.charter_measured_receivers();
         if ordinal >= 3 {
-            return;
+            return false;
         }
         let m = Measurement {
             trace,
@@ -247,12 +279,14 @@ impl World {
             period,
         };
         if m.validate(self, ordinal as u8).is_err() {
-            return;
+            return false;
         }
         self.charter_inquiry.measurements.0.push(m);
         if self.save_bytes().is_err() {
             self.charter_inquiry.measurements.0.pop();
+            return false;
         }
+        true
     }
 
     fn charter_history_clear(
