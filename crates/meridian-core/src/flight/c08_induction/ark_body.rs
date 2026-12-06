@@ -155,17 +155,25 @@ impl World {
     }
     pub fn wayfarer_ark_pose(&self) -> Option<RigidPose> {
         let nav = self.navigation?.snapshot(0);
-        if self.state.mode == FlightMode::Docked || nav.system != SystemId::ENLIRIN {
+        if self.state.mode == FlightMode::Docked {
             return None;
         }
         self.c08.ark_body?;
-        self.local_ark_pose_at(self.station_data.as_ref()?, self.state.tick)
+        self.local_ark_pose_at(nav.system, self.station_data.as_ref()?, self.state.tick)
     }
     pub(super) fn local_ark_pose_at(
         &self,
+        system: SystemId,
         data: &OriginalStationData,
         tick: u64,
     ) -> Option<RigidPose> {
+        if system != SystemId::ENLIRIN {
+            let arrival = self.c08.ark_arrival?;
+            if tick < arrival.tick || *self.c08.ark.as_ref()?.route.get(1)? != system {
+                return None;
+            }
+            return Some(super::ark_arrival::exit());
+        }
         if self
             .c08
             .ark_motion
@@ -190,11 +198,11 @@ impl World {
         let Some(body) = self.c08.ark_body else {
             return false;
         };
-        if system != SystemId::ENLIRIN || tick <= body.tick {
+        if tick <= body.tick {
             return false;
         }
         // The player's sweep precedes the ark update at this tick.
-        let Some(pose) = self.local_ark_pose_at(data, tick.saturating_sub(1)) else {
+        let Some(pose) = self.local_ark_pose_at(system, data, tick.saturating_sub(1)) else {
             return false;
         };
         !Some(pose).zip(geometry()).is_some_and(|(pose, hull)| {

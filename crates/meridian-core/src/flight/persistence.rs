@@ -14,6 +14,7 @@ use crate::save::{
 };
 use crate::station_services::{SavedServiceSummary, StationMarkets};
 
+const INDUCTION_ARK_ARRIVAL: &[u8; 8] = b"MERIND10";
 const INDUCTION_ARK_MOTION: &[u8; 8] = b"MERIND09";
 const INDUCTION_ARK_OPENING: &[u8; 8] = b"MERIND08";
 const INDUCTION_ARK_CHARGE: &[u8; 8] = b"MERIND07";
@@ -343,7 +344,9 @@ impl World {
         commerce: &Commerce<'_>,
     ) -> Result<Writer, SaveError> {
         let mut w = Writer::new();
-        w.bytes.extend(if !self.c08.ark_motion.empty() {
+        w.bytes.extend(if self.c08.ark_arrival.is_some() {
+            INDUCTION_ARK_ARRIVAL
+        } else if !self.c08.ark_motion.empty() {
             INDUCTION_ARK_MOTION
         } else if self.c08.ark_opening.is_some() {
             INDUCTION_ARK_OPENING
@@ -468,6 +471,9 @@ impl World {
             if !self.c08.ark_motion.empty() {
                 w.option(self.c08.ark_opening.as_ref(), |w, o| o.encode(w));
                 self.c08.ark_motion.encode(&mut w)?;
+                if let Some(arrival) = self.c08.ark_arrival {
+                    arrival.encode(&mut w);
+                }
             } else if let Some(opening) = self.c08.ark_opening {
                 opening.encode(&mut w);
             }
@@ -545,7 +551,8 @@ impl World {
         }
         let mut header = Reader::new(body);
         let magic = header.fixed::<8>()?;
-        let motion = &magic == INDUCTION_ARK_MOTION;
+        let arrival = &magic == INDUCTION_ARK_ARRIVAL;
+        let motion = arrival || &magic == INDUCTION_ARK_MOTION;
         let opening = motion || &magic == INDUCTION_ARK_OPENING;
         let charge = opening || &magic == INDUCTION_ARK_CHARGE;
         let ark_body = charge || &magic == INDUCTION_ARK_BODY;
@@ -776,6 +783,10 @@ impl World {
                 candidate.c08.ark_motion =
                     super::c08_induction::ark_motion::Motion::decode(&mut r)?;
             }
+            if arrival {
+                candidate.c08.ark_arrival =
+                    Some(super::c08_induction::ark_arrival::Arrival::decode(&mut r)?);
+            }
             tag = None;
         }
         if tag.is_some()
@@ -911,6 +922,9 @@ impl World {
                                     opening.validate(self)?;
                                 }
                                 self.c08.ark_motion.validate(self)?;
+                                if let Some(arrival) = self.c08.ark_arrival {
+                                    arrival.validate(self)?;
+                                }
                             }
                         }
                     }

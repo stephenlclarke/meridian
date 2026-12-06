@@ -1670,7 +1670,7 @@ fn c08_same_physical_ark_accelerates_and_crosses_its_own_disk_before_fuel_debit(
         .unwrap();
     assert_eq!(cold.wayfarer_ark_fuel_ly(), Some(13.0 - distance));
     assert_eq!(fuel(&cold), echo);
-    let retained = World::from_save_bytes(&cold.save_bytes().unwrap()).unwrap();
+    let mut retained = World::from_save_bytes(&cold.save_bytes().unwrap()).unwrap();
     assert!(retained.wayfarer_ark_pose().is_none());
     assert_eq!(
         retained
@@ -1681,4 +1681,40 @@ fn c08_same_physical_ark_accelerates_and_crosses_its_own_disk_before_fuel_debit(
         registered.stock().collect::<Vec<_>>()
     );
     assert_eq!(retained.wayfarer_ark_fuel_ly(), cold.wayfarer_ark_fuel_ly());
+    assert_eq!(target, SystemId::RESARIA);
+    assert!(crate::navigation::CHART_DESTINATIONS.contains(&target));
+    crate::flight::missiles::tests::dock(&mut retained);
+    let needed = (10.0 * distance).ceil() as u16;
+    if fuel(&retained) < needed {
+        scoop_for_jump(&mut retained, needed);
+    } else {
+        launch(&mut retained);
+    }
+    retained
+        .request_jump(target, retained.snapshot().tick)
+        .unwrap();
+    let ticks = retained
+        .snapshot()
+        .navigation
+        .unwrap()
+        .travel
+        .unwrap()
+        .remaining_ticks;
+    for _ in 0..ticks {
+        retained.step(FlightInput::default()).unwrap();
+    }
+    assert_eq!(retained.snapshot().navigation.unwrap().system, target);
+    // The escort occupies the original exit. Admission waits for physical clearance.
+    assert!(retained.wayfarer_ark_pose().is_none());
+    for _ in 0..800 {
+        cruise(&mut retained, 30.0);
+        if retained.wayfarer_ark_pose().is_some() {
+            break;
+        }
+    }
+    let arrived = retained.wayfarer_ark_pose().unwrap();
+    assert_eq!(arrived.position, Vec3::new(0.0, 0.0, 16000.0));
+    let resumed = World::from_save_bytes(&retained.save_bytes().unwrap()).unwrap();
+    assert_eq!(resumed.wayfarer_ark_pose(), Some(arrived));
+    assert_eq!(resumed.wayfarer_ark_fuel_ly(), Some(13.0 - distance));
 }

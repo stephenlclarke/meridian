@@ -1,5 +1,6 @@
 //! Senn's original private development commission at the Avenor main orbital.
 pub(super) mod ark;
+pub(super) mod ark_arrival;
 pub(super) mod ark_body;
 pub(super) mod ark_drive;
 pub(super) mod ark_motion;
@@ -21,6 +22,7 @@ pub(super) struct State {
     pub(super) ark_body: Option<ark_body::Admission>,
     pub(super) ark_charge: Option<ark_drive::Charge>,
     pub(super) ark_motion: ark_motion::Motion,
+    pub(super) ark_arrival: Option<ark_arrival::Arrival>,
     pub(super) ark_opening: Option<ark_passage::Opening>,
     pub(super) seed_key: Option<clinic::Consignment>,
     pub(super) cassette: Option<clinic::Consignment>,

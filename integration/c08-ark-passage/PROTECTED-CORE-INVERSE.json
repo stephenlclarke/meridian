@@ -3,69 +3,90 @@
   "files": {
     "flight.rs": {
       "beforeSHA256": "82635adde5e185ca9b051b636fc88ea862a3fa5fb42ef2e37d60488e3d7d82f5",
-      "afterSHA256": "fd6fb3cdf8f51eca81918692f3054e7a7ff8624af8432fb12444784223d04f19",
+      "afterSHA256": "571fd7ab45fa43d881117e9c639aabdcec5923b05cbf01d00b7cdda11471faec",
       "hunks": [
         {
           "offset": 42887,
           "before": "",
-          "after": "        self.advance_ark_opening();\n        self.advance_ark_motion();\n"
+          "after": "        self.advance_ark_opening();\n        self.advance_ark_motion();\n        self.try_ark_arrival();\n"
         }
       ]
     },
     "flight/persistence.rs": {
       "beforeSHA256": "1b61fe77122311840c1d21e7a8b011f18f39a1f9b37f6831913cd49c986df768",
-      "afterSHA256": "8f736ce4b955cc81987325145b7d545cc9b1447c52c0ed85b120fa5c0bb2a289",
+      "afterSHA256": "4f698386849dd6fa8bdd0780beeccdcc70aa58b3ee24d5c8d08011fbc6152676",
       "hunks": [
         {
           "offset": 671,
           "before": "",
-          "after": "const INDUCTION_ARK_MOTION: &[u8; 8] = b\"MERIND09\";\nconst INDUCTION_ARK_OPENING: &[u8; 8] = b\"MERIND08\";\n"
+          "after": "const INDUCTION_ARK_ARRIVAL: &[u8; 8] = b\"MERIND10\";\nconst INDUCTION_ARK_MOTION: &[u8; 8] = b\"MERIND09\";\nconst INDUCTION_ARK_OPENING: &[u8; 8] = b\"MERIND08\";\n"
         },
         {
-          "offset": 13688,
+          "offset": 13741,
           "before": "        w.bytes.extend(if self.c08.ark_charge.is_some() {\n",
-          "after": "        w.bytes.extend(if !self.c08.ark_motion.empty() {\n            INDUCTION_ARK_MOTION\n        } else if self.c08.ark_opening.is_some() {\n            INDUCTION_ARK_OPENING\n        } else if self.c08.ark_charge.is_some() {\n"
+          "after": "        w.bytes.extend(if self.c08.ark_arrival.is_some() {\n            INDUCTION_ARK_ARRIVAL\n        } else if !self.c08.ark_motion.empty() {\n            INDUCTION_ARK_MOTION\n        } else if self.c08.ark_opening.is_some() {\n            INDUCTION_ARK_OPENING\n        } else if self.c08.ark_charge.is_some() {\n"
         },
         {
-          "offset": 17944,
+          "offset": 18082,
           "before": "            if let Some(charge) = self.c08.ark_charge {\n",
           "after": "            if self.c08.ark_opening.is_some() || !self.c08.ark_motion.empty() {\n                w.option(self.c08.ark_charge.as_ref(), |w, c| c.encode(w));\n            } else if let Some(charge) = self.c08.ark_charge {\n"
         },
         {
-          "offset": 18202,
+          "offset": 18340,
           "before": "",
-          "after": "            }\n            if !self.c08.ark_motion.empty() {\n                w.option(self.c08.ark_opening.as_ref(), |w, o| o.encode(w));\n                self.c08.ark_motion.encode(&mut w)?;\n            } else if let Some(opening) = self.c08.ark_opening {\n                opening.encode(&mut w);\n"
+          "after": "            }\n            if !self.c08.ark_motion.empty() {\n                w.option(self.c08.ark_opening.as_ref(), |w, o| o.encode(w));\n                self.c08.ark_motion.encode(&mut w)?;\n                if let Some(arrival) = self.c08.ark_arrival {\n                    arrival.encode(&mut w);\n                }\n            } else if let Some(opening) = self.c08.ark_opening {\n                opening.encode(&mut w);\n"
         },
         {
-          "offset": 21049,
+          "offset": 21311,
           "before": "        let charge = &magic == INDUCTION_ARK_CHARGE;\n",
-          "after": "        let motion = &magic == INDUCTION_ARK_MOTION;\n        let opening = motion || &magic == INDUCTION_ARK_OPENING;\n        let charge = opening || &magic == INDUCTION_ARK_CHARGE;\n"
+          "after": "        let arrival = &magic == INDUCTION_ARK_ARRIVAL;\n        let motion = arrival || &magic == INDUCTION_ARK_MOTION;\n        let opening = motion || &magic == INDUCTION_ARK_OPENING;\n        let charge = opening || &magic == INDUCTION_ARK_CHARGE;\n"
         },
         {
-          "offset": 30604,
+          "offset": 30932,
           "before": "            if charge {\n",
           "after": "            if charge && (!opening || r.bool()?) {\n"
         },
         {
-          "offset": 30782,
+          "offset": 31110,
           "before": "",
-          "after": "            }\n            if opening && (!motion || r.bool()?) {\n                candidate.c08.ark_opening =\n                    Some(super::c08_induction::ark_passage::Opening::decode(&mut r)?);\n            }\n            if motion {\n                candidate.c08.ark_motion =\n                    super::c08_induction::ark_motion::Motion::decode(&mut r)?;\n"
+          "after": "            }\n            if opening && (!motion || r.bool()?) {\n                candidate.c08.ark_opening =\n                    Some(super::c08_induction::ark_passage::Opening::decode(&mut r)?);\n            }\n            if motion {\n                candidate.c08.ark_motion =\n                    super::c08_induction::ark_motion::Motion::decode(&mut r)?;\n            }\n            if arrival {\n                candidate.c08.ark_arrival =\n                    Some(super::c08_induction::ark_arrival::Arrival::decode(&mut r)?);\n"
         },
         {
-          "offset": 36493,
+          "offset": 36957,
           "before": "",
-          "after": "                                if let Some(opening) = self.c08.ark_opening {\n                                    opening.validate(self)?;\n                                }\n                                self.c08.ark_motion.validate(self)?;\n"
+          "after": "                                }\n                                if let Some(opening) = self.c08.ark_opening {\n                                    opening.validate(self)?;\n                                }\n                                self.c08.ark_motion.validate(self)?;\n                                if let Some(arrival) = self.c08.ark_arrival {\n                                    arrival.validate(self)?;\n"
+        }
+      ]
+    },
+    "navigation.rs": {
+      "beforeSHA256": "ab1e87de2f317d8fbe5b2bb015f5712fc51aa35e74f1af088dccf804cb8f4893",
+      "afterSHA256": "04c778e7fae68fdad8d60d2e1ab7e938ceca20fcae987911d6c7f19860330683",
+      "hunks": [
+        {
+          "offset": 3319,
+          "before": "",
+          "after": "    pub const RESARIA: Self = Self {\n        galaxy: 0,\n        system: 146,\n    };\n"
+        },
+        {
+          "offset": 4251,
+          "before": "pub const CHART_DESTINATIONS: [SystemId; 14] = [\n",
+          "after": "pub const CHART_DESTINATIONS: [SystemId; 15] = [\n"
+        },
+        {
+          "offset": 4811,
+          "before": "",
+          "after": "    SystemId::RESARIA,\n"
         }
       ]
     },
     "navigation/journal.rs": {
       "beforeSHA256": "1da2ad0d4712fb6583ee9154648868784a62e9a1029719512d0fcd46200320ed",
-      "afterSHA256": "7178e6460f05a2a4d0c82595d506da997ac89f97982c18f01ebd6cf946a08ac7",
+      "afterSHA256": "70e2e6d635da3291312454eee495b10fd6fce5544405715f0a458c790af2ccfc",
       "hunks": [
         {
           "offset": 7449,
           "before": "",
-          "after": "    }\n    /// The original calendar advances by d\u00b2 hours on each completed original-world jump.\n    pub(crate) fn travel_seconds_since(\n        &self,\n        clock: u64,\n        catalogue: &super::OriginalNavigation,\n    ) -> Option<f64> {\n        self.legs\n            .iter()\n            .filter(|leg| leg.physical_tick > clock)\n            .try_fold(0.0, |total, leg| {\n                let distance = catalogue.distance_ly(leg.source, leg.destination).ok()?;\n                Some(total + distance.powi(2) * 3600.0)\n            })\n"
+          "after": "    }\n    /// The original calendar advances by d\u00b2 hours on each completed original-world jump.\n    pub(crate) fn travel_seconds_between(\n        &self,\n        clock: u64,\n        end_clock: u64,\n        catalogue: &super::OriginalNavigation,\n    ) -> Option<f64> {\n        self.legs\n            .iter()\n            .filter(|leg| leg.physical_tick > clock && leg.physical_tick <= end_clock)\n            .try_fold(0.0, |total, leg| {\n                let distance = catalogue.distance_ly(leg.source, leg.destination).ok()?;\n                Some(total + distance.powi(2) * 3600.0)\n            })\n"
         }
       ]
     }

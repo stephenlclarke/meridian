@@ -69,9 +69,11 @@ impl Opening {
         })
     }
     pub(super) fn elapsed_seconds(self, world: &World) -> Option<f64> {
-        let calendar = world
-            .jump_journal
-            .travel_seconds_since(self.clock, world.navigation_catalogue.as_ref()?)?;
+        let calendar = world.jump_journal.travel_seconds_between(
+            self.clock,
+            world.combat.physical_tick(),
+            world.navigation_catalogue.as_ref()?,
+        )?;
         Some(world.combat.physical_tick().checked_sub(self.clock)? as f64 / 60.0 + calendar)
     }
     pub(in crate::flight) fn validate(self, world: &World) -> Result<(), SaveError> {
