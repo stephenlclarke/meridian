@@ -19,6 +19,8 @@ fn distance(a: Vec3, b: Vec3) -> f64 {
     delta.dot(delta).sqrt()
 }
 
+const ACTOR_CLEARANCE: f64 = 64.0;
+
 fn outside(a: Vec3, radius: f64, b: Vec3, other_radius: f64) -> bool {
     let separation = distance(a, b);
     separation.is_finite() && separation.next_down() > (radius + other_radius).next_up()
@@ -50,11 +52,7 @@ impl World {
         let [x, y, z] = self.state.position.map(f64::from);
         let player = Vec3::new(x, y, z);
         let celestial = self.celestial_snapshot()?;
-        let mut occupied = vec![
-            (player, data.player_clearance_radius()),
-            (celestial.planet.position, celestial.planet.radius),
-            (celestial.sun.position, celestial.sun.radius),
-        ];
+        let mut occupied = vec![(player, data.player_clearance_radius())];
         if let Some(belt) = self.mining_belt_snapshot() {
             occupied.extend(belt.bodies.map(|b| (b.position, b.bounding_radius())));
             for ore in belt.pending_ore {
@@ -114,17 +112,27 @@ impl World {
                 p.z - port_position.z,
             )
             .dot(outward);
-            if axial.next_down() <= (10000.0 + radius).next_up()
+            if !outside(
+                p,
+                radius,
+                celestial.sun.position,
+                4.0 * celestial.sun.radius,
+            ) || !outside(
+                p,
+                radius,
+                celestial.planet.position,
+                celestial.planet.radius,
+            ) || axial.next_down() <= (10000.0 + radius).next_up()
                 || !data.practice_sphere_clears_station(station, p, radius)
                 || !self.traffic.player_motion_clear(
                     navigation.system,
                     p,
                     p,
-                    radius + data.npc_geometry().player_clearance_radius(),
+                    radius + ACTOR_CLEARANCE + data.npc_geometry().player_clearance_radius(),
                 )
                 || !occupied
                     .iter()
-                    .all(|&(center, other)| outside(p, radius, center, other))
+                    .all(|&(center, other)| outside(p, radius, center, other + ACTOR_CLEARANCE))
             {
                 return None;
             }
