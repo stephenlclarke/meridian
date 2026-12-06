@@ -8,6 +8,27 @@ use crate::{
     station::beam::triangle_distance,
 };
 
+// Source law c01-inquiry-apparatus-law-v1. A reference oscillator is
+// installed at zero phase at birth. Fixed 60 Hz ticks give an exact period.
+pub(super) const REFERENCE_PERIOD: u64 = 4 * 60;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CharterReferencePulse {
+    pub cycle: u64,
+    pub ticks_since_pulse: u8,
+}
+impl CharterReferencePulse {
+    fn at(age: u64) -> Self {
+        Self {
+            cycle: age / REFERENCE_PERIOD,
+            ticks_since_pulse: (age % REFERENCE_PERIOD) as u8,
+        }
+    }
+    pub fn just_emitted(self) -> bool {
+        self.cycle > 0 && self.ticks_since_pulse == 0
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CharterReceiverReading {
     pub ordinal: u8,
@@ -17,6 +38,9 @@ pub struct CharterReceiverReading {
 
 impl CharterApparatus {
     fn receiver_along(self, ray: RigidPose) -> Option<CharterReceiverReading> {
+        if super::placement::distance(ray.position, self.frame().position) > 1906.0 {
+            return None;
+        }
         let direction = ray.orientation.z;
         if direction.dot(self.frame().orientation.z) <= 0.0 {
             return None;
@@ -53,8 +77,16 @@ impl CharterApparatus {
 }
 
 impl World {
+    pub fn charter_reference_pulse(&self) -> Option<CharterReferencePulse> {
+        self.charter_apparatus()?;
+        Some(CharterReferencePulse::at(
+            self.charter_inquiry.deployment.as_ref()?.age(self)?,
+        ))
+    }
     pub fn charter_receiver_reading(&self) -> Option<CharterReceiverReading> {
-        if self.state.mode != FlightMode::Flight
+        if self.charter_inquiry.deployment.is_none()
+            || self.flight_view() != crate::FlightView::Front
+            || self.state.mode != FlightMode::Flight
             || self.is_paused()
             || self.medusa_preview_fit.is_some()
             || self.snapshot().navigation?.travel.is_some()
@@ -168,6 +200,46 @@ mod tests {
         let cold = ok(World::from_save_bytes(&bytes));
         assert_eq!(cold.charter_receiver_reading(), Some(reading));
         assert_eq!(cold.unwritten_route_clue_progress(), clues);
+    }
+
+    #[test]
+    fn c01_charter_accepted_exposure_observes_reference_period_and_resets_unfinished_on_continue() {
+        let mut world = reach_first_receiver();
+        let bytes = ok(world.save_bytes());
+        world = ok(World::from_save_bytes(&bytes));
+        let clues = world.unwritten_route_clue_progress();
+        for _ in 0..720 {
+            ok(world.step(crate::FlightInput::default()));
+        }
+        let run = world
+            .charter_reference_exposure()
+            .unwrap_or_else(|| panic!("qualified dwell"));
+        assert_eq!(
+            (run.ordinal, run.qualified_ticks, run.measured_period_ticks),
+            (0, 720, Some(240))
+        );
+        assert_eq!(
+            run.last_pulse
+                .zip(run.first_pulse)
+                .map(|(last, first)| last - first),
+            Some(480)
+        );
+        let tick = world.snapshot().tick;
+        ok(world.request_pause(true, tick));
+        assert_eq!(
+            world.step(crate::FlightInput::default()),
+            Err(crate::StepError::Paused)
+        );
+        assert_eq!(world.charter_reference_exposure(), Some(run));
+        ok(world.request_pause(false, tick));
+        let cold = ok(World::from_save_bytes(&ok(world.save_bytes())));
+        assert!(cold.charter_reference_exposure().is_none());
+        ok(world.step(crate::FlightInput {
+            yaw: 1.0,
+            ..crate::FlightInput::default()
+        }));
+        assert!(world.charter_reference_exposure().is_none());
+        assert_eq!(world.unwritten_route_clue_progress(), clues);
     }
 
     #[test]

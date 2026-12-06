@@ -690,11 +690,24 @@ impl Profile {
                     site.range_metres / 1000.0
                 ));
             }
-            if let Some(reading) = self.world.charter_receiver_reading() {
+            if let Some(reading) = self.world.charter_receiver_reading()
+                && let Some(reference) = self.world.charter_reference_pulse()
+            {
                 panel.lines.push(format!(
-                    "Receiver {} in forward sight at {:.0} m.",
+                    "Receiver {} in forward sight at {:.0} m. Reference cycle {}.",
                     reading.ordinal + 1,
-                    reading.surface_metres
+                    reading.surface_metres,
+                    reference.cycle
+                ));
+            }
+            if let Some(run) = self.world.charter_reference_exposure() {
+                panel.lines.push(format!(
+                    "Continuous sight {:.1} s. {}",
+                    f64::from(run.qualified_ticks) / 60.0,
+                    run.measured_period_ticks.map_or_else(
+                        || "Waiting for two reference pulses.".to_owned(),
+                        |ticks| format!("Observed reference period {:.2} s.", ticks as f64 / 60.0)
+                    )
                 ));
             }
             return (None, panel);
