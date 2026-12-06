@@ -13,6 +13,12 @@ impl World {
     ) -> Vec<CargoIntake> {
         self.mining
             .cargo_intakes()
+            .filter(|i| {
+                !self
+                    .extraction
+                    .as_ref()
+                    .is_some_and(|s| s.owns_intake(i.revision))
+            })
             .chain(modular.salvage_intakes())
             .collect()
     }
@@ -173,7 +179,24 @@ impl World {
             .filter(|ore| selected.is_none_or(|id| ore.id == id))
             .find(|ore| ore.scoop_admissible(pose, self.state.speed, selected.is_some()))
             .ok_or(MiningError::NoEligibleOreBody)?;
-        let account = self.prepare_mining_intake_account(ore.commodity)?;
+        let protected = self
+            .extraction
+            .as_ref()
+            .and_then(|s| s.reserved_fragment(ore.id));
+        let account = if protected.is_some() {
+            if !self.extraction_scoop_current(scoop.item)
+                || !ore.measured_intake(pose, self.state.speed)
+            {
+                return Err(MiningError::NoEligibleOreBody);
+            }
+            self.commander_account
+                .as_ref()
+                .ok_or(MiningError::NoCommander)?
+                .prepare_extraction_account(self.extraction.as_ref().map_or(0, |s| s.tonnes()), 0)
+                .ok_or(MiningError::InvalidState)?
+        } else {
+            self.prepare_mining_intake_account(ore.commodity)?
+        };
         let receipt = Collection {
             id: ore.id,
             owner,
@@ -183,7 +206,7 @@ impl World {
             physical_tick: self.combat.physical_tick(),
             pose,
             speed: self.state.speed,
-            full_aperture: selected.is_some(),
+            full_aperture: protected.is_some() || selected.is_some(),
         };
         let mining = self.mining.prepare_collection(receipt)?;
         let mut before = Writer::new();
@@ -202,6 +225,11 @@ impl World {
             .ok_or(MiningError::ProofCapacity)?;
         if size > MAX_SAVE_BYTES {
             return Err(MiningError::ProofCapacity);
+        }
+        if let Some(index) = protected
+            && let Some(s) = self.extraction.as_mut()
+        {
+            s.capture(index, account.revision());
         }
         self.commander_account = Some(account);
         self.mining = mining;

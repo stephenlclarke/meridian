@@ -408,6 +408,10 @@ impl World {
             w.bytes.extend(OCCUPIED_CUT_EXTENSION);
             self.occupied_salvage.encode(&mut w);
         }
+        if let Some(s) = &self.extraction {
+            w.bytes.extend(b"MG120001");
+            s.encode(&mut w);
+        }
         // The checksum remains part of the original fixed ordinary budget.
         if w.bytes.len() + 8 > MAX_SAVE_BYTES {
             return Err(SaveError::TooLarge);
@@ -603,6 +607,7 @@ impl World {
             xyzzy,
             emp,
             ecm: super::ecm::State::default(),
+            extraction: None,
             occupied_salvage: super::occupied_salvage::State::default(),
             flight_reception,
             navigation_trade,
@@ -658,6 +663,10 @@ impl World {
                 return Err(SaveError::InvalidEncoding);
             }
             candidate.occupied_salvage = super::occupied_salvage::State::decode(&mut r)?;
+            tag = next_tag(&mut r)?;
+        }
+        if tag == Some(*b"MG120001") {
+            candidate.extraction = Some(super::measured_extraction::State::decode(&mut r)?);
             tag = None;
         }
         if tag.is_some()
@@ -848,7 +857,15 @@ impl World {
             }
         }
         session.validate_save(navigation.dock())?;
-        let domain = account.validate_saved_domain(&session.state, nav, session.epoch())?;
+        if let Some(s) = &self.extraction {
+            s.validate(self)?;
+        }
+        let domain = account.validate_saved_domain(
+            &session.state,
+            nav,
+            session.epoch(),
+            self.extraction.as_ref().map_or(0, |s| s.tonnes()),
+        )?;
         if !self.damage.enabled() && !self.traffic.player_hits().is_empty() {
             return Err(SaveError::InvalidState(
                 "NPC player hit has no resource birth provenance",
@@ -916,8 +933,15 @@ impl World {
                     .checked_add(modular.revision)
                     .and_then(|revisions| revisions.checked_add(modular.passenger_totals().1))
                     .and_then(|revisions| revisions.checked_add(emp.1))
+                    .and_then(|n| {
+                        n.checked_add(self.extraction.as_ref().map_or(0, |s| s.revisions()))
+                    })
                     .ok_or(SaveError::SequenceExhausted)?,
-                modular.passenger_totals().0,
+                modular
+                    .passenger_totals()
+                    .0
+                    .checked_add(self.extraction.as_ref().map_or(0, |s| s.income()))
+                    .ok_or(SaveError::SequenceExhausted)?,
             ),
             (
                 secret,

@@ -305,6 +305,9 @@ impl World {
             ),
             missiles: std::sync::Arc::new(self.missiles.beam_scene(owner.visit)),
         };
+        let designated = selected == Some(contact.asteroid)
+            && self.mining_selected(contact.asteroid)
+            && self.extraction_fit_current();
         let (mining, released) = self.mining.prepare_work(stroke)?;
         self.check_mining_capacity(&mining, &damage)
             .map_err(|_| MiningError::ProofCapacity)?;
@@ -315,6 +318,16 @@ impl World {
         let commodity = body.commodity;
         // No fallible operation follows the first live assignment. Cargo, cash and account
         // revision cannot change until a separate genuine scoop/intake producer is admitted.
+        if released == 20
+            && contact.asteroid.original_field() == 5
+            && contact.asteroid.original_rock() == 0
+            && let Some(s) = self.extraction.as_mut()
+        {
+            s.record_work(emission, designated);
+            if let Some(a) = self.commander_account.as_mut() {
+                a.set_extraction_tonnes(s.tonnes());
+            }
+        }
         self.mining = mining;
         self.pulse = pulse;
         self.combat = combat;
@@ -374,7 +387,7 @@ impl World {
         let Ok(tool) = self.mining_tool_authority() else {
             return "Fit mining laser";
         };
-        match self.request_mining(tool, self.state.tick) {
+        match self.mine(tool, self.state.tick, Some(id)) {
             Ok(shot) if shot.extracted_units > 0 => "Ore ready",
             Ok(_) => "Mining pulse",
             Err(MiningError::Resources) => "Mining recharging",

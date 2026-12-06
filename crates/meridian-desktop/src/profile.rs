@@ -283,6 +283,38 @@ impl Profile {
         Ok(())
     }
 
+    pub(crate) fn settle_extraction(
+        &mut self,
+        review: meridian_core::ExtractionReview,
+    ) -> Result<String, String> {
+        use meridian_core::ExtractionAction;
+        self.require_profile()?;
+        if !self.playing || self.is_medusa_preview() {
+            return Err("Open an ordinary commander to use the mining office".into());
+        }
+        let store = self.store.as_ref().ok_or("Commander storage unavailable")?;
+        let publication = self
+            .world
+            .publish_measured_extraction(review, |bytes| store.save(bytes, MAX_SAVE_FILE_BYTES))?;
+        self.has_save = true;
+        self.session.invalidate();
+        let message = match review.action {
+            ExtractionAction::Accept => {
+                "Permit recorded. Mine field 5, rock 0 in Avenor and recover its twelve permitted fragments."
+            }
+            ExtractionAction::Process => {
+                "Renas graded twelve tonnes. Return to the receiving desk to deliver the products."
+            }
+            ExtractionAction::Receive => {
+                "Renas received the graded products and paid 890 CR. Family trace recorded."
+            }
+            ExtractionAction::Return => {
+                "Avenor closed the permit and recovered the surviving property."
+            }
+        };
+        publication_message(publication, message.into())
+    }
+
     pub fn command(&mut self, action: Action) -> Result<String, String> {
         self.require_profile()?;
         if self.is_medusa_preview() {

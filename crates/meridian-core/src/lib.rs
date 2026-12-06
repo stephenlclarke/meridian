@@ -41,6 +41,7 @@ pub mod falcon_mk_iii;
 pub mod falcon_mk_iv;
 pub mod falconet;
 mod flight;
+pub use flight::{ExtractionAction, ExtractionCustody, ExtractionProduct, ExtractionReview};
 pub mod freight;
 pub mod gaur_trader;
 pub mod giraffe_liner;

@@ -311,6 +311,16 @@ impl CommanderAccount {
         self.data.fit.as_ref().map(|fit| StarterItems(&fit.items))
     }
 
+    pub(crate) fn prepare_extraction_account(&self, tonnes: u16, reward: u32) -> Option<Self> {
+        let mut data = self.data;
+        data.other_tonnes = tonnes;
+        data.credits = data.credits.checked_add(reward)?;
+        data.revision = data.revision.checked_add(1)?;
+        Some(Self { data })
+    }
+    pub(crate) fn set_extraction_tonnes(&mut self, tonnes: u16) {
+        self.data.other_tonnes = tonnes;
+    }
     pub(crate) fn modular_revision(&self) -> u64 {
         self.data.modular_revision
     }
