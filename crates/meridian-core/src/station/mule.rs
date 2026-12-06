@@ -18,7 +18,7 @@ impl OriginalStationData {
         self.rounded_station_motion_clear(source.pieces().as_ref(), start, end, angular_travel)
     }
 
-    pub(super) fn rounded_station_motion_clear(
+    pub(crate) fn rounded_station_motion_clear(
         &self,
         pieces: &[SmoothPiece],
         start: RigidPose,
@@ -567,6 +567,17 @@ impl OriginalStationData {
         after: RigidPose,
         angular_travel: f64,
     ) -> bool {
+        self.rounded_ordinary_player_clear(source.pieces(), mule, before, after, angular_travel)
+    }
+
+    pub(crate) fn rounded_ordinary_player_clear(
+        &self,
+        pieces: &[SmoothPiece],
+        body: RigidPose,
+        before: RigidPose,
+        after: RigidPose,
+        angular_travel: f64,
+    ) -> bool {
         if !finite(before.position)
             || !finite(after.position)
             || !before.orientation.is_valid_rotation()
@@ -576,8 +587,8 @@ impl OriginalStationData {
         {
             return false;
         }
-        let margin = (source.maximum_origin_radius() + self.player_radius()) * 1.001 + 0.001;
-        let center = mule.position;
+        let margin = (rounded_maximum_origin_radius(pieces) + self.player_radius()) * 1.001 + 0.001;
+        let center = body.position;
         let a = sub(before.position, center);
         let b = sub(after.position, center);
         if [(a.x, b.x), (a.y, b.y), (a.z, b.z)]
@@ -586,8 +597,8 @@ impl OriginalStationData {
         {
             return true;
         }
-        let mut end = mule;
-        end.position = add(mule.position, sub(before.position, after.position));
+        let mut end = body;
+        end.position = add(body.position, sub(before.position, after.position));
         let padding = self.player_radius() * (1.001 * (angular_travel + 1e-6).min(2.0) + 1e-9);
         self.hull.faces.iter().all(|face| {
             let triangle = [face[0], face[1], face[2]].map(|i| {
@@ -596,8 +607,8 @@ impl OriginalStationData {
                     before.orientation.apply(self.hull.vertices[i]),
                 )
             });
-            source.pieces().iter().all(|piece| {
-                piece.sweep_clears_triangle_with_padding(mule, end, 0.0, triangle, padding)
+            pieces.iter().all(|piece| {
+                piece.sweep_clears_triangle_with_padding(body, end, 0.0, triangle, padding)
                     == Ok(true)
             })
         })

@@ -1,0 +1,57 @@
+{
+  "base": "56becf0b4f813b8725f1ea1b1966632ca6d1e2aa",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "64f59f521502a9fc521c4af64290289e40728795fc82ddfb4811c04dce65f24e",
+      "afterSHA256": "3a6f5da029f9f4a7430bd853f2032af582b7df7e401ba2792a0ce284e31fc883",
+      "hunks": [
+        {
+          "offset": 29353,
+          "before": "",
+          "after": "            if self.navigation.is_some_and(|nav| {\n                self.ark_blocks_motion(\n                    nav.snapshot(0).system,\n                    next.tick,\n                    data,\n                    before,\n                    after,\n                    angular_travel,\n                )\n            }) {\n                let mut stopped = self.state;\n                stopped.tick = next.tick;\n                stopped.speed = 0.0;\n                stopped.motion_refusal = Some(MotionRefusal::NpcContact);\n                return self.publish_step(\n                    stopped,\n                    Some(solar::Motion::Stopped {\n                        input,\n                        kind: solar::StopKind::Ark,\n                    }),\n                );\n            }\n"
+        },
+        {
+          "offset": 42817,
+          "before": "",
+          "after": "        self.observe_enlirin_ark();\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "1a844d31985ebe0e6e34cba9f15db1f2648fd5dce61b84806b5bc788d84cf36d",
+      "afterSHA256": "349f959227e70764a8c11362271848a90ed1eeaaf407a89c9c5d449c0bfc679f",
+      "hunks": [
+        {
+          "offset": 671,
+          "before": "",
+          "after": "const INDUCTION_ARK_BODY: &[u8; 8] = b\"MERIND06\";\n"
+        },
+        {
+          "offset": 13531,
+          "before": "        w.bytes.extend(if self.c08.ark.is_some() {\n",
+          "after": "        w.bytes.extend(if self.c08.ark_body.is_some() {\n            INDUCTION_ARK_BODY\n        } else if self.c08.ark.is_some() {\n"
+        },
+        {
+          "offset": 17434,
+          "before": "",
+          "after": "            if let Some(body) = self.c08.ark_body {\n                body.encode(&mut w);\n            }\n"
+        },
+        {
+          "offset": 20075,
+          "before": "        let ark = &magic == INDUCTION_ARK;\n",
+          "after": "        let ark_body = &magic == INDUCTION_ARK_BODY;\n        let ark = ark_body || &magic == INDUCTION_ARK;\n"
+        },
+        {
+          "offset": 29271,
+          "before": "",
+          "after": "            if ark_body {\n                candidate.c08.ark_body =\n                    Some(super::c08_induction::ark_body::Admission::decode(&mut r)?);\n            }\n"
+        },
+        {
+          "offset": 34482,
+          "before": "",
+          "after": "                            if let Some(body) = self.c08.ark_body {\n                                body.validate(ark, self)?;\n                            }\n"
+        }
+      ]
+    }
+  }
+}

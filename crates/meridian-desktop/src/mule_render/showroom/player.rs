@@ -1,9 +1,9 @@
-//! Active SH171 artwork. The original detailed mesh is not the flight contact mesh.
+//! Source-authenticated flight models in the shared station camera.
 use super::{EMPTY_PIECE, Piece, Triangle, Uniforms, gpu, medusa, shader, subtract, vector};
 use crate::mule_render::{View, valid_pose, view_vector};
 use meridian_core::docking::RigidPose;
 
-pub(crate) struct PlayerMedusaPass {
+pub(crate) struct FlightModelPass {
     hardware: gpu::Hardware,
     vertex_count: u32,
     active: bool,
@@ -20,7 +20,7 @@ fn flight_uniforms(model: RigidPose, view: View, srgb: bool) -> Result<Uniforms,
         || near <= 0.0
         || far <= near
     {
-        return Err("Invalid Medusa player presentation frame".into());
+        return Err("Invalid flight model presentation frame".into());
     }
     let transform = |v| view_vector(view.flight, view.camera.orientation.inverse_coordinates(v));
     let relative = subtract(model.position, view.camera.position);
@@ -43,13 +43,32 @@ fn flight_uniforms(model: RigidPose, view: View, srgb: bool) -> Result<Uniforms,
     })
 }
 
-impl PlayerMedusaPass {
+pub(crate) enum FlightModel {
+    Medusa,
+    Saiga,
+}
+impl FlightModel {
+    fn visual(self) -> Result<Vec<super::VisualVertex>, &'static str> {
+        match self {
+            Self::Medusa => medusa::visual(),
+            Self::Saiga => super::authenticated_visual(
+                include_bytes!("../../../../../assets/fleet/sh061/visual.bin"),
+                0x48ee_66cb_49b1_ca6f,
+                b"SAIGVIZ1",
+                5776 * 3,
+            ),
+        }
+    }
+}
+
+impl FlightModelPass {
     pub(crate) fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         format: wgpu::TextureFormat,
+        model: FlightModel,
     ) -> Result<Self, String> {
-        let vertices = medusa::visual()?;
+        let vertices = model.visual()?;
         // Flight does not render the archived showroom shield. The solid material shader
         // shares its bind layout with inspection; only an inert, unused support is supplied.
         let points = [<Triangle as bytemuck::Zeroable>::zeroed()];
@@ -114,6 +133,13 @@ mod tests {
         docking::{Basis3, Vec3},
     };
 
+    #[test]
+    fn c08_saiga_pass_uses_every_source_corner_and_original_material() -> Result<(), &'static str> {
+        let visual = FlightModel::Saiga.visual()?;
+        assert_eq!(visual.len(), 5776 * 3);
+        assert!(visual.iter().any(|corner| corner.texture != u32::MAX));
+        Ok(())
+    }
     #[test]
     fn medusa_player_uniforms_follow_the_shared_flight_camera() {
         let model = RigidPose {

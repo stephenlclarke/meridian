@@ -190,6 +190,7 @@ impl Motion {
                 StopKind::Asteroid => 5,
                 StopKind::Station => 6,
                 StopKind::Entry => 7,
+                StopKind::Ark => 8,
             },
         };
         let input = self.input();
@@ -219,6 +220,7 @@ impl Motion {
             5 => StopKind::Asteroid,
             6 => StopKind::Station,
             7 => StopKind::Entry,
+            8 => StopKind::Ark,
             _ => return Err(INVALID),
         };
         Ok(Self::Stopped { input, kind })
@@ -292,6 +294,14 @@ pub(in crate::flight) fn replay_launch_step(
                 Motion::Stopped {
                     input,
                     kind: StopKind::Mule,
+                },
+                FlightMode::Launching,
+            )
+        } else if world.ark_blocks_motion(owner.system, tick, data, before, after, angular) {
+            (
+                Motion::Stopped {
+                    input,
+                    kind: StopKind::Ark,
                 },
                 FlightMode::Launching,
             )
@@ -443,6 +453,8 @@ pub(super) fn replay_motion<'a>(
         input.pitch.abs() * pitch_rate + input.yaw.abs() * yaw_rate + input.roll.abs() * roll_rate,
     ) * f64::from(super::super::FIXED_DELTA_SECONDS);
     let next_tick = anchor.tick.checked_add(1).ok_or(INVALID)?;
+    let ark_blocked =
+        || world.ark_blocks_motion(anchor.system, next_tick, data, before, after, angular);
     let asteroid_clear = || {
         world.mining_motion_clear_at_step(data, anchor.system, next_tick, before, after, angular)
     };
@@ -454,7 +466,7 @@ pub(super) fn replay_motion<'a>(
             .map_err(|_| INVALID)
     };
     let Motion::Stopped { kind, .. } = motion else {
-        if crosses() || !station_clear() || !asteroid_clear() || mule_blocked()? {
+        if crosses() || !station_clear() || !asteroid_clear() || mule_blocked()? || ark_blocked() {
             return Err(INVALID);
         }
         return Ok(attempted);
@@ -477,6 +489,7 @@ pub(super) fn replay_motion<'a>(
             !s.player_motion_clear(before.position, after.position, data.player_npc_clearance())
         }
         StopKind::Mule => mule_blocked()?,
+        StopKind::Ark => ark_blocked(),
         StopKind::Asteroid => !asteroid_clear(),
         StopKind::Station => asteroid_clear() && !crosses() && !station_clear(),
         StopKind::Entry => {

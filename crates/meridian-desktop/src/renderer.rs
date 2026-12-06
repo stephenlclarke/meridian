@@ -37,6 +37,7 @@ struct TargetHud<'a> {
 
 pub struct SceneEffects<'a> {
     pub(crate) mule: Option<crate::mule_render::Placement<'a>>,
+    pub ark_pose: Option<meridian_core::docking::RigidPose>,
     pub traffic: Option<&'a meridian_core::traffic::TrafficSnapshot>,
     pub targeting: Option<&'a meridian_core::TargetingSnapshot>,
     pub target_details: Option<bool>,
@@ -84,7 +85,8 @@ pub struct Renderer {
     flight_view: FlightView,
     player_hull: meridian_core::PlayerHullKind,
     medusa_preview: bool,
-    player_medusa: Option<crate::mule_render::showroom::PlayerMedusaPass>,
+    player_medusa: Option<crate::mule_render::showroom::FlightModelPass>,
+    seed_ark: Option<crate::mule_render::showroom::FlightModelPass>,
     celestial: crate::celestial::Pass,
     mule: Option<crate::mule_render::Pass>,
     docked: crate::docked_render::Pass,
@@ -281,6 +283,7 @@ impl Renderer {
             player_hull: meridian_core::PlayerHullKind::Peregrine,
             medusa_preview: false,
             player_medusa: None,
+            seed_ark: None,
             celestial,
             mule: None,
             docked,
@@ -664,6 +667,35 @@ impl Renderer {
         } else if let Some(pass) = &mut self.mule {
             pass.hide();
         }
+        if let Some((pose, station)) = effects.ark_pose.zip(station) {
+            use crate::mule_render::showroom::{FlightModel, FlightModelPass};
+            if self.seed_ark.is_none() {
+                self.seed_ark = Some(FlightModelPass::new(
+                    &self.device,
+                    &self.queue,
+                    self.config.format,
+                    FlightModel::Saiga,
+                )?);
+            }
+            if let Some(pass) = &mut self.seed_ark {
+                let camera = mesh::scene_camera_pose(snapshot, station)?;
+                pass.prepare(
+                    &self.queue,
+                    pose,
+                    crate::mule_render::View {
+                        camera,
+                        flight: self.flight_view,
+                        projection: flight_projection(
+                            self.flight_size.width,
+                            self.flight_size.height,
+                        ),
+                        tick: snapshot.tick,
+                    },
+                )?;
+            }
+        } else if let Some(pass) = &mut self.seed_ark {
+            pass.hide();
+        }
         let internal_observer = mule.and_then(crate::mule_render::Placement::internal_observer);
         let medusa_camera = if let Some(station) = station {
             mesh::medusa_chase_camera(snapshot, station)?
@@ -674,10 +706,11 @@ impl Renderer {
         };
         if let Some(camera) = medusa_camera.filter(|_| internal_observer.is_none()) {
             if self.player_medusa.is_none() {
-                self.player_medusa = Some(crate::mule_render::showroom::PlayerMedusaPass::new(
+                self.player_medusa = Some(crate::mule_render::showroom::FlightModelPass::new(
                     &self.device,
                     &self.queue,
                     self.config.format,
+                    crate::mule_render::showroom::FlightModel::Medusa,
                 )?);
             }
             if let Some(pass) = &mut self.player_medusa {
@@ -813,6 +846,9 @@ impl Renderer {
             pass.set_bind_group(0, &self.projection_group, &[]);
             pass.set_vertex_buffer(0, self.vertices.slice(..));
             pass.draw(0..self.frame.len() as u32, 0..1);
+            if let Some(ark) = &self.seed_ark {
+                ark.draw(&mut pass);
+            }
             if let Some(player) = &self.player_medusa {
                 player.draw(&mut pass);
             }
