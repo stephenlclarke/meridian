@@ -46,6 +46,9 @@ impl World {
             {
                 return Some("Enlirin seed custodian: review the one-tonne vault key loan.");
             }
+            if self.c08.ark.is_some() {
+                return Some("Enlirin’s seed ark is registered for Lareria.");
+            }
             return Some(
                 self.wayfarer_vault_key_state()
                     .or_else(|| self.wayfarer_workshop_state())

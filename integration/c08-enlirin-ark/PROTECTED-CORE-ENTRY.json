@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "c08-enlirin-ark",
+  "undoBefore": [
+    "c08-enlirin-seed-key"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/c08-enlirin-ark/PROTECTED-CORE-INVERSE.json",
+  "sha256": "f81793569b82285a501b92b54c12a464e7c6defdbe2d9e787c1a3bbb1a213022",
+  "base": "fb7cc7de9e8e11c2aa8cb5f1b227bb3e6e222875",
+  "label": "Enlirin custodian original SH061 registration"
+}

@@ -139,13 +139,13 @@ pub use flight::GoshawkCustomApproachSnapshot;
 pub use flight::PeregrineMkIApproachSnapshot;
 pub use flight::PreparedNavigationRoute;
 pub use flight::ShieldGrade;
+pub use flight::{ArkIdentity, ArkManifest, ArkStock, InductionAction, InductionReview};
 pub use flight::{ClinicAction, ClinicReview, PreparedClinic};
 pub use flight::{
     ECM_ENERGY_HUNDREDTHS, ECM_FIELD_TICKS, EcmActivation, EcmError, EcmSnapshot, EcmTermination,
     EcmTrigger, PreparedEcm,
 };
 pub use flight::{GoshawkApproachSnapshot, GoshawkApproachStatus};
-pub use flight::{InductionAction, InductionReview};
 pub use flight::{MedusaPreviewFit, PlayerHullKind};
 pub use flight::{PreparedXyzzy, XyzzyAction, XyzzyError, XyzzyReview, XyzzySnapshot};
 pub use flight::{ProfitDestination, ProfitDetail};

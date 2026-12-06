@@ -1,9 +1,11 @@
 //! Senn's original private development commission at the Avenor main orbital.
+pub(super) mod ark;
 pub(super) mod clinic;
 use super::World;
 use super::cold_chain::Contact;
 use crate::navigation::{DockContext, DockOrigin, SystemId};
 use crate::save::{Reader, SaveError, Writer};
+pub use ark::{ArkIdentity, ArkManifest, ArkStock};
 use std::sync::Arc;
 
 #[derive(Debug, Clone, Default)]
@@ -11,6 +13,7 @@ pub(super) struct State {
     scope: Arc<()>,
     pub(super) commission: Option<Commission>,
     pub(super) sample: Option<clinic::Consignment>,
+    pub(super) ark: Option<ark::Registration>,
     pub(super) seed_key: Option<clinic::Consignment>,
     pub(super) cassette: Option<clinic::Consignment>,
 }
@@ -27,6 +30,7 @@ pub(super) struct Commission {
 pub enum InductionAction {
     CollectCassette,
     BorrowVaultKey,
+    RegisterArk,
     RepairAndReturn,
     Accept,
     Collect,
@@ -160,6 +164,20 @@ impl World {
             {
                 InductionAction::BorrowVaultKey
             }
+            (Some(_), Some(_))
+                if self.c08.seed_key.is_some_and(clinic::Consignment::aboard)
+                    && self.c08.ark.is_none()
+                    && dock.system() == SystemId::ENLIRIN
+                    && dock.origin() == DockOrigin::PhysicalEntry =>
+            {
+                if !cfg!(c08_original_ark_pack) {
+                    return Err("Restore the original seed-ark service.");
+                }
+                if self.original_service_occupancy().0 >= super::flight_reception::MAX_RECORDS {
+                    return Err("The mission record capacity is full.");
+                }
+                InductionAction::RegisterArk
+            }
             (Some(_), Some(s))
                 if dock.system() == SystemId::NAVIDOR
                     && dock.origin() == DockOrigin::PhysicalEntry
@@ -186,7 +204,9 @@ impl World {
         }
         if !matches!(
             action,
-            InductionAction::Receive | InductionAction::RepairAndReturn
+            InductionAction::Receive
+                | InductionAction::RepairAndReturn
+                | InductionAction::RegisterArk
         ) {
             let space = self
                 .service_snapshot()
@@ -235,6 +255,9 @@ impl World {
         {
             return Err("The commission review expired. Speak to Senn again.".into());
         }
+        if now.action == InductionAction::RegisterArk {
+            return self.confirm_ark_registration(&now, publish);
+        }
         if now.action != InductionAction::Accept {
             return self.confirm_induction_clinic(now, publish);
         }
@@ -278,7 +301,9 @@ impl World {
             | InductionAction::CollectCassette
             | InductionAction::BorrowVaultKey => 1,
             InductionAction::Receive | InductionAction::RepairAndReturn => 0,
-            InductionAction::Accept => return Err("Use the commission intake".into()),
+            InductionAction::Accept | InductionAction::RegisterArk => {
+                return Err("Use the commission intake".into());
+            }
         };
         let candidate_account = self
             .commander_account
@@ -293,7 +318,9 @@ impl World {
                 &mut next.cassette
             }
             InductionAction::BorrowVaultKey => &mut next.seed_key,
-            InductionAction::Accept => return Err("Review the cargo desk".into()),
+            InductionAction::Accept | InductionAction::RegisterArk => {
+                return Err("Review the cargo desk".into());
+            }
         };
         if held == 1 {
             *original = Some(clinic::Consignment::new(contact, revision));

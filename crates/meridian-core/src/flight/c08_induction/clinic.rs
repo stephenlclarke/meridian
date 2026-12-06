@@ -11,8 +11,8 @@ const INVALID: SaveError = SaveError::InvalidState("C08 original consignment cus
 
 #[derive(Debug, Clone, Copy)]
 pub(in crate::flight) struct Consignment {
-    pickup: Contact,
-    revision: u64,
+    pub(super) pickup: Contact,
+    pub(super) revision: u64,
     end: Option<End>,
 }
 #[derive(Debug, Clone, Copy)]
