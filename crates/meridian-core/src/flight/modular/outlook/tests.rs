@@ -349,9 +349,10 @@ fn original_passenger_hull_loss_projects_the_same_g04_custody_after_continue() {
     );
     assert_eq!(world.outlook_passengers().unwrap().loss, None);
     let terminal = world.save_bytes().unwrap();
+    let decoded = World::decode_saved_world(&terminal).unwrap();
+    assert_eq!(decoded.save_bytes().unwrap(), terminal);
     let cold = World::from_save_bytes(&terminal).unwrap();
     assert_eq!(cold.passenger_journey_snapshot(), Some(live));
-    assert_eq!(cold.save_bytes().unwrap(), terminal);
     assert_eq!(
         World::from_save_bytes(&living)
             .unwrap()
