@@ -21,6 +21,8 @@ pub enum DefensiveOutcome {
     Complete,
     Abandoned,
     Failed,
+    /// A V1 save could not prove reception in the ship which flew the course.
+    UnverifiedReception,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -106,10 +108,13 @@ impl Attempt {
         self.progress.windows.len() == 4 && self.failure.is_none()
     }
     fn ready(&self, dock: DockContext, revision: u64, issue: Option<u64>) -> bool {
-        self.verified()
-            && revision >= self.account_revision
+        revision >= self.account_revision
             && issue
                 .is_none_or(|exchange| (self.account_revision < exchange) == (revision < exchange))
+            && self.qualifying_return(dock)
+    }
+    fn qualifying_return(&self, dock: DockContext) -> bool {
+        self.verified()
             && dock.system() == self.dock.system()
             && dock.owner() == self.dock.owner()
             && dock.ship() == self.dock.ship()

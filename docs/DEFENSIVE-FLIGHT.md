@@ -23,8 +23,14 @@ After withdrawal, the beacons retire. Fly back through Avenor's doorway. Use the
 
 The original source is `l337.training/defensive-flight` at `a11fe16924d87d06021816f9037952afcbac08db`. The [source inventory](DEFENSIVE-FLIGHT-SOURCES.json) records the original contract, implementation and tests. The Meridian World and desktop callback tests exercise normal controls, cold saves and reception.
 
+## Continue from an earlier development build
+
+The first T03 development build recorded the simulation tick at debrief. A hull exchange and a debrief could occur at the same tick. That format did not record which came first. Continue keeps the commander, property, other mission records and all four measured phases. A debrief that clearly preceded the exchange keeps its trace. If the owned carrier at reception cannot be verified, the journal withholds that attempt's trace. **Shift+8** explains the result. **Shift+6** opens a fresh review under the usual board and hull rules. Current saves record the account revision at receipt and can distinguish both orders at the same tick.
+
 ## Native Mac acceptance
 
 G1 flew the signed build from `b48c571f5ae22918a5293478f6af3ca4872a800d` on Apple M5 Pro Metal. The first fresh commander overshot the centre and failed the near-pass check. With a second fresh commander, the player let the trader clear, acquired the centre, flew both gates and completed withdrawal at tick 20004. At that point the journal was empty.
 
 The player engaged the stock docking computer after withdrawal. The ship entered Avenor through the doorway at tick 25125. The separate debrief added one trace. A new process continued at Avenor with one trace and the same 720.0 CR balance. G1's receipt is `NATIVE-T03-ACCEPTANCE.md`, SHA-256 `e36fdc7886ec75c2e07734d72f646e26ec72ddc7bc03226e0cc4b3eab4471bc1`.
+
+G1 repeated the two hull-exchange orders and the retired T02 case on signed successor `5d353a9ae753c0608cb515c7cc2c0188fc21b344` using three isolated profiles. Before debrief, the replacement hull was refused live and cold, and closure paid nothing. After debrief, the original trace survived exchange and Continue. A separate commander launched T03 with the retired T02 record still open. The scoped native receipt is `NATIVE-T03-SUCCESSOR.md`, SHA-256 `10583a966e6554ea058938d03ae979a7fe6029079ef03c8f1d7772aa6df38283`.

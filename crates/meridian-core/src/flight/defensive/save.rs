@@ -17,10 +17,11 @@ const FAILURES: [DefensiveFailure; 5] = [
     DefensiveFailure::NearPass,
     DefensiveFailure::Interrupted,
 ];
-const OUTCOMES: [DefensiveOutcome; 3] = [
+const OUTCOMES: [DefensiveOutcome; 4] = [
     DefensiveOutcome::Complete,
     DefensiveOutcome::Abandoned,
     DefensiveOutcome::Failed,
+    DefensiveOutcome::UnverifiedReception,
 ];
 
 fn write_vector(w: &mut Writer, v: Vec3) {
@@ -87,6 +88,16 @@ impl Interval {
     fn manual_clear(self) -> bool {
         self.first.manual && self.first.clear && self.last.manual && self.last.clear
     }
+}
+
+fn exchange_could_precede_reception(
+    consent_revision: u64,
+    received: u64,
+    issue: Option<(DockContext, u64, u64)>,
+) -> bool {
+    issue.is_some_and(|(_, exchanged, revision)| {
+        consent_revision < revision && exchanged <= received
+    })
 }
 
 fn revision_valid_at(world: &World, revision: u64, tick: u64) -> bool {
@@ -205,7 +216,7 @@ impl State {
                 super::super::OrdinaryImpact::decode_version(r, crate::save::SAVE_VERSION)
             })?;
             let near_pass = r.option(Interval::read)?;
-            let terminal = r.option(|r| {
+            let mut terminal = r.option(|r| {
                 Ok((
                     *OUTCOMES.get(usize::from(r.u8()?)).ok_or(INVALID)?,
                     r.u64()?,
@@ -214,17 +225,21 @@ impl State {
             })?;
             let reception_revision = if records_carrier {
                 r.option(Reader::u64)?
-            } else if let Some((DefensiveOutcome::Complete, received, _)) = terminal {
-                // V1 retained the consent revision only. This identifies the carrier
-                // at receipt when the exchange and reception order is unambiguous.
-                if issue.is_some_and(|(_, exchanged, revision)| {
-                    account_revision < revision && exchanged <= received
-                }) {
-                    return Err(INVALID);
-                }
-                Some(account_revision)
             } else {
-                None
+                match &mut terminal {
+                    Some((outcome @ DefensiveOutcome::Complete, received, _)) => {
+                        // V1 omitted the account revision at reception. Keep the pilot's
+                        // measured return, but grant a trace only for a provable carrier.
+                        if exchange_could_precede_reception(account_revision, *received, issue) {
+                            *outcome = DefensiveOutcome::UnverifiedReception;
+                            None
+                        } else {
+                            Some(account_revision)
+                        }
+                    }
+                    Some((DefensiveOutcome::UnverifiedReception, _, _)) => return Err(INVALID),
+                    _ => None,
+                }
             };
             attempts.push(Attempt {
                 dock,
@@ -308,6 +323,13 @@ impl State {
                         || dock.system() != a.dock.system()
                         || t < dock.tick()
                         || outcome == DefensiveOutcome::Failed
+                        || (outcome == DefensiveOutcome::UnverifiedReception
+                            && (!a.qualifying_return(dock)
+                                || !exchange_could_precede_reception(
+                                    a.account_revision,
+                                    t,
+                                    world.xyzzy_medusa_issue(),
+                                )))
                         || a.reception_revision.is_some_and(|revision| {
                             !revision_valid_at(world, revision, t)
                                 || !a.ready(dock, revision, world.xyzzy_medusa_issue().map(|i| i.2))

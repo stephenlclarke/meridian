@@ -349,3 +349,80 @@ fn actual_harm_retains_the_ordinary_incident_and_hull_exchange_closes_consent() 
         );
     }
 }
+
+#[test]
+fn legacy_carrier_order_preserves_commander_property_other_lessons_and_provable_trace() {
+    // Frozen b48c571f bytes from a real Avenor return. Exchange then receive and
+    // receive then exchange at the same tick yielded an identical ambiguous file.
+    let cases: &[(&[u8], bool)] = &[
+        (
+            include_bytes!("../../../tests/fixtures/t03-v1-reception-ambiguous.bin"),
+            false,
+        ),
+        (
+            include_bytes!("../../../tests/fixtures/t03-v1-reception-before.bin"),
+            true,
+        ),
+        (
+            include_bytes!("../../../tests/fixtures/t03-v1-reception-after.bin"),
+            false,
+        ),
+    ];
+    for &(bytes, earned) in cases {
+        let world = World::from_save_bytes(bytes).unwrap();
+        let mut next = cold(&world);
+        assert_eq!(next.commander_name(), Some("CLARKE"));
+        assert_eq!(next.player_hull_kind(), crate::PlayerHullKind::Medusa);
+        assert_eq!(next.credits_tenths(), Some(10_000_000));
+        assert_eq!(
+            next.modular_equipment_snapshot(),
+            world.modular_equipment_snapshot()
+        );
+        assert!(next.flight_reception_snapshot().unwrap().active.is_some());
+        assert_eq!(
+            next.flight_reception_snapshot(),
+            world.flight_reception_snapshot()
+        );
+        assert_eq!(next.xyzzy_snapshot(), world.xyzzy_snapshot());
+        assert_eq!(next.service_snapshot(), world.service_snapshot());
+        assert_eq!(
+            next.current_dock_context().unwrap().origin(),
+            DockOrigin::PhysicalEntry
+        );
+        let state = next.defensive_snapshot();
+        assert_eq!(state.attempts, 1);
+        assert_eq!(state.completed_phases, 4);
+        assert!(!state.active);
+        assert_eq!(state.first_success, earned.then_some(0));
+        assert_eq!(
+            state.last_outcome,
+            Some(if earned {
+                DefensiveOutcome::Complete
+            } else {
+                DefensiveOutcome::UnverifiedReception
+            })
+        );
+        assert_eq!(
+            next.unwritten_route_clue_progress().unwrap().earned.len(),
+            usize::from(earned)
+        );
+        if !earned {
+            confirm(&mut next, DefensiveAction::Accept);
+            assert_eq!(next.defensive_snapshot().attempts, 2);
+            next = cold(&next);
+            launch(&mut next);
+            for _ in 0..600 {
+                if next.defensive_snapshot().course_open {
+                    break;
+                }
+                next.step(Default::default()).unwrap();
+            }
+            assert!(next.defensive_snapshot().course_open);
+            assert_eq!(
+                next.defensive.attempts[0].terminal.unwrap().0,
+                DefensiveOutcome::UnverifiedReception
+            );
+            assert!(next.defensive_snapshot().first_success.is_none());
+        }
+    }
+}

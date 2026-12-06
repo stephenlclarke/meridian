@@ -58,7 +58,10 @@ pub fn details(world: &World) -> Vec<String> {
         }
     } else {
         lines.push("Avenor main orbital | Shift+6 reviews a new attempt".into());
-        if let Some(outcome) = state.last_outcome {
+        if state.last_outcome == Some(meridian_core::DefensiveOutcome::UnverifiedReception) {
+            lines.push("Earlier save: original carrier at reception could not be verified.".into());
+            lines.push("Flight retained. Complete a new exercise to earn its trace.".into());
+        } else if let Some(outcome) = state.last_outcome {
             lines.push(format!("Last attempt: {outcome:?}"));
         }
     }
