@@ -1,0 +1,17 @@
+{
+  "id": "SH006",
+  "name": "Bison Mk II",
+  "revision": "0d8cc9ebe0018bf74b0d9fa10ef23b70339dd6b0",
+  "resource": "Sources/L337Core/Resources/Ships/SH006.toml",
+  "resourceSHA256": "1fcf843a53ef11d4b0f6c503219cebfebf81ef6b97051a9b395ddbd4acec46c8",
+  "originalGeometry": "replacement-hulls/SH006-design.toml",
+  "originalGeometrySHA256": "fedf4bda1c86c1a580b4799f6476446c98bb7a319d39c8452245a92c5f9f1108",
+  "contract": "docs/fleet-design-v2/ships/SH006.toml",
+  "contractSHA256": "a01ab6d02762226d4dc194b3311c731e694af1e179b07791755e7a330ba86f6c",
+  "archivedNative": "Sources/L337Core/Resources/OriginalFleetShowroomModels/SH006.json",
+  "archivedNativeSHA256": "86dfcfadc9767fb9f097dd4eafb08db9e25f386555f41fddaa271088d2fa0e11",
+  "registeredNativeMatchesOriginalArchive": false,
+  "metresPerUnitExact": "1",
+  "nativeSource": "nativeDesign of the registered ship resource",
+  "license": "MIT"
+}

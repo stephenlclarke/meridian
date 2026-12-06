@@ -587,3 +587,6 @@ fn validate_with_native_limit(package: &HullPackage, native_face_limit: usize) -
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+pub(crate) mod source_contract_tests;
