@@ -9,6 +9,16 @@ pub(super) struct Receipt {
     pub(super) event: Event,
 }
 impl StationMarkets {
+    pub(crate) fn first_sale_revision(&self) -> Option<u64> {
+        self.receipts.iter().find_map(|receipt| {
+            matches!(
+                receipt.event,
+                Event::SoldFood { .. } | Event::SoldCommodity { .. }
+            )
+            .then_some(receipt.revision)
+        })
+    }
+
     pub(crate) fn cargo_mass_events(&self) -> Vec<(u64, i16)> {
         self.receipts
             .iter()
