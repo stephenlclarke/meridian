@@ -32,6 +32,32 @@
         }
       ]
     },
+    "flight/damage.rs": {
+      "beforeSHA256": "0f6740131740217f20035eb4d2269a67a7bbb3c4fa587b47e4c0fa81e817cc37",
+      "afterSHA256": "502d6a1b28b8816de81586e2c43ab165bba2e9ebfeaf2985872675eeb7ffc83d",
+      "hunks": [
+        {
+          "offset": 20062,
+          "before": "    let mut practice_emissions = std::collections::BTreeSet::new();\n    for (tick, facing, emission) in world\n",
+          "after": "    let mut mission_emissions = std::collections::BTreeSet::new();\n    let practice_hits = world\n"
+        },
+        {
+          "offset": 20274,
+          "before": "    {\n",
+          "after": "        .map(|(tick, facing, emission)| (tick, facing, emission, None));\n    let outlook_hits = world\n        .outlook_laser_receipts()\n        .map(|(tick, facing, emission, weapon)| (tick, facing, emission, Some(weapon)));\n    for (tick, facing, emission, expected_weapon) in practice_hits.chain(outlook_hits) {\n"
+        },
+        {
+          "offset": 20718,
+          "before": "",
+          "after": "            || expected_weapon.is_some_and(|weapon| weapon != shot.weapon)\n"
+        },
+        {
+          "offset": 20954,
+          "before": "            || !practice_emissions.insert(emission)\n",
+          "after": "            || !mission_emissions.insert(emission)\n"
+        }
+      ]
+    },
     "flight/emp/tests.rs": {
       "beforeSHA256": "2c4f2bb6b02667ae003a236fd9c88109d9b4c90953d486d45072059f0e1d43a5",
       "afterSHA256": "081890b337500920961fe60c48ed3c46c80b9cd0fab1c1e497fe62eec496a57e",
@@ -239,7 +265,7 @@
     },
     "flight/weapons.rs": {
       "beforeSHA256": "db52526dec15f5da559cb6b25e3635b870854af13e85b7716044ff3bcf345034",
-      "afterSHA256": "a7430fee090f86a09bfc68fc63e8d1c81475bc1971e8700c31c6b364ebde326c",
+      "afterSHA256": "c7903ccd6f10e622cc62106f2c145a1c7bf94cf680db8042e2c0b8f47a1b8d7f",
       "hunks": [
         {
           "offset": 2135,
@@ -254,20 +280,20 @@
         {
           "offset": 16759,
           "before": "",
-          "after": "                },\n                distance,\n            ));\n        }\n        if let Some((marker, distance)) = outlook {\n            return Ok((\n                practice,\n                PulseContact::OutlookMarker {\n                    id: marker.id,\n                    distance,\n"
+          "after": "                },\n                distance,\n            ));\n        }\n        if let Some((marker, distance)) = outlook {\n            if !self.orbital_surface_unobstructed(pose, distance) {\n                return Err(FireError::InvalidGeometry);\n            }\n            return Ok((\n                practice,\n                PulseContact::OutlookMarker {\n                    id: marker.id,\n                    distance,\n"
         },
         {
-          "offset": 23574,
+          "offset": 23712,
           "before": "",
           "after": "        let emission = impact.emission();\n"
         },
         {
-          "offset": 25087,
+          "offset": 25225,
           "before": "",
           "after": "        if matches!(contact, PulseContact::OutlookMarker { .. }) && !self.outlook_hit_has_room() {\n            return Err(FireError::SequenceExhausted);\n        }\n"
         },
         {
-          "offset": 25380,
+          "offset": 25518,
           "before": "",
           "after": "        if let PulseContact::OutlookMarker { id, .. } = contact {\n            self.record_outlook_laser_hit(id, weapon, facing, emission);\n        }\n"
         }

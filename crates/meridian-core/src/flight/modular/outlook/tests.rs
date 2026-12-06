@@ -219,6 +219,10 @@ fn orbital_outlook_destroyed_unread_marker_requires_unpaid_return_care() {
     aim_fixture(&mut world, 0);
     destroy_selected_marker(&mut world);
     assert!(world.outlook_unread_marker_lost());
+    let original = world.save_bytes().unwrap();
+    let mut invalid = World::from_save_bytes(&original).unwrap();
+    invalid.modular.outlook.hits.last_mut().unwrap().emission += 1;
+    assert!(invalid.save_bytes().is_err());
     world = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
     assert!(world.outlook_unread_marker_lost());
     assert_eq!(world.outlook_markers().len(), 2);

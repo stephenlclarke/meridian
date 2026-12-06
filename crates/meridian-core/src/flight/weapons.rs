@@ -444,6 +444,9 @@ impl World {
             ));
         }
         if let Some((marker, distance)) = outlook {
+            if !self.orbital_surface_unobstructed(pose, distance) {
+                return Err(FireError::InvalidGeometry);
+            }
             return Ok((
                 practice,
                 PulseContact::OutlookMarker {

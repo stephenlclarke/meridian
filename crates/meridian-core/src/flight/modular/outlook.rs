@@ -173,6 +173,7 @@ impl State {
         }
         let mut energy = [MARKER_ENERGY; MARKERS.len()];
         let mut previous_emission = 0;
+        let mut previous_tick = boarding.tick();
         for hit in &self.hits {
             let Some(remaining) = energy.get_mut(usize::from(hit.marker)) else {
                 return false;
@@ -180,7 +181,7 @@ impl State {
             if hit.revision != revision
                 || hit.visit <= boarding.visit()
                 || hit.visit > visit
-                || hit.tick < boarding.tick()
+                || hit.tick < previous_tick
                 || hit.tick > tick
                 || hit.emission <= previous_emission
                 || !hit.weapon.is_laser()
@@ -210,6 +211,7 @@ impl State {
                 return false;
             }
             previous_emission = hit.emission;
+            previous_tick = hit.tick;
         }
         true
     }
@@ -384,6 +386,16 @@ impl World {
         !self.pulse.alive() && self.active_outlook_revision().is_some()
     }
 
+    pub(in crate::flight) fn outlook_laser_receipts(
+        &self,
+    ) -> impl Iterator<Item = (u64, FlightView, u64, crate::OrdinaryWeapon)> + '_ {
+        self.modular
+            .outlook
+            .hits
+            .iter()
+            .map(|hit| (hit.tick, hit.facing, hit.emission, hit.weapon))
+    }
+
     pub(in crate::flight) fn outlook_hit_has_room(&self) -> bool {
         self.modular.outlook.hits.len() < MAX_HITS
             && self
@@ -422,8 +434,24 @@ impl World {
         let Some((station, data)) = self.state.station.zip(self.station_data.as_ref()) else {
             return false;
         };
+        let end = Vec3::new(
+            ray.position.x + ray.orientation.z.x * distance,
+            ray.position.y + ray.orientation.z.y * distance,
+            ray.position.z + ray.orientation.z.z * distance,
+        );
+        let celestial_clear = self.combat_identity().is_some_and(|owner| {
+            self.traffic_beam_celestial_clear(owner.system, self.state.tick, ray.position, end)
+        });
+        let mule_clear = self.active_renas_mule().is_none_or(|actor| {
+            actor
+                .source()
+                .ray_contact(actor.pose(), ray.position, ray.orientation.z, distance)
+                .is_ok_and(|contact| matches!(contact, crate::mule::EnvelopeRayContact::Clear))
+        });
         data.beam_block_distance(station, ray.position, ray.orientation.z, distance)
             .is_ok_and(|hit| hit.is_none())
+            && celestial_clear
+            && mule_clear
             && self.traffic_beam_contact(ray, distance).is_none()
             && self.mining_beam_contact(ray, distance).is_none()
             && self.nearest_missile(ray, distance).is_none()
