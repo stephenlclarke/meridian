@@ -70,7 +70,7 @@ impl CharterApparatus {
             (0..FACES.len()).map(move |face| (member, face, part.face(face)))
         })
     }
-    fn world_point(self, point: Vec3) -> Vec3 {
+    pub(super) fn world_point(self, point: Vec3) -> Vec3 {
         let offset = self.frame.orientation.apply(point);
         let origin = self.frame.position;
         Vec3::new(

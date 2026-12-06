@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "c01-charter-observation",
+  "undoBefore": [
+    "c01-charter-placement"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/c01-charter-observation/PROTECTED-CORE-INVERSE.json",
+  "base": "adaf60bc323f94fcfed974b343ea4e3d2b7393f0",
+  "label": "Free charter receiver sight",
+  "sha256": "67493b0354467a2be409121d18b66570f36f2a7b5a06fd7c6298381a18ee7e7d"
+}

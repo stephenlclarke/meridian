@@ -3,12 +3,14 @@
 mod apparatus;
 mod deployment;
 mod placement;
+mod sight;
 use super::World;
 use crate::navigation::{DockContext, DockOrigin, SavedNavigationSummary, SystemId};
 use crate::save::{Reader, SaveError, Writer, checksum};
 pub use apparatus::CharterApparatus;
 pub(super) use deployment::Deployment;
 pub use placement::CharterSurveySite;
+pub use sight::CharterReceiverReading;
 use std::sync::Arc;
 
 const OBSERVATIONS: &[u8] =

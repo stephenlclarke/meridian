@@ -1,0 +1,201 @@
+//! Read the three physical receiver faces through the commander's current
+//! forward sight. A single endpoint cannot credit the twelve-second dwell.
+use super::{CharterApparatus, World};
+use crate::{
+    docking::{RigidPose, Vec3},
+    flight::{FlightMode, flight_pose},
+    mining::{ASTEROID_FACES, belt_destination},
+    station::beam::triangle_distance,
+};
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CharterReceiverReading {
+    pub ordinal: u8,
+    pub surface_metres: f64,
+    pub aim_degrees: f64,
+}
+
+impl CharterApparatus {
+    fn receiver_along(self, ray: RigidPose) -> Option<CharterReceiverReading> {
+        let direction = ray.orientation.z;
+        if direction.dot(self.frame().orientation.z) <= 0.0 {
+            return None;
+        }
+        let mut nearest = None;
+        for (member, face, corners) in self.local_faces() {
+            let [a, b, c, d] = corners.map(|p| self.world_point(p));
+            for [u, v, w] in [[a, b, c], [a, c, d]] {
+                if let Some(range) = triangle_distance(ray.position, direction, u, v, w, 1500.0)
+                    && nearest.is_none_or(|(prior, _, _, _)| range < prior)
+                {
+                    let center = Vec3::new((a.x + c.x) / 2.0, (a.y + c.y) / 2.0, (a.z + c.z) / 2.0);
+                    nearest = Some((range, member, face, center));
+                }
+            }
+        }
+        let (surface_metres, member, face, center) = nearest?;
+        if member == 0 || face != 0 || surface_metres < 250.0 {
+            return None;
+        }
+        let delta = Vec3::new(
+            center.x - ray.position.x,
+            center.y - ray.position.y,
+            center.z - ray.position.z,
+        );
+        let cosine = delta.dot(direction) / delta.dot(delta).sqrt();
+        let aim_degrees = cosine.clamp(-1.0, 1.0).acos().to_degrees();
+        (aim_degrees <= 2.0).then_some(CharterReceiverReading {
+            ordinal: (member - 1) as u8,
+            surface_metres,
+            aim_degrees,
+        })
+    }
+}
+
+impl World {
+    pub fn charter_receiver_reading(&self) -> Option<CharterReceiverReading> {
+        if self.state.mode != FlightMode::Flight
+            || self.is_paused()
+            || self.medusa_preview_fit.is_some()
+            || self.snapshot().navigation?.travel.is_some()
+            || self.combat_snapshot()?.player.destroyed
+        {
+            return None;
+        }
+        let ray = flight_pose(self.state.position, self.state.orientation)?;
+        let reading = self.charter_apparatus()?.receiver_along(ray)?;
+        let limit = reading.surface_metres;
+        // This read-only scene query includes the current station, solid traffic,
+        // rocks, projectiles and practice beacons. It cannot commit a discharge.
+        if self.pulse_scene(ray).ok()?.2 <= limit {
+            return None;
+        }
+        let end = Vec3::new(
+            ray.position.x + ray.orientation.z.x * limit,
+            ray.position.y + ray.orientation.z.y * limit,
+            ray.position.z + ray.orientation.z.z * limit,
+        );
+        if self.celestial_snapshot()?.blocks_motion(
+            self.state.position,
+            [end.x as f32, end.y as f32, end.z as f32],
+            0.0,
+        ) {
+            return None;
+        }
+        if let Some(mule) = self.active_renas_mule()
+            && mule
+                .source()
+                .ray_contact(mule.pose(), ray.position, ray.orientation.z, limit)
+                .ok()?
+                .lower_bound()
+                .is_some()
+        {
+            return None;
+        }
+        if self.mining.enabled() && belt_destination(self.combat_identity()?.system).is_some() {
+            for ore in self.mining.pending_ore(self.combat.physical_tick()) {
+                let v = ore.vertices();
+                if ASTEROID_FACES.into_iter().any(|[a, b, c]| {
+                    triangle_distance(ray.position, ray.orientation.z, v[a], v[b], v[c], limit)
+                        .is_some()
+                }) {
+                    return None;
+                }
+            }
+        }
+        Some(reading)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::docking::Basis3;
+
+    fn ok<T, E: std::fmt::Debug>(v: Result<T, E>) -> T {
+        v.unwrap_or_else(|e| panic!("{e:?}"))
+    }
+    fn brake(world: &mut World) {
+        for _ in 0..400 {
+            if world.snapshot().speed == 0.0 {
+                return;
+            }
+            ok(world.step(crate::FlightInput {
+                brake: true,
+                ..crate::FlightInput::default()
+            }));
+        }
+        panic!("ship did not stop");
+    }
+    fn reach_first_receiver() -> World {
+        let mut world = ok(World::new_commander(936));
+        let review = ok(world.review_charter_inquiry());
+        ok(world.confirm_charter_inquiry(review, |_| Ok(())));
+        ok(world.request_launch(world.snapshot().tick));
+        ok(world.step(crate::FlightInput::default()));
+        let fixture = world
+            .charter_apparatus()
+            .unwrap_or_else(|| panic!("fixture"));
+        brake(&mut world);
+        let target = fixture.world_point(Vec3::new(-300.0, 0.0, -1.0));
+        crate::flight::practice::tests::aim_at(&mut world, target);
+        for _ in 0..20000 {
+            let snap = world.snapshot();
+            let [x, y, z] = snap.position.map(f64::from);
+            let dx = Vec3::new(target.x - x, target.y - y, target.z - z);
+            if dx.dot(dx) < 1000.0 * 1000.0 {
+                break;
+            }
+            ok(world.step(crate::FlightInput {
+                throttle: if snap.speed < 12.0 { 1.0 } else { 0.0 },
+                ..crate::FlightInput::default()
+            }));
+        }
+        brake(&mut world);
+        crate::flight::practice::tests::aim_at(&mut world, target);
+        world
+    }
+    #[test]
+    fn c01_charter_actual_launch_and_forward_approach_resolves_first_receiver_after_continue() {
+        let world = reach_first_receiver();
+        let clues = world.unwritten_route_clue_progress();
+        let reading = world
+            .charter_receiver_reading()
+            .unwrap_or_else(|| panic!("receiver sight"));
+        assert_eq!(reading.ordinal, 0);
+        assert!((250.0..1500.0).contains(&reading.surface_metres));
+        let bytes = ok(world.save_bytes());
+        let cold = ok(World::from_save_bytes(&bytes));
+        assert_eq!(cold.charter_receiver_reading(), Some(reading));
+        assert_eq!(cold.unwritten_route_clue_progress(), clues);
+    }
+
+    #[test]
+    fn c01_charter_receiver_needs_its_exposed_face_and_physical_surface_interval() {
+        let ray = |x, y, z| RigidPose {
+            position: Vec3::new(x, y, z),
+            orientation: Basis3::IDENTITY,
+        };
+        let fixture = CharterApparatus {
+            frame: ray(0.0, 0.0, 0.0),
+        };
+        for (i, (x, y)) in [(-300.0, 0.0), (0.0, 100.0), (300.0, 0.0)]
+            .into_iter()
+            .enumerate()
+        {
+            for range in [250.0, 500.0, 1500.0] {
+                let hit = fixture
+                    .receiver_along(ray(x, y, -1.0 - range))
+                    .unwrap_or_else(|| panic!("receiver {i}"));
+                assert_eq!(hit.ordinal, i as u8);
+                assert_eq!(hit.surface_metres, range);
+                assert_eq!(hit.aim_degrees, 0.0);
+            }
+            assert!(fixture.receiver_along(ray(x, y, -250.9)).is_none());
+            assert!(fixture.receiver_along(ray(x, y, -1501.1)).is_none());
+            assert!(fixture.receiver_along(ray(x + 1.01, y, -501.0)).is_none());
+        }
+        assert!(fixture.receiver_along(ray(0.0, 50.0, -501.0)).is_none());
+        assert!(fixture.receiver_along(ray(-300.0, 0.0, 5.0)).is_none());
+    }
+}

@@ -1,0 +1,27 @@
+{
+  "base": "adaf60bc323f94fcfed974b343ea4e3d2b7393f0",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "b673d0c272c7c0512fb33bea941ca86ac9cf016f01027def71780d65dc821ded",
+      "afterSHA256": "d9af897a83339922d6e31070641c5766de066020a280dd8a070f4d5c750229fe",
+      "hunks": [
+        {
+          "offset": 1882,
+          "before": "    CharterSurveySite,\n",
+          "after": "    CharterReceiverReading, CharterSurveySite,\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "72eed8cffa312ac4dcb726a5c42c4b8386ba0a3e1bfe41899b605a97ed5449a5",
+      "afterSHA256": "89677929de32aa20fd4a76c75dabcc2e17b47d9ce4d16588a959a21ae887ee49",
+      "hunks": [
+        {
+          "offset": 3064,
+          "before": "    CharterSurveySite,\n",
+          "after": "    CharterReceiverReading, CharterSurveySite,\n"
+        }
+      ]
+    }
+  }
+}

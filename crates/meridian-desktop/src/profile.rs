@@ -690,6 +690,13 @@ impl Profile {
                     site.range_metres / 1000.0
                 ));
             }
+            if let Some(reading) = self.world.charter_receiver_reading() {
+                panel.lines.push(format!(
+                    "Receiver {} in forward sight at {:.0} m.",
+                    reading.ordinal + 1,
+                    reading.surface_metres
+                ));
+            }
             return (None, panel);
         }
         match self.world.review_charter_inquiry() {
