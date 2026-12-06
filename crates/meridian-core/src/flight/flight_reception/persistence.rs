@@ -58,7 +58,9 @@ impl State {
     ) -> Result<(), SaveError> {
         let (own_records, own_active) = self.occupancy();
         let (t04_records, t04_active) = world.navigation_trade.occupancy();
-        let (contract_records, contract_active) = world.modular.contract_occupancy();
+        let (contract_records, contract_active) = world
+            .modular
+            .contract_occupancy(world.dispatch_carrier_destroyed());
         let records = own_records
             + contract_records
             + t04_records

@@ -253,7 +253,9 @@ impl World {
     ) -> (usize, usize) {
         let (t01_records, t01_active) = self.flight_reception.occupancy();
         let (t04_records, t04_active) = self.navigation_trade.occupancy();
-        let (contract_records, contract_active) = self.modular.contract_occupancy();
+        let (contract_records, contract_active) = self
+            .modular
+            .contract_occupancy(self.dispatch_carrier_destroyed());
         let records = self
             .freight_session
             .as_ref()

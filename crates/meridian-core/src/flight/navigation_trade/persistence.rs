@@ -24,7 +24,9 @@ impl State {
         t01: (usize, usize),
         t02: (usize, usize),
     ) -> Result<(), SaveError> {
-        let (contract_records, contract_active) = commerce.modular.contract_occupancy();
+        let (contract_records, contract_active) = commerce
+            .modular
+            .contract_occupancy(world.dispatch_carrier_destroyed());
         let records = self.attempts.len()
             + contract_records
             + t01.0
@@ -52,7 +54,7 @@ impl State {
             .map_err(|_| INVALID)?;
         let cabin_tonnes = commerce
             .modular
-            .contract_hold_tonnes()
+            .contract_hold_tonnes(world.dispatch_carrier_destroyed())
             .map_err(|_| INVALID)?;
         let projection = crate::flight::modular::add_contract_hold_mass(projection, cabin_tonnes)
             .map_err(|_| INVALID)?;

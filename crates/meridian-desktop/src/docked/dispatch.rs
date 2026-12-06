@@ -1,5 +1,9 @@
 use super::{base_row, ui};
-use meridian_core::{ModuleAction, World, freight::DispatchAction, navigation::SystemId};
+use meridian_core::{
+    ModuleAction, World,
+    freight::{DispatchAction, DispatchTerminal},
+    navigation::SystemId,
+};
 
 pub(super) const BOARD: &str = "sealed-dispatch";
 pub(super) const TITLE: &str = "G01 sealed dispatch board";
@@ -26,9 +30,7 @@ fn name(system: SystemId) -> &'static str {
 }
 pub(super) fn rows(world: &World) -> Vec<ui::EquipmentRow> {
     let records = world.dispatch_records();
-    let held = records
-        .last()
-        .filter(|r| r.terminal.is_none() && !r.lost_with_carrier);
+    let held = records.last().filter(|r| r.terminal.is_none());
     let offers = world.dispatch_offers();
     let mut rows = Vec::new();
     for (node, action) in ACTIONS {
@@ -74,7 +76,7 @@ pub(super) fn rows(world: &World) -> Vec<ui::EquipmentRow> {
         if let Some(previous) = records.iter().rev().find(|r| r.terminal.is_some()) {
             let paid = if previous
                 .terminal
-                .is_some_and(|(action, _)| action == DispatchAction::Receive)
+                .is_some_and(|terminal| matches!(terminal, DispatchTerminal::Received(_)))
             {
                 previous.offer.fee_tenths / 10
             } else {

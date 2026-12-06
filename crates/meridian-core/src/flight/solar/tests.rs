@@ -370,7 +370,7 @@ fn overheat_unfitted_ship(world: &mut World) {
 
 #[test]
 fn sealed_dispatch_fatal_solar_loss_survives_cold_without_payment_or_clue() {
-    use crate::freight::DispatchAction;
+    use crate::freight::{DispatchAction, DispatchTerminal};
     let mut world = World::new_commander(18293).unwrap();
     let cash = world.credits_tenths();
     let tick = world.snapshot().tick;
@@ -379,14 +379,34 @@ fn sealed_dispatch_fatal_solar_loss_survives_cold_without_payment_or_clue() {
         .unwrap();
     world.prepare_module(review, tick).unwrap().commit();
     let record = world.dispatch_records().pop().unwrap();
+    let custody = world.original_service_occupancy();
+    assert_eq!(world.contract_hold_tonnes(), Ok(1));
     solar_approach(&mut world);
     overheat_unfitted_ship(&mut world);
     let cold = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
     assert!(cold.combat_snapshot().unwrap().player.destroyed);
     let lost = cold.dispatch_records().pop().unwrap();
     assert_eq!(lost.issue_revision, record.issue_revision);
-    assert!(lost.lost_with_carrier);
-    assert!(lost.terminal.is_none());
+    assert_eq!(lost.offer, record.offer);
+    assert_eq!(
+        lost.terminal,
+        Some(DispatchTerminal::CarrierLost {
+            carrier: cold.combat_identity().unwrap(),
+            tick: cold.snapshot().tick,
+            physical_tick: cold.combat.physical_tick(),
+        })
+    );
+    assert_eq!(
+        cold.original_service_occupancy(),
+        (custody.0, custody.1 - 1)
+    );
+    assert_eq!(cold.contract_hold_tonnes(), Ok(0));
+    let reopened = World::from_save_bytes(&cold.save_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.dispatch_records(), [lost]);
+    assert_eq!(
+        reopened.original_service_occupancy(),
+        cold.original_service_occupancy()
+    );
     assert_eq!(cold.credits_tenths(), cash);
     assert!(
         cold.unwritten_route_clue_progress()

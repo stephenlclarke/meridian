@@ -1,0 +1,133 @@
+{
+  "base": "7a1110fc9f1064ad4d858ff5ce3abb728a12b6b4",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "c2eb42e538d91650f8c5c9dcab3622ac90f7da9de142ec0b5563818373607af1",
+      "afterSHA256": "6408618602411ab667b871849c38f2f1c519223e5e48102ab5506ae762c4d3c5",
+      "hunks": [
+        {
+          "offset": 2187,
+          "before": "    FittedFuelScoops, FittedMiningTool, FuelScoopsSnapshot, ModularEquipmentSnapshot, ModuleAction,\n    ModuleError, ModuleKind, ModuleOffer, ModuleProvenance, ModuleReview, ModuleSlot, OwnedModule,\n    PASSAGE_CLUE_ID, PASSAGE_REWARD_TENTHS, PassageStatus, PassageTerminalReceipt, PassengerAction,\n    PassengerIdentity, PassengerJourneySnapshot, PreparedModule,\n",
+          "after": "    DispatchTerminal, FittedFuelScoops, FittedMiningTool, FuelScoopsSnapshot,\n    ModularEquipmentSnapshot, ModuleAction, ModuleError, ModuleKind, ModuleOffer, ModuleProvenance,\n    ModuleReview, ModuleSlot, OwnedModule, PASSAGE_CLUE_ID, PASSAGE_REWARD_TENTHS, PassageStatus,\n    PassageTerminalReceipt, PassengerAction, PassengerIdentity, PassengerJourneySnapshot,\n    PreparedModule,\n"
+        }
+      ]
+    },
+    "flight/flight_reception.rs": {
+      "beforeSHA256": "0603b4f248ca0f88fe930b298746149535e93d4bd1d17ba25e1bdc4f109abef5",
+      "afterSHA256": "1f9188ce95456ade77c80e676068e1a7fb54d776aef25f1fdad9ff023d8907ac",
+      "hunks": [
+        {
+          "offset": 8007,
+          "before": "        let (contract_records, contract_active) = self.modular.contract_occupancy();\n",
+          "after": "        let (contract_records, contract_active) = self\n            .modular\n            .contract_occupancy(self.dispatch_carrier_destroyed());\n"
+        }
+      ]
+    },
+    "flight/flight_reception/persistence.rs": {
+      "beforeSHA256": "caa93ccbd4f9a8312c7119181f76bba918eecf8460741e81d64e5fc9bd24836c",
+      "afterSHA256": "71904e756c53212ee80743e96d999498e357c38321682553eedd52506efebd75",
+      "hunks": [
+        {
+          "offset": 2094,
+          "before": "        let (contract_records, contract_active) = world.modular.contract_occupancy();\n",
+          "after": "        let (contract_records, contract_active) = world\n            .modular\n            .contract_occupancy(world.dispatch_carrier_destroyed());\n"
+        }
+      ]
+    },
+    "flight/modular.rs": {
+      "beforeSHA256": "8b283afe8346cafc12e59d872122c2893c184f8840e96f77b93569c468f1e113",
+      "afterSHA256": "ab7432fc13fd93a1fae5f3e51d8b409ec792629afdf910233266cb575fad0748",
+      "hunks": [
+        {
+          "offset": 398,
+          "before": "pub use dispatch::{DispatchAction, DispatchOffer, DispatchRecord};\n",
+          "after": "pub use dispatch::{DispatchAction, DispatchOffer, DispatchRecord, DispatchTerminal};\n"
+        },
+        {
+          "offset": 42497,
+          "before": "    pub(super) fn contract_occupancy(&self) -> (usize, usize) {\n",
+          "after": "    pub(super) fn contract_occupancy(&self, carrier_destroyed: bool) -> (usize, usize) {\n"
+        },
+        {
+          "offset": 42951,
+          "before": "        let (dispatch_records, dispatch_active) = self.dispatch_occupancy();\n",
+          "after": "        let (dispatch_records, dispatch_active) = self.dispatch_occupancy(carrier_destroyed);\n"
+        },
+        {
+          "offset": 58071,
+          "before": "        let allowance = if world.test_tank_custody_clear() && self.contract_occupancy().1 == 0 {\n",
+          "after": "        let carrier_destroyed = world.dispatch_carrier_destroyed();\n        let allowance = if world.test_tank_custody_clear()\n            && self.contract_occupancy(carrier_destroyed).1 == 0\n        {\n"
+        },
+        {
+          "offset": 58816,
+          "before": "        if self.contract_hold_tonnes().map_err(|_| INVALID)? != ledger.contract_hold_tonnes() {\n",
+          "after": "        ledger.dispatch.settle_carrier_loss(world)?;\n        if self\n            .contract_hold_tonnes(carrier_destroyed)\n            .map_err(|_| INVALID)?\n            != ledger.contract_hold_tonnes()\n        {\n"
+        },
+        {
+          "offset": 86412,
+          "before": "                u64::from(account.fuel_tenths())\n",
+          "after": "                dispatch::collection_fuel(account.fuel_tenths())\n"
+        },
+        {
+          "offset": 90731,
+          "before": "                    u64::from(current.fuel_tenths())\n",
+          "after": "                    dispatch::collection_fuel(current.fuel_tenths())\n"
+        }
+      ]
+    },
+    "flight/navigation_trade/persistence.rs": {
+      "beforeSHA256": "fa600ebba48a3356dfae2fe0fc6ea320bf9d19ea969051d886c642afa2f8db3f",
+      "afterSHA256": "33306e68ac643d4d3c1d5f3211d8d8789bb4ebce6852ff98baf90f4b59c11f7a",
+      "hunks": [
+        {
+          "offset": 900,
+          "before": "        let (contract_records, contract_active) = commerce.modular.contract_occupancy();\n",
+          "after": "        let (contract_records, contract_active) = commerce\n            .modular\n            .contract_occupancy(world.dispatch_carrier_destroyed());\n"
+        },
+        {
+          "offset": 1973,
+          "before": "            .contract_hold_tonnes()\n",
+          "after": "            .contract_hold_tonnes(world.dispatch_carrier_destroyed())\n"
+        }
+      ]
+    },
+    "flight/practice/lifecycle.rs": {
+      "beforeSHA256": "fccb3303b6cc0cf9d325532d903ccc4d214e4978f9a4ce91b948e2e23ddabdef",
+      "afterSHA256": "c99deb1f77108bb84ee4f4a419f72d3261f0aeea25f6bf87f9aab98d0d044d18",
+      "hunks": [
+        {
+          "offset": 8589,
+          "before": "        let (contract_records, contract_active) = self.modular.contract_occupancy();\n",
+          "after": "        let (contract_records, contract_active) = self\n            .modular\n            .contract_occupancy(self.dispatch_carrier_destroyed());\n"
+        }
+      ]
+    },
+    "flight/xyzzy.rs": {
+      "beforeSHA256": "a6745ab246f2b46e63688cc8f809bb0c5381d5176c8451812b1030ed9c423e57",
+      "afterSHA256": "1cc456254411d22db884000f6b1442bb967883db5a1d7da1a862ed53db8e72c1",
+      "hunks": [
+        {
+          "offset": 21169,
+          "before": "            && self.modular.contract_occupancy().1 == 0\n",
+          "after": "            && self\n                .modular\n                .contract_occupancy(self.dispatch_carrier_destroyed())\n                .1\n                == 0\n"
+        },
+        {
+          "offset": 23350,
+          "before": "        if self.modular.dispatch_occupancy().1 != 0\n",
+          "after": "        if self\n            .modular\n            .dispatch_occupancy(self.dispatch_carrier_destroyed())\n            .1\n            != 0\n"
+        }
+      ]
+    },
+    "freight.rs": {
+      "beforeSHA256": "bf2c0fa3e0d1f9faa4dfb67ff3a0223dc032b16cf2ac12d106c32a1d3ce8e719",
+      "afterSHA256": "46c652c4c1ae30fa718d13af3e96e98a1ffa0336ddd8db5b76f8a09c45deddad",
+      "hunks": [
+        {
+          "offset": 203,
+          "before": "pub use crate::flight::{DispatchAction, DispatchOffer, DispatchRecord};\n",
+          "after": "pub use crate::flight::{DispatchAction, DispatchOffer, DispatchRecord, DispatchTerminal};\n"
+        }
+      ]
+    }
+  }
+}

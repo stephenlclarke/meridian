@@ -49,7 +49,7 @@ impl World {
                         && r.issuer.ship().ordinal() == hull
                         && matches!(
                             r.terminal,
-                            Some((crate::freight::DispatchAction::Receive, _))
+                            Some(crate::freight::DispatchTerminal::Received(_))
                         )
                 })
                 .map(|_| {

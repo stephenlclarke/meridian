@@ -9,7 +9,7 @@ use crate::{
 use core::fmt;
 mod cabins;
 mod dispatch;
-pub use dispatch::{DispatchAction, DispatchOffer, DispatchRecord};
+pub use dispatch::{DispatchAction, DispatchOffer, DispatchRecord, DispatchTerminal};
 mod fuel_history;
 mod history;
 mod laser_slots;
@@ -1150,7 +1150,7 @@ impl State {
         Ok(events)
     }
 
-    pub(super) fn contract_occupancy(&self) -> (usize, usize) {
+    pub(super) fn contract_occupancy(&self, carrier_destroyed: bool) -> (usize, usize) {
         let boarded = self
             .events
             .iter()
@@ -1161,7 +1161,7 @@ impl State {
                 ModuleAction::Passenger(PassengerAction::Receive | PassengerAction::Cancel)
             )
         });
-        let (dispatch_records, dispatch_active) = self.dispatch_occupancy();
+        let (dispatch_records, dispatch_active) = self.dispatch_occupancy(carrier_destroyed);
         (
             usize::from(boarded) + dispatch_records,
             usize::from(boarded && !ended) + dispatch_active,
@@ -1517,7 +1517,10 @@ impl State {
         if ledger.fuel_storage_count() != account.fuel_storage_count() {
             return Err(INVALID);
         }
-        let allowance = if world.test_tank_custody_clear() && self.contract_occupancy().1 == 0 {
+        let carrier_destroyed = world.dispatch_carrier_destroyed();
+        let allowance = if world.test_tank_custody_clear()
+            && self.contract_occupancy(carrier_destroyed).1 == 0
+        {
             ledger.test_tank_count()
         } else {
             0
@@ -1535,7 +1538,12 @@ impl State {
         if ledger.revision != account.modular_revision() {
             return Err(INVALID);
         }
-        if self.contract_hold_tonnes().map_err(|_| INVALID)? != ledger.contract_hold_tonnes() {
+        ledger.dispatch.settle_carrier_loss(world)?;
+        if self
+            .contract_hold_tonnes(carrier_destroyed)
+            .map_err(|_| INVALID)?
+            != ledger.contract_hold_tonnes()
+        {
             return Err(INVALID);
         }
         if ledger.contract_hold_tonnes() != 0 {
@@ -2246,7 +2254,7 @@ impl World {
                 {
                     return Err(ModuleError::DispatchUnavailable);
                 }
-                u64::from(account.fuel_tenths())
+                dispatch::collection_fuel(account.fuel_tenths())
             }
             ModuleAction::Dispatch(action) => {
                 let record = ledger
@@ -2365,7 +2373,7 @@ impl World {
                 | ModuleAction::Install { item, .. }
                 | ModuleAction::InstallLaser { item, .. } => item,
                 ModuleAction::Dispatch(DispatchAction::Collect(_)) => {
-                    u64::from(current.fuel_tenths())
+                    dispatch::collection_fuel(current.fuel_tenths())
                 }
                 ModuleAction::Dispatch(_) => {
                     self.modular

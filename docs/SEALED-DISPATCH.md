@@ -6,7 +6,12 @@ Open the galaxy chart with **1** and select the next quoted stop. Review the dir
 
 On the first Avenor board with the stock ship and a full tank, packages 1 and 2 go to Renas and pay 410 CR. Package 3 goes through Renas to Lareria and pays 500 CR. The two jumps use 34 and 73 fuel units. Renas can sell fuel before the second leg. Prices, stock and the wallet remain under ordinary station control.
 
-To abandon a job, return to its issuing main orbital, review **Sender / abandon for zero fee** and confirm. Abandonment releases the tonne and pays zero. A destroyed carrier loses its record. The player can save that terminal state. Continue restores the original issue, carrier, route and outcome. An unsettled record earns no fee or clue.
+Each board revision keeps its own package routes and fees through refuelling,
+refitting and Continue. Collection checks the current first-leg fuel, fitted
+range and tank capacity. A route can remain on the board while the ship lacks
+the resources to accept it.
+
+To abandon a job, return to its issuing main orbital, review **Sender / abandon for zero fee** and confirm. Abandonment releases the tonne and pays zero. Actual carrier destruction closes the same issue, releases its reserved tonne and active contract slot, and pays zero. The terminal save restores the original issue, carrier, route and loss after Continue.
 
 ## Source and scope
 

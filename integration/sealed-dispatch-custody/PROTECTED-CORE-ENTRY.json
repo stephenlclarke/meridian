@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "sealed-dispatch-custody",
+  "undoBefore": [
+    "sealed-dispatch"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/sealed-dispatch-custody/PROTECTED-CORE-INVERSE.json",
+  "sha256": "5724dbcbeaf74eb26501760060a042d355ac0ae8721f2f0c9feca79b00f969e0",
+  "base": "7a1110fc9f1064ad4d858ff5ce3abb728a12b6b4",
+  "label": "Fixed G01 board terms and verified carrier loss"
+}
