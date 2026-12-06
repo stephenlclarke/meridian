@@ -27,6 +27,24 @@ pub(in crate::flight) struct Proof {
 }
 
 impl Proof {
+    pub(super) fn closing(&self) -> crate::flight::solar::Anchor {
+        self.channels[2].sight.closing
+    }
+    pub(super) fn matches_archive(&self, idx: usize, degrees: u64) -> bool {
+        if degrees >= 360 {
+            return false;
+        }
+        let ch = &self.channels[idx];
+        let start = ch.sight.opening().clock;
+        ch.output.iter().enumerate().all(|(n, t)| {
+            t.checked_sub(start + REFERENCE_PERIOD * n as u64)
+                .filter(|dt| *dt < REFERENCE_PERIOD)
+                .is_some_and(|dt| {
+                    let d = (dt * 360).abs_diff(degrees * REFERENCE_PERIOD);
+                    d.min(360 * REFERENCE_PERIOD - d) <= 2 * REFERENCE_PERIOD
+                })
+        })
+    }
     pub(in crate::flight) fn encode(&self, w: &mut Writer) {
         self.arm.encode(w);
         for ch in &self.channels {

@@ -197,6 +197,7 @@ struct App {
     keys: HashSet<KeyCode>,
     paused: bool,
     help: Option<crate::help::Panel>,
+    charter_reception: Option<meridian_core::CharterDeskReview>,
     charter_review: Option<meridian_core::CharterInquiryReview>,
     occupied_cut: Option<meridian_core::OccupiedCutReview>,
     xyzzy: Option<crate::xyzzy::Menu>,
@@ -309,6 +310,7 @@ impl App {
             paused: internal,
             help: None,
             charter_review: None,
+            charter_reception: None,
             occupied_cut: None,
             xyzzy: None,
             focused: true,
@@ -482,6 +484,7 @@ impl App {
         {
             let (review, panel) = self.game.charter_review_panel();
             self.charter_review = review;
+            self.charter_reception = self.game.world.review_charter_reception().ok();
             self.help = Some(panel);
             self.clear_held_input();
             self.request_redraw();
@@ -513,7 +516,16 @@ impl App {
                 panel.lines.push(message);
                 self.help = Some(panel);
             } else if !repeat && code == KeyCode::Enter {
-                if let Some(review) = self.charter_review.take() {
+                if let Some(review) = self.charter_reception.take() {
+                    let result = self
+                        .game
+                        .confirm_charter_reception(review)
+                        .unwrap_or_else(|e| e);
+                    let (_, mut panel) = self.game.charter_review_panel();
+                    panel.lines.push(result);
+                    self.help = Some(panel);
+                    self.charter_reception = self.game.world.review_charter_reception().ok();
+                } else if let Some(review) = self.charter_review.take() {
                     let message = self
                         .game
                         .confirm_charter(review)
@@ -522,6 +534,7 @@ impl App {
                 }
             } else if !repeat && (code == KeyCode::Escape || journal || toggle) {
                 self.charter_review = None;
+                self.charter_reception = None;
                 self.help = None;
                 self.clear_held_input();
             }

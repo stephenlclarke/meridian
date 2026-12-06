@@ -396,6 +396,54 @@ pub(super) mod tests {
         world = ok(World::from_save_bytes(&ok(world.save_bytes())));
         assert!(world.charter_trial_certified());
         assert_eq!(world.unwritten_route_clue_progress(), clues);
+        assert!(world.review_charter_reception().is_err());
+        let cash = world.credits_tenths();
+        ok(world.toggle_auto_docking());
+        for _ in 0..60000 {
+            if world.current_dock_context().is_some() {
+                break;
+            }
+            ok(world.step(crate::FlightInput::default()));
+        }
+        assert!(
+            world.current_dock_context().is_some(),
+            "return to issuing berth: {:?}",
+            world.snapshot()
+        );
+        let review = ok(world.review_charter_reception());
+        assert!(!review.closing());
+        world = ok(World::from_save_bytes(&ok(world.save_bytes())));
+        assert!(world.confirm_charter_reception(review, |_| Ok(())).is_err());
+        let review = ok(world.review_charter_reception());
+        assert!(
+            world
+                .confirm_charter_reception::<()>(review.clone(), |_| Err("write refused".into()))
+                .is_err()
+        );
+        ok(world.confirm_charter_reception(review, |_| Ok(())));
+        assert!(world.charter_clue_receipt().is_none());
+        world = ok(World::from_save_bytes(&ok(world.save_bytes())));
+        let close = ok(world.review_charter_reception());
+        assert!(close.closing());
+        assert!(
+            world
+                .confirm_charter_reception::<()>(close.clone(), |_| Err("write refused".into()))
+                .is_err()
+        );
+        assert!(world.charter_clue_receipt().is_none());
+        ok(world.confirm_charter_reception(close.clone(), |_| Ok(())));
+        assert!(world.confirm_charter_reception(close, |_| Ok(())).is_err());
+        world = ok(World::from_save_bytes(&ok(world.save_bytes())));
+        assert_eq!(
+            world.charter_clue_receipt(),
+            Some("l337.unwritten-route/clue/meridian-offset")
+        );
+        let progress = world
+            .unwritten_route_clue_progress()
+            .unwrap_or_else(|| panic!("commander clue progress"));
+        assert_eq!(progress.earned.len(), 1);
+        assert_eq!(progress.earned[0].source_id, "l337.glass-meridian");
+        assert_eq!(world.credits_tenths(), cash);
     }
 
     #[test]

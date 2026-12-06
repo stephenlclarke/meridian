@@ -17,6 +17,8 @@ use crate::station_services::{SavedServiceSummary, StationMarkets};
 const MAGIC: &[u8; 8] = b"MERSAVE1";
 // A route is optional in v17. The exact legacy encoding is retained when no
 // route exists; a distinct tag separates the additive trailer from corruption.
+const AUDIT_MAGIC: &[u8; 8] = b"MERC01A1";
+const CLOSED_MAGIC: &[u8; 8] = b"MERC01C1";
 const TRIAL_MAGIC: &[u8; 8] = b"MERC01T1";
 const BENCH_MAGIC: &[u8; 8] = b"MERC01B1";
 const OBSERVATION_MAGIC: &[u8; 8] = b"MERC01O1";
@@ -338,7 +340,11 @@ impl World {
         commerce: &Commerce<'_>,
     ) -> Result<Writer, SaveError> {
         let mut w = Writer::new();
-        w.bytes.extend(if self.charter_inquiry.proof.is_some() {
+        w.bytes.extend(if self.charter_inquiry.closed.is_some() {
+            CLOSED_MAGIC
+        } else if self.charter_inquiry.audit.is_some() {
+            AUDIT_MAGIC
+        } else if self.charter_inquiry.proof.is_some() {
             TRIAL_MAGIC
         } else if !self.charter_inquiry.bench.is_empty() {
             BENCH_MAGIC
@@ -436,6 +442,14 @@ impl World {
                         if let Some(proof) = &self.charter_inquiry.proof {
                             w.bytes.extend(TRIAL_MAGIC);
                             proof.encode(&mut w);
+                            if let Some(a) = self.charter_inquiry.audit {
+                                w.bytes.extend(AUDIT_MAGIC);
+                                a.encode(&mut w);
+                            }
+                            if let Some(c) = self.charter_inquiry.closed {
+                                w.bytes.extend(CLOSED_MAGIC);
+                                c.encode(&mut w);
+                            }
                         }
                     }
                 }
@@ -518,7 +532,9 @@ impl World {
         }
         let mut header = Reader::new(body);
         let magic = header.fixed::<8>()?;
-        let trial_expected = &magic == TRIAL_MAGIC;
+        let closed_expected = &magic == CLOSED_MAGIC;
+        let audit_expected = &magic == AUDIT_MAGIC || closed_expected;
+        let trial_expected = &magic == TRIAL_MAGIC || audit_expected;
         let bench_expected = &magic == BENCH_MAGIC || trial_expected;
         let observation_expected = &magic == OBSERVATION_MAGIC || bench_expected;
         let deployment_expected = &magic == DEPLOYMENT_MAGIC || observation_expected;
@@ -734,6 +750,22 @@ impl World {
             candidate.charter_inquiry.proof = Some(super::charter_inquiry::Proof::decode(&mut r)?);
             tag = next_tag(&mut r)?;
         }
+        if audit_expected {
+            if tag != Some(*AUDIT_MAGIC) {
+                return Err(SaveError::InvalidEncoding);
+            }
+            candidate.charter_inquiry.audit =
+                Some(super::charter_inquiry::Reception::decode(&mut r)?);
+            tag = next_tag(&mut r)?;
+        }
+        if closed_expected {
+            if tag != Some(*CLOSED_MAGIC) {
+                return Err(SaveError::InvalidEncoding);
+            }
+            candidate.charter_inquiry.closed =
+                Some(super::charter_inquiry::Reception::decode(&mut r)?);
+            tag = next_tag(&mut r)?;
+        }
         if cut_expected {
             if tag != Some(*OCCUPIED_CUT_EXTENSION) {
                 return Err(SaveError::InvalidEncoding);
@@ -870,6 +902,12 @@ impl World {
                 self.charter_inquiry.bench.validate(self)?;
                 if let Some(proof) = &self.charter_inquiry.proof {
                     proof.validate(self)?;
+                    if let Some(a) = self.charter_inquiry.audit {
+                        a.validate(self, false)?;
+                    }
+                    if let Some(c) = self.charter_inquiry.closed {
+                        c.validate(self, true)?;
+                    }
                 }
             }
         }
