@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "c01-charter-audit",
+  "undoBefore": [
+    "c01-charter-trial"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/c01-charter-audit/PROTECTED-CORE-INVERSE.json",
+  "base": "00077521afa72cb3c5f07932099f8239690e65bf",
+  "label": "Charter independent audit and source clue",
+  "sha256": "3a6aede7975bd3497d2ecd5d876d1699f960f831c0781ab34c717d4b6c5d97c5"
+}

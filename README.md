@@ -22,7 +22,7 @@ In Preview 12, press **Tab** to mark the nearest contact. Press again to move th
 
 In a normal Fleet commander slot, dock and press **Ctrl+Shift+X**. Choose **Activate / refit SH171 Medusa**, press **Enter** to review, then **Enter** to confirm. Launch from that berth to fly the issued ship. Its 32-tonne expanded hold, five loaded missile positions and fitted equipment travel with the commander through Save and Continue. Existing CLARKE commanders use the same row and keep their current credits. [Medusa test outfit and limits](docs/EQUIPMENT-PLAYABLE.md#fleet-xyzzy-medusa)
 
-At a main orbital station, use **Shift+J**, then **I**, to request a free Glass Meridian survey mandate. Fly to its orbital apparatus and sight each receiver for 12 seconds. Continue retains completed measurements. The inquiry journal then provides manual repeater controls and a three-cycle calibration trial. [Charter desk controls](docs/CHARTER-INQUIRY.md)
+At a main orbital station, use **Shift+J**, then **I**, to request a free Glass Meridian survey mandate. Fly to its orbital apparatus and sight each receiver for 12 seconds. Continue retains completed measurements. The inquiry journal then provides manual repeater controls and a three-cycle calibration trial. Dock again for an independent audit, then close the inquiry to receive its source clue. [Charter desk controls](docs/CHARTER-INQUIRY.md)
 
 ## Goshawk Explorer in the Ship Showroom
 

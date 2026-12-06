@@ -716,7 +716,17 @@ impl Profile {
                     head.applied_detent
                 ));
             }
-            if self.world.charter_trial_certified() {
+            if let Some(trace) = self.world.charter_journal_trace() {
+                panel
+                    .lines
+                    .push("Inquiry closed. The missing instant.".into());
+                panel.push_wrapped(trace);
+            } else if let Ok(review) = self.world.review_charter_reception() {
+                panel.push_wrapped(if review.closing(){"Independent audit accepted the three records. Press Enter to close the inquiry and receive its source clue."}else{"The independent desk can check all three observations and the trial against the signed archive. Press Enter to submit."});
+                panel
+                    .lines
+                    .push("Original paid case: no case created or original loss recorded.".into());
+            } else if self.world.charter_trial_certified() {
                 panel.lines.push(
                     "Repeaters certified. Return to the issuing station for independent review."
                         .into(),
@@ -771,6 +781,33 @@ impl Profile {
         )
     }
 
+    pub(crate) fn confirm_charter_reception(
+        &mut self,
+        review: meridian_core::CharterDeskReview,
+    ) -> Result<String, String> {
+        self.require_profile()?;
+        let store = self
+            .store
+            .as_ref()
+            .ok_or("Choose a writable commander profile first.")?;
+        let closing = review.closing();
+        let published = self.world.confirm_charter_reception(review, |bytes| {
+            store
+                .save(bytes, MAX_SAVE_FILE_BYTES)
+                .map_err(|e| e.to_string())
+        })?;
+        self.has_save = true;
+        self.session.invalidate();
+        publication_message(
+            published,
+            if closing {
+                "Inquiry closed. The source clue is in your journal."
+            } else {
+                "Audit filed by the independent charter officer."
+            }
+            .into(),
+        )
+    }
     pub(crate) fn confirm_charter(
         &mut self,
         review: meridian_core::CharterInquiryReview,

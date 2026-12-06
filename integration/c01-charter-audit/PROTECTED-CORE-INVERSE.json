@@ -1,0 +1,63 @@
+{
+  "base": "00077521afa72cb3c5f07932099f8239690e65bf",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "67d97e1ffaa8f42e0a27a4969bf69925611e711df08451790c6ca9847a433a7e",
+      "afterSHA256": "bb5d54d8d74093a8516f22bbcf48a7401256359b9a8737e8a6e7a671f2fb3412",
+      "hunks": [
+        {
+          "offset": 1785,
+          "before": "    CharterApparatus, CharterAssignment, CharterChallenge, CharterInquiryReview, CharterMandate,\n    CharterReceiverReading, CharterReferenceExposure, CharterReferencePulse, CharterRepeater,\n    CharterSurveySite,\n",
+          "after": "    CharterApparatus, CharterAssignment, CharterChallenge, CharterDeskReview, CharterInquiryReview,\n    CharterMandate, CharterReceiverReading, CharterReferenceExposure, CharterReferencePulse,\n    CharterRepeater, CharterSurveySite,\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "0aa24e270130d653379879aa3c15abb02cad96bb54eb6f1dbf8868e8a8253749",
+      "afterSHA256": "961165bd00bdeb6a11ca1bb10e3163e84ca7341b82822e2e2efe5c3907a0c9e5",
+      "hunks": [
+        {
+          "offset": 865,
+          "before": "",
+          "after": "const AUDIT_MAGIC: &[u8; 8] = b\"MERC01A1\";\nconst CLOSED_MAGIC: &[u8; 8] = b\"MERC01C1\";\n"
+        },
+        {
+          "offset": 13508,
+          "before": "        w.bytes.extend(if self.charter_inquiry.proof.is_some() {\n",
+          "after": "        w.bytes.extend(if self.charter_inquiry.closed.is_some() {\n            CLOSED_MAGIC\n        } else if self.charter_inquiry.audit.is_some() {\n            AUDIT_MAGIC\n        } else if self.charter_inquiry.proof.is_some() {\n"
+        },
+        {
+          "offset": 17545,
+          "before": "",
+          "after": "                            if let Some(a) = self.charter_inquiry.audit {\n                                w.bytes.extend(AUDIT_MAGIC);\n                                a.encode(&mut w);\n                            }\n                            if let Some(c) = self.charter_inquiry.closed {\n                                w.bytes.extend(CLOSED_MAGIC);\n                                c.encode(&mut w);\n                            }\n"
+        },
+        {
+          "offset": 20754,
+          "before": "        let trial_expected = &magic == TRIAL_MAGIC;\n",
+          "after": "        let closed_expected = &magic == CLOSED_MAGIC;\n        let audit_expected = &magic == AUDIT_MAGIC || closed_expected;\n        let trial_expected = &magic == TRIAL_MAGIC || audit_expected;\n"
+        },
+        {
+          "offset": 30255,
+          "before": "",
+          "after": "        if audit_expected {\n            if tag != Some(*AUDIT_MAGIC) {\n                return Err(SaveError::InvalidEncoding);\n            }\n            candidate.charter_inquiry.audit =\n                Some(super::charter_inquiry::Reception::decode(&mut r)?);\n            tag = next_tag(&mut r)?;\n        }\n        if closed_expected {\n            if tag != Some(*CLOSED_MAGIC) {\n                return Err(SaveError::InvalidEncoding);\n            }\n            candidate.charter_inquiry.closed =\n                Some(super::charter_inquiry::Reception::decode(&mut r)?);\n            tag = next_tag(&mut r)?;\n        }\n"
+        },
+        {
+          "offset": 36334,
+          "before": "",
+          "after": "                    if let Some(a) = self.charter_inquiry.audit {\n                        a.validate(self, false)?;\n                    }\n                    if let Some(c) = self.charter_inquiry.closed {\n                        c.validate(self, true)?;\n                    }\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "a675e43c5b8781a623b8d36b4cf87f58fd6e92a76438353f097722472ea80524",
+      "afterSHA256": "9e5c58c2b04dc43c435b5351a5f83d917bf11e6c3f228e7750c51c4bb6c760b3",
+      "hunks": [
+        {
+          "offset": 2967,
+          "before": "    CharterApparatus, CharterAssignment, CharterChallenge, CharterInquiryReview, CharterMandate,\n    CharterReceiverReading, CharterReferenceExposure, CharterReferencePulse, CharterRepeater,\n    CharterSurveySite,\n",
+          "after": "    CharterApparatus, CharterAssignment, CharterChallenge, CharterDeskReview, CharterInquiryReview,\n    CharterMandate, CharterReceiverReading, CharterReferenceExposure, CharterReferencePulse,\n    CharterRepeater, CharterSurveySite,\n"
+        }
+      ]
+    }
+  }
+}

@@ -1,6 +1,9 @@
 //! First C01 charter intake. Only a confirmed main-orbital visit can establish
 //! the two standing duties and the three challenges for this commander's case.
 mod apparatus;
+mod audit;
+pub use audit::CharterDeskReview;
+pub(super) use audit::Reception;
 mod bench;
 pub(super) use bench::Bench;
 pub use bench::CharterRepeater;
@@ -37,6 +40,8 @@ pub(super) struct State {
     capture: Option<measurements::Trace>,
     trial: Option<trial::Trial>,
     trial_message: Option<&'static str>,
+    pub(super) audit: Option<Reception>,
+    pub(super) closed: Option<Reception>,
     pub(super) proof: Option<Proof>,
     pub(super) bench: Bench,
     pub(super) measurements: Measurements,
