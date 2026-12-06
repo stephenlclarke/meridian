@@ -2074,6 +2074,7 @@ fn c01_charter_journal_and_station_desk_share_review_and_cold_mandate() {
     assert!(app.route_help(KeyCode::Enter, false, None));
     let mandate = app.game.world.charter_mandate();
     assert!(mandate.is_some());
+    drop(app);
     let mut reopened = open(&directory.0);
     ok(reopened.continue_saved());
     assert_eq!(mandate, reopened.world.charter_mandate());
