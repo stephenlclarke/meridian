@@ -1080,6 +1080,7 @@ impl World {
         self.advance_ark_opening();
         self.advance_ark_motion();
         self.try_ark_arrival();
+        self.advance_ark_berth();
         self.observe_flight_reception(flight_reception_start);
         if let Some((session, epoch)) = self.freight_session.as_mut().zip(mission_epoch) {
             session.rebind_dock(navigation.and_then(NavigationState::dock), epoch);

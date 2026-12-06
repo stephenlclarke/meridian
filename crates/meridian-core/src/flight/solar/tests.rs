@@ -1717,4 +1717,24 @@ fn c08_same_physical_ark_accelerates_and_crosses_its_own_disk_before_fuel_debit(
     let resumed = World::from_save_bytes(&retained.save_bytes().unwrap()).unwrap();
     assert_eq!(resumed.wayfarer_ark_pose(), Some(arrived));
     assert_eq!(resumed.wayfarer_ark_fuel_ly(), Some(13.0 - distance));
+    let mut resumed = resumed;
+    let pilot = resumed.snapshot().position;
+    aim_3d(
+        &mut resumed,
+        Vec3::new(2000.0, f64::from(pilot[1]), f64::from(pilot[2])),
+    );
+    for _ in 0..600 {
+        cruise(&mut resumed, 30.0);
+    }
+    stop(&mut resumed);
+    for _ in 0..12000 {
+        if resumed.wayfarer_ark_berth().is_some() {
+            break;
+        }
+        resumed.step(FlightInput::default()).unwrap();
+    }
+    assert_eq!(resumed.wayfarer_ark_berth(), Some(SystemId::RESARIA));
+    assert_eq!(resumed.snapshot().mode, FlightMode::Flight);
+    let berthed = World::from_save_bytes(&resumed.save_bytes().unwrap()).unwrap();
+    assert_eq!(berthed.wayfarer_ark_berth(), Some(SystemId::RESARIA));
 }

@@ -14,6 +14,7 @@ use crate::save::{
 };
 use crate::station_services::{SavedServiceSummary, StationMarkets};
 
+const INDUCTION_ARK_BERTH: &[u8; 8] = b"MERIND11";
 const INDUCTION_ARK_ARRIVAL: &[u8; 8] = b"MERIND10";
 const INDUCTION_ARK_MOTION: &[u8; 8] = b"MERIND09";
 const INDUCTION_ARK_OPENING: &[u8; 8] = b"MERIND08";
@@ -344,7 +345,9 @@ impl World {
         commerce: &Commerce<'_>,
     ) -> Result<Writer, SaveError> {
         let mut w = Writer::new();
-        w.bytes.extend(if self.c08.ark_arrival.is_some() {
+        w.bytes.extend(if !self.c08.ark_course.empty() {
+            INDUCTION_ARK_BERTH
+        } else if self.c08.ark_arrival.is_some() {
             INDUCTION_ARK_ARRIVAL
         } else if !self.c08.ark_motion.empty() {
             INDUCTION_ARK_MOTION
@@ -473,6 +476,9 @@ impl World {
                 self.c08.ark_motion.encode(&mut w)?;
                 if let Some(arrival) = self.c08.ark_arrival {
                     arrival.encode(&mut w);
+                    if !self.c08.ark_course.empty() {
+                        self.c08.ark_course.encode(&mut w)?;
+                    }
                 }
             } else if let Some(opening) = self.c08.ark_opening {
                 opening.encode(&mut w);
@@ -551,7 +557,8 @@ impl World {
         }
         let mut header = Reader::new(body);
         let magic = header.fixed::<8>()?;
-        let arrival = &magic == INDUCTION_ARK_ARRIVAL;
+        let berth = &magic == INDUCTION_ARK_BERTH;
+        let arrival = berth || &magic == INDUCTION_ARK_ARRIVAL;
         let motion = arrival || &magic == INDUCTION_ARK_MOTION;
         let opening = motion || &magic == INDUCTION_ARK_OPENING;
         let charge = opening || &magic == INDUCTION_ARK_CHARGE;
@@ -786,6 +793,10 @@ impl World {
             if arrival {
                 candidate.c08.ark_arrival =
                     Some(super::c08_induction::ark_arrival::Arrival::decode(&mut r)?);
+            }
+            if berth {
+                candidate.c08.ark_course =
+                    super::c08_induction::ark_berth::Course::decode(&mut r, &candidate)?;
             }
             tag = None;
         }
