@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "wayfarer-induction-ports",
+  "undoBefore": [
+    "ordinary-cold-chain",
+    "cedamar-clinic-corridor"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/wayfarer-induction-ports/PROTECTED-CORE-INVERSE.json",
+  "sha256": "a8e60d5639ffc39f8e52ef2d05821cf8520304900420226ff64b3a03694b2ff4",
+  "base": "9d5ea30c9466b0ccd77c9a5172c70144bf4dbc7a",
+  "label": "Wayfarer induction ports"
+}
