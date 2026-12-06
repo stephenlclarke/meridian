@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "ordinary-seed-transfer",
+  "undoBefore": [
+    "ordinary-repair-loop"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/ordinary-seed-transfer/PROTECTED-CORE-INVERSE.json",
+  "sha256": "f69ba81f819ea645482c71f3d7b776db4b13ec6b8dab64aa57dda27a7ae9db5c",
+  "base": "9e5588f529879c0f8461aa19faeeca31a37a6753",
+  "label": "ordinary seed transfer"
+}
