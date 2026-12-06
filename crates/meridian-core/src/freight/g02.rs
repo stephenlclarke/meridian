@@ -323,8 +323,10 @@ impl CommanderAccount {
         data.revision = revision;
         Some(Self { data })
     }
-    pub(crate) fn set_clinic_tonnes(&mut self, held: u16) {
-        self.data.other_tonnes = held;
+    pub(crate) fn release_clinic_tonne(&mut self) -> u64 {
+        self.data.other_tonnes -= 1;
+        self.data.revision += 1;
+        self.data.revision
     }
     pub(crate) fn modular_revision(&self) -> u64 {
         self.data.modular_revision

@@ -52,10 +52,14 @@ impl State {
                     c.encode(w);
                     w.u64(rev);
                 }
-                Some(End::Expired) => w.u8(2),
-                Some(End::Lost(clock)) => {
+                Some(End::Expired(revision)) => {
+                    w.u8(2);
+                    w.u64(revision);
+                }
+                Some(End::Lost { clock, revision }) => {
                     w.u8(3);
                     w.u64(clock);
+                    w.u64(revision);
                 }
             }
         }
@@ -74,8 +78,11 @@ impl State {
                 end: match r.u8()? {
                     0 => None,
                     1 => Some(End::Received(Contact::decode(r)?, r.u64()?)),
-                    2 => Some(End::Expired),
-                    3 => Some(End::Lost(r.u64()?)),
+                    2 => Some(End::Expired(r.u64()?)),
+                    3 => Some(End::Lost {
+                        clock: r.u64()?,
+                        revision: r.u64()?,
+                    }),
                     _ => return Err(INVALID),
                 },
             });
@@ -88,7 +95,10 @@ impl State {
             let p = sample.pickup;
             p.validate(SystemId::CEDAMAR, world)?;
             let deadline = p.clock.checked_add(BUDGET).ok_or(INVALID)?;
-            if sample.pickup_revision == 0
+            if sample
+                .end
+                .is_some_and(|e| e.revision() <= sample.pickup_revision)
+                || sample.pickup_revision == 0
                 || prior.is_some_and(|(revision, tick, clock)| {
                     sample.pickup_revision <= revision || p.tick < tick || p.clock < clock
                 })
@@ -107,22 +117,21 @@ impl State {
                 }
             }
             match sample.end {
-                Some(End::Received(c, revision)) => {
+                Some(End::Received(c, _)) => {
                     let o = sample.objective.ok_or(INVALID)?;
                     c.validate(SystemId::CELALEN, world)?;
                     if c.dock.visit() < o.dock.visit()
                         || c.tick < o.tick
                         || c.clock < o.clock
                         || c.clock >= deadline
-                        || revision <= sample.pickup_revision
                     {
                         return Err(INVALID);
                     }
                 }
-                Some(End::Expired) if world.combat.physical_tick() < deadline => {
+                Some(End::Expired(_)) if world.combat.physical_tick() < deadline => {
                     return Err(INVALID);
                 }
-                Some(End::Lost(clock))
+                Some(End::Lost { clock, .. })
                     if world.pulse.alive()
                         || clock < sample.objective.unwrap_or(p).clock
                         || clock > deadline

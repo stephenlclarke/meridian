@@ -3,7 +3,7 @@
   "files": {
     "flight.rs": {
       "beforeSHA256": "abb0b55ddbf5336fccb757514e3e6fceba26519bde173bf243abfec7604bb4d3",
-      "afterSHA256": "0bf04d8113c349f158f874dbc56ffe48d2ca2bb329353b383cf9ca545bd66e60",
+      "afterSHA256": "8ecff00a7adf27f9c16c73015760e3d0d374df9774688f49d108a40f737a285f",
       "hunks": [
         {
           "offset": 3282,
@@ -21,7 +21,12 @@
           "after": "            cold_chain: cold_chain::State::default(),\n"
         },
         {
-          "offset": 41474,
+          "offset": 24056,
+          "before": "",
+          "after": "        }\n        if self.commander_account.as_ref().is_some_and(|a| {\n            a.revision() > u64::MAX - 3\n                && a.revision()\n                    .checked_add(u64::from(self.cold_chain.active()))\n                    .is_none()\n        }) {\n            return Err(StepError::TickOverflow);\n"
+        },
+        {
+          "offset": 41780,
           "before": "",
           "after": "        self.observe_clinic();\n"
         }
@@ -108,12 +113,12 @@
     },
     "freight/g02.rs": {
       "beforeSHA256": "1e90d45a5187463588ed527c676f1a1a4a9ad900cdaf22519704aa88f398c26d",
-      "afterSHA256": "6531636c831393ed6b4892786b9074292f9a30c8ad4a7bd7f50707bd3df4c210",
+      "afterSHA256": "11c5e448481a12244f0db0c471038bbc17ef53e55124b685c50d054f9a8d545b",
       "hunks": [
         {
           "offset": 9174,
           "before": "",
-          "after": "    pub(crate) fn prepare_clinic_account(\n        &self,\n        held: u16,\n        reward: u32,\n        revision: u64,\n    ) -> Option<Self> {\n        let mut data = self.data;\n        data.credits = data.credits.checked_add(reward)?;\n        data.other_tonnes = held;\n        data.revision = revision;\n        Some(Self { data })\n    }\n    pub(crate) fn set_clinic_tonnes(&mut self, held: u16) {\n        self.data.other_tonnes = held;\n    }\n"
+          "after": "    pub(crate) fn prepare_clinic_account(\n        &self,\n        held: u16,\n        reward: u32,\n        revision: u64,\n    ) -> Option<Self> {\n        let mut data = self.data;\n        data.credits = data.credits.checked_add(reward)?;\n        data.other_tonnes = held;\n        data.revision = revision;\n        Some(Self { data })\n    }\n    pub(crate) fn release_clinic_tonne(&mut self) -> u64 {\n        self.data.other_tonnes -= 1;\n        self.data.revision += 1;\n        self.data.revision\n    }\n"
         }
       ]
     },

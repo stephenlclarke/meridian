@@ -606,6 +606,14 @@ impl World {
         if self.is_paused() {
             return Err(StepError::Paused);
         }
+        if self.commander_account.as_ref().is_some_and(|a| {
+            a.revision() > u64::MAX - 3
+                && a.revision()
+                    .checked_add(u64::from(self.cold_chain.active()))
+                    .is_none()
+        }) {
+            return Err(StepError::TickOverflow);
+        }
         input.validate()?;
         if let Some(result) = self.controlled_hull_step(input) {
             return result;

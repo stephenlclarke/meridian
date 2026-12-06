@@ -8,7 +8,7 @@ The frozen L337 ordinary clinic service names Cedamar main orbital as G01-S085 a
 
 ## Cold-chain clinic service
 
-Dock at Cedamar main orbital, open the local System screen and select **Clinic desk (K)**. Review the offer and confirm pickup. Each of the six numbered samples occupies one tonne. Ordinary service work shares a limit of three active jobs. This hazard-tier-zero offer requires no passenger berth or paid accreditation.
+Dock at Cedamar main orbital, open the local System screen and select **Clinic desk (K)**. Review the offer and confirm pickup. Before the jump into Cedamar, keep enough fuel for the onward leg to Celalen. The desk checks the current fuel and fitted drive range before issuing a sample. Each of the six numbered samples occupies one tonne. Ordinary service work shares a limit of three active jobs. This hazard-tier-zero offer requires no passenger berth or paid accreditation.
 
 Carry the sample to Celalen main orbital within 2,700 seconds of flight after pickup. The flight display gives the oldest sample's time remaining. Time at berth and time spent paused preserve its integrity. Continue restores the original deadline.
 

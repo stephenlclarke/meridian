@@ -27,8 +27,8 @@ struct Contact {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum End {
     Received(Contact, u64),
-    Expired,
-    Lost(u64),
+    Expired(u64),
+    Lost { clock: u64, revision: u64 },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -62,23 +62,42 @@ impl State {
         self.received() * REWARD
     }
     pub(super) fn revisions(&self) -> u64 {
-        self.issued() as u64 + u64::from(self.received())
+        self.issued() as u64
+            + self
+                .samples
+                .iter()
+                .filter(|sample| sample.end.is_some())
+                .count() as u64
     }
     pub(super) fn account_events(&self) -> impl Iterator<Item = AccountEvent> + '_ {
         self.samples.iter().flat_map(|s| {
-            let paid = match s.end {
-                Some(End::Received(_, revision)) => Some(AccountEvent {
-                    revision,
-                    effect: AccountEffect::Reward(REWARD),
+            let terminal = s.end.map(|end| AccountEvent {
+                revision: end.revision(),
+                effect: AccountEffect::Reward(if matches!(end, End::Received(..)) {
+                    REWARD
+                } else {
+                    0
                 }),
-                _ => None,
-            };
+            });
             std::iter::once(AccountEvent {
                 revision: s.pickup_revision,
                 effect: AccountEffect::Reward(0),
             })
-            .chain(paid)
+            .chain(terminal)
         })
+    }
+    pub(super) fn mass_events(&self) -> impl Iterator<Item = (u64, i16)> + '_ {
+        self.samples.iter().flat_map(|s| {
+            std::iter::once((s.pickup_revision, 1)).chain(s.end.map(|e| (e.revision(), -1)))
+        })
+    }
+}
+
+impl End {
+    fn revision(self) -> u64 {
+        match self {
+            Self::Received(_, rev) | Self::Expired(rev) | Self::Lost { revision: rev, .. } => rev,
+        }
     }
 }
 
@@ -172,6 +191,20 @@ impl World {
                 }
                 if self.test_tank_overfit() || !self.original_service_has_capacity() {
                     return Err("No available ordinary service slot");
+                }
+                let leg = self
+                    .navigation_catalogue
+                    .as_ref()
+                    .and_then(|catalogue| {
+                        catalogue.distance_ly(dock.system(), SystemId::CELALEN).ok()
+                    })
+                    .ok_or("The clinic destination is unavailable")?;
+                let range = self
+                    .jump_reach_ly()
+                    .unwrap_or_default()
+                    .min(f64::from(account.fuel_tenths()) / 10.0);
+                if range < leg {
+                    return Err("Pickup requires enough fuel and drive range to reach Celalen");
                 }
                 let cargo = self
                     .service_snapshot()
@@ -276,15 +309,18 @@ impl World {
         }
         let clock = self.combat.physical_tick();
         let lost = !self.pulse.alive();
-        let mut changed = false;
+        let Some(account) = &mut self.commander_account else {
+            return;
+        };
         for sample in &mut self.cold_chain.samples {
             if sample.end.is_none() && (clock - sample.pickup.clock >= BUDGET || lost) {
-                sample.end = Some(if lost { End::Lost(clock) } else { End::Expired });
-                changed = true;
+                let revision = account.release_clinic_tonne();
+                sample.end = Some(if lost {
+                    End::Lost { clock, revision }
+                } else {
+                    End::Expired(revision)
+                });
             }
-        }
-        if changed && let Some(account) = &mut self.commander_account {
-            account.set_clinic_tonnes(self.cold_chain.active());
         }
     }
     pub fn clinic_family_completed(&self) -> bool {

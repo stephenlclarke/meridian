@@ -29,6 +29,12 @@ fn ordinary_clinic_custody_and_reception_survive_earned_flight_and_continue() {
     assert!(arrival.remaining_ticks > 0 && arrival.remaining_ticks < BUDGET);
     world.prepare_clinic(arrival).unwrap().commit();
     world = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    let previous = world.review_clinic(ClinicAction::Receive(1)).unwrap();
+    crate::flight::practice::tests::launch(&mut world);
+    crate::flight::missiles::tests::stop(&mut world);
+    crate::flight::missiles::tests::dock(&mut world);
+    assert!(world.current_dock_context().unwrap().visit() > arrival.dock.visit());
+    assert!(world.prepare_clinic(previous).is_err());
     let handoff = world.review_clinic(ClinicAction::Receive(1)).unwrap();
     let credits = world.credits_tenths().unwrap();
     drop(world.prepare_clinic(handoff).unwrap());
@@ -104,7 +110,10 @@ fn clinic_deadline_uses_only_armed_flight_and_spoiled_stock_stays_issued() {
     assert_eq!(world.cold_chain.active(), 1);
     world = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
     world.step(FlightInput::default()).unwrap();
-    assert_eq!(world.cold_chain.samples[0].end, Some(End::Expired));
+    assert!(matches!(
+        world.cold_chain.samples[0].end,
+        Some(End::Expired(_))
+    ));
     assert_eq!(world.cold_chain.active(), 0);
     assert_eq!(world.credits_tenths(), starting_cash);
     crate::flight::missiles::tests::dock(&mut world);
