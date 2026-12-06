@@ -70,6 +70,16 @@ impl World {
                         receipt.clue_id()?,
                     )
                 }),
+            self.outlook_passengers()
+                .and_then(|snapshot| snapshot.clue)
+                .filter(|receipt| receipt.owner == owner && receipt.hull == hull)
+                .and_then(|receipt| {
+                    BaseClue::from_receipt(
+                        "l337.contract/orbital-outlook",
+                        "orbital-outlook-family-trace",
+                        receipt.clue_id()?,
+                    )
+                }),
         ];
         // Only the owning reducers can mark a source pair as earned.
         let (mut earned, mut missing): (Vec<_>, Vec<_>) = BASE_CLUES

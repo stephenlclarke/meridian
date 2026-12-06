@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "id": "original-orbital-observation",
+  "kind": "inverse",
+  "undoBefore": [
+    "sh026-harrier",
+    "sh027-ibex",
+    "sh029-okapi",
+    "sh032-panther-explorer",
+    "sh037-vulture-mk-i"
+  ],
+  "undoAfter": [],
+  "manifest": "integration/original-orbital-observation/PROTECTED-CORE-INVERSE.json",
+  "base": "8e0da40ec4cb5947a6d9d7f7b0f71570aff21bdc",
+  "sha256": "dc8570a0b0fdf2e762260c5efdad733509d87da90e8c92f49babf99b69c4d92a",
+  "label": "Original orbital observation geometry and timing"
+}

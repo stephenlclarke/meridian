@@ -85,6 +85,7 @@ pub mod mule;
 pub mod muskox;
 pub mod navigation;
 pub mod okapi;
+pub mod orbital_observation;
 pub mod oryx_voyager;
 pub mod osprey_patrol;
 pub mod osprey_scout;
@@ -171,6 +172,7 @@ pub use flight::{
     CombatIdentity, CombatSnapshot, OrdinaryImpact, OrdinaryTarget, OrdinaryWeapon, PlayerCondition,
 };
 pub use flight::{OccupiedCutContact, OccupiedCutError, OccupiedCutReview, PreparedOccupiedCut};
+pub use flight::{OutlookMarker, OutlookMarkerId};
 pub use flight::{TargetFilter, TargetIdentity, TargetMode, TargetingSnapshot, TargetingViewport};
 
 pub use flight::{

@@ -46,9 +46,11 @@ The [solar fuel source candidate](SOLAR-FUEL-SCOOPS.md) adds the original near-s
 
 The [ordinary clue journal](../integration/unwritten-route/README.md) reads the existing first receipts for five playable source families against the original 64-clue catalogue. Shift+J opens the journal. Later trail instructions and the paid Medusa path follow the original quest prerequisites.
 
-## Passenger cabins and G04 source candidate
+## Passenger cabins and original passage candidates
 
 The [six paid passenger cabin layouts](PASSENGER-CABINS.md) use actual hold and equipment capacity. The original G04 finite pair requires separate current consent, two distinct private awake cabin reservations, physical Renas reception or Avenor cancellation, and durable settlement once. The source candidate includes focused core and desktop regressions but awaits owned compilation, review, hosted and native testing. General life-support damage, hull-loss custody and other passenger contracts are open.
+
+[G05 Three-view Orbital Outlook](ORBITAL-OUTLOOK.md) uses its own passenger batch, two cabin reservations, ordered views of three Renas markers, and a physical Avenor care receipt. The source candidate handles unread and completed marker loss after laser hits, and closes passenger custody after fatal hull loss. Mac focused tests at `c7785fcc` passed the marker outcomes, laser receipt validation and fatal solar approach. The unpaid return regression passed at `f53bd93d`. Full native play and shared G05/G10 targeting need separate acceptance.
 
 ## Medusa Showroom inspection
 

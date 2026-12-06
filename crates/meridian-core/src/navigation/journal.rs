@@ -316,6 +316,29 @@ impl JumpJournal {
                 .all(|(leg, hop)| leg.source == hop[0] && leg.destination == hop[1])
     }
 
+    pub(crate) fn matches_docked_route(
+        &self,
+        from: DockContext,
+        to: DockContext,
+        path: &[SystemId],
+    ) -> bool {
+        let prefix =
+            |dock: DockContext| usize::try_from(dock.visit().checked_sub(dock.sequence())?).ok();
+        let Some((start, end)) = prefix(from).zip(prefix(to)) else {
+            return false;
+        };
+        let Some(legs) = self.legs.get(start..end) else {
+            return false;
+        };
+        path.first() == Some(&from.system())
+            && path.last() == Some(&to.system())
+            && legs.len() + 1 == path.len()
+            && legs
+                .iter()
+                .zip(path.windows(2))
+                .all(|(leg, hop)| leg.source == hop[0] && leg.destination == hop[1])
+    }
+
     pub(crate) fn emp_arrival_clocks(&self) -> Vec<u64> {
         self.legs.iter().map(|leg| leg.physical_tick).collect()
     }

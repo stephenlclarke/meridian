@@ -381,18 +381,16 @@ impl CommanderAccount {
         self.data.ammunition_revision
     }
     /// An original passenger transaction advances the account but does not change equipment fit.
-    pub(crate) fn prepare_passage_action(&self, delivered: bool) -> Result<Self, Error> {
+    pub(crate) fn prepare_passage_action(&self, reward_tenths: u32) -> Result<Self, Error> {
         let mut data = self.data;
         data.revision = data
             .revision
             .checked_add(1)
             .ok_or(Error::SequenceExhausted)?;
-        if delivered {
-            data.credits = data
-                .credits
-                .checked_add(crate::flight::PASSAGE_REWARD_TENTHS)
-                .ok_or(Error::CreditOverflow)?;
-        }
+        data.credits = data
+            .credits
+            .checked_add(reward_tenths)
+            .ok_or(Error::CreditOverflow)?;
         Ok(Self { data })
     }
     pub(crate) fn revision(&self) -> u64 {

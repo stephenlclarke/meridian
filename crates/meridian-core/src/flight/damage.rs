@@ -536,19 +536,24 @@ fn validate_laser_receipts(
         ordinary.clone(),
         player_beams.clone().map(|(_, _, emission)| emission),
     )?;
-    let mut practice_emissions = std::collections::BTreeSet::new();
-    for (tick, facing, emission) in world
+    let mut mission_emissions = std::collections::BTreeSet::new();
+    let practice_hits = world
         .practice
         .iter()
         .chain(&world.practice_history)
         .flat_map(|p| p.integral_hits())
-    {
+        .map(|(tick, facing, emission)| (tick, facing, emission, None));
+    let outlook_hits = world
+        .outlook_laser_receipts()
+        .map(|(tick, facing, emission, weapon)| (tick, facing, emission, Some(weapon)));
+    for (tick, facing, emission, expected_weapon) in practice_hits.chain(outlook_hits) {
         let shot = spend(emission)?;
         if world.laser_fit_at_tick(facing, tick, emission) != Some((shot.item, shot.weapon))
+            || expected_weapon.is_some_and(|weapon| weapon != shot.weapon)
             || shot.clock > tick
             || end.checked_sub(shot.clock).ok_or(INVALID)?
                 > world.state.tick.checked_sub(tick).ok_or(INVALID)?
-            || !practice_emissions.insert(emission)
+            || !mission_emissions.insert(emission)
             || ordinary.clone().any(|hit| hit.emission == emission)
             || player_beams.clone().any(|(_, _, e)| e == emission)
             || world

@@ -224,6 +224,56 @@ fn append_mesh(
 // Three closed cubes, with two triangles per face.
 pub const PRACTICE_VERTEX_COUNT: usize = 3 * 6 * 6;
 
+pub fn outlook_vertices() -> Result<&'static [Vertex], String> {
+    static GEOMETRY: std::sync::LazyLock<Result<Vec<Vertex>, String>> =
+        std::sync::LazyLock::new(|| {
+            let raw = include_bytes!("../../../integration/sh040-newt-escape-pod/NEWT-STUDIO.json");
+            let hull = meridian_core::hull_package::HullPackage::from_json(raw)
+                .map_err(|error| error.to_string())?;
+            if hull.id() != "SH040" || hull.detail.triangles.len() != hull.face_materials.len() {
+                return Err("Outlook marker geometry does not match SH040".into());
+            }
+            let mut vertices = Vec::with_capacity(hull.detail.triangles.len() * 3);
+            for (triangle, material) in hull.detail.triangles.iter().zip(hull.face_materials) {
+                let rgb = hull
+                    .materials
+                    .get(material)
+                    .ok_or("Missing Outlook marker material")?
+                    .rgb;
+                for index in triangle {
+                    let point = hull
+                        .detail
+                        .vertices
+                        .get(*index)
+                        .ok_or("Missing Outlook marker vertex")?;
+                    vertices.push(Vertex {
+                        position: point.map(|value| value as f32),
+                        color: rgb.map(|value| f32::from(value) / 255.0),
+                    });
+                }
+            }
+            Ok(vertices)
+        });
+    GEOMETRY.as_deref().map_err(Clone::clone)
+}
+
+pub fn append_outlook_markers(
+    snapshot: &Snapshot,
+    station: StationRender<'_>,
+    markers: &[meridian_core::OutlookMarker],
+    output: &mut Vec<Vertex>,
+) -> Result<(), String> {
+    if markers.is_empty() {
+        return Ok(());
+    }
+    let camera = camera_for(snapshot, station)?;
+    let vertices = outlook_vertices()?;
+    for marker in markers {
+        append_mesh(vertices, marker.pose, &camera, output)?;
+    }
+    Ok(())
+}
+
 pub fn append_practice_beacons(
     snapshot: &Snapshot,
     station: StationRender<'_>,

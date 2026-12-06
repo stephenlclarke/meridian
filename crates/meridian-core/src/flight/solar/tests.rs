@@ -119,7 +119,7 @@ fn cruise(world: &mut World, speed: f32) {
         })
         .unwrap();
 }
-fn solar_approach(world: &mut World) {
+pub(in crate::flight) fn solar_approach(world: &mut World) {
     launch(world);
     let sun = world.celestial_snapshot().unwrap().sun;
     aim_3d(world, sun.position);
@@ -337,19 +337,7 @@ fn real_unfitted_approach_overheats_and_destroys_without_granting_fuel() {
         .request_missile_arm(true, world.snapshot().tick)
         .unwrap();
     assert!(world.missile_snapshot().unwrap().armed);
-    let mut seen = false;
-    for _ in 0..1500 {
-        if world.combat_snapshot().unwrap().player.destroyed {
-            break;
-        }
-        if ratio(&world) > 1.95 {
-            cruise(&mut world, 34.3);
-        } else {
-            cruise(&mut world, 0.0);
-        }
-        seen |= world.solar_snapshot().unwrap().status == SolarScoopStatus::NoScoops;
-    }
-    assert!(seen);
+    assert!(advance_to_fatal_heat(&mut world));
     assert_eq!(fuel(&world), before);
     assert_eq!(world.solar_snapshot().unwrap().cabin_temperature, 1.0);
     assert!(world.combat_snapshot().unwrap().player.destroyed);
@@ -362,6 +350,19 @@ fn real_unfitted_approach_overheats_and_destroys_without_granting_fuel() {
     let cold = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
     assert_eq!(cold.solar_snapshot(), world.solar_snapshot());
     assert_eq!(cold.combat_snapshot(), world.combat_snapshot());
+}
+
+pub(in crate::flight) fn advance_to_fatal_heat(world: &mut World) -> bool {
+    let mut seen = false;
+    for _ in 0..1500 {
+        if world.combat_snapshot().unwrap().player.destroyed {
+            break;
+        }
+        let speed = if ratio(world) > 1.95 { 34.3 } else { 0.0 };
+        cruise(world, speed);
+        seen |= world.solar_snapshot().unwrap().status == SolarScoopStatus::NoScoops;
+    }
+    seen
 }
 
 fn outward_target(world: &World) -> Vec3 {

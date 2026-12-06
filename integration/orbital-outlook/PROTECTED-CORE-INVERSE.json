@@ -1,0 +1,341 @@
+{
+  "base": "6cd25aa0d1eeebe519d077b1407cba6b8404f31e",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "abb0b55ddbf5336fccb757514e3e6fceba26519bde173bf243abfec7604bb4d3",
+      "afterSHA256": "17061d07e5d36f55068dadbf764a522659ec63b1902d7502b66e027d072566e5",
+      "hunks": [
+        {
+          "offset": 2078,
+          "before": "",
+          "after": "pub use modular::outlook::{Marker as OutlookMarker, MarkerId as OutlookMarkerId};\n"
+        },
+        {
+          "offset": 8679,
+          "before": "",
+          "after": "    outlook_runtime: modular::outlook::Runtime,\n"
+        },
+        {
+          "offset": 10607,
+          "before": "",
+          "after": "            outlook_runtime: modular::outlook::Runtime::default(),\n"
+        },
+        {
+          "offset": 24390,
+          "before": "",
+          "after": "        let outlook = self.outlook_opening();\n"
+        },
+        {
+          "offset": 25152,
+          "before": "",
+          "after": "            self.advance_outlook(outlook);\n"
+        }
+      ]
+    },
+    "flight/damage.rs": {
+      "beforeSHA256": "0f6740131740217f20035eb4d2269a67a7bbb3c4fa587b47e4c0fa81e817cc37",
+      "afterSHA256": "502d6a1b28b8816de81586e2c43ab165bba2e9ebfeaf2985872675eeb7ffc83d",
+      "hunks": [
+        {
+          "offset": 20062,
+          "before": "    let mut practice_emissions = std::collections::BTreeSet::new();\n    for (tick, facing, emission) in world\n",
+          "after": "    let mut mission_emissions = std::collections::BTreeSet::new();\n    let practice_hits = world\n"
+        },
+        {
+          "offset": 20274,
+          "before": "    {\n",
+          "after": "        .map(|(tick, facing, emission)| (tick, facing, emission, None));\n    let outlook_hits = world\n        .outlook_laser_receipts()\n        .map(|(tick, facing, emission, weapon)| (tick, facing, emission, Some(weapon)));\n    for (tick, facing, emission, expected_weapon) in practice_hits.chain(outlook_hits) {\n"
+        },
+        {
+          "offset": 20718,
+          "before": "",
+          "after": "            || expected_weapon.is_some_and(|weapon| weapon != shot.weapon)\n"
+        },
+        {
+          "offset": 20954,
+          "before": "            || !practice_emissions.insert(emission)\n",
+          "after": "            || !mission_emissions.insert(emission)\n"
+        }
+      ]
+    },
+    "flight/emp/tests.rs": {
+      "beforeSHA256": "2c4f2bb6b02667ae003a236fd9c88109d9b4c90953d486d45072059f0e1d43a5",
+      "afterSHA256": "081890b337500920961fe60c48ed3c46c80b9cd0fab1c1e497fe62eec496a57e",
+      "hunks": [
+        {
+          "offset": 24969,
+          "before": "",
+          "after": "        outlook_runtime: w.outlook_runtime.clone(),\n"
+        }
+      ]
+    },
+    "flight/flight_reception.rs": {
+      "beforeSHA256": "66613ec89ba35f5dc6a398f7548ddc1c304c39674a9d20a34ec4467fcfa80984",
+      "afterSHA256": "13b38a67f814ea44e29536c493e327fea13c4cda66edd90d688bb79e50c80b56",
+      "hunks": [
+        {
+          "offset": 7233,
+          "before": "        self.flight_reception.view = view;\n",
+          "after": "        if self.flight_reception.view != view {\n            self.interrupt_outlook_reading();\n            self.flight_reception.view = view;\n        }\n"
+        },
+        {
+          "offset": 7831,
+          "before": "    // Only implemented owners count: original G02, G04, T02, T01 and T04.\n",
+          "after": "    // Only implemented owners count: original G02, G04, G05, T02, T01 and T04.\n"
+        }
+      ]
+    },
+    "flight/mission.rs": {
+      "beforeSHA256": "8a27c24221dbac7ba45953cc81b57507f1a78784c650a46594d9377ac9bbc5f3",
+      "afterSHA256": "84ff3cba1b2f37675d13dd464f2202facdff20440c6806ab17b54aa6e73795a3",
+      "hunks": [
+        {
+          "offset": 7472,
+          "before": "            self.cancel_targeting();\n",
+          "after": "            // The selected observation freezes with the simulation. Other cockpit locks clear.\n            if self.selected_outlook_target().is_none() {\n                self.cancel_targeting();\n            }\n"
+        }
+      ]
+    },
+    "flight/modular.rs": {
+      "beforeSHA256": "c8d9b6896e0307b1b7f3e17030a0c42b203317ace3a15aa29ec25ff5027a82b9",
+      "afterSHA256": "aab35c69320ca12b2a9477ad11cd7a6da6f37e9e42f0231138f4ee952e26576e",
+      "hunks": [
+        {
+          "offset": 432,
+          "before": "",
+          "after": "pub(super) mod outlook;\n"
+        },
+        {
+          "offset": 16381,
+          "before": "",
+          "after": "    OrbitalOutlook(PassengerAction),\n"
+        },
+        {
+          "offset": 16670,
+          "before": "",
+          "after": "    fn passenger_action(self) -> Option<(PassengerAction, bool)> {\n        match self {\n            Self::Passenger(action) => Some((action, false)),\n            Self::OrbitalOutlook(action) => Some((action, true)),\n            _ => None,\n        }\n    }\n\n"
+        },
+        {
+          "offset": 19269,
+          "before": "",
+          "after": "    outlook: outlook::State,\n"
+        },
+        {
+          "offset": 20730,
+          "before": "",
+          "after": "    outlook: cabins::Passage,\n"
+        },
+        {
+          "offset": 20996,
+          "before": "        (self.passage.reward(), self.passage.events)\n",
+          "after": "        (\n            self.passage.reward(PASSAGE_REWARD_TENTHS)\n                + self.outlook.reward(outlook::REWARD_TENTHS),\n            self.passage.events + self.outlook.events,\n        )\n"
+        },
+        {
+          "offset": 33975,
+          "before": "                    if self.passage.occupied(item) {\n",
+          "after": "                    if self.passage.occupied(item) || self.outlook.occupied(item) {\n"
+        },
+        {
+          "offset": 36226,
+          "before": "                ModuleAction::Passenger(action) => return self.apply_passage(event, action),\n",
+          "after": "                ModuleAction::Passenger(action) => return self.apply_passage(event, action, false),\n                ModuleAction::OrbitalOutlook(action) => {\n                    return self.apply_passage(event, action, true);\n                }\n"
+        },
+        {
+          "offset": 40627,
+          "before": "            } else if let ModuleAction::Passenger(action) = e.action {\n",
+          "after": "            } else if let Some((action, outlook)) = e.action.passenger_action() {\n"
+        },
+        {
+          "offset": 41003,
+          "before": "                    PassengerAction::Receive => super::AccountEffect::Reward(PASSAGE_REWARD_TENTHS),\n",
+          "after": "                    PassengerAction::Receive => super::AccountEffect::Reward(if outlook {\n                        outlook::REWARD_TENTHS\n                    } else {\n                        PASSAGE_REWARD_TENTHS\n                    }),\n"
+        },
+        {
+          "offset": 42215,
+          "before": "        let boarded = self\n            .events\n            .iter()\n            .any(|e| e.action == ModuleAction::Passenger(PassengerAction::Board));\n        let ended = self.events.iter().any(|e| {\n            matches!(\n                e.action,\n                ModuleAction::Passenger(PassengerAction::Receive | PassengerAction::Cancel)\n            )\n        });\n        (usize::from(boarded), usize::from(boarded && !ended))\n",
+          "after": "        self.passenger_counts_at(u64::MAX)\n"
+        },
+        {
+          "offset": 42335,
+          "before": "        let mut aboard = false;\n",
+          "after": "        self.passenger_counts_at(revision).1 > 0\n    }\n\n    fn passenger_counts_at(&self, revision: u64) -> (usize, usize) {\n        let mut boarded = [false; 2];\n        let mut aboard = [false; 2];\n"
+        },
+        {
+          "offset": 42671,
+          "before": "            match event.action {\n                ModuleAction::Passenger(PassengerAction::Board) => aboard = true,\n                ModuleAction::Passenger(PassengerAction::Receive | PassengerAction::Cancel) => {\n                    aboard = false\n",
+          "after": "            match event.action.passenger_action() {\n                Some((PassengerAction::Board, family)) => {\n                    boarded[usize::from(family)] = true;\n                    aboard[usize::from(family)] = true;\n                }\n                Some((PassengerAction::Receive | PassengerAction::Cancel, family)) => {\n                    aboard[usize::from(family)] = false\n"
+        },
+        {
+          "offset": 43124,
+          "before": "        aboard\n",
+          "after": "        (\n            boarded.into_iter().filter(|v| *v).count(),\n            aboard.into_iter().filter(|v| *v).count(),\n        )\n"
+        },
+        {
+          "offset": 45126,
+          "before": "",
+          "after": "        if !self.outlook.is_empty() {\n            let boarding = self\n                .events\n                .iter()\n                .find(|event| event.action == ModuleAction::OrbitalOutlook(PassengerAction::Board))\n                .ok_or(INVALID)?;\n            let visit = world.combat_identity().ok_or(INVALID)?.visit;\n            if !self.outlook.valid(\n                boarding.revision,\n                boarding.dock,\n                visit,\n                world.state.tick,\n                &world.jump_journal,\n            ) {\n                return Err(INVALID);\n            }\n        }\n"
+        },
+        {
+          "offset": 51257,
+          "before": "            if let ModuleAction::Passenger(action) = e.action {\n",
+          "after": "            if let Some((action, is_outlook)) = e.action.passenger_action() {\n"
+        },
+        {
+          "offset": 51550,
+          "before": "",
+          "after": "                }\n                if is_outlook && action == PassengerAction::Receive {\n                    let (revision, boarding) = ledger.outlook.boarding().ok_or(INVALID)?;\n                    if !self.outlook.permits_receiving(\n                        revision,\n                        boarding,\n                        e.dock,\n                        &world.jump_journal,\n                    ) {\n                        return Err(INVALID);\n                    }\n"
+        },
+        {
+          "offset": 64151,
+          "before": "            | (u32::from(!self.salvage.is_empty()) << 29);\n",
+          "after": "            | (u32::from(!self.salvage.is_empty()) << 29)\n            | (u32::from(!self.outlook.is_empty()) << 28);\n"
+        },
+        {
+          "offset": 66767,
+          "before": "",
+          "after": "                ModuleAction::OrbitalOutlook(action) => w.u8(match action {\n                    PassengerAction::RequestReplies => 32,\n                    PassengerAction::Board => 33,\n                    PassengerAction::Receive => 34,\n                    PassengerAction::Cancel => 35,\n                }),\n"
+        },
+        {
+          "offset": 67464,
+          "before": "",
+          "after": "        if !self.outlook.is_empty() {\n            self.outlook.encode(w);\n        }\n"
+        },
+        {
+          "offset": 67791,
+          "before": "        let count = (raw_count & 0x1fff_ffff) as usize;\n",
+          "after": "        let count = (raw_count & 0x0fff_ffff) as usize;\n"
+        },
+        {
+          "offset": 71562,
+          "before": "",
+          "after": "                32 => ModuleAction::OrbitalOutlook(PassengerAction::RequestReplies),\n                33 => ModuleAction::OrbitalOutlook(PassengerAction::Board),\n                34 => ModuleAction::OrbitalOutlook(PassengerAction::Receive),\n                35 => ModuleAction::OrbitalOutlook(PassengerAction::Cancel),\n"
+        },
+        {
+          "offset": 72631,
+          "before": "",
+          "after": "        let outlook = if raw_count & (1 << 28) != 0 {\n            outlook::State::decode(r)?\n        } else {\n            outlook::State::default()\n        };\n"
+        },
+        {
+          "offset": 73140,
+          "before": "",
+          "after": "            outlook,\n"
+        },
+        {
+          "offset": 85046,
+          "before": "        if matches!(action, ModuleAction::Passenger(PassengerAction::Board))\n",
+          "after": "        if matches!(action.passenger_action(), Some((PassengerAction::Board, _)))\n"
+        },
+        {
+          "offset": 85282,
+          "before": "            ModuleAction::Passenger(action) => cabins::receipt_data(self, action)?,\n",
+          "after": "            ModuleAction::Passenger(action) | ModuleAction::OrbitalOutlook(action) => {\n                cabins::receipt_data(self, action)?\n            }\n"
+        },
+        {
+          "offset": 85467,
+          "before": "",
+          "after": "        if action == ModuleAction::OrbitalOutlook(PassengerAction::Receive) {\n            let (revision, boarding) = ledger\n                .outlook\n                .boarding()\n                .ok_or(ModuleError::PassageConsent)?;\n            if !self\n                .modular\n                .outlook\n                .permits_receiving(revision, boarding, dock, &self.jump_journal)\n            {\n                return Err(ModuleError::PassageConsent);\n            }\n        }\n"
+        },
+        {
+          "offset": 89418,
+          "before": "                ModuleAction::Passenger(action) => cabins::receipt_data(self, action)?,\n",
+          "after": "                ModuleAction::Passenger(action) | ModuleAction::OrbitalOutlook(action) => {\n                    cabins::receipt_data(self, action)?\n                }\n"
+        },
+        {
+          "offset": 91178,
+          "before": "        let account = if let ModuleAction::Passenger(action) = review.action {\n            current.prepare_passage_action(action == PassengerAction::Receive)\n",
+          "after": "        let account = if let Some((action, outlook)) = review.action.passenger_action() {\n            current.prepare_passage_action(if action == PassengerAction::Receive {\n                if outlook {\n                    outlook::REWARD_TENTHS\n                } else {\n                    PASSAGE_REWARD_TENTHS\n                }\n            } else {\n                0\n            })\n"
+        },
+        {
+          "offset": 92872,
+          "before": "            item: if matches!(review.action, ModuleAction::Passenger(_)) {\n",
+          "after": "            item: if review.action.passenger_action().is_some() {\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "bb87f33082373c193045b436e09ce093cadce5516a7c070667910c4844f4160f",
+      "afterSHA256": "e8c66b027c09fe705de055075905db4d0e9f9185cc6c234fc8186292106478ac",
+      "hunks": [
+        {
+          "offset": 23551,
+          "before": "",
+          "after": "            outlook_runtime: super::modular::outlook::Runtime::default(),\n"
+        }
+      ]
+    },
+    "flight/weapons.rs": {
+      "beforeSHA256": "db52526dec15f5da559cb6b25e3635b870854af13e85b7716044ff3bcf345034",
+      "afterSHA256": "c7903ccd6f10e622cc62106f2c145a1c7bf94cf680db8042e2c0b8f47a1b8d7f",
+      "hunks": [
+        {
+          "offset": 2135,
+          "before": "",
+          "after": "    OutlookMarker {\n        id: super::OutlookMarkerId,\n        distance: f64,\n    },\n"
+        },
+        {
+          "offset": 15994,
+          "before": "",
+          "after": "        let outlook = self\n            .nearest_outlook_marker(pose, cap)\n            .filter(|(_, d)| *d < cap && solid.is_none_or(|solid| *d < solid));\n        let cap = outlook.map_or(cap, |(_, d)| d);\n"
+        },
+        {
+          "offset": 16759,
+          "before": "",
+          "after": "                },\n                distance,\n            ));\n        }\n        if let Some((marker, distance)) = outlook {\n            if !self.orbital_surface_unobstructed(pose, distance) {\n                return Err(FireError::InvalidGeometry);\n            }\n            return Ok((\n                practice,\n                PulseContact::OutlookMarker {\n                    id: marker.id,\n                    distance,\n"
+        },
+        {
+          "offset": 23712,
+          "before": "",
+          "after": "        let emission = impact.emission();\n"
+        },
+        {
+          "offset": 25225,
+          "before": "",
+          "after": "        if matches!(contact, PulseContact::OutlookMarker { .. }) && !self.outlook_hit_has_room() {\n            return Err(FireError::SequenceExhausted);\n        }\n"
+        },
+        {
+          "offset": 25518,
+          "before": "",
+          "after": "        if let PulseContact::OutlookMarker { id, .. } = contact {\n            self.record_outlook_laser_hit(id, weapon, facing, emission);\n        }\n"
+        }
+      ]
+    },
+    "freight/g02.rs": {
+      "beforeSHA256": "1e90d45a5187463588ed527c676f1a1a4a9ad900cdaf22519704aa88f398c26d",
+      "afterSHA256": "7218159c1507f44d342fd2ac2cc180129ce437c44c149fb542cf8cfb01c7f770",
+      "hunks": [
+        {
+          "offset": 11642,
+          "before": "    pub(crate) fn prepare_passage_action(&self, delivered: bool) -> Result<Self, Error> {\n",
+          "after": "    pub(crate) fn prepare_passage_action(&self, reward_tenths: u32) -> Result<Self, Error> {\n"
+        },
+        {
+          "offset": 11895,
+          "before": "        if delivered {\n            data.credits = data\n                .credits\n                .checked_add(crate::flight::PASSAGE_REWARD_TENTHS)\n                .ok_or(Error::CreditOverflow)?;\n        }\n",
+          "after": "        data.credits = data\n            .credits\n            .checked_add(reward_tenths)\n            .ok_or(Error::CreditOverflow)?;\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "5c0736be310a7211281c1889f502037977c8e3c783e8cfa16b035f197e130a08",
+      "afterSHA256": "dbfc13f5d4838aa4e3380900882f42cbc06b87dd64dafb1f4c28713efe30ce9f",
+      "hunks": [
+        {
+          "offset": 4490,
+          "before": "",
+          "after": "pub use flight::{OutlookMarker, OutlookMarkerId};\n"
+        }
+      ]
+    },
+    "navigation/journal.rs": {
+      "beforeSHA256": "1da2ad0d4712fb6583ee9154648868784a62e9a1029719512d0fcd46200320ed",
+      "afterSHA256": "53bc7a40e3d7c3b853dbc63c7cc23f02998af94db51beb93e2439e6a6d64db15",
+      "hunks": [
+        {
+          "offset": 10219,
+          "before": "",
+          "after": "                .all(|(leg, hop)| leg.source == hop[0] && leg.destination == hop[1])\n    }\n\n    pub(crate) fn matches_docked_route(\n        &self,\n        from: DockContext,\n        to: DockContext,\n        path: &[SystemId],\n    ) -> bool {\n        let prefix =\n            |dock: DockContext| usize::try_from(dock.visit().checked_sub(dock.sequence())?).ok();\n        let Some((start, end)) = prefix(from).zip(prefix(to)) else {\n            return false;\n        };\n        let Some(legs) = self.legs.get(start..end) else {\n            return false;\n        };\n        path.first() == Some(&from.system())\n            && path.last() == Some(&to.system())\n            && legs.len() + 1 == path.len()\n            && legs\n                .iter()\n                .zip(path.windows(2))\n"
+        }
+      ]
+    }
+  }
+}
