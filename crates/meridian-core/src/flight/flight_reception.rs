@@ -267,6 +267,11 @@ impl World {
         let (records, active) = self.flight_reception.occupancy();
         let (t04_records, t04_active) = self.navigation_trade.occupancy();
         let (passenger_records, passenger_active) = self.modular.passenger_occupancy();
+        let passenger_active = if self.original_passenger_carrier_destroyed() {
+            0
+        } else {
+            passenger_active
+        };
         let practice_count = self.practice_history.len() + usize::from(self.practice.is_some());
         (
             records

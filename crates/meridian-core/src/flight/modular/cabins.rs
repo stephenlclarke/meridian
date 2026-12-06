@@ -1,8 +1,11 @@
 //! Original common-project passenger accommodation layouts.
+use super::passenger_loss::{CABIN_JOURNEY, ORBITAL_OUTLOOK};
 use super::{
-    Event, Ledger, ModuleAction, ModuleError, ModuleKind, ModuleSlot, OwnedModule, State, World,
+    Event, Ledger, ModuleAction, ModuleError, ModuleKind, ModuleSlot, OwnedModule,
+    PassengerLossReceipt, State, World,
 };
 use crate::navigation::{DockContext, DockOrigin, SystemId};
+use crate::save::SaveError;
 use crate::station_services::{self as services, AccountProjection, Reservations};
 
 pub const CABIN_TONNES: u16 = 5;
@@ -48,6 +51,7 @@ pub struct PassengerJourneySnapshot {
     pub reply_is_current: bool,
     pub terminal: Option<PassageTerminalReceipt>,
     pub clue: Option<PassageTerminalReceipt>,
+    pub loss: Option<PassengerLossReceipt<2>>,
 }
 
 /// An owner-bound receipt reconstructed only from validated accepted boarding and terminal
@@ -136,31 +140,37 @@ impl Passage {
 
     fn snapshot(
         &self,
-        owner: u64,
-        dock: Option<DockContext>,
-        epoch: u64,
+        world: &World,
         revision: u64,
         outlook: bool,
-    ) -> PassengerJourneySnapshot {
+    ) -> Option<PassengerJourneySnapshot> {
+        let owner = world.combat_identity()?.owner;
+        let dock = world.current_dock_context();
+        let epoch = world.freight_session.as_ref()?.epoch();
         let (batch, people) = if outlook {
-            (
-                "avenor-orbital-outlook-01",
-                [("lysa-renn", "Lysa Renn"), ("tovan-hale", "Tovan Hale")],
-            )
+            ORBITAL_OUTLOOK
         } else {
-            (
-                "avenor-cabin-journey-01",
-                [("mira-talen", "Mira Talen"), ("oren-vey", "Oren Vey")],
-            )
+            CABIN_JOURNEY
         };
-        PassengerJourneySnapshot {
-            people: people.map(|(person, name)| PassengerIdentity {
-                owner,
-                batch,
-                person,
-                name,
-            }),
-            status: self.status,
+        let people = people.map(|(person, name)| PassengerIdentity {
+            owner,
+            batch,
+            person,
+            name,
+        });
+        let loss =
+            self.boarding()
+                .zip(self.cabins)
+                .and_then(|((boarding_revision, boarding), cabins)| {
+                    world.original_passenger_hull_loss(boarding_revision, boarding, people, cabins)
+                });
+        Some(PassengerJourneySnapshot {
+            people,
+            status: if loss.is_some() {
+                PassageStatus::Lost
+            } else {
+                self.status
+            },
             requests: self.requests,
             cabins: self.cabins,
             reply_is_current: matches!(
@@ -169,7 +179,8 @@ impl Passage {
             ) && self.current(dock, epoch, revision),
             terminal: self.terminal,
             clue: self.terminal.filter(|receipt| receipt.clue_id().is_some()),
-        }
+            loss,
+        })
     }
 }
 
@@ -212,6 +223,25 @@ pub(super) fn receipt_fuel(item: u64) -> Option<u16> {
 }
 
 impl Ledger {
+    pub(in crate::flight) fn validate_passenger_hull_losses(
+        &self,
+        world: &World,
+    ) -> Result<(), SaveError> {
+        if world.original_passenger_carrier_destroyed() {
+            for (passage, outlook) in [(&self.passage, false), (&self.outlook, true)] {
+                if passage.boarding().is_some()
+                    && passage
+                        .snapshot(world, self.revision, outlook)
+                        .and_then(|snapshot| snapshot.loss)
+                        .is_none()
+                {
+                    return Err(SaveError::InvalidState("original passenger carrier loss"));
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub(super) fn apply_passage(
         &mut self,
         event: Event,
@@ -434,13 +464,7 @@ impl World {
     pub fn passenger_journey_snapshot(&self) -> Option<PassengerJourneySnapshot> {
         let account = self.commander_account.as_ref()?;
         let ledger = self.modular.ledger(self, account).ok()?;
-        Some(ledger.passage.snapshot(
-            self.combat_identity()?.owner,
-            self.current_dock_context(),
-            self.freight_session.as_ref()?.epoch(),
-            ledger.revision,
-            false,
-        ))
+        ledger.passage.snapshot(self, ledger.revision, false)
     }
 
     /// The original life-support and stasis flags are healthy at purchase. A destroyed carrier
@@ -448,20 +472,8 @@ impl World {
     pub fn passenger_cabins(&self) -> Option<Vec<CabinStatus>> {
         let account = self.commander_account.as_ref()?;
         let ledger = self.modular.ledger(self, account).ok()?;
-        let journey = ledger.passage.snapshot(
-            self.combat_identity()?.owner,
-            self.current_dock_context(),
-            self.freight_session.as_ref()?.epoch(),
-            ledger.revision,
-            false,
-        );
-        let outlook = ledger.outlook.snapshot(
-            journey.people[0].owner,
-            self.current_dock_context(),
-            self.freight_session.as_ref()?.epoch(),
-            ledger.revision,
-            true,
-        );
+        let journey = ledger.passage.snapshot(self, ledger.revision, false)?;
+        let outlook = ledger.outlook.snapshot(self, ledger.revision, true)?;
         let working = self.pulse.alive();
         Some(
             ledger
@@ -472,7 +484,7 @@ impl World {
                         return None;
                     };
                     let fitted = item.slot == Some(ModuleSlot::PassengerCabin);
-                    let passenger = if ledger.passage.occupied(item.id) {
+                    let passenger = if working && ledger.passage.occupied(item.id) {
                         journey
                             .cabins
                             .and_then(|ids| ids.iter().position(|id| *id == item.id))
@@ -508,17 +520,6 @@ impl World {
     pub fn outlook_passengers(&self) -> Option<PassengerJourneySnapshot> {
         let account = self.commander_account.as_ref()?;
         let ledger = self.modular.ledger(self, account).ok()?;
-        let mut outlook = ledger.outlook.snapshot(
-            self.combat_identity()?.owner,
-            self.current_dock_context(),
-            self.freight_session.as_ref()?.epoch(),
-            ledger.revision,
-            true,
-        );
-        if outlook.status == PassageStatus::Aboard && !self.pulse.alive() {
-            // The validated save already binds the boarded identities and terminal hull state.
-            outlook.status = PassageStatus::Lost;
-        }
-        Some(outlook)
+        ledger.outlook.snapshot(self, ledger.revision, true)
     }
 }

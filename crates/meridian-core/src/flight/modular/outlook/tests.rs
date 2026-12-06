@@ -252,6 +252,7 @@ fn orbital_outlook_actual_hull_loss_closes_the_batch_without_a_reward_cold() {
     let mut world = fitted_and_boarded();
     let cash = world.credits_tenths();
     let clues = world.unwritten_route_clue_progress().unwrap().earned;
+    let active = world.original_service_occupancy();
     solar_approach(&mut world);
     assert!(advance_to_fatal_heat(&mut world));
     assert!(world.combat_snapshot().unwrap().player.destroyed);
@@ -260,6 +261,13 @@ fn orbital_outlook_actual_hull_loss_closes_the_batch_without_a_reward_cold() {
     let passage = cold.outlook_passengers().unwrap();
     assert_eq!(passage.status, PassageStatus::Lost);
     assert!(passage.cabins.is_some());
+    let loss = passage.loss.unwrap();
+    assert_eq!(loss.people, passage.people);
+    assert_eq!(Some(loss.cabins), passage.cabins);
+    assert_eq!(loss.tick, cold.snapshot().tick);
+    assert_eq!(loss.physical_tick, cold.combat.physical_tick());
+    assert_eq!(loss.carrier, cold.combat_identity().unwrap());
+    assert_eq!(cold.original_service_occupancy(), (active.0, active.1 - 1));
     assert_eq!(passage.terminal, None);
     assert_eq!(passage.clue, None);
     assert_eq!(cold.credits_tenths(), cash);
@@ -277,4 +285,78 @@ fn orbital_outlook_actual_hull_loss_closes_the_batch_without_a_reward_cold() {
                 .is_err()
         );
     }
+}
+
+#[test]
+fn original_passenger_hull_loss_projects_the_same_g04_custody_after_continue() {
+    use crate::flight::solar::tests::{advance_to_fatal_heat, solar_approach};
+
+    let mut world = earned_world(81241);
+    world.request_refuel(world.snapshot().tick).unwrap();
+    journey(&mut world, SystemId::AVENOR);
+    for _ in 0..2 {
+        confirm(
+            &mut world,
+            ModuleAction::Purchase {
+                kind: ModuleKind::Cabin(CabinGrade::Economy),
+            },
+        );
+    }
+    confirm(
+        &mut world,
+        ModuleAction::Passenger(PassengerAction::RequestReplies),
+    );
+    let revision = confirm(&mut world, ModuleAction::Passenger(PassengerAction::Board));
+    let boarding = world.current_dock_context().unwrap();
+    let aboard = world.passenger_journey_snapshot().unwrap();
+    let cabins = aboard.cabins.unwrap();
+    assert_eq!(aboard.status, PassageStatus::Aboard);
+    assert_eq!(aboard.loss, None);
+    let living = world.save_bytes().unwrap();
+    solar_approach(&mut world);
+    assert!(advance_to_fatal_heat(&mut world));
+    let live = world.passenger_journey_snapshot().unwrap();
+    assert_eq!(live.status, PassageStatus::Lost);
+    let receipt = live.loss.unwrap();
+    assert_eq!(
+        (receipt.boarding_revision, receipt.boarding),
+        (revision, boarding)
+    );
+    assert_eq!((receipt.people, receipt.cabins), (aboard.people, cabins));
+    let duplicate = [aboard.people[0]; 2];
+    assert!(
+        world
+            .original_passenger_hull_loss(revision, boarding, duplicate, cabins)
+            .is_none()
+    );
+    assert!(
+        world
+            .original_passenger_hull_loss(revision, boarding, aboard.people, [cabins[0]; 2])
+            .is_none()
+    );
+    assert!(
+        world
+            .original_passenger_hull_loss(revision, boarding, aboard.people, [cabins[0], u64::MAX])
+            .is_none()
+    );
+    let mut foreign = aboard.people;
+    foreign[1].owner ^= 1;
+    assert!(
+        world
+            .original_passenger_hull_loss(revision, boarding, foreign, cabins)
+            .is_none()
+    );
+    assert_eq!(world.outlook_passengers().unwrap().loss, None);
+    let terminal = world.save_bytes().unwrap();
+    let cold = World::from_save_bytes(&terminal).unwrap();
+    assert_eq!(cold.passenger_journey_snapshot(), Some(live));
+    assert_eq!(cold.save_bytes().unwrap(), terminal);
+    assert_eq!(
+        World::from_save_bytes(&living)
+            .unwrap()
+            .passenger_journey_snapshot(),
+        Some(aboard)
+    );
+    assert_eq!(cold.credits_tenths(), world.credits_tenths());
+    assert!(cold.passenger_journey_snapshot().unwrap().clue.is_none());
 }

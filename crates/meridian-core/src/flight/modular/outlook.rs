@@ -383,7 +383,10 @@ impl World {
     }
 
     pub fn outlook_passengers_lost(&self) -> bool {
-        !self.pulse.alive() && self.active_outlook_revision().is_some()
+        self.original_passenger_carrier_destroyed()
+            && self
+                .outlook_passengers()
+                .is_some_and(|passage| passage.loss.is_some())
     }
 
     pub(in crate::flight) fn outlook_laser_receipts(

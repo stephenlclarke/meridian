@@ -29,6 +29,7 @@ belongs to the campaign’s independent core inquiry recovery path.
 An actual loss of the occupied carrier closes the original passenger batch
 without payment or clue. A terminal save retains the original passenger and
 cabin identities. Continue shows both people as lost.
+[Shared passenger loss source](ORIGINAL-PASSENGER-LOSS.md)
 
 ## Acceptance evidence
 

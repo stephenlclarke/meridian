@@ -204,7 +204,7 @@ pub use flight::{
     ModularEquipmentSnapshot, ModuleAction, ModuleError, ModuleKind, ModuleOffer, ModuleProvenance,
     ModuleReview, ModuleSlot, OwnedModule, PASSAGE_CLUE_ID, PASSAGE_REWARD_TENTHS, PassageStatus,
     PassageTerminalReceipt, PassengerAction, PassengerIdentity, PassengerJourneySnapshot,
-    PreparedModule,
+    PassengerLossReceipt, PreparedModule,
 };
 
 pub use flight::{FlightResourcesSnapshot, FrontLaserSnapshot};

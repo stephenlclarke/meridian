@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "original-passenger-loss",
+  "kind": "inverse",
+  "undoBefore": [
+    "orbital-outlook"
+  ],
+  "undoAfter": [],
+  "manifest": "integration/original-passenger-loss/PROTECTED-CORE-INVERSE.json",
+  "base": "578d54ec3ebf6332368eb3923c8fa13e9ec12ca3",
+  "sha256": "00d229bf847210b89da8a2b6f6dca9c8c4d631a2d89bba3ff247f7a1e99e7277",
+  "label": "Original passenger terminal hull-loss custody"
+}

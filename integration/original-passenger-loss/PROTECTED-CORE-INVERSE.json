@@ -1,0 +1,65 @@
+{
+  "base": "578d54ec3ebf6332368eb3923c8fa13e9ec12ca3",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "17061d07e5d36f55068dadbf764a522659ec63b1902d7502b66e027d072566e5",
+      "afterSHA256": "fe44e2ca211f8ad5b587035caabafeec62f3ef3c4c48cc97b34779417c61cf52",
+      "hunks": [
+        {
+          "offset": 2566,
+          "before": "    PreparedModule,\n",
+          "after": "    PassengerLossReceipt, PreparedModule,\n"
+        }
+      ]
+    },
+    "flight/flight_reception.rs": {
+      "beforeSHA256": "13b38a67f814ea44e29536c493e327fea13c4cda66edd90d688bb79e50c80b56",
+      "afterSHA256": "850f299b2f7df4a66c93c9f87b421c925d0c3202a1e897171d3f5f1c2f38ff19",
+      "hunks": [
+        {
+          "offset": 8213,
+          "before": "",
+          "after": "        let passenger_active = if self.original_passenger_carrier_destroyed() {\n            0\n        } else {\n            passenger_active\n        };\n"
+        }
+      ]
+    },
+    "flight/modular.rs": {
+      "beforeSHA256": "aab35c69320ca12b2a9477ad11cd7a6da6f37e9e42f0231138f4ee952e26576e",
+      "afterSHA256": "94732aaa6d6662b0aa70119bcadfe2429a4de2a06f6800b1d6280f8875ce64b0",
+      "hunks": [
+        {
+          "offset": 456,
+          "before": "",
+          "after": "mod passenger_loss;\n"
+        },
+        {
+          "offset": 782,
+          "before": "",
+          "after": "pub use passenger_loss::PassengerLossReceipt;\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "e8c66b027c09fe705de055075905db4d0e9f9185cc6c234fc8186292106478ac",
+      "afterSHA256": "521b28633e810d5b00658c8da203a92edf2f33c6696ee293eb42580e80972d33",
+      "hunks": [
+        {
+          "offset": 33181,
+          "before": "",
+          "after": "        modular.validate_passenger_hull_losses(self)?;\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "dbfc13f5d4838aa4e3380900882f42cbc06b87dd64dafb1f4c28713efe30ce9f",
+      "afterSHA256": "c3432d932e9632a8f8ed11ef80da264b2650b1d5c4292a0f7dab458051b12560",
+      "hunks": [
+        {
+          "offset": 6184,
+          "before": "    PreparedModule,\n",
+          "after": "    PassengerLossReceipt, PreparedModule,\n"
+        }
+      ]
+    }
+  }
+}

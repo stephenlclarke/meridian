@@ -31,7 +31,15 @@ From the first cabin or passage operation, retained cargo-bay purchase/refit/sto
 
 The [exact passenger-cabin inverse](../integration/sh001-mule/PASSENGER-CABIN-INVERSE.json) reverses only the 19 affected historic protected files to the immutable pre-cabin source. All 115 original core files remain checked through the existing inverse chain; unrelated edits or a modified manifest refuse.
 
-Limits: the preview has no independent cabin component deterioration, life-support repair or hull-loss passenger receipt system. The healthy working hardware and private awake occupancy are implemented; the source's fatal-loss settlement and general scripted stasis/crew/passenger contracts remain separate. This slice does not claim an implementation of original contract-board presentation or full original G04 acceptance. A real four-tank 410-unit cold refusal regression and a cold-profile Shift+J earned G04 regression are authored for this combined source; owned compiler and native preview acceptance remain pending.
+The shared hull-loss projection keeps the original people and cabin assignments
+when their carrier is destroyed. It releases living custody and records a loss
+without a reward, clue or station transfer. The terminal save reconstructs the
+same loss from the original boarding and validated flight history. Restoring an
+earlier living save restores its own custody state. [Passenger loss source](ORIGINAL-PASSENGER-LOSS.md)
+
+Individual cabin deterioration, life-support repair and full native G04
+acceptance remain open. The source has a four-tank 410-unit cold refusal
+regression and a cold-profile regression for the earned G04 clue.
 
 ## Immutable original provenance
 

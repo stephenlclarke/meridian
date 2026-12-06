@@ -835,6 +835,7 @@ impl World {
         self.missiles
             .validate(self, practice, history, nav.dock_sequence)?;
         self.combat.validate(self)?;
+        modular.validate_passenger_hull_losses(self)?;
         if !self.damage.enabled() {
             self.validate_practice_incidents(practice, history)?;
             if self

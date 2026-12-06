@@ -12,6 +12,7 @@ mod fuel_history;
 mod history;
 mod laser_slots;
 pub(super) mod outlook;
+mod passenger_loss;
 pub(super) use laser_slots::issued_laser_id;
 mod salvage;
 pub(super) use cabins::add_cabin_mass;
@@ -19,6 +20,7 @@ pub use cabins::{
     CABIN_TONNES, CabinGrade, CabinStatus, PASSAGE_CLUE_ID, PASSAGE_REWARD_TENTHS, PassageStatus,
     PassageTerminalReceipt, PassengerAction, PassengerIdentity, PassengerJourneySnapshot,
 };
+pub use passenger_loss::PassengerLossReceipt;
 mod scoops;
 mod shields;
 pub(super) use shields::ResourceFitChange;
