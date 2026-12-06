@@ -226,6 +226,14 @@ impl World {
                     Some("Two repeater outputs in one reference cycle. Trial failed.");
                 return;
             }
+            if !r
+                .trace
+                .clear_for_step(self, open, &a.peers, a.reading.surface_metres)
+            {
+                self.charter_inquiry.trial_message =
+                    Some("Traffic interrupted the trial sight corridor. Arm a fresh trial.");
+                return;
+            }
             r.trace.push(input, a.peers.clone());
             r.next = b.anchor.clock;
             if b.pulse.just_emitted() && b.pulse.cycle == a.pulse.cycle + 1 {

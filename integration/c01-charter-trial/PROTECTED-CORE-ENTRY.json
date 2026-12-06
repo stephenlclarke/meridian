@@ -7,7 +7,7 @@
   "undoAfter": [],
   "kind": "inverse",
   "manifest": "integration/c01-charter-trial/PROTECTED-CORE-INVERSE.json",
-  "base": "e129dc2c3cf926744cde2f8df9fe5392b2af503c",
+  "base": "8e53da4809ee58c3c11c636a451ea353f4229a77",
   "label": "Charter three-channel repeater trial",
-  "sha256": "a6d500c39aaa6164a13f4b4be61fa90495dfc23b1dc56de4c80c81f75a05a7a1"
+  "sha256": "3e8aacdbc3b77a003d68e0fe9bd7f650262d739b1538ffc00692f04c641beeab"
 }
