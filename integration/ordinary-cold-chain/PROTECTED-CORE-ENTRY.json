@@ -12,7 +12,7 @@
   "undoAfter": [],
   "kind": "inverse",
   "manifest": "integration/ordinary-cold-chain/PROTECTED-CORE-INVERSE.json",
-  "sha256": "f2999f4a5972a492f90d1f056fc0496d770d05f9b8ecc3c94eb26612c7c54dc3",
+  "sha256": "2ed5c5c84593ba240535b7239d16e25331679568a359c8e21a726fdf01dd27d0",
   "base": "1e591a733fe3b9d34267586d190025d063f0340e",
   "label": "ordinary cold chain"
 }

@@ -100,6 +100,17 @@
         }
       ]
     },
+    "flight/xyzzy.rs": {
+      "beforeSHA256": "9a316098e5990787ebc2535c4ed1352c856c682e2ae10e87a992cc9841a4f732",
+      "afterSHA256": "5bb1f5053398de366f80f19fb92aedbc47ee390bfb1a58ef2e5e1ae74e8bcba2",
+      "hunks": [
+        {
+          "offset": 20624,
+          "before": "",
+          "after": "            && self.cold_chain.active() == 0\n"
+        }
+      ]
+    },
     "flight/xyzzy/history.rs": {
       "beforeSHA256": "5609a93205ac96bc02866070ba5cc2c307becfb9e3e70cf5c37d153d4b751e47",
       "afterSHA256": "c5dbe227dd8c959d19287e6d7d384f3e90364eb793b0e50c264285e0f1accc26",

@@ -16,6 +16,13 @@ fn ordinary_clinic_custody_and_reception_survive_earned_flight_and_continue() {
         world.prepare_clinic(review).unwrap().commit();
     }
     assert!(world.review_clinic(ClinicAction::Collect).is_err());
+    assert_eq!(
+        world.review_xyzzy(
+            crate::XyzzyAction::MaximumFuelStorage,
+            world.snapshot().tick
+        ),
+        Err(crate::XyzzyError::ActiveContractCustody)
+    );
     assert_eq!(world.service_snapshot().unwrap().used_tonnes, opening + 3);
     assert!(world.review_clinic(ClinicAction::VerifyArrival(1)).is_err());
     world = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
