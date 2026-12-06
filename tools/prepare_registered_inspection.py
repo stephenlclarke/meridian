@@ -16,6 +16,7 @@ REGISTERED_RECEIPTS = {
     "SH003": "integration/sh003-gyrfalcon-command/SOURCE.json",
     "SH004": "integration/sh004-gyrfalcon-patrol/SOURCE.json",
     "SH005": "integration/sh005-bison/SOURCE.json",
+    "SH006": "integration/sh006-bison-mk-ii/SOURCE.json",
 }
 
 

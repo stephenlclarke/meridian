@@ -17,5 +17,8 @@ the table below.
 | SH003 | Gyrfalcon Command | 7,480 | 364 | Yes | [Source](../integration/sh003-gyrfalcon-command/SOURCE.json) |
 | SH004 | Gyrfalcon Patrol | 3,640 | 252 | Yes | [Source](../integration/sh004-gyrfalcon-patrol/SOURCE.json) |
 | SH005 | Bison | 2,212 | 492 | No | [Source](../integration/sh005-bison/SOURCE.json) |
+| SH006 | Bison Mk II | 2,212 | 492 | No | [Source](../integration/sh006-bison-mk-ii/SOURCE.json) |
 
 Bison uses the 492-face native mesh from the registered ship resource. The [earlier 876-face native archive](../assets/fleet/sh005/archived-native.json) is retained for comparison. Its digest is recorded in the Bison source receipt.
+
+Bison Mk II uses 492 registered native faces. The [earlier 876-face archive](../assets/fleet/sh006/archived-native.json) remains available under the digest in the source receipt.
