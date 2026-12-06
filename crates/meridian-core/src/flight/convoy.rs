@@ -1,4 +1,5 @@
 //! W06 native two-carrier transport. This state does not modify the commander's account.
+mod escort;
 mod replay;
 use super::solar::{Motion, MotionFrame};
 use super::{FlightInput, PlayerHullKind, World};
@@ -8,6 +9,7 @@ use crate::navigation::{
     STOCK_JUMP_REACH_LY, SystemId,
 };
 use crate::station::{DISTANCE_PER_SPEED_UNIT, OriginalStationData, flight_pose};
+pub use escort::{ConvoyEscort, FormationChange, FormationStatus, ReceivingRecord};
 use replay::Command;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
