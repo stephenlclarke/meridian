@@ -60,7 +60,8 @@ impl Reception {
             || berth.ship() != mandate.dock.ship()
             || berth.sequence() <= mandate.dock.sequence()
             || berth.tick() <= end.tick
-            || berth.visit() <= end.visit
+            // Docking closes the existing flight visit. Departure or a jump opens another.
+            || berth.visit() < end.visit
             || self.tick < berth.tick()
             || self.tick > world.state.tick
             || world
