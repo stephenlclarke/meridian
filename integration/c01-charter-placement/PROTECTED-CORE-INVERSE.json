@@ -3,12 +3,53 @@
   "files": {
     "flight.rs": {
       "beforeSHA256": "def9bea7706ed2b7f02213c505a7f520079954e4b2d5dcf94a273e262a6d3220",
-      "afterSHA256": "81b6ea0f351ab7c1926ea276631fd3228b84f3487e51d899802bb943c877825d",
+      "afterSHA256": "7239b95d923446cf657cca91ab6bb2a1c340606ac652ed9367f22341473382c1",
       "hunks": [
         {
           "offset": 1785,
           "before": "    CharterAssignment, CharterChallenge, CharterInquiryReview, CharterMandate,\n",
           "after": "    CharterAssignment, CharterChallenge, CharterInquiryReview, CharterMandate, CharterSurveySite,\n"
+        },
+        {
+          "offset": 25125,
+          "before": "",
+          "after": "            self.admit_charter_site();\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "37330187086a0c69c7ff722504decca21f1600942633d8261bf6a6d4a2cb4f43",
+      "afterSHA256": "f05ef533699de172fcd8fb3485b84a4eeebcfcbd158d7befbd35fbef39bf5a0c",
+      "hunks": [
+        {
+          "offset": 865,
+          "before": "",
+          "after": "const DEPLOYMENT_MAGIC: &[u8; 8] = b\"MERC01F1\";\n"
+        },
+        {
+          "offset": 13286,
+          "before": "        w.bytes.extend(if self.charter_mandate().is_some() {\n            CHARTER_MAGIC\n        } else {\n            MAGIC\n        });\n",
+          "after": "        w.bytes\n            .extend(if self.charter_inquiry.deployment.is_some() {\n                DEPLOYMENT_MAGIC\n            } else if self.charter_mandate().is_some() {\n                CHARTER_MAGIC\n            } else {\n                MAGIC\n            });\n"
+        },
+        {
+          "offset": 16212,
+          "before": "",
+          "after": "            if let Some(deployment) = &self.charter_inquiry.deployment {\n                w.bytes.extend(DEPLOYMENT_MAGIC);\n                deployment.encode(&mut w);\n            }\n"
+        },
+        {
+          "offset": 19089,
+          "before": "        let charter_expected = &magic == CHARTER_MAGIC;\n",
+          "after": "        let deployment_expected = &magic == DEPLOYMENT_MAGIC;\n        let charter_expected = &magic == CHARTER_MAGIC || deployment_expected;\n"
+        },
+        {
+          "offset": 27001,
+          "before": "",
+          "after": "        if deployment_expected {\n            if tag != Some(*DEPLOYMENT_MAGIC) {\n                return Err(SaveError::InvalidEncoding);\n            }\n            candidate.charter_inquiry.deployment =\n                Some(super::charter_inquiry::Deployment::decode(&mut r)?);\n            tag = next_tag(&mut r)?;\n        }\n"
+        },
+        {
+          "offset": 32148,
+          "before": "",
+          "after": "            if let Some(deployment) = &self.charter_inquiry.deployment {\n                deployment.validate(self, mandate)?;\n            }\n"
         }
       ]
     },

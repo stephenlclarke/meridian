@@ -12,12 +12,12 @@ distinct subjects. Its three challenges refer to the traffic notice, the
 certified clock and the independent reference. Open the desk again after
 Continue to see the case and its issuing station.
 
-After launch from the issuing system, open **Shift+J** and press **I** to see
-the first screened survey site and its current range. The site is selected
-again from the live scene each time you open the journal. A site survey does
-not deploy the apparatus or record a measurement. Flying the measurements, calibrating the bench
-and receiving an independent audit are pending. Clue progress and the
-original campaign reward remain available to their respective completion paths.
+On departure from the issuing station, the flight computer screens the orbital
+approach, nearby ships and moving objects. It reserves the first clear survey
+site. Open **Shift+J** and press **I** to read the range. The site keeps its
+orbital position when you move or Continue. The case still needs the physical
+apparatus, three flight measurements, bench calibration and independent audit
+before it can issue its clue.
 
 ## Source
 

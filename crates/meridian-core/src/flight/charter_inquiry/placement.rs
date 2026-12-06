@@ -14,7 +14,7 @@ pub struct CharterSurveySite {
     pub observed_tick: u64,
 }
 
-fn distance(a: Vec3, b: Vec3) -> f64 {
+pub(super) fn distance(a: Vec3, b: Vec3) -> f64 {
     let delta = Vec3::new(a.x - b.x, a.y - b.y, a.z - b.z);
     delta.dot(delta).sqrt()
 }
@@ -24,6 +24,19 @@ const ACTOR_CLEARANCE: f64 = 64.0;
 fn outside(a: Vec3, radius: f64, b: Vec3, other_radius: f64) -> bool {
     let separation = distance(a, b);
     separation.is_finite() && separation.next_down() > (radius + other_radius).next_up()
+}
+
+pub(super) fn candidate_frame(station: RigidPose, outward: Vec3, index: u8) -> RigidPose {
+    let offset = 5000.0 * (1.0 + f64::from(index));
+    let side = station.orientation.x;
+    RigidPose {
+        position: Vec3::new(
+            station.position.x + 20000.0 * outward.x + offset * side.x,
+            station.position.y + 20000.0 * outward.y + offset * side.y,
+            station.position.z + 20000.0 * outward.z + offset * side.z,
+        ),
+        orientation: station.orientation,
+    }
 }
 
 impl World {
@@ -43,19 +56,52 @@ impl World {
             return None;
         }
 
-        let data = self.station_data.as_ref()?;
-        let station = self.state.station?;
+        let traffic = self.traffic.missile_scene(
+            identity.system,
+            self.state.tick,
+            crate::traffic::SceneStage::Command(self.combat.emissions),
+        );
+        self.charter_site_at(
+            identity.visit,
+            self.combat.physical_tick(),
+            self.state.position,
+            &traffic,
+        )
+    }
+
+    pub(super) fn charter_site_at(
+        &self,
+        visit: u64,
+        physical_tick: u64,
+        position: [f32; 3],
+        traffic: &crate::traffic::MissileScene,
+    ) -> Option<CharterSurveySite> {
+        let data = self.station_at_visit(visit)?;
+        let station = data.station_pose();
         let frame = station.model_pose().ok()?;
         let port = station.entrance_frame(data.port()).ok()?;
         let outward = port.outward();
         let radius = envelope(frame.orientation)?;
-        let [x, y, z] = self.state.position.map(f64::from);
+        let [x, y, z] = position.map(f64::from);
         let player = Vec3::new(x, y, z);
-        let celestial = self.celestial_snapshot()?;
+        let system = self
+            .navigation_catalogue
+            .as_ref()?
+            .system(traffic.system)
+            .ok()?;
+        let celestial =
+            crate::celestial::scene(system, visit, traffic.world_tick, station.pose.position);
         let mut occupied = vec![(player, data.player_clearance_radius())];
-        if let Some(belt) = self.mining_belt_snapshot() {
-            occupied.extend(belt.bodies.map(|b| (b.position, b.bounding_radius())));
-            for ore in belt.pending_ore {
+        if self.mining.enabled() && crate::mining::belt_destination(traffic.system).is_some() {
+            occupied.extend(
+                self.mining
+                    .bodies()
+                    .map(|b| (b.position, b.bounding_radius())),
+            );
+            for ore in self
+                .mining
+                .pending_ore_at(traffic.world_tick, physical_tick)
+            {
                 let radius = ore
                     .vertices()
                     .into_iter()
@@ -64,25 +110,15 @@ impl World {
                 occupied.push((ore.position, radius));
             }
         }
-        if let Some(beacons) = self.practice_bodies_at(identity.visit, self.state.tick) {
+        if let Some(beacons) = self.practice_bodies_at(visit, traffic.world_tick) {
             occupied
                 .extend(beacons.map(|b| (b.position, 3.0_f64.sqrt() * crate::PRACTICE_HALF_SIDE)));
         }
-        if let Some(mule) = self.mule_actor_snapshot() {
-            let radius = mule
-                .presentation()
-                .pieces
-                .iter()
-                .map(|piece| {
-                    piece
-                        .source_points()
-                        .iter()
-                        .map(|p| p.dot(*p).sqrt())
-                        .fold(0.0, f64::max)
-                        + piece.rounding_metres()
-                })
-                .fold(0.0, f64::max);
-            occupied.push((mule.actor().pose.position, radius));
+        if let Some(mule) = self
+            .historic_renas_mule_collider(traffic.system, visit)
+            .ok()?
+        {
+            occupied.push(mule.bounding_sphere());
         }
         let missile_radius = crate::MISSILE_VERTICES
             .iter()
@@ -90,18 +126,25 @@ impl World {
             .fold(0.0, f64::max);
         occupied.extend(
             self.missile_projectiles()
-                .filter(|p| p.ended.is_none() && p.origin.owner.visit == identity.visit)
-                .map(|p| (p.position, missile_radius)),
+                .filter(|p| {
+                    p.origin.owner.visit == visit
+                        && p.origin.launched_tick <= traffic.world_tick
+                        && matches!(traffic.stage, crate::traffic::SceneStage::Command(count) if p.origin.emission <= count)
+                        && (p.ended.is_none() || p.last_tick >= traffic.world_tick)
+                })
+                // The launch is retained even when a missile turns or ends after the
+                // survey. Its total travel bounds every guided position at this tick.
+                .map(|p| {
+                    let age = physical_tick.saturating_sub(p.origin.physical_tick);
+                    let travel = ((age as f64 + 1.0) * crate::MISSILE_SPEED / 60.0)
+                        .min(crate::MISSILE_RANGE);
+                    (p.origin.muzzle, missile_radius + travel + 1.0)
+                }),
         );
 
         (0..64u8).find_map(|index| {
-            let offset = 5000.0 * (1.0 + f64::from(index));
-            let side = frame.orientation.x;
-            let p = Vec3::new(
-                frame.position.x + 20000.0 * outward.x + offset * side.x,
-                frame.position.y + 20000.0 * outward.y + offset * side.y,
-                frame.position.z + 20000.0 * outward.z + offset * side.z,
-            );
+            let site = candidate_frame(frame, outward, index);
+            let p = site.position;
             // The protected approach extends 10 km outward from the port. Strict
             // separation on that single axis proves exclusion of the whole port box.
             let port_position = port.position();
@@ -123,8 +166,7 @@ impl World {
                 celestial.planet.radius,
             ) || axial.next_down() <= (10000.0 + radius).next_up()
                 || !data.practice_sphere_clears_station(station, p, radius)
-                || !self.traffic.player_motion_clear(
-                    navigation.system,
+                || !traffic.player_motion_clear(
                     p,
                     p,
                     radius + ACTOR_CLEARANCE + data.npc_geometry().player_clearance_radius(),
@@ -137,12 +179,9 @@ impl World {
             }
             Some(CharterSurveySite {
                 index,
-                frame: RigidPose {
-                    position: p,
-                    orientation: frame.orientation,
-                },
+                frame: site,
                 range_metres: distance(player, p),
-                observed_tick: self.state.tick,
+                observed_tick: traffic.world_tick,
             })
         })
     }

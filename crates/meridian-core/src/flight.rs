@@ -628,6 +628,7 @@ impl World {
             }
             // A stop releases guidance and returns temporarily selected equipment on
             // the accepted tick, including when no further flight input follows.
+            self.admit_charter_site();
             self.advance_selected_work();
         }
         result

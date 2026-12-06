@@ -683,9 +683,9 @@ impl Profile {
                 location.galaxy + 1,
                 location.system
             ));
-            if let Some(site) = self.world.charter_survey_site() {
+            if let Some(site) = self.world.charter_deployment_site() {
                 panel.lines.push(format!(
-                    "Survey site {}: {:.1} km from your ship. Placement screening only.",
+                    "Survey site {}: {:.1} km from your ship. Orbital position reserved.",
                     site.index + 1,
                     site.range_metres / 1000.0
                 ));

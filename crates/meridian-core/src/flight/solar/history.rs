@@ -92,7 +92,7 @@ impl MotionFrame {
     }
 }
 impl Anchor {
-    fn encode(self, w: &mut Writer) {
+    pub(in crate::flight) fn encode(self, w: &mut Writer) {
         w.u8(self.system.galaxy);
         w.u16(self.system.system);
         w.u64(self.visit);
@@ -100,7 +100,7 @@ impl Anchor {
         w.u64(self.clock);
         self.frame.encode(w);
     }
-    fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
+    pub(in crate::flight) fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
         Ok(Self {
             system: SystemId {
                 galaxy: r.u8()?,
@@ -112,7 +112,7 @@ impl Anchor {
             frame: MotionFrame::decode(r)?,
         })
     }
-    fn validate(self, world: &World) -> Result<(), SaveError> {
+    pub(in crate::flight) fn validate(self, world: &World) -> Result<(), SaveError> {
         let nav = world.navigation.ok_or(INVALID)?.snapshot(0);
         let end = world.combat.physical_tick();
         if self.visit < 2
