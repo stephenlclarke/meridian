@@ -382,6 +382,7 @@ impl State {
             )
             .chain(world.extraction.iter().flat_map(|s| s.mass_events()))
             .chain(world.pell.iter().flat_map(|s| s.mass_events()))
+            .chain(world.isolation.iter().flat_map(|s| s.mass_events()))
         {
             if revision <= anchor.revision {
                 cargo = cargo.checked_add(delta).ok_or(INVALID)?;

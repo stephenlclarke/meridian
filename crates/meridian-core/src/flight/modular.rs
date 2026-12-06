@@ -1073,6 +1073,14 @@ impl State {
         }
         Ok(ledger)
     }
+    pub(super) fn fitted_jump_reach_at(
+        &self,
+        owner: u64,
+        revision: u64,
+    ) -> Result<Option<f64>, SaveError> {
+        let ledger = self.ledger_at_revision(owner, revision)?;
+        Ok(ledger.drive().map(|_| ledger.jump_reach_ly()))
+    }
     pub(super) fn fuel_capacity_at_revision(
         &self,
         owner: u64,

@@ -312,8 +312,14 @@ pub(in crate::flight) fn replay_launch_step(
                 },
                 FlightMode::Launching,
             )
-        } else if !world.pell_motion_clear(data, owner.system, opening.tick, before, after, angular)
-        {
+        } else if !world.contract_sweep_clear(
+            data,
+            owner.system,
+            opening.tick,
+            before,
+            after,
+            angular,
+        ) {
             (
                 Motion::Stopped {
                     input,
@@ -458,7 +464,7 @@ pub(super) fn replay_motion<'a>(
         world.mining_motion_clear_at_step(data, anchor.system, next_tick, before, after, angular)
     };
     let recovery_clear =
-        || world.pell_motion_clear(data, anchor.system, anchor.tick, before, after, angular);
+        || world.contract_sweep_clear(data, anchor.system, anchor.tick, before, after, angular);
     let crosses = || data.crosses_aperture(before, after);
     let station_clear = || data.motion_clear(before, after, angular);
     let mule_blocked = || {

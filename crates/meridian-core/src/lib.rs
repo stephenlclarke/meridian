@@ -42,6 +42,10 @@ pub mod falcon_mk_iv;
 pub mod falconet;
 mod flight;
 pub use flight::{ExtractionAction, ExtractionCustody, ExtractionProduct, ExtractionReview};
+pub use flight::{
+    Feeder, FeederActor, FeederId, FeederMeter, IsolationAction, IsolationProgrammer,
+    IsolationReview,
+};
 pub use flight::{PellAction, PellActor, PellActorId, PellBody, PellReview};
 pub mod freight;
 pub mod gaur_trader;

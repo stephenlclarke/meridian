@@ -664,6 +664,8 @@ fn actual_secret_base_release_spends_once_drains_shield_and_preserves_hull_cargo
         damage: w.damage.clone(),
         solar: w.solar.clone(),
         pell: w.pell.clone(),
+        isolation: w.isolation.clone(),
+        isolation_session: w.isolation_session.clone(),
         extraction: w.extraction.clone(),
         occupied_salvage: w.occupied_salvage.clone(),
         station_data: decoded.station_data,

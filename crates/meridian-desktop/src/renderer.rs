@@ -44,6 +44,7 @@ pub struct SceneEffects<'a> {
     pub mining: Option<asteroid_render::Scene<'a>>,
     pub missiles: &'a [meridian_core::ProjectileSnapshot],
     pub recovery: &'a [meridian_core::PellActor],
+    pub feeders: &'a [meridian_core::FeederActor],
     pub practice: Option<&'a [PracticeBeaconSnapshot; 3]>,
     pub celestial: Option<&'a crate::celestial::Scene>,
     pub docked: Option<&'a crate::docked_screens::Frame>,
@@ -85,7 +86,7 @@ pub struct Renderer {
     flight_view: FlightView,
     player_hull: meridian_core::PlayerHullKind,
     medusa_preview: bool,
-    recovery: [Option<crate::mule_render::showroom::FlightModelPass>; 3],
+    recovery: [Option<crate::mule_render::showroom::FlightModelPass>; 5],
     player_medusa: Option<crate::mule_render::showroom::FlightModelPass>,
     celestial: crate::celestial::Pass,
     mule: Option<crate::mule_render::Pass>,
@@ -282,7 +283,7 @@ impl Renderer {
             flight_view: FlightView::Front,
             player_hull: meridian_core::PlayerHullKind::Peregrine,
             medusa_preview: false,
-            recovery: [None, None, None],
+            recovery: [None, None, None, None, None],
             player_medusa: None,
             celestial,
             mule: None,
@@ -705,28 +706,38 @@ impl Renderer {
             pass.hide();
         }
         if let Some(station) = station
-            && !effects.recovery.is_empty()
+            && (!effects.recovery.is_empty() || !effects.feeders.is_empty())
         {
             let camera = internal_observer.unwrap_or(mesh::scene_camera_pose(snapshot, station)?);
-            for actor in effects.recovery {
-                use meridian_core::PellBody;
-                let slot = &mut self.recovery[match actor.id.body {
-                    PellBody::Cradle => 0,
-                    PellBody::Controller => 1,
-                    PellBody::Regulator => 2,
-                }];
+            let pell = effects.recovery.iter().map(|a| {
+                let i = match a.id.body {
+                    meridian_core::PellBody::Cradle => 0,
+                    meridian_core::PellBody::Controller => 1,
+                    meridian_core::PellBody::Regulator => 2,
+                };
+                (i, a.pose, a.id.body.model())
+            });
+            let feeders = effects.feeders.iter().map(|a| {
+                (
+                    3 + a.id.role as usize,
+                    a.pose,
+                    meridian_core::station::recovery::RecoveryModel::RenasFeeder,
+                )
+            });
+            for (index, pose, model) in pell.chain(feeders) {
+                let slot = &mut self.recovery[index];
                 if slot.is_none() {
                     *slot = Some(crate::mule_render::showroom::FlightModelPass::recovery(
                         &self.device,
                         &self.queue,
                         self.config.format,
-                        actor.id.body.model(),
+                        model,
                     )?);
                 }
                 if let Some(pass) = slot {
                     pass.prepare(
                         &self.queue,
-                        actor.pose,
+                        pose,
                         crate::mule_render::View {
                             camera,
                             flight: self.flight_view,

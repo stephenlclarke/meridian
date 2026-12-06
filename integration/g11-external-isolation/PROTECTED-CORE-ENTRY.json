@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "g11-external-isolation",
+  "undoBefore": [
+    "g09-identified-salvage"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/g11-external-isolation/PROTECTED-CORE-INVERSE.json",
+  "sha256": "60853c8be70f9dfe95b40ef38102f5b43c6257d0c72e354778c89c649cdb2ba0",
+  "base": "bfaabe5ad3d0561c10bc364958bdcbbac4a1873c",
+  "label": "External isolation work"
+}

@@ -89,7 +89,9 @@ impl World {
             size(|w| prepared.missiles.encode(w)) > size(|w| self.missiles.encode(w));
         let journal_grows = navigation.map(NavigationState::jump_sequence)
             != self.navigation.map(NavigationState::jump_sequence);
+        let feeder_growth = self.feeder_visit_growth(navigation);
         if *damage == self.damage
+            && feeder_growth == 0
             && mining.unchanged_since(&self.mining)
             && !traffic.proof_grows_from(&self.traffic)
             && !missile_growth
@@ -149,6 +151,9 @@ impl World {
         total = total
             .checked_sub(old)
             .and_then(|n| n.checked_add(new))
+            .ok_or(SaveError::TooLarge)?;
+        total = total
+            .checked_add(feeder_growth)
             .ok_or(SaveError::TooLarge)?;
         // A physical entry adds the actual supported main-station roster. The existing
         // airborne roster is absent. Rebinding changes no freight state or variable ID size.

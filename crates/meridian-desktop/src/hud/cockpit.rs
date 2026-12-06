@@ -48,6 +48,7 @@ pub struct Cockpit {
     sight: Option<reticle::Sight>,
     pub(crate) notice_placement: Option<notice::Placement>,
     pub view: FlightView,
+    feeder: Option<(meridian_core::Feeder, meridian_core::FeederMeter)>,
     pub shield: [Option<f32>; 2],
     pub energy: Option<f32>,
     pub heat: Option<f32>,
@@ -111,6 +112,10 @@ impl Cockpit {
             notice_placement: (flight.mode != FlightMode::Docked)
                 .then_some(notice::Placement::default()),
             view: world.flight_view(),
+            feeder: world.selected_work_target().and_then(|work| match work.id {
+                WorkTargetId::Feeder(id) => Some((id.role, world.feeder_meter(id.role)?)),
+                _ => None,
+            }),
             shield: [
                 combat.map(|c| {
                     c.player.front_shield_hundredths as f32
@@ -232,7 +237,9 @@ fn capture_scanner_targets(
             let color = match identity {
                 TargetIdentity::Station { .. } => GREEN,
                 TargetIdentity::Work(WorkTargetId::Asteroid(_)) => YELLOW,
-                TargetIdentity::Work(WorkTargetId::Pell(_) | WorkTargetId::Ore(_)) => CYAN,
+                TargetIdentity::Work(
+                    WorkTargetId::Feeder(_) | WorkTargetId::Pell(_) | WorkTargetId::Ore(_),
+                ) => CYAN,
                 TargetIdentity::Work(WorkTargetId::Wreck(_)) => BLUE,
                 TargetIdentity::Ship(id) => {
                     let actor = traffic
@@ -520,6 +527,47 @@ pub fn append(c: &Cockpit, width: u32, height: u32, out: &mut Vec<Vertex>) {
         flight_layout(width, height)
     };
     quad(out, [0.0, l.top, size[0], size[1]], [0.0, 0.0, 0.0], size);
+    if let Some((role, m)) = c.feeder {
+        let status = if m.verified {
+            "VERIFIED"
+        } else if m.open {
+            "OPEN"
+        } else {
+            "CONNECTED"
+        };
+        let name = if role == meridian_core::Feeder::Primary {
+            "PRIMARY"
+        } else {
+            "RESERVE"
+        };
+        let scale = l.scale.min(1.);
+        label(
+            out,
+            &format!(
+                "{name} {status}   SOURCE {:.1}   LOAD {:.1}",
+                f64::from(m.supply) / 60.,
+                f64::from(m.load) / 60.
+            ),
+            12.,
+            l.top - 44.,
+            scale,
+            CYAN,
+            size,
+        );
+        label(
+            out,
+            &format!(
+                "WORK {:.1}/20 S   VERIFY {:.1}/1 S",
+                f64::from(m.work_ticks) / 60.,
+                f64::from(m.verification_ticks) / 60.
+            ),
+            12.,
+            l.top - 31.,
+            scale,
+            CYAN,
+            size,
+        );
+    }
     line(out, [0.0, l.top], [size[0], l.top], YELLOW, size);
     label(
         out,

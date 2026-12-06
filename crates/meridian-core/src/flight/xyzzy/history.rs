@@ -101,6 +101,7 @@ impl State {
                     effect: AccountEffect::SecretRefill(index),
                 }),
         );
+        events.extend(world.isolation.iter().flat_map(|s| s.events()));
         events.extend(world.pell.iter().flat_map(|s| s.events()));
         events.extend(world.extraction.iter().flat_map(|s| s.events()));
         events.extend(world.jump_journal.account_events());

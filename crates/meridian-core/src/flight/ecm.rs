@@ -374,7 +374,8 @@ impl World {
         navigation: Option<super::NavigationState>,
         journal_growth: usize,
     ) -> Result<(), SaveError> {
-        if *candidate == self.ecm && journal_growth == 0 {
+        let feeder_growth = self.feeder_visit_growth(navigation);
+        if *candidate == self.ecm && journal_growth == 0 && feeder_growth == 0 {
             return Ok(());
         }
         let navigation_size = |navigation: Option<super::NavigationState>| {
@@ -391,6 +392,7 @@ impl World {
             .and_then(|n| n.checked_sub(navigation_size(self.navigation)))
             .and_then(|n| n.checked_add(navigation_size(navigation)))
             .and_then(|n| n.checked_add(journal_growth))
+            .and_then(|n| n.checked_add(feeder_growth))
             .ok_or(SaveError::TooLarge)?;
         if size > crate::save::MAX_SAVE_BYTES {
             return Err(SaveError::TooLarge);

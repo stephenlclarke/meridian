@@ -202,6 +202,7 @@ struct App {
     focused: bool,
     docked: Option<Docked>,
     commander_open: bool,
+    isolation_review: Option<meridian_core::IsolationReview>,
     pell_review: Option<meridian_core::PellReview>,
     extraction_review: Option<meridian_core::ExtractionReview>,
     modifiers: ModifiersState,
@@ -315,6 +316,7 @@ impl App {
             docked: None,
             commander_open: false,
             pell_review: None,
+            isolation_review: None,
             extraction_review: None,
             modifiers: ModifiersState::empty(),
             cursor: [0.0; 2],
@@ -737,6 +739,7 @@ impl App {
             menu.feedback("Confirm or cancel the current review first".into());
             return;
         }
+        self.game.world.clear_isolation_arm();
         self.commander_open = true;
         self.notice = Notice::default();
         self.clear_held_input();
@@ -744,6 +747,7 @@ impl App {
 
     fn leave_commander(&mut self) {
         self.commander_open = false;
+        self.isolation_review = None;
         self.pell_review = None;
         self.extraction_review = None;
         self.quit_failed = false;
@@ -753,6 +757,20 @@ impl App {
     // Returns false for shared profile and window shortcuts handled by key().
     fn commander_key(&mut self, code: KeyCode) -> bool {
         use meridian_core::ExtractionAction;
+        if let Some(review) = self.isolation_review {
+            match code {
+                KeyCode::Escape | KeyCode::KeyB => self.isolation_review = None,
+                KeyCode::Enter => match self.game.settle_isolation(review) {
+                    Ok(m) => {
+                        self.isolation_review = None;
+                        self.notice.set(m)
+                    }
+                    Err(e) => self.notice.warn(e),
+                },
+                _ => {}
+            }
+            return true;
+        }
         if let Some(review) = self.pell_review {
             match code {
                 KeyCode::Escape | KeyCode::KeyB => self.pell_review = None,
@@ -782,6 +800,20 @@ impl App {
             return true;
         }
         if self.game.playing() && !self.game.is_medusa_preview() {
+            use meridian_core::IsolationAction;
+            self.isolation_review = match code {
+                KeyCode::KeyV => self
+                    .game
+                    .world
+                    .review_isolation(IsolationAction::Return)
+                    .or_else(|| self.game.world.review_isolation(IsolationAction::Borrow)),
+                KeyCode::KeyY => self.game.world.review_isolation(IsolationAction::EndUnpaid),
+                _ => None,
+            };
+            if self.isolation_review.is_some() {
+                self.notice = Notice::default();
+                return true;
+            }
             self.pell_review = match code {
                 KeyCode::KeyJ => self
                     .game
@@ -1089,6 +1121,18 @@ impl App {
         let in_flight = self.game.world.snapshot().mode == FlightMode::Flight;
         if in_flight {
             match code {
+                KeyCode::Enter
+                    if self.game.world.selected_work_target().is_some_and(|t| {
+                        matches!(t.id, meridian_core::equipment::WorkTargetId::Feeder(_))
+                    }) =>
+                {
+                    match self.game.world.operate_isolation_programmer() {
+                        Ok(m) => self.notice.set(m.into()),
+                        Err(e) => self.notice.warn(e),
+                    }
+                    return;
+                }
+                KeyCode::KeyQ | KeyCode::Escape => self.game.world.clear_isolation_arm(),
                 KeyCode::Tab => return self.cycle_computer_target(),
                 KeyCode::KeyF => return self.toggle_computer_assistance(),
                 KeyCode::KeyT => return self.lock_computer_target(),
@@ -1214,6 +1258,12 @@ impl App {
         } else {
             Ok(None)
         };
+        if self.game.world.isolation_transition_ready() {
+            match self.game.commit_feeder_transition() {
+                Ok(m) => self.notice.set(m),
+                Err(e) => self.notice.warn(e),
+            }
+        }
         self.frame_feedback(result)
     }
 
@@ -1511,6 +1561,7 @@ impl App {
                         self.notice.text.as_deref(),
                         self.extraction_review,
                         self.pell_review,
+                        self.isolation_review,
                     )
                 }));
         }
@@ -1618,6 +1669,7 @@ impl App {
             self.pulse
                 .filter(|_| frame_refusal.is_none())
                 .map(|shot| match shot.contact {
+                    meridian_core::PulseContact::Feeder { id, .. } => id.role.name(),
                     meridian_core::PulseContact::Pell { id, .. } => id.body.label(),
                     PulseContact::AsteroidBlocked { .. } => "Laser blocked by rock",
                     PulseContact::Npc { .. } => "NPC hull struck",
@@ -1815,6 +1867,7 @@ impl App {
                 station,
                 SceneEffects {
                     recovery: &self.game.world.pell_actors(),
+                    feeders: &self.game.world.feeder_actors(),
                     mule: mule_scene,
                     traffic: traffic.as_ref(),
                     targeting: targeting.as_ref(),

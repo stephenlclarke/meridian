@@ -42,6 +42,10 @@ impl World {
         let owner = self.commander_id()?.seed();
         let hull = self.player_ship_id()?.ordinal();
         let receipts = [
+            self.isolation_clue().then_some(BaseClue::new(
+                "l337.contract/isolation-work",
+                "isolation-work-family-trace",
+            )),
             self.pell_clue().then_some(BaseClue::new(
                 "l337.contract/identified-salvage",
                 "identified-salvage-family-trace",

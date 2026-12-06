@@ -2155,3 +2155,93 @@ fn identified_salvage_commander_and_cockpit_use_the_earned_durable_profiles() {
     ok(profile.continue_saved());
     assert_eq!(profile.world.pell_custody(), Some([true, true]));
 }
+
+#[test]
+fn external_isolation_commander_reviews_and_cockpit_meter_survive_cold_continue() {
+    use meridian_core::{Feeder, IsolationAction, equipment::WorkTargetId};
+    let directory = TestDirectory::new();
+    let slot = directory.0.join("commander.meridian");
+    let desk = include_bytes!(
+        "../../../../integration/g11-external-isolation/avenor-before-loan.meridian"
+    );
+    ok(std::fs::write(&slot, desk));
+    let mut p = open(&directory.0);
+    ok(p.continue_saved());
+    let mut app = App::with_profile(p);
+    app.show_station_commander();
+    assert!(app.commander_key(KeyCode::KeyV));
+    let frame = ok(app.docked_frame(10., |_| Some([640., 480.])))
+        .unwrap_or_else(|| panic!("missing loan review"));
+    assert!(
+        frame
+            .labels
+            .iter()
+            .any(|l| l.text.contains("isolation programmer"))
+    );
+    assert!(app.commander_key(KeyCode::KeyB));
+    assert_eq!(ok(std::fs::read(&slot)), desk);
+    assert!(app.commander_key(KeyCode::KeyV));
+    assert!(app.commander_key(KeyCode::Enter));
+    assert_eq!(app.game.world.isolation_cargo(), 1);
+    assert!(app.commander_key(KeyCode::KeyY));
+    assert!(app.commander_key(KeyCode::Enter));
+    assert_eq!(app.game.world.isolation_cargo(), 0);
+    assert!(!app.game.world.isolation_clue());
+    drop(app);
+    let approach = include_bytes!(
+        "../../../../integration/g11-external-isolation/renas-primary-approach.meridian"
+    );
+    ok(std::fs::write(&slot, approach));
+    let mut p = open(&directory.0);
+    ok(p.continue_saved());
+    let mut app = App::with_profile(p);
+    for _ in app.game.world.scanner_targets() {
+        app.game_key(KeyCode::Tab);
+        if app
+            .game
+            .world
+            .selected_work_target()
+            .is_some_and(|t| matches!(t.id,WorkTargetId::Feeder(id) if id.role==Feeder::Primary))
+        {
+            break;
+        }
+    }
+    assert!(
+        app.game
+            .world
+            .selected_work_target()
+            .is_some_and(|t| matches!(t.id,WorkTargetId::Feeder(id) if id.role==Feeder::Primary))
+    );
+    app.game_key(KeyCode::Enter);
+    app.game_key(KeyCode::Enter);
+    for _ in 0..20 {
+        ok(app.game.world.step(Default::default()));
+    }
+    app.game_key(KeyCode::KeyQ);
+    for _ in 0..10 {
+        ok(app.game.world.step(Default::default()));
+    }
+    assert_eq!(
+        app.game
+            .world
+            .feeder_meter(Feeder::Primary)
+            .map(|s| s.work_ticks),
+        Some(20)
+    );
+    app.game_key(KeyCode::Enter);
+    app.game_key(KeyCode::Enter);
+    for _ in 20..1200 {
+        ok(app.game.world.step(Default::default()));
+    }
+    ok(app.game.commit_feeder_transition());
+    drop(app);
+    let mut p = open(&directory.0);
+    ok(p.continue_saved());
+    let m = p
+        .world
+        .feeder_meter(Feeder::Primary)
+        .unwrap_or_else(|| panic!("missing canonical feeder"));
+    assert!(m.open && !m.verified);
+    assert_eq!(m.verification_ticks, 0);
+    assert!(p.world.review_isolation(IsolationAction::Return).is_none());
+}

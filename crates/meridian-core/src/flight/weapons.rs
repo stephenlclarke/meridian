@@ -52,6 +52,10 @@ impl std::error::Error for FireError {}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PulseContact {
+    Feeder {
+        id: crate::FeederId,
+        distance: f64,
+    },
     Pell {
         id: crate::PellActorId,
         distance: f64,
@@ -417,6 +421,10 @@ impl World {
             .nearest_pell(pose, solid.unwrap_or(PULSE_RANGE))
             .filter(|(_, d)| solid.is_none_or(|wall| *d < wall));
         let solid = pell.map(|(_, d)| d).or(solid);
+        let feeder = self
+            .nearest_feeder(pose, solid.unwrap_or(PULSE_RANGE))
+            .filter(|(_, d)| solid.is_none_or(|s| *d < s));
+        let solid = feeder.map(|(_, d)| d).or(solid);
         let projectile = self
             .nearest_missile(pose, solid.unwrap_or(PULSE_RANGE))
             .filter(|(_, d)| solid.is_none_or(|wall| *d < wall));
@@ -449,6 +457,9 @@ impl World {
                 PulseContact::Projectile { id, distance },
                 distance,
             ));
+        }
+        if let Some((id, distance)) = feeder {
+            return Ok((practice, PulseContact::Feeder { id, distance }, distance));
         }
         if let Some((id, distance)) = pell {
             return Ok((practice, PulseContact::Pell { id, distance }, distance));
@@ -654,6 +665,10 @@ impl World {
             .map_err(|_| FireError::SequenceExhausted)?;
         let emission = impact.emission();
         impact.commit(self)?;
+        self.clear_isolation_arm();
+        if let PulseContact::Feeder { id, .. } = contact {
+            self.record_feeder_hit(id, emission, fitted_item_id, weapon, facing);
+        }
         if let PulseContact::Pell { id, .. } = contact {
             self.record_pell_hit(id, emission, fitted_item_id, weapon, facing);
         }

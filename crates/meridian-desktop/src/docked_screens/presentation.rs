@@ -117,6 +117,7 @@ pub(crate) fn commander_frame(
     notice: Option<&str>,
     extraction: Option<meridian_core::ExtractionReview>,
     pell: Option<meridian_core::PellReview>,
+    isolation: Option<meridian_core::IsolationReview>,
 ) -> Frame {
     use meridian_core::{ExtractionAction, FlightMode, navigation::OriginalNavigation};
 
@@ -137,7 +138,13 @@ pub(crate) fn commander_frame(
         ink: Ink::Cyan,
         clip: canvas,
     });
+    use meridian_core::IsolationAction;
     use meridian_core::PellAction;
+    let isolation_text=isolation.map(|review| match review.action{
+        IsolationAction::Borrow=>("Borrow Lerr's isolation programmer","Carry the original one-tonne programmer to Renas. Select each feeder with Tab. Face its enclosure at 50-150 m, within 2 degrees and 1 m/s. Press Return to review, then Return to arm. Hold for 20 seconds and verify zero flow for one more second. Return the same programmer to Avenor for 970 CR."),
+        IsolationAction::Return=>("Return Lerr's programmer","Return the original tool. Lerr pays 970 CR for both verified feeders. An ended job returns the tool unpaid."),
+        IsolationAction::EndUnpaid=>("End external isolation work","End the job unpaid. At Lerr's desk the original tool returns immediately. Elsewhere it stays in your hold until you return it to Lerr."),
+    });
     let pell_text=pell.map(|review|match review.action{
         PellAction::Accept=>("Identified salvage permission","Avenor reserves two tonnes for the PELL depot. In Renas, select each detached package near the wreck cradle with your salvage targeting module. Align the lower scoop and recover both originals. Return them to this depot for 880 CR."),
         PellAction::Receive=>("Return PELL depot property","Deliver the surviving originals. A complete, undamaged batch pays 880 CR and records the family trace."),
@@ -161,7 +168,7 @@ pub(crate) fn commander_frame(
                 "Avenor will recover the remaining contract property and close the permit without payment.",
             ),
         });
-    if let Some((title, detail)) = pell_text.or(extraction_text) {
+    if let Some((title, detail)) = isolation_text.or(pell_text).or(extraction_text) {
         label(&mut f, title, 16.0, 67.0, Ink::Yellow, canvas);
         let rows = wrapped(detail, ((v.width - 32.0) / 7.5) as usize);
         for (i, row) in rows.iter().enumerate() {
@@ -285,6 +292,16 @@ pub(crate) fn commander_frame(
     let mut notice_top = 199.0;
     if profile.playing() && !profile.is_medusa_preview() {
         let world = &profile.world;
+        for (action, key) in [
+            (IsolationAction::Borrow, "V Review external isolation work"),
+            (IsolationAction::Return, "V Return original programmer"),
+            (IsolationAction::EndUnpaid, "Y Review ending isolation work"),
+        ] {
+            if world.review_isolation(action).is_some() {
+                label(&mut f, key, 16., notice_top, Ink::Cyan, canvas);
+                notice_top += 20.;
+            }
+        }
         for (action, text) in [
             (PellAction::Accept, "J Review identified salvage"),
             (PellAction::Receive, "J Review PELL delivery"),
