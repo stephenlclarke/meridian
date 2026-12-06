@@ -198,6 +198,9 @@ impl World {
             .ok_or("Commander account unavailable")?;
         let mut state = self.contribution.clone();
         let new_account = if donate {
+            if !self.original_service_has_capacity() {
+                return Err("Original contract reservation limit reached".into());
+            }
             let next = account
                 .prepare_contribution()
                 .map_err(|e| format!("Contribution refused: {e:?}"))?;
@@ -269,6 +272,7 @@ mod tests {
         let mut world = crate::flight::solar::tests::earned_cedamar(19407);
         let opening = world.save_bytes().unwrap();
         let cash = world.credits_tenths().unwrap();
+        let original_records = world.original_service_occupancy();
         let hold = world.service_snapshot().unwrap().used_tonnes;
         let first = world.review_mutual_contribution().unwrap();
         assert!(
@@ -306,6 +310,10 @@ mod tests {
         assert_eq!(cold.service_snapshot().unwrap().used_tonnes, hold);
         assert_eq!(cold.mutual_contribution_count(), 1);
         assert_eq!(
+            cold.original_service_occupancy(),
+            (original_records.0 + 1, original_records.1)
+        );
+        assert_eq!(
             cold.unwritten_route_clue_progress()
                 .unwrap()
                 .earned
@@ -342,6 +350,39 @@ mod tests {
         world.contribution.donations[0].cash_before -= 1;
         world.contribution.donations[0].revision -= 1;
         assert!(world.save_bytes().is_err());
+    }
+
+    #[test]
+    fn full_portfolio_refuses_payment_but_permits_decline_at_the_real_cedamar_board() {
+        let mut world = World::new_commander(19408).unwrap();
+        let trade = world
+            .review_navigation_trade(crate::NavigationTradeAction::Accept, 0)
+            .unwrap();
+        world.prepare_navigation_trade(trade, 0).unwrap().commit();
+        let flight = world
+            .review_flight_reception(crate::FlightReceptionAction::Accept, 0)
+            .unwrap();
+        world.prepare_flight_reception(flight, 0).unwrap().commit();
+        crate::flight::practice::tests::consent(&mut world);
+        assert_eq!(world.original_service_occupancy(), (3, 3));
+        let funded = crate::flight::equipment::tests::earned_from(world);
+        let mut world = crate::flight::solar::tests::earned_cedamar_from(funded);
+        let review = world.review_mutual_contribution().unwrap();
+        let opening = world.save_bytes().unwrap();
+        assert_eq!(world.original_service_occupancy(), (3, 3));
+        let result = world.publish_mutual_contribution(review, true, |_| -> Result<(), String> {
+            panic!("full portfolio wrote a save")
+        });
+        assert_eq!(
+            result.unwrap_err(),
+            "Original contract reservation limit reached"
+        );
+        assert_eq!(world.save_bytes().unwrap(), opening);
+        world
+            .publish_mutual_contribution(review, false, |_| Ok::<_, String>(()))
+            .unwrap();
+        assert_eq!(world.original_service_occupancy(), (3, 3));
+        assert_eq!(world.mutual_contribution_count(), 0);
     }
 
     #[test]

@@ -2,7 +2,7 @@
 
 ## Cedamar relief contribution
 
-After entering the Cedamar port, open Commander details and press R to review the relief reserve offer. A confirmed donation costs 500 CR. The first donation earns the mutual-contribution family clue. Donations and declines consume the current simulation hour. Back leaves the offer open. The [earned Cedamar arrival](../integration/g13-mutual-contribution/cedamar-arrival.meridian) is a separate playable save captured from the core corridor regression. Copy it to an empty test profile as `commander.meridian` to try either decision with 2,571.9 CR.
+After entering the Cedamar port, open Commander details and press R to review the relief reserve offer. A confirmed donation costs 500 CR. The first donation earns the mutual-contribution family clue. A donation uses one retained contract record and requires a free contract slot. Donations and declines consume the current simulation hour. Back leaves the offer open. The [earned Cedamar arrival](../integration/g13-mutual-contribution/cedamar-arrival.meridian) is a separate playable save captured from the core corridor regression. Copy it to an empty test profile as `commander.meridian` to try either decision with 2,571.9 CR.
 
 ## Cedamar clinic corridor
 

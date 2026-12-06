@@ -259,7 +259,7 @@ impl World {
         }
         Ok(())
     }
-    // Only implemented owners count: original G02, G04, T02, T01 and T04.
+    // Settled donations retain a contract record and release their active slot immediately.
     pub(super) fn original_service_occupancy(&self) -> (usize, usize) {
         let (records, active) = self.flight_reception.occupancy();
         let (t04_records, t04_active) = self.navigation_trade.occupancy();
@@ -267,6 +267,7 @@ impl World {
         let practice_count = self.practice_history.len() + usize::from(self.practice.is_some());
         (
             records
+                + self.contribution.count() as usize
                 + passenger_records
                 + t04_records
                 + practice_count

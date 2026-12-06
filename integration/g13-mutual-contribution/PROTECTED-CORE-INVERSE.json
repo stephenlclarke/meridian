@@ -33,6 +33,22 @@
         }
       ]
     },
+    "flight/flight_reception.rs": {
+      "beforeSHA256": "66613ec89ba35f5dc6a398f7548ddc1c304c39674a9d20a34ec4467fcfa80984",
+      "afterSHA256": "076f3ed84ce68067cae9cbc88ef84fb9b7d86a3d691a2353004328d462a3b4e9",
+      "hunks": [
+        {
+          "offset": 7723,
+          "before": "    // Only implemented owners count: original G02, G04, T02, T01 and T04.\n",
+          "after": "    // Settled donations retain a contract record and release their active slot immediately.\n"
+        },
+        {
+          "offset": 8245,
+          "before": "",
+          "after": "                + self.contribution.count() as usize\n"
+        }
+      ]
+    },
     "flight/persistence.rs": {
       "beforeSHA256": "bb87f33082373c193045b436e09ce093cadce5516a7c070667910c4844f4160f",
       "afterSHA256": "dd5dae88f3d4be50d200841389e1f9aefe403d8e64dd8b6f6e3d6f66cc4b161f",

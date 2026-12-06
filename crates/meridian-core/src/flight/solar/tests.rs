@@ -1056,7 +1056,10 @@ pub(in crate::flight) fn journey_by_clinic_corridor(world: &mut World, station: 
 }
 
 pub(in crate::flight) fn earned_cedamar(seed: u64) -> World {
-    let mut world = earned_world(seed);
+    earned_cedamar_from(earned_world(seed))
+}
+
+pub(in crate::flight) fn earned_cedamar_from(mut world: World) -> World {
     module(&mut world, ModuleKind::FuelScoops);
     module(&mut world, ModuleKind::FuelStorage);
     module(&mut world, ModuleKind::FuelStorage);
