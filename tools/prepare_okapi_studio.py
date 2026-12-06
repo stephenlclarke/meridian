@@ -6,8 +6,10 @@ import math
 from pathlib import Path
 import tomllib
 
+from atomic_asset_output import checked_directory, checked_file, replace_output, temporary_path
+from hull_source_replay import studio_materials, studio_textures
 from prepare_okapi_geometry import (
-    ASSETS, DETAIL, PINS, authenticate, prepare, require,
+    ASSETS, DETAIL, PINS, ROOT, authenticate, prepare, require,
 )
 from verify_okapi_geometry import INTEGRATION, verify
 
@@ -53,18 +55,10 @@ def definition():
         'roundingMetres': rounding,
         'detail': mesh(detail, groups[:DETAIL[0]]),
         'native': mesh(native, groups[DETAIL[0]:]),
-        'materials': [
-            {'name': row['name'], 'rgb': [row['colour'] >> shift & 255 for shift in (24, 16, 8)],
-             'alpha': row['colour'] & 255, 'emissive': row['emissive']}
-            for row in detail['materials']
-        ],
+        'materials': studio_materials(detail),
         'faceMaterials': detail['faceMaterials'],
         'nativeFaceMaterials': native['faceMaterials'],
-        'faceTextures': [
-            {'uv': row['uv'], 'texture': detail['textures'][row['texture']]['asset']
-             if row['texture'] >= 0 else None}
-            for row in detail['faceTextures']
-        ],
+        'faceTextures': studio_textures(detail),
         'engineering': None,
         'flight': {'maxSpeed': tomllib.loads((ASSETS / 'resource.toml').read_text())['game']['speed']},
         'clearances': probes,
@@ -80,16 +74,31 @@ def definition():
     }
 
 
-def main():
+def studio_output(selected, check):
+    require('..' not in selected.parts, 'Okapi Studio path must not contain parent components')
+    path, scratch = temporary_path(selected.absolute())
+    if path != OUTPUT:
+        require(path.suffix == '.json' and path.is_relative_to(scratch) and not path.is_relative_to(ROOT),
+                'Choose the Okapi Studio definition or a temporary JSON file')
+    checked_directory(path.parent)
+    path = checked_file(path)
+    if check:
+        require(path.is_file(), 'Okapi check requires an existing definition')
+    return path
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', type=Path, default=OUTPUT)
+    parser.add_argument('--output', type=Path, default=OUTPUT,
+                        help='canonical Okapi definition or a JSON file in the system temporary directory')
     parser.add_argument('--check', action='store_true')
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    output = studio_output(args.output, args.check)
     data = (json.dumps(definition(), allow_nan=False, separators=(',', ':')) + '\n').encode()
     if args.check:
-        require(args.output.read_bytes() == data, 'changed Okapi Hull Studio definition')
+        require(output.read_bytes() == data, 'changed Okapi Hull Studio definition')
     else:
-        args.output.write_bytes(data)
+        replace_output(output, data)
 
 
 if __name__ == '__main__':

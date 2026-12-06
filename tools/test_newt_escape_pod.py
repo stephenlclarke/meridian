@@ -3,17 +3,24 @@
 from copy import deepcopy
 import hashlib
 import json
+import math
 from pathlib import Path
 import shutil
 import tempfile
 import unittest
 
-from prepare_newt_escape_pod_studio import ASSETS, OUTPUT, RAW_TENSOR_OUTPUT, authenticated, definition
+from prepare_newt_escape_pod_studio import ASSETS, OUTPUT, RAW_TENSOR_OUTPUT, ROOT, authenticated, definition
 from verify_newt_escape_pod import check_group, geometry
 from measure_newt_escape_pod_fit import audit
 
 
 class NewtEscapePodTests(unittest.TestCase):
+    def test_all_replay_pins_match(self):
+        criteria=json.loads(OUTPUT.with_name('CRITERIA.json').read_bytes())
+        for name,expected in criteria['replayPins'].items():
+            with self.subTest(path=name):
+                self.assertEqual(hashlib.sha256((ROOT/name).read_bytes()).hexdigest(),expected)
+
     def test_original_native_mesh_and_glass_fan_are_preserved(self):
         original,_,_=authenticated(ASSETS); package=definition()
         self.assertEqual(package,json.loads(OUTPUT.read_bytes()))
@@ -68,6 +75,16 @@ class NewtEscapePodTests(unittest.TestCase):
         for domain in ('detailed','native'):
             self.assertEqual(actual['summary'][domain]['largestSample']['certifiedLowerMillimetres'],19)
             self.assertEqual(actual['summary'][domain]['fullUpperMillimetres'],29)
+
+    def test_support_rounding_requires_exact_value(self):
+        package=json.loads(OUTPUT.read_bytes())
+        report=json.loads(OUTPUT.with_name('NORMALIZED-VALIDATOR-REPORT.json').read_bytes())
+        check_group(report,package)
+        for invalid in (math.nextafter(.02,0),math.nextafter(.02,math.inf),0,1,True,'0.02',None,math.nan,math.inf):
+            with self.subTest(rounding=invalid):
+                report['supportGroups'][0]['roundingMetres']=invalid
+                with self.assertRaisesRegex(ValueError,'Wrong physical support group'):
+                    check_group(report,package)
 
     def test_source_mutation_refused(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -12,7 +12,7 @@ import trimesh
 
 import measure_goshawk_surface_fit as fit
 from vulture_mk_i_exact_fit import TriangleIndex, bound_fan, full_upper, grid_index
-from prepare_vulture_mk_i_geometry import DETAIL, NATIVE, PIECES, require
+from prepare_vulture_mk_i_geometry import DETAIL, NATIVE, PIECES, document, require
 
 
 ASSETS = Path(__file__).resolve().parents[1] / 'assets/fleet/sh037'
@@ -123,7 +123,7 @@ def main():
     parser.add_argument('--difference', action='store_true')
     args = parser.parse_args()
     report = original_difference() if args.difference else audit()
-    sys.stdout.buffer.write((json.dumps(report, indent=2) + '\n').encode('utf-8'))
+    sys.stdout.buffer.write(document(report))
 
 
 if __name__ == '__main__':
