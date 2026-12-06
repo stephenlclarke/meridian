@@ -101,6 +101,16 @@ impl Panel {
     ) -> Self {
         use meridian_core::InductionAction;
         match action {
+            Some(InductionAction::RegisterArk) => {
+                return Self::new(
+                    WAYFARER_INDUCTION,
+                    &[
+                        "Register the custodian's original Saiga for the Lareria route.",
+                        "The ark carries 40 seed tonnes and six crew. Its fuel escrow holds 1,000 CR.",
+                        "Enter reserves this ark. Escape leaves its stock with the custodian.",
+                    ],
+                );
+            }
             Some(InductionAction::BorrowVaultKey) => {
                 return Self::new(
                     WAYFARER_INDUCTION,

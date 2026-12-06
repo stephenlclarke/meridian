@@ -92,7 +92,7 @@ pub use practice::{
 mod c08_induction;
 mod profit_scan;
 mod services;
-pub use c08_induction::{InductionAction, InductionReview};
+pub use c08_induction::{ArkIdentity, ArkManifest, ArkStock, InductionAction, InductionReview};
 pub use profit_scan::{ProfitDestination, ProfitDetail};
 mod medusa_lasers;
 mod weapons;

@@ -1414,8 +1414,7 @@ fn c08_workshop_original_failed_cassette_is_serviced_and_returned_to_enmadan_at_
 }
 
 #[cfg(c08_original_development_pack)]
-#[test]
-fn c08_seed_custodian_loans_one_key_after_repair_and_keeps_it_open_at_lareria() {
+fn c08_earned_enlirin_key() -> World {
     use crate::flight::InductionAction::*;
     let mut world = c08_commissioned_renas_visit();
     for (system, action) in [
@@ -1452,9 +1451,18 @@ fn c08_seed_custodian_loans_one_key_after_repair_and_keeps_it_open_at_lareria() 
     world
         .confirm_wayfarer_induction(&review, |_| Ok(()))
         .unwrap();
-    let mut world = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    let world = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
     assert_eq!(world.service_snapshot().unwrap().used_tonnes, hold + 1);
-    assert!(world.review_wayfarer_induction().is_err());
+    world
+}
+#[cfg(c08_original_development_pack)]
+#[test]
+fn c08_seed_custodian_loans_one_key_after_repair_and_keeps_it_open_at_lareria() {
+    let mut world = c08_earned_enlirin_key();
+    assert_ne!(
+        world.review_wayfarer_induction().map(|r| r.action()),
+        Ok(crate::InductionAction::BorrowVaultKey)
+    );
     journey_by_clinic_corridor(&mut world, SystemId::NAVIDOR);
     journey_by_clinic_corridor(&mut world, SystemId::LARERIA);
     let world = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
@@ -1463,4 +1471,63 @@ fn c08_seed_custodian_loans_one_key_after_repair_and_keeps_it_open_at_lareria() 
         Some("Enlirin's original 1 t vault key is on loan for the Lareria ark reception.")
     );
     assert!(world.review_wayfarer_induction().is_err());
+}
+
+#[cfg(c08_original_ark_pack)]
+#[test]
+fn c08_ark_registers_one_separate_crew_seed_stock_and_escrow_at_enlirin() {
+    use crate::{ArkStock, InductionAction};
+    let mut w = c08_earned_enlirin_key();
+    let funds = w.credits_tenths();
+    let hold = w.service_snapshot().unwrap().used_tonnes;
+    let before = w.save_bytes().unwrap();
+    let review = w.review_wayfarer_induction().unwrap();
+    assert_eq!(review.action(), InductionAction::RegisterArk);
+    assert!(
+        w.confirm_wayfarer_induction(&review, |_| Err::<(), _>("refused".into()))
+            .is_err()
+    );
+    assert_eq!(w.save_bytes().unwrap(), before);
+    assert!(w.wayfarer_registered_ark().is_none());
+    let bytes = w
+        .confirm_wayfarer_induction(&review, |b| Ok(b.to_vec()))
+        .unwrap();
+    let cold = World::from_save_bytes(&bytes).unwrap();
+    let manifest = cold.wayfarer_registered_ark().unwrap();
+    assert_eq!(
+        manifest
+            .stock()
+            .collect::<std::collections::HashSet<_>>()
+            .len(),
+        46
+    );
+    assert_eq!(
+        manifest
+            .stock()
+            .filter(|(_, unit)| matches!(unit, ArkStock::Crew(_)))
+            .count(),
+        6
+    );
+    assert_eq!(
+        manifest
+            .stock()
+            .filter(|(_, unit)| matches!(unit, ArkStock::Seed(_)))
+            .count(),
+        40
+    );
+    assert_eq!(manifest.route.first(), Some(&SystemId::ENLIRIN));
+    assert_eq!(manifest.route.last(), Some(&SystemId::LARERIA));
+    for pair in manifest.route.windows(2) {
+        let d = crate::navigation::OriginalNavigation::bundled()
+            .unwrap()
+            .distance_ly(pair[0], pair[1])
+            .unwrap();
+        assert!(d > 0.0 && d <= cold.jump_reach_ly().unwrap().min(9.0));
+    }
+    assert_eq!(manifest.custodian_escrow_tenths, 10_000);
+    assert_eq!(manifest.fuel_tenths_ly, 130);
+    assert_eq!(cold.credits_tenths(), funds);
+    assert_eq!(cold.service_snapshot().unwrap().used_tonnes, hold);
+    assert!(cold.review_wayfarer_induction().is_err());
+    assert_eq!(w.wayfarer_registered_ark(), Some(manifest));
 }

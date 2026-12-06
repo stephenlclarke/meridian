@@ -39,3 +39,9 @@ Fly to the Renas main orbital. The repair desk can restore continuity on that ca
 After the repair at Renas, travel through Navidor and dock at Enlirin. Open Commander, press **W** and review the custodian’s loan. **Enter** takes the original one-tonne key. **Escape** leaves it at the desk. The custodian retains ownership. Continue preserves the loan and carrier loss records the original key as lost.
 
 The intended receiver is the Lareria seed ark desk. The ark must deliver its own seed vault and crew before reception. The current build carries the key through a Lareria visit and keeps the loan open.
+
+## Registering the original seed ark
+
+For a development build with the verified induction pack, set `MERIDIAN_C08_DEVELOPMENT_ARK_PACK` to the absolute path of the separate frozen `l337-wayfarer-seed-ark` directory. The build checks the original manifest, Lua module and Haflinger model. The clinic and loan stages work with the induction pack alone.
+
+With the key aboard, return to **W** at Enlirin. **Enter** reserves the custodian’s SH061 for the actual least-hop route to Lareria. The fit limits the route by both drives and the escort tank. The ark has 13 LY of fuel and a 9 LY drive. Its forty identified seed tonnes, six identified crew and 1,000 CR fuel escrow belong to the custodian. The commander keeps the key. Registration records the reservation and route before the flight.

@@ -286,6 +286,7 @@ impl World {
                 + usize::from(self.c08.sample.is_some())
                 + usize::from(self.c08.cassette.is_some())
                 + usize::from(self.c08.seed_key.is_some())
+                + usize::from(self.c08.ark.is_some())
                 + passenger_records
                 + t04_records
                 + practice_count
