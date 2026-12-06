@@ -773,7 +773,7 @@ impl App {
             && let Some(review) = self.game.world.review_mutual_contribution()
         {
             self.contribution_review = Some(review);
-            self.notice.set("Donate 500 CR to the Cedamar Orbital Relief Reserve. No cash reward, refund or privilege. Enter: Donate | X: Decline this hourly offer | B: Back".into());
+            self.notice = Notice::default();
             return true;
         }
 
@@ -1467,7 +1467,12 @@ impl App {
             return Ok(viewport(renderer)
                 .and_then(|[width, height]| ui::Viewport::new(width, height))
                 .map(|viewport| {
-                    ui::commander_frame(&self.game, viewport, self.notice.text.as_deref())
+                    ui::commander_frame(
+                        &self.game,
+                        viewport,
+                        self.notice.text.as_deref(),
+                        self.contribution_review.is_some(),
+                    )
                 }));
         }
         Self::build_docked_frame(

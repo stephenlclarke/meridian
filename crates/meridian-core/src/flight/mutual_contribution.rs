@@ -5,10 +5,6 @@ use crate::{
     save::{Reader, SaveError, Writer},
 };
 
-const CEDAMAR: SystemId = SystemId {
-    galaxy: 0,
-    system: 85,
-};
 pub const DONATION_TENTHS: u32 = 5000;
 const HOUR: u64 = 3600 * 60;
 const MAX_DONATIONS: usize = 128;
@@ -42,7 +38,7 @@ impl Offer {
     fn validate(self, world: &World) -> Result<(), SaveError> {
         let dock = self.dock;
         let nav = world.navigation.ok_or(INVALID)?;
-        if dock.system() != CEDAMAR
+        if dock.system() != SystemId::CEDAMAR
             || dock.origin() != DockOrigin::PhysicalEntry
             || Some(dock.owner()) != world.commander_id()
             || Some(dock.ship()) != world.player_ship_id()
@@ -165,7 +161,7 @@ impl World {
         let dock = self.current_dock_context()?;
         let tick = self.state.tick;
         let hour = tick / HOUR;
-        if dock.system() != CEDAMAR
+        if dock.system() != SystemId::CEDAMAR
             || dock.origin() != DockOrigin::PhysicalEntry
             || !self.contribution.available(hour)
         {
@@ -266,6 +262,86 @@ mod tests {
                 .earned
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn earned_cedamar_donate_decline_and_cold_continue_join_the_wallet_and_clue() {
+        let mut world = crate::flight::solar::tests::earned_cedamar(19407);
+        let opening = world.save_bytes().unwrap();
+        let cash = world.credits_tenths().unwrap();
+        let hold = world.service_snapshot().unwrap().used_tonnes;
+        let first = world.review_mutual_contribution().unwrap();
+        assert!(
+            world
+                .publish_mutual_contribution(first, true, |_| Err::<(), _>("disk full"))
+                .is_err()
+        );
+        assert_eq!(world.save_bytes().unwrap(), opening);
+
+        let mut declined = World::from_save_bytes(&opening).unwrap();
+        assert!(
+            declined
+                .publish_mutual_contribution(first, true, |_| Ok::<_, String>(()))
+                .is_err()
+        );
+        let review = declined.review_mutual_contribution().unwrap();
+        let declined_save = declined
+            .publish_mutual_contribution(review, false, |bytes| Ok::<_, String>(bytes.to_vec()))
+            .unwrap();
+        let declined = World::from_save_bytes(&declined_save).unwrap();
+        assert_eq!(declined.credits_tenths(), Some(cash));
+        assert_eq!(declined.mutual_contribution_count(), 0);
+        assert!(declined.review_mutual_contribution().is_none());
+        let saved = world
+            .publish_mutual_contribution(first, true, |bytes| Ok::<_, String>(bytes.to_vec()))
+            .unwrap();
+        assert_eq!(saved, world.save_bytes().unwrap());
+        assert!(
+            world
+                .publish_mutual_contribution(first, true, |_| Ok::<_, String>(()))
+                .is_err()
+        );
+        let cold = World::from_save_bytes(&saved).unwrap();
+        assert_eq!(cold.credits_tenths(), Some(cash - DONATION_TENTHS));
+        assert_eq!(cold.service_snapshot().unwrap().used_tonnes, hold);
+        assert_eq!(cold.mutual_contribution_count(), 1);
+        assert_eq!(
+            cold.unwritten_route_clue_progress()
+                .unwrap()
+                .earned
+                .iter()
+                .filter(|clue| clue.clue_id == "mutual-contribution-family-trace")
+                .count(),
+            1
+        );
+        assert!(cold.review_mutual_contribution().is_none());
+
+        let mut next = cold;
+        while next.snapshot().tick / HOUR == first.hour {
+            next.step(crate::FlightInput::default()).unwrap();
+        }
+        let review = next.review_mutual_contribution().unwrap();
+        let saved = next
+            .publish_mutual_contribution(review, true, |bytes| Ok::<_, String>(bytes.to_vec()))
+            .unwrap();
+        let next = World::from_save_bytes(&saved).unwrap();
+        assert_eq!(next.credits_tenths(), Some(cash - 2 * DONATION_TENTHS));
+        assert_eq!(next.mutual_contribution_count(), 2);
+        assert_eq!(
+            next.unwritten_route_clue_progress()
+                .unwrap()
+                .earned
+                .iter()
+                .filter(|c| c.clue_id == "mutual-contribution-family-trace")
+                .count(),
+            1
+        );
+
+        world.contribution.donations[0].cash_before += 1;
+        assert!(world.save_bytes().is_err());
+        world.contribution.donations[0].cash_before -= 1;
+        world.contribution.donations[0].revision -= 1;
+        assert!(world.save_bytes().is_err());
     }
 
     #[test]

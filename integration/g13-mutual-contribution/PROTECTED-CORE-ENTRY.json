@@ -12,7 +12,7 @@
   ],
   "undoAfter": [],
   "manifest": "integration/g13-mutual-contribution/PROTECTED-CORE-INVERSE.json",
-  "base": "8e0da40ec4cb5947a6d9d7f7b0f71570aff21bdc",
-  "sha256": "e00437c830b2cdca74085ef3ae6a01fc1517e562171dc6cb993461610cdd5fc8",
+  "base": "0e5a45ba8fa0a422c6b74f4b92eb2146fac681d3",
+  "sha256": "43baafc31063bc57284de19214f9607e2354167ce1fc69fc25979d5625828c07",
   "label": "Cedamar mutual relief contribution"
 }
