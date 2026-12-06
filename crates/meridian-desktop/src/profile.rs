@@ -704,6 +704,18 @@ impl Profile {
                     reference.cycle
                 ));
             }
+            if self.world.charter_measured_receivers() == 3
+                && let Some(reading) = self.world.charter_receiver_reading()
+                && let Some(heads) = self.world.charter_repeaters()
+            {
+                let head = heads[usize::from(reading.ordinal)];
+                panel.lines.push(format!(
+                    "Repeater {}: requested {}, applied {}. Left/right changes one detent.",
+                    reading.ordinal + 1,
+                    head.requested_detent,
+                    head.applied_detent
+                ));
+            }
             if let Some(run) = self.world.charter_reference_exposure() {
                 panel.lines.push(format!(
                     "Continuous sight {:.1} s. {}",
@@ -721,6 +733,25 @@ impl Profile {
             Err(reason) => (None, Panel::charter_status(reason)),
         }
     }
+    pub(crate) fn turn_charter_repeater(&mut self, increase: bool) -> Result<String, String> {
+        self.require_profile()?;
+        let store = self
+            .store
+            .as_ref()
+            .ok_or("Choose a writable commander profile first.")?;
+        let published = self.world.turn_charter_repeater(increase, |bytes| {
+            store
+                .save(bytes, MAX_SAVE_FILE_BYTES)
+                .map_err(|e| e.to_string())
+        })?;
+        self.has_save = true;
+        self.session.invalidate();
+        publication_message(
+            published,
+            "Repeater control saved. The setting takes effect at the next reference pulse.".into(),
+        )
+    }
+
     pub(crate) fn confirm_charter(
         &mut self,
         review: meridian_core::CharterInquiryReview,

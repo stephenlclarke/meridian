@@ -492,7 +492,18 @@ impl App {
             .as_ref()
             .is_some_and(|p| p.title == crate::help::CHARTER_INQUIRY)
         {
-            if !repeat && code == KeyCode::Enter {
+            if !repeat
+                && matches!(code, KeyCode::ArrowLeft | KeyCode::ArrowRight)
+                && self.game.world.charter_measured_receivers() == 3
+            {
+                let message = self
+                    .game
+                    .turn_charter_repeater(code == KeyCode::ArrowRight)
+                    .unwrap_or_else(|err| err);
+                let (_, mut panel) = self.game.charter_review_panel();
+                panel.lines.push(message);
+                self.help = Some(panel);
+            } else if !repeat && code == KeyCode::Enter {
                 if let Some(review) = self.charter_review.take() {
                     let message = self
                         .game

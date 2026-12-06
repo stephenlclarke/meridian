@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "c01-charter-bench",
+  "undoBefore": [
+    "c01-charter-observation"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/c01-charter-bench/PROTECTED-CORE-INVERSE.json",
+  "base": "9ce2a0de56df2ec48a0ed9868196343b4fd3f72f",
+  "label": "Charter manual repeater controls",
+  "sha256": "92f1631bc9758d2b368f85621c0c6ff6098e96149428ccb64d5da91ed2bfd542"
+}

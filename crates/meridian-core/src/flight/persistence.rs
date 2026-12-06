@@ -17,6 +17,7 @@ use crate::station_services::{SavedServiceSummary, StationMarkets};
 const MAGIC: &[u8; 8] = b"MERSAVE1";
 // A route is optional in v17. The exact legacy encoding is retained when no
 // route exists; a distinct tag separates the additive trailer from corruption.
+const BENCH_MAGIC: &[u8; 8] = b"MERC01B1";
 const OBSERVATION_MAGIC: &[u8; 8] = b"MERC01O1";
 const DEPLOYMENT_MAGIC: &[u8; 8] = b"MERC01F1";
 const CHARTER_MAGIC: &[u8; 8] = b"MERC01Q1";
@@ -336,16 +337,17 @@ impl World {
         commerce: &Commerce<'_>,
     ) -> Result<Writer, SaveError> {
         let mut w = Writer::new();
-        w.bytes
-            .extend(if !self.charter_inquiry.measurements.is_empty() {
-                OBSERVATION_MAGIC
-            } else if self.charter_inquiry.deployment.is_some() {
-                DEPLOYMENT_MAGIC
-            } else if self.charter_mandate().is_some() {
-                CHARTER_MAGIC
-            } else {
-                MAGIC
-            });
+        w.bytes.extend(if !self.charter_inquiry.bench.is_empty() {
+            BENCH_MAGIC
+        } else if !self.charter_inquiry.measurements.is_empty() {
+            OBSERVATION_MAGIC
+        } else if self.charter_inquiry.deployment.is_some() {
+            DEPLOYMENT_MAGIC
+        } else if self.charter_mandate().is_some() {
+            CHARTER_MAGIC
+        } else {
+            MAGIC
+        });
         w.u16(SAVE_VERSION);
         w.bytes.extend(CONTENT);
         let base_fingerprint = if self.solar.legacy_header() {
@@ -425,6 +427,10 @@ impl World {
                 if !self.charter_inquiry.measurements.is_empty() {
                     w.bytes.extend(OBSERVATION_MAGIC);
                     self.charter_inquiry.measurements.encode(&mut w);
+                    if !self.charter_inquiry.bench.is_empty() {
+                        w.bytes.extend(BENCH_MAGIC);
+                        self.charter_inquiry.bench.encode(&mut w);
+                    }
                 }
             }
         }
@@ -505,7 +511,8 @@ impl World {
         }
         let mut header = Reader::new(body);
         let magic = header.fixed::<8>()?;
-        let observation_expected = &magic == OBSERVATION_MAGIC;
+        let bench_expected = &magic == BENCH_MAGIC;
+        let observation_expected = &magic == OBSERVATION_MAGIC || bench_expected;
         let deployment_expected = &magic == DEPLOYMENT_MAGIC || observation_expected;
         let charter_expected = &magic == CHARTER_MAGIC || deployment_expected;
         if &magic != MAGIC && !charter_expected {
@@ -705,6 +712,13 @@ impl World {
                 super::charter_inquiry::Measurements::decode(&mut r)?;
             tag = next_tag(&mut r)?;
         }
+        if bench_expected {
+            if tag != Some(*BENCH_MAGIC) {
+                return Err(SaveError::InvalidEncoding);
+            }
+            candidate.charter_inquiry.bench = super::charter_inquiry::Bench::decode(&mut r)?;
+            tag = next_tag(&mut r)?;
+        }
         if cut_expected {
             if tag != Some(*OCCUPIED_CUT_EXTENSION) {
                 return Err(SaveError::InvalidEncoding);
@@ -838,6 +852,7 @@ impl World {
             if let Some(deployment) = &self.charter_inquiry.deployment {
                 deployment.validate(self, mandate)?;
                 self.charter_inquiry.measurements.validate(self)?;
+                self.charter_inquiry.bench.validate(self)?;
             }
         }
         self.solar.validate(self, account, commerce.modular)?;
