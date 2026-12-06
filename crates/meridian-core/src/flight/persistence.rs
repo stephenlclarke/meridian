@@ -600,6 +600,7 @@ impl World {
             missiles,
             ammunition,
             modular,
+            outlook_runtime: super::modular::outlook::Runtime::default(),
             xyzzy,
             emp,
             ecm: super::ecm::State::default(),

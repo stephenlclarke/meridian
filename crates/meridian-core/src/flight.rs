@@ -50,6 +50,7 @@ pub use flight_reception::{
     FlightReceptionSnapshot, FlightReceptionTrace, FlightView, PreparedFlightReception,
 };
 mod modular;
+pub use modular::outlook::{Marker as OutlookMarker, MarkerId as OutlookMarkerId};
 pub use modular::{
     CABIN_TONNES, CabinGrade, CabinStatus, FittedFuelScoops, FittedMiningTool, FuelScoopsSnapshot,
     ModularEquipmentSnapshot, ModuleAction, ModuleError, ModuleKind, ModuleOffer, ModuleProvenance,
@@ -219,6 +220,7 @@ pub struct World {
     missiles: missiles::State,
     ammunition: ammunition::State,
     modular: modular::State,
+    outlook_runtime: modular::outlook::Runtime,
     xyzzy: xyzzy::State,
     emp: emp::State,
     ecm: ecm::State,
@@ -273,6 +275,7 @@ impl World {
             missiles: missiles::State::default(),
             ammunition: ammunition::State::default(),
             modular: modular::State::default(),
+            outlook_runtime: modular::outlook::Runtime::default(),
             xyzzy: xyzzy::State::default(),
             emp: emp::State::default(),
             ecm: ecm::State::default(),
@@ -609,6 +612,7 @@ impl World {
         let previous_targeting = self.targeting.clone();
         let previous_docking = self.auto_docking;
         let occupied_motion = self.occupied_motion_opening();
+        let outlook = self.outlook_opening();
         let input = self.flight_computer_input(input);
         let result = self.step_flight(input);
         if result.is_err() {
@@ -623,6 +627,7 @@ impl World {
             // A stop releases guidance and returns temporarily selected equipment on
             // the accepted tick, including when no further flight input follows.
             self.advance_selected_work();
+            self.advance_outlook(outlook);
         }
         result
     }

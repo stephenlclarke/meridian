@@ -574,7 +574,7 @@ impl Docked {
                 .unwrap_or_else(|| "This fitting action is unavailable".into()));
         }
         let action = equipment_action(world, &node, instance, &slot, operation)?;
-        let details = if slot == "passenger-service" {
+        let details = if matches!(slot.as_str(), "passenger-service" | "orbital-outlook") {
             let mut details = vec![row.name.clone()];
             details.extend(row.readout.clone());
             details.push("Confirm publishes the complete passage action".into());
@@ -596,7 +596,7 @@ impl Docked {
         self.review(
             world,
             Intent::Change(action),
-            if slot == "passenger-service" {
+            if matches!(slot.as_str(), "passenger-service" | "orbital-outlook") {
                 "Passenger service review"
             } else {
                 "Equipment review"
@@ -675,6 +675,19 @@ fn equipment_action(
     operation: ui::EquipmentOperation,
 ) -> Result<Action, String> {
     use ui::EquipmentOperation::{Buy, Fit, Store};
+    if slot == "orbital-outlook" {
+        if operation != Buy || instance.is_some() {
+            return Err("Select an Orbital Outlook action".into());
+        }
+        let action = match node {
+            "g05-request" => PassengerAction::RequestReplies,
+            "g05-board" => PassengerAction::Board,
+            "g05-receive" => PassengerAction::Receive,
+            "g05-cancel" => PassengerAction::Cancel,
+            _ => return Err("Unknown Orbital Outlook action".into()),
+        };
+        return Ok(Action::Module(ModuleAction::OrbitalOutlook(action)));
+    }
     if slot == "passenger-service" {
         if operation != Buy || instance.is_some() {
             return Err("Select a passenger service action".into());
@@ -1202,6 +1215,7 @@ fn passenger_service_rows(world: &World) -> Result<Vec<ui::EquipmentRow>, String
             PassageStatus::Aboard => "Aboard in separate private cabins",
             PassageStatus::Delivered => "Received at Renas",
             PassageStatus::Cancelled => "Released to Avenor",
+            PassageStatus::Lost => "Lost with the carrier",
         };
         for person in journey.people {
             row.readout.push(format!("{}: {status}", person.name));
@@ -1216,6 +1230,41 @@ fn passenger_service_rows(world: &World) -> Result<Vec<ui::EquipmentRow>, String
         rows.push(row);
     }
     Ok(rows)
+}
+
+fn orbital_outlook_rows(world: &World) -> Result<Vec<ui::EquipmentRow>, String> {
+    let journey = world
+        .outlook_passengers()
+        .ok_or("No Orbital Outlook service")?;
+    Ok([
+        ("g05-request", "SOREL / request replies", PassengerAction::RequestReplies),
+        ("g05-board", "Board both people", PassengerAction::Board),
+        ("g05-receive", "Avenor return care / receive both", PassengerAction::Receive),
+        ("g05-cancel", "Avenor return care / release both", PassengerAction::Cancel),
+    ].into_iter().map(|(node, label, action)| {
+        let mut row = base_row(node, label, "G05 Three-view Orbital Outlook");
+        row.compatibility = "Avenor–Renas–Avenor | 870 CR | No deposit or deadline".into();
+        let status = if journey.status == PassageStatus::Accepted && !journey.reply_is_current {
+            "Replies expired".into()
+        } else {
+            format!("{:?}", journey.status)
+        };
+        for person in journey.people {
+            row.readout.push(format!("{}: {status}", person.name));
+        }
+        row.readout.push(format!("{} of 3 readings", world.outlook_reading_count()));
+        if world.outlook_unread_marker_lost() {
+            row.readout.push("An unread marker was destroyed. Return both people to Avenor care.".into());
+        }
+        row.readout.push("Use fitted targeting and the front view. Observe the three Renas markers in order for 12 seconds each, then return both passengers to Avenor.".into());
+        if let Some(clue) = journey.clue.and_then(|receipt| receipt.clue_id()) {
+            row.readout.push(format!("Trusted clue: {clue}"));
+        }
+        let review = world.review_module(ModuleAction::OrbitalOutlook(action), world.snapshot().tick);
+        row.can_buy = review.is_ok();
+        row.refusal = review.err().map(|error| error.to_string());
+        row
+    }).collect())
 }
 fn append_pylon_slots(
     slots: &mut Vec<ui::EquipmentSlot>,
@@ -1340,6 +1389,12 @@ fn equipment_panel(
             }),
         available: true,
     });
+    slots.push(ui::EquipmentSlot {
+        id: "orbital-outlook".into(),
+        label: "G05 Three-view Orbital Outlook".into(),
+        fitted: format!("{}/3 readings", world.outlook_reading_count()),
+        available: true,
+    });
     append_pylon_slots(&mut slots, &ammo);
     for (id, label, slot) in [
         ("targeting", "Targeting computer", ModuleSlot::Targeting),
@@ -1428,6 +1483,8 @@ fn equipment_panel(
         }
     } else if selected == "passenger-service" {
         rows = passenger_service_rows(world)?;
+    } else if selected == "orbital-outlook" {
+        rows = orbital_outlook_rows(world)?;
     } else if selected == ui::emp::SLOT {
         rows = ui::emp::rows(world);
     } else if selected == ui::fuel_scoops::SLOT {
@@ -2359,6 +2416,7 @@ mod tests {
                 ui::emp::SLOT,
                 "passenger-cabins",
                 "passenger-service",
+                "orbital-outlook",
                 "pylon-0",
                 "pylon-1",
                 "pylon-2",

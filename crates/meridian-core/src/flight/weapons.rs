@@ -52,6 +52,10 @@ impl std::error::Error for FireError {}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PulseContact {
+    OutlookMarker {
+        id: super::OutlookMarkerId,
+        distance: f64,
+    },
     AsteroidBlocked {
         id: crate::mining::AsteroidId,
         distance: f64,
@@ -413,6 +417,10 @@ impl World {
             .nearest_missile(pose, solid.unwrap_or(PULSE_RANGE))
             .filter(|(_, d)| solid.is_none_or(|wall| *d < wall));
         let cap = projectile.map_or(PULSE_RANGE, |(_, d)| d);
+        let outlook = self
+            .nearest_outlook_marker(pose, cap)
+            .filter(|(_, d)| *d < cap && solid.is_none_or(|solid| *d < solid));
+        let cap = outlook.map_or(cap, |(_, d)| d);
         let mut practice = self.practice;
         let hit = practice.as_mut().and_then(|p| {
             p.contact_limited(
@@ -431,6 +439,19 @@ impl World {
                     id,
                     distance,
                     first_hit,
+                },
+                distance,
+            ));
+        }
+        if let Some((marker, distance)) = outlook {
+            if !self.orbital_surface_unobstructed(pose, distance) {
+                return Err(FireError::InvalidGeometry);
+            }
+            return Ok((
+                practice,
+                PulseContact::OutlookMarker {
+                    id: marker.id,
+                    distance,
                 },
                 distance,
             ));
@@ -611,6 +632,7 @@ impl World {
             contact,
         };
         let impact = self.prepare_pulse_impact(shot)?;
+        let emission = impact.emission();
         let traffic = self.prepare_traffic_pulse(shot, impact.emission())?;
         let mut missiles = self.missiles.clone();
         if let PulseContact::Projectile { id, .. } = contact
@@ -641,10 +663,16 @@ impl World {
         }
         self.check_fire_combat_capacity(&traffic, damage, &combat, &pulse, &missiles, practice)
             .map_err(|_| FireError::SequenceExhausted)?;
+        if matches!(contact, PulseContact::OutlookMarker { .. }) && !self.outlook_hit_has_room() {
+            return Err(FireError::SequenceExhausted);
+        }
         impact.commit(self)?;
         self.traffic = traffic;
         self.missiles = missiles;
         self.practice = practice;
+        if let PulseContact::OutlookMarker { id, .. } = contact {
+            self.record_outlook_laser_hit(id, weapon, facing, emission);
+        }
 
         Ok(shot)
     }

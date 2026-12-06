@@ -244,7 +244,10 @@ impl World {
         } else {
             self.flight_reception_admission(expected_tick)?;
         }
-        self.flight_reception.view = view;
+        if self.flight_reception.view != view {
+            self.interrupt_outlook_reading();
+            self.flight_reception.view = view;
+        }
         Ok(())
     }
     fn flight_reception_admission(&self, tick: u64) -> Result<(), FlightReceptionError> {
@@ -259,7 +262,7 @@ impl World {
         }
         Ok(())
     }
-    // Only implemented owners count: original G02, G04, T02, T01 and T04.
+    // Only implemented owners count: original G02, G04, G05, T02, T01 and T04.
     pub(super) fn original_service_occupancy(&self) -> (usize, usize) {
         let (records, active) = self.flight_reception.occupancy();
         let (t04_records, t04_active) = self.navigation_trade.occupancy();

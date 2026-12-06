@@ -1,0 +1,16 @@
+{
+  "base": "8e0da40ec4cb5947a6d9d7f7b0f71570aff21bdc",
+  "files": {
+    "lib.rs": {
+      "beforeSHA256": "39d10227ea284a0363da33f9419aad4bbe2724d0f49093a5a80d55bfe562de82",
+      "afterSHA256": "5c0736be310a7211281c1889f502037977c8e3c783e8cfa16b035f197e130a08",
+      "hunks": [
+        {
+          "offset": 1738,
+          "before": "",
+          "after": "pub mod orbital_observation;\n"
+        }
+      ]
+    }
+  }
+}
