@@ -1,0 +1,21 @@
+{
+  "base": "8e0da40ec4cb5947a6d9d7f7b0f71570aff21bdc",
+  "files": {
+    "navigation.rs": {
+      "beforeSHA256": "e8dd0982a09f199a2c730d9e16f122da94e0be6326ef7b9747ab0ebadbf41e3a",
+      "afterSHA256": "d7955aa9db6f4102670842656de7a3283a5d2b41211ffced01babf2e8bb0e727",
+      "hunks": [
+        {
+          "offset": 3151,
+          "before": "",
+          "after": "    pub const CEDAMAR: Self = Self {\n        galaxy: 0,\n        system: 85,\n    };\n    pub const CELALEN: Self = Self {\n        galaxy: 0,\n        system: 241,\n    };\n\n"
+        },
+        {
+          "offset": 3568,
+          "before": "",
+          "after": "\n/// Admitted physical destinations, including the stock-drive corridor from Lareria to Cedamar.\n/// Multi-stop market estimates continue to use their own original market catalogue.\npub const CHART_DESTINATIONS: [SystemId; 9] = [\n    SystemId::AVENOR,\n    SystemId::RENAS,\n    SystemId::LARERIA,\n    SystemId {\n        galaxy: 0,\n        system: 109,\n    }, // Ilris\n    SystemId {\n        galaxy: 0,\n        system: 61,\n    }, // Cesarin\n    SystemId {\n        galaxy: 0,\n        system: 152,\n    }, // Vavetha\n    SystemId {\n        galaxy: 0,\n        system: 98,\n    }, // Celis\n    SystemId::CEDAMAR,\n    SystemId::CELALEN,\n];\n"
+        }
+      ]
+    }
+  }
+}
