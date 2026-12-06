@@ -22,6 +22,17 @@
         }
       ]
     },
+    "flight/emp/tests.rs": {
+      "beforeSHA256": "2c4f2bb6b02667ae003a236fd9c88109d9b4c90953d486d45072059f0e1d43a5",
+      "afterSHA256": "afef3faf767c7941847b377edbf6793b4fb7f704a189d75a1a6b94c448f5d2a3",
+      "hunks": [
+        {
+          "offset": 24605,
+          "before": "",
+          "after": "        contribution: w.contribution.clone(),\n"
+        }
+      ]
+    },
     "flight/persistence.rs": {
       "beforeSHA256": "bb87f33082373c193045b436e09ce093cadce5516a7c070667910c4844f4160f",
       "afterSHA256": "dd5dae88f3d4be50d200841389e1f9aefe403d8e64dd8b6f6e3d6f66cc4b161f",
