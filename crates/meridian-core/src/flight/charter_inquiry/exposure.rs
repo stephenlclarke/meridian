@@ -216,12 +216,18 @@ impl World {
                 capture = Some(super::measurements::Trace::new(a.anchor));
             }
             if let Some(mut trace) = capture {
+                if !trace.clear_for_step(self, a.anchor, &a.peers, a.reading.surface_metres) {
+                    return;
+                }
                 trace.push(input, a.peers);
                 if run.qualified_ticks == 720 {
-                    if let (Some(first), Some(last), Some(period)) =
+                    let (Some(first), Some(last), Some(period)) =
                         (run.first_pulse, run.last_pulse, run.measured_period_ticks)
-                    {
-                        self.retain_charter_measurement(trace, b.anchor, first, last, period);
+                    else {
+                        return;
+                    };
+                    if !self.retain_charter_measurement(trace, b.anchor, first, last, period) {
+                        return;
                     }
                 } else {
                     self.charter_inquiry.capture = Some(trace);
