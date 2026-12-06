@@ -121,6 +121,16 @@ fn aim_fixture(world: &mut World, marker: usize) {
     assert_eq!(usize::from(id.ordinal()), marker);
 }
 
+fn destroy_selected_marker(world: &mut World) {
+    for _ in 0..7 {
+        let shot = world
+            .request_fire_front_laser(world.snapshot().tick)
+            .unwrap();
+        assert!(matches!(shot.contact, PulseContact::OutlookMarker { .. }));
+        step(world, u64::from(crate::PULSE_COOLDOWN_TICKS));
+    }
+}
+
 #[test]
 fn orbital_outlook_requires_exact_readings_and_commits_care_once() {
     let mut world = fitted_and_boarded();
@@ -155,6 +165,9 @@ fn orbital_outlook_requires_exact_readings_and_commits_care_once() {
     assert_eq!(world.outlook_reading_count(), 0);
     step(&mut world, 1);
     assert_eq!(world.outlook_reading_count(), 1);
+    destroy_selected_marker(&mut world);
+    assert_eq!(world.outlook_reading_count(), 1);
+    assert!(!world.outlook_unread_marker_lost());
     world = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
     for marker in 1..3 {
         aim_fixture(&mut world, marker);
@@ -204,13 +217,7 @@ fn orbital_outlook_destroyed_unread_marker_requires_unpaid_return_care() {
     let cash = world.credits_tenths().unwrap();
     jump_from_current_mode(&mut world, SystemId::RENAS);
     aim_fixture(&mut world, 0);
-    for _ in 0..7 {
-        let shot = world
-            .request_fire_front_laser(world.snapshot().tick)
-            .unwrap();
-        assert!(matches!(shot.contact, PulseContact::OutlookMarker { .. }));
-        step(&mut world, u64::from(crate::PULSE_COOLDOWN_TICKS));
-    }
+    destroy_selected_marker(&mut world);
     assert!(world.outlook_unread_marker_lost());
     world = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
     assert!(world.outlook_unread_marker_lost());
@@ -231,4 +238,38 @@ fn orbital_outlook_destroyed_unread_marker_requires_unpaid_return_care() {
         PassageStatus::Cancelled
     );
     assert!(world.outlook_passengers().unwrap().clue.is_none());
+}
+
+#[test]
+fn orbital_outlook_actual_hull_loss_closes_the_batch_without_a_reward_cold() {
+    use crate::flight::solar::tests::{advance_to_fatal_heat, solar_approach};
+
+    let mut world = fitted_and_boarded();
+    let cash = world.credits_tenths();
+    let clues = world.unwritten_route_clue_progress().unwrap().earned;
+    solar_approach(&mut world);
+    assert!(advance_to_fatal_heat(&mut world));
+    assert!(world.combat_snapshot().unwrap().player.destroyed);
+    let cold = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    assert!(cold.outlook_passengers_lost());
+    let passage = cold.outlook_passengers().unwrap();
+    assert_eq!(passage.status, PassageStatus::Lost);
+    assert!(passage.cabins.is_some());
+    assert_eq!(passage.terminal, None);
+    assert_eq!(passage.clue, None);
+    assert_eq!(cold.credits_tenths(), cash);
+    assert_eq!(cold.unwritten_route_clue_progress().unwrap().earned, clues);
+    assert!(cold.passenger_cabins().unwrap().iter().all(|cabin| {
+        !cabin.life_support_working && cabin.passenger.is_none() && cabin.free_awake_places == 0
+    }));
+    for action in [
+        PassengerAction::RequestReplies,
+        PassengerAction::Receive,
+        PassengerAction::Cancel,
+    ] {
+        assert!(
+            cold.review_module(ModuleAction::OrbitalOutlook(action), cold.snapshot().tick)
+                .is_err()
+        );
+    }
 }

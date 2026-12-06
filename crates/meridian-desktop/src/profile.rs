@@ -808,7 +808,11 @@ impl Profile {
             return lines;
         }
         if self.playing {
-            return self.session.lines(&self.world, active, notice);
+            let mut lines = self.session.lines(&self.world, active, notice);
+            if self.world.outlook_passengers_lost() {
+                lines.push("ORBITAL OUTLOOK | LYSA RENN AND TOVAN HALE LOST WITH THE SHIP".into());
+            }
+            return lines;
         }
         vec![
             "MERIDIAN".into(),

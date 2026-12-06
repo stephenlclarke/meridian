@@ -26,6 +26,10 @@ Bring both passengers back to Avenor and review **Release both** to close the
 contract without payment or clue. Earlier readings survive the loss. The clue
 belongs to the campaign’s independent core inquiry recovery path.
 
+An actual loss of the occupied carrier closes the original passenger batch
+without payment or clue. A terminal save retains the original passenger and
+cabin identities. Continue shows both people as lost.
+
 ## Acceptance evidence
 
 The core regression boards through the real station service, buys equipment
@@ -36,6 +40,7 @@ occupied, manual acquisition of all three markers, the return berth, the
 single reward and the cancellation path after an unread loss.
 
 G05 and G10 have separate identities, authority and receipts. Their simultaneous
-marker visibility needs the shared nearest-world-hit integration. General
-collision, missile and passenger loss events still need qualification against
-the original failure rules.
+marker visibility needs the shared nearest-world-hit integration. The source
+regressions cover the destruction of a completed marker and a fatal solar
+approach with both passengers aboard. Collision and missile interactions still
+need qualification against the original marker loss rules.

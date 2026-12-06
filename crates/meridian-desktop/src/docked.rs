@@ -1215,6 +1215,7 @@ fn passenger_service_rows(world: &World) -> Result<Vec<ui::EquipmentRow>, String
             PassageStatus::Aboard => "Aboard in separate private cabins",
             PassageStatus::Delivered => "Received at Renas",
             PassageStatus::Cancelled => "Released to Avenor",
+            PassageStatus::Lost => "Lost with the carrier",
         };
         for person in journey.people {
             row.readout.push(format!("{}: {status}", person.name));

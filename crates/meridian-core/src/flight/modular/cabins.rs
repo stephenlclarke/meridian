@@ -27,6 +27,7 @@ pub enum PassageStatus {
     Aboard,
     Delivered,
     Cancelled,
+    Lost,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -442,8 +443,8 @@ impl World {
         ))
     }
 
-    /// The original life-support and stasis flags are healthy at purchase. Meridian does not
-    /// yet have independent cabin-component deterioration, repair or loss receipts.
+    /// The original life-support and stasis flags are healthy at purchase. A destroyed carrier
+    /// has no working cabin systems. Independent cabin-component deterioration remains separate.
     pub fn passenger_cabins(&self) -> Option<Vec<CabinStatus>> {
         let account = self.commander_account.as_ref()?;
         let ledger = self.modular.ledger(self, account).ok()?;
@@ -461,6 +462,7 @@ impl World {
             ledger.revision,
             true,
         );
+        let working = self.pulse.alive();
         Some(
             ledger
                 .items
@@ -475,7 +477,7 @@ impl World {
                             .cabins
                             .and_then(|ids| ids.iter().position(|id| *id == item.id))
                             .map(|index| journey.people[index])
-                    } else if ledger.outlook.occupied(item.id) {
+                    } else if working && ledger.outlook.occupied(item.id) {
                         outlook
                             .cabins
                             .and_then(|ids| ids.iter().position(|id| *id == item.id))
@@ -483,7 +485,7 @@ impl World {
                     } else {
                         None
                     };
-                    let available = if fitted && passenger.is_none() {
+                    let available = if working && fitted && passenger.is_none() {
                         grade.places()
                     } else {
                         0
@@ -492,8 +494,8 @@ impl World {
                         item: item.id,
                         grade,
                         fitted,
-                        life_support_working: true,
-                        stasis_working: true,
+                        life_support_working: working,
+                        stasis_working: working,
                         passenger,
                         free_awake_places: if grade.supports_awake() { available } else { 0 },
                         free_stasis_places: available,
@@ -506,12 +508,17 @@ impl World {
     pub fn outlook_passengers(&self) -> Option<PassengerJourneySnapshot> {
         let account = self.commander_account.as_ref()?;
         let ledger = self.modular.ledger(self, account).ok()?;
-        Some(ledger.outlook.snapshot(
+        let mut outlook = ledger.outlook.snapshot(
             self.combat_identity()?.owner,
             self.current_dock_context(),
             self.freight_session.as_ref()?.epoch(),
             ledger.revision,
             true,
-        ))
+        );
+        if outlook.status == PassageStatus::Aboard && !self.pulse.alive() {
+            // The validated save already binds the boarded identities and terminal hull state.
+            outlook.status = PassageStatus::Lost;
+        }
+        Some(outlook)
     }
 }

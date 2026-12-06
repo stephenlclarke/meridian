@@ -327,7 +327,10 @@ impl World {
         let Some(owner) = self.combat_identity() else {
             return Vec::new();
         };
-        if owner.system != SystemId::RENAS || self.state.mode != FlightMode::Flight {
+        if owner.system != SystemId::RENAS
+            || self.state.mode != FlightMode::Flight
+            || !self.pulse.alive()
+        {
             return Vec::new();
         }
         let Some(revision) = self.active_outlook_revision() else {
@@ -375,6 +378,10 @@ impl World {
 
     pub fn outlook_unread_marker_lost(&self) -> bool {
         self.modular.outlook.unread_lost()
+    }
+
+    pub fn outlook_passengers_lost(&self) -> bool {
+        !self.pulse.alive() && self.active_outlook_revision().is_some()
     }
 
     pub(in crate::flight) fn outlook_hit_has_room(&self) -> bool {
