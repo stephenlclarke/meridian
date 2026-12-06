@@ -5,7 +5,7 @@ from pathlib import Path
 import tomllib
 
 from atomic_asset_output import checked_directory, checked_file, replace_output
-from import_station import physical_bytes, port_bytes
+from import_station import display_bytes, physical_bytes, port_bytes
 from verify_original_stock_inspection import checked_repository, git_bytes
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,7 +19,7 @@ def outputs(raw):
     ship = tomllib.loads(raw.decode())
     if (ship["id"], ship["name"], ship["catalogue"]["objectKind"]) != ("SH102", "Dhole Haven", "station"):
         raise ValueError("Expected the original Dhole Haven station")
-    return {"sh102.physics": physical_bytes(ship), "sh102.port": port_bytes(ship)}
+    return {"sh102.mesh": display_bytes(ship), "sh102.physics": physical_bytes(ship), "sh102.port": port_bytes(ship)}
 
 
 def main():

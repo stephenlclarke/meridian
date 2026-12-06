@@ -172,6 +172,7 @@ pub(crate) fn commander_frame(
             },
         );
         let status = match (berth, snapshot.mode) {
+            (Some(_), _) if world.at_remote_utility() => "Docked at Dhole Haven utility",
             (Some(_), _) => "Docked at main station",
             (None, FlightMode::Launching) => "Launching",
             (None, FlightMode::Flight)

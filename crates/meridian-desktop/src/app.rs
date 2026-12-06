@@ -1701,10 +1701,17 @@ impl App {
                 snapshot
                     .station
                     .zip(self.game.world.station_port())
-                    .map(|(pose, port)| StationScene {
-                        pose,
-                        port,
-                        docked: snapshot.mode == FlightMode::Docked,
+                    .map(|(mut pose, port)| {
+                        let remote_dock = self.game.world.at_remote_utility();
+                        if remote_dock {
+                            pose.pose.position = meridian_core::station::remote_utility::OFFSET;
+                        }
+                        StationScene {
+                            remote_dock,
+                            pose,
+                            port,
+                            docked: snapshot.mode == FlightMode::Docked,
+                        }
                     });
             let mule_frame = self.game.world.mule_actor_snapshot();
             let mule_scene = mule_presentation::current_placement(

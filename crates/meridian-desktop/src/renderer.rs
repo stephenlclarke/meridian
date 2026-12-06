@@ -17,6 +17,7 @@ pub(crate) fn flight_projection(width: u32, height: u32) -> [f32; 4] {
 }
 
 pub struct StationScene<'a> {
+    pub remote_dock: bool,
     pub pose: StationPose,
     pub port: &'a DockingPort,
     pub docked: bool,
@@ -105,6 +106,8 @@ pub struct Renderer {
     ship: Vec<Vertex>,
     target_mule_mesh: Option<Vec<Vertex>>,
     station: Vec<Vertex>,
+    remote_utility: Vec<Vertex>,
+    mamanar_stations: Vec<Vertex>,
     frame: Vec<Vertex>,
     vertex_capacity: usize,
     device_lost: Arc<AtomicBool>,
@@ -256,8 +259,14 @@ impl Renderer {
         });
         let ship = mesh::load_ship()?;
         let station = mesh::load_station()?;
+        let remote_utility = mesh::load_remote_utility()?;
+        let mut mamanar_stations = station.clone();
+        mamanar_stations.extend(remote_utility.iter().copied().map(|mut vertex| {
+            vertex.position[1] += meridian_core::station::remote_utility::OFFSET.y as f32;
+            vertex
+        }));
         let vertex_capacity = ship.len()
-            + station.len()
+            + mamanar_stations.len()
             + 3 * 32 * 6
             + mesh::PULSE_VERTEX_COUNT
             + mesh::PRACTICE_VERTEX_COUNT
@@ -299,6 +308,8 @@ impl Renderer {
             ship,
             target_mule_mesh: None,
             station,
+            remote_utility,
+            mamanar_stations,
             frame: Vec::with_capacity(vertex_capacity),
             vertex_capacity,
             device_lost,
@@ -629,7 +640,16 @@ impl Renderer {
             ..
         } = effects;
         let station = station.map(|scene| mesh::StationRender {
-            vertices: &self.station,
+            vertices: if scene.remote_dock {
+                &self.remote_utility
+            } else if snapshot
+                .navigation
+                .is_some_and(|n| n.system == meridian_core::navigation::SystemId::MAMANAR)
+            {
+                &self.mamanar_stations
+            } else {
+                &self.station
+            },
             pose: scene.pose,
             port: scene.port,
             docked: scene.docked,
