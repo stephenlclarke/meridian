@@ -77,6 +77,22 @@
         }
       ]
     },
+    "flight/damage/capacity.rs": {
+      "beforeSHA256": "6775979a7fc221c1f8df17c1e820a360eeea8aaeb23f27375409d0846e15753c",
+      "afterSHA256": "df8aeca4f8254065c986d46be4c6ce31c44a660b9279b6058e83e77617566c9b",
+      "hunks": [
+        {
+          "offset": 3259,
+          "before": "        if *damage == self.damage\n",
+          "after": "        let remote_entry = next.mode == FlightMode::Docked\n            && self.state.mode != FlightMode::Docked\n            && navigation\n                .and_then(NavigationState::dock)\n                .is_some_and(|d| d.origin() == crate::navigation::DockOrigin::RemoteUtilityEntry);\n        if !remote_entry\n            && *damage == self.damage\n"
+        },
+        {
+          "offset": 6404,
+          "before": "",
+          "after": "        if remote_entry {\n            total = total\n                .checked_add(self.utility_berths.entry_growth())\n                .ok_or(SaveError::TooLarge)?;\n        }\n"
+        }
+      ]
+    },
     "flight/emp/tests.rs": {
       "beforeSHA256": "9543e90837bf821ef9e7d1fa14f7e564677fc1e5e2c47e03ac4c118c32554a94",
       "afterSHA256": "b51b82dbdbe2a0445104e10a0fd206cf85f966d27015e3824f26a0cb0bd5d873",
