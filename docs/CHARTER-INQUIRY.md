@@ -40,7 +40,15 @@ receiver in sight until four reference pulses delimit three complete cycles.
 The trial checks each output against its own archive offset. If the sight or
 configuration changes during a measurement, arm a fresh trial. Once a channel
 passes, turn to the next receiver. Continue retains a certified trial and ends
-an unfinished one. Independent review at the issuing station remains open.
+an unfinished one. Return to the issuing main station and dock. Open the charter desk and press
+**Enter** to submit the measurements and the certified trial to the independent
+officer. The officer checks the three archive origins and records the original
+case status. The audit is saved at this point. Press **Enter** again to close
+the inquiry. The Clue Journal then includes **The missing instant** for this
+source. The inquiry awards this clue once. It carries no mass or credit award.
+
+This route uses a living main station. Recovery at a surviving station or a
+receiving tender after destruction of the host remains outstanding.
 
 ## Source
 
