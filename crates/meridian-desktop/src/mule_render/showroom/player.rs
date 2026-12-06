@@ -134,12 +134,11 @@ mod tests {
     };
 
     #[test]
-    fn c08_saiga_pass_uses_every_source_corner_and_original_material() {
-        let visual = FlightModel::Saiga
-            .visual()
-            .expect("authenticated SH061 source");
+    fn c08_saiga_pass_uses_every_source_corner_and_original_material() -> Result<(), &'static str> {
+        let visual = FlightModel::Saiga.visual()?;
         assert_eq!(visual.len(), 5776 * 3);
         assert!(visual.iter().any(|corner| corner.texture != u32::MAX));
+        Ok(())
     }
     #[test]
     fn medusa_player_uniforms_follow_the_shared_flight_camera() {
