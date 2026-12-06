@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "ordinary-repair-loop",
+  "undoBefore": [
+    "ordinary-cold-chain"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/ordinary-repair-loop/PROTECTED-CORE-INVERSE.json",
+  "sha256": "298fe4b377ce7db36d82eeed4e25aa8ac7cdc14717e4608cc76f6e5a3d1b94a6",
+  "base": "9d5ea30c9466b0ccd77c9a5172c70144bf4dbc7a",
+  "label": "original closed repair exchange"
+}

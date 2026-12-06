@@ -311,7 +311,7 @@ impl CommanderAccount {
         self.data.fit.as_ref().map(|fit| StarterItems(&fit.items))
     }
 
-    pub(crate) fn prepare_clinic_account(
+    pub(crate) fn prepare_service_cargo_account(
         &self,
         held: u16,
         reward: u32,
@@ -323,8 +323,8 @@ impl CommanderAccount {
         data.revision = revision;
         Some(Self { data })
     }
-    pub(crate) fn release_clinic_tonne(&mut self) -> u64 {
-        self.data.other_tonnes -= 1;
+    pub(crate) fn release_service_cargo(&mut self, tonnes: u16) -> u64 {
+        self.data.other_tonnes -= tonnes;
         self.data.revision += 1;
         self.data.revision
     }

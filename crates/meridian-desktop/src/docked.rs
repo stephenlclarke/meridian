@@ -170,6 +170,7 @@ impl Anchor {
 #[derive(Clone, Copy)]
 enum Intent {
     Clinic(meridian_core::ClinicReview),
+    Repair(meridian_core::RepairReview),
     Change(Action),
     Route(SystemId),
 }
@@ -382,6 +383,7 @@ impl Docked {
                         self.route = Some(target);
                         self.feedback = "Destination selected; launch and press J to jump".into();
                     }
+                    Intent::Repair(review) => self.feedback = profile.repair_loan(review)?,
                     Intent::Clinic(review) => self.feedback = profile.clinic(review)?,
                     Intent::Change(action) => self.feedback = profile.command(action)?,
                 }
@@ -415,13 +417,35 @@ impl Docked {
                     station_services::Command::RefillFuel,
                 ))?;
             }
-            ui::Request::ReviewClinic => {
+            ui::Request::ReviewClinic | ui::Request::ReviewRepair => {
                 if self.screen() != ui::Screen::System
                     || world
                         .current_dock_context()
                         .is_none_or(|dock| dock.system() != self.screens.selected_system())
                 {
-                    return Err("Open the local system clinic desk".into());
+                    return Err("Open the service at the current main orbital".into());
+                }
+                if matches!(request, ui::Request::ReviewRepair) {
+                    let review = world.review_repair_desk()?;
+                    let title = match review.action {
+                        meridian_core::RepairAction::Collect => "Collect failed controller",
+                        meridian_core::RepairAction::Restore(_) => "Repair original relay",
+                        meridian_core::RepairAction::Return(_) => "Return serviced controller",
+                    };
+                    return self.review(
+                        world,
+                        Intent::Repair(review),
+                        title,
+                        vec![
+                            format!(
+                                "Cedamar repair unit {} of 6 | 2 tonnes | transport only",
+                                review.serial
+                            ),
+                            "Original owner: Cedamar. Workshop: Celalen main orbital.".into(),
+                            "No deposit, workshop fee or deadline. Owner pays 610 CR on return."
+                                .into(),
+                        ],
+                    );
                 }
                 let review = world.review_clinic_desk()?;
                 let stage = match review.action {
@@ -1467,6 +1491,19 @@ fn equipment_panel(
         rows = ui::emp::rows(world);
     } else if selected == ui::fuel_scoops::SLOT {
         rows = ui::fuel_scoops::rows(world)?;
+        for (serial, operation) in world.held_repair_units() {
+            let mut row = base_row(
+                "cedamar-repair-loan",
+                &format!("Cedamar scoop controller {serial}"),
+                "Repair loan",
+            );
+            row.owned = 1;
+            row.compatibility = "Transport only | 2 tonnes".into();
+            row.refusal = Some("This controller belongs to its Cedamar owner".into());
+            row.readout.push(operation.map_or_else(||"Failed: open relay. Service at Celalen workshop.".into(),
+                |revision|format!("Operational: relay continuity restored (operation {revision}). Return to Cedamar.")));
+            rows.push(row);
+        }
     } else if selected == "cargo-expansion" {
         let mut row = base_row(
             equipment.definition.id,
@@ -1695,6 +1732,7 @@ pub fn key(code: winit::keyboard::KeyCode, shift: bool, screen: ui::Screen) -> O
     use winit::keyboard::KeyCode as C;
     Some(match code {
         C::KeyK if screen == ui::Screen::System => K::Clinic,
+        C::KeyJ if screen == ui::Screen::System && !shift => K::RepairDesk,
         C::Tab if shift => K::PreviousTab,
         C::Tab => K::NextTab,
         C::Escape | C::KeyB if !shift => K::Back,
@@ -1856,6 +1894,17 @@ mod tests {
             kind: ModuleKind::FuelStorage,
         })));
     }
+    #[test]
+    fn system_repair_shortcut_leaves_pause_and_shift_journal_available() {
+        use winit::keyboard::KeyCode;
+        assert_eq!(
+            key(KeyCode::KeyJ, false, ui::Screen::System),
+            Some(ui::Key::RepairDesk)
+        );
+        assert_eq!(key(KeyCode::KeyJ, true, ui::Screen::System), None);
+        assert_eq!(key(KeyCode::KeyP, false, ui::Screen::System), None);
+    }
+
     #[test]
     fn market_refuel_key_pays_for_actual_tank_and_preserves_identity() {
         use winit::keyboard::KeyCode;

@@ -97,6 +97,8 @@ fn clinic_deadline_uses_only_armed_flight_and_spoiled_stock_stays_issued() {
     use crate::FlightInput;
     use crate::flight::practice::tests::launch;
     let mut world = earned_cedamar(19409);
+    let loan = world.review_repair_desk().unwrap();
+    world.prepare_repair(loan).unwrap().commit();
     let pickup = world.review_clinic(ClinicAction::Collect).unwrap();
     world.prepare_clinic(pickup).unwrap().commit();
     let origin = world.cold_chain.samples[0].pickup.clock;
@@ -122,6 +124,10 @@ fn clinic_deadline_uses_only_armed_flight_and_spoiled_stock_stays_issued() {
         Some(End::Expired(_))
     ));
     assert_eq!(world.cold_chain.active(), 0);
+    assert_eq!(
+        world.held_repair_units().collect::<Vec<_>>(),
+        vec![(1, None)]
+    );
     assert_eq!(world.credits_tenths(), starting_cash);
     crate::flight::missiles::tests::dock(&mut world);
     world = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();

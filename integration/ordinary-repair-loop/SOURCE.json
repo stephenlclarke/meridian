@@ -1,0 +1,39 @@
+{
+  "repository": "https://github.com/stephenlclarke/l337",
+  "commit": "19a177e66093716928947f7246e0b664e4a6ad07",
+  "licence": "MIT",
+  "files": [
+    {
+      "path": "Sources/L337Core/OwnedEquipmentInventory.swift",
+      "sha256": "83009fdd488c170fff421cff398858acc77836d6668308ae69a743e8a1a7544f"
+    },
+    {
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-repair-loop/manifest.toml",
+      "sha256": "09251440895d5bdc9dd01d350fbc937b616838ef37ef0ba5d476fe569e638250"
+    },
+    {
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-repair-loop/scripts/main.lua",
+      "sha256": "7a18547f33810434c18f61b4ce08c8a3f49e149793195b3778e4f7dff5881864"
+    },
+    {
+      "path": "Sources/L337Core/WayfarerRepairLoopBoard.swift",
+      "sha256": "5353344e7834e9cde31d96cd5009e902ef63bf7a9d67686bdff62d2b0ebf3cbd"
+    },
+    {
+      "path": "Sources/L337Core/WayfarerRepairLoopCommands.swift",
+      "sha256": "6f79e41b206bc0eef020d144b7f73660cd4db61d9c5d4bcd77a942fddb20cc76"
+    },
+    {
+      "path": "Sources/L337Core/WayfarerRepairLoopSave.swift",
+      "sha256": "9036944f613f6a7bcf12250dfbc7174306d288143da3b74e1895e55efb9fd39d"
+    },
+    {
+      "path": "Tests/L337CoreTests/OriginalRepairLoopTests.swift",
+      "sha256": "c900615939eb7be904b0379b838ec5189ce58bd404397091878057b88c32f33c"
+    },
+    {
+      "path": "Tests/L337CoreTests/WayfarerRepairLoopNativeTests.swift",
+      "sha256": "63130647c4ffe1bc80f17d00656812875f7825e428f3ff2597d1e3b7a678a208"
+    }
+  ]
+}
