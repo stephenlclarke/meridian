@@ -11,6 +11,7 @@ mod cabins;
 mod fuel_history;
 mod history;
 mod laser_slots;
+pub(super) mod outlook;
 pub(super) use laser_slots::issued_laser_id;
 mod salvage;
 pub(super) use cabins::add_cabin_mass;
@@ -425,6 +426,7 @@ pub enum ModuleAction {
         replacing: Option<u64>,
     },
     Passenger(PassengerAction),
+    OrbitalOutlook(PassengerAction),
     #[doc(hidden)]
     GrantStoredMiningLaser,
     #[doc(hidden)]
@@ -438,6 +440,14 @@ pub enum ModuleAction {
     },
 }
 impl ModuleAction {
+    fn passenger_action(self) -> Option<(PassengerAction, bool)> {
+        match self {
+            Self::Passenger(action) => Some((action, false)),
+            Self::OrbitalOutlook(action) => Some((action, true)),
+            _ => None,
+        }
+    }
+
     fn purchase_kind(self) -> Option<ModuleKind> {
         match self {
             Self::PurchaseFuelScoops => Some(ModuleKind::FuelScoops),
@@ -521,6 +531,7 @@ pub(super) struct State {
     cargo_fit_history: Vec<fuel_history::CargoFit>,
     history: history::History,
     salvage: salvage::State,
+    outlook: outlook::State,
 }
 pub struct PreparedModule<'a> {
     world: &'a mut World,
@@ -571,6 +582,7 @@ pub(super) struct Ledger {
     pub(super) navigation_changes: Vec<NavigationFitChange>,
     test_tank_items: Vec<u64>,
     passage: cabins::Passage,
+    outlook: cabins::Passage,
     auto_return: Option<u64>,
     salvage_return: Option<salvage::Exchange>,
     pending_mount_issue: Option<(DockContext, u64, u64)>,
@@ -578,7 +590,11 @@ pub(super) struct Ledger {
 }
 impl Ledger {
     pub(super) fn passenger_totals(&self) -> (u32, u64) {
-        (self.passage.reward(), self.passage.events)
+        (
+            self.passage.reward(PASSAGE_REWARD_TENTHS)
+                + self.outlook.reward(outlook::REWARD_TENTHS),
+            self.passage.events + self.outlook.events,
+        )
     }
     fn born(owner: u64) -> Result<Self, SaveError> {
         Ok(Self {
@@ -918,7 +934,7 @@ impl Ledger {
                     {
                         return Err(ModuleError::Capacity);
                     }
-                    if self.passage.occupied(item) {
+                    if self.passage.occupied(item) || self.outlook.occupied(item) {
                         return Err(ModuleError::CabinOccupied);
                     }
                     let i = self
@@ -967,7 +983,10 @@ impl Ledger {
                 | ModuleAction::PurchaseLaser { .. } => {
                     return Err(ModuleError::NotForSale);
                 }
-                ModuleAction::Passenger(action) => return self.apply_passage(event, action),
+                ModuleAction::Passenger(action) => return self.apply_passage(event, action, false),
+                ModuleAction::OrbitalOutlook(action) => {
+                    return self.apply_passage(event, action, true);
+                }
             }
         }
         self.revision = self
@@ -1090,14 +1109,18 @@ impl State {
                 }
             } else if let Some(paid) = paid {
                 super::AccountEffect::Debit(paid)
-            } else if let ModuleAction::Passenger(action) = e.action {
+            } else if let Some((action, outlook)) = e.action.passenger_action() {
                 match action {
                     PassengerAction::RequestReplies | PassengerAction::Board => {
                         super::AccountEffect::ObserveFuel(
                             cabins::receipt_fuel(e.item).ok_or(INVALID)?,
                         )
                     }
-                    PassengerAction::Receive => super::AccountEffect::Reward(PASSAGE_REWARD_TENTHS),
+                    PassengerAction::Receive => super::AccountEffect::Reward(if outlook {
+                        outlook::REWARD_TENTHS
+                    } else {
+                        PASSAGE_REWARD_TENTHS
+                    }),
                     PassengerAction::Cancel => super::AccountEffect::Debit(0),
                 }
             } else if matches!(
@@ -1126,35 +1149,36 @@ impl State {
     }
 
     pub(super) fn passenger_occupancy(&self) -> (usize, usize) {
-        let boarded = self
-            .events
-            .iter()
-            .any(|e| e.action == ModuleAction::Passenger(PassengerAction::Board));
-        let ended = self.events.iter().any(|e| {
-            matches!(
-                e.action,
-                ModuleAction::Passenger(PassengerAction::Receive | PassengerAction::Cancel)
-            )
-        });
-        (usize::from(boarded), usize::from(boarded && !ended))
+        self.passenger_counts_at(u64::MAX)
     }
 
     pub(super) fn passenger_aboard_at(&self, revision: u64) -> bool {
-        let mut aboard = false;
+        self.passenger_counts_at(revision).1 > 0
+    }
+
+    fn passenger_counts_at(&self, revision: u64) -> (usize, usize) {
+        let mut boarded = [false; 2];
+        let mut aboard = [false; 2];
         for event in self
             .events
             .iter()
             .take_while(|event| event.revision <= revision)
         {
-            match event.action {
-                ModuleAction::Passenger(PassengerAction::Board) => aboard = true,
-                ModuleAction::Passenger(PassengerAction::Receive | PassengerAction::Cancel) => {
-                    aboard = false
+            match event.action.passenger_action() {
+                Some((PassengerAction::Board, family)) => {
+                    boarded[usize::from(family)] = true;
+                    aboard[usize::from(family)] = true;
+                }
+                Some((PassengerAction::Receive | PassengerAction::Cancel, family)) => {
+                    aboard[usize::from(family)] = false
                 }
                 _ => {}
             }
         }
-        aboard
+        (
+            boarded.into_iter().filter(|v| *v).count(),
+            aboard.into_iter().filter(|v| *v).count(),
+        )
     }
 
     fn purchase_count(&self) -> usize {
@@ -1213,6 +1237,23 @@ impl State {
         account: &CommanderAccount,
     ) -> Result<Ledger, SaveError> {
         let owner = world.combat_identity().ok_or(INVALID)?.owner;
+        if !self.outlook.is_empty() {
+            let boarding = self
+                .events
+                .iter()
+                .find(|event| event.action == ModuleAction::OrbitalOutlook(PassengerAction::Board))
+                .ok_or(INVALID)?;
+            let visit = world.combat_identity().ok_or(INVALID)?.visit;
+            if !self.outlook.valid(
+                boarding.revision,
+                boarding.dock,
+                visit,
+                world.state.tick,
+                &world.jump_journal,
+            ) {
+                return Err(INVALID);
+            }
+        }
         let mut ledger = self.born_ledger(owner)?;
         let mut transaction = 0_u32;
         let mut grants = 0_u32;
@@ -1335,12 +1376,23 @@ impl State {
                 transaction
             };
             transaction = validate_module_purchase(e, owner, transaction)?;
-            if let ModuleAction::Passenger(action) = e.action {
+            if let Some((action, is_outlook)) = e.action.passenger_action() {
                 world
                     .jump_journal
                     .validate_passenger_berth(e.dock, e.tick)?;
                 if !self.history.owns_berth(e.dock) {
                     return Err(INVALID);
+                }
+                if is_outlook && action == PassengerAction::Receive {
+                    let (revision, boarding) = ledger.outlook.boarding().ok_or(INVALID)?;
+                    if !self.outlook.permits_receiving(
+                        revision,
+                        boarding,
+                        e.dock,
+                        &world.jump_journal,
+                    ) {
+                        return Err(INVALID);
+                    }
                 }
                 if matches!(
                     action,
@@ -1638,7 +1690,8 @@ impl State {
     pub(super) fn encode(&self, w: &mut Writer) {
         let flags = (u32::from(!self.cargo_fit_history.is_empty()) << 31)
             | (u32::from(self.history.active()) << 30)
-            | (u32::from(!self.salvage.is_empty()) << 29);
+            | (u32::from(!self.salvage.is_empty()) << 29)
+            | (u32::from(!self.outlook.is_empty()) << 28);
         w.u32(self.events.len() as u32 | flags);
         for e in &self.events {
             match e.action {
@@ -1702,6 +1755,12 @@ impl State {
                     PassengerAction::Receive => 6,
                     PassengerAction::Cancel => 7,
                 }),
+                ModuleAction::OrbitalOutlook(action) => w.u8(match action {
+                    PassengerAction::RequestReplies => 32,
+                    PassengerAction::Board => 33,
+                    PassengerAction::Receive => 34,
+                    PassengerAction::Cancel => 35,
+                }),
             }
             w.u64(e.item);
             e.dock.encode_save(w);
@@ -1716,13 +1775,16 @@ impl State {
         if !self.salvage.is_empty() {
             self.salvage.encode(w);
         }
+        if !self.outlook.is_empty() {
+            self.outlook.encode(w);
+        }
     }
     pub(super) fn decode(r: &mut Reader<'_>, version: u16) -> Result<Self, SaveError> {
         if version != crate::save::SAVE_VERSION {
             return Err(SaveError::UnsupportedVersion);
         }
         let raw_count = r.u32()?;
-        let count = (raw_count & 0x1fff_ffff) as usize;
+        let count = (raw_count & 0x0fff_ffff) as usize;
         if count > crate::save::MAX_SAVE_BYTES / 64 {
             return Err(SaveError::TooLarge);
         }
@@ -1816,6 +1878,10 @@ impl State {
                 5 => ModuleAction::Passenger(PassengerAction::Board),
                 6 => ModuleAction::Passenger(PassengerAction::Receive),
                 7 => ModuleAction::Passenger(PassengerAction::Cancel),
+                32 => ModuleAction::OrbitalOutlook(PassengerAction::RequestReplies),
+                33 => ModuleAction::OrbitalOutlook(PassengerAction::Board),
+                34 => ModuleAction::OrbitalOutlook(PassengerAction::Receive),
+                35 => ModuleAction::OrbitalOutlook(PassengerAction::Cancel),
                 _ => return Err(SaveError::InvalidEncoding),
             };
             events.push(Event {
@@ -1842,6 +1908,11 @@ impl State {
         } else {
             salvage::State::default()
         };
+        let outlook = if raw_count & (1 << 28) != 0 {
+            outlook::State::decode(r)?
+        } else {
+            outlook::State::default()
+        };
         if events
             .iter()
             .any(|event| history::requires_history(event.action))
@@ -1855,6 +1926,7 @@ impl State {
             cargo_fit_history,
             history,
             salvage,
+            outlook,
         })
     }
 }
@@ -2155,15 +2227,30 @@ impl World {
             let mut history = history::History::default();
             history.activate(self, account, dock)?;
         }
-        if matches!(action, ModuleAction::Passenger(PassengerAction::Board))
+        if matches!(action.passenger_action(), Some((PassengerAction::Board, _)))
             && !self.original_service_has_capacity()
         {
             return Err(ModuleError::Capacity);
         }
         let item = match action {
-            ModuleAction::Passenger(action) => cabins::receipt_data(self, action)?,
+            ModuleAction::Passenger(action) | ModuleAction::OrbitalOutlook(action) => {
+                cabins::receipt_data(self, action)?
+            }
             _ => 0,
         };
+        if action == ModuleAction::OrbitalOutlook(PassengerAction::Receive) {
+            let (revision, boarding) = ledger
+                .outlook
+                .boarding()
+                .ok_or(ModuleError::PassageConsent)?;
+            if !self
+                .modular
+                .outlook
+                .permits_receiving(revision, boarding, dock, &self.jump_journal)
+            {
+                return Err(ModuleError::PassageConsent);
+            }
+        }
         ledger.apply(
             Event {
                 xyzzy: false,
@@ -2263,7 +2350,9 @@ impl World {
                 ModuleAction::Store { item }
                 | ModuleAction::Install { item, .. }
                 | ModuleAction::InstallLaser { item, .. } => item,
-                ModuleAction::Passenger(action) => cabins::receipt_data(self, action)?,
+                ModuleAction::Passenger(action) | ModuleAction::OrbitalOutlook(action) => {
+                    cabins::receipt_data(self, action)?
+                }
                 _ => return Err(ModuleError::NotForSale),
             }
         };
@@ -2307,8 +2396,16 @@ impl World {
             .fitted(ModuleSlot::Shield)
             .is_some_and(|item| item.id == owner + 3);
         let shield_grade = ledger.shield_grade().ok_or(ModuleError::ShieldRequired)?;
-        let account = if let ModuleAction::Passenger(action) = review.action {
-            current.prepare_passage_action(action == PassengerAction::Receive)
+        let account = if let Some((action, outlook)) = review.action.passenger_action() {
+            current.prepare_passage_action(if action == PassengerAction::Receive {
+                if outlook {
+                    outlook::REWARD_TENTHS
+                } else {
+                    PASSAGE_REWARD_TENTHS
+                }
+            } else {
+                0
+            })
         } else {
             current.prepare_module(
                 paid,
@@ -2346,7 +2443,7 @@ impl World {
             combat,
             bytes,
             // Passage changes have a receipt, not an issued physical equipment item.
-            item: if matches!(review.action, ModuleAction::Passenger(_)) {
+            item: if review.action.passenger_action().is_some() {
                 0
             } else {
                 item

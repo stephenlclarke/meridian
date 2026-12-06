@@ -360,6 +360,20 @@ impl Profile {
                     "Owned laser fitted to the selected mount."
                 }
                 meridian_core::ModuleAction::Install { .. } => "Owned module fitted.",
+                meridian_core::ModuleAction::OrbitalOutlook(action) => match action {
+                    meridian_core::PassengerAction::RequestReplies => {
+                        "SOREL recorded the current Orbital Outlook replies."
+                    }
+                    meridian_core::PassengerAction::Board => {
+                        "Both original passengers are aboard. Fly to Renas for the three views."
+                    }
+                    meridian_core::PassengerAction::Receive => {
+                        "Avenor care receipt saved. Orbital Outlook paid 870 CR."
+                    }
+                    meridian_core::PassengerAction::Cancel => {
+                        "Both original passengers returned to Avenor care. No fee paid."
+                    }
+                },
                 meridian_core::ModuleAction::Passenger(action) => match action {
                     meridian_core::PassengerAction::RequestReplies => {
                         "Mira Talen and Oren Vey have replied. Review their current passage status."

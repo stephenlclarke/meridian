@@ -644,6 +644,7 @@ pub(super) fn requires_history(action: ModuleAction) -> bool {
         ModuleAction::Purchase {
             kind: ModuleKind::Cabin(_)
         } | ModuleAction::Passenger(_)
+            | ModuleAction::OrbitalOutlook(_)
     )
 }
 

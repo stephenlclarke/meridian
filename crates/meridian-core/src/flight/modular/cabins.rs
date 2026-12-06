@@ -2,7 +2,7 @@
 use super::{
     Event, Ledger, ModuleAction, ModuleError, ModuleKind, ModuleSlot, OwnedModule, State, World,
 };
-use crate::navigation::{DockContext, SystemId};
+use crate::navigation::{DockContext, DockOrigin, SystemId};
 use crate::station_services::{self as services, AccountProjection, Reservations};
 
 pub const CABIN_TONNES: u16 = 5;
@@ -61,12 +61,17 @@ pub struct PassageTerminalReceipt {
     pub receiving: DockContext,
     pub cabins: [u64; 2],
     pub status: PassageStatus,
+    outlook: bool,
 }
 
 impl PassageTerminalReceipt {
     pub const fn clue_id(self) -> Option<&'static str> {
         if matches!(self.status, PassageStatus::Delivered) {
-            Some(PASSAGE_CLUE_ID)
+            Some(if self.outlook {
+                super::outlook::CLUE
+            } else {
+                PASSAGE_CLUE_ID
+            })
         } else {
             None
         }
@@ -104,13 +109,19 @@ pub(super) struct Passage {
 }
 
 impl Passage {
+    pub(super) fn boarding(&self) -> Option<(u64, DockContext)> {
+        (self.status == PassageStatus::Aboard)
+            .then_some(self.boarding)
+            .flatten()
+    }
+
     pub(super) fn occupied(&self, item: u64) -> bool {
         self.status == PassageStatus::Aboard && self.cabins.is_some_and(|ids| ids.contains(&item))
     }
 
-    pub(super) fn reward(&self) -> u32 {
+    pub(super) fn reward(&self, fee: u32) -> u32 {
         if self.status == PassageStatus::Delivered {
-            PASSAGE_REWARD_TENTHS
+            fee
         } else {
             0
         }
@@ -128,22 +139,26 @@ impl Passage {
         dock: Option<DockContext>,
         epoch: u64,
         revision: u64,
+        outlook: bool,
     ) -> PassengerJourneySnapshot {
+        let (batch, people) = if outlook {
+            (
+                "avenor-orbital-outlook-01",
+                [("lysa-renn", "Lysa Renn"), ("tovan-hale", "Tovan Hale")],
+            )
+        } else {
+            (
+                "avenor-cabin-journey-01",
+                [("mira-talen", "Mira Talen"), ("oren-vey", "Oren Vey")],
+            )
+        };
         PassengerJourneySnapshot {
-            people: [
-                PassengerIdentity {
-                    owner,
-                    batch: "avenor-cabin-journey-01",
-                    person: "mira-talen",
-                    name: "Mira Talen",
-                },
-                PassengerIdentity {
-                    owner,
-                    batch: "avenor-cabin-journey-01",
-                    person: "oren-vey",
-                    name: "Oren Vey",
-                },
-            ],
+            people: people.map(|(person, name)| PassengerIdentity {
+                owner,
+                batch,
+                person,
+                name,
+            }),
             status: self.status,
             requests: self.requests,
             cabins: self.cabins,
@@ -200,16 +215,23 @@ impl Ledger {
         &mut self,
         event: Event,
         action: PassengerAction,
+        outlook: bool,
     ) -> Result<(), ModuleError> {
         use PassageStatus as Status;
         use PassengerAction as Action;
-        if matches!(self.passage.status, Status::Delivered | Status::Cancelled) {
+        let reach = self.jump_reach_ly();
+        let has_targeting = self.fitted(ModuleSlot::Targeting).is_some();
+        let (passage, other) = if outlook {
+            (&mut self.outlook, &self.passage)
+        } else {
+            (&mut self.passage, &self.outlook)
+        };
+        if matches!(passage.status, Status::Delivered | Status::Cancelled) {
             return Err(ModuleError::PassageClosed);
         }
         match action {
             Action::RequestReplies | Action::Board => {
-                if event.dock.system() != SystemId::AVENOR || self.passage.status == Status::Aboard
-                {
+                if event.dock.system() != SystemId::AVENOR || passage.status == Status::Aboard {
                     return Err(ModuleError::BerthRequired);
                 }
                 let fuel = receipt_fuel(event.item).ok_or(ModuleError::PassageConsent)?;
@@ -218,74 +240,79 @@ impl Ledger {
                     .items
                     .iter()
                     .filter(|item| fitted_cabin(item).is_some_and(CabinGrade::supports_awake))
+                    .filter(|item| !other.occupied(item.id))
                     .map(|item| item.id);
                 let eligible = ids.next().zip(ids.next()).map(|(a, b)| [a, b]);
                 let eligible = eligible.filter(|_| {
-                    fuel >= crate::freight::g02::DEPARTURE_FUEL_TENTHS
-                        && self.jump_reach_ly() >= crate::freight::g02::ROUTE_DISTANCE_LY
+                    fuel >= crate::freight::g02::DEPARTURE_FUEL_TENTHS * if outlook { 2 } else { 1 }
+                        && reach >= crate::freight::g02::ROUTE_DISTANCE_LY
+                        && (!outlook || has_targeting)
                 });
                 if action == Action::RequestReplies {
-                    if self.passage.requests >= 64 {
+                    if passage.requests >= 64 {
                         return Err(ModuleError::Capacity);
                     }
-                    self.passage.requests += 1;
-                    self.passage.cabins = eligible;
-                    self.passage.status = if eligible.is_some() {
+                    passage.requests += 1;
+                    passage.cabins = eligible;
+                    passage.status = if eligible.is_some() {
                         Status::Accepted
                     } else {
                         Status::Refused
                     };
-                    self.passage.offer = Some(Offer {
+                    passage.offer = Some(Offer {
                         dock: event.dock,
                         epoch,
                         fit_revision: self.revision,
                     });
-                } else if self.passage.status != Status::Accepted
-                    || self.passage.cabins != eligible
-                    || !self.passage.current(Some(event.dock), epoch, self.revision)
+                } else if passage.status != Status::Accepted
+                    || passage.cabins != eligible
+                    || !passage.current(Some(event.dock), epoch, self.revision)
                 {
                     return Err(ModuleError::PassageConsent);
                 } else {
-                    self.passage.status = Status::Aboard;
-                    self.passage.boarding = Some((event.revision, event.dock));
+                    passage.status = Status::Aboard;
+                    passage.boarding = Some((event.revision, event.dock));
                 }
             }
             Action::Receive | Action::Cancel => {
-                if event.item != 0 || self.passage.status != Status::Aboard {
+                if event.item != 0 || passage.status != Status::Aboard {
                     return Err(ModuleError::PassageConsent);
                 }
-                let source = self.passage.offer.ok_or(ModuleError::PassageConsent)?.dock;
-                let system = if action == Action::Receive {
+                let source = passage.offer.ok_or(ModuleError::PassageConsent)?.dock;
+                let system = if action == Action::Receive && !outlook {
                     SystemId::RENAS
                 } else {
                     SystemId::AVENOR
                 };
                 if event.dock.system() != system
                     || (action == Action::Receive && event.dock.visit() <= source.visit())
+                    || (outlook
+                        && (event.dock.origin() != DockOrigin::PhysicalEntry
+                            || event.dock.sequence() <= source.sequence()))
                 {
                     return Err(ModuleError::BerthRequired);
                 }
-                self.passage.status = if action == Action::Receive {
+                passage.status = if action == Action::Receive {
                     Status::Delivered
                 } else {
                     Status::Cancelled
                 };
                 let (boarding_revision, boarding) =
-                    self.passage.boarding.ok_or(ModuleError::PassageConsent)?;
-                self.passage.terminal = Some(PassageTerminalReceipt {
+                    passage.boarding.ok_or(ModuleError::PassageConsent)?;
+                passage.terminal = Some(PassageTerminalReceipt {
                     owner: event.dock.owner().seed(),
                     hull: event.dock.ship().ordinal(),
                     boarding_revision,
                     terminal_revision: event.revision,
                     boarding,
                     receiving: event.dock,
-                    cabins: self.passage.cabins.ok_or(ModuleError::PassageConsent)?,
-                    status: self.passage.status,
+                    cabins: passage.cabins.ok_or(ModuleError::PassageConsent)?,
+                    status: passage.status,
+                    outlook,
                 });
             }
         }
-        self.passage.events = self
-            .passage
+        passage.events = passage
             .events
             .checked_add(1)
             .ok_or(ModuleError::SequenceExhausted)?;
@@ -411,6 +438,7 @@ impl World {
             self.current_dock_context(),
             self.freight_session.as_ref()?.epoch(),
             ledger.revision,
+            false,
         ))
     }
 
@@ -424,6 +452,14 @@ impl World {
             self.current_dock_context(),
             self.freight_session.as_ref()?.epoch(),
             ledger.revision,
+            false,
+        );
+        let outlook = ledger.outlook.snapshot(
+            journey.people[0].owner,
+            self.current_dock_context(),
+            self.freight_session.as_ref()?.epoch(),
+            ledger.revision,
+            true,
         );
         Some(
             ledger
@@ -439,6 +475,11 @@ impl World {
                             .cabins
                             .and_then(|ids| ids.iter().position(|id| *id == item.id))
                             .map(|index| journey.people[index])
+                    } else if ledger.outlook.occupied(item.id) {
+                        outlook
+                            .cabins
+                            .and_then(|ids| ids.iter().position(|id| *id == item.id))
+                            .map(|index| outlook.people[index])
                     } else {
                         None
                     };
@@ -460,5 +501,17 @@ impl World {
                 })
                 .collect(),
         )
+    }
+
+    pub fn outlook_passengers(&self) -> Option<PassengerJourneySnapshot> {
+        let account = self.commander_account.as_ref()?;
+        let ledger = self.modular.ledger(self, account).ok()?;
+        Some(ledger.outlook.snapshot(
+            self.combat_identity()?.owner,
+            self.current_dock_context(),
+            self.freight_session.as_ref()?.epoch(),
+            ledger.revision,
+            true,
+        ))
     }
 }

@@ -36,6 +36,15 @@ fn offset(a: Vec3, b: Vec3) -> Vec3 {
 
 /// Surface distance in the original mission frame, including hits inside the minimum scan range.
 pub fn marker_surface_distance(ray: RigidPose, marker: RigidPose) -> Option<f64> {
+    marker_surface_distance_up_to(ray, marker, MAX_RANGE)
+}
+
+/// Shared physical marker mesh also blocks ordinary beams before their farther contacts.
+pub(crate) fn marker_surface_distance_up_to(
+    ray: RigidPose,
+    marker: RigidPose,
+    limit: f64,
+) -> Option<f64> {
     if !ray.orientation.is_valid_rotation() || !marker.orientation.is_valid_rotation() {
         return None;
     }
@@ -51,7 +60,7 @@ pub fn marker_surface_distance(ray: RigidPose, marker: RigidPose) -> Option<f64>
     );
     MARKER_TRIANGLES
         .iter()
-        .filter_map(|&[a, b, c]| triangle_distance(origin, direction, a, b, c, MAX_RANGE))
+        .filter_map(|&[a, b, c]| triangle_distance(origin, direction, a, b, c, limit))
         .min_by(f64::total_cmp)
 }
 

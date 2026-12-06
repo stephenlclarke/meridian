@@ -21,7 +21,7 @@ const CYAN: [f32; 3] = [0.0, 1.0, 1.0];
 const NPC_CONTACT_START: usize = 4 + crate::mesh::MAX_MISSILE_PROJECTILES;
 pub const MAX_CONTACTS: usize = NPC_CONTACT_START + MAX_TRAFFIC_ACTORS;
 // Station, finite ordinary actors, one mission Mule, belt rocks and pending physical ore.
-pub const MAX_SCANNER_TARGETS: usize = 2
+pub const MAX_SCANNER_TARGETS: usize = 5
     + MAX_TRAFFIC_ACTORS
     + meridian_core::mining::BELT_BODY_COUNT
     + meridian_core::mining::MAX_PENDING_ORE;
@@ -234,6 +234,7 @@ fn capture_scanner_targets(
                 TargetIdentity::Work(WorkTargetId::Asteroid(_)) => YELLOW,
                 TargetIdentity::Work(WorkTargetId::Ore(_)) => CYAN,
                 TargetIdentity::Work(WorkTargetId::Wreck(_)) => BLUE,
+                TargetIdentity::Outlook(_) => CYAN,
                 TargetIdentity::Ship(id) => {
                     let actor = traffic
                         .and_then(|s| s.actors.iter().find(|actor| actor.id == id))
