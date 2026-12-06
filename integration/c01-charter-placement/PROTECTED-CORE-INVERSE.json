@@ -1,0 +1,27 @@
+{
+  "base": "6678bfaf14adfafe0ef4ca8900fedd35a6da2a3d",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "def9bea7706ed2b7f02213c505a7f520079954e4b2d5dcf94a273e262a6d3220",
+      "afterSHA256": "81b6ea0f351ab7c1926ea276631fd3228b84f3487e51d899802bb943c877825d",
+      "hunks": [
+        {
+          "offset": 1785,
+          "before": "    CharterAssignment, CharterChallenge, CharterInquiryReview, CharterMandate,\n",
+          "after": "    CharterAssignment, CharterChallenge, CharterInquiryReview, CharterMandate, CharterSurveySite,\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "250a845000495d1de7735322494e5eb79d029fe962965439fdf444dd80279b41",
+      "afterSHA256": "df74e328f1bf70762a5f9eb78bb49f65a3f10af2f68783021011e20b06cab96c",
+      "hunks": [
+        {
+          "offset": 2949,
+          "before": "pub use flight::{CharterAssignment, CharterChallenge, CharterInquiryReview, CharterMandate};\n",
+          "after": "pub use flight::{\n    CharterAssignment, CharterChallenge, CharterInquiryReview, CharterMandate, CharterSurveySite,\n};\n"
+        }
+      ]
+    }
+  }
+}

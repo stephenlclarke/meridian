@@ -12,7 +12,10 @@ distinct subjects. Its three challenges refer to the traffic notice, the
 certified clock and the independent reference. Open the desk again after
 Continue to see the case and its issuing station.
 
-This increment covers intake. Flying the measurements, calibrating the bench
+After launch from the issuing system, open **Shift+J** and press **I** to see
+the first screened survey site and its current range. The site is selected
+again from the live scene each time you open the journal. A site survey does
+not deploy the apparatus or record a measurement. Flying the measurements, calibrating the bench
 and receiving an independent audit are pending. Clue progress and the
 original campaign reward remain available to their respective completion paths.
 

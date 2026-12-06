@@ -1,8 +1,10 @@
 //! First C01 charter intake. Only a confirmed main-orbital visit can establish
 //! the two standing duties and the three challenges for this commander's case.
+mod placement;
 use super::World;
 use crate::navigation::{DockContext, DockOrigin, SavedNavigationSummary, SystemId};
 use crate::save::{Reader, SaveError, Writer, checksum};
+pub use placement::CharterSurveySite;
 use std::sync::Arc;
 
 const OBSERVATIONS: &[u8] =

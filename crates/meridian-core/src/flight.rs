@@ -45,7 +45,7 @@ pub use targeting::{
 };
 mod charter_inquiry;
 pub use charter_inquiry::{
-    CharterAssignment, CharterChallenge, CharterInquiryReview, CharterMandate,
+    CharterAssignment, CharterChallenge, CharterInquiryReview, CharterMandate, CharterSurveySite,
 };
 mod flight_reception;
 pub use flight_reception::{
