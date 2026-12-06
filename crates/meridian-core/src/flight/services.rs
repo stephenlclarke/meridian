@@ -29,13 +29,26 @@ impl World {
                 SystemId::RENAS,
                 SystemId::NAVIDOR,
                 SystemId::ENMADAN,
+                SystemId::ENLIRIN,
+                SystemId::LARERIA,
             ]
             .contains(&station)
             {
                 return None;
             }
+            if station == SystemId::ENLIRIN
+                && self.c08.seed_key.is_none()
+                && self
+                    .c08
+                    .cassette
+                    .and_then(super::c08_induction::clinic::Consignment::received)
+                    .is_some()
+            {
+                return Some("Enlirin seed custodian: review the one-tonne vault key loan.");
+            }
             return Some(
-                self.wayfarer_workshop_state()
+                self.wayfarer_vault_key_state()
+                    .or_else(|| self.wayfarer_workshop_state())
                     .or_else(|| self.wayfarer_clinic_state())
                     .unwrap_or("Senn: Commission filed. Report to the Renas clinic."),
             );

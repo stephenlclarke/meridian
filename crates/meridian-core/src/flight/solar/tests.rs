@@ -1412,3 +1412,55 @@ fn c08_workshop_original_failed_cassette_is_serviced_and_returned_to_enmadan_at_
     assert!(world.review_wayfarer_induction().is_err());
     assert!(!world.clinic_family_completed());
 }
+
+#[cfg(c08_original_development_pack)]
+#[test]
+fn c08_seed_custodian_loans_one_key_after_repair_and_keeps_it_open_at_lareria() {
+    use crate::flight::InductionAction::*;
+    let mut world = c08_commissioned_renas_visit();
+    for (system, action) in [
+        (SystemId::RENAS, Collect),
+        (SystemId::NAVIDOR, Receive),
+        (SystemId::ENMADAN, CollectCassette),
+        (SystemId::RENAS, RepairAndReturn),
+    ] {
+        if world.current_dock_context().unwrap().system() != system {
+            journey_by_clinic_corridor(&mut world, system);
+        }
+        let review = world.review_wayfarer_induction().unwrap();
+        assert_eq!(review.action(), action);
+        world
+            .confirm_wayfarer_induction(&review, |_| Ok(()))
+            .unwrap();
+    }
+    journey_by_clinic_corridor(&mut world, SystemId::NAVIDOR);
+    journey_by_clinic_corridor(&mut world, SystemId::ENLIRIN);
+    let review = world.review_wayfarer_induction().unwrap();
+    assert_eq!(
+        world.wayfarer_induction_offer(),
+        Some("Enlirin seed custodian: review the one-tonne vault key loan.")
+    );
+    assert_eq!(review.action(), BorrowVaultKey);
+    let before = world.save_bytes().unwrap();
+    let hold = world.service_snapshot().unwrap().used_tonnes;
+    assert!(
+        world
+            .confirm_wayfarer_induction(&review, |_| Err::<(), _>("writer".into()))
+            .is_err()
+    );
+    assert_eq!(world.save_bytes().unwrap(), before);
+    world
+        .confirm_wayfarer_induction(&review, |_| Ok(()))
+        .unwrap();
+    let mut world = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    assert_eq!(world.service_snapshot().unwrap().used_tonnes, hold + 1);
+    assert!(world.review_wayfarer_induction().is_err());
+    journey_by_clinic_corridor(&mut world, SystemId::NAVIDOR);
+    journey_by_clinic_corridor(&mut world, SystemId::LARERIA);
+    let world = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    assert_eq!(
+        world.wayfarer_vault_key_state(),
+        Some("Enlirin's original 1 t vault key is on loan for the Lareria ark reception.")
+    );
+    assert!(world.review_wayfarer_induction().is_err());
+}

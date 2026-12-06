@@ -495,7 +495,7 @@ impl App {
         if let Some(panel) = &self.help {
             if !repeat
                 && code == KeyCode::Enter
-                && panel.title == "Wayfarer induction"
+                && panel.title == crate::help::WAYFARER_INDUCTION
                 && self.game.session.c08_review.is_some()
             {
                 let result = self

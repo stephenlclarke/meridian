@@ -1,0 +1,73 @@
+{
+  "base": "ff9fe979058790c0e241e24cd1775a9092758226",
+  "files": {
+    "flight/flight_reception.rs": {
+      "beforeSHA256": "4cbe6b3c87af5c25855369631d8fbe27351591c7e04a4977b16cfc7edd87a27b",
+      "afterSHA256": "b1161f7ad07cb36fb1ec8d139329d67fbf5d58ee6d3abc177eb45673c6687c30",
+      "hunks": [
+        {
+          "offset": 8799,
+          "before": "",
+          "after": "                + usize::from(self.c08.seed_key.is_some())\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "4e84f7bca1de28a8ee38c8016bc9cf0118c39cbd239dc7ec43b2055716d43a8f",
+      "afterSHA256": "c27a1a3e6c806d8b4f8139c5535164c36fe03532a8798fd8c83a4aa078dbd304",
+      "hunks": [
+        {
+          "offset": 671,
+          "before": "",
+          "after": "const INDUCTION_KEY: &[u8; 8] = b\"MERIND04\";\n"
+        },
+        {
+          "offset": 13436,
+          "before": "        w.bytes.extend(if self.c08.cassette.is_some() {\n",
+          "after": "        w.bytes.extend(if self.c08.seed_key.is_some() {\n            INDUCTION_KEY\n        } else if self.c08.cassette.is_some() {\n"
+        },
+        {
+          "offset": 16993,
+          "before": "",
+          "after": "            if let Some(key) = self.c08.seed_key {\n                key.encode(&mut w);\n            }\n"
+        },
+        {
+          "offset": 19632,
+          "before": "        let cassette = &magic == INDUCTION_CASSETTE;\n",
+          "after": "        let key = &magic == INDUCTION_KEY;\n        let cassette = key || &magic == INDUCTION_CASSETTE;\n"
+        },
+        {
+          "offset": 28416,
+          "before": "",
+          "after": "            if key {\n                candidate.c08.seed_key =\n                    Some(super::c08_induction::clinic::Consignment::decode(&mut r)?);\n            }\n"
+        },
+        {
+          "offset": 33391,
+          "before": "",
+          "after": "                    if let Some(key) = self.c08.seed_key {\n                        key.validate_key(cassette, self)?;\n                    }\n"
+        }
+      ]
+    },
+    "flight/services.rs": {
+      "beforeSHA256": "a79bb9270e5330abda784b819a3f02690c972fe4fd1cc7b515c33bad78c2e93c",
+      "afterSHA256": "0f76b732a8492b64b9f1a68288ce1675333f836ed85b69da6eb5d1443753a6da",
+      "hunks": [
+        {
+          "offset": 1204,
+          "before": "",
+          "after": "                SystemId::ENLIRIN,\n                SystemId::LARERIA,\n"
+        },
+        {
+          "offset": 1377,
+          "before": "",
+          "after": "            if station == SystemId::ENLIRIN\n                && self.c08.seed_key.is_none()\n                && self\n                    .c08\n                    .cassette\n                    .and_then(super::c08_induction::clinic::Consignment::received)\n                    .is_some()\n            {\n                return Some(\"Enlirin seed custodian: review the one-tonne vault key loan.\");\n            }\n"
+        },
+        {
+          "offset": 1807,
+          "before": "                self.wayfarer_workshop_state()\n",
+          "after": "                self.wayfarer_vault_key_state()\n                    .or_else(|| self.wayfarer_workshop_state())\n"
+        }
+      ]
+    }
+  }
+}

@@ -2,6 +2,7 @@
 use crate::docked_screens::Screen;
 use meridian_core::unwritten_route::ClueProgress;
 
+pub(crate) const WAYFARER_INDUCTION: &str = "Wayfarer induction";
 pub(crate) const FLIGHT_STATUS: &str = "Flight status";
 pub(crate) const FLIGHT_CONTROLS: &str = "Flight controls";
 
@@ -100,9 +101,20 @@ impl Panel {
     ) -> Self {
         use meridian_core::InductionAction;
         match action {
+            Some(InductionAction::BorrowVaultKey) => {
+                return Self::new(
+                    WAYFARER_INDUCTION,
+                    &[
+                        "The workshop return is recorded. The custodian offers one original vault key.",
+                        "The key occupies 1 t and remains on loan for the Lareria ark reception.",
+                        "The ark carries its own seed stores and crew.",
+                        "Enter accepts the loan. Escape leaves the key with its custodian.",
+                    ],
+                );
+            }
             Some(InductionAction::CollectCassette) => {
                 return Self::new(
-                    "Wayfarer induction",
+                    WAYFARER_INDUCTION,
                     &[
                         "Enmadan workshop: original 1 t cassette. Diagnosis: FAILED, open relay.",
                         "Carry this owner's cassette to the Renas repair desk. It carries no fee.",
@@ -112,7 +124,7 @@ impl Panel {
             }
             Some(InductionAction::RepairAndReturn) => {
                 return Self::new(
-                    "Wayfarer induction",
+                    WAYFARER_INDUCTION,
                     &[
                         "Renas repair desk: the Enmadan cassette has an open relay.",
                         "Enter services the original unit and records its return to its owner.",
@@ -122,7 +134,7 @@ impl Panel {
             }
             Some(InductionAction::Collect) => {
                 return Self::new(
-                    "Wayfarer induction",
+                    WAYFARER_INDUCTION,
                     &[
                         "Renas clinic offers its original sealed 1 t sample and cooling unit.",
                         "Receiver: Navidor main orbital clinic. No fee is due at delivery.",
@@ -134,7 +146,7 @@ impl Panel {
             }
             Some(InductionAction::Receive) => {
                 return Self::new(
-                    "Wayfarer induction",
+                    WAYFARER_INDUCTION,
                     &[
                         "Navidor clinic has identified the original sample and its working cooler.",
                         "Enter hands the sample to the clinic. Escape retains it aboard.",
@@ -151,7 +163,7 @@ impl Panel {
             "Induction pays 7,600 CR only at final accreditation.",
             status.unwrap_or("Enter accepts the commission. Escape leaves the offer open."),
         ];
-        Self::new("Wayfarer induction", &lines)
+        Self::new(WAYFARER_INDUCTION, &lines)
     }
 
     pub fn commander(has_berth: bool, wayfarer_offer: Option<&str>) -> Self {
@@ -388,6 +400,18 @@ impl Panel {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn c08_vault_key_review_preserves_the_enter_confirmation_panel() {
+        let panel =
+            Panel::wayfarer_commission(Some(meridian_core::InductionAction::BorrowVaultKey), None);
+        assert_eq!(panel.title, WAYFARER_INDUCTION);
+        assert!(
+            panel
+                .lines
+                .iter()
+                .any(|s| s.contains("Enter accepts the loan"))
+        );
+    }
     #[test]
     fn clue_journal_displays_earned_names_and_hides_the_later_instruction_until_complete() {
         use meridian_core::unwritten_route::BaseClue;

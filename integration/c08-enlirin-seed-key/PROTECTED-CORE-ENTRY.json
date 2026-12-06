@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "c08-enlirin-seed-key",
+  "undoBefore": [
+    "c08-workshop-cassette"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/c08-enlirin-seed-key/PROTECTED-CORE-INVERSE.json",
+  "sha256": "24031c717cc9b5c80ead6a663d53bada62a95f4db66c2e8f5088bb7f2097c9cd",
+  "base": "ff9fe979058790c0e241e24cd1775a9092758226",
+  "label": "Enlirin custodian original vault key loan"
+}

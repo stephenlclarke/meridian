@@ -11,6 +11,7 @@ pub(super) struct State {
     scope: Arc<()>,
     pub(super) commission: Option<Commission>,
     pub(super) sample: Option<clinic::Consignment>,
+    pub(super) seed_key: Option<clinic::Consignment>,
     pub(super) cassette: Option<clinic::Consignment>,
 }
 
@@ -25,6 +26,7 @@ pub(super) struct Commission {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InductionAction {
     CollectCassette,
+    BorrowVaultKey,
     RepairAndReturn,
     Accept,
     Collect,
@@ -146,6 +148,18 @@ impl World {
             {
                 InductionAction::RepairAndReturn
             }
+            (Some(_), Some(_))
+                if self
+                    .c08
+                    .cassette
+                    .and_then(clinic::Consignment::received)
+                    .is_some()
+                    && self.c08.seed_key.is_none()
+                    && dock.system() == SystemId::ENLIRIN
+                    && dock.origin() == DockOrigin::PhysicalEntry =>
+            {
+                InductionAction::BorrowVaultKey
+            }
             (Some(_), Some(s))
                 if dock.system() == SystemId::NAVIDOR
                     && dock.origin() == DockOrigin::PhysicalEntry
@@ -155,14 +169,17 @@ impl World {
             }
             _ => {
                 return Err(self
-                    .wayfarer_workshop_state()
+                    .wayfarer_vault_key_state()
+                    .or_else(|| self.wayfarer_workshop_state())
                     .or_else(|| self.wayfarer_clinic_state())
                     .unwrap_or("Use the commission's next registered station desk."));
             }
         };
         if matches!(
             action,
-            InductionAction::Collect | InductionAction::CollectCassette
+            InductionAction::Collect
+                | InductionAction::CollectCassette
+                | InductionAction::BorrowVaultKey
         ) && !self.original_service_has_capacity()
         {
             return Err("No available ordinary service slot");
@@ -257,7 +274,9 @@ impl World {
             .checked_add(1)
             .ok_or("Account revision exhausted")?;
         let held = match review.action {
-            InductionAction::Collect | InductionAction::CollectCassette => 1,
+            InductionAction::Collect
+            | InductionAction::CollectCassette
+            | InductionAction::BorrowVaultKey => 1,
             InductionAction::Receive | InductionAction::RepairAndReturn => 0,
             InductionAction::Accept => return Err("Use the commission intake".into()),
         };
@@ -273,6 +292,7 @@ impl World {
             InductionAction::CollectCassette | InductionAction::RepairAndReturn => {
                 &mut next.cassette
             }
+            InductionAction::BorrowVaultKey => &mut next.seed_key,
             InductionAction::Accept => return Err("Review the cargo desk".into()),
         };
         if held == 1 {

@@ -80,7 +80,7 @@ impl Consignment {
             end,
         })
     }
-    pub(super) fn received(self) -> Option<(Contact, u64)> {
+    pub(in crate::flight) fn received(self) -> Option<(Contact, u64)> {
         if let Some(End::Received(at, revision)) = self.end {
             Some((at, revision))
         } else {
@@ -110,6 +110,25 @@ impl Consignment {
             w,
             SystemId::ENMADAN,
             SystemId::RENAS,
+            None,
+        )
+    }
+    pub(in crate::flight) fn validate_key(
+        self,
+        cassette: Self,
+        world: &World,
+    ) -> Result<(), SaveError> {
+        let (at, revision) = cassette.received().ok_or(INVALID)?;
+        if self.received().is_some() {
+            return Err(SaveError::InvalidState(
+                "vault key return requires the ark reception",
+            ));
+        }
+        self.validate_leg(
+            (at.dock, at.tick, revision),
+            world,
+            SystemId::ENLIRIN,
+            SystemId::LARERIA,
             None,
         )
     }
@@ -158,11 +177,13 @@ impl State {
     pub(in crate::flight) fn active_tonnes(&self) -> u16 {
         u16::from(self.sample.is_some_and(Consignment::aboard))
             + u16::from(self.cassette.is_some_and(Consignment::aboard))
+            + u16::from(self.seed_key.is_some_and(Consignment::aboard))
     }
     pub(in crate::flight) fn mass_events(&self) -> impl Iterator<Item = (u64, i16)> {
         self.sample
             .into_iter()
             .chain(self.cassette)
+            .chain(self.seed_key)
             .flat_map(|s| std::iter::once((s.revision, 1)).chain(s.end.map(|e| (e.revision(), -1))))
     }
     pub(in crate::flight) fn account_events(&self) -> impl Iterator<Item = AccountEvent> {
@@ -200,6 +221,14 @@ impl World {
             None => "The cooling allowance expired. Navidor refuses the spoiled sample.",
         })
     }
+    pub fn wayfarer_vault_key_state(&self) -> Option<&'static str> {
+        let key = self.c08.seed_key?;
+        Some(if key.aboard() {
+            "Enlirin's original 1 t vault key is on loan for the Lareria ark reception."
+        } else {
+            "Enlirin's original vault key was lost with its carrier."
+        })
+    }
     pub fn wayfarer_workshop_state(&self) -> Option<&'static str> {
         let cassette = self.c08.cassette?;
         Some(match cassette.end {
@@ -217,10 +246,14 @@ impl World {
         if self.pulse.alive() || self.c08.active_tonnes() == 0 {
             return;
         }
-        let aboard = [&mut self.c08.sample, &mut self.c08.cassette]
-            .into_iter()
-            .flatten()
-            .find(|s| s.aboard());
+        let aboard = [
+            &mut self.c08.sample,
+            &mut self.c08.cassette,
+            &mut self.c08.seed_key,
+        ]
+        .into_iter()
+        .flatten()
+        .find(|s| s.aboard());
         if let (Some(s), Some(a)) = (aboard, &mut self.commander_account) {
             s.end = Some(End::Lost {
                 clock: self.combat.physical_tick(),
