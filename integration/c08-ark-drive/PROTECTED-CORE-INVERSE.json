@@ -1,0 +1,63 @@
+{
+  "base": "0c09dcdcc60c92fcd8ffac765f046639bf462920",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "3a6f5da029f9f4a7430bd853f2032af582b7df7e401ba2792a0ce284e31fc883",
+      "afterSHA256": "82635adde5e185ca9b051b636fc88ea862a3fa5fb42ef2e37d60488e3d7d82f5",
+      "hunks": [
+        {
+          "offset": 42853,
+          "before": "",
+          "after": "        self.advance_ark_drive();\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "349f959227e70764a8c11362271848a90ed1eeaaf407a89c9c5d449c0bfc679f",
+      "afterSHA256": "1b61fe77122311840c1d21e7a8b011f18f39a1f9b37f6831913cd49c986df768",
+      "hunks": [
+        {
+          "offset": 671,
+          "before": "",
+          "after": "const INDUCTION_ARK_CHARGE: &[u8; 8] = b\"MERIND07\";\n"
+        },
+        {
+          "offset": 13583,
+          "before": "        w.bytes.extend(if self.c08.ark_body.is_some() {\n",
+          "after": "        w.bytes.extend(if self.c08.ark_charge.is_some() {\n            INDUCTION_ARK_CHARGE\n        } else if self.c08.ark_body.is_some() {\n"
+        },
+        {
+          "offset": 17672,
+          "before": "",
+          "after": "            if let Some(charge) = self.c08.ark_charge {\n                charge.encode(&mut w);\n            }\n"
+        },
+        {
+          "offset": 20319,
+          "before": "        let ark_body = &magic == INDUCTION_ARK_BODY;\n",
+          "after": "        let charge = &magic == INDUCTION_ARK_CHARGE;\n        let ark_body = charge || &magic == INDUCTION_ARK_BODY;\n"
+        },
+        {
+          "offset": 29745,
+          "before": "",
+          "after": "            if charge {\n                candidate.c08.ark_charge =\n                    Some(super::c08_induction::ark_drive::Charge::decode(&mut r)?);\n            }\n"
+        },
+        {
+          "offset": 35081,
+          "before": "",
+          "after": "                                if let Some(charge) = self.c08.ark_charge {\n                                    charge.validate(self)?;\n                                }\n"
+        }
+      ]
+    },
+    "traffic.rs": {
+      "beforeSHA256": "60637a6c99843e0482f42d5b2761f2ff5372a210daf04b14bd4691d5f187f84c",
+      "afterSHA256": "44fa219a77ea76af3ef17ba1c4d37646818ec0ff375644055a9a1ed65d856a63",
+      "hunks": [
+        {
+          "offset": 14674,
+          "before": "",
+          "after": "    pub(crate) fn drive_mass_locked(&self, system: SystemId, centre: Vec3, distance: f64) -> bool {\n        self.actors.iter().flatten().any(|actor| {\n            actor.id.system == system\n                && actor.solid()\n                && segment_distance(centre, centre, actor.position) < distance\n        })\n    }\n"
+        }
+      ]
+    }
+  }
+}

@@ -13,7 +13,7 @@ pub(in crate::flight) struct Registration {
     account_revision: u64,
     // Derive this immutable quote from the original catalogue and the actual escort's
     // recorded fit on load. The player's later equipment is independent.
-    route: Vec<SystemId>,
+    pub(super) route: Vec<SystemId>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

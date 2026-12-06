@@ -1076,6 +1076,7 @@ impl World {
         self.observe_clinic();
         self.observe_c08_clinic();
         self.observe_enlirin_ark();
+        self.advance_ark_drive();
         self.observe_flight_reception(flight_reception_start);
         if let Some((session, epoch)) = self.freight_session.as_mut().zip(mission_epoch) {
             session.rebind_dock(navigation.and_then(NavigationState::dock), epoch);

@@ -1579,3 +1579,36 @@ fn c08_ark_enters_enlirin_station_frame_only_after_physical_launch_then_survives
         0.0
     ));
 }
+
+#[cfg(c08_original_ark_pack)]
+#[test]
+fn c08_original_ark_drive_charges_for_a_full_physical_window_and_preserves_its_fuel() {
+    let mut world = c08_earned_enlirin_key();
+    let review = world.review_wayfarer_induction().unwrap();
+    world
+        .confirm_wayfarer_induction(&review, |_| Ok(()))
+        .unwrap();
+    let issued = world.wayfarer_registered_ark().unwrap();
+    let target = issued.route[1];
+    world.request_launch(world.snapshot().tick).unwrap();
+    for _ in 0..6 {
+        world.step(FlightInput::default()).unwrap();
+    }
+    assert_eq!(world.wayfarer_ark_drive_charge(), Some((target, 0)));
+    for _ in 0..300 {
+        world.step(FlightInput::default()).unwrap();
+    }
+    assert_eq!(world.wayfarer_ark_drive_charge(), Some((target, 300)));
+    world.request_pause(true, world.snapshot().tick).unwrap();
+    assert!(world.step(FlightInput::default()).is_err());
+    world.request_pause(false, world.snapshot().tick).unwrap();
+    let mut cold = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    assert_eq!(cold.wayfarer_ark_drive_charge(), Some((target, 300)));
+    for _ in 0..419 {
+        cold.step(FlightInput::default()).unwrap();
+    }
+    assert_eq!(cold.wayfarer_ark_drive_charge(), Some((target, 719)));
+    cold.step(FlightInput::default()).unwrap();
+    assert_eq!(cold.wayfarer_ark_drive_charge(), Some((target, 720)));
+    assert_eq!(cold.wayfarer_registered_ark(), Some(issued));
+}
