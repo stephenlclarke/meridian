@@ -137,6 +137,7 @@ pub(super) enum StopKind {
     Traffic,
     Mule,
     Asteroid,
+    CharterFixture,
     Station,
     Entry,
 }
@@ -209,6 +210,7 @@ impl Motion {
                 StopKind::Celestial => MotionRefusal::CelestialContact,
                 StopKind::Traffic | StopKind::Mule => MotionRefusal::NpcContact,
                 StopKind::Asteroid => MotionRefusal::AsteroidContact,
+                StopKind::CharterFixture => MotionRefusal::CharterFixtureContact,
                 StopKind::Station => MotionRefusal::StationContact,
                 StopKind::Entry => MotionRefusal::EntryConditions,
             }),
@@ -269,12 +271,17 @@ fn accepted_exposure(
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct Anchor {
-    system: SystemId,
-    visit: u64,
-    tick: u64,
-    clock: u64,
+pub(super) struct Anchor {
+    pub(super) system: SystemId,
+    pub(super) visit: u64,
+    pub(super) tick: u64,
+    pub(super) clock: u64,
     frame: MotionFrame,
+}
+impl Anchor {
+    pub(super) fn position(self) -> [f32; 3] {
+        self.frame.position
+    }
 }
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Run {
@@ -397,7 +404,7 @@ impl State {
     fn sun(world: &World, system: SystemId, visit: u64, tick: u64) -> Result<Body, SaveError> {
         Ok(Self::scene(world, system, visit, tick)?.sun)
     }
-    fn anchor(frame: Snapshot, system: SystemId, visit: u64, clock: u64) -> Anchor {
+    pub(super) fn anchor(frame: Snapshot, system: SystemId, visit: u64, clock: u64) -> Anchor {
         Anchor {
             system,
             visit,

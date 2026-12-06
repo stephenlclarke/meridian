@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "c01-charter-placement",
+  "undoBefore": [
+    "c01-charter-inquiry"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/c01-charter-placement/PROTECTED-CORE-INVERSE.json",
+  "sha256": "44908c2e7dc8fffbe5240ae930328d34ce880585e473ccbe0dd39ff9641f7104",
+  "base": "6678bfaf14adfafe0ef4ca8900fedd35a6da2a3d",
+  "label": "Free charter orbital site survey"
+}

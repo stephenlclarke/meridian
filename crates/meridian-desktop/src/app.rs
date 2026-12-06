@@ -1216,6 +1216,9 @@ impl App {
                     MotionRefusal::CelestialContact => {
                         "Celestial contact: stopped before the physical surface"
                     }
+                    MotionRefusal::CharterFixtureContact => {
+                        "Survey apparatus contact: stopped at the last clear position"
+                    }
                     MotionRefusal::AsteroidContact => {
                         "Asteroid hull contact: stopped at last clear position"
                     }
@@ -1794,6 +1797,7 @@ impl App {
                         visual: self.mining,
                     }),
                     missiles: &self.missile_bodies,
+                    charter: self.game.world.charter_apparatus(),
                     practice: practice.as_ref().and_then(|state| state.beacons.as_ref()),
                     celestial: celestial_scene.as_ref(),
                     docked: docked_frame.as_ref(),

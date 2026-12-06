@@ -12,9 +12,13 @@ distinct subjects. Its three challenges refer to the traffic notice, the
 certified clock and the independent reference. Open the desk again after
 Continue to see the case and its issuing station.
 
-This increment covers intake. Flying the measurements, calibrating the bench
-and receiving an independent audit are pending. Clue progress and the
-original campaign reward remain available to their respective completion paths.
+On departure from the issuing station, the flight computer screens the orbital
+approach, nearby ships and moving objects. It reserves the first clear survey
+site. Open **Shift+J** and press **I** to read the range. The site keeps its
+orbital position when you move or Continue. The long support carries three
+receiver heads. Their exposed front faces are amber. Your ship stops before
+the hull crosses a receiver or the support. Three flight measurements, bench
+calibration and independent audit are still required to earn the clue.
 
 ## Source
 

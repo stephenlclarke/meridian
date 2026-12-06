@@ -683,6 +683,13 @@ impl Profile {
                 location.galaxy + 1,
                 location.system
             ));
+            if let Some(site) = self.world.charter_deployment_site() {
+                panel.lines.push(format!(
+                    "Survey site {}: {:.1} km from your ship. Three receivers on one orbital support.",
+                    site.index + 1,
+                    site.range_metres / 1000.0
+                ));
+            }
             return (None, panel);
         }
         match self.world.review_charter_inquiry() {

@@ -106,13 +106,22 @@ impl State {
             )
     }
     pub(crate) fn pending_ore(&self, physical_tick: u64) -> Vec<OreSnapshot> {
+        self.pending_ore_at(u64::MAX, physical_tick)
+    }
+
+    /// End-of-tick occupancy. World time orders releases, collections and
+    /// departures. Physical time alone determines each released shard's pose.
+    pub(crate) fn pending_ore_at(&self, world_tick: u64, physical_tick: u64) -> Vec<OreSnapshot> {
         let mut ore = Vec::with_capacity(self.pending_count());
         for body in self.bodies() {
             let slot = usize::from(body.id.ordinal);
-            if self.expired[slot].is_some() {
+            if self.expired[slot].is_some_and(|(left, _)| left <= world_tick) {
                 continue;
             }
-            if self.terminal_stroke(slot).is_none() {
+            if self
+                .terminal_stroke(slot)
+                .is_none_or(|s| s.world_tick > world_tick)
+            {
                 continue;
             }
             for fragment in 0..body.initial_units {
@@ -120,7 +129,11 @@ impl State {
                     asteroid: body.id,
                     fragment,
                 };
-                if self.collected.iter().any(|c| c.id == id) {
+                if self
+                    .collected
+                    .iter()
+                    .any(|c| c.id == id && c.world_tick <= world_tick)
+                {
                     continue;
                 }
                 if let Some(snapshot) = self.fragment_at(id, physical_tick) {

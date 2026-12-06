@@ -221,6 +221,33 @@ fn append_mesh(
     Ok(())
 }
 
+pub const CHARTER_VERTEX_COUNT: usize = 4 * 6 * 6;
+
+pub fn append_charter_apparatus(
+    snapshot: &Snapshot,
+    station: StationRender<'_>,
+    fixture: meridian_core::CharterApparatus,
+    output: &mut Vec<Vertex>,
+) -> Result<(), String> {
+    let camera = camera_for(snapshot, station)?;
+    for (member, face, points) in fixture.local_faces() {
+        let color = match (member, face) {
+            (0, _) => [0.48, 0.50, 0.54],
+            (_, 0) => [0.85, 0.68, 0.25],
+            _ => [0.55, 0.57, 0.60],
+        };
+        let vertices = [0, 1, 2, 0, 2, 3].map(|index| {
+            let p = points[index];
+            Vertex {
+                position: [p.x as f32, p.y as f32, p.z as f32],
+                color,
+            }
+        });
+        append_mesh(&vertices, fixture.frame(), &camera, output)?;
+    }
+    Ok(())
+}
+
 // Three closed cubes, with two triangles per face.
 pub const PRACTICE_VERTEX_COUNT: usize = 3 * 6 * 6;
 
@@ -515,6 +542,47 @@ pub fn apply_flight_view(view: meridian_core::FlightView, vertices: &mut [Vertex
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn c01_charter_renderer_emits_four_closed_parts_from_admitted_scene() {
+        fn ok<T, E: std::fmt::Debug>(r: Result<T, E>) -> T {
+            r.unwrap_or_else(|e| panic!("{e:?}"))
+        }
+        let mut world = ok(meridian_core::World::new_commander(929));
+        let review = ok(world.review_charter_inquiry());
+        ok(world.confirm_charter_inquiry(review, |_| Ok(())));
+        ok(world.request_launch(world.snapshot().tick));
+        ok(world.step(meridian_core::FlightInput::default()));
+        let fixture = world
+            .charter_apparatus()
+            .unwrap_or_else(|| panic!("fixture"));
+        let snapshot = world.snapshot();
+        let vertices = ok(load_station());
+        let station = StationRender {
+            vertices: &vertices,
+            pose: snapshot.station.unwrap_or_else(|| panic!("station")),
+            port: world.station_port().unwrap_or_else(|| panic!("port")),
+            docked: false,
+            medusa_preview: false,
+        };
+        let mut frame = Vec::new();
+        ok(append_charter_apparatus(
+            &snapshot, station, fixture, &mut frame,
+        ));
+        assert_eq!(frame.len(), 144);
+        assert_eq!(
+            frame
+                .iter()
+                .filter(|v| v.color == [0.85, 0.68, 0.25])
+                .count(),
+            18
+        );
+        assert!(
+            frame
+                .iter()
+                .all(|v| v.position.iter().all(|x| x.is_finite()))
+        );
+    }
+
     #[test]
     fn actual_missile_renders_original_mesh_then_removes_ended_body() {
         let mut world =

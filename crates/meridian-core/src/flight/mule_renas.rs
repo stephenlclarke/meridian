@@ -9,6 +9,12 @@ pub(super) struct HistoricMuleCollider {
     pose: RigidPose,
 }
 
+impl HistoricMuleCollider {
+    pub(super) fn bounding_sphere(&self) -> (crate::docking::Vec3, f64) {
+        (self.pose.position, self.source.maximum_origin_radius())
+    }
+}
+
 impl World {
     fn renas_departure(
         &self,

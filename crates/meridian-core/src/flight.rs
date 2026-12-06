@@ -45,7 +45,8 @@ pub use targeting::{
 };
 mod charter_inquiry;
 pub use charter_inquiry::{
-    CharterAssignment, CharterChallenge, CharterInquiryReview, CharterMandate,
+    CharterApparatus, CharterAssignment, CharterChallenge, CharterInquiryReview, CharterMandate,
+    CharterSurveySite,
 };
 mod flight_reception;
 pub use flight_reception::{
@@ -628,6 +629,7 @@ impl World {
             }
             // A stop releases guidance and returns temporarily selected equipment on
             // the accepted tick, including when no further flight input follows.
+            self.admit_charter_site();
             self.advance_selected_work();
         }
         result
@@ -726,6 +728,22 @@ impl World {
                     Some(solar::Motion::Stopped {
                         input,
                         kind: solar::StopKind::Asteroid,
+                    }),
+                );
+            }
+            if self
+                .charter_apparatus()
+                .is_some_and(|fixture| !fixture.motion_clear(data, before, after, angular_travel))
+            {
+                let mut stopped = self.state;
+                stopped.tick = next.tick;
+                stopped.speed = 0.0;
+                stopped.motion_refusal = Some(MotionRefusal::CharterFixtureContact);
+                return self.publish_step(
+                    stopped,
+                    Some(solar::Motion::Stopped {
+                        input,
+                        kind: solar::StopKind::CharterFixture,
                     }),
                 );
             }

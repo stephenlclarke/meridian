@@ -527,6 +527,24 @@ impl World {
         })
     }
 
+    /// Actual range geometry at the end of an earlier visit tick. Later hits,
+    /// retirement, and settlement leave the range opening in the attempt ledger.
+    pub(super) fn practice_bodies_at(&self, visit: u64, tick: u64) -> Option<[RigidPose; 3]> {
+        lifecycle::lessons(self.practice, &self.practice_history).find_map(|attempt| {
+            let range = attempt.range?;
+            if attempt.sortie() != Some(visit)
+                || range.opened_tick > tick
+                || attempt.retired.is_some_and(|end| end.tick <= tick)
+                || attempt.ordinary_hit.is_some_and(|hit| hit.tick <= tick)
+                || attempt.terminal_tick().is_some_and(|end| end <= tick)
+            {
+                return None;
+            }
+            let opening = range.opening.pose()?;
+            Some(std::array::from_fn(|i| geometry::beacon_pose(opening, i)))
+        })
+    }
+
     pub fn practice_snapshot(&self) -> Option<PracticeSnapshot> {
         self.commander_account.as_ref()?;
         Some(self.practice.map_or(

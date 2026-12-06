@@ -1,8 +1,14 @@
 //! First C01 charter intake. Only a confirmed main-orbital visit can establish
 //! the two standing duties and the three challenges for this commander's case.
+mod apparatus;
+mod deployment;
+mod placement;
 use super::World;
 use crate::navigation::{DockContext, DockOrigin, SavedNavigationSummary, SystemId};
 use crate::save::{Reader, SaveError, Writer, checksum};
+pub use apparatus::CharterApparatus;
+pub(super) use deployment::Deployment;
+pub use placement::CharterSurveySite;
 use std::sync::Arc;
 
 const OBSERVATIONS: &[u8] =
@@ -15,6 +21,7 @@ pub(super) struct State {
     // Reviews are live capabilities. Reloading the same bytes creates a new scope.
     scope: Arc<()>,
     pub(super) mandate: Option<CharterMandate>,
+    pub(super) deployment: Option<Deployment>,
 }
 
 #[derive(Debug, Clone)]
