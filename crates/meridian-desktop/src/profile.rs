@@ -920,6 +920,44 @@ pub(crate) mod tests {
     pub(super) fn action(profile: &mut Profile, value: Action) {
         profile.command(value).unwrap_or_else(|e| panic!("{e}"));
     }
+
+    #[test]
+    fn hollow_manifest_commander_details_reveal_lead_after_bulk_trade_and_continue() {
+        use crate::docked_screens::{Viewport, commander_frame};
+        use meridian_core::station_services::{CommodityId, CommodityTrade, TradeSide};
+
+        let directory = TestDirectory::new();
+        let mut profile = open(&directory.0);
+        assert!(
+            profile
+                .new_commander(18319)
+                .unwrap_or_else(|e| panic!("{e}"))
+        );
+        let viewport = Viewport::new(1280.0, 800.0).unwrap_or_else(|| panic!("valid viewport"));
+        let shows_lead = |profile: &Profile| {
+            commander_frame(profile, viewport, None)
+                .labels
+                .iter()
+                .any(|label| label.text == "Narargan | Galaxy 2 unavailable")
+        };
+        let trade = |side| {
+            Action::CommodityTrade(CommodityTrade {
+                side,
+                commodity: CommodityId::Food,
+                quantity: 2,
+            })
+        };
+        assert!(!shows_lead(&profile));
+        action(&mut profile, trade(TradeSide::Buy));
+        assert!(!shows_lead(&profile));
+        action(&mut profile, trade(TradeSide::Sell));
+        assert!(shows_lead(&profile));
+        drop(profile);
+        let mut continued = open(&directory.0);
+        continued.continue_saved().unwrap_or_else(|e| panic!("{e}"));
+        assert!(shows_lead(&continued));
+    }
+
     pub(crate) fn solar_history_profile(directory: &TestDirectory) -> Profile {
         let mut profile = open(&directory.0);
         assert!(

@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "hollow-manifest-trade-lead",
+  "undoBefore": ["scanner-preview", "equipment-fuel-storage"],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/hollow-manifest-trade-lead/PROTECTED-CORE-INVERSE.json",
+  "sha256": "55a988b0bb053c46651f4130a691292def7064c276a6f478f4aa12727c158748",
+  "base": "b8611bbc58ef49c135957eecdb1a321b9915d5e1",
+  "label": "Hollow Manifest ordinary market lead"
+}

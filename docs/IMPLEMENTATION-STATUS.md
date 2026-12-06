@@ -101,6 +101,10 @@ The [trade-detail source candidate](../integration/followup-trade-detail/README.
 
 The [atomic market quantity source candidate](../integration/followup-bulk-market/README.md) adds Market quantity controls in native units, with a review of unit price and total. Every requested unit stages the existing ordinary market receipt and account checks; all settle in a single prospective save or none do. The existing save format, finite markets, paid cabin mass and reserved cargo rules remain. Direct source and protected-source checks passed; focused platform and native Market tests await execution on the combined candidate.
 
+## The Hollow Manifest trade lead
+
+The source candidate shows the Narargan lead on Commander Details after the first committed ordinary sale. The same validated market history supplies the lead after Continue. The [C03 source and acceptance plan](meridian/missions/HOLLOW-MANIFEST.md) records the physical commission and later dependencies. Galaxy 2 navigation and the original Narargan main berth are the immediate blockers to starting the commission. Compiler and native checks for the lead are pending.
+
 ## Generated desktop audio source candidate
 
 The authored desktop integration routes generated launch and docking cues from actual mode transitions, front-laser sounds from accepted Pulse or Mining Laser discharges, and the original missile notification ping after an accepted missile launch. Ctrl+Shift+M toggles sound; Help displays availability. New/Continue primes without replay, and a missing device leaves gameplay active. Application suspension releases the audio device; resuming restores the mute preference without replaying accepted cues. No speech, kill, ECM, continuous cutter or EMP effects are claimed. Native device and Rust qualification remain pending.

@@ -135,6 +135,7 @@ pub(crate) fn commander_frame(
         ink: Ink::Cyan,
         clip: canvas,
     });
+    let trade_lead = profile.playing() && profile.world.hollow_manifest_trade_lead();
     let controls = if !profile.playing() {
         label(
             &mut f,
@@ -214,12 +215,30 @@ pub(crate) fn commander_frame(
                 canvas,
             );
         }
+        if trade_lead {
+            label(
+                &mut f,
+                "THE HOLLOW MANIFEST | Sale recorded",
+                16.0,
+                147.0,
+                Ink::Yellow,
+                canvas,
+            );
+            label(
+                &mut f,
+                "Narargan | Galaxy 2 unavailable",
+                16.0,
+                163.0,
+                Ink::White,
+                canvas,
+            );
+        }
         if berth.is_some() {
             label(
                 &mut f,
                 "1 Galaxy | 2 System | 3 Showroom | 4 Market | 5 Equipment",
                 16.0,
-                155.0,
+                if trade_lead { 181.0 } else { 155.0 },
                 Ink::Cyan,
                 canvas,
             );
@@ -228,9 +247,16 @@ pub(crate) fn commander_frame(
             "Enter Resume flight | Ctrl+S Save | Ctrl+R Reload"
         }
     };
-    label(&mut f, controls, 16.0, 175.0, Ink::Cyan, canvas);
+    let controls_top = if trade_lead { 199.0 } else { 175.0 };
+    label(&mut f, controls, 16.0, controls_top, Ink::Cyan, canvas);
+    let notice_top = controls_top + 24.0;
     if let Some(notice) = notice {
-        let area = Rect::new(16.0, 199.0, v.width - 32.0, v.height - 231.0);
+        let area = Rect::new(
+            16.0,
+            notice_top,
+            v.width - 32.0,
+            (v.height - notice_top - 32.0).max(0.0),
+        );
         for (index, row) in wrapped(notice, (area.width / 7.5) as usize)
             .into_iter()
             .enumerate()

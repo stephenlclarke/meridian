@@ -16,6 +16,13 @@ pub struct ServiceSnapshot {
 }
 
 impl World {
+    /// Read-only lead for the first authored Hollow Manifest prerequisite.
+    pub fn hollow_manifest_trade_lead(&self) -> bool {
+        self.station_markets
+            .as_ref()
+            .is_some_and(services::StationMarkets::has_commodity_sale)
+    }
+
     pub fn commodity_quote(&self, id: CommodityId) -> Option<CommodityQuote> {
         let site = service_site(self.current_dock_context()?.system())?;
         Some(self.station_markets.as_ref()?.commodity_quote(site, id))
@@ -117,6 +124,52 @@ mod tests {
     fn action(world: &mut World, command: Command) -> Result<Event, MissionError> {
         world.request_station_service(command, world.snapshot().tick)
     }
+
+    #[test]
+    fn hollow_manifest_lead_requires_committed_trade_and_survives_continue() {
+        let mut world = World::new_commander(1406).unwrap();
+        assert!(!world.hollow_manifest_trade_lead());
+        action(&mut world, Command::BuyFood).unwrap();
+        assert!(!world.hollow_manifest_trade_lead());
+
+        let before = world.save_bytes().unwrap();
+        let credits = world.credits_tenths().unwrap();
+        let clues = world.unwritten_route_clue_progress().unwrap().earned;
+        let tick = world.snapshot().tick;
+        let trade = services::CommodityTrade {
+            commodity: CommodityId::Food,
+            side: services::TradeSide::Sell,
+            quantity: 1,
+        };
+        let writer_failed = world
+            .prepare_commodity_trade(trade, tick)
+            .unwrap()
+            .publish_with(|_| Err("storage refused the write"));
+        assert_eq!(writer_failed, Err("storage refused the write"));
+        assert_eq!(world.save_bytes().unwrap(), before);
+        assert!(!world.hollow_manifest_trade_lead());
+
+        let Event::SoldFood {
+            credited_tenths, ..
+        } = action(&mut world, Command::SellFood).unwrap()
+        else {
+            panic!("expected ordinary food sale");
+        };
+        assert_eq!(world.credits_tenths(), Some(credits + credited_tenths));
+        assert!(world.hollow_manifest_trade_lead());
+        let loaded = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+        assert!(loaded.hollow_manifest_trade_lead());
+        assert_eq!(
+            loaded.unwritten_route_clue_progress().unwrap().earned,
+            clues
+        );
+        assert!(
+            !World::new_commander(1407)
+                .unwrap()
+                .hollow_manifest_trade_lead()
+        );
+    }
+
     fn freight(world: &mut World, command: g02::Command) -> Result<g02::Event, MissionError> {
         world.request_freight(command, world.snapshot().tick)
     }

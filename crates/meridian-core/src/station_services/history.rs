@@ -9,6 +9,15 @@ pub(super) struct Receipt {
     pub(super) event: Event,
 }
 impl StationMarkets {
+    pub(crate) fn has_commodity_sale(&self) -> bool {
+        self.receipts.iter().any(|receipt| {
+            matches!(
+                receipt.event,
+                Event::SoldFood { .. } | Event::SoldCommodity { .. }
+            )
+        })
+    }
+
     pub(crate) fn cargo_mass_events(&self) -> Vec<(u64, i16)> {
         self.receipts
             .iter()
