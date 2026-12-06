@@ -52,6 +52,8 @@ The [six paid passenger cabin layouts](PASSENGER-CABINS.md) use actual hold and 
 
 [G05 Three-view Orbital Outlook](ORBITAL-OUTLOOK.md) uses its own passenger batch, two cabin reservations, ordered views of three Renas markers, and a physical Avenor care receipt. The source candidate records ordinary laser hits on mission markers and validates ordered readings and settlement on Continue. Native manual flight, shared G05/G10 targeting and the remaining destruction paths need acceptance.
 
+[G10 Consented orbital survey](CONSENTED-SURVEY.md) connects Avenor permission, three ordered Renas readings and the 730 CR Avenor reception. The Commander can cancel at Avenor. The earned journey test flies each approach with ordinary controls and cold-loads each complete reading.
+
 ## Medusa Showroom inspection
 
 The empty stock reference exposes 40,712 kg in the Showroom. The MacBook Air replayed the original 14 finite distributions and passed all six source tests. The `5a924315` Mac desktop test also checked this stock mass and the ordinary Showroom purchase refusal. Final native verification of the ordinary inspection screen remains separate. Ordinary player acquisition, exchange and PLUGH fabrication remain unavailable.

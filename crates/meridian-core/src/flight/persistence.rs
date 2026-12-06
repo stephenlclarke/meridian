@@ -408,6 +408,10 @@ impl World {
             w.bytes.extend(OCCUPIED_CUT_EXTENSION);
             self.occupied_salvage.encode(&mut w);
         }
+        if let Some(s) = &self.survey {
+            w.bytes.extend(b"MG100001");
+            s.encode(&mut w);
+        }
         // The checksum remains part of the original fixed ordinary budget.
         if w.bytes.len() + 8 > MAX_SAVE_BYTES {
             return Err(SaveError::TooLarge);
@@ -593,6 +597,7 @@ impl World {
             ),
             navigation: Some(navigation),
             navigation_route: None,
+            survey: None,
             jump_journal: crate::navigation::JumpJournal::default(),
             commander_account: Some(commander_account),
             freight_session: Some(freight_session),
@@ -659,7 +664,11 @@ impl World {
                 return Err(SaveError::InvalidEncoding);
             }
             candidate.occupied_salvage = super::occupied_salvage::State::decode(&mut r)?;
-            tag = None;
+            tag = next_tag(&mut r)?;
+        }
+        if tag == Some(*b"MG100001") {
+            candidate.survey = Some(super::consented_survey::State::decode(&mut r)?);
+            tag = next_tag(&mut r)?;
         }
         if tag.is_some()
             || !r.finished()
@@ -775,6 +784,9 @@ impl World {
             self.state.tick,
             account.fuel_tenths(),
         )?;
+        if let Some(s) = &self.survey {
+            s.validate(self)?;
+        }
         self.solar.validate(self, account, commerce.modular)?;
         self.ecm.validate(self, commerce.modular)?;
         self.validate_saved_navigation_route()?;
@@ -917,8 +929,23 @@ impl World {
                     .checked_add(modular.revision)
                     .and_then(|revisions| revisions.checked_add(modular.passenger_totals().1))
                     .and_then(|revisions| revisions.checked_add(emp.1))
+                    .and_then(|revisions| {
+                        revisions.checked_add(
+                            self.survey
+                                .as_ref()
+                                .map_or(0, |s| 1 + u64::from(s.received())),
+                        )
+                    })
                     .ok_or(SaveError::SequenceExhausted)?,
-                modular.passenger_totals().0,
+                modular
+                    .passenger_totals()
+                    .0
+                    .checked_add(if self.survey.as_ref().is_some_and(|s| s.received()) {
+                        super::consented_survey::REWARD
+                    } else {
+                        0
+                    })
+                    .ok_or(SaveError::SequenceExhausted)?,
             ),
             (
                 secret,

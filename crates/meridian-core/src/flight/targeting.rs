@@ -14,6 +14,7 @@ pub enum TargetIdentity {
     Station { system: SystemId, visit: u64 },
     Work(WorkTargetId),
     Outlook(super::OutlookMarkerId),
+    Survey(super::SurveyMarkerId),
 }
 
 impl TargetIdentity {
@@ -27,6 +28,7 @@ impl TargetIdentity {
             }
             Self::Work(WorkTargetId::Wreck(id)) => format!("Wreck #{}", id.serial()),
             Self::Outlook(id) => id.label().into(),
+            Self::Survey(id) => id.label().into(),
         }
     }
 
@@ -38,6 +40,7 @@ impl TargetIdentity {
             Self::Work(WorkTargetId::Ore(id)) => (3, id.asteroid().ordinal(), id.fragment()),
             Self::Work(WorkTargetId::Wreck(id)) => (4, id.serial(), 0),
             Self::Outlook(id) => (5, id.ordinal(), 0),
+            Self::Survey(id) => (6, id.ordinal, 0),
         }
     }
 }
@@ -116,6 +119,7 @@ enum Candidate {
     Station(TargetIdentity, crate::docking::StationPose),
     Work(WorkTarget),
     Outlook(super::OutlookMarker),
+    Survey(super::SurveyMarker),
 }
 
 impl Candidate {
@@ -125,6 +129,7 @@ impl Candidate {
             Self::Station(identity, _) => identity,
             Self::Work(work) => TargetIdentity::Work(work.id),
             Self::Outlook(marker) => TargetIdentity::Outlook(marker.id),
+            Self::Survey(marker) => TargetIdentity::Survey(marker.id),
         }
     }
 
@@ -134,6 +139,7 @@ impl Candidate {
             Self::Station(_, pose) => pose.pose.position,
             Self::Work(work) => work.position,
             Self::Outlook(marker) => marker.pose.position,
+            Self::Survey(marker) => marker.pose.position,
         }
     }
 }
@@ -217,7 +223,7 @@ fn grouped(candidate: Candidate, visible: &[NpcId], work_visible: &[WorkTargetId
         Candidate::Station(..) => 2,
         Candidate::Work(work) if work_visible.contains(&work.id) => 0,
         Candidate::Work(_) => 1,
-        Candidate::Outlook(_) => 1,
+        Candidate::Outlook(_) | Candidate::Survey(_) => 1,
     }
 }
 
@@ -270,6 +276,7 @@ impl World {
             .map(Candidate::Ship)
             .collect();
         candidates.extend(self.outlook_markers().into_iter().map(Candidate::Outlook));
+        candidates.extend(self.survey_markers().into_iter().map(Candidate::Survey));
         if include_station && let Some(station) = self.state.station {
             candidates.push(Candidate::Station(
                 TargetIdentity::Station {
@@ -356,7 +363,7 @@ impl World {
         self.targeting.filter = TargetFilter::All;
         self.targeting.origin = Some(origin);
         if self.targeting.selected != next {
-            self.interrupt_outlook_reading();
+            self.interrupt_orbital_reading();
         }
         self.targeting.selected = next;
         self.targeting.size = size;
@@ -388,7 +395,7 @@ impl World {
         let is_work = match candidate {
             Candidate::Work(_) => true,
             Candidate::Ship(ship) => ship.electrical_disabled,
-            Candidate::Station(..) | Candidate::Outlook(_) => false,
+            Candidate::Station(..) | Candidate::Outlook(_) | Candidate::Survey(_) => false,
         };
         is_work && self.automatic_work_target(candidate).is_none()
     }
@@ -508,7 +515,7 @@ impl World {
         let previous = self.targeting.selected;
         let selected = self.targeting.cycle(origin, tier, viewport.size, ordered);
         if previous != selected {
-            self.interrupt_outlook_reading();
+            self.interrupt_orbital_reading();
         }
         self.targeting.scanner = false;
         if (station_was_selected || selected.is_some())
@@ -544,7 +551,7 @@ impl World {
     }
 
     pub fn cancel_targeting(&mut self) {
-        self.interrupt_outlook_reading();
+        self.interrupt_orbital_reading();
         if matches!(
             self.targeting.selected,
             Some(TargetIdentity::Station { .. })
@@ -611,9 +618,9 @@ impl World {
             .map(|c| (fitted, c))
     }
 
-    pub(super) fn selected_outlook_target(&self) -> Option<TargetIdentity> {
+    pub(super) fn selected_orbital_target(&self) -> Option<TargetIdentity> {
         match self.targeting.selected? {
-            TargetIdentity::Outlook(_) => {
+            TargetIdentity::Outlook(_) | TargetIdentity::Survey(_) => {
                 self.current_target().map(|(_, target)| target.identity())
             }
             _ => None,
@@ -942,6 +949,26 @@ impl World {
             _ => None,
         };
         let (mode, guidance, pose, model, status, fields) = match candidate {
+            Candidate::Survey(marker) => {
+                let readings = self.survey_readings();
+                let mut fields = vec![("Readings", format!("{readings}/3"))];
+                if let Some(lost) = self.survey_unread_loss() {
+                    fields.push(("Lost target", format!("{lost}: cancel at Avenor")));
+                } else if usize::from(marker.id.ordinal) == readings {
+                    fields.push((
+                        "Hold aim",
+                        format!("{:.1}/12 s", self.survey_elapsed_ticks() as f64 / 60.0),
+                    ));
+                }
+                (
+                    TargetMode::Outlook,
+                    "Survey marker",
+                    marker.pose,
+                    Some(marker.id.label()),
+                    Some("Consented orbital survey"),
+                    fields,
+                )
+            }
             Candidate::Outlook(marker) => {
                 let readings = self.outlook_reading_count();
                 let mut fields = vec![("Readings", format!("{readings}/3"))];

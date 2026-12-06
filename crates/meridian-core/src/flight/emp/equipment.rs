@@ -177,7 +177,7 @@ impl World {
             .commander_account
             .as_ref()
             .ok_or(EmpError::NoCommander)?
-            .prepare_emp_equipment(price)
+            .prepare_debit(price)
             .map_err(|_| EmpError::Capacity)?;
         Arc::make_mut(&mut state.equipment).push(EquipmentEvent {
             secret: false,
@@ -245,7 +245,7 @@ impl World {
             .commander_account
             .as_ref()
             .ok_or(INVALID)?
-            .prepare_emp_equipment(0)
+            .prepare_debit(0)
             .map_err(|_| INVALID)?;
         if !self.xyzzy.authorizes(dock, tick, account.revision()) {
             return Err(INVALID);

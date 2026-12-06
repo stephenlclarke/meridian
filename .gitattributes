@@ -736,3 +736,4 @@ assets/fleet/sh024/resource.toml -text
 
 assets/fleet/sh028/resource.toml -text
 assets/fleet/sh028/archived-native.json -text
+integration/g10-consented-survey/*.meridian -text

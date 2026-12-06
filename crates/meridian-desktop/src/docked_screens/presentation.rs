@@ -115,6 +115,7 @@ pub(crate) fn commander_frame(
     profile: &crate::profile::Profile,
     v: Viewport,
     notice: Option<&str>,
+    survey: Option<meridian_core::SurveyReview>,
 ) -> Frame {
     use meridian_core::{FlightMode, navigation::OriginalNavigation};
 
@@ -135,6 +136,54 @@ pub(crate) fn commander_frame(
         ink: Ink::Cyan,
         clip: canvas,
     });
+    use meridian_core::SurveyAction;
+    if let Some(review) = survey {
+        let (title, body) = match review.action() {
+            SurveyAction::Accept => (
+                "Consent to orbital survey",
+                "Fly to Renas. Target calibration-a, b and c in order. Hold each in front view for 12 seconds at 250 to 1,500 m. Return to Avenor to claim 730 CR.",
+            ),
+            SurveyAction::Receive => (
+                "Submit the orbital survey",
+                "Avenor will receive the three readings, pay 730 CR and record your family trace.",
+            ),
+            SurveyAction::Cancel => (
+                "Cancel the orbital survey",
+                "Withdraw permission and close this contract without payment.",
+            ),
+        };
+        label(&mut f, title, 16.0, 67.0, Ink::Cyan, canvas);
+        let rows = wrapped(body, ((v.width - 32.0) / 7.5) as usize);
+        for (index, row) in rows.iter().enumerate() {
+            label(
+                &mut f,
+                row,
+                16.0,
+                94.0 + 18.0 * index as f64,
+                Ink::White,
+                canvas,
+            );
+        }
+        label(
+            &mut f,
+            "Enter Confirm | B Back",
+            16.0,
+            112.0 + 18.0 * rows.len() as f64,
+            Ink::Cyan,
+            canvas,
+        );
+        if let Some(message) = notice {
+            label(
+                &mut f,
+                message,
+                16.0,
+                147.0 + 18.0 * rows.len() as f64,
+                Ink::Orange,
+                canvas,
+            );
+        }
+        return f;
+    }
     let controls = if !profile.playing() {
         label(
             &mut f,
@@ -229,8 +278,47 @@ pub(crate) fn commander_frame(
         }
     };
     label(&mut f, controls, 16.0, 175.0, Ink::Cyan, canvas);
+    let world = &profile.world;
+    let survey_status = if world
+        .review_consented_survey(SurveyAction::Receive)
+        .is_some()
+    {
+        Some("Y Submit orbital survey | X Review cancellation")
+    } else if world
+        .review_consented_survey(SurveyAction::Accept)
+        .is_some()
+    {
+        Some("Y Review orbital survey permission")
+    } else if world
+        .review_consented_survey(SurveyAction::Cancel)
+        .is_some()
+    {
+        Some("X Review orbital survey cancellation")
+    } else {
+        world.survey_permission_hint()
+    };
+    if let Some(lost) = world.survey_unread_loss() {
+        label(
+            &mut f,
+            format!("Survey target {lost} lost. Return to Avenor to cancel."),
+            16.0,
+            218.0,
+            Ink::Orange,
+            canvas,
+        );
+    }
+    if let Some(status) = survey_status {
+        label(&mut f, status, 16.0, 198.0, Ink::Cyan, canvas);
+    }
     if let Some(notice) = notice {
-        let area = Rect::new(16.0, 199.0, v.width - 32.0, v.height - 231.0);
+        let top = if world.survey_unread_loss().is_some() {
+            244.0
+        } else if survey_status.is_some() {
+            222.0
+        } else {
+            199.0
+        };
+        let area = Rect::new(16.0, top, v.width - 32.0, v.height - top - 32.0);
         for (index, row) in wrapped(notice, (area.width / 7.5) as usize)
             .into_iter()
             .enumerate()

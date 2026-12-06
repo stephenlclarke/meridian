@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "g10-consented-survey",
+  "kind": "inverse",
+  "undoBefore": [
+    "orbital-outlook"
+  ],
+  "undoAfter": [],
+  "manifest": "integration/g10-consented-survey/PROTECTED-CORE-INVERSE.json",
+  "base": "1e14c77827de44c88f73e3aa4d495b98b237521e",
+  "sha256": "c8a55cb755d7d4cb33b62581a6a9d3aed239fc3006b5922261533875c3a6a3b1",
+  "label": "consented orbital survey"
+}

@@ -746,7 +746,7 @@ impl World {
         let before_module = if emp_first {
             Some(
                 current
-                    .prepare_emp_equipment(0)
+                    .prepare_debit(0)
                     .map_err(|_| ModuleError::Capacity)?,
             )
         } else {
@@ -786,7 +786,7 @@ impl World {
             .map_err(|_| ModuleError::Capacity)?;
         if exchange.displaced_emp.is_some() && exchange.restoring {
             account = account
-                .prepare_emp_equipment(0)
+                .prepare_debit(0)
                 .map_err(|_| ModuleError::Capacity)?;
         }
         let candidate_emp = if let Some(item) = exchange.displaced_emp {

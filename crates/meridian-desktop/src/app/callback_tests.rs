@@ -2056,3 +2056,59 @@ fn shift_j_shows_the_actual_earned_cabin_journey_after_cold_profile_continue() {
     );
     assert_eq!(ok(app.game.world.save_bytes()), before);
 }
+
+#[test]
+fn survey_commander_reviews_and_publishes_the_earned_avenor_save() {
+    let permission = include_bytes!(
+        "../../../../integration/g10-consented-survey/avenor-before-permission.meridian"
+    );
+    let reception = include_bytes!(
+        "../../../../integration/g10-consented-survey/avenor-three-readings.meridian"
+    );
+    for (bytes, title, increase) in [
+        (permission.as_slice(), "Consent to orbital survey", 0),
+        (reception.as_slice(), "Submit the orbital survey", 7300),
+    ] {
+        let directory = TestDirectory::new();
+        let slot = directory.0.join("commander.meridian");
+        ok(std::fs::write(&slot, bytes));
+        let mut profile = open(&directory.0);
+        ok(profile.continue_saved());
+        let cash = profile
+            .world
+            .credits_tenths()
+            .unwrap_or_else(|| panic!("earned account"));
+        let mut app = App::with_profile(profile);
+        app.show_station_commander();
+        assert!(app.commander_key(KeyCode::KeyY));
+        let frame = ok(app.docked_frame(10.0, |_| Some([640., 480.])))
+            .unwrap_or_else(|| panic!("Commander screen"));
+        assert!(frame.labels.iter().any(|label| label.text == title));
+        assert!(app.commander_key(KeyCode::KeyB));
+        assert_eq!(ok(std::fs::read(&slot)), bytes);
+        assert!(app.commander_key(KeyCode::KeyY));
+        assert!(app.commander_key(KeyCode::Enter));
+        drop(app);
+        let mut reopened = open(&directory.0);
+        ok(reopened.continue_saved());
+        assert_eq!(reopened.world.credits_tenths(), Some(cash + increase));
+        assert_eq!(
+            reopened
+                .world
+                .review_consented_survey(meridian_core::SurveyAction::Cancel)
+                .is_some(),
+            increase == 0
+        );
+        assert_eq!(
+            reopened
+                .world
+                .unwritten_route_clue_progress()
+                .unwrap_or_else(|| panic!("clues"))
+                .earned
+                .iter()
+                .filter(|clue| clue.clue_id == "consented-survey-family-trace")
+                .count(),
+            usize::from(increase != 0)
+        );
+    }
+}

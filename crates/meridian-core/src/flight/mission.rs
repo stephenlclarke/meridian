@@ -221,7 +221,7 @@ impl World {
         if paused {
             self.cancel_auto_docking();
             // The selected observation freezes with the simulation. Other cockpit locks clear.
-            if self.selected_outlook_target().is_none() {
+            if self.selected_orbital_target().is_none() {
                 self.cancel_targeting();
             }
         }

@@ -44,7 +44,7 @@ pub struct SceneEffects<'a> {
     pub mining: Option<asteroid_render::Scene<'a>>,
     pub missiles: &'a [meridian_core::ProjectileSnapshot],
     pub practice: Option<&'a [PracticeBeaconSnapshot; 3]>,
-    pub outlook: &'a [meridian_core::OutlookMarker],
+    pub outlook: &'a [meridian_core::docking::RigidPose],
     pub celestial: Option<&'a crate::celestial::Scene>,
     pub docked: Option<&'a crate::docked_screens::Frame>,
     pub docked_planet: Option<&'a crate::celestial::Scene>,
@@ -262,7 +262,7 @@ impl Renderer {
             + 3 * 32 * 6
             + mesh::PULSE_VERTEX_COUNT
             + mesh::PRACTICE_VERTEX_COUNT
-            + mesh::outlook_vertices()?.len() * 3
+            + mesh::outlook_vertices()?.len() * 6
             + mesh::MISSILE_VERTEX_COUNT
             + asteroid_render::VERTEX_COUNT
             + asteroid_render::ORE_VERTEX_COUNT

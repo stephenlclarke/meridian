@@ -283,6 +283,34 @@ impl Profile {
         Ok(())
     }
 
+    pub(crate) fn settle_survey(
+        &mut self,
+        review: meridian_core::SurveyReview,
+    ) -> Result<String, String> {
+        self.require_profile()?;
+        if !self.playing || self.is_medusa_preview() {
+            return Err("Open an ordinary commander to use the survey desk".into());
+        }
+        let store = self.store.as_ref().ok_or("Commander storage unavailable")?;
+        let publication = self
+            .world
+            .publish_consented_survey(review, |bytes| store.save(bytes, MAX_SAVE_FILE_BYTES))?;
+        self.has_save = true;
+        self.session.invalidate();
+        let message = match review.action() {
+            meridian_core::SurveyAction::Accept => {
+                "Permission recorded. Fly to Renas and read calibration-a, b and c in order."
+            }
+            meridian_core::SurveyAction::Receive => {
+                "Avenor received the survey. 730 CR paid and the family trace recorded."
+            }
+            meridian_core::SurveyAction::Cancel => {
+                "Avenor cancelled the survey permission. No fee paid."
+            }
+        };
+        publication_message(publication, message.into())
+    }
+
     pub fn command(&mut self, action: Action) -> Result<String, String> {
         self.require_profile()?;
         if self.is_medusa_preview() {
