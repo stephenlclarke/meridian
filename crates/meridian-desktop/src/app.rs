@@ -202,6 +202,7 @@ struct App {
     focused: bool,
     docked: Option<Docked>,
     commander_open: bool,
+    pell_review: Option<meridian_core::PellReview>,
     extraction_review: Option<meridian_core::ExtractionReview>,
     modifiers: ModifiersState,
     cursor: [f64; 2],
@@ -313,6 +314,7 @@ impl App {
             focused: true,
             docked: None,
             commander_open: false,
+            pell_review: None,
             extraction_review: None,
             modifiers: ModifiersState::empty(),
             cursor: [0.0; 2],
@@ -742,6 +744,7 @@ impl App {
 
     fn leave_commander(&mut self) {
         self.commander_open = false;
+        self.pell_review = None;
         self.extraction_review = None;
         self.quit_failed = false;
         self.reset_input();
@@ -750,6 +753,20 @@ impl App {
     // Returns false for shared profile and window shortcuts handled by key().
     fn commander_key(&mut self, code: KeyCode) -> bool {
         use meridian_core::ExtractionAction;
+        if let Some(review) = self.pell_review {
+            match code {
+                KeyCode::Escape | KeyCode::KeyB => self.pell_review = None,
+                KeyCode::Enter => match self.game.settle_pell(review) {
+                    Ok(message) => {
+                        self.pell_review = None;
+                        self.notice.set(message)
+                    }
+                    Err(e) => self.notice.warn(e),
+                },
+                _ => {}
+            }
+            return true;
+        }
         if let Some(review) = self.extraction_review {
             match code {
                 KeyCode::Escape | KeyCode::KeyB => self.extraction_review = None,
@@ -765,6 +782,26 @@ impl App {
             return true;
         }
         if self.game.playing() && !self.game.is_medusa_preview() {
+            self.pell_review = match code {
+                KeyCode::KeyJ => self
+                    .game
+                    .world
+                    .review_pell(meridian_core::PellAction::Receive)
+                    .or_else(|| {
+                        self.game
+                            .world
+                            .review_pell(meridian_core::PellAction::Accept)
+                    }),
+                KeyCode::KeyK => self
+                    .game
+                    .world
+                    .review_pell(meridian_core::PellAction::Cancel),
+                _ => None,
+            };
+            if self.pell_review.is_some() {
+                self.notice = Notice::default();
+                return true;
+            }
             self.extraction_review = match code {
                 KeyCode::KeyM => self.game.world.next_extraction_review(),
                 KeyCode::KeyU => self
@@ -1473,6 +1510,7 @@ impl App {
                         viewport,
                         self.notice.text.as_deref(),
                         self.extraction_review,
+                        self.pell_review,
                     )
                 }));
         }
@@ -1580,6 +1618,7 @@ impl App {
             self.pulse
                 .filter(|_| frame_refusal.is_none())
                 .map(|shot| match shot.contact {
+                    meridian_core::PulseContact::Pell { id, .. } => id.body.label(),
                     PulseContact::AsteroidBlocked { .. } => "Laser blocked by rock",
                     PulseContact::Npc { .. } => "NPC hull struck",
                     PulseContact::Clear => "Laser fired",
@@ -1775,6 +1814,7 @@ impl App {
                 &snapshot,
                 station,
                 SceneEffects {
+                    recovery: &self.game.world.pell_actors(),
                     mule: mule_scene,
                     traffic: traffic.as_ref(),
                     targeting: targeting.as_ref(),

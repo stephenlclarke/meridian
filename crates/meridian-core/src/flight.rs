@@ -28,6 +28,8 @@ mod navigation_trade;
 mod route;
 pub use route::PreparedNavigationRoute;
 mod auto_docking;
+mod identified_salvage;
+pub use identified_salvage::{PellAction, PellActor, PellActorId, PellBody, PellReview};
 mod measured_extraction;
 pub use measured_extraction::{
     ExtractionAction, ExtractionCustody, ExtractionProduct, ExtractionReview,
@@ -227,6 +229,7 @@ pub struct World {
     emp: emp::State,
     ecm: ecm::State,
     extraction: Option<measured_extraction::State>,
+    pell: Option<identified_salvage::State>,
     occupied_salvage: occupied_salvage::State,
     navigation_trade: navigation_trade::State,
     flight_reception: flight_reception::State,
@@ -282,6 +285,7 @@ impl World {
             emp: emp::State::default(),
             ecm: ecm::State::default(),
             extraction: None,
+            pell: None,
             occupied_salvage: occupied_salvage::State::default(),
             navigation_trade: navigation_trade::State::default(),
             flight_reception: flight_reception::State::default(),
@@ -588,6 +592,7 @@ impl World {
         if let Some(account) = &mut self.commander_account {
             account.record_departure_legality();
         }
+        self.pell_rotation(self.state.orientation, next.orientation);
         self.state = next;
         self.navigation = navigation;
         self.ecm = ecm;
@@ -726,6 +731,30 @@ impl World {
                     Some(solar::Motion::Stopped {
                         input,
                         kind: solar::StopKind::Asteroid,
+                    }),
+                );
+            }
+            if self.pell.is_some()
+                && self.combat_identity().is_some_and(|owner| {
+                    !self.pell_motion_clear(
+                        data,
+                        owner.system,
+                        self.state.tick,
+                        before,
+                        after,
+                        angular_travel,
+                    )
+                })
+            {
+                let mut stopped = self.state;
+                stopped.tick = next.tick;
+                stopped.speed = 0.;
+                stopped.motion_refusal = Some(MotionRefusal::NpcContact);
+                return self.publish_step(
+                    stopped,
+                    Some(solar::Motion::Stopped {
+                        input,
+                        kind: solar::StopKind::Recovery,
                     }),
                 );
             }
@@ -1038,6 +1067,7 @@ impl World {
         if let Some(s) = self.extraction.as_mut() {
             s.observe_rotation(self.state.orientation, next.orientation);
         }
+        self.pell_rotation(self.state.orientation, next.orientation);
         self.state = next;
         self.navigation = navigation;
         if entry && let Some(dock) = navigation.and_then(NavigationState::dock) {
@@ -1049,6 +1079,7 @@ impl World {
         self.refresh_deferred_renas_mule();
         self.observe_flight_reception(flight_reception_start);
         self.observe_extraction_hull_loss(next.tick);
+        self.observe_pell_hull_loss();
         if let Some((session, epoch)) = self.freight_session.as_mut().zip(mission_epoch) {
             session.rebind_dock(navigation.and_then(NavigationState::dock), epoch);
         }

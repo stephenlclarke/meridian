@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "g09-identified-salvage",
+  "undoBefore": [
+    "g12-measured-extraction"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/g09-identified-salvage/PROTECTED-CORE-INVERSE.json",
+  "sha256": "c80e3708f3cc41ca6b85266c2fa7284980d3fc89f37412305b15f0fe8f2d2d48",
+  "base": "9a3a20d7779820467650b1c7e396acfd9239568e",
+  "label": "Identified salvage"
+}

@@ -1079,3 +1079,200 @@ fn measured_extraction_collector_can_redock_and_relaunch_in_the_source_system() 
     ok(w.request_manual_ore_collection());
     assert_eq!(cold(&w).measured_extraction_counts(), Some((1, 0)));
 }
+
+fn pell_departure() -> World {
+    use crate::{ModuleKind, PellAction, equipment::TargetingTier};
+    let mut w = crate::flight::equipment::tests::earned_world(12005);
+    if some(w.snapshot().navigation).fuel_units < 68 {
+        let tick = w.snapshot().tick;
+        ok(w.request_refuel(tick));
+    }
+    crate::flight::equipment::tests::journey(&mut w, SystemId::AVENOR);
+    if some(w.snapshot().navigation).fuel_units < 68 {
+        let tick = w.snapshot().tick;
+        ok(w.request_refuel(tick));
+    }
+    assert!(w.review_pell(PellAction::Accept).is_none());
+    for kind in [
+        ModuleKind::Targeting(TargetingTier::Basic),
+        ModuleKind::SalvageTargeting,
+        ModuleKind::FuelScoops,
+    ] {
+        module(&mut w, ModuleAction::Purchase { kind });
+    }
+    let review = some(w.review_pell(PellAction::Accept));
+    let before = ok(w.save_bytes());
+    assert_eq!(
+        before,
+        include_bytes!(
+            "../../../../../integration/g09-identified-salvage/avenor-before-permission.meridian"
+        )
+    );
+    assert!(
+        w.publish_pell(review, |_| Err::<(), _>("disk full"))
+            .is_err()
+    );
+    assert_eq!(before, ok(w.save_bytes()));
+    ok(w.publish_pell(review, |_| Ok::<_, String>(())));
+    let mut w = cold(&w);
+    launch(&mut w);
+    ok(w.request_jump(SystemId::RENAS, w.snapshot().tick));
+    let ticks = some(some(w.snapshot().navigation).travel).remaining_ticks;
+    steps(&mut w, ticks as usize);
+    stop(&mut w);
+    assert_eq!(w.pell_actors().len(), 3);
+    w
+}
+#[test]
+fn identified_salvage_receives_both_earned_originals_once() {
+    use crate::{PellAction, PellBody, equipment::WorkTargetId};
+    let mut w = pell_departure();
+    let cash = w.credits_tenths();
+    for body in [PellBody::Controller, PellBody::Regulator] {
+        let actor = some(w.pell_actors().into_iter().find(|a| a.id.body == body));
+        if body == PellBody::Regulator {
+            // Fly around the solid wreck cradle on the line between the two packages.
+            measured_approach_at(
+                &mut w,
+                |_| crate::docking::Vec3::new(0., 1600., 22000.),
+                false,
+                55.,
+            );
+        }
+        let q = actor.pose.position;
+        measured_approach_at(
+            &mut w,
+            |_| crate::docking::Vec3::new(q.x, 50., q.z - 850.),
+            false,
+            15.,
+        );
+        let forward = crate::docking::Vec3::new(q.x, 50., q.z + 60.);
+        let opening = some(flight_pose(w.snapshot().position, w.snapshot().orientation)).position;
+        let diff = crate::docking::Vec3::new(
+            forward.x - opening.x,
+            forward.y - opening.y,
+            forward.z - opening.z,
+        );
+        measured_approach_at(&mut w, |_| forward, false, diff.dot(diff).sqrt());
+        for _ in 0..400 {
+            let axes =
+                some(flight_pose(w.snapshot().position, w.snapshot().orientation)).orientation;
+            let roll = (-axes.x.y).atan2(axes.y.y);
+            if roll.abs() < 0.001 {
+                break;
+            }
+            ok(w.step(FlightInput {
+                roll: (roll * 60.).clamp(-1., 1.) as f32,
+                ..Default::default()
+            }));
+        }
+        measured_approach_at(&mut w, |_| forward, false, 115.);
+        // Orient the lower aperture at the package without translation.
+        for _ in 0..600 {
+            let p = some(flight_pose(w.snapshot().position, w.snapshot().orientation));
+            let local = p.orientation.inverse_coordinates(crate::docking::Vec3::new(
+                q.x - p.position.x,
+                q.y - p.position.y,
+                q.z - p.position.z,
+            ));
+            let pitch = local.y.atan2(local.x.hypot(local.z)) + 45_f64.atan2(55.);
+            let yaw = local.x.atan2(local.z);
+            if pitch.abs() < 0.004 && yaw.abs() < 0.004 {
+                steps(&mut w, 1);
+                break;
+            }
+            ok(w.step(FlightInput {
+                pitch: (pitch * 60. / 0.7).clamp(-1., 1.) as f32,
+                yaw: (yaw * 60. / 0.65).clamp(-1., 1.) as f32,
+                ..Default::default()
+            }));
+            assert_eq!(
+                w.snapshot().motion_refusal,
+                None,
+                "final scoop orientation {local:?}"
+            );
+        }
+        let fixture: &[u8] = match body {
+            PellBody::Controller => include_bytes!(
+                "../../../../../integration/g09-identified-salvage/renas-controller-approach.meridian"
+            ),
+            PellBody::Regulator => include_bytes!(
+                "../../../../../integration/g09-identified-salvage/renas-regulator-approach.meridian"
+            ),
+            PellBody::Cradle => unreachable!(),
+        };
+        assert_eq!(ok(w.save_bytes()), fixture);
+        designate(&mut w, WorkTargetId::Pell(actor.id));
+        let before = ok(w.save_bytes());
+        assert!(
+            w.publish_selected_pell_intake(|_| Err::<(), _>("disk full"))
+                .is_err()
+        );
+        assert_eq!(before, ok(w.save_bytes()));
+        ok(w.publish_selected_pell_intake(|_| Ok::<_, String>(())));
+        w.cancel_targeting();
+        w = cold(&w);
+        assert!(!w.pell_actors().iter().any(|a| a.id.body == body));
+    }
+    ok(w.request_jump(SystemId::AVENOR, w.snapshot().tick));
+    let ticks = some(some(w.snapshot().navigation).travel).remaining_ticks;
+    steps(&mut w, ticks as usize);
+    dock(&mut w);
+    let receive = some(w.review_pell(PellAction::Receive));
+    ok(w.publish_pell(receive, |_| Ok::<_, String>(())));
+    let w = cold(&w);
+    assert_eq!(w.credits_tenths(), cash.map(|c| c + 8800));
+    assert!(w.pell_clue());
+    assert!(w.review_pell(PellAction::Receive).is_none());
+}
+
+#[test]
+fn identified_salvage_failed_batch_returns_surviving_original_without_payment() {
+    use crate::{PellAction, PellBody};
+    let mut w = ok(World::from_save_bytes(include_bytes!(
+        "../../../../../integration/g09-identified-salvage/renas-regulator-approach.meridian"
+    )));
+    let actor = some(
+        w.pell_actors()
+            .into_iter()
+            .find(|a| a.id.body == PellBody::Regulator),
+    );
+    let cash = w.credits_tenths();
+    assert_eq!(w.pell_custody(), Some([true, false]));
+    // Starting at the earned lower scoop approach, fly clear and turn back towards the source.
+    let p = some(flight_pose(w.snapshot().position, w.snapshot().orientation));
+    let far = crate::docking::Vec3::new(
+        p.position.x + p.orientation.z.x * 700.,
+        p.position.y + p.orientation.z.y * 700.,
+        p.position.z + p.orientation.z.z * 700.,
+    );
+    measured_approach_at(&mut w, |_| far, false, 35.);
+    let p = some(flight_pose(w.snapshot().position, w.snapshot().orientation));
+    let d = crate::docking::Vec3::new(
+        actor.pose.position.x - p.position.x,
+        actor.pose.position.y - p.position.y,
+        actor.pose.position.z - p.position.z,
+    );
+    measured_approach_at(&mut w, |_| actor.pose.position, false, d.dot(d).sqrt());
+    for _ in 0..7 {
+        if !w.pell_actors().iter().any(|a| a.id == actor.id) {
+            break;
+        }
+        let shot = ok(w.request_fire_front_laser(w.snapshot().tick));
+        assert!(matches!(shot.contact, PulseContact::Pell{id,..} if id==actor.id));
+        steps(&mut w, 120);
+    }
+    assert!(!w.pell_actors().iter().any(|a| a.id == actor.id));
+    ok(crate::flight::identified_salvage::assert_loss_history_is_authenticated(&w));
+    let mut w = cold(&w);
+    ok(w.request_jump(SystemId::AVENOR, w.snapshot().tick));
+    let ticks = some(some(w.snapshot().navigation).travel).remaining_ticks;
+    steps(&mut w, ticks as usize);
+    dock(&mut w);
+    let review = some(w.review_pell(PellAction::Receive));
+    ok(w.publish_pell(review, |_| Ok::<_, String>(())));
+    let w = cold(&w);
+    assert_eq!(w.credits_tenths(), cash);
+    assert!(!w.pell_clue());
+    assert!(w.review_pell(PellAction::Accept).is_none());
+}

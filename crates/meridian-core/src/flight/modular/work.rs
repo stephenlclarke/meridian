@@ -50,7 +50,7 @@ impl World {
         self.available_work_contacts(true)
             .into_iter()
             .filter(|work| match work.id {
-                WorkTargetId::Wreck(_) => fit.salvage,
+                WorkTargetId::Wreck(_) | WorkTargetId::Pell(_) => fit.salvage,
                 WorkTargetId::Asteroid(_) | WorkTargetId::Ore(_) => fit.mining,
             })
             .collect()
@@ -102,6 +102,16 @@ impl World {
                 position: ore.position,
             }));
         }
+        targets.extend(
+            self.pell_actors()
+                .into_iter()
+                .filter(|actor| actor.id.body != crate::PellBody::Cradle)
+                .map(|actor| WorkTarget {
+                    id: WorkTargetId::Pell(actor.id),
+                    role: WorkTargetRole::DepotRecovery,
+                    position: actor.pose.position,
+                }),
+        );
         if let Some(traffic) = self.traffic_snapshot() {
             targets.extend(
                 traffic
@@ -139,7 +149,9 @@ impl World {
             }
             WorkTargetId::Wreck(_) => Some(hull.wreck_work_standoff()),
             // Original local scoop aperture is 45 below and 55 forward.
-            WorkTargetId::Ore(_) => Some(SCOOP_APERTURE.dot(SCOOP_APERTURE).sqrt()),
+            WorkTargetId::Ore(_) | WorkTargetId::Pell(_) => {
+                Some(SCOOP_APERTURE.dot(SCOOP_APERTURE).sqrt())
+            }
         }
     }
 
@@ -213,7 +225,7 @@ impl World {
         let to_target = difference(target.position, player.position);
         let distance = to_target.dot(to_target).sqrt();
         let separation_error = distance - stand_off;
-        let collecting = matches!(target.id, WorkTargetId::Ore(_));
+        let collecting = matches!(target.id, WorkTargetId::Ore(_) | WorkTargetId::Pell(_));
         let retreating = !collecting && separation_error < -0.25;
         let room = if retreating {
             -separation_error

@@ -232,7 +232,7 @@ fn capture_scanner_targets(
             let color = match identity {
                 TargetIdentity::Station { .. } => GREEN,
                 TargetIdentity::Work(WorkTargetId::Asteroid(_)) => YELLOW,
-                TargetIdentity::Work(WorkTargetId::Ore(_)) => CYAN,
+                TargetIdentity::Work(WorkTargetId::Pell(_) | WorkTargetId::Ore(_)) => CYAN,
                 TargetIdentity::Work(WorkTargetId::Wreck(_)) => BLUE,
                 TargetIdentity::Ship(id) => {
                     let actor = traffic

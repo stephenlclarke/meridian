@@ -50,10 +50,10 @@ pub enum ExtractionCustody {
     Lost(u64),
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Desk {
-    dock: DockContext,
-    tick: u64,
-    revision: u64,
+pub(super) struct Desk {
+    pub(super) dock: DockContext,
+    pub(super) tick: u64,
+    pub(super) revision: u64,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Work {
@@ -178,14 +178,7 @@ impl State {
             self.turn_rate = 0.;
             return;
         }
-        // Quaternion sign does not affect orientation. Normalise the f32 values in f64
-        // so that rounding does not create apparent rotation at low angular speeds.
-        let a = old.map(f64::from);
-        let b = new.map(f64::from);
-        let norm = |v: [f64; 4]| v.iter().map(|x| x * x).sum::<f64>().sqrt();
-        let cos = a.iter().zip(b).map(|(a, b)| a * b).sum::<f64>() / (norm(a) * norm(b));
-        self.turn_rate =
-            2.0 * cos.abs().clamp(0., 1.).acos() / f64::from(crate::flight::FIXED_DELTA_SECONDS);
+        self.turn_rate = rotation_rate(old, new);
     }
     pub(super) fn record_work(&mut self, emission: u64, designated: bool) {
         if self.active() && self.work.is_none() {
@@ -205,16 +198,29 @@ impl State {
         self.capture_turns[index] = self.turn_rate;
     }
 }
+pub(super) fn rotation_rate(old: [f32; 4], new: [f32; 4]) -> f64 {
+    if old == new {
+        return 0.;
+    }
+    // Quaternion sign does not affect orientation. Normalise the f32 values in f64
+    // so that rounding does not create apparent rotation at low angular speeds.
+    let a = old.map(f64::from);
+    let b = new.map(f64::from);
+    let norm = |v: [f64; 4]| v.iter().map(|x| x * x).sum::<f64>().sqrt();
+    let cos = a.iter().zip(b).map(|(a, b)| a * b).sum::<f64>() / (norm(a) * norm(b));
+
+    2.0 * cos.abs().clamp(0., 1.).acos() / f64::from(crate::flight::FIXED_DELTA_SECONDS)
+}
 fn original_rock(id: AsteroidId) -> bool {
     id.system() == SystemId::AVENOR && id.original_field() == 5 && id.original_rock() == 0
 }
 impl Desk {
-    fn encode(self, w: &mut Writer) {
+    pub(super) fn encode(self, w: &mut Writer) {
         self.dock.encode_save(w);
         w.u64(self.tick);
         w.u64(self.revision);
     }
-    fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
+    pub(super) fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
         Ok(Self {
             dock: DockContext::decode_save(r)?,
             tick: r.u64()?,
@@ -612,7 +618,7 @@ impl World {
                     .closed = Some((desk, review.action == ExtractionAction::Receive))
             }
         }
-        let tonnes = candidate.extraction.as_ref().map_or(0, State::tonnes);
+        let tonnes = candidate.original_contract_cargo();
         candidate.commander_account = Some(
             candidate
                 .commander_account

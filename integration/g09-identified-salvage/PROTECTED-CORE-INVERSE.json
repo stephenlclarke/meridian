@@ -1,0 +1,274 @@
+{
+  "base": "9a3a20d7779820467650b1c7e396acfd9239568e",
+  "files": {
+    "equipment.rs": {
+      "afterSHA256": "40442fbe168019db237fa1147c40a1ce184f1287d86ab4fa6bd3f4123738d74f",
+      "beforeSHA256": "9327badea264f545afe0fc0dd12007d632e2c89a4518ba86fb86a8b18216de3e",
+      "hunks": [
+        {
+          "after": "    Pell(crate::PellActorId),\n",
+          "before": "",
+          "offset": 2338
+        },
+        {
+          "after": "    DepotRecovery,\n",
+          "before": "",
+          "offset": 2492
+        }
+      ]
+    },
+    "flight.rs": {
+      "afterSHA256": "5f507d750a1f5df7264b638f265ed4bda07e2c12fc702cb650d0bfb4535d92f2",
+      "beforeSHA256": "c143009451d5f54ff0fe0c78b8123de01c778017e6bf03294f9877fd6a91bd0b",
+      "hunks": [
+        {
+          "after": "mod identified_salvage;\npub use identified_salvage::{PellAction, PellActor, PellActorId, PellBody, PellReview};\n",
+          "before": "",
+          "offset": 1077
+        },
+        {
+          "after": "    pell: Option<identified_salvage::State>,\n",
+          "before": "",
+          "offset": 8965
+        },
+        {
+          "after": "            pell: None,\n",
+          "before": "",
+          "offset": 10977
+        },
+        {
+          "after": "        self.pell_rotation(self.state.orientation, next.orientation);\n",
+          "before": "",
+          "offset": 23395
+        },
+        {
+          "after": "                    }),\n                );\n            }\n            if self.pell.is_some()\n                && self.combat_identity().is_some_and(|owner| {\n                    !self.pell_motion_clear(\n                        data,\n                        owner.system,\n                        self.state.tick,\n                        before,\n                        after,\n                        angular_travel,\n                    )\n                })\n            {\n                let mut stopped = self.state;\n                stopped.tick = next.tick;\n                stopped.speed = 0.;\n                stopped.motion_refusal = Some(MotionRefusal::NpcContact);\n                return self.publish_step(\n                    stopped,\n                    Some(solar::Motion::Stopped {\n                        input,\n                        kind: solar::StopKind::Recovery,\n",
+          "before": "",
+          "offset": 29640
+        },
+        {
+          "after": "        self.pell_rotation(self.state.orientation, next.orientation);\n",
+          "before": "",
+          "offset": 42691
+        },
+        {
+          "after": "        self.observe_pell_hull_loss();\n",
+          "before": "",
+          "offset": 43232
+        }
+      ]
+    },
+    "flight/damage.rs": {
+      "afterSHA256": "1f40775c4cb374ca60919d4745ab6cd3fc4ecbec3b2a44b95aa8684a51e636bc",
+      "beforeSHA256": "0f6740131740217f20035eb4d2269a67a7bbb3c4fa587b47e4c0fa81e817cc37",
+      "hunks": [
+        {
+          "after": "    facing: super::FlightView,\n",
+          "before": "",
+          "offset": 1154
+        },
+        {
+          "after": "                        facing,\n",
+          "before": "",
+          "offset": 11080
+        },
+        {
+          "after": "    for (emission, clock, facing, weapon, item) in world\n        .pell\n        .iter()\n        .flat_map(super::identified_salvage::State::laser_contacts)\n    {\n        let shot = spend(emission)?;\n        if (shot.clock, shot.facing, shot.weapon, shot.item) != (clock, facing, weapon, item)\n            || practice_emissions.contains(&emission)\n            || ordinary.clone().any(|hit| hit.emission == emission)\n            || player_beams.clone().any(|(_, _, e)| e == emission)\n            || world\n                .missiles\n                .laser_interceptions()\n                .any(|(e, _)| e == emission)\n        {\n            return Err(INVALID);\n        }\n    }\n",
+          "before": "",
+          "offset": 21024
+        }
+      ]
+    },
+    "flight/emp/tests.rs": {
+      "afterSHA256": "34df8fc44ceeb4d6f8c3c4f985f57ce5387394100333dc3a0238228e00f9a801",
+      "beforeSHA256": "7bdc7806fb6aa7354c162ab20e7406bc8ea426f72a5992f9e8af04b06c8fefa6",
+      "hunks": [
+        {
+          "after": "        pell: w.pell.clone(),\n",
+          "before": "",
+          "offset": 24305
+        }
+      ]
+    },
+    "flight/flight_reception.rs": {
+      "afterSHA256": "90d6251d18ba151f6b6d4f2f31c0c0811975c0673c0a8adcb49d008ec38d2782",
+      "beforeSHA256": "652742fc2c9212167a6e3385b5db238fb05c6a78c2b58dda8da7c0efcee1866d",
+      "hunks": [
+        {
+          "after": "                + self.pell_occupancy().0\n",
+          "before": "",
+          "offset": 8275
+        },
+        {
+          "after": "                + self.pell_occupancy().1\n",
+          "before": "",
+          "offset": 8645
+        }
+      ]
+    },
+    "flight/flight_reception/persistence.rs": {
+      "afterSHA256": "0bf8c8042f2dcda61c7f6fcf49a9703961db80202076790b20c7774735229b43",
+      "beforeSHA256": "bfba8725f7212234d17cdd63e5635360a06cf5f7f59ea1db84d5dc51ca0dcf6a",
+      "hunks": [
+        {
+          "after": "            + world.pell_occupancy().0\n",
+          "before": "",
+          "offset": 2262
+        },
+        {
+          "after": "            + world.pell_occupancy().1\n",
+          "before": "",
+          "offset": 2657
+        }
+      ]
+    },
+    "flight/mining/tests.rs": {
+      "afterSHA256": "2d756bff8581ac6597ad17e14eb5782e1efd779b0f0a4e41d983fcfe44453a8d",
+      "beforeSHA256": "42ee4d702d1e8c72c3bf14a4e4b985c6e388cb05201084905ddc2da6e996b90a",
+      "hunks": [
+        {
+          "after": "\nfn pell_departure() -> World {\n    use crate::{ModuleKind, PellAction, equipment::TargetingTier};\n    let mut w = crate::flight::equipment::tests::earned_world(12005);\n    if some(w.snapshot().navigation).fuel_units < 68 {\n        let tick = w.snapshot().tick;\n        ok(w.request_refuel(tick));\n    }\n    crate::flight::equipment::tests::journey(&mut w, SystemId::AVENOR);\n    if some(w.snapshot().navigation).fuel_units < 68 {\n        let tick = w.snapshot().tick;\n        ok(w.request_refuel(tick));\n    }\n    assert!(w.review_pell(PellAction::Accept).is_none());\n    for kind in [\n        ModuleKind::Targeting(TargetingTier::Basic),\n        ModuleKind::SalvageTargeting,\n        ModuleKind::FuelScoops,\n    ] {\n        module(&mut w, ModuleAction::Purchase { kind });\n    }\n    let review = some(w.review_pell(PellAction::Accept));\n    let before = ok(w.save_bytes());\n    assert_eq!(\n        before,\n        include_bytes!(\n            \"../../../../../integration/g09-identified-salvage/avenor-before-permission.meridian\"\n        )\n    );\n    assert!(\n        w.publish_pell(review, |_| Err::<(), _>(\"disk full\"))\n            .is_err()\n    );\n    assert_eq!(before, ok(w.save_bytes()));\n    ok(w.publish_pell(review, |_| Ok::<_, String>(())));\n    let mut w = cold(&w);\n    launch(&mut w);\n    ok(w.request_jump(SystemId::RENAS, w.snapshot().tick));\n    let ticks = some(some(w.snapshot().navigation).travel).remaining_ticks;\n    steps(&mut w, ticks as usize);\n    stop(&mut w);\n    assert_eq!(w.pell_actors().len(), 3);\n    w\n}\n#[test]\nfn identified_salvage_receives_both_earned_originals_once() {\n    use crate::{PellAction, PellBody, equipment::WorkTargetId};\n    let mut w = pell_departure();\n    let cash = w.credits_tenths();\n    for body in [PellBody::Controller, PellBody::Regulator] {\n        let actor = some(w.pell_actors().into_iter().find(|a| a.id.body == body));\n        if body == PellBody::Regulator {\n            // Fly around the solid wreck cradle on the line between the two packages.\n            measured_approach_at(\n                &mut w,\n                |_| crate::docking::Vec3::new(0., 1600., 22000.),\n                false,\n                55.,\n            );\n        }\n        let q = actor.pose.position;\n        measured_approach_at(\n            &mut w,\n            |_| crate::docking::Vec3::new(q.x, 50., q.z - 850.),\n            false,\n            15.,\n        );\n        let forward = crate::docking::Vec3::new(q.x, 50., q.z + 60.);\n        let opening = some(flight_pose(w.snapshot().position, w.snapshot().orientation)).position;\n        let diff = crate::docking::Vec3::new(\n            forward.x - opening.x,\n            forward.y - opening.y,\n            forward.z - opening.z,\n        );\n        measured_approach_at(&mut w, |_| forward, false, diff.dot(diff).sqrt());\n        for _ in 0..400 {\n            let axes =\n                some(flight_pose(w.snapshot().position, w.snapshot().orientation)).orientation;\n            let roll = (-axes.x.y).atan2(axes.y.y);\n            if roll.abs() < 0.001 {\n                break;\n            }\n            ok(w.step(FlightInput {\n                roll: (roll * 60.).clamp(-1., 1.) as f32,\n                ..Default::default()\n            }));\n        }\n        measured_approach_at(&mut w, |_| forward, false, 115.);\n        // Orient the lower aperture at the package without translation.\n        for _ in 0..600 {\n            let p = some(flight_pose(w.snapshot().position, w.snapshot().orientation));\n            let local = p.orientation.inverse_coordinates(crate::docking::Vec3::new(\n                q.x - p.position.x,\n                q.y - p.position.y,\n                q.z - p.position.z,\n            ));\n            let pitch = local.y.atan2(local.x.hypot(local.z)) + 45_f64.atan2(55.);\n            let yaw = local.x.atan2(local.z);\n            if pitch.abs() < 0.004 && yaw.abs() < 0.004 {\n                steps(&mut w, 1);\n                break;\n            }\n            ok(w.step(FlightInput {\n                pitch: (pitch * 60. / 0.7).clamp(-1., 1.) as f32,\n                yaw: (yaw * 60. / 0.65).clamp(-1., 1.) as f32,\n                ..Default::default()\n            }));\n            assert_eq!(\n                w.snapshot().motion_refusal,\n                None,\n                \"final scoop orientation {local:?}\"\n            );\n        }\n        let fixture: &[u8] = match body {\n            PellBody::Controller => include_bytes!(\n                \"../../../../../integration/g09-identified-salvage/renas-controller-approach.meridian\"\n            ),\n            PellBody::Regulator => include_bytes!(\n                \"../../../../../integration/g09-identified-salvage/renas-regulator-approach.meridian\"\n            ),\n            PellBody::Cradle => unreachable!(),\n        };\n        assert_eq!(ok(w.save_bytes()), fixture);\n        designate(&mut w, WorkTargetId::Pell(actor.id));\n        let before = ok(w.save_bytes());\n        assert!(\n            w.publish_selected_pell_intake(|_| Err::<(), _>(\"disk full\"))\n                .is_err()\n        );\n        assert_eq!(before, ok(w.save_bytes()));\n        ok(w.publish_selected_pell_intake(|_| Ok::<_, String>(())));\n        w.cancel_targeting();\n        w = cold(&w);\n        assert!(!w.pell_actors().iter().any(|a| a.id.body == body));\n    }\n    ok(w.request_jump(SystemId::AVENOR, w.snapshot().tick));\n    let ticks = some(some(w.snapshot().navigation).travel).remaining_ticks;\n    steps(&mut w, ticks as usize);\n    dock(&mut w);\n    let receive = some(w.review_pell(PellAction::Receive));\n    ok(w.publish_pell(receive, |_| Ok::<_, String>(())));\n    let w = cold(&w);\n    assert_eq!(w.credits_tenths(), cash.map(|c| c + 8800));\n    assert!(w.pell_clue());\n    assert!(w.review_pell(PellAction::Receive).is_none());\n}\n\n#[test]\nfn identified_salvage_failed_batch_returns_surviving_original_without_payment() {\n    use crate::{PellAction, PellBody};\n    let mut w = ok(World::from_save_bytes(include_bytes!(\n        \"../../../../../integration/g09-identified-salvage/renas-regulator-approach.meridian\"\n    )));\n    let actor = some(\n        w.pell_actors()\n            .into_iter()\n            .find(|a| a.id.body == PellBody::Regulator),\n    );\n    let cash = w.credits_tenths();\n    assert_eq!(w.pell_custody(), Some([true, false]));\n    // Starting at the earned lower scoop approach, fly clear and turn back towards the source.\n    let p = some(flight_pose(w.snapshot().position, w.snapshot().orientation));\n    let far = crate::docking::Vec3::new(\n        p.position.x + p.orientation.z.x * 700.,\n        p.position.y + p.orientation.z.y * 700.,\n        p.position.z + p.orientation.z.z * 700.,\n    );\n    measured_approach_at(&mut w, |_| far, false, 35.);\n    let p = some(flight_pose(w.snapshot().position, w.snapshot().orientation));\n    let d = crate::docking::Vec3::new(\n        actor.pose.position.x - p.position.x,\n        actor.pose.position.y - p.position.y,\n        actor.pose.position.z - p.position.z,\n    );\n    measured_approach_at(&mut w, |_| actor.pose.position, false, d.dot(d).sqrt());\n    for _ in 0..7 {\n        if !w.pell_actors().iter().any(|a| a.id == actor.id) {\n            break;\n        }\n        let shot = ok(w.request_fire_front_laser(w.snapshot().tick));\n        assert!(matches!(shot.contact, PulseContact::Pell{id,..} if id==actor.id));\n        steps(&mut w, 120);\n    }\n    assert!(!w.pell_actors().iter().any(|a| a.id == actor.id));\n    ok(crate::flight::identified_salvage::assert_loss_history_is_authenticated(&w));\n    let mut w = cold(&w);\n    ok(w.request_jump(SystemId::AVENOR, w.snapshot().tick));\n    let ticks = some(some(w.snapshot().navigation).travel).remaining_ticks;\n    steps(&mut w, ticks as usize);\n    dock(&mut w);\n    let review = some(w.review_pell(PellAction::Receive));\n    ok(w.publish_pell(review, |_| Ok::<_, String>(())));\n    let w = cold(&w);\n    assert_eq!(w.credits_tenths(), cash);\n    assert!(!w.pell_clue());\n    assert!(w.review_pell(PellAction::Accept).is_none());\n}\n",
+          "before": "",
+          "offset": 38768
+        }
+      ]
+    },
+    "flight/modular.rs": {
+      "afterSHA256": "c3fd9637d8c0dc1dfce654fe5cbaac142aa63fc0fe0aea8fa60c24040885c3b5",
+      "beforeSHA256": "97cdecf1c9a336df117857d802a3fb739d74e27ea3a121a71fdd3c250e102693",
+      "hunks": [
+        {
+          "after": "    pub(super) fn recovery_fit_at(\n        &self,\n        revision: u64,\n        owner: u64,\n    ) -> Result<Option<[u64; 3]>, SaveError> {\n        let ledger = self.ledger_at_revision(owner, revision)?;\n        Ok((|| {\n            Some([\n                ledger.fitted(ModuleSlot::Targeting)?.id,\n                ledger.fitted(ModuleSlot::SalvageTargeting)?.id,\n                ledger.fitted(ModuleSlot::UtilityFuelScoops)?.id,\n            ])\n        })())\n    }\n\n",
+          "before": "",
+          "offset": 37307
+        }
+      ]
+    },
+    "flight/navigation_trade/persistence.rs": {
+      "afterSHA256": "b2012f44528503ce152bf0da01b34f33ec0d0471058f88ba4d5d3f73af3c3e2c",
+      "beforeSHA256": "666de26e69c157c2ea329ad596135054475dbb6839438f912d2d9645d586c052",
+      "hunks": [
+        {
+          "after": "            + world.pell_occupancy().0\n",
+          "before": "",
+          "offset": 1079
+        },
+        {
+          "after": "            + world.pell_occupancy().1\n",
+          "before": "",
+          "offset": 1440
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "afterSHA256": "22b0a170827263bfe94cd6dc1caf8ce99fa91d5fcabe926e66465a853202e4c9",
+      "beforeSHA256": "986dae11d3b34e818fe0a44d2c247bb80d0c56dcd38e882cb041fbdf94d74aac",
+      "hunks": [
+        {
+          "after": "        if let Some(pell) = &self.pell {\n            w.bytes.extend(b\"MG090001\");\n            pell.write(&mut w)?;\n        }\n",
+          "before": "",
+          "offset": 16045
+        },
+        {
+          "after": "            pell: None,\n",
+          "before": "",
+          "offset": 23922
+        },
+        {
+          "after": "        }\n        if tag == Some(*b\"MG090001\") {\n            candidate.pell = Some(super::identified_salvage::State::read(&mut r)?);\n            tag = next_tag(&mut r)?;\n",
+          "before": "",
+          "offset": 27060
+        },
+        {
+          "after": "        if let Some(pell) = &self.pell {\n            pell.validate(self)?;\n        }\n",
+          "before": "",
+          "offset": 34814
+        },
+        {
+          "after": "            self.original_contract_cargo(),\n",
+          "before": "            self.extraction.as_ref().map_or(0, |s| s.tonnes()),\n",
+          "offset": 35110
+        },
+        {
+          "after": "                        n.checked_add(\n                            self.extraction.as_ref().map_or(0, |s| s.revisions())\n                                + self.pell.as_ref().map_or(0, |s| s.events().count() as u64),\n                        )\n",
+          "before": "                        n.checked_add(self.extraction.as_ref().map_or(0, |s| s.revisions()))\n",
+          "offset": 37937
+        },
+        {
+          "after": "                    .and_then(|n| n.checked_add(self.pell.as_ref().map_or(0, |s| s.reward())))\n",
+          "before": "",
+          "offset": 38433
+        }
+      ]
+    },
+    "flight/practice/lifecycle.rs": {
+      "afterSHA256": "f4d3992fe4c44287782f10c6d5ef8d09c3b36afe18c7baeed5d90795da829de4",
+      "beforeSHA256": "86d27a0b9a25632287180103da66379ff0a11a249d3da3d87454af5a3d1ab704",
+      "hunks": [
+        {
+          "after": "                + self.pell_occupancy().0\n",
+          "before": "",
+          "offset": 9047
+        },
+        {
+          "after": "            active\n                + t01_active\n                + t04_active\n                + passenger_active\n                + self.extraction_occupancy().1\n                + self.pell_occupancy().1,\n",
+          "before": "            active + t01_active + t04_active + passenger_active + self.extraction_occupancy().1,\n",
+          "offset": 9267
+        }
+      ]
+    },
+    "flight/weapons.rs": {
+      "afterSHA256": "eadaa8589196f78972cadc932685c6edfa638ad73598c6f8fd68412cf6deada2",
+      "beforeSHA256": "db52526dec15f5da559cb6b25e3635b870854af13e85b7716044ff3bcf345034",
+      "hunks": [
+        {
+          "after": "    Pell {\n        id: crate::PellActorId,\n        distance: f64,\n    },\n",
+          "before": "",
+          "offset": 2135
+        },
+        {
+          "after": "        let pell = self\n            .nearest_pell(pose, solid.unwrap_or(PULSE_RANGE))\n            .filter(|(_, d)| solid.is_none_or(|wall| *d < wall));\n        let solid = pell.map(|(_, d)| d).or(solid);\n",
+          "before": "",
+          "offset": 15758
+        },
+        {
+          "after": "        }\n        if let Some((id, distance)) = pell {\n            return Ok((practice, PulseContact::Pell { id, distance }, distance));\n",
+          "before": "",
+          "offset": 17018
+        },
+        {
+          "after": "        let emission = impact.emission();\n",
+          "before": "",
+          "offset": 24884
+        },
+        {
+          "after": "        if let PulseContact::Pell { id, .. } = contact {\n            self.record_pell_hit(id, emission, fitted_item_id, weapon, facing);\n        }\n",
+          "before": "",
+          "offset": 24956
+        }
+      ]
+    },
+    "flight/xyzzy/history.rs": {
+      "afterSHA256": "8838792fbbb9750d641f024dbdf51892e06bb401f9c269ad47831dcb07a7012a",
+      "beforeSHA256": "ed689a9893d9e65867827495296fb057d4c8b1abea7fa900eb9a1c3c6e9aa0ae",
+      "hunks": [
+        {
+          "after": "        events.extend(world.pell.iter().flat_map(|s| s.events()));\n",
+          "before": "",
+          "offset": 3454
+        }
+      ]
+    },
+    "lib.rs": {
+      "afterSHA256": "29425fb8ae3455d9137d1587827ccf660a33555cd9f9db4698ffdd3d441a2a94",
+      "beforeSHA256": "1afec018000ee0620ac1a7b006b4b5b8593a34f8fe2bd915c703a5166230cfa6",
+      "hunks": [
+        {
+          "after": "pub use flight::{PellAction, PellActor, PellActorId, PellBody, PellReview};\n",
+          "before": "",
+          "offset": 998
+        }
+      ]
+    }
+  }
+}

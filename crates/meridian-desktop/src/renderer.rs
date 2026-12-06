@@ -43,6 +43,7 @@ pub struct SceneEffects<'a> {
     pub pulse: Option<&'a PulseShot>,
     pub mining: Option<asteroid_render::Scene<'a>>,
     pub missiles: &'a [meridian_core::ProjectileSnapshot],
+    pub recovery: &'a [meridian_core::PellActor],
     pub practice: Option<&'a [PracticeBeaconSnapshot; 3]>,
     pub celestial: Option<&'a crate::celestial::Scene>,
     pub docked: Option<&'a crate::docked_screens::Frame>,
@@ -84,7 +85,8 @@ pub struct Renderer {
     flight_view: FlightView,
     player_hull: meridian_core::PlayerHullKind,
     medusa_preview: bool,
-    player_medusa: Option<crate::mule_render::showroom::PlayerMedusaPass>,
+    recovery: [Option<crate::mule_render::showroom::FlightModelPass>; 3],
+    player_medusa: Option<crate::mule_render::showroom::FlightModelPass>,
     celestial: crate::celestial::Pass,
     mule: Option<crate::mule_render::Pass>,
     docked: crate::docked_render::Pass,
@@ -280,6 +282,7 @@ impl Renderer {
             flight_view: FlightView::Front,
             player_hull: meridian_core::PlayerHullKind::Peregrine,
             medusa_preview: false,
+            recovery: [None, None, None],
             player_medusa: None,
             celestial,
             mule: None,
@@ -674,7 +677,7 @@ impl Renderer {
         };
         if let Some(camera) = medusa_camera.filter(|_| internal_observer.is_none()) {
             if self.player_medusa.is_none() {
-                self.player_medusa = Some(crate::mule_render::showroom::PlayerMedusaPass::new(
+                self.player_medusa = Some(crate::mule_render::showroom::FlightModelPass::new(
                     &self.device,
                     &self.queue,
                     self.config.format,
@@ -697,6 +700,45 @@ impl Renderer {
             }
         } else if let Some(pass) = &mut self.player_medusa {
             pass.hide();
+        }
+        for pass in self.recovery.iter_mut().flatten() {
+            pass.hide();
+        }
+        if let Some(station) = station
+            && !effects.recovery.is_empty()
+        {
+            let camera = internal_observer.unwrap_or(mesh::scene_camera_pose(snapshot, station)?);
+            for actor in effects.recovery {
+                use meridian_core::PellBody;
+                let slot = &mut self.recovery[match actor.id.body {
+                    PellBody::Cradle => 0,
+                    PellBody::Controller => 1,
+                    PellBody::Regulator => 2,
+                }];
+                if slot.is_none() {
+                    *slot = Some(crate::mule_render::showroom::FlightModelPass::recovery(
+                        &self.device,
+                        &self.queue,
+                        self.config.format,
+                        actor.id.body.model(),
+                    )?);
+                }
+                if let Some(pass) = slot {
+                    pass.prepare(
+                        &self.queue,
+                        actor.pose,
+                        crate::mule_render::View {
+                            camera,
+                            flight: self.flight_view,
+                            projection: flight_projection(
+                                self.flight_size.width,
+                                self.flight_size.height,
+                            ),
+                            tick: snapshot.tick,
+                        },
+                    )?;
+                }
+            }
         }
         mesh::frame_vertices_for_observer(
             snapshot,
@@ -813,6 +855,9 @@ impl Renderer {
             pass.set_bind_group(0, &self.projection_group, &[]);
             pass.set_vertex_buffer(0, self.vertices.slice(..));
             pass.draw(0..self.frame.len() as u32, 0..1);
+            for pass_model in self.recovery.iter().flatten() {
+                pass_model.draw(&mut pass);
+            }
             if let Some(player) = &self.player_medusa {
                 player.draw(&mut pass);
             }

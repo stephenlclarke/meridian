@@ -34,6 +34,7 @@ pub(super) struct State {
     events: Arc<Vec<Event>>,
 }
 struct LaserSpend {
+    facing: super::FlightView,
     emission: u64,
     clock: u64,
     weapon: super::OrdinaryWeapon,
@@ -295,6 +296,7 @@ impl State {
                         return Err(INVALID);
                     }
                     lasers.push(LaserSpend {
+                        facing,
                         emission: next_emission,
                         clock: event.clock,
                         weapon,
@@ -549,6 +551,24 @@ fn validate_laser_receipts(
             || end.checked_sub(shot.clock).ok_or(INVALID)?
                 > world.state.tick.checked_sub(tick).ok_or(INVALID)?
             || !practice_emissions.insert(emission)
+            || ordinary.clone().any(|hit| hit.emission == emission)
+            || player_beams.clone().any(|(_, _, e)| e == emission)
+            || world
+                .missiles
+                .laser_interceptions()
+                .any(|(e, _)| e == emission)
+        {
+            return Err(INVALID);
+        }
+    }
+    for (emission, clock, facing, weapon, item) in world
+        .pell
+        .iter()
+        .flat_map(super::identified_salvage::State::laser_contacts)
+    {
+        let shot = spend(emission)?;
+        if (shot.clock, shot.facing, shot.weapon, shot.item) != (clock, facing, weapon, item)
+            || practice_emissions.contains(&emission)
             || ordinary.clone().any(|hit| hit.emission == emission)
             || player_beams.clone().any(|(_, _, e)| e == emission)
             || world

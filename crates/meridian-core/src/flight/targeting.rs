@@ -24,6 +24,7 @@ impl TargetIdentity {
             Self::Work(WorkTargetId::Ore(id)) => {
                 format!("Ore #{}-{}", id.asteroid().ordinal() + 1, id.fragment() + 1)
             }
+            Self::Work(WorkTargetId::Pell(id)) => id.body.label().into(),
             Self::Work(WorkTargetId::Wreck(id)) => format!("Wreck #{}", id.serial()),
         }
     }
@@ -34,6 +35,7 @@ impl TargetIdentity {
             Self::Station { .. } => (1, 0, 0),
             Self::Work(WorkTargetId::Asteroid(id)) => (2, id.ordinal(), 0),
             Self::Work(WorkTargetId::Ore(id)) => (3, id.asteroid().ordinal(), id.fragment()),
+            Self::Work(WorkTargetId::Pell(id)) => (5, id.body.tag(), 0),
             Self::Work(WorkTargetId::Wreck(id)) => (4, id.serial(), 0),
         }
     }
@@ -72,7 +74,9 @@ impl TargetFilter {
             WorkTargetRole::RockHold | WorkTargetRole::OreTracking => {
                 matches!(self, Self::Mining | Self::All)
             }
-            WorkTargetRole::WreckTracking => matches!(self, Self::Salvage | Self::All),
+            WorkTargetRole::DepotRecovery | WorkTargetRole::WreckTracking => {
+                matches!(self, Self::Salvage | Self::All)
+            }
         }
     }
 }
@@ -624,7 +628,7 @@ impl World {
         {
             let fit = self.work_targeting_fit();
             if !match work.id {
-                WorkTargetId::Wreck(_) => fit.salvage,
+                WorkTargetId::Pell(_) | WorkTargetId::Wreck(_) => fit.salvage,
                 _ => fit.mining,
             } {
                 return None;
@@ -804,7 +808,7 @@ impl World {
                     }
                 }
                 WorkTargetId::Wreck(id) => self.auto_salvage_tick(id),
-                WorkTargetId::Ore(_) => return,
+                WorkTargetId::Pell(_) | WorkTargetId::Ore(_) => return,
             }
         });
     }
@@ -842,7 +846,8 @@ impl World {
             return input;
         };
         let mut aim = work.map_or_else(|| target.position(), |work| work.position);
-        let collecting = work.is_some_and(|w| matches!(w.id, WorkTargetId::Ore(_)));
+        let collecting =
+            work.is_some_and(|w| matches!(w.id, WorkTargetId::Ore(_) | WorkTargetId::Pell(_)));
         if !collecting && let Some(standoff) = work.and_then(|w| self.work_standoff(w)) {
             let delta = offset(aim, player.position);
             if delta.dot(delta).sqrt() < standoff - 0.25 {
@@ -1003,6 +1008,7 @@ impl World {
                 let (model, guidance) = match work.role {
                     WorkTargetRole::RockHold => ("Asteroid", "Rock guidance"),
                     WorkTargetRole::OreTracking => ("Ore", "Ore tracking"),
+                    WorkTargetRole::DepotRecovery => ("PELL", "Depot recovery"),
                     WorkTargetRole::WreckTracking => ("Wreck", "Wreck tracking"),
                 };
                 let mut pose = RigidPose {
@@ -1020,7 +1026,7 @@ impl World {
                 // The selected work record can follow a released fragment away from its rock.
                 let kind = match work.id {
                     WorkTargetId::Asteroid(_) => Some("rock"),
-                    WorkTargetId::Ore(_) => Some("cargo"),
+                    WorkTargetId::Pell(_) | WorkTargetId::Ore(_) => Some("cargo"),
                     WorkTargetId::Wreck(_) => None,
                 };
                 let fields = match (identified, kind) {

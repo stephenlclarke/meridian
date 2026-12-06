@@ -24,6 +24,8 @@ The Fleet XYZZY development change issues an SH171 Medusa to the ordinary comman
 
 ## Measured Extraction
 
+The G09 core journey flies both physical PELL approaches and returns both packages to Avenor for 880 CR and one clue. A second journey destroys PELL-02 and returns the surviving controller for zero. [Player instructions and earned saves](../integration/g09-identified-salvage/README.md)
+
 The G12 contract uses Avenor field 5, rock 0 and the Renas main orbital. A continuous core regression earned the equipment from market trades, mined the selected source, scooped all twelve original fragments, entered Renas, graded the inputs and delivered the products. Cold Continue retained the 890 CR payment and clue. Separate tests covered an unpaid permit return and a partial departure with one surviving tonne. The desktop Commander callback covered review, Back, grading and receiving on earned profiles. [Player instructions](ASTEROID-MINING.md#measured-extraction-at-avenor)
 
 ## Ordinary cockpit viewport

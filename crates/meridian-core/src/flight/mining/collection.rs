@@ -196,7 +196,7 @@ impl World {
             self.commander_account
                 .as_ref()
                 .ok_or(MiningError::NoCommander)?
-                .prepare_extraction_account(self.extraction.as_ref().map_or(0, |s| s.tonnes()), 0)
+                .prepare_extraction_account(self.original_contract_cargo(), 0)
                 .ok_or(MiningError::InvalidState)?
         } else {
             self.prepare_mining_intake_account(ore.commodity)?

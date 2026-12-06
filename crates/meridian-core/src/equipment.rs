@@ -71,6 +71,7 @@ pub enum WorkTargetId {
     Asteroid(crate::mining::AsteroidId),
     Ore(crate::mining::OreId),
     Wreck(crate::traffic::NpcId),
+    Pell(crate::PellActorId),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -78,6 +79,7 @@ pub enum WorkTargetRole {
     RockHold,
     OreTracking,
     WreckTracking,
+    DepotRecovery,
 }
 
 /// Guidance observation. This neither issues a work tool nor transfers custody.

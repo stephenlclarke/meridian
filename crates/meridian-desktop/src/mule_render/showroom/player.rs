@@ -3,7 +3,7 @@ use super::{EMPTY_PIECE, Piece, Triangle, Uniforms, gpu, medusa, shader, subtrac
 use crate::mule_render::{View, valid_pose, view_vector};
 use meridian_core::docking::RigidPose;
 
-pub(crate) struct PlayerMedusaPass {
+pub(crate) struct FlightModelPass {
     hardware: gpu::Hardware,
     vertex_count: u32,
     active: bool,
@@ -43,13 +43,57 @@ fn flight_uniforms(model: RigidPose, view: View, srgb: bool) -> Result<Uniforms,
     })
 }
 
-impl PlayerMedusaPass {
+impl FlightModelPass {
     pub(crate) fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         format: wgpu::TextureFormat,
     ) -> Result<Self, String> {
-        let vertices = medusa::visual()?;
+        Self::from_vertices(device, queue, format, &medusa::visual()?)
+    }
+
+    pub(crate) fn recovery(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        format: wgpu::TextureFormat,
+        model: meridian_core::station::recovery::RecoveryModel,
+    ) -> Result<Self, String> {
+        Self::from_vertices(device, queue, format, &Self::recovery_vertices(model)?)
+    }
+    fn recovery_vertices(
+        model: meridian_core::station::recovery::RecoveryModel,
+    ) -> Result<Vec<super::VisualVertex>, String> {
+        let mesh = model
+            .mesh()
+            .ok_or("Original recovery geometry unavailable")?;
+        let mut vertices = Vec::with_capacity(mesh.triangles.len() * 3);
+        for (face, indices) in mesh.triangles.iter().enumerate() {
+            let points = indices.map(|i| mesh.vertices[i]);
+            let [a, b, c] = points;
+            let [nx, ny, nz, _] = crate::mule_render::triangle(a, b, c)?.normal;
+            let material = &mesh.palette[mesh.face_materials[face]];
+            let mapping = &mesh.textures[face];
+            let [r, g, b] = material.rgb;
+            for (p, uv) in points.into_iter().zip(mapping.uv) {
+                vertices.push(super::VisualVertex {
+                    position: [p.x as f32, p.y as f32, p.z as f32],
+                    normal: [nx, ny, nz],
+                    color: [r, g, b, material.alpha].map(|x| f32::from(x) / 255.),
+                    texture: mapping.texture.map_or(u32::MAX, |t| t.atlas_index()),
+                    uv: uv.map(|x| x as f32),
+                    emissive: u32::from(material.emissive),
+                });
+            }
+        }
+        Ok(vertices)
+    }
+
+    fn from_vertices(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        format: wgpu::TextureFormat,
+        vertices: &[super::VisualVertex],
+    ) -> Result<Self, String> {
         // Flight does not render the archived showroom shield. The solid material shader
         // shares its bind layout with inspection; only an inert, unused support is supplied.
         let points = [<Triangle as bytemuck::Zeroable>::zeroed()];
@@ -61,7 +105,7 @@ impl PlayerMedusaPass {
                 shader: &shader(1),
                 uniform_size: (size_of::<Uniforms>() + size_of::<Piece>()) as u64,
                 points: &points,
-                visual: &vertices,
+                visual: vertices,
                 authored_materials: false,
                 display_paint: true,
             },
@@ -114,6 +158,42 @@ mod tests {
         docking::{Basis3, Vec3},
     };
 
+    #[test]
+    fn identified_salvage_draws_all_original_corners_and_face_materials() {
+        use meridian_core::station::recovery::RecoveryModel;
+        for model in [
+            RecoveryModel::SalamanderCradle,
+            RecoveryModel::MuskoxPackage,
+        ] {
+            let vertices =
+                FlightModelPass::recovery_vertices(model).unwrap_or_else(|e| panic!("{e}"));
+            let mesh = model
+                .mesh()
+                .unwrap_or_else(|| panic!("missing recovery mesh"));
+            assert_eq!(vertices.len(), mesh.triangles.len() * 3);
+            for (f, face) in mesh.triangles.iter().enumerate() {
+                let mat = &mesh.palette[mesh.face_materials[f]];
+                for (i, index) in face.iter().enumerate() {
+                    let v = vertices[f * 3 + i];
+                    let p = mesh.vertices[*index];
+                    assert_eq!(v.position, [p.x as f32, p.y as f32, p.z as f32]);
+                    assert_eq!(v.uv, mesh.textures[f].uv[i].map(|x| x as f32));
+                    assert_eq!(
+                        v.texture,
+                        mesh.textures[f]
+                            .texture
+                            .map_or(u32::MAX, |t| t.atlas_index())
+                    );
+                    assert_eq!(v.emissive, u32::from(mat.emissive));
+                    assert_eq!(
+                        v.color,
+                        [mat.rgb[0], mat.rgb[1], mat.rgb[2], mat.alpha]
+                            .map(|v| f32::from(v) / 255.)
+                    );
+                }
+            }
+        }
+    }
     #[test]
     fn medusa_player_uniforms_follow_the_shared_flight_camera() {
         let model = RigidPose {
