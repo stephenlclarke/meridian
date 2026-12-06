@@ -1611,4 +1611,13 @@ fn c08_original_ark_drive_charges_for_a_full_physical_window_and_preserves_its_f
     cold.step(FlightInput::default()).unwrap();
     assert_eq!(cold.wayfarer_ark_drive_charge(), Some((target, 720)));
     assert_eq!(cold.wayfarer_registered_ark(), Some(issued));
+    // Isolate the original 600 metre interruption boundary in the earned scene.
+    // Moving the test pilot never changes the ark, its visit, or its stored drive clock.
+    let ark = cold.wayfarer_ark_pose().unwrap().position;
+    cold.state.position = [ark.x as f32 + 599.0, ark.y as f32, ark.z as f32];
+    cold.advance_ark_drive();
+    assert!(cold.wayfarer_ark_drive_charge().is_none());
+    cold.state.position[0] = ark.x as f32 + 600.0;
+    cold.advance_ark_drive();
+    assert_eq!(cold.wayfarer_ark_drive_charge(), Some((target, 0)));
 }
