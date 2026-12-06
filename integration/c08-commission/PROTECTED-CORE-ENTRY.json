@@ -3,7 +3,13 @@
   "id": "c08-commission",
   "undoBefore": [
     "c08-induction-admission",
-    "wayfarer-induction-ports"
+    "wayfarer-induction-ports",
+    "player-laser-fittings",
+    "sh026-harrier",
+    "sh027-ibex",
+    "sh029-okapi",
+    "sh032-panther-explorer",
+    "sh037-vulture-mk-i"
   ],
   "undoAfter": [],
   "kind": "inverse",
