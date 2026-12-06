@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "original-recovery-models",
+  "undoBefore": [
+    "fleet-xyzzy-medusa",
+    "mamanar-dhole-berth",
+    "sh171-medusa-flight"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/original-recovery-models/PROTECTED-CORE-INVERSE.json",
+  "sha256": "7756d4cfe3232362cab3dfaad258261545a146f238a11a5916ea1f70029c6c04",
+  "base": "b6733322bd6c2ace8fe68177c850d84cb8cdbe3e",
+  "label": "original recovery models"
+}
