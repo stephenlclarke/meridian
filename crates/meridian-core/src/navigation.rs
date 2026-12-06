@@ -88,6 +88,18 @@ pub struct SystemId {
     pub system: u16,
 }
 impl SystemId {
+    pub const NAVIDOR: Self = Self {
+        galaxy: 0,
+        system: 164,
+    };
+    pub const ORVIA: Self = Self {
+        galaxy: 0,
+        system: 128,
+    };
+    pub const MAMANAR: Self = Self {
+        galaxy: 0,
+        system: 237,
+    };
     pub const CEDAMAR: Self = Self {
         galaxy: 0,
         system: 85,
@@ -114,7 +126,7 @@ impl SystemId {
 
 /// Admitted physical destinations, including the stock-drive corridor from Lareria to Cedamar.
 /// Multi-stop market estimates continue to use their own original market catalogue.
-pub const CHART_DESTINATIONS: [SystemId; 9] = [
+pub const CHART_DESTINATIONS: [SystemId; 12] = [
     SystemId::AVENOR,
     SystemId::RENAS,
     SystemId::LARERIA,
@@ -136,6 +148,9 @@ pub const CHART_DESTINATIONS: [SystemId; 9] = [
     }, // Celis
     SystemId::CEDAMAR,
     SystemId::CELALEN,
+    SystemId::NAVIDOR,
+    SystemId::ORVIA,
+    SystemId::MAMANAR,
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq)]

@@ -25,3 +25,7 @@ Take the original unit to Celalen. Review the workshop operation and confirm rep
 At Celalen main orbital, open the local System screen and select **Seeds (I)**. Custodian Lysa Verin releases one numbered lot when you confirm. You need three free tonnes, an ordinary service slot and enough fuel and drive range for the leg to Cedamar. The bank has six lots. Each has 2,700 seconds of armed flight after pickup. Time at berth and pause preserve the lot.
 
 Fly the same ship to Cedamar main orbital. At the seed desk, confirm arrival. Review the same lot again and confirm handoff to Custodian Oren Hale. Acceptance frees all three tonnes and pays 605 CR. The first receipt records the seed-transfer clue. Continue preserves the original lot, release, receiver and remaining time. An expired or lost lot earns no payment. [Original service terms](https://github.com/stephenlclarke/l337/blob/19a177e66093716928947f7246e0b664e4a6ad07/Sources/L337Core/Resources/ScriptPacks/l337-seed-transfer/manifest.toml)
+
+## Mamanar main orbital
+
+From Avenor, select Navidor (G01-S164), then Orvia (G01-S128), then Mamanar (G01-S237). These three physical jumps cost 7.5, 8.9 and 7.4 LY of fuel. Refuel at Avenor and use fitted Fuel Scoops where necessary. Each system's main orbital allows a normal physical entry and Continue. Dhole Haven is a separate utility in Mamanar. [Original field relief route](https://github.com/stephenlclarke/l337/blob/0d8cc9ebe0018bf74b0d9fa10ef23b70339dd6b0/docs/meridian/missions/gameplay/W04-FIELD-RELIEF.md)
