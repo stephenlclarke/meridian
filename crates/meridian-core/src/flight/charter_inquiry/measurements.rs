@@ -96,6 +96,9 @@ struct Measurement {
 pub(in crate::flight) struct Measurements(Vec<Measurement>);
 
 impl Measurements {
+    pub(super) fn last_time(&self) -> Option<(u64, u64)> {
+        (self.0.len() == 3).then(|| (self.0[2].closing.tick, self.0[2].closing.clock))
+    }
     pub(super) fn len(&self) -> usize {
         self.0.len()
     }
@@ -255,7 +258,7 @@ impl World {
         }
     }
 
-    fn charter_history_clear(
+    pub(super) fn charter_history_clear(
         &self,
         observer: Anchor,
         scene: &MissileScene,

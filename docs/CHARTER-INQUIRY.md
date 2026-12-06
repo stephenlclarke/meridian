@@ -26,7 +26,12 @@ face for 12 uninterrupted seconds of flight. Braking to a stop can help keep
 the sight steady. The journal shows the time in sight and the period between
 observed reference pulses. A completed measurement increases the recorded
 count. After Continue, you keep completed measurements and start any unfinished
-measurement again. Bench calibration and independent audit are still required
+measurement again.
+
+After all three observations, sight a receiver and open the inquiry journal.
+Use **Left** or **Right** to turn its repeater by one detent. Each detent adds
+45 degrees of phase lag. The control wraps after eight positions. The applied
+setting changes on the next reference pulse. Bench calibration and independent audit are still required
 to earn the clue.
 
 ## Source

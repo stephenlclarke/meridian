@@ -141,7 +141,8 @@ pub use flight::PreparedNavigationRoute;
 pub use flight::ShieldGrade;
 pub use flight::{
     CharterApparatus, CharterAssignment, CharterChallenge, CharterInquiryReview, CharterMandate,
-    CharterReceiverReading, CharterReferenceExposure, CharterReferencePulse, CharterSurveySite,
+    CharterReceiverReading, CharterReferenceExposure, CharterReferencePulse, CharterRepeater,
+    CharterSurveySite,
 };
 pub use flight::{
     ECM_ENERGY_HUNDREDTHS, ECM_FIELD_TICKS, EcmActivation, EcmError, EcmSnapshot, EcmTermination,

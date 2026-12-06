@@ -32,6 +32,17 @@ pub(in crate::flight) struct Endpoint {
     visit: u64,
     emissions: u64,
 }
+impl Endpoint {
+    pub(super) fn control_parts(
+        self,
+    ) -> (
+        crate::flight::solar::Anchor,
+        crate::traffic::MissileScene,
+        u8,
+    ) {
+        (self.anchor, self.peers, self.reading.ordinal)
+    }
+}
 impl World {
     pub(in crate::flight) fn interrupt_charter_observation(&mut self) {
         self.charter_inquiry.capture = None;
