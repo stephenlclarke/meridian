@@ -41,7 +41,7 @@ impl MarkerId {
 }
 
 #[cfg(test)]
-mod tests;
+pub(in crate::flight) mod tests;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Marker {
@@ -63,20 +63,26 @@ pub(in crate::flight) struct Sample {
 }
 
 impl Sample {
-    fn ray(self) -> Option<RigidPose> {
+    pub(in crate::flight) fn capture(world: &World) -> Self {
+        Self {
+            position: world.state.position.map(f32::to_bits),
+            orientation: world.state.orientation.map(f32::to_bits),
+        }
+    }
+    pub(in crate::flight) fn ray(self) -> Option<RigidPose> {
         flight_pose(
             self.position.map(f32::from_bits),
             self.orientation.map(f32::from_bits),
         )
     }
 
-    fn encode(self, w: &mut Writer) {
+    pub(in crate::flight) fn encode(self, w: &mut Writer) {
         for bits in self.position.into_iter().chain(self.orientation) {
             w.u32(bits);
         }
     }
 
-    fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
+    pub(in crate::flight) fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
         let sample = Self {
             position: r.array(Reader::u32)?,
             orientation: r.array(Reader::u32)?,
@@ -96,7 +102,7 @@ struct Reading {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Hit {
+pub(in crate::flight) struct Hit {
     revision: u64,
     visit: u64,
     tick: u64,
@@ -107,15 +113,139 @@ struct Hit {
     pose: Sample,
 }
 
+impl Hit {
+    pub(in crate::flight) fn capture(
+        world: &World,
+        revision: u64,
+        visit: u64,
+        marker: u8,
+        weapon: crate::OrdinaryWeapon,
+        facing: FlightView,
+        emission: u64,
+    ) -> Self {
+        Self {
+            revision,
+            visit,
+            tick: world.snapshot().tick,
+            emission,
+            marker,
+            weapon,
+            facing,
+            pose: Sample::capture(world),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(in crate::flight) struct MarkerImpacts(Vec<Hit>);
+
+impl MarkerImpacts {
+    pub(in crate::flight) fn has_room(&self) -> bool {
+        self.0.len() < MAX_HITS
+    }
+    pub(in crate::flight) fn push(&mut self, hit: Hit) {
+        self.0.push(hit);
+    }
+    pub(in crate::flight) fn valid(
+        &self,
+        revision: u64,
+        boarding: DockContext,
+        visit: u64,
+        tick: u64,
+        journal: &JumpJournal,
+        reading_end: impl Fn(usize) -> Option<u64>,
+    ) -> bool {
+        let mut energy = [MARKER_ENERGY; MARKERS.len()];
+        let mut previous_emission = 0;
+        for hit in &self.0 {
+            let Some(remaining) = energy.get_mut(usize::from(hit.marker)) else {
+                return false;
+            };
+            if hit.revision != revision
+                || hit.visit <= boarding.visit()
+                || hit.visit > visit
+                || hit.tick < boarding.tick()
+                || hit.tick > tick
+                || hit.emission <= previous_emission
+                || !hit.weapon.is_laser()
+                || *remaining == 0
+                || journal.system_at_visit(hit.visit, hit.tick) != Ok(SystemId::RENAS)
+                || hit
+                    .pose
+                    .ray()
+                    .and_then(|ray| {
+                        marker_surface_distance_up_to(
+                            hit.facing.laser_ray(ray),
+                            marker_pose(usize::from(hit.marker)),
+                            crate::PULSE_RANGE,
+                        )
+                    })
+                    .is_none()
+            {
+                return false;
+            }
+            *remaining = remaining.saturating_sub(hit.weapon.damage_hundredths());
+            if *remaining == 0
+                && reading_end(usize::from(hit.marker)).is_some_and(|end| end > hit.tick)
+            {
+                return false;
+            }
+            previous_emission = hit.emission;
+        }
+        true
+    }
+    pub(in crate::flight) fn encode(&self, w: &mut Writer) {
+        w.u8(self.0.len() as u8);
+        for h in &self.0 {
+            for value in [h.revision, h.visit, h.tick, h.emission] {
+                w.u64(value);
+            }
+            w.u8(h.marker);
+            w.u8(h.weapon.tag());
+            w.u8(super::laser_slots::tag(h.facing));
+            h.pose.encode(w);
+        }
+    }
+    pub(in crate::flight) fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
+        let hit_count = usize::from(r.u8()?);
+        if hit_count > MAX_HITS {
+            return Err(INVALID);
+        }
+        let hits = (0..hit_count)
+            .map(|_| {
+                Ok(Hit {
+                    revision: r.u64()?,
+                    visit: r.u64()?,
+                    tick: r.u64()?,
+                    emission: r.u64()?,
+                    marker: r.u8()?,
+                    weapon: crate::OrdinaryWeapon::from_tag(r.u8()?)?,
+                    facing: super::laser_slots::facing(r.u8()?)?,
+                    pose: Sample::decode(r)?,
+                })
+            })
+            .collect::<Result<_, SaveError>>()?;
+        Ok(Self(hits))
+    }
+    pub(in crate::flight) fn energy(&self, ordinal: usize) -> u16 {
+        self.0
+            .iter()
+            .filter(|h| usize::from(h.marker) == ordinal)
+            .fold(MARKER_ENERGY, |remaining, h| {
+                remaining.saturating_sub(h.weapon.damage_hundredths())
+            })
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct State {
     readings: Vec<Reading>,
-    hits: Vec<Hit>,
+    hits: MarkerImpacts,
 }
 
 impl State {
     pub(super) fn is_empty(&self) -> bool {
-        self.readings.is_empty() && self.hits.is_empty()
+        self.readings.is_empty() && self.hits.0.is_empty()
     }
 
     pub(super) fn permits_receiving(
@@ -171,47 +301,10 @@ impl State {
             }
             previous_end = reading.end;
         }
-        let mut energy = [MARKER_ENERGY; MARKERS.len()];
-        let mut previous_emission = 0;
-        for hit in &self.hits {
-            let Some(remaining) = energy.get_mut(usize::from(hit.marker)) else {
-                return false;
-            };
-            if hit.revision != revision
-                || hit.visit <= boarding.visit()
-                || hit.visit > visit
-                || hit.tick < boarding.tick()
-                || hit.tick > tick
-                || hit.emission <= previous_emission
-                || !hit.weapon.is_laser()
-                || *remaining == 0
-                || journal.system_at_visit(hit.visit, hit.tick) != Ok(SystemId::RENAS)
-                || hit
-                    .pose
-                    .ray()
-                    .and_then(|ray| {
-                        marker_surface_distance_up_to(
-                            hit.facing.laser_ray(ray),
-                            marker_pose(usize::from(hit.marker)),
-                            crate::PULSE_RANGE,
-                        )
-                    })
-                    .is_none()
-            {
-                return false;
-            }
-            *remaining = remaining.saturating_sub(hit.weapon.damage_hundredths());
-            if *remaining == 0
-                && self
-                    .readings
-                    .get(usize::from(hit.marker))
-                    .is_some_and(|reading| reading.end > hit.tick)
-            {
-                return false;
-            }
-            previous_emission = hit.emission;
-        }
-        true
+        self.hits
+            .valid(revision, boarding, visit, tick, journal, |ordinal| {
+                self.readings.get(ordinal).map(|r| r.end)
+            })
     }
 
     pub(super) fn encode(&self, w: &mut Writer) {
@@ -223,16 +316,7 @@ impl State {
             reading.first.encode(w);
             reading.last.encode(w);
         }
-        w.u8(self.hits.len() as u8);
-        for h in &self.hits {
-            for value in [h.revision, h.visit, h.tick, h.emission] {
-                w.u64(value);
-            }
-            w.u8(h.marker);
-            w.u8(h.weapon.tag());
-            w.u8(super::laser_slots::tag(h.facing));
-            h.pose.encode(w);
-        }
+        self.hits.encode(w);
     }
 
     pub(super) fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
@@ -251,42 +335,19 @@ impl State {
                 })
             })
             .collect::<Result<_, SaveError>>()?;
-        let hit_count = usize::from(r.u8()?);
-        if hit_count > MAX_HITS || count + hit_count == 0 {
+        let hits = MarkerImpacts::decode(r)?;
+        if count == 0 && hits.0.is_empty() {
             return Err(INVALID);
         }
-        let hits = (0..hit_count)
-            .map(|_| {
-                Ok(Hit {
-                    revision: r.u64()?,
-                    visit: r.u64()?,
-                    tick: r.u64()?,
-                    emission: r.u64()?,
-                    marker: r.u8()?,
-                    weapon: crate::OrdinaryWeapon::from_tag(r.u8()?)?,
-                    facing: super::laser_slots::facing(r.u8()?)?,
-                    pose: Sample::decode(r)?,
-                })
-            })
-            .collect::<Result<_, SaveError>>()?;
         Ok(Self { readings, hits })
     }
 
-    fn energy(&self, ordinal: usize) -> u16 {
-        self.hits
-            .iter()
-            .filter(|h| usize::from(h.marker) == ordinal)
-            .fold(MARKER_ENERGY, |remaining, h| {
-                remaining.saturating_sub(h.weapon.damage_hundredths())
-            })
-    }
-
     fn unread_lost(&self) -> bool {
-        (self.readings.len()..MARKERS.len()).any(|i| self.energy(i) == 0)
+        (self.readings.len()..MARKERS.len()).any(|i| self.hits.energy(i) == 0)
     }
 }
 
-fn marker_pose(ordinal: usize) -> RigidPose {
+pub(in crate::flight) fn marker_pose(ordinal: usize) -> RigidPose {
     RigidPose {
         position: MARKERS[ordinal],
         orientation: Basis3::IDENTITY,
@@ -349,7 +410,7 @@ impl World {
             return Vec::new();
         }
         (0..MARKERS.len())
-            .filter(|i| self.modular.outlook.energy(*i) > 0)
+            .filter(|i| self.modular.outlook.hits.energy(*i) > 0)
             .map(|i| Marker {
                 id: MarkerId {
                     boarding_revision: revision,
@@ -378,7 +439,7 @@ impl World {
     }
 
     pub(in crate::flight) fn outlook_hit_has_room(&self) -> bool {
-        self.modular.outlook.hits.len() < MAX_HITS
+        self.modular.outlook.hits.has_room()
             && self
                 .encoded_current_size()
                 .is_ok_and(|size| size <= crate::save::MAX_SAVE_BYTES - 65)
@@ -402,10 +463,10 @@ impl World {
     }
 
     fn outlook_readable(&self, ray: RigidPose, id: MarkerId) -> bool {
-        let Some((marker, distance)) = self.nearest_outlook_marker(ray, 1500.0) else {
+        let Some((selected, pose, distance)) = self.nearest_orbital_marker(ray, 1500.0) else {
             return false;
         };
-        if marker.id != id || !within_view(ray, marker.pose, distance) {
+        if selected != TargetIdentity::Outlook(id) || !within_view(ray, pose, distance) {
             return false;
         }
         self.orbital_surface_unobstructed(ray, distance)
@@ -432,7 +493,7 @@ impl World {
         {
             return None;
         }
-        let TargetIdentity::Outlook(id) = self.selected_outlook_target()? else {
+        let TargetIdentity::Outlook(id) = self.selected_orbital_target()? else {
             return None;
         };
         if usize::from(id.ordinal) != self.outlook_reading_count()
@@ -446,10 +507,7 @@ impl World {
             .ok()?
             .fitted(super::ModuleSlot::Targeting)?
             .id;
-        let sample = Sample {
-            position: self.state.position.map(f32::to_bits),
-            orientation: self.state.orientation.map(f32::to_bits),
-        };
+        let sample = Sample::capture(self);
         let visit = self.combat_identity()?.visit;
         self.outlook_readable(sample.ray()?, id)
             .then_some((Key { id, visit, item }, sample))
@@ -463,20 +521,16 @@ impl World {
         emission: u64,
     ) {
         if let Some(owner) = self.combat_identity() {
-            let pose = Sample {
-                position: self.state.position.map(f32::to_bits),
-                orientation: self.state.orientation.map(f32::to_bits),
-            };
-            self.modular.outlook.hits.push(Hit {
-                revision: id.boarding_revision,
-                visit: owner.visit,
-                tick: self.state.tick,
-                emission,
-                marker: id.ordinal,
+            let hit = Hit::capture(
+                self,
+                id.boarding_revision,
+                owner.visit,
+                id.ordinal,
                 weapon,
                 facing,
-                pose,
-            });
+                emission,
+            );
+            self.modular.outlook.hits.push(hit);
         }
     }
 

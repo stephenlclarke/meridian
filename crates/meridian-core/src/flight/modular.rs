@@ -1046,6 +1046,37 @@ impl State {
         }
         Ok(ledger)
     }
+    pub(super) fn survey_reach_at_revision(
+        &self,
+        owner: u64,
+        revision: u64,
+    ) -> Result<(f64, u16), SaveError> {
+        let ledger = self.ledger_at_revision(owner, revision)?;
+        ledger.drive().ok_or(INVALID)?;
+        Ok((
+            ledger.jump_reach_ly(),
+            crate::navigation::fuel_capacity(ledger.fuel_storage_count()),
+        ))
+    }
+    pub(super) fn survey_computer_at_account_revision(
+        &self,
+        owner: u64,
+        revision: u64,
+    ) -> Result<Option<u64>, SaveError> {
+        Ok(self
+            .ledger_at_revision(owner, revision)?
+            .fitted(ModuleSlot::Targeting)
+            .map(|item| item.id))
+    }
+    pub(super) fn survey_computer_at_tick(
+        &self,
+        owner: u64,
+        tick: u64,
+        visit: u64,
+    ) -> Option<(u64, u64)> {
+        let ledger = self.ledger_at(owner, tick, visit)?;
+        Some((ledger.fitted(ModuleSlot::Targeting)?.id, ledger.revision))
+    }
     pub(super) fn fuel_capacity_at_revision(
         &self,
         owner: u64,

@@ -664,6 +664,7 @@ fn actual_secret_base_release_spends_once_drains_shield_and_preserves_hull_cargo
         damage: w.damage.clone(),
         solar: w.solar.clone(),
         occupied_salvage: w.occupied_salvage.clone(),
+        survey: w.survey.clone(),
         station_data: decoded.station_data,
         medusa_preview_fit: decoded.medusa_preview_fit,
         navigation_catalogue: decoded.navigation_catalogue,

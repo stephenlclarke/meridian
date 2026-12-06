@@ -13,6 +13,10 @@ mod medusa_preview;
 pub use medusa_preview::{MedusaPreviewFit, PlayerHullKind};
 mod solar;
 pub use solar::{SolarScoopStatus, SolarSnapshot};
+pub(crate) mod consented_survey;
+pub use consented_survey::{
+    SURVEY_TARGETS, SurveyAction, SurveyMarker, SurveyMarkerId, SurveyReview,
+};
 mod damage;
 mod goshawk_validation;
 pub use goshawk_validation::GoshawkCustomApproachSnapshot;
@@ -211,6 +215,7 @@ pub struct World {
     navigation_catalogue: Option<OriginalNavigation>,
     navigation: Option<NavigationState>,
     navigation_route: Option<crate::navigation::RoutePlan>,
+    survey: Option<consented_survey::State>,
     jump_journal: crate::navigation::JumpJournal,
     commander_account: Option<CommanderAccount>,
     freight_session: Option<mission::FreightSession>,
@@ -266,6 +271,7 @@ impl World {
             navigation_catalogue: None,
             navigation: None,
             navigation_route: None,
+            survey: None,
             jump_journal: crate::navigation::JumpJournal::default(),
             commander_account: None,
             freight_session: None,
@@ -613,6 +619,7 @@ impl World {
         let previous_docking = self.auto_docking;
         let occupied_motion = self.occupied_motion_opening();
         let outlook = self.outlook_opening();
+        let survey = self.survey_opening();
         let input = self.flight_computer_input(input);
         let result = self.step_flight(input);
         if result.is_err() {
@@ -628,6 +635,7 @@ impl World {
             // the accepted tick, including when no further flight input follows.
             self.advance_selected_work();
             self.advance_outlook(outlook);
+            self.advance_survey(survey);
         }
         result
     }

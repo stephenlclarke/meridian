@@ -148,6 +148,7 @@ pub use flight::{GoshawkApproachSnapshot, GoshawkApproachStatus};
 pub use flight::{MedusaPreviewFit, PlayerHullKind};
 pub use flight::{PreparedXyzzy, XyzzyAction, XyzzyError, XyzzyReview, XyzzySnapshot};
 pub use flight::{ProfitDestination, ProfitDetail};
+pub use flight::{SURVEY_TARGETS, SurveyAction, SurveyMarker, SurveyMarkerId, SurveyReview};
 pub use flight::{SolarScoopStatus, SolarSnapshot};
 
 pub mod stag_liner;

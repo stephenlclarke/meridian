@@ -202,6 +202,7 @@ struct App {
     focused: bool,
     docked: Option<Docked>,
     commander_open: bool,
+    survey_review: Option<meridian_core::SurveyReview>,
     modifiers: ModifiersState,
     cursor: [f64; 2],
     dragging: bool,
@@ -312,6 +313,7 @@ impl App {
             focused: true,
             docked: None,
             commander_open: false,
+            survey_review: None,
             modifiers: ModifiersState::empty(),
             cursor: [0.0; 2],
             dragging: false,
@@ -740,12 +742,48 @@ impl App {
 
     fn leave_commander(&mut self) {
         self.commander_open = false;
+        self.survey_review = None;
         self.quit_failed = false;
         self.reset_input();
     }
 
     // Returns false for shared profile and window shortcuts handled by key().
     fn commander_key(&mut self, code: KeyCode) -> bool {
+        use meridian_core::SurveyAction;
+        if let Some(review) = self.survey_review {
+            match code {
+                KeyCode::Escape | KeyCode::KeyB => self.survey_review = None,
+                KeyCode::Enter => match self.game.settle_survey(review) {
+                    Ok(message) => {
+                        self.survey_review = None;
+                        self.notice.set(message)
+                    }
+                    Err(reason) => self.notice.warn(reason),
+                },
+                _ => {}
+            }
+            return true;
+        }
+        let action = match code {
+            KeyCode::KeyY => self
+                .game
+                .world
+                .review_consented_survey(SurveyAction::Receive)
+                .or_else(|| {
+                    self.game
+                        .world
+                        .review_consented_survey(SurveyAction::Accept)
+                }),
+            KeyCode::KeyX => self
+                .game
+                .world
+                .review_consented_survey(SurveyAction::Cancel),
+            _ => None,
+        };
+        if let Some(review) = action {
+            self.survey_review = Some(review);
+            return true;
+        }
         match code {
             KeyCode::Escape => return false,
             KeyCode::KeyN | KeyCode::KeyC if !self.game.playing() => return false,
@@ -1436,7 +1474,12 @@ impl App {
             return Ok(viewport(renderer)
                 .and_then(|[width, height]| ui::Viewport::new(width, height))
                 .map(|viewport| {
-                    ui::commander_frame(&self.game, viewport, self.notice.text.as_deref())
+                    ui::commander_frame(
+                        &self.game,
+                        viewport,
+                        self.notice.text.as_deref(),
+                        self.survey_review,
+                    )
                 }));
         }
         Self::build_docked_frame(
@@ -1543,6 +1586,7 @@ impl App {
             self.pulse
                 .filter(|_| frame_refusal.is_none())
                 .map(|shot| match shot.contact {
+                    PulseContact::SurveyMarker { .. } => "Survey marker struck",
                     PulseContact::OutlookMarker { .. } => "Orbital Outlook marker struck",
                     PulseContact::AsteroidBlocked { .. } => "Laser blocked by rock",
                     PulseContact::Npc { .. } => "NPC hull struck",
@@ -1714,7 +1758,14 @@ impl App {
                 mule_frame.as_ref(),
             );
             let practice = self.game.world.practice_snapshot();
-            let outlook = self.game.world.outlook_markers();
+            let outlook: Vec<_> = self
+                .game
+                .world
+                .outlook_markers()
+                .into_iter()
+                .map(|m| m.pose)
+                .chain(self.game.world.survey_markers().into_iter().map(|m| m.pose))
+                .collect();
             let targeting = Self::target_readout(&self.game.world);
             if let Some(c) = &mut cockpit
                 && c.flight.mode != FlightMode::Docked

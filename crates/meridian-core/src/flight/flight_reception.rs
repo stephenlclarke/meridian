@@ -245,7 +245,7 @@ impl World {
             self.flight_reception_admission(expected_tick)?;
         }
         if self.flight_reception.view != view {
-            self.interrupt_outlook_reading();
+            self.interrupt_orbital_reading();
             self.flight_reception.view = view;
         }
         Ok(())
@@ -270,6 +270,7 @@ impl World {
         let practice_count = self.practice_history.len() + usize::from(self.practice.is_some());
         (
             records
+                + usize::from(self.survey.is_some())
                 + passenger_records
                 + t04_records
                 + practice_count
@@ -278,6 +279,7 @@ impl World {
                     .as_ref()
                     .map_or(0, |s| s.state.retained_mission_records()),
             active
+                + usize::from(self.survey.as_ref().is_some_and(|s| s.active()))
                 + passenger_active
                 + t04_active
                 + usize::from(self.active_freight_job().is_some())

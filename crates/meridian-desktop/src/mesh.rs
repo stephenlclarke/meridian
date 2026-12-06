@@ -260,7 +260,7 @@ pub fn outlook_vertices() -> Result<&'static [Vertex], String> {
 pub fn append_outlook_markers(
     snapshot: &Snapshot,
     station: StationRender<'_>,
-    markers: &[meridian_core::OutlookMarker],
+    markers: &[meridian_core::docking::RigidPose],
     output: &mut Vec<Vertex>,
 ) -> Result<(), String> {
     if markers.is_empty() {
@@ -269,7 +269,7 @@ pub fn append_outlook_markers(
     let camera = camera_for(snapshot, station)?;
     let vertices = outlook_vertices()?;
     for marker in markers {
-        append_mesh(vertices, marker.pose, &camera, output)?;
+        append_mesh(vertices, *marker, &camera, output)?;
     }
     Ok(())
 }

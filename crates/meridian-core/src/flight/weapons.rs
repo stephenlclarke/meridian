@@ -52,6 +52,10 @@ impl std::error::Error for FireError {}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PulseContact {
+    SurveyMarker {
+        id: super::SurveyMarkerId,
+        distance: f64,
+    },
     OutlookMarker {
         id: super::OutlookMarkerId,
         distance: f64,
@@ -417,10 +421,10 @@ impl World {
             .nearest_missile(pose, solid.unwrap_or(PULSE_RANGE))
             .filter(|(_, d)| solid.is_none_or(|wall| *d < wall));
         let cap = projectile.map_or(PULSE_RANGE, |(_, d)| d);
-        let outlook = self
-            .nearest_outlook_marker(pose, cap)
-            .filter(|(_, d)| *d < cap && solid.is_none_or(|solid| *d < solid));
-        let cap = outlook.map_or(cap, |(_, d)| d);
+        let orbital = self
+            .nearest_orbital_marker(pose, cap)
+            .filter(|(_, _, d)| *d < cap && solid.is_none_or(|solid| *d < solid));
+        let cap = orbital.map_or(cap, |(_, _, d)| d);
         let mut practice = self.practice;
         let hit = practice.as_mut().and_then(|p| {
             p.contact_limited(
@@ -443,15 +447,13 @@ impl World {
                 distance,
             ));
         }
-        if let Some((marker, distance)) = outlook {
-            return Ok((
-                practice,
-                PulseContact::OutlookMarker {
-                    id: marker.id,
-                    distance,
-                },
-                distance,
-            ));
+        if let Some((identity, _, distance)) = orbital {
+            let contact = match identity {
+                crate::TargetIdentity::Survey(id) => PulseContact::SurveyMarker { id, distance },
+                crate::TargetIdentity::Outlook(id) => PulseContact::OutlookMarker { id, distance },
+                _ => return Err(FireError::InvalidGeometry),
+            };
+            return Ok((practice, contact, distance));
         }
         if let Some((id, distance)) = projectile {
             return Ok((
@@ -663,10 +665,16 @@ impl World {
         if matches!(contact, PulseContact::OutlookMarker { .. }) && !self.outlook_hit_has_room() {
             return Err(FireError::SequenceExhausted);
         }
+        if matches!(contact, PulseContact::SurveyMarker { .. }) && !self.survey_hit_has_room() {
+            return Err(FireError::SequenceExhausted);
+        }
         impact.commit(self)?;
         self.traffic = traffic;
         self.missiles = missiles;
         self.practice = practice;
+        if let PulseContact::SurveyMarker { id, .. } = contact {
+            self.record_survey_laser_hit(id, weapon, facing, emission);
+        }
         if let PulseContact::OutlookMarker { id, .. } = contact {
             self.record_outlook_laser_hit(id, weapon, facing, emission);
         }

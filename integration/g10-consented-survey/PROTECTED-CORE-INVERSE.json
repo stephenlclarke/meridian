@@ -1,0 +1,211 @@
+{
+  "base": "1e14c77827de44c88f73e3aa4d495b98b237521e",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "17061d07e5d36f55068dadbf764a522659ec63b1902d7502b66e027d072566e5",
+      "afterSHA256": "14539c55b4ddbc899d608aedddb6ab75b86beba7a72aca9ac8de7b18ae42186f",
+      "hunks": [
+        {
+          "offset": 532,
+          "before": "",
+          "after": "pub(crate) mod consented_survey;\npub use consented_survey::{\n    SURVEY_TARGETS, SurveyAction, SurveyMarker, SurveyMarkerId, SurveyReview,\n};\n"
+        },
+        {
+          "offset": 8440,
+          "before": "",
+          "after": "    survey: Option<consented_survey::State>,\n"
+        },
+        {
+          "offset": 10365,
+          "before": "",
+          "after": "            survey: None,\n"
+        },
+        {
+          "offset": 24649,
+          "before": "",
+          "after": "        let survey = self.survey_opening();\n"
+        },
+        {
+          "offset": 25452,
+          "before": "",
+          "after": "            self.advance_survey(survey);\n"
+        }
+      ]
+    },
+    "flight/emp/equipment.rs": {
+      "beforeSHA256": "3c6741b5b698da92ae81a583c7170765c1e75e714c6e73185776f88efa6061f8",
+      "afterSHA256": "5fba6d76bb32b64b10e1916ad947889f80704fb5aedddb15ebfda4473fae3e55",
+      "hunks": [
+        {
+          "offset": 6346,
+          "before": "            .prepare_emp_equipment(price)\n",
+          "after": "            .prepare_debit(price)\n"
+        },
+        {
+          "offset": 8501,
+          "before": "            .prepare_emp_equipment(0)\n",
+          "after": "            .prepare_debit(0)\n"
+        }
+      ]
+    },
+    "flight/emp/tests.rs": {
+      "beforeSHA256": "081890b337500920961fe60c48ed3c46c80b9cd0fab1c1e497fe62eec496a57e",
+      "afterSHA256": "a7159a86dcf1c1d86b89b71e632a5e9cb76fce227a7be013f5cd2d4f7007e389",
+      "hunks": [
+        {
+          "offset": 24359,
+          "before": "",
+          "after": "        survey: w.survey.clone(),\n"
+        }
+      ]
+    },
+    "flight/flight_reception.rs": {
+      "beforeSHA256": "13b38a67f814ea44e29536c493e327fea13c4cda66edd90d688bb79e50c80b56",
+      "afterSHA256": "00d6aabe41d78cb9612cd03a06766ad49850bd30b1b6f2efeda57b1aef396fb5",
+      "hunks": [
+        {
+          "offset": 7281,
+          "before": "            self.interrupt_outlook_reading();\n",
+          "after": "            self.interrupt_orbital_reading();\n"
+        },
+        {
+          "offset": 8340,
+          "before": "",
+          "after": "                + usize::from(self.survey.is_some())\n"
+        },
+        {
+          "offset": 8673,
+          "before": "",
+          "after": "                + usize::from(self.survey.as_ref().is_some_and(|s| s.active()))\n"
+        }
+      ]
+    },
+    "flight/mission.rs": {
+      "beforeSHA256": "84ff3cba1b2f37675d13dd464f2202facdff20440c6806ab17b54aa6e73795a3",
+      "afterSHA256": "d93638512f29989a4d58b2f42ca1ae1c49baee4667423b27dbe857de7b1da980",
+      "hunks": [
+        {
+          "offset": 7568,
+          "before": "            if self.selected_outlook_target().is_none() {\n",
+          "after": "            if self.selected_orbital_target().is_none() {\n"
+        }
+      ]
+    },
+    "flight/modular.rs": {
+      "beforeSHA256": "aab35c69320ca12b2a9477ad11cd7a6da6f37e9e42f0231138f4ee952e26576e",
+      "afterSHA256": "0ecf86038109a07943a77eaed648162aaa58761046b63c1164827b91c89fbb94",
+      "hunks": [
+        {
+          "offset": 38419,
+          "before": "",
+          "after": "    }\n    pub(super) fn survey_reach_at_revision(\n        &self,\n        owner: u64,\n        revision: u64,\n    ) -> Result<(f64, u16), SaveError> {\n        let ledger = self.ledger_at_revision(owner, revision)?;\n        ledger.drive().ok_or(INVALID)?;\n        Ok((\n            ledger.jump_reach_ly(),\n            crate::navigation::fuel_capacity(ledger.fuel_storage_count()),\n        ))\n    }\n    pub(super) fn survey_computer_at_account_revision(\n        &self,\n        owner: u64,\n        revision: u64,\n    ) -> Result<Option<u64>, SaveError> {\n        Ok(self\n            .ledger_at_revision(owner, revision)?\n            .fitted(ModuleSlot::Targeting)\n            .map(|item| item.id))\n    }\n    pub(super) fn survey_computer_at_tick(\n        &self,\n        owner: u64,\n        tick: u64,\n        visit: u64,\n    ) -> Option<(u64, u64)> {\n        let ledger = self.ledger_at(owner, tick, visit)?;\n        Some((ledger.fitted(ModuleSlot::Targeting)?.id, ledger.revision))\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "e8c66b027c09fe705de055075905db4d0e9f9185cc6c234fc8186292106478ac",
+      "afterSHA256": "8e280f4d5da3d33ea7eaa1dfe348b0a925df81ef003b0b0d490bacf1951db2fd",
+      "hunks": [
+        {
+          "offset": 15912,
+          "before": "",
+          "after": "        if let Some(s) = &self.survey {\n            w.bytes.extend(b\"MG100001\");\n            s.encode(&mut w);\n        }\n"
+        },
+        {
+          "offset": 23376,
+          "before": "",
+          "after": "            survey: None,\n"
+        },
+        {
+          "offset": 26289,
+          "before": "            tag = None;\n",
+          "after": "            tag = next_tag(&mut r)?;\n        }\n        if tag == Some(*b\"MG100001\") {\n            candidate.survey = Some(super::consented_survey::State::decode(&mut r)?);\n            tag = next_tag(&mut r)?;\n"
+        },
+        {
+          "offset": 30959,
+          "before": "",
+          "after": "        if let Some(s) = &self.survey {\n            s.validate(self)?;\n        }\n"
+        },
+        {
+          "offset": 36989,
+          "before": "",
+          "after": "                    .and_then(|revisions| {\n                        revisions.checked_add(\n                            self.survey\n                                .as_ref()\n                                .map_or(0, |s| 1 + u64::from(s.received())),\n                        )\n                    })\n"
+        },
+        {
+          "offset": 37347,
+          "before": "                modular.passenger_totals().0,\n",
+          "after": "                modular\n                    .passenger_totals()\n                    .0\n                    .checked_add(if self.survey.as_ref().is_some_and(|s| s.received()) {\n                        super::consented_survey::REWARD\n                    } else {\n                        0\n                    })\n                    .ok_or(SaveError::SequenceExhausted)?,\n"
+        }
+      ]
+    },
+    "flight/weapons.rs": {
+      "beforeSHA256": "a7430fee090f86a09bfc68fc63e8d1c81475bc1971e8700c31c6b364ebde326c",
+      "afterSHA256": "31ad74b50f5d3785af179e4d243f4f615f4cf004bece6df360483b56651e1897",
+      "hunks": [
+        {
+          "offset": 2135,
+          "before": "",
+          "after": "    SurveyMarker {\n        id: super::SurveyMarkerId,\n        distance: f64,\n    },\n"
+        },
+        {
+          "offset": 16078,
+          "before": "        let outlook = self\n            .nearest_outlook_marker(pose, cap)\n            .filter(|(_, d)| *d < cap && solid.is_none_or(|solid| *d < solid));\n        let cap = outlook.map_or(cap, |(_, d)| d);\n",
+          "after": "        let orbital = self\n            .nearest_orbital_marker(pose, cap)\n            .filter(|(_, _, d)| *d < cap && solid.is_none_or(|solid| *d < solid));\n        let cap = orbital.map_or(cap, |(_, _, d)| d);\n"
+        },
+        {
+          "offset": 16920,
+          "before": "        if let Some((marker, distance)) = outlook {\n            return Ok((\n                practice,\n                PulseContact::OutlookMarker {\n                    id: marker.id,\n                    distance,\n                },\n                distance,\n            ));\n",
+          "after": "        if let Some((identity, _, distance)) = orbital {\n            let contact = match identity {\n                crate::TargetIdentity::Survey(id) => PulseContact::SurveyMarker { id, distance },\n                crate::TargetIdentity::Outlook(id) => PulseContact::OutlookMarker { id, distance },\n                _ => return Err(FireError::InvalidGeometry),\n            };\n            return Ok((practice, contact, distance));\n"
+        },
+        {
+          "offset": 25494,
+          "before": "",
+          "after": "        if matches!(contact, PulseContact::SurveyMarker { .. }) && !self.survey_hit_has_room() {\n            return Err(FireError::SequenceExhausted);\n        }\n"
+        },
+        {
+          "offset": 25785,
+          "before": "",
+          "after": "        if let PulseContact::SurveyMarker { id, .. } = contact {\n            self.record_survey_laser_hit(id, weapon, facing, emission);\n        }\n"
+        }
+      ]
+    },
+    "flight/xyzzy/history.rs": {
+      "beforeSHA256": "5609a93205ac96bc02866070ba5cc2c307becfb9e3e70cf5c37d153d4b751e47",
+      "afterSHA256": "a6167294be05872152824429953f20818649c057ea5df253a9610bbc782672fa",
+      "hunks": [
+        {
+          "offset": 3454,
+          "before": "",
+          "after": "        events.extend(world.survey.iter().flat_map(|s| s.account_events()));\n"
+        }
+      ]
+    },
+    "freight/g02.rs": {
+      "beforeSHA256": "7218159c1507f44d342fd2ac2cc180129ce437c44c149fb542cf8cfb01c7f770",
+      "afterSHA256": "121694109513638e57796ea9fd53bfdb4a6d9f8019719b7720c39edd4e42912e",
+      "hunks": [
+        {
+          "offset": 12136,
+          "before": "",
+          "after": "    pub(crate) fn prepare_survey_reward(&self) -> Result<Self, Error> {\n        let mut data = self.data;\n        data.revision = data\n            .revision\n            .checked_add(1)\n            .ok_or(Error::SequenceExhausted)?;\n        data.credits = data\n            .credits\n            .checked_add(crate::flight::consented_survey::REWARD)\n            .ok_or(Error::CreditOverflow)?;\n        Ok(Self { data })\n    }\n"
+        },
+        {
+          "offset": 13707,
+          "before": "    pub(crate) fn prepare_emp_equipment(&self, paid: u32) -> Result<Self, Error> {\n",
+          "after": "    pub(crate) fn prepare_debit(&self, paid: u32) -> Result<Self, Error> {\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "dbfc13f5d4838aa4e3380900882f42cbc06b87dd64dafb1f4c28713efe30ce9f",
+      "afterSHA256": "261f5ac9849d2a9598914c2a1aec9ccacfa616ea1d05684a73862365785406ad",
+      "hunks": [
+        {
+          "offset": 3381,
+          "before": "",
+          "after": "pub use flight::{SURVEY_TARGETS, SurveyAction, SurveyMarker, SurveyMarkerId, SurveyReview};\n"
+        }
+      ]
+    }
+  }
+}

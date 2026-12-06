@@ -57,7 +57,7 @@ fn fitted_and_boarded() -> World {
     world
 }
 
-fn jump_from_current_mode(world: &mut World, target: SystemId) {
+pub(in crate::flight) fn jump_from_current_mode(world: &mut World, target: SystemId) {
     if world.snapshot().mode == FlightMode::Docked {
         world.request_launch(world.snapshot().tick).unwrap();
         world.step(FlightInput::default()).unwrap();
@@ -74,7 +74,7 @@ fn jump_from_current_mode(world: &mut World, target: SystemId) {
     assert_eq!(world.snapshot().navigation.unwrap().system, target);
 }
 
-fn return_to_care(world: &mut World) {
+pub(in crate::flight) fn return_to_care(world: &mut World) {
     jump_from_current_mode(world, SystemId::AVENOR);
     for _ in 0..9000 {
         let snapshot = world.snapshot();

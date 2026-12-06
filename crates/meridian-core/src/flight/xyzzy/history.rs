@@ -101,6 +101,7 @@ impl State {
                     effect: AccountEffect::SecretRefill(index),
                 }),
         );
+        events.extend(world.survey.iter().flat_map(|s| s.account_events()));
         events.extend(world.jump_journal.account_events());
         events.extend(world.solar.receipts().map(|receipt| AccountEvent {
             revision: receipt.revision,

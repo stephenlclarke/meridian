@@ -396,6 +396,18 @@ impl CommanderAccount {
     pub(crate) fn revision(&self) -> u64 {
         self.data.revision
     }
+    pub(crate) fn prepare_survey_reward(&self) -> Result<Self, Error> {
+        let mut data = self.data;
+        data.revision = data
+            .revision
+            .checked_add(1)
+            .ok_or(Error::SequenceExhausted)?;
+        data.credits = data
+            .credits
+            .checked_add(crate::flight::consented_survey::REWARD)
+            .ok_or(Error::CreditOverflow)?;
+        Ok(Self { data })
+    }
     pub(crate) fn prepare_ammunition(
         &self,
         paid: u32,
@@ -432,7 +444,7 @@ impl CommanderAccount {
     pub(crate) fn xyzzy_flags(&self) -> (bool, bool) {
         (self.data.xyzzy_active, self.data.xyzzy_unlimited_fuel)
     }
-    pub(crate) fn prepare_emp_equipment(&self, paid: u32) -> Result<Self, Error> {
+    pub(crate) fn prepare_debit(&self, paid: u32) -> Result<Self, Error> {
         let mut candidate = Self { data: self.data };
         candidate.debit(paid)?;
         Ok(candidate)
