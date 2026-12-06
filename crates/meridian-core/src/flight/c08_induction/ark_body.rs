@@ -172,7 +172,11 @@ impl World {
             if tick < arrival.tick || *self.c08.ark.as_ref()?.route.get(1)? != system {
                 return None;
             }
-            return self.c08.ark_course.pose_at(tick);
+            return self
+                .c08
+                .ark_relaunch
+                .and_then(|s| s.pose_at(tick))
+                .or_else(|| self.c08.ark_course.pose_at(tick));
         }
         if self
             .c08

@@ -1768,6 +1768,11 @@ fn c08_same_physical_ark_accelerates_and_crosses_its_own_disk_before_fuel_debit(
     let mut paid = World::from_save_bytes(&berthed.save_bytes().unwrap()).unwrap();
     paid.step(FlightInput::default()).unwrap();
     assert_eq!(paid.wayfarer_ark_fuel_purchase(), Some(bill));
+    assert_eq!(paid.wayfarer_ark_berth(), None);
+    let exit = paid.wayfarer_ark_pose().unwrap();
+    assert_eq!(exit.position, Vec3::new(0.0, 0.0, 500.0));
+    let cold = World::from_save_bytes(&paid.save_bytes().unwrap()).unwrap();
+    assert_eq!(cold.wayfarer_ark_pose(), Some(exit));
     assert_eq!(
         (paid.credits_tenths(), fuel(&paid)),
         (player_credits, player_fuel)

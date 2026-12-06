@@ -8,6 +8,7 @@ pub(super) mod ark_fuel;
 pub use ark_fuel::ArkFuelPurchase;
 pub(super) mod ark_motion;
 pub(super) mod ark_passage;
+pub(super) mod ark_relaunch;
 pub(super) mod clinic;
 use super::World;
 use super::cold_chain::Contact;
@@ -25,6 +26,7 @@ pub(super) struct State {
     pub(super) ark_body: Option<ark_body::Admission>,
     pub(super) ark_charge: Option<ark_drive::Charge>,
     pub(super) ark_motion: ark_motion::Motion,
+    pub(super) ark_relaunch: Option<ark_relaunch::Relaunch>,
     pub(super) ark_purchase: Option<ark_fuel::Purchase>,
     pub(super) ark_course: ark_berth::Course,
     pub(super) ark_arrival: Option<ark_arrival::Arrival>,

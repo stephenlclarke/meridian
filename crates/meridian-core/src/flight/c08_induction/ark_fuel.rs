@@ -21,7 +21,7 @@ pub struct ArkFuelPurchase {
 }
 #[derive(Debug, Clone, Copy)]
 pub(in crate::flight) struct Purchase {
-    tick: u64,
+    pub(super) tick: u64,
     visit: u64,
     units: u16,
 }

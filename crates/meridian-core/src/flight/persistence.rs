@@ -14,6 +14,7 @@ use crate::save::{
 };
 use crate::station_services::{SavedServiceSummary, StationMarkets};
 
+const INDUCTION_ARK_RELAUNCH: &[u8; 8] = b"MERIND13";
 const INDUCTION_ARK_FUEL: &[u8; 8] = b"MERIND12";
 const INDUCTION_ARK_BERTH: &[u8; 8] = b"MERIND11";
 const INDUCTION_ARK_ARRIVAL: &[u8; 8] = b"MERIND10";
@@ -346,7 +347,9 @@ impl World {
         commerce: &Commerce<'_>,
     ) -> Result<Writer, SaveError> {
         let mut w = Writer::new();
-        w.bytes.extend(if self.c08.ark_purchase.is_some() {
+        w.bytes.extend(if self.c08.ark_relaunch.is_some() {
+            INDUCTION_ARK_RELAUNCH
+        } else if self.c08.ark_purchase.is_some() {
             INDUCTION_ARK_FUEL
         } else if !self.c08.ark_course.empty() {
             INDUCTION_ARK_BERTH
@@ -483,6 +486,9 @@ impl World {
                         self.c08.ark_course.encode(&mut w)?;
                         if let Some(sale) = self.c08.ark_purchase {
                             sale.encode(&mut w);
+                            if let Some(launch) = self.c08.ark_relaunch {
+                                launch.encode(&mut w);
+                            }
                         }
                     }
                 }
@@ -563,7 +569,8 @@ impl World {
         }
         let mut header = Reader::new(body);
         let magic = header.fixed::<8>()?;
-        let sale = &magic == INDUCTION_ARK_FUEL;
+        let relaunch = &magic == INDUCTION_ARK_RELAUNCH;
+        let sale = relaunch || &magic == INDUCTION_ARK_FUEL;
         let berth = sale || &magic == INDUCTION_ARK_BERTH;
         let arrival = berth || &magic == INDUCTION_ARK_ARRIVAL;
         let motion = arrival || &magic == INDUCTION_ARK_MOTION;
@@ -809,6 +816,11 @@ impl World {
                 candidate.c08.ark_purchase = Some(
                     super::c08_induction::ark_fuel::Purchase::decode(&mut r, &candidate)?,
                 );
+                if relaunch {
+                    candidate.c08.ark_relaunch = Some(
+                        super::c08_induction::ark_relaunch::Relaunch::decode(&mut r, &candidate)?,
+                    );
+                }
             }
             tag = None;
         }

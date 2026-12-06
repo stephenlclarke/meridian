@@ -301,6 +301,9 @@ impl World {
     }
     /// A station receives the ark only after its own qualified hull has crossed the port.
     pub fn wayfarer_ark_berth(&self) -> Option<SystemId> {
+        if self.c08.ark_relaunch.is_some() {
+            return None;
+        }
         self.c08.ark_course.berth?;
         self.c08.ark.as_ref()?.route.get(1).copied()
     }
