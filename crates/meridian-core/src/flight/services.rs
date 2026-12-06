@@ -35,7 +35,8 @@ impl World {
                 return None;
             }
             return Some(
-                self.wayfarer_workshop_state()
+                self.wayfarer_vault_key_state()
+                    .or_else(|| self.wayfarer_workshop_state())
                     .or_else(|| self.wayfarer_clinic_state())
                     .unwrap_or("Senn: Commission filed. Report to the Renas clinic."),
             );

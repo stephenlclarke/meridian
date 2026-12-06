@@ -100,6 +100,17 @@ impl Panel {
     ) -> Self {
         use meridian_core::InductionAction;
         match action {
+            Some(InductionAction::BorrowVaultKey) => {
+                return Self::new(
+                    "Enlirin seed custodian",
+                    &[
+                        "The workshop return is recorded. The custodian offers one original vault key.",
+                        "The key occupies 1 t and remains on loan for the Lareria ark reception.",
+                        "The ark carries its own seed stores and crew.",
+                        "Enter accepts the loan. Escape leaves the key with its custodian.",
+                    ],
+                );
+            }
             Some(InductionAction::CollectCassette) => {
                 return Self::new(
                     "Wayfarer induction",

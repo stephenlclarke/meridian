@@ -33,3 +33,9 @@ Dock at the Navidor main orbital with the original sample still usable. Review t
 After the Navidor clinic records its receiving receipt, dock at Enmadan. At the Wayfarer desk (**W**), review the workshop’s one-tonne cassette. Its relay is open. Press **Enter** to take the original unit. Its identity and failed condition remain with your commander through Continue.
 
 Fly to the Renas main orbital. The repair desk can restore continuity on that cassette and record its return to the Enmadan owner. **Enter** confirms both operations. **Escape** leaves the failed unit aboard. The owner receives one serviced unit and the hold regains one tonne. No fee is due at this stage. The next original contact is the Enlirin seed custodian.
+
+## Borrowing the Enlirin vault key
+
+After the repair at Renas, travel through Navidor and dock at Enlirin. Open Commander, press **W** and review the custodian’s loan. **Enter** takes the original one-tonne key. **Escape** leaves it at the desk. The custodian retains ownership. Continue preserves the loan and carrier loss records the original key as lost.
+
+The intended receiver is the Lareria seed ark desk. The ark must deliver its own seed vault and crew before reception. The current build carries the key through a Lareria visit and keeps the loan open.

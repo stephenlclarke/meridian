@@ -14,6 +14,7 @@ use crate::save::{
 };
 use crate::station_services::{SavedServiceSummary, StationMarkets};
 
+const INDUCTION_KEY: &[u8; 8] = b"MERIND04";
 const INDUCTION_CASSETTE: &[u8; 8] = b"MERIND03";
 const INDUCTION_SAMPLE: &[u8; 8] = b"MERIND02";
 const INDUCTION_COMMISSION: &[u8; 8] = b"MERIND01";
@@ -337,7 +338,9 @@ impl World {
         commerce: &Commerce<'_>,
     ) -> Result<Writer, SaveError> {
         let mut w = Writer::new();
-        w.bytes.extend(if self.c08.cassette.is_some() {
+        w.bytes.extend(if self.c08.seed_key.is_some() {
+            INDUCTION_KEY
+        } else if self.c08.cassette.is_some() {
             INDUCTION_CASSETTE
         } else if self.c08.sample.is_some() {
             INDUCTION_SAMPLE
@@ -433,6 +436,9 @@ impl World {
             if let Some(cassette) = self.c08.cassette {
                 cassette.encode(&mut w);
             }
+            if let Some(key) = self.c08.seed_key {
+                key.encode(&mut w);
+            }
         }
         // The checksum remains part of the original fixed ordinary budget.
         if w.bytes.len() + 8 > MAX_SAVE_BYTES {
@@ -507,7 +513,8 @@ impl World {
         }
         let mut header = Reader::new(body);
         let magic = header.fixed::<8>()?;
-        let cassette = &magic == INDUCTION_CASSETTE;
+        let key = &magic == INDUCTION_KEY;
+        let cassette = key || &magic == INDUCTION_CASSETTE;
         let sample = &magic == INDUCTION_SAMPLE || cassette;
         let induction = &magic == INDUCTION_COMMISSION || sample;
         if &magic != MAGIC && !induction {
@@ -709,6 +716,10 @@ impl World {
                 candidate.c08.cassette =
                     Some(super::c08_induction::clinic::Consignment::decode(&mut r)?);
             }
+            if key {
+                candidate.c08.seed_key =
+                    Some(super::c08_induction::clinic::Consignment::decode(&mut r)?);
+            }
             tag = None;
         }
         if tag.is_some()
@@ -831,6 +842,9 @@ impl World {
                 sample.validate(commission, self)?;
                 if let Some(cassette) = self.c08.cassette {
                     cassette.validate_workshop(sample, self)?;
+                    if let Some(key) = self.c08.seed_key {
+                        key.validate_key(cassette, self)?;
+                    }
                 }
             }
         }

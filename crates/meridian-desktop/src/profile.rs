@@ -161,6 +161,9 @@ impl Profile {
         publication_message(
             published,
             match action {
+                meridian_core::InductionAction::BorrowVaultKey => {
+                    "Enlirin's custodian has loaned you the original vault key for Lareria."
+                }
                 meridian_core::InductionAction::CollectCassette => {
                     "Original failed Enmadan cassette aboard. Return it to Renas."
                 }
