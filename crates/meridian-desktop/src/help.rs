@@ -2,6 +2,8 @@
 use crate::docked_screens::Screen;
 use meridian_core::unwritten_route::ClueProgress;
 
+pub(crate) const CLUE_JOURNAL: &str = "The Unwritten Route - Clue Journal";
+pub(crate) const CHARTER_INQUIRY: &str = "Orbital charter desk - Glass Meridian";
 pub(crate) const FLIGHT_STATUS: &str = "Flight status";
 pub(crate) const FLIGHT_CONTROLS: &str = "Flight controls";
 
@@ -77,10 +79,29 @@ impl Panel {
             }
         }
         Self {
-            title: "The Unwritten Route - Clue Journal".into(),
+            title: CLUE_JOURNAL.into(),
             lines,
-            footer: "Escape / Shift+J Close journal",
+            footer: "I Glass Meridian inquiry | Escape / Shift+J Close journal",
         }
+    }
+
+    pub fn charter_status(message: &str) -> Self {
+        let mut panel = Self::new(CHARTER_INQUIRY, &[message]);
+        panel.footer = "Escape Close";
+        panel
+    }
+
+    pub fn charter_review() -> Self {
+        let mut panel = Self::new(
+            CHARTER_INQUIRY,
+            &[
+                "Request a free Glass Meridian continuity inquiry at this station.",
+                "The charter desk issues a survey mandate for three archive challenges.",
+                "The mandate uses no hold space. Opening the case pays no fee or clue.",
+            ],
+        );
+        panel.footer = "Enter Request mandate | Escape Cancel";
+        panel
     }
 
     pub fn title() -> Self {
@@ -211,7 +232,7 @@ impl Panel {
             &[
                 "L Launch | F Buy fuel | P Pause",
                 "T Select crew | R Review interaction | I Mission details",
-                "V Review deliveries | X Review abandonment",
+                "V Review deliveries | X Review abandonment | Shift+I Charter desk",
                 "Enter Confirm review | B Cancel review",
                 "Shift+1 Flight lesson | Shift+2 Cancel | C Lesson details",
                 "Shift+5 Close practice | Shift+4 Reception | Shift+3 Practice review",
@@ -265,6 +286,7 @@ impl Panel {
                     "Left / Right Quantity -/+1 | Shift+Left / Right -/+10",
                     "F Refuel actual tank at the displayed price",
                     "Trade confirmation uses the current price and native unit",
+                    "Shift+I Review Glass Meridian at the charter desk",
                 ],
             ),
             Screen::Equipment => (

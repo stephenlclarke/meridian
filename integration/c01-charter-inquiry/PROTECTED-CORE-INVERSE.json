@@ -1,0 +1,89 @@
+{
+  "base": "8e0da40ec4cb5947a6d9d7f7b0f71570aff21bdc",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "abb0b55ddbf5336fccb757514e3e6fceba26519bde173bf243abfec7604bb4d3",
+      "afterSHA256": "def9bea7706ed2b7f02213c505a7f520079954e4b2d5dcf94a273e262a6d3220",
+      "hunks": [
+        {
+          "offset": 1734,
+          "before": "",
+          "after": "};\nmod charter_inquiry;\npub use charter_inquiry::{\n    CharterAssignment, CharterChallenge, CharterInquiryReview, CharterMandate,\n"
+        },
+        {
+          "offset": 8888,
+          "before": "",
+          "after": "    charter_inquiry: charter_inquiry::State,\n"
+        },
+        {
+          "offset": 10908,
+          "before": "",
+          "after": "            charter_inquiry: charter_inquiry::State::default(),\n"
+        }
+      ]
+    },
+    "flight/emp/tests.rs": {
+      "beforeSHA256": "2c4f2bb6b02667ae003a236fd9c88109d9b4c90953d486d45072059f0e1d43a5",
+      "afterSHA256": "9b5eaecdd644a7c2a376c4f902f8171303bea103a18e40971bf11da5c47bffd2",
+      "hunks": [
+        {
+          "offset": 25111,
+          "before": "",
+          "after": "        charter_inquiry: decoded.charter_inquiry,\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "bb87f33082373c193045b436e09ce093cadce5516a7c070667910c4844f4160f",
+      "afterSHA256": "37330187086a0c69c7ff722504decca21f1600942633d8261bf6a6d4a2cb4f43",
+      "hunks": [
+        {
+          "offset": 865,
+          "before": "",
+          "after": "const CHARTER_MAGIC: &[u8; 8] = b\"MERC01Q1\";\n"
+        },
+        {
+          "offset": 13238,
+          "before": "        w.bytes.extend(MAGIC);\n",
+          "after": "        w.bytes.extend(if self.charter_mandate().is_some() {\n            CHARTER_MAGIC\n        } else {\n            MAGIC\n        });\n"
+        },
+        {
+          "offset": 15891,
+          "before": "",
+          "after": "        }\n        if let Some(mandate) = self.charter_mandate() {\n            w.bytes.extend(CHARTER_MAGIC);\n            mandate.encode(&mut w);\n"
+        },
+        {
+          "offset": 18691,
+          "before": "        if &header.fixed::<8>()? != MAGIC {\n",
+          "after": "        let magic = header.fixed::<8>()?;\n        let charter_expected = &magic == CHARTER_MAGIC;\n        if &magic != MAGIC && !charter_expected {\n"
+        },
+        {
+          "offset": 24104,
+          "before": "",
+          "after": "            charter_inquiry: Default::default(),\n"
+        },
+        {
+          "offset": 26227,
+          "before": "",
+          "after": "            tag = next_tag(&mut r)?;\n        }\n        if charter_expected {\n            if tag != Some(*CHARTER_MAGIC) {\n                return Err(SaveError::InvalidEncoding);\n            }\n            candidate.charter_inquiry.mandate = Some(super::CharterMandate::decode(&mut r)?);\n"
+        },
+        {
+          "offset": 31285,
+          "before": "",
+          "after": "        if let Some(mandate) = self.charter_mandate() {\n            mandate.validate(self, nav)?;\n        }\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "39d10227ea284a0363da33f9419aad4bbe2724d0f49093a5a80d55bfe562de82",
+      "afterSHA256": "250a845000495d1de7735322494e5eb79d029fe962965439fdf444dd80279b41",
+      "hunks": [
+        {
+          "offset": 2949,
+          "before": "",
+          "after": "pub use flight::{CharterAssignment, CharterChallenge, CharterInquiryReview, CharterMandate};\n"
+        }
+      ]
+    }
+  }
+}

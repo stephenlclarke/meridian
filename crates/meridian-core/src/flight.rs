@@ -43,6 +43,10 @@ pub use occupied_salvage::{
 pub use targeting::{
     TargetFilter, TargetIdentity, TargetMode, TargetingSnapshot, TargetingViewport,
 };
+mod charter_inquiry;
+pub use charter_inquiry::{
+    CharterAssignment, CharterChallenge, CharterInquiryReview, CharterMandate,
+};
 mod flight_reception;
 pub use flight_reception::{
     FLIGHT_RECEPTION_MAX_BERTH_RECORDS, FlightReceptionAction, FlightReceptionAttemptSnapshot,
@@ -224,6 +228,7 @@ pub struct World {
     ecm: ecm::State,
     occupied_salvage: occupied_salvage::State,
     navigation_trade: navigation_trade::State,
+    charter_inquiry: charter_inquiry::State,
     flight_reception: flight_reception::State,
     practice: Option<practice::Practice>,
     practice_history: Vec<practice::Practice>,
@@ -278,6 +283,7 @@ impl World {
             ecm: ecm::State::default(),
             occupied_salvage: occupied_salvage::State::default(),
             navigation_trade: navigation_trade::State::default(),
+            charter_inquiry: charter_inquiry::State::default(),
             flight_reception: flight_reception::State::default(),
             practice: None,
             practice_history: Vec::new(),

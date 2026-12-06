@@ -17,6 +17,7 @@ use crate::station_services::{SavedServiceSummary, StationMarkets};
 const MAGIC: &[u8; 8] = b"MERSAVE1";
 // A route is optional in v17. The exact legacy encoding is retained when no
 // route exists; a distinct tag separates the additive trailer from corruption.
+const CHARTER_MAGIC: &[u8; 8] = b"MERC01Q1";
 const ROUTE_EXTENSION: &[u8; 8] = b"MRTE0001";
 const SOLAR_EXTENSION: &[u8; 8] = b"MSOL0003";
 const ECM_EXTENSION: &[u8; 8] = b"MECM0002";
@@ -333,7 +334,11 @@ impl World {
         commerce: &Commerce<'_>,
     ) -> Result<Writer, SaveError> {
         let mut w = Writer::new();
-        w.bytes.extend(MAGIC);
+        w.bytes.extend(if self.charter_mandate().is_some() {
+            CHARTER_MAGIC
+        } else {
+            MAGIC
+        });
         w.u16(SAVE_VERSION);
         w.bytes.extend(CONTENT);
         let base_fingerprint = if self.solar.legacy_header() {
@@ -403,6 +408,10 @@ impl World {
                 ECM_EXTENSION
             });
             self.ecm.encode(&mut w);
+        }
+        if let Some(mandate) = self.charter_mandate() {
+            w.bytes.extend(CHARTER_MAGIC);
+            mandate.encode(&mut w);
         }
         if !self.occupied_salvage.is_empty() {
             w.bytes.extend(OCCUPIED_CUT_EXTENSION);
@@ -480,7 +489,9 @@ impl World {
             return Err(SaveError::ChecksumMismatch);
         }
         let mut header = Reader::new(body);
-        if &header.fixed::<8>()? != MAGIC {
+        let magic = header.fixed::<8>()?;
+        let charter_expected = &magic == CHARTER_MAGIC;
+        if &magic != MAGIC && !charter_expected {
             return Err(SaveError::InvalidEncoding);
         }
         let version = header.u16()?;
@@ -604,6 +615,7 @@ impl World {
             emp,
             ecm: super::ecm::State::default(),
             occupied_salvage: super::occupied_salvage::State::default(),
+            charter_inquiry: Default::default(),
             flight_reception,
             navigation_trade,
             practice_history,
@@ -651,6 +663,13 @@ impl World {
                 return Err(SaveError::InvalidEncoding);
             }
             candidate.ecm = super::ecm::State::decode(&mut r, field)?;
+            tag = next_tag(&mut r)?;
+        }
+        if charter_expected {
+            if tag != Some(*CHARTER_MAGIC) {
+                return Err(SaveError::InvalidEncoding);
+            }
+            candidate.charter_inquiry.mandate = Some(super::CharterMandate::decode(&mut r)?);
             tag = next_tag(&mut r)?;
         }
         if cut_expected {
@@ -774,6 +793,9 @@ impl World {
             self.state.tick,
             account.fuel_tenths(),
         )?;
+        if let Some(mandate) = self.charter_mandate() {
+            mandate.validate(self, nav)?;
+        }
         self.solar.validate(self, account, commerce.modular)?;
         self.ecm.validate(self, commerce.modular)?;
         self.validate_saved_navigation_route()?;
