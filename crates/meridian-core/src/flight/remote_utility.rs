@@ -4,7 +4,8 @@ use crate::navigation::{DockContext, DockOrigin, SystemId};
 use crate::save::{Reader, SaveError, Writer};
 use crate::station::{FlightStart, OriginalStationData, StationError, flight_pose};
 // DockContext occupies 52 bytes. Each recorded swept pose occupies another 72.
-const MAX_RECEIPTS: usize = crate::save::MAX_SAVE_BYTES / 124;
+const RECORD_BYTES: usize = 124;
+const MAX_RECEIPTS: usize = crate::save::MAX_SAVE_BYTES / RECORD_BYTES;
 const INVALID: SaveError = SaveError::InvalidState("remote utility berth");
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Sweep {
@@ -83,6 +84,9 @@ impl Sweep {
 #[derive(Default, Clone, Debug)]
 pub(super) struct Berths(Vec<(DockContext, Sweep)>);
 impl Berths {
+    pub(super) fn entry_growth(&self) -> usize {
+        RECORD_BYTES + if self.is_empty() { 16 } else { 0 }
+    }
     pub(super) fn has_room(&self) -> bool {
         self.0.len() < MAX_RECEIPTS
     }
