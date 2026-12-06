@@ -7,7 +7,7 @@
   "undoAfter": [],
   "kind": "inverse",
   "manifest": "integration/c01-charter-bench/PROTECTED-CORE-INVERSE.json",
-  "base": "98d0be9a287398c7f81c08f8976e6bff5808441e",
+  "base": "40dfaacb20809bc5653a7b8339f10729d557059a",
   "label": "Charter manual repeater controls",
-  "sha256": "fb80e0f11d50fc0a3909b38989c3437d0f1e27caaa1777060714551937f43fe6"
+  "sha256": "9b353f3d112bb4e0083fcc949c8b1b08126ae0668dd7449d745a9c4feb1ace5f"
 }
