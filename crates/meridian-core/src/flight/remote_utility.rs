@@ -141,7 +141,8 @@ impl Berths {
         let current = world.current_dock_context();
         let mut prior = (0, 0, 0);
         for &(dock, sweep) in &self.0 {
-            if dock.origin() != DockOrigin::RemoteUtilityEntry
+            if !world.utility_alive_at_world_tick(dock.tick().saturating_sub(1))
+                || dock.origin() != DockOrigin::RemoteUtilityEntry
                 || dock.system() != SystemId::MAMANAR
                 || Some(dock.owner()) != world.commander_id()
                 || Some(dock.ship()) != world.player_ship_id()

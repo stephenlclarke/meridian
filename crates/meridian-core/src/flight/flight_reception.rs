@@ -298,7 +298,7 @@ impl World {
                     self.cold_chain.active()
                         + self.seeds.active()
                         + self.repair_loop.active()
-                        + self.field_relief.active(),
+                        + self.active_relief_missions(),
                 )
                 + passenger_active
                 + t04_active

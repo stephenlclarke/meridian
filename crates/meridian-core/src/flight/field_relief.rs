@@ -3,6 +3,7 @@ use super::cold_chain::{Change, Contact};
 use super::{AccountEffect, AccountEvent, PreparedClinic, World};
 use crate::navigation::{DockContext, DockOrigin, SystemId};
 use crate::save::{Reader, SaveError, Writer};
+pub(super) mod condition;
 mod identity;
 mod persistence;
 pub(super) use identity::Birth;
@@ -123,6 +124,20 @@ impl State {
     }
 }
 impl World {
+    pub fn held_relief_materials(&self) -> Option<[u64; 4]> {
+        self.field_relief
+            .batches
+            .iter()
+            .find(|b| b.held())
+            .map(|b| b.materials.units)
+    }
+    pub(super) fn active_relief_missions(&self) -> u16 {
+        if self.utility_energy_at(self.combat.physical_tick()) == 0 {
+            0
+        } else {
+            self.field_relief.active()
+        }
+    }
     pub fn field_relief_route(&self) -> &[SystemId] {
         self.field_relief
             .batches
@@ -171,6 +186,9 @@ impl World {
             );
         let state = &self.field_relief;
         let (index, route, first_reach, full_reach) = if action == ReliefAction::Collect {
+            if self.utility_energy_at(self.combat.physical_tick()) == 0 {
+                return Err("Dhole Haven is lost");
+            }
             if !source || state.issued() >= CAPACITY || state.active() != 0 {
                 return Err("Collect one of the two remaining batches at Avenor main orbital");
             }
@@ -211,10 +229,16 @@ impl World {
             match action {
                 ReliefAction::Return if source && b.held() => {}
                 ReliefAction::Install
-                    if self.at_remote_utility() && self.utility_birth.is_some() && b.held() => {}
+                    if self.at_remote_utility()
+                        && self
+                            .remote_utility_energy_hundredths()
+                            .is_some_and(|hp| hp > 0)
+                        && b.held() => {}
                 ReliefAction::Receive
                     if self.at_remote_utility()
-                        && self.utility_birth.is_some()
+                        && self
+                            .remote_utility_energy_hundredths()
+                            .is_some_and(|hp| hp > 0)
                         && b.installation.is_some() => {}
                 _ => {
                     return Err(

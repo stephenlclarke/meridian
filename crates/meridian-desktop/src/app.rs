@@ -1547,6 +1547,7 @@ impl App {
                     PulseContact::Npc { .. } => "NPC hull struck",
                     PulseContact::Clear => "Laser fired",
                     PulseContact::Projectile { .. } => "Laser intercepted missile",
+                    PulseContact::UtilityStation { .. } => "Dhole Haven hull struck",
                     PulseContact::StationBlocked { .. } => {
                         "Station struck | legal incident recorded"
                     }
@@ -1707,6 +1708,11 @@ impl App {
                             pose.pose.position = meridian_core::station::remote_utility::OFFSET;
                         }
                         StationScene {
+                            utility_alive: self
+                                .game
+                                .world
+                                .remote_utility_energy_hundredths()
+                                .is_none_or(|hp| hp > 0),
                             remote_dock,
                             pose,
                             port,

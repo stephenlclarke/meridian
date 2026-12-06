@@ -18,6 +18,7 @@ pub(crate) fn flight_projection(width: u32, height: u32) -> [f32; 4] {
 
 pub struct StationScene<'a> {
     pub remote_dock: bool,
+    pub utility_alive: bool,
     pub pose: StationPose,
     pub port: &'a DockingPort,
     pub docked: bool,
@@ -642,9 +643,10 @@ impl Renderer {
         let station = station.map(|scene| mesh::StationRender {
             vertices: if scene.remote_dock {
                 &self.remote_utility
-            } else if snapshot
-                .navigation
-                .is_some_and(|n| n.system == meridian_core::navigation::SystemId::MAMANAR)
+            } else if scene.utility_alive
+                && snapshot
+                    .navigation
+                    .is_some_and(|n| n.system == meridian_core::navigation::SystemId::MAMANAR)
             {
                 &self.mamanar_stations
             } else {

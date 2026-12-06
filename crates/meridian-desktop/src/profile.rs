@@ -1631,6 +1631,78 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn ordinary_field_relief_desk_publishes_once_and_rolls_back_failed_custody_changes() {
+        let directory = TestDirectory::new();
+        let mut profile = open(&directory.0);
+        assert!(
+            profile
+                .new_commander(19407)
+                .unwrap_or_else(|e| panic!("{e}"))
+        );
+        let review = profile
+            .world
+            .review_field_relief_desk()
+            .unwrap_or_else(|e| panic!("{e}"));
+        let cash = profile.world.credits_tenths();
+        profile
+            .field_relief(review.clone())
+            .unwrap_or_else(|e| panic!("{e}"));
+        assert!(profile.field_relief(review).is_err());
+        let held = profile
+            .world
+            .held_relief_materials()
+            .unwrap_or_else(|| panic!("missing issued materials"));
+        drop(profile);
+        let mut cold = open(&directory.0);
+        cold.continue_saved().unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(cold.world.held_relief_materials(), Some(held));
+        let review = cold
+            .world
+            .review_field_relief_desk()
+            .unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(review.action, meridian_core::ReliefAction::Return);
+        let destination = directory.0.join("commander.meridian");
+        let before_live = cold.world.save_bytes().unwrap_or_else(|e| panic!("{e}"));
+        let before_disk = fs::read(&destination).unwrap_or_else(|e| panic!("{e}"));
+        let retained = directory.0.join("retained");
+        fs::rename(&destination, &retained).unwrap_or_else(|e| panic!("{e}"));
+        fs::create_dir(&destination).unwrap_or_else(|e| panic!("{e}"));
+        assert!(cold.field_relief(review.clone()).is_err());
+        assert_eq!(cold.world.held_relief_materials(), Some(held));
+        assert_eq!(
+            cold.world.save_bytes().unwrap_or_else(|e| panic!("{e}")),
+            before_live
+        );
+        assert_eq!(
+            fs::read(&retained).unwrap_or_else(|e| panic!("{e}")),
+            before_disk
+        );
+        fs::remove_dir(&destination).unwrap_or_else(|e| panic!("{e}"));
+        fs::rename(retained, destination).unwrap_or_else(|e| panic!("{e}"));
+        cold.field_relief(review).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(cold.world.held_relief_materials(), None);
+        assert_eq!(cash, cold.world.credits_tenths());
+        let second = cold
+            .world
+            .review_field_relief_desk()
+            .unwrap_or_else(|e| panic!("{e}"));
+        cold.field_relief(second).unwrap_or_else(|e| panic!("{e}"));
+        assert!(
+            cold.world
+                .held_relief_materials()
+                .is_some_and(|units| units.iter().all(|u| !held.contains(u)))
+        );
+        let second_return = cold
+            .world
+            .review_field_relief_desk()
+            .unwrap_or_else(|e| panic!("{e}"));
+        cold.field_relief(second_return)
+            .unwrap_or_else(|e| panic!("{e}"));
+        assert!(cold.world.review_field_relief_desk().is_err());
+        assert!(!cold.world.field_relief_completed());
+    }
+
+    #[test]
     fn practice_publication_failure_preserves_the_live_world_and_does_not_consent() {
         let directory = TestDirectory::new();
         let mut profile = open(&directory.0);

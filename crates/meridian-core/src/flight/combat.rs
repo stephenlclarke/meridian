@@ -509,9 +509,12 @@ impl World {
             weapon: fitted.1,
             opening_pulse: self.pulse,
             opening_damage: self.damage.clone(),
-            damage: self
-                .damage
-                .facing_laser(self.combat.physical_tick(), fitted.1, facing)?,
+            damage: self.damage.facing_laser(
+                self.combat.physical_tick(),
+                fitted.1,
+                facing,
+                matches!(shot.contact, PulseContact::UtilityStation { .. }),
+            )?,
             pulse,
             epoch: self
                 .freight_session

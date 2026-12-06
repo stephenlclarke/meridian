@@ -448,6 +448,7 @@ impl Docked {
                         review.batch
                     ),
                     route,
+                    "Each installed regulator restores 10 energy per second at Dhole Haven.".into(),
                     format!(
                         "{} CR on engineer reception | H0 | no deadline",
                         review.payment_tenths / 10

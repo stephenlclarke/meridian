@@ -19,6 +19,7 @@ const MAGIC: &[u8; 8] = b"MERSAVE1";
 // route exists; a distinct tag separates the additive trailer from corruption.
 const RELIEF_EXTENSION: &[u8; 8] = b"MFRL0001";
 const REPAIR_EXTENSION: &[u8; 8] = b"MRPR0001";
+const UTILITY_HITS_EXTENSION: &[u8; 8] = b"MUHI0001";
 const UTILITY_BIRTH_EXTENSION: &[u8; 8] = b"MUBR0001";
 const UTILITY_BERTH_EXTENSION: &[u8; 8] = b"MUTB0001";
 const SEED_EXTENSION: &[u8; 8] = b"MSED0001";
@@ -418,6 +419,10 @@ impl World {
             w.bytes.extend(UTILITY_BIRTH_EXTENSION);
             birth.encode(&mut w);
         }
+        if !self.utility_condition.strikes().is_empty() {
+            w.bytes.extend(UTILITY_HITS_EXTENSION);
+            self.utility_condition.encode(&mut w);
+        }
         if self.cold_chain.issued() > 0 {
             w.bytes.extend(CLINIC_EXTENSION);
             self.cold_chain.encode(&mut w);
@@ -627,6 +632,7 @@ impl World {
             commander_account: Some(commander_account),
             utility_berths: Default::default(),
             utility_birth: None,
+            utility_condition: Default::default(),
             cold_chain: super::cold_chain::State::default(),
             seeds: super::cold_chain::State::seeds(),
             field_relief: Default::default(),
@@ -695,6 +701,11 @@ impl World {
         }
         if tag == Some(*UTILITY_BIRTH_EXTENSION) {
             candidate.utility_birth = Some(super::field_relief::Birth::decode(&mut r)?);
+            tag = next_tag(&mut r)?;
+        }
+        if tag == Some(*UTILITY_HITS_EXTENSION) {
+            candidate.utility_condition =
+                super::field_relief::condition::Condition::decode(&mut r)?;
             tag = next_tag(&mut r)?;
         }
         if tag == Some(*CLINIC_EXTENSION) {
@@ -913,6 +924,7 @@ impl World {
         }
         session.validate_save(navigation.dock())?;
         self.utility_berths.validate(self)?;
+        self.utility_condition.validate(self)?;
         if let Some(birth) = self.utility_birth {
             birth.validate(self)?;
         }

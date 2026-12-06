@@ -76,6 +76,20 @@ pub fn local_pose(mut pose: RigidPose) -> RigidPose {
 }
 
 impl OriginalStationData {
+    pub(crate) fn utility_beam_distance(
+        &self,
+        ray: RigidPose,
+        range: f64,
+    ) -> Result<Option<f64>, StationError> {
+        let mut target = self.station_pose();
+        target.pose.position = OFFSET;
+        self.remote_utility_geometry()?.beam_block_distance(
+            target,
+            ray.position,
+            ray.orientation.z,
+            range,
+        )
+    }
     /// Validate the original eight-metre population margin against the arriving local scene.
     pub(crate) fn accepts_utility_population(
         &self,
@@ -124,28 +138,29 @@ mod tests {
     use crate::docking::Basis3;
     #[test]
     fn utility_population_refuses_an_occupied_site_before_admitting_the_engineer() {
-        let data = OriginalStationData::bundled().unwrap();
+        let data =
+            OriginalStationData::bundled().unwrap_or_else(|e| panic!("Mamanar fixture: {e:?}"));
         let system = crate::navigation::OriginalNavigation::bundled()
-            .unwrap()
+            .unwrap_or_else(|e| panic!("Mamanar fixture: {e:?}"))
             .system(crate::navigation::SystemId::MAMANAR)
-            .unwrap();
+            .unwrap_or_else(|e| panic!("Mamanar fixture: {e:?}"));
         let anchor = data.station_pose().pose.position;
         let player = Vec3::new(0.0, 0.0, 16000.0);
         let mut sky = crate::celestial::scene(system, 2, 200, anchor);
         assert!(
             data.accepts_utility_population(anchor, sky, player, None)
-                .unwrap()
+                .unwrap_or_else(|e| panic!("Mamanar fixture: {e:?}"))
         );
         assert!(
             !data
                 .accepts_utility_population(anchor, sky, OFFSET, None)
-                .unwrap()
+                .unwrap_or_else(|e| panic!("Mamanar fixture: {e:?}"))
         );
         sky.sun.position = OFFSET;
         assert!(
             !data
                 .accepts_utility_population(anchor, sky, player, None)
-                .unwrap()
+                .unwrap_or_else(|e| panic!("Mamanar fixture: {e:?}"))
         );
     }
     #[test]

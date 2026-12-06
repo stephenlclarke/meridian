@@ -1318,3 +1318,72 @@ fn four_original_relief_tonnes_fly_to_the_utility_and_settle_once_after_cold_ins
     let cold = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
     assert!(cold.field_relief_completed());
 }
+
+#[test]
+fn utility_regulator_recharges_actual_source_hull_damage_only_in_physical_time() {
+    let mut world = earned_mamanar_main(true);
+    fly_to_remote_utility(&mut world);
+    let review = world.review_field_relief_desk().unwrap();
+    world.prepare_field_relief(review).unwrap().commit();
+    launch(&mut world);
+    stop(&mut world);
+    // Authored front-face centroid on the right strut, outside the useful aperture.
+    aim_3d(&mut world, Vec3::new(69.495, -6016.128, 141.12));
+    let shot = world
+        .request_fire_front_pulse(world.snapshot().tick)
+        .unwrap();
+    assert!(
+        matches!(
+            shot.contact,
+            super::super::PulseContact::UtilityStation { .. }
+        ),
+        "{shot:?}"
+    );
+    assert_eq!(world.remote_utility_energy_hundredths(), Some(498500));
+    let bytes = world.save_bytes().unwrap();
+    let mut forged = World::from_save_bytes(&bytes).unwrap();
+    forged.utility_condition = Default::default();
+    assert!(World::from_save_bytes(&forged.unchecked_test_save().unwrap()).is_err());
+    let mut cold = World::from_save_bytes(&bytes).unwrap();
+    for _ in 0..30 {
+        cold.step(FlightInput::default()).unwrap();
+    }
+    assert_eq!(cold.remote_utility_energy_hundredths(), Some(499000));
+    for _ in 0..90 {
+        cold.step(FlightInput::default()).unwrap();
+    }
+    assert_eq!(cold.remote_utility_energy_hundredths(), Some(500000));
+}
+
+#[test]
+fn destruction_of_the_original_haven_ends_station_receiving_and_preserves_the_held_property() {
+    let mut world = earned_mamanar_main(true);
+    fly_to_remote_utility(&mut world);
+    launch(&mut world);
+    stop(&mut world);
+    aim_3d(&mut world, Vec3::new(69.495, -6016.128, 141.12));
+    let opening = world.credits_tenths();
+    for _ in 0..334 {
+        let shot = world
+            .request_fire_front_pulse(world.snapshot().tick)
+            .unwrap();
+        assert!(matches!(
+            shot.contact,
+            super::super::PulseContact::UtilityStation { .. }
+        ));
+        for _ in 0..60 {
+            world.step(FlightInput::default()).unwrap();
+        }
+    }
+    assert_eq!(world.remote_utility_energy_hundredths(), Some(0));
+    let saved = world.save_bytes().unwrap();
+    let mut cold = World::from_save_bytes(&saved).unwrap();
+    let shot = cold.request_fire_front_pulse(cold.snapshot().tick).unwrap();
+    assert!(!matches!(
+        shot.contact,
+        super::super::PulseContact::UtilityStation { .. }
+    ));
+    assert_eq!(cold.field_relief.tonnes(), 4);
+    assert_eq!(opening, cold.credits_tenths());
+    assert!(!cold.field_relief_completed());
+}

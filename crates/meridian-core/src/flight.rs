@@ -221,6 +221,7 @@ pub struct World {
     commander_account: Option<CommanderAccount>,
     utility_berths: remote_utility::Berths,
     utility_birth: Option<field_relief::Birth>,
+    utility_condition: field_relief::condition::Condition,
     cold_chain: cold_chain::State,
     seeds: cold_chain::State,
     field_relief: field_relief::State,
@@ -281,6 +282,7 @@ impl World {
             commander_account: None,
             utility_berths: Default::default(),
             utility_birth: None,
+            utility_condition: Default::default(),
             cold_chain: cold_chain::State::default(),
             seeds: cold_chain::State::seeds(),
             field_relief: Default::default(),
@@ -768,9 +770,10 @@ impl World {
                 );
             }
             use crate::station::remote_utility::Contact;
-            let utility = self
-                .navigation
-                .is_some_and(|n| n.snapshot(0).system == crate::navigation::SystemId::MAMANAR);
+            let utility = self.utility_energy_at(self.combat.physical_tick()) > 0
+                && self
+                    .navigation
+                    .is_some_and(|n| n.snapshot(0).system == crate::navigation::SystemId::MAMANAR);
             let contact = data
                 .station_contact(
                     utility,
@@ -1024,6 +1027,7 @@ impl World {
         if completed_leg.is_some()
             && let Some(nav) = navigation.map(|state| state.snapshot(0))
             && nav.system == crate::navigation::SystemId::MAMANAR
+            && self.utility_energy_at(self.combat.physical_tick()) > 0
         {
             let data = self
                 .station_data

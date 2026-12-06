@@ -848,6 +848,16 @@ impl Session {
             };
             lines.push(format!("Repair loan {serial} | 2 t | {state}"));
         }
+        if let Some(units) = world.held_relief_materials() {
+            lines.push("Field relief | four original one-tonne materials".to_owned());
+            lines.push(format!(
+                "{:016x}  {:016x}  {:016x}  {:016x}",
+                units[0], units[1], units[2], units[3]
+            ));
+            if world.remote_utility_energy_hundredths() == Some(0) {
+                lines.push("Dhole Haven lost | return originals at Avenor".to_owned());
+            }
+        }
         if let Some((serial, ticks)) = world.oldest_seed_lot() {
             lines.push(format!(
                 "Seed lot {serial} | Oren Hale, Cedamar | {} seconds remaining",

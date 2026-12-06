@@ -21,6 +21,9 @@ pub(in crate::flight) struct Birth {
     clock: u64,
 }
 impl Birth {
+    pub(super) fn clock(self) -> u64 {
+        self.clock
+    }
     pub(in crate::flight) const EXTENSION_BYTES: usize = 8 + 4 * 8;
     pub(in crate::flight) fn admitted(owner: u64, visit: u64, tick: u64, clock: u64) -> Self {
         Self {
@@ -109,7 +112,8 @@ impl EngineerInspection {
         let birth = world.utility_birth.ok_or(INVALID)?;
         let (birth_visit, birth_clock) = (birth.visit, birth.clock);
         let d = record.contact.dock;
-        if d.owner().seed() != birth.owner
+        if world.utility_energy_at(record.contact.clock) == 0
+            || d.owner().seed() != birth.owner
             || !world.utility_berths.contains(d)
             || d.visit() < birth_visit
             || record.contact.clock < birth_clock

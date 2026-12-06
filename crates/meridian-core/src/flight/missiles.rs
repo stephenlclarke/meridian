@@ -115,6 +115,7 @@ pub enum MissileContact {
         first_hit: bool,
     },
     Station,
+    UtilityStation,
     Player {
         front: bool,
     },
@@ -793,6 +794,28 @@ fn projectile_point(
     }
 }
 
+fn utility_contact(
+    world: &World,
+    missiles: &State,
+    p: &ProjectileSnapshot,
+    index: usize,
+    (ray, travel): (crate::docking::RigidPose, f64),
+    clock: u64,
+    best: &mut Option<(f64, MissileContact)>,
+) -> Result<(), crate::station::StationError> {
+    if p.origin.owner.system == crate::navigation::SystemId::MAMANAR
+        && world.utility_birth.is_some()
+        && world.utility_energy_before(clock, missiles, index) > 0
+        && let Some(distance) = world
+            .station_data
+            .as_ref()
+            .ok_or(crate::station::StationError::InvalidPose)?
+            .utility_beam_distance(ray, travel)?
+    {
+        choose(best, distance, MissileContact::UtilityStation);
+    }
+    Ok(())
+}
 fn query_contact(
     world: &World,
     prepared: &PreparedStep,
@@ -813,6 +836,17 @@ fn query_contact(
         .beam_block_distance(station, ray.position, ray.orientation.z, travel)
         .map_err(|_| StepError::NonFiniteState)?;
     let mut best = station_distance.map(|d| (d, MissileContact::Station));
+    utility_contact(
+        world,
+        &prepared.missiles,
+        p,
+        index,
+        (ray, travel),
+        prepared.combat.physical_tick(),
+        &mut best,
+    )
+    .map_err(|_| StepError::NonFiniteState)?;
+    let station_distance = best.map(|(d, _)| d);
     if p.muzzle_cleared
         && prepared.pulse.alive()
         && let Some(d) = data
@@ -935,7 +969,9 @@ fn apply_contact(
                 )
                 .map_err(|_| StepError::NonFiniteState)?;
         }
-        MissileContact::Celestial(_) | MissileContact::Asteroid(_) => {}
+        MissileContact::Celestial(_)
+        | MissileContact::Asteroid(_)
+        | MissileContact::UtilityStation => {}
         MissileContact::Projectile(id) => {
             for other in prepared.missiles.projectiles.iter_mut().flatten() {
                 if other.origin.projectile == id && other.ended.is_none() {
@@ -953,6 +989,7 @@ fn choose(best: &mut Option<(f64, MissileContact)>, distance: f64, contact: Miss
     fn order(contact: MissileContact) -> (u8, u64) {
         match contact {
             MissileContact::Station => (0, 0),
+            MissileContact::UtilityStation => (0, 3),
             MissileContact::Practice { id, .. } => (1, u64::from(id.ordinal())),
             MissileContact::Projectile(id) => (2, id.entity()),
             MissileContact::Player { .. } => (3, 0),

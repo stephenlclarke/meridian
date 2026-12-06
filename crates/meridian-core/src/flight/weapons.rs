@@ -65,6 +65,9 @@ pub enum PulseContact {
         distance: f64,
     },
     Clear,
+    UtilityStation {
+        distance: f64,
+    },
     StationBlocked {
         distance: f64,
     },
@@ -401,6 +404,23 @@ impl World {
             .ok_or(FireError::InvalidGeometry)?
             .beam_block_distance(station, pose.position, pose.orientation.z, PULSE_RANGE)
             .map_err(|_| FireError::InvalidGeometry)?;
+        let remote = if self
+            .combat_identity()
+            .is_some_and(|id| id.system == crate::navigation::SystemId::MAMANAR)
+            && self
+                .remote_utility_energy_hundredths()
+                .is_some_and(|energy| energy > 0)
+        {
+            self.station_data
+                .as_ref()
+                .ok_or(FireError::InvalidGeometry)?
+                .utility_beam_distance(pose, PULSE_RANGE)
+                .map_err(|_| FireError::InvalidGeometry)?
+                .filter(|d| distance.is_none_or(|main| *d < main))
+        } else {
+            None
+        };
+        let distance = remote.or(distance);
         let npc = self
             .traffic_beam_contact(pose, PULSE_RANGE)
             .filter(|contact| distance.is_none_or(|station| contact.distance < station));
@@ -482,7 +502,11 @@ impl World {
         Ok((
             practice,
             distance.map_or(PulseContact::Clear, |distance| {
-                PulseContact::StationBlocked { distance }
+                if remote.is_some() {
+                    PulseContact::UtilityStation { distance }
+                } else {
+                    PulseContact::StationBlocked { distance }
+                }
             }),
             distance.unwrap_or(PULSE_RANGE),
         ))
@@ -639,9 +663,25 @@ impl World {
         if let Some(practice) = practice.as_mut() {
             practice.observe_discharge(self.state.tick);
         }
-        self.check_fire_combat_capacity(&traffic, damage, &combat, &pulse, &missiles, practice)
+        let utility = matches!(contact, PulseContact::UtilityStation { .. })
+            .then(|| {
+                super::field_relief::condition::Strike::current(
+                    self,
+                    impact.emission(),
+                    self.selected_fit().ok_or(FireError::NoFittedFrontLaser)?.1,
+                )
+            })
+            .transpose()?;
+        let remaining = self
+            .check_fire_combat_capacity(&traffic, damage, &combat, &pulse, &missiles, practice)
             .map_err(|_| FireError::SequenceExhausted)?;
+        if utility.is_some() && remaining < self.utility_condition.growth() {
+            return Err(FireError::SequenceExhausted);
+        }
         impact.commit(self)?;
+        if let Some(strike) = utility {
+            self.utility_condition.record(strike);
+        }
         self.traffic = traffic;
         self.missiles = missiles;
         self.practice = practice;
