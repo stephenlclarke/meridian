@@ -1,5 +1,9 @@
 # Implementation and validation status
 
+## Mamanar main orbital
+
+A core regression flies an earned commander from Avenor through Navidor and Orvia to Mamanar, checks jump debits of 75, 89 and 74 tenths, docks at each main orbital and reopens the saved commander. A desktop chart regression covers destination selection. W04 at the separate Dhole Haven utility still needs physical berth, installation and engineer reception validation. The paid W06 convoy requires its own entitlement and journey acceptance.
+
 ## Cedamar clinic corridor
 
 The development chart admits individual stock-drive jumps between Lareria, Ilris, Cesarin, Vavetha, Celis, Cedamar and Celalen. A core regression follows the ordinary earned route from Renas, pays for two tanks and Fuel Scoops, flies each leg, docks through the physical port and reloads at every stop. The W02 repair desk lends two-tonne serialised scoop controllers for Celalen workshop service and original-owner return to Cedamar for 610 CR. The ordinary W01 clinic desk issues six finite samples at Cedamar. A separately confirmed Celalen reception pays 405 CR and records the first Cold-chain service clue. The W03 seed desk carries a numbered three-tonne lot from Custodian Lysa Verin at Celalen to Custodian Oren Hale at Cedamar. Acceptance pays 605 CR. [Pilot route](CEDAMAR-CLINIC-CORRIDOR.md)

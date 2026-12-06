@@ -1155,3 +1155,47 @@ fn clinic_refuses_an_offer_until_the_actual_onward_leg_is_fuelled() {
     );
     assert_eq!(world.cold_chain.issued(), 0);
 }
+
+#[test]
+fn utility_route_reaches_mamanar_main_orbital_with_measured_fuel_and_cold_stops() {
+    use crate::navigation::{OriginalNavigation, stock_jump_fuel_cost};
+    let mut world = earned_world(19408);
+    module(&mut world, ModuleKind::FuelScoops);
+    module(&mut world, ModuleKind::FuelStorage);
+    module(&mut world, ModuleKind::FuelStorage);
+    world.request_refuel(world.snapshot().tick).unwrap();
+    journey_by_clinic_corridor(&mut world, SystemId::AVENOR);
+    world.request_refuel(world.snapshot().tick).unwrap();
+    let catalogue = OriginalNavigation::bundled().unwrap();
+    let range = world.jump_reach_ly().unwrap();
+    let route = catalogue
+        .fewest_jumps(
+            SystemId::AVENOR,
+            SystemId::MAMANAR,
+            range.min(f64::from(fuel(&world)) / 10.0),
+            range,
+        )
+        .unwrap();
+    assert_eq!(
+        route,
+        [
+            SystemId::AVENOR,
+            SystemId::NAVIDOR,
+            SystemId::ORVIA,
+            SystemId::MAMANAR
+        ]
+    );
+    for (leg, expected) in route.windows(2).zip([75, 89, 74]) {
+        let distance = catalogue.distance_ly(leg[0], leg[1]).unwrap();
+        assert_eq!(stock_jump_fuel_cost(distance).unwrap(), expected);
+        let spent = world.navigation.unwrap().fuel_spent();
+        journey_by_clinic_corridor(&mut world, leg[1]);
+        assert_eq!(
+            world.navigation.unwrap().fuel_spent() - spent,
+            u64::from(expected)
+        );
+        let dock = world.current_dock_context().unwrap();
+        assert_eq!(dock.system(), leg[1]);
+        assert_eq!(dock.station_class(), "main-orbital");
+    }
+}

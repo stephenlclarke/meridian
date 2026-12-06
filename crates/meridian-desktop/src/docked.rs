@@ -2246,6 +2246,18 @@ mod tests {
         }
     }
     #[test]
+    fn chart_accepts_the_first_original_field_relief_leg_without_spending_fuel() {
+        let (_directory, mut profile, mut menu) = start();
+        let before = ok(profile.world.save_bytes());
+        ok(menu.open(&profile.world, ui::Screen::Galaxy));
+        ok(menu.request(&mut profile, ui::Request::ReviewRoute(SystemId::NAVIDOR)));
+        present(&mut menu, &profile);
+        ok(menu.input(&mut profile, ui::Input::Key(ui::Key::Confirm)));
+        assert_eq!(menu.route, Some(SystemId::NAVIDOR));
+        assert_visible_feedback(&mut menu, &profile, "launch and press J");
+        assert!(ok(profile.world.save_bytes()) == before);
+    }
+    #[test]
     fn lareria_is_an_admitted_route_but_the_stock_fit_refuses_its_distance() {
         let (_directory, mut profile, mut menu) = start();
         assert!(CHART_DESTINATIONS.contains(&SystemId::LARERIA));

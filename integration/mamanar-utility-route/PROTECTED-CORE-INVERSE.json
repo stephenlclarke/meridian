@@ -1,0 +1,26 @@
+{
+  "base": "b7f0a1de1217bad4ffaaa80b1eac33ed78e4c530",
+  "files": {
+    "navigation.rs": {
+      "beforeSHA256": "d7955aa9db6f4102670842656de7a3283a5d2b41211ffced01babf2e8bb0e727",
+      "afterSHA256": "522f351ad43ca3ea3cfe9f870a91fda33939e988c928ab55ccf5aac3c067cd32",
+      "hunks": [
+        {
+          "offset": 3151,
+          "before": "",
+          "after": "    pub const NAVIDOR: Self = Self {\n        galaxy: 0,\n        system: 164,\n    };\n    pub const ORVIA: Self = Self {\n        galaxy: 0,\n        system: 128,\n    };\n    pub const MAMANAR: Self = Self {\n        galaxy: 0,\n        system: 237,\n    };\n"
+        },
+        {
+          "offset": 4000,
+          "before": "pub const CHART_DESTINATIONS: [SystemId; 9] = [\n",
+          "after": "pub const CHART_DESTINATIONS: [SystemId; 12] = [\n"
+        },
+        {
+          "offset": 4447,
+          "before": "",
+          "after": "    SystemId::NAVIDOR,\n    SystemId::ORVIA,\n    SystemId::MAMANAR,\n"
+        }
+      ]
+    }
+  }
+}
