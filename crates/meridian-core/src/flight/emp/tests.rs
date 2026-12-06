@@ -673,6 +673,7 @@ fn actual_secret_base_release_spends_once_drains_shield_and_preserves_hull_cargo
         commander_account: decoded.commander_account,
         field_relief: Default::default(),
         utility_berths: decoded.utility_berths,
+        utility_birth: decoded.utility_birth,
         cold_chain: decoded.cold_chain,
         seeds: decoded.seeds,
         repair_loop: decoded.repair_loop,

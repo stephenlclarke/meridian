@@ -177,6 +177,14 @@ impl World {
                 .ok_or(SaveError::TooLarge)?;
         }
         if journal_grows {
+            if self.utility_birth.is_none()
+                && navigation
+                    .is_some_and(|n| n.snapshot(0).system == crate::navigation::SystemId::MAMANAR)
+            {
+                total = total
+                    .checked_add(super::super::field_relief::Birth::EXTENSION_BYTES)
+                    .ok_or(SaveError::TooLarge)?;
+            }
             total = total
                 .checked_add(crate::navigation::CompletedJump::ENCODED_SIZE)
                 .ok_or(SaveError::TooLarge)?;

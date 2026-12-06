@@ -215,7 +215,8 @@ impl State {
                     latest = r;
                 }
                 Some(End::Lost { clock, revision }) => {
-                    if b.installation.is_some()
+                    if i + 1 != self.batches.len()
+                        || b.installation.is_some()
                         || w.pulse.alive()
                         || clock != w.combat.physical_tick()
                         || clock < latest.contact.clock

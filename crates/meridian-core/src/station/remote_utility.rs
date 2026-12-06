@@ -76,6 +76,36 @@ pub fn local_pose(mut pose: RigidPose) -> RigidPose {
 }
 
 impl OriginalStationData {
+    /// Validate the original eight-metre population margin against the arriving local scene.
+    pub(crate) fn accepts_utility_population(
+        &self,
+        anchor: Vec3,
+        sky: crate::celestial::Snapshot,
+        player: Vec3,
+        traffic: Option<crate::traffic::TrafficSnapshot>,
+    ) -> Result<bool, StationError> {
+        let radius = self.remote_utility_geometry()?.station.radius;
+        let site = Vec3::new(
+            anchor.x + OFFSET.x,
+            anchor.y + OFFSET.y,
+            anchor.z + OFFSET.z,
+        );
+        let separated = |body: Vec3, extent: f64| {
+            let delta = Vec3::new(site.x - body.x, site.y - body.y, site.z - body.z);
+            delta.dot(delta) > (radius + extent + 8.0).powi(2)
+        };
+        Ok(separated(anchor, self.station.radius)
+            && separated(player, self.player_radius())
+            && [sky.planet, sky.sun]
+                .iter()
+                .all(|body| separated(body.position, body.radius))
+            && traffic
+                .iter()
+                .flat_map(|snapshot| &snapshot.actors)
+                .filter(|actor| actor.energy_hundredths > 0)
+                .all(|actor| separated(actor.pose.position, self.npc_geometry().player_radius())))
+    }
+
     /// The station changes at this berth. The player retains the actual current carrier geometry.
     pub fn remote_utility_geometry(&self) -> Result<&Self, StationError> {
         self.utility_geometry
@@ -92,6 +122,32 @@ impl OriginalStationData {
 mod tests {
     use super::*;
     use crate::docking::Basis3;
+    #[test]
+    fn utility_population_refuses_an_occupied_site_before_admitting_the_engineer() {
+        let data = OriginalStationData::bundled().unwrap();
+        let system = crate::navigation::OriginalNavigation::bundled()
+            .unwrap()
+            .system(crate::navigation::SystemId::MAMANAR)
+            .unwrap();
+        let anchor = data.station_pose().pose.position;
+        let player = Vec3::new(0.0, 0.0, 16000.0);
+        let mut sky = crate::celestial::scene(system, 2, 200, anchor);
+        assert!(
+            data.accepts_utility_population(anchor, sky, player, None)
+                .unwrap()
+        );
+        assert!(
+            !data
+                .accepts_utility_population(anchor, sky, OFFSET, None)
+                .unwrap()
+        );
+        sky.sun.position = OFFSET;
+        assert!(
+            !data
+                .accepts_utility_population(anchor, sky, player, None)
+                .unwrap()
+        );
+    }
     #[test]
     fn sh102_centre_sweep_uses_the_installed_native_mesh_and_actual_aperture() {
         let main = OriginalStationData::bundled().unwrap_or_else(|err| panic!("SH028: {err}"));

@@ -11,6 +11,53 @@ fn identity(kind: &[u8], owner: u64, ordinal: u64) -> u64 {
     w.u64(ordinal);
     checksum(&w.bytes)
 }
+/// Both source members belong to the one validated arrival scene. The berth's
+/// later visits replace the local body binding and preserve its resident owner.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::flight) struct Birth {
+    owner: u64,
+    visit: u64,
+    tick: u64,
+    clock: u64,
+}
+impl Birth {
+    pub(in crate::flight) const EXTENSION_BYTES: usize = 8 + 4 * 8;
+    pub(in crate::flight) fn admitted(owner: u64, visit: u64, tick: u64, clock: u64) -> Self {
+        Self {
+            owner,
+            visit,
+            tick,
+            clock,
+        }
+    }
+    pub(in crate::flight) fn encode(self, w: &mut Writer) {
+        for value in [self.owner, self.visit, self.tick, self.clock] {
+            w.u64(value);
+        }
+    }
+    pub(in crate::flight) fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
+        let [owner, visit, tick, clock] = r.array(Reader::u64)?;
+        Ok(Self {
+            owner,
+            visit,
+            tick,
+            clock,
+        })
+    }
+    pub(in crate::flight) fn validate(self, world: &World) -> Result<(), SaveError> {
+        let timing = world
+            .jump_journal
+            .completed_timing(self.visit.checked_sub(1).ok_or(INVALID)?)?
+            .ok_or(INVALID)?;
+        if world.commander_id().map(|id| id.seed()) != Some(self.owner)
+            || timing.destination != SystemId::MAMANAR
+            || (timing.arrival_tick, timing.arrival_clock) != (self.tick, self.clock)
+        {
+            return Err(INVALID);
+        }
+        Ok(())
+    }
+}
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) struct Materials {
     consignment: u64,
@@ -59,12 +106,11 @@ impl EngineerInspection {
         stage: &[u8],
         installation: Option<Self>,
     ) -> Result<Self, SaveError> {
-        let (birth_visit, birth_clock) = world
-            .jump_journal
-            .first_arrival(SystemId::MAMANAR)
-            .ok_or(INVALID)?;
+        let birth = world.utility_birth.ok_or(INVALID)?;
+        let (birth_visit, birth_clock) = (birth.visit, birth.clock);
         let d = record.contact.dock;
-        if !world.utility_berths.contains(d)
+        if d.owner().seed() != birth.owner
+            || !world.utility_berths.contains(d)
             || d.visit() < birth_visit
             || record.contact.clock < birth_clock
         {

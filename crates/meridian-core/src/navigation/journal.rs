@@ -316,11 +316,6 @@ impl JumpJournal {
                 .all(|(leg, hop)| leg.source == hop[0] && leg.destination == hop[1])
     }
 
-    pub(crate) fn first_arrival(&self, target: SystemId) -> Option<(u64, u64)> {
-        let leg = self.legs.iter().find(|leg| leg.destination == target)?;
-        Some((leg.source_visit.checked_add(1)?, leg.physical_tick))
-    }
-
     pub(crate) fn emp_arrival_clocks(&self) -> Vec<u64> {
         self.legs.iter().map(|leg| leg.physical_tick).collect()
     }

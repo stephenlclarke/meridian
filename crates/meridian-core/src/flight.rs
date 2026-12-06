@@ -220,6 +220,7 @@ pub struct World {
     jump_journal: crate::navigation::JumpJournal,
     commander_account: Option<CommanderAccount>,
     utility_berths: remote_utility::Berths,
+    utility_birth: Option<field_relief::Birth>,
     cold_chain: cold_chain::State,
     seeds: cold_chain::State,
     field_relief: field_relief::State,
@@ -279,6 +280,7 @@ impl World {
             jump_journal: crate::navigation::JumpJournal::default(),
             commander_account: None,
             utility_berths: Default::default(),
+            utility_birth: None,
             cold_chain: cold_chain::State::default(),
             seeds: cold_chain::State::seeds(),
             field_relief: Default::default(),
@@ -1018,6 +1020,44 @@ impl World {
         if let Some((traffic, _)) = &mut traffic {
             *traffic = prepared.traffic.clone();
         }
+        let mut utility_birth = self.utility_birth;
+        if completed_leg.is_some()
+            && let Some(nav) = navigation.map(|state| state.snapshot(0))
+            && nav.system == crate::navigation::SystemId::MAMANAR
+        {
+            let data = self
+                .station_data
+                .as_ref()
+                .ok_or(StepError::NonFiniteState)?;
+            let anchor = next.station.ok_or(StepError::NonFiniteState)?.pose.position;
+            let system = self
+                .navigation_catalogue
+                .as_ref()
+                .ok_or(StepError::NonFiniteState)?
+                .system(nav.system)
+                .map_err(|_| StepError::NonFiniteState)?;
+            let sky = crate::celestial::scene(system, nav.visit, next.tick, anchor);
+            let [x, y, z] = next.position.map(f64::from);
+            if !data
+                .accepts_utility_population(
+                    anchor,
+                    sky,
+                    crate::docking::Vec3::new(x, y, z),
+                    prepared.traffic.snapshot(nav.system),
+                )
+                .map_err(|_| StepError::NonFiniteState)?
+            {
+                return Err(StepError::NonFiniteState);
+            }
+            if utility_birth.is_none() {
+                utility_birth = Some(field_relief::Birth::admitted(
+                    self.commander_id().ok_or(StepError::NonFiniteState)?.seed(),
+                    nav.visit,
+                    next.tick,
+                    prepared.combat.physical_tick(),
+                ));
+            }
+        }
         let navigation_trade =
             self.prepare_navigation_trade_step(navigation, planned_debit, next.tick)?;
         if (entry && !self.modular.has_berth_room())
@@ -1072,6 +1112,7 @@ impl World {
         if let Some(navigation_trade) = navigation_trade {
             self.navigation_trade = navigation_trade;
         }
+        self.utility_birth = utility_birth;
         self.traffic = prepared.traffic;
         self.missiles = prepared.missiles;
         self.combat = prepared.combat;

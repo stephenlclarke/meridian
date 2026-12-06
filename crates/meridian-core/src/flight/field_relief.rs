@@ -5,6 +5,7 @@ use crate::navigation::{DockContext, DockOrigin, SystemId};
 use crate::save::{Reader, SaveError, Writer};
 mod identity;
 mod persistence;
+pub(super) use identity::Birth;
 use identity::{EngineerInspection, Materials};
 
 const INVALID: SaveError = SaveError::InvalidState("field relief custody");
@@ -209,8 +210,12 @@ impl World {
             }
             match action {
                 ReliefAction::Return if source && b.held() => {}
-                ReliefAction::Install if self.at_remote_utility() && b.held() => {}
-                ReliefAction::Receive if self.at_remote_utility() && b.installation.is_some() => {}
+                ReliefAction::Install
+                    if self.at_remote_utility() && self.utility_birth.is_some() && b.held() => {}
+                ReliefAction::Receive
+                    if self.at_remote_utility()
+                        && self.utility_birth.is_some()
+                        && b.installation.is_some() => {}
                 _ => {
                     return Err(
                         "The field relief stage requires its original property and station",

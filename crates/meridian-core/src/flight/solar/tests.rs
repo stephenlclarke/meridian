@@ -1302,6 +1302,14 @@ fn four_original_relief_tonnes_fly_to_the_utility_and_settle_once_after_cold_ins
     assert_eq!(world.field_relief.tonnes(), 0);
     assert_eq!(world.credits_tenths(), Some(cash));
     world = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    let mut forged = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    forged.utility_birth = None;
+    assert!(forged.save_bytes().is_err());
+    assert!(
+        forged
+            .review_field_relief(crate::ReliefAction::Receive)
+            .is_err()
+    );
     let review = world.review_field_relief_desk().unwrap();
     assert_eq!(review.action, crate::ReliefAction::Receive);
     world.prepare_field_relief(review.clone()).unwrap().commit();

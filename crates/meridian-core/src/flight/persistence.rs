@@ -19,6 +19,7 @@ const MAGIC: &[u8; 8] = b"MERSAVE1";
 // route exists; a distinct tag separates the additive trailer from corruption.
 const RELIEF_EXTENSION: &[u8; 8] = b"MFRL0001";
 const REPAIR_EXTENSION: &[u8; 8] = b"MRPR0001";
+const UTILITY_BIRTH_EXTENSION: &[u8; 8] = b"MUBR0001";
 const UTILITY_BERTH_EXTENSION: &[u8; 8] = b"MUTB0001";
 const SEED_EXTENSION: &[u8; 8] = b"MSED0001";
 const CLINIC_EXTENSION: &[u8; 8] = b"MCLN0001";
@@ -413,6 +414,10 @@ impl World {
             w.bytes.extend(UTILITY_BERTH_EXTENSION);
             self.utility_berths.encode(&mut w);
         }
+        if let Some(birth) = self.utility_birth {
+            w.bytes.extend(UTILITY_BIRTH_EXTENSION);
+            birth.encode(&mut w);
+        }
         if self.cold_chain.issued() > 0 {
             w.bytes.extend(CLINIC_EXTENSION);
             self.cold_chain.encode(&mut w);
@@ -621,6 +626,7 @@ impl World {
             jump_journal: crate::navigation::JumpJournal::default(),
             commander_account: Some(commander_account),
             utility_berths: Default::default(),
+            utility_birth: None,
             cold_chain: super::cold_chain::State::default(),
             seeds: super::cold_chain::State::seeds(),
             field_relief: Default::default(),
@@ -685,6 +691,10 @@ impl World {
         }
         if tag == Some(*UTILITY_BERTH_EXTENSION) {
             candidate.utility_berths = super::remote_utility::Berths::decode(&mut r)?;
+            tag = next_tag(&mut r)?;
+        }
+        if tag == Some(*UTILITY_BIRTH_EXTENSION) {
+            candidate.utility_birth = Some(super::field_relief::Birth::decode(&mut r)?);
             tag = next_tag(&mut r)?;
         }
         if tag == Some(*CLINIC_EXTENSION) {
@@ -903,6 +913,9 @@ impl World {
         }
         session.validate_save(navigation.dock())?;
         self.utility_berths.validate(self)?;
+        if let Some(birth) = self.utility_birth {
+            birth.validate(self)?;
+        }
         self.cold_chain.validate(self)?;
         self.seeds.validate(self)?;
         self.repair_loop.validate(self)?;
