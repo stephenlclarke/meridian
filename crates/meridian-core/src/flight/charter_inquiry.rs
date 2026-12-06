@@ -235,7 +235,7 @@ mod tests {
         let bytes = ok(world.confirm_charter_inquiry(review, |bytes| Ok(bytes.to_vec())));
         assert!(
             world
-                .confirm_charter_inquiry(stale, |_| panic!("duplicate writer"))
+                .confirm_charter_inquiry::<()>(stale, |_| panic!("duplicate writer"))
                 .is_err()
         );
         let loaded = ok(World::from_save_bytes(&bytes));
@@ -271,13 +271,13 @@ mod tests {
         let mut reopened = ok(World::from_save_bytes(&ok(world.save_bytes())));
         assert!(
             reopened
-                .confirm_charter_inquiry(review.clone(), |_| panic!("stale writer"))
+                .confirm_charter_inquiry::<()>(review.clone(), |_| panic!("stale writer"))
                 .is_err()
         );
         ok(world.request_launch(world.snapshot().tick));
         assert!(
             world
-                .confirm_charter_inquiry(review, |_| panic!("departed writer"))
+                .confirm_charter_inquiry::<()>(review, |_| panic!("departed writer"))
                 .is_err()
         );
         let review = ok(reopened.review_charter_inquiry());
