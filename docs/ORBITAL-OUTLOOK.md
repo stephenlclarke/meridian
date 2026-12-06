@@ -41,6 +41,8 @@ single reward and the cancellation path after an unread loss.
 
 G05 and G10 have separate identities, authority and receipts. Their simultaneous
 marker visibility needs the shared nearest-world-hit integration. The source
-regressions cover the destruction of a completed marker and a fatal solar
-approach with both passengers aboard. Collision and missile interactions still
-need qualification against the original marker loss rules.
+regressions cover destruction of both unread and completed markers by lasers
+and a fatal solar approach with both passengers aboard. The original marker
+loss tests use lasers. Missile and hull contact against script-owned markers,
+individual cabin failure, and the original passenger evacuation receipt
+require shared simulation support.
