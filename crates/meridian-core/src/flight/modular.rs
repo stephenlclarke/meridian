@@ -1108,7 +1108,7 @@ impl State {
             } else if let ModuleAction::Dispatch(action) = e.action {
                 match action {
                     DispatchAction::Collect(_) => super::AccountEffect::ObserveFuel(
-                        u16::try_from(e.item).map_err(|_| INVALID)?,
+                        dispatch::collection_terms(e.item).ok_or(INVALID)?.0,
                     ),
                     DispatchAction::Receive => {
                         super::AccountEffect::Reward(ledger.dispatch.earnings - previous_earnings)

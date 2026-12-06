@@ -36,7 +36,7 @@
     },
     "flight/modular.rs": {
       "beforeSHA256": "8b283afe8346cafc12e59d872122c2893c184f8840e96f77b93569c468f1e113",
-      "afterSHA256": "ab7432fc13fd93a1fae5f3e51d8b409ec792629afdf910233266cb575fad0748",
+      "afterSHA256": "a11fcdf203141c6c88f3c38959e5bae77d896cef04d59c5414f46b97e5097c83",
       "hunks": [
         {
           "offset": 398,
@@ -44,32 +44,37 @@
           "after": "pub use dispatch::{DispatchAction, DispatchOffer, DispatchRecord, DispatchTerminal};\n"
         },
         {
-          "offset": 42497,
+          "offset": 40761,
+          "before": "                        u16::try_from(e.item).map_err(|_| INVALID)?,\n",
+          "after": "                        dispatch::collection_terms(e.item).ok_or(INVALID)?.0,\n"
+        },
+        {
+          "offset": 42506,
           "before": "    pub(super) fn contract_occupancy(&self) -> (usize, usize) {\n",
           "after": "    pub(super) fn contract_occupancy(&self, carrier_destroyed: bool) -> (usize, usize) {\n"
         },
         {
-          "offset": 42951,
+          "offset": 42960,
           "before": "        let (dispatch_records, dispatch_active) = self.dispatch_occupancy();\n",
           "after": "        let (dispatch_records, dispatch_active) = self.dispatch_occupancy(carrier_destroyed);\n"
         },
         {
-          "offset": 58071,
+          "offset": 58080,
           "before": "        let allowance = if world.test_tank_custody_clear() && self.contract_occupancy().1 == 0 {\n",
           "after": "        let carrier_destroyed = world.dispatch_carrier_destroyed();\n        let allowance = if world.test_tank_custody_clear()\n            && self.contract_occupancy(carrier_destroyed).1 == 0\n        {\n"
         },
         {
-          "offset": 58816,
+          "offset": 58825,
           "before": "        if self.contract_hold_tonnes().map_err(|_| INVALID)? != ledger.contract_hold_tonnes() {\n",
           "after": "        ledger.dispatch.settle_carrier_loss(world)?;\n        if self\n            .contract_hold_tonnes(carrier_destroyed)\n            .map_err(|_| INVALID)?\n            != ledger.contract_hold_tonnes()\n        {\n"
         },
         {
-          "offset": 86412,
+          "offset": 86421,
           "before": "                u64::from(account.fuel_tenths())\n",
           "after": "                dispatch::collection_fuel(account.fuel_tenths())\n"
         },
         {
-          "offset": 90731,
+          "offset": 90740,
           "before": "                    u64::from(current.fuel_tenths())\n",
           "after": "                    dispatch::collection_fuel(current.fuel_tenths())\n"
         }

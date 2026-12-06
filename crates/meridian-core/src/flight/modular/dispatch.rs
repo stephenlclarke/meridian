@@ -53,6 +53,13 @@ pub(super) fn collection_fuel(fuel: u16) -> u64 {
     FROZEN_OFFER | u64::from(fuel)
 }
 
+pub(super) fn collection_terms(item: u64) -> Option<(u16, bool)> {
+    Some((
+        u16::try_from(item & !FROZEN_OFFER).ok()?,
+        item & FROZEN_OFFER != 0,
+    ))
+}
+
 #[derive(Default)]
 pub(super) struct Dispatch {
     pub(super) records: Vec<DispatchRecord>,
@@ -210,9 +217,8 @@ impl Ledger {
     ) -> Result<(), ModuleError> {
         match action {
             DispatchAction::Collect(row) => {
-                let frozen = event.item & FROZEN_OFFER != 0;
-                let fuel = u16::try_from(event.item & !FROZEN_OFFER)
-                    .map_err(|_| ModuleError::DispatchUnavailable)?;
+                let (fuel, frozen) =
+                    collection_terms(event.item).ok_or(ModuleError::DispatchUnavailable)?;
                 let capacity = fuel_capacity(self.fuel_storage_count());
                 let reach = self.jump_reach_ly();
                 if fuel > capacity {
