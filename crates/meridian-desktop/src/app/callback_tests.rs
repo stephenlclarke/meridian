@@ -2099,3 +2099,56 @@ fn shift_j_shows_the_actual_earned_cabin_journey_after_cold_profile_continue() {
     );
     assert_eq!(ok(app.game.world.save_bytes()), before);
 }
+
+#[test]
+fn avenor_defensive_consent_cancel_and_close_use_normal_station_keys_and_storage() {
+    let directory = TestDirectory::new();
+    let mut app = app(&directory);
+    let path = directory.0.join("commander.meridian");
+    ok(app.game.save());
+    let opening = ok(std::fs::read(&path));
+    app.modifiers = winit::keyboard::ModifiersState::SHIFT;
+    assert!(app.route_training_shortcut(KeyCode::Digit6, false));
+    assert_eq!(
+        app.game
+            .session
+            .pending_defensive
+            .map(|review| review.action()),
+        Some(meridian_core::DefensiveAction::Accept)
+    );
+    app.game_key(KeyCode::KeyB);
+    assert_eq!(ok(std::fs::read(&path)), opening);
+    assert_eq!(app.game.world.defensive_snapshot().attempts, 0);
+    assert!(app.route_training_shortcut(KeyCode::Digit6, false));
+    let previous = directory.0.join("previous-slot");
+    ok(std::fs::rename(&path, &previous));
+    ok(std::fs::create_dir(&path));
+    app.game_key(KeyCode::Enter);
+    assert_eq!(app.game.world.defensive_snapshot().attempts, 0);
+    assert_eq!(ok(std::fs::read(&previous)), opening);
+    ok(std::fs::remove_dir(&path));
+    ok(std::fs::rename(&previous, &path));
+    assert!(app.route_training_shortcut(KeyCode::Digit6, false));
+    app.game_key(KeyCode::Enter);
+    assert!(app.game.world.defensive_snapshot().active);
+    let accepted = app.game.world.defensive_snapshot();
+    drop(app);
+    let mut restored = open(&directory.0);
+    ok(restored.continue_saved());
+    assert_eq!(restored.world.defensive_snapshot(), accepted);
+    let mut app = App::with_profile(restored);
+    app.modifiers = winit::keyboard::ModifiersState::SHIFT;
+    assert!(app.route_training_shortcut(KeyCode::Digit7, false));
+    app.game_key(KeyCode::Enter);
+    assert_eq!(
+        app.game.world.defensive_snapshot().last_outcome,
+        Some(meridian_core::DefensiveOutcome::Abandoned)
+    );
+    assert!(app.route_training_shortcut(KeyCode::Digit8, false));
+    assert!(
+        app.game
+            .lines(true, None)
+            .iter()
+            .any(|s| s.contains("DEFENSIVE FLIGHT"))
+    );
+}

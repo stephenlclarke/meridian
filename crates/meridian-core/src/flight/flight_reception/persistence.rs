@@ -58,8 +58,10 @@ impl State {
     ) -> Result<(), SaveError> {
         let (own_records, own_active) = self.occupancy();
         let (t04_records, t04_active) = world.navigation_trade.occupancy();
+        let (defensive_records, defensive_active) = world.defensive.occupancy();
         let (passenger_records, passenger_active) = world.modular.passenger_occupancy();
         let records = own_records
+            + defensive_records
             + passenger_records
             + t04_records
             + history.len()
@@ -69,6 +71,7 @@ impl State {
                 .as_ref()
                 .map_or(0, |s| s.state.retained_mission_records());
         let active = own_active
+            + defensive_active
             + passenger_active
             + t04_active
             + usize::from(practice.is_some_and(|p| !p.reception_is_terminal()))
@@ -247,7 +250,7 @@ impl Attempt {
         Ok(())
     }
 }
-fn validate_dock(
+pub(in crate::flight) fn validate_dock(
     d: DockContext,
     world: &World,
     nav: SavedNavigationSummary,

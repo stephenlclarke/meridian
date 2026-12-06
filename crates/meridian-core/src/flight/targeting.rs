@@ -357,6 +357,9 @@ impl World {
         Ok(next.is_some())
     }
 
+    pub(in crate::flight) fn targeting_is_manual_for_practice(&self) -> bool {
+        self.targeting.selected.is_none() || self.manual_scanner_target()
+    }
     pub fn manual_scanner_target(&self) -> bool {
         self.targeting.scanner
             && self.targeting.selected.is_some()

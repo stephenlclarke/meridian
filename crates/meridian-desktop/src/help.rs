@@ -110,6 +110,9 @@ impl Panel {
             panel.lines.push(
                 "Shift+1/2 Lesson review/cancel | Shift+3/4/5 Gunnery review/receive/close".into(),
             );
+            panel
+                .lines
+                .push("Shift+6/7/8 Defensive flight review/close/course".into());
             panel.lines.insert(
                 1,
                 "1 Galaxy | 2 System | 3 Showroom | 4 Market | 5 Equipment".into(),
@@ -173,7 +176,7 @@ impl Panel {
                 "T Lock selected ship for missiles | 8 Next missile target | 9 Arm / safe",
                 "= Launch missile | - Safe/clear target | K E.C.M. (22 energy)",
                 "J Jump | Shift+J Clue Journal | P Pause | Shift+4 Reception | Shift+5 Close",
-                "Shift+1 Flight lesson | Shift+2 Cancel | C Lesson details",
+                "Shift+1 Flight lesson | Shift+2 Cancel | C Lesson details | Shift+8 T03 course",
                 "Tab Next scanner target (no core: mark) | F Manual/assist | Delete Release",
                 "Basic aligns | Advanced approaches | Docking+nav docks | Specialists auto-work",
                 "I Mission details | Shift+I Target details | Occupied: Enter/Escape",
@@ -216,6 +219,7 @@ impl Panel {
                 "Enter Confirm review | B Cancel review",
                 "Shift+1 Flight lesson | Shift+2 Cancel | C Lesson details",
                 "Shift+5 Close practice | Shift+4 Reception | Shift+3 Practice review",
+                "Shift+6/7/8 Defensive flight review/close/course",
                 "7 Trade goal | R from goal to review | 6 Review cancellation",
                 "Ctrl+S Save | Ctrl+R Reload | Ctrl+Enter Fullscreen | Escape Save/Quit",
             ],

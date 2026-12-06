@@ -576,6 +576,9 @@ impl PreparedPulseImpact {
             .as_mut()
             .ok_or(FireError::NoCommander)?
             .apply_ordinary_legal(self.legal);
+        if let Some(hit) = self.hit {
+            world.defensive_ordinary_impact(hit);
+        }
         world.combat = self.next;
         world.pulse = self.pulse;
         world.damage = self.damage;

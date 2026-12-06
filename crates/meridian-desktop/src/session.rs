@@ -24,6 +24,9 @@ pub enum Action {
     TradeLessonDetails,
     MarketTradeLesson(CommodityId),
     ChartTradeLesson(SystemId),
+    DefensiveReview,
+    DefensiveClose,
+    DefensiveDetails,
     ReviewFlightLesson,
     CancelFlightLesson,
     FlightLessonDetails,
@@ -98,6 +101,8 @@ pub struct Session {
     pending: Option<(Review, Choice)>,
     pub(crate) pending_trade: Option<NavigationTradeReview>,
     show_trade_lesson: bool,
+    pub(crate) pending_defensive: Option<meridian_core::DefensiveReview>,
+    defensive_details: bool,
     pub(crate) pending_flight: Option<FlightReceptionReview>,
     show_flight_lesson: bool,
     pub(crate) pending_practice: Option<PracticeSelection>,
@@ -115,6 +120,8 @@ impl Default for Session {
             pending: None,
             pending_trade: None,
             show_trade_lesson: false,
+            pending_defensive: None,
+            defensive_details: false,
             pending_flight: None,
             show_flight_lesson: false,
             pending_practice: None,
@@ -148,6 +155,8 @@ impl Session {
     pub fn invalidate(&mut self) {
         self.pending_trade = None;
         self.show_trade_lesson = false;
+        self.pending_defensive = None;
+        self.defensive_details = false;
         self.pending_flight = None;
         self.show_flight_lesson = false;
         self.pending = None;
@@ -343,6 +352,9 @@ impl Session {
         if self.pending_trade.take().is_some() && matches!(action, Action::Back) {
             return Ok("Trade lesson review cancelled.".into());
         }
+        if self.pending_defensive.take().is_some() && matches!(action, Action::Back) {
+            return Ok("Defensive flight review cancelled".into());
+        }
         if self.pending_flight.take().is_some() && matches!(action, Action::Back) {
             return Ok("Flight lesson review cancelled.".into());
         }
@@ -390,6 +402,27 @@ impl Session {
                 }
                 self.show_trade_lesson = true;
                 Ok("Navigation and trade lesson. R reviews the next station action.".into())
+            }
+            Action::DefensiveDetails => {
+                self.invalidate();
+                self.defensive_details = true;
+                Ok("Defensive flight course".into())
+            }
+            Action::DefensiveReview | Action::DefensiveClose => {
+                self.invalidate();
+                let kind = if matches!(action, Action::DefensiveClose) {
+                    meridian_core::DefensiveAction::Close
+                } else if world.defensive_snapshot().active {
+                    meridian_core::DefensiveAction::Receive
+                } else {
+                    meridian_core::DefensiveAction::Accept
+                };
+                self.pending_defensive = Some(
+                    world
+                        .review_defensive(kind, world.snapshot().tick)
+                        .map_err(|e| e.to_string())?,
+                );
+                Ok(crate::defensive_lesson::title(kind).into())
             }
             Action::ReviewFlightLesson | Action::CancelFlightLesson => {
                 self.review_flight_lesson(world, action)
@@ -847,6 +880,8 @@ impl Session {
     pub fn help_review(&self) -> Option<&'static str> {
         if self.pending_trade.is_some() {
             Some("Trade lesson review")
+        } else if self.pending_defensive.is_some() {
+            Some("Defensive flight review")
         } else if self.pending_flight.is_some() {
             Some("Flight lesson review")
         } else if self.pending_practice.is_some() {
@@ -861,6 +896,7 @@ impl Session {
     pub(crate) fn hud_panel_open(&self) -> bool {
         self.help_review().is_some()
             || self.show_trade_lesson
+            || self.defensive_details
             || self.show_flight_lesson
             || self.mission_details.is_some()
             || self.equipment_open
@@ -912,6 +948,16 @@ impl Session {
                 selected,
                 &mut lines,
             );
+            return lines;
+        }
+        if let Some(r) = self.pending_defensive {
+            lines.push(crate::defensive_lesson::title(r.action()).into());
+            append_paragraph(&mut lines, crate::defensive_lesson::terms(r.action()));
+            lines.push("Enter confirms and saves | B goes back".into());
+            return lines;
+        }
+        if self.defensive_details {
+            lines.extend(crate::defensive_lesson::details(world));
             return lines;
         }
         if self.append_flight_lesson_panel(world, &mut lines) {

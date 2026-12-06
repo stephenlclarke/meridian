@@ -1250,6 +1250,9 @@ impl App {
             KeyCode::Digit3 => Action::ReviewPractice,
             KeyCode::Digit4 => Action::ReviewPracticeReception,
             KeyCode::Digit5 => Action::ReviewPracticeClosure,
+            KeyCode::Digit6 => Action::DefensiveReview,
+            KeyCode::Digit7 => Action::DefensiveClose,
+            KeyCode::Digit8 => Action::DefensiveDetails,
             _ => return false,
         };
         if repeat || !self.game.playing() || self.quit_failed || player_destroyed(&self.game.world)
@@ -1744,7 +1747,7 @@ impl App {
                 snapshot,
                 mule_frame.as_ref(),
             );
-            let practice = self.game.world.practice_snapshot();
+            let practice = self.game.world.visible_practice_beacons();
             let targeting = Self::target_readout(&self.game.world);
             if let Some(c) = &mut cockpit
                 && c.flight.mode != FlightMode::Docked
@@ -1780,7 +1783,7 @@ impl App {
                         visual: self.mining,
                     }),
                     missiles: &self.missile_bodies,
-                    practice: practice.as_ref().and_then(|state| state.beacons.as_ref()),
+                    practice: practice.as_ref(),
                     celestial: celestial_scene.as_ref(),
                     docked: docked_frame.as_ref(),
                     docked_planet: docked_planet.as_ref(),

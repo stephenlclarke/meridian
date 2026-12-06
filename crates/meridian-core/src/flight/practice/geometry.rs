@@ -2,14 +2,14 @@ use super::{OFFSETS, PRACTICE_HALF_SIDE, VOLUME_OFFSET, VOLUME_RADIUS};
 use crate::docking::{RigidPose, StationPose, Vec3};
 use crate::station::OriginalStationData;
 
-pub(super) fn beacon_pose(frame: RigidPose, ordinal: usize) -> RigidPose {
+pub(in crate::flight) fn beacon_pose(frame: RigidPose, ordinal: usize) -> RigidPose {
     RigidPose {
         position: add(frame.position, frame.orientation.apply(OFFSETS[ordinal])),
         orientation: frame.orientation,
     }
 }
 
-pub(super) fn range_clear(
+pub(in crate::flight) fn range_clear(
     data: &OriginalStationData,
     station: StationPose,
     player: RigidPose,
@@ -38,7 +38,7 @@ pub(super) fn nearest(
     nearest_segment(frame, ray, crate::PULSE_RANGE, station_distance)
 }
 
-pub(super) fn nearest_segment(
+pub(in crate::flight) fn nearest_segment(
     frame: RigidPose,
     ray: RigidPose,
     range: f64,

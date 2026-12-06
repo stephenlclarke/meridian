@@ -146,6 +146,10 @@ const INVALID: SaveError = SaveError::InvalidState("owned EMP provenance, fit or
 const MAX_EQUIPMENT_EVENTS: usize = 128;
 const MAX_PULSES: usize = 16;
 impl State {
+    pub(in crate::flight) fn release_count(&self) -> usize {
+        self.pulses.len()
+    }
+
     pub(in crate::flight) fn owned(&self) -> Result<Option<OwnedEmp>, SaveError> {
         let mut item: Option<OwnedEmp> = None;
         let mut suspended = false;

@@ -4,7 +4,7 @@ use crate::docking::{RigidPose, Vec3};
 use crate::navigation::{DockContext, NavigationState, SystemId};
 use crate::station::OriginalStationData;
 
-mod geometry;
+pub(super) mod geometry;
 pub(super) mod lifecycle;
 pub use lifecycle::{
     PRACTICE_MAX_OFFERS, PracticeAttemptId, PracticeAttemptSnapshot, PracticeClosureReview,
@@ -17,13 +17,13 @@ pub use reception::{
 };
 
 pub const PRACTICE_HALF_SIDE: f64 = 3.0;
-const OFFSETS: [Vec3; 3] = [
+pub(super) const OFFSETS: [Vec3; 3] = [
     Vec3::new(-120.0, 0.0, 1500.0),
     Vec3::new(0.0, 0.0, 1800.0),
     Vec3::new(120.0, 0.0, 2100.0),
 ];
-const VOLUME_OFFSET: Vec3 = Vec3::new(0.0, 0.0, 1800.0);
-const VOLUME_RADIUS: f64 = 650.0;
+pub(super) const VOLUME_OFFSET: Vec3 = Vec3::new(0.0, 0.0, 1800.0);
+pub(super) const VOLUME_RADIUS: f64 = 650.0;
 const FLASH_TICKS: u64 = 9;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -116,18 +116,18 @@ pub struct PracticeSnapshot {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct RecordedPose {
+pub(super) struct RecordedPose {
     position: [f32; 3],
     orientation: [f32; 4],
 }
 impl RecordedPose {
-    fn from_snapshot(snapshot: Snapshot) -> Self {
+    pub(super) fn from_snapshot(snapshot: Snapshot) -> Self {
         Self {
             position: snapshot.position,
             orientation: snapshot.orientation,
         }
     }
-    fn pose(self) -> Option<RigidPose> {
+    pub(super) fn pose(self) -> Option<RigidPose> {
         flight_pose(self.position, self.orientation)
     }
 }
@@ -162,6 +162,23 @@ pub(super) struct Practice {
     pub(super) reception: reception::Reception,
     pub(super) ordinary_hit: Option<super::OrdinaryImpact>,
     pub(super) pending_missiles: u8,
+}
+pub(super) fn inert_beacon(
+    dock: DockContext,
+    frame: RigidPose,
+    ordinal: usize,
+) -> PracticeBeaconSnapshot {
+    PracticeBeaconSnapshot {
+        id: PracticeBeaconId {
+            owner: dock.owner().seed(),
+            visit: dock.visit() + 1,
+            ordinal: ordinal as u8,
+        },
+        pose: geometry::beacon_pose(frame, ordinal),
+        hit: false,
+        flashing: false,
+        missile_hit: None,
+    }
 }
 impl Practice {
     pub(super) fn consent_visit(self) -> u64 {
@@ -452,6 +469,9 @@ impl PreparedPracticeConfirmation<'_> {
 
 impl World {
     pub fn review_practice(&self, expected_tick: u64) -> Result<PracticeReview, PracticeError> {
+        if self.defensive.occupancy().1 != 0 {
+            return Err(PracticeError::AlreadyConsented);
+        }
         if expected_tick != self.state.tick {
             return Err(PracticeError::StaleReview);
         }

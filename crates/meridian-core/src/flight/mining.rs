@@ -319,6 +319,7 @@ impl World {
         self.pulse = pulse;
         self.combat = combat;
         self.damage = damage;
+        self.defensive_failure(super::DefensiveFailure::Discharge);
         Ok(MiningShot {
             contact,
             item_id: actual.item,

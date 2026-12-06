@@ -834,6 +834,7 @@ impl World {
         self.xyzzy.records.push(record);
         self.commander_account = Some(account);
         if first_medusa {
+            self.defensive_failure(super::DefensiveFailure::Interrupted);
             self.modular.bind_mount_issue(self.xyzzy_medusa_issue());
             // Exchange the bay with the hull before any module replays the retained cargo.
             self.fit_xyzzy_cargo_bay(review)?;

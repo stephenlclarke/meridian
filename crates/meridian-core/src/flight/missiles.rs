@@ -594,6 +594,7 @@ impl World {
             self.ecm = old_ecm;
             return Err(MissileError::SaveRefused);
         }
+        self.defensive_failure(super::DefensiveFailure::Discharge);
         Ok(origin)
     }
     pub(super) fn clear_missing_missile_lock(

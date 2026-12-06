@@ -538,6 +538,26 @@ impl Profile {
             );
         }
         if matches!(action, Action::Confirm)
+            && let Some(review) = self.session.pending_defensive.take()
+        {
+            let prepared = self
+                .world
+                .prepare_defensive(review, self.world.snapshot().tick)
+                .map_err(|e| e.to_string())?;
+            let published = self
+                .store
+                .as_ref()
+                .ok_or("A writable commander save is required")?
+                .save(prepared.bytes(), MAX_SAVE_FILE_BYTES)
+                .map_err(|e| format!("Defensive flight confirmation could not be saved: {e}"))?;
+            prepared.commit();
+            self.has_save = true;
+            return publication_message(
+                published,
+                "Defensive flight confirmed and saved. Shift+8 shows the course.".into(),
+            );
+        }
+        if matches!(action, Action::Confirm)
             && let Some(review) = self.session.pending_flight.take()
         {
             let prepared = self

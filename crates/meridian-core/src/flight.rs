@@ -43,6 +43,11 @@ pub use occupied_salvage::{
 pub use targeting::{
     TargetFilter, TargetIdentity, TargetMode, TargetingSnapshot, TargetingViewport,
 };
+mod defensive;
+pub use defensive::{
+    DefensiveAction, DefensiveError, DefensiveFailure, DefensiveOutcome, DefensiveReview,
+    DefensiveSnapshot, PreparedDefensive,
+};
 mod flight_reception;
 pub use flight_reception::{
     FLIGHT_RECEPTION_MAX_BERTH_RECORDS, FlightReceptionAction, FlightReceptionAttemptSnapshot,
@@ -224,6 +229,7 @@ pub struct World {
     ecm: ecm::State,
     occupied_salvage: occupied_salvage::State,
     navigation_trade: navigation_trade::State,
+    defensive: defensive::State,
     flight_reception: flight_reception::State,
     practice: Option<practice::Practice>,
     practice_history: Vec<practice::Practice>,
@@ -278,6 +284,7 @@ impl World {
             ecm: ecm::State::default(),
             occupied_salvage: occupied_salvage::State::default(),
             navigation_trade: navigation_trade::State::default(),
+            defensive: defensive::State::default(),
             flight_reception: flight_reception::State::default(),
             practice: None,
             practice_history: Vec::new(),
@@ -587,6 +594,7 @@ impl World {
         self.ecm = ecm;
         self.missiles.berth();
         self.mule_renas = mule_renas;
+        self.defensive_launched();
         if let Some((session, epoch)) = self.freight_session.as_mut().zip(mission_epoch) {
             session.publish_launch(epoch);
         }
@@ -606,6 +614,7 @@ impl World {
         if let Some(result) = self.controlled_hull_step(input) {
             return result;
         }
+        let defensive_before = self.defensive_before_step();
         let previous_targeting = self.targeting.clone();
         let previous_docking = self.auto_docking;
         let occupied_motion = self.occupied_motion_opening();
@@ -623,6 +632,7 @@ impl World {
             // A stop releases guidance and returns temporarily selected equipment on
             // the accepted tick, including when no further flight input follows.
             self.advance_selected_work();
+            self.advance_defensive(defensive_before);
         }
         result
     }
@@ -1013,6 +1023,7 @@ impl World {
         self.pulse = prepared.pulse;
         self.damage = damage;
         self.solar = solar;
+        let released_emp = emp.state.release_count() != self.emp.release_count();
         self.emp = emp.state;
         self.ecm = ecm;
         self.mining = mining;
@@ -1027,6 +1038,12 @@ impl World {
         }
         self.state = next;
         self.navigation = navigation;
+        if released_emp {
+            self.defensive_failure(DefensiveFailure::Discharge);
+        }
+        if let Some(hit) = self.combat.last_impact().filter(|h| h.tick == next.tick) {
+            self.defensive_ordinary_impact(hit);
+        }
         if entry && let Some(dock) = navigation.and_then(NavigationState::dock) {
             self.modular.record_berth(dock);
         }
