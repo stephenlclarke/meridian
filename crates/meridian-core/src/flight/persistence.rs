@@ -803,23 +803,27 @@ impl World {
         // Refuse unbound reducer damage with its established boundary before the
         // missile graph checks the numeric shield result against retained origins.
         self.combat.validate_damage_boundary(self)?;
+        // Use all candidate owners together before publishing or opening the save.
+        let (records, active) = self.projected_service_occupancy(
+            lesson,
+            practice,
+            history,
+            commerce.lesson,
+            commerce.modular,
+        );
+        if records > super::flight_reception::MAX_RECORDS
+            || active > super::flight_reception::MAX_ACTIVE
+        {
+            return Err(SaveError::InvalidState("original service capacity"));
+        }
         self.validate_practice_ledger(practice, history, trace, nav)?;
         // Preserve the established lesson-specific refusal before the newly exact
         // shared player-pool replay checks the same altered weapon resources.
         for attempt in practice::lifecycle::lessons(practice, history) {
             attempt.validate(nav, navigation, self.state, station, self)?;
         }
-        lesson.validate(self, nav, practice, history)?;
-        commerce.lesson.validate(
-            self,
-            commerce,
-            nav,
-            lesson.occupancy(),
-            (
-                history.len() + usize::from(practice.is_some()),
-                usize::from(practice.is_some_and(|p| !p.reception_is_terminal())),
-            ),
-        )?;
+        lesson.validate(self, nav)?;
+        commerce.lesson.validate(self, commerce, nav)?;
         let modular = commerce.modular.ledger(self, account)?;
         if modular.shield_grade() != Some(self.combat.shields().grade()) {
             return Err(SaveError::InvalidState(
