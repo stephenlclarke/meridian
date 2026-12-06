@@ -1230,6 +1230,23 @@ mod tests {
                 .unwrap()
         );
         assert_eq!(world.unidentified_selected_ship().unwrap().id, actor.id);
+        for view in [FlightView::Rear, FlightView::Left, FlightView::Right] {
+            world.request_flight_view(view, tick).unwrap();
+            assert_eq!(
+                world.targeting_snapshot().unwrap().identity,
+                TargetIdentity::Ship(actor.id)
+            );
+            assert!(world.unidentified_selected_ship().is_none());
+            assert!(
+                world
+                    .prepare_visible_ship(actor.id, tick)
+                    .unwrap()
+                    .is_none()
+            );
+            assert_eq!(world.identified_ship_count(), 0);
+        }
+        world.request_flight_view(FlightView::Front, tick).unwrap();
+
         assert!(
             world
                 .prepare_visible_ship(actor.id, tick + 1)

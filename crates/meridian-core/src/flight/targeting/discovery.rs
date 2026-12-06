@@ -194,7 +194,10 @@ impl World {
 
     /// Only the current selected physical ship can be submitted for front-view mesh clipping.
     pub fn unidentified_selected_ship(&self) -> Option<NpcSnapshot> {
-        if self.is_paused() || self.discovery.0.len() == 2 {
+        if self.is_paused()
+            || self.flight_view() != crate::FlightView::Front
+            || self.discovery.0.len() == 2
+        {
             return None;
         }
         let (Some(tier), Candidate::Ship(actor)) = self.current_target()? else {
