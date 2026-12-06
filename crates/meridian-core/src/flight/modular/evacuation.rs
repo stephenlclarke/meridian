@@ -5,6 +5,10 @@ use super::{Event, Ledger, ModuleAction, ModuleError, PassageStatus, PassengerAc
 use crate::navigation::{DockContext, DockOrigin, SystemId};
 
 pub(super) const REWARD_TENTHS: u32 = 10_650;
+const MAX_OFFERS: u8 = 64;
+const MAX_REPLIES: u16 = 256;
+// The final office visit can withdraw four superseded replies and publish four final replies.
+const WITHDRAWAL_REPLIES: u16 = 8;
 const BATCH: &str = "avenor-orbital-evacuation-01";
 const ROSTER: [(&str, &str); 4] = [
     ("sera-venn", "Sera Venn"),
@@ -140,13 +144,17 @@ impl Evacuation {
         }
     }
 
-    fn record_offer(&mut self, offer: Offer, status: PassageStatus) -> Result<(), ModuleError> {
-        if self.offers >= 64 || self.reply_count > 248 {
+    pub(super) fn has_withdrawal_room(&self) -> bool {
+        self.offers < MAX_OFFERS && self.reply_count <= MAX_REPLIES - WITHDRAWAL_REPLIES
+    }
+
+    fn record_offer(&mut self, offer: Offer) -> Result<(), ModuleError> {
+        let status = offer.replies[0].status;
+        if !self.has_withdrawal_room() {
             return Err(ModuleError::Capacity);
         }
         if let Some(previous) = self.offer {
-            let withdrawn = status == PassageStatus::Cancelled
-                || previous.dock != offer.dock
+            let withdrawn = previous.dock != offer.dock
                 || previous.epoch != offer.epoch
                 || previous.fit_revision != offer.fit_revision;
             for (prior, current) in previous.replies.iter().zip(offer.replies) {
@@ -270,8 +278,7 @@ impl Ledger {
         match action {
             PassengerAction::RequestReplies if self.evacuation.aboard.is_none() => {
                 let offer = self.evacuation_offer(event, false)?;
-                self.evacuation
-                    .record_offer(offer, offer.replies[0].status)?;
+                self.evacuation.record_offer(offer)?;
             }
             PassengerAction::Board if self.evacuation.aboard.is_none() => {
                 let current = self.evacuation_offer(event, false)?;
@@ -321,8 +328,9 @@ impl Ledger {
                     }
                 } else if !receiving && self.evacuation.offer.is_some() {
                     let final_offer = self.evacuation_offer(event, true)?;
-                    self.evacuation
-                        .record_offer(final_offer, PassageStatus::Cancelled)?;
+                    // The terminal event owns the final offer and all four withdrawals. This
+                    // also closes an older waiting save that already spent its request budget.
+                    self.evacuation.offer = Some(final_offer);
                 } else {
                     return Err(ModuleError::PassageConsent);
                 }

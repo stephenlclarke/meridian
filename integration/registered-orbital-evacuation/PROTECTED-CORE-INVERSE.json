@@ -13,7 +13,7 @@
       ]
     },
     "flight/modular.rs": {
-      "afterSHA256": "e038e0ac25a4570ee9d324cc467fd4ef4bb62e6a446ce37f9e4872defc0d7906",
+      "afterSHA256": "7e10b895fdb4c602ea09940effe846452a3505449d9975c185ee363fcc4426e2",
       "beforeSHA256": "94732aaa6d6662b0aa70119bcadfe2429a4de2a06f6800b1d6280f8875ce64b0",
       "hunks": [
         {
@@ -127,24 +127,24 @@
           "offset": 88202
         },
         {
-          "after": "        let event = Event {\n            xyzzy: false,\n            action,\n            item,\n            dock,\n            tick,\n            revision: account.revision(),\n        };\n        if matches!(action, ModuleAction::OrbitalEvacuation(_)) {\n            ledger.evacuation.validate_context(self, event)?;\n        }\n        ledger.apply(event, 0)?;\n",
+          "after": "        let event = Event {\n            xyzzy: false,\n            action,\n            item,\n            dock,\n            tick,\n            revision: account.revision(),\n        };\n        if matches!(action, ModuleAction::OrbitalEvacuation(_)) {\n            ledger.evacuation.validate_context(self, event)?;\n        }\n        ledger.apply(event, 0)?;\n        if action == ModuleAction::OrbitalEvacuation(PassengerAction::RequestReplies)\n            && !ledger.evacuation.has_withdrawal_room()\n        {\n            return Err(ModuleError::Capacity);\n        }\n",
           "before": "        ledger.apply(\n            Event {\n                xyzzy: false,\n                action,\n                item,\n                dock,\n                tick,\n                revision: account.revision(),\n            },\n            0,\n        )?;\n",
           "offset": 88961
         },
         {
           "after": "                ModuleAction::OrbitalEvacuation(action) => evacuation::receipt_data(self, action)?,\n",
           "before": "",
-          "offset": 92371
+          "offset": 92580
         },
         {
           "after": "        let account = if let Some((action, family)) = review.action.passenger_action() {\n",
           "before": "        let account = if let Some((action, outlook)) = review.action.passenger_action() {\n",
-          "offset": 94396
+          "offset": 94605
         },
         {
           "after": "                family.reward()\n",
           "before": "                if outlook {\n                    outlook::REWARD_TENTHS\n                } else {\n                    PASSAGE_REWARD_TENTHS\n                }\n",
-          "offset": 94568
+          "offset": 94777
         }
       ]
     },

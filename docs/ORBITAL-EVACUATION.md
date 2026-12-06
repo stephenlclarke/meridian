@@ -21,7 +21,8 @@ one group per commander. The trip has no deadline, deposit or mission cargo.
    cabins.
 
 At Avenor, the office can withdraw all four requests before boarding. After
-boarding, Avenor care can receive all four without payment. Either action
+boarding, Avenor care can receive all four without payment. The office reserves
+room for withdrawal even after repeated refused offers. Either action
 closes the finite group. If the occupied ship is destroyed, Continue retains
 the original boarding and the shared carrier-loss receipt. The commander
 earns no fee or clue from a loss.

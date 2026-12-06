@@ -365,3 +365,31 @@ fn evacuation_respects_stasis_and_the_shared_three_service_limit() {
     assert_eq!(reload(&world).original_service_occupancy().1, 3);
     assert_eq!(review(&world, G05(Board)), Err(ModuleError::Capacity));
 }
+
+#[test]
+fn refused_offers_leave_room_for_withdrawal_after_continue() {
+    let mut world = World::new_commander(14532).unwrap();
+    for _ in 0..62 {
+        confirm(&mut world, G14(RequestReplies));
+    }
+    assert_eq!(
+        review(&world, G14(RequestReplies)),
+        Err(ModuleError::Capacity)
+    );
+    assert!(review(&world, G14(Board)).is_err());
+    let mut cold = reload(&world);
+    assert!(!cold.evacuation_passengers().unwrap().reply_is_current);
+    confirm(&mut cold, G14(Cancel));
+    let terminal = reload(&cold).evacuation_passengers().unwrap();
+    assert_eq!(terminal.status, PassageStatus::Cancelled);
+    assert!(
+        terminal
+            .replies
+            .unwrap()
+            .iter()
+            .all(|r| r.status == PassageStatus::Cancelled)
+    );
+    assert_eq!(terminal.terminal.unwrap().boarding, None);
+    assert_eq!(cold.credits_tenths(), Some(7200));
+    assert!(review(&cold, G14(Cancel)).is_err());
+}

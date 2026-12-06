@@ -2334,6 +2334,11 @@ impl World {
             ledger.evacuation.validate_context(self, event)?;
         }
         ledger.apply(event, 0)?;
+        if action == ModuleAction::OrbitalEvacuation(PassengerAction::RequestReplies)
+            && !ledger.evacuation.has_withdrawal_room()
+        {
+            return Err(ModuleError::Capacity);
+        }
         let allowance = if was_outside_ordinary_budget
             && (matches!(action, ModuleAction::Store { .. })
                 || (action == ModuleAction::Passenger(PassengerAction::RequestReplies)
