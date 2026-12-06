@@ -15,6 +15,7 @@ import unittest
 from unittest import mock
 
 import prepare_onager_geometry as onager
+import prepare_onager_studio as studio
 import verify_onager_geometry as proof
 
 
@@ -26,6 +27,27 @@ class TestOnagerSources(unittest.TestCase):
         manifest = json.loads((onager.ASSETS / 'SOURCE-GEOMETRY.json').read_bytes())
         self.assertEqual(manifest['metresPerSourceUnit'], 1)
         self.assertEqual((manifest['native']['faces'], manifest['native']['faceLimit']), (236, 512))
+
+    def test_studio_rebuild_preserves_each_original_group_and_native_material(self):
+        expected = studio.OUTPUT.read_bytes()
+        original = tomllib.loads((onager.ASSETS / 'resource.toml').read_text())
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / 'onager.json'
+            with mock.patch.object(studio, 'OUTPUT', output):
+                studio.main([])
+                self.assertEqual(output.read_bytes(), expected)
+                studio.main(['--check'])
+                output.write_bytes(b'stale')
+                with self.assertRaisesRegex(ValueError, 'Changed Onager Studio package'):
+                    studio.main(['--check'])
+                self.assertEqual(output.read_bytes(), b'stale')
+        package = json.loads(expected)
+        captured = bytes(package['detail']['groups'] + package['native']['groups'])
+        self.assertEqual(captured, (onager.ASSETS / 'source-piece-membership.bin').read_bytes())
+        self.assertEqual(package['nativeFaceMaterials'], original['nativeDesign']['faceMaterials'])
+        self.assertEqual({item['name'] for item in package['clearances']},
+                         set(proof.verify()['clearanceMillimetres']))
+        self.assertIsNone(package['engineering'])
 
     def test_each_original_normal_material_uv_and_shared_map(self):
         source = tomllib.loads((onager.ASSETS / 'resource.toml').read_text())

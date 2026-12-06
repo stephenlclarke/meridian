@@ -105,6 +105,12 @@ const DESCRIPTORS: &[StockDescriptor] = stock_registry! {
         0x9923_7568_2ef0_10a7
     ),
     stock_package!(
+        SH018,
+        "Onager",
+        "integration/sh018-onager/ONAGER-STUDIO.json",
+        0x584b_1a49_95fa_1628
+    ),
+    stock_package!(
         SH024,
         "Peregrine Mk IV",
         "integration/sh024-peregrine-mk-iv/SH024-STUDIO.json",
@@ -927,7 +933,7 @@ mod tests {
     #[test]
     fn every_stock_descriptor_authenticates_its_own_source_and_real_preview() {
         let catalogue = ok(crate::docked_screens::Catalogue::bundled());
-        assert_eq!(STOCK_MODELS.len(), 138);
+        assert_eq!(STOCK_MODELS.len(), 139);
         assert!(
             STOCK_MODELS
                 .windows(2)
@@ -1255,6 +1261,29 @@ mod tests {
         assert!(load_stock(entry, peer.package).is_err());
         assert!(load_stock(peer, entry.package).is_err());
         assert_stock_and_local("SH032", entry.model.geometry_key);
+    }
+
+    #[test]
+    fn stock_onager_retains_its_original_corners_and_collision_pieces() {
+        let entry = descriptor("SH018");
+        let package = ok(HullPackage::from_json(entry.package));
+        let original = ok(meridian_core::onager::OnagerHullSource::bundled());
+        assert_eq!(
+            ok(package.pieces()).as_slice(),
+            original.pieces().as_slice()
+        );
+        let visual = ok(load_stock(entry, entry.package));
+        let corners = include_bytes!("../../../../assets/fleet/sh018/visual.bin");
+        assert_original_corners(
+            &visual,
+            corners,
+            [0., 1.38, -1.045],
+            31.09,
+            11592,
+            1216,
+            true,
+        );
+        assert_stock_and_local("SH018", entry.model.geometry_key);
     }
 
     #[test]
