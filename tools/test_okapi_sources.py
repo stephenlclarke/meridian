@@ -15,12 +15,12 @@ import unittest
 from unittest import mock
 
 import prepare_okapi_geometry as okapi
+import prepare_okapi_studio as studio
 import verify_okapi_geometry as proof
 
 
 class TestOkapiSources(unittest.TestCase):
     def test_studio_preserves_both_meshes_and_binds_reference_only_engineering(self):
-        import prepare_okapi_studio as studio
         package = studio.definition()
         self.assertEqual(package, json.loads(studio.OUTPUT.read_bytes()))
         detail, native = okapi.authenticate(okapi.ASSETS)
@@ -46,6 +46,62 @@ class TestOkapiSources(unittest.TestCase):
         self.assertFalse(empty['actualGameAcceptance'])
         self.assertFalse(empty['installedCabinCrewPowerOrLoadedAuthorityGranted'])
 
+
+    def test_studio_cli_checks_the_canonical_and_regenerates_scratch_bytes(self):
+        with mock.patch.object(sys, 'argv', [studio.__file__, '--check']):
+            runpy.run_path(studio.__file__, run_name='__main__')
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / 'okapi.json'
+            flags = ['--output', str(target)]
+            studio.main(flags)
+            self.assertEqual(target.read_bytes(), studio.OUTPUT.read_bytes())
+            studio.main([*flags, '--check'])
+            target.write_bytes(b'stale')
+            with self.assertRaisesRegex(ValueError, 'changed Okapi'):
+                studio.main([*flags, '--check'])
+            self.assertEqual(target.read_bytes(), b'stale')
+
+    def test_studio_validates_destinations_before_generation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            misplaced = [proof.INTEGRATION / 'FIXTURES.json', folder / 'notes.txt',
+                         folder / '..' / 'okapi.json', folder / 'missing' / 'okapi.json']
+            for mode in ([], ['--check']):
+                for path in misplaced:
+                    with self.subTest(path=path, mode=mode), mock.patch.object(studio, 'definition') as build:
+                        with self.assertRaises(ValueError):
+                            studio.main(['--output', str(path), *mode])
+                        build.assert_not_called()
+            with mock.patch.object(studio, 'definition') as build, self.assertRaisesRegex(ValueError, 'existing'):
+                studio.main(['--output', str(folder / 'absent.json'), '--check'])
+            build.assert_not_called()
+
+    def test_studio_rejects_redirected_parents_and_file_entries(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            source = folder / 'source.json'
+            source.write_bytes(b'original')
+            linked, parent = folder / 'linked.json', folder / 'alias'
+            try:
+                linked.symlink_to(source)
+                parent.symlink_to(folder, target_is_directory=True)
+            except OSError as error:
+                self.skipTest(f'Symbolic links unavailable: {error}')
+            for path in (linked, parent / source.name):
+                for mode in ([], ['--check']):
+                    with self.subTest(path=path, mode=mode), self.assertRaises(ValueError):
+                        studio.main(['--output', str(path), *mode])
+            self.assertEqual(source.read_bytes(), b'original')
+
+    def test_studio_replaces_a_linked_file_without_changing_its_other_entry(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / 'original.json'
+            target = Path(temp) / 'okapi.json'
+            source.write_bytes(b'original')
+            target.hardlink_to(source)
+            studio.main(['--output', str(target)])
+            self.assertEqual(source.read_bytes(), b'original')
+            self.assertEqual(target.read_bytes(), studio.OUTPUT.read_bytes())
 
     def test_packaging_reproduces_both_metre_meshes(self):
         for name, data in okapi.prepare(okapi.ASSETS).items():
@@ -162,8 +218,10 @@ class TestOkapiSources(unittest.TestCase):
     def test_fit_contact_and_numerical_helper_pins(self):
         criteria = json.loads((proof.INTEGRATION / 'CRITERIA.json').read_bytes())
         replay = criteria['independentReplay']
-        for name, expected in (replay['tools'] | replay['fixtures']).items():
-            self.assertEqual(hashlib.sha256((proof.ROOT / name).read_bytes()).hexdigest(), expected)
+        for pins in (criteria['replayPins'], replay['tools'], replay['fixtures']):
+            for name, expected in pins.items():
+                with self.subTest(name=name):
+                    self.assertEqual(hashlib.sha256((proof.ROOT / name).read_bytes()).hexdigest(), expected)
         for name, expected in criteria['air']['reports'].items():
             self.assertEqual(hashlib.sha256((proof.INTEGRATION / name).read_bytes()).hexdigest(), expected)
         summary = json.loads((proof.INTEGRATION / 'SURFACE-FIT.json').read_bytes())['summary']

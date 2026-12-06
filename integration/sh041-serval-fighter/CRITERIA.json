@@ -25,7 +25,7 @@
     "integration/sh041-serval-fighter/SURFACE-FIT.json": "896b0959bf3af2e59503a8c75e1205ac10e6789ec5f4c3a87b7696c5c17eccef",
     "integration/sh041-serval-fighter/ORIGINAL-DIFFERENCE.json": "067bd33b54612101a6a8a51611ad43399be61a12adcc9633816d17f93db7acb6",
     "assets/legacy/sh028.physics": "cd54d30cab638f6b33feacf1fa78c9136f8ce346e8cc6133259bfc0472c259d5",
-    "tools/prepare_serval_studio.py": "0839e11c4ee06fb97fe15a1065b7384bbbccd9987f08195bbe02a6b8fbc3c76d",
+    "tools/prepare_serval_studio.py": "b8561253eb16d978444e9236fab5a809ffd746395411770371adc333fc9f1ecd",
     "tools/measure_serval_surface_fit.py": "c9771a2bf221104c0689fe88859097586a36bf9c53e6a08fdd4f0eb044ea6d8f",
     "tools/verify_serval_station.py": "395d8642015656dff0569d2939a40ea93b8f2655cf6fa7ff7c029131f79c9cd3",
     "tools/verify_serval_studio.py": "f69889599cc13eb87a6846c0435a9b831b4f20d401197c1ef8f3af246b9cd45a",
