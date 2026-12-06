@@ -16,6 +16,7 @@ enum Kind {
     Pulse,
     Laser(super::OrdinaryWeapon),
     FacingLaser(super::FlightView, super::OrdinaryWeapon),
+    UtilityStrike(super::FlightView, super::OrdinaryWeapon),
     Mining(u8),
 }
 impl Kind {
@@ -34,6 +35,8 @@ pub(super) struct State {
     events: Arc<Vec<Event>>,
 }
 struct LaserSpend {
+    utility: bool,
+    facing: super::FlightView,
     emission: u64,
     clock: u64,
     weapon: super::OrdinaryWeapon,
@@ -84,7 +87,16 @@ impl State {
         clock: u64,
         weapon: super::OrdinaryWeapon,
         facing: super::FlightView,
+        utility: bool,
     ) -> Result<Self, FireError> {
+        if utility {
+            if !self.enabled || !weapon.is_laser() {
+                return Err(FireError::InvalidGeometry);
+            }
+            return self
+                .append(clock, Kind::UtilityStrike(facing, weapon))
+                .map_err(|()| FireError::SequenceExhausted);
+        }
         if facing == super::FlightView::Front {
             return self.laser(clock, weapon);
         }
@@ -96,7 +108,7 @@ impl State {
     }
     pub(super) fn has_rapid_spend(&self) -> bool {
         self.events.iter().any(|event| {
-            matches!(event.kind, Kind::Laser(weapon) | Kind::FacingLaser(_, weapon) if weapon.cooldown_ticks() == 6)
+            matches!(event.kind, Kind::Laser(weapon) | Kind::FacingLaser(_, weapon) | Kind::UtilityStrike(_, weapon) if weapon.cooldown_ticks() == 6)
         })
     }
     pub(super) fn quiet_since(&self, tick: u64, anchor: u64, physical: u64) -> bool {
@@ -179,6 +191,14 @@ impl State {
                 Kind::EcmCancelledBerth => 7,
                 Kind::EcmLocalFlight => 8,
                 Kind::Pulse => 1,
+                Kind::UtilityStrike(view, weapon) => {
+                    96 + 4 * weapon.tag()
+                        + if view == super::FlightView::Front {
+                            0
+                        } else {
+                            view.integral_tag(1)
+                        }
+                }
                 Kind::Laser(weapon) => weapon.tag() + 1,
                 // Keep the original three Naval tags for saves from the first hull issue.
                 Kind::FacingLaser(view, super::OrdinaryWeapon::FrontNavalLaser) => {
@@ -216,6 +236,14 @@ impl State {
                         super::medusa_lasers::INTEGRAL[usize::from(offset % 3)],
                         super::OrdinaryWeapon::from_tag(offset / 3)?,
                     )
+                }
+                tag @ (96..=99 | 104..=119) if version >= 17 => {
+                    let n = tag - 96;
+                    let facing = match n % 4 {
+                        0 => super::FlightView::Front,
+                        i => super::medusa_lasers::INTEGRAL[usize::from(i - 1)],
+                    };
+                    Kind::UtilityStrike(facing, super::OrdinaryWeapon::from_tag(n / 4)?)
                 }
                 tag @ 32..=43 if version >= 16 => Kind::Mining(tag - 32),
                 _ => return Err(INVALID),
@@ -284,7 +312,9 @@ impl State {
                             super::OrdinaryWeapon::FrontPulseLaser,
                         ),
                         Kind::Laser(weapon) => (super::FlightView::Front, weapon),
-                        Kind::FacingLaser(facing, weapon) => (facing, weapon),
+                        Kind::FacingLaser(facing, weapon) | Kind::UtilityStrike(facing, weapon) => {
+                            (facing, weapon)
+                        }
                         _ => return Err(INVALID),
                     };
                     let fitted = world
@@ -295,6 +325,8 @@ impl State {
                         return Err(INVALID);
                     }
                     lasers.push(LaserSpend {
+                        utility: matches!(kind, Kind::UtilityStrike(..)),
+                        facing,
                         emission: next_emission,
                         clock: event.clock,
                         weapon,
@@ -568,6 +600,26 @@ fn validate_laser_receipts(
         {
             return Err(INVALID);
         }
+    }
+    if lasers.iter().filter(|shot| shot.utility).count() != world.utility_condition.strikes().len()
+    {
+        return Err(INVALID);
+    }
+    for strike in world.utility_condition.strikes() {
+        let shot = spend(strike.emission)?;
+        if !shot.utility
+            || (shot.clock, shot.weapon) != (strike.clock, strike.weapon)
+            || practice_emissions.contains(&strike.emission)
+            || player_beams.clone().any(|(_, _, e)| e == strike.emission)
+            || ordinary.clone().any(|hit| hit.emission == strike.emission)
+            || world
+                .missiles
+                .laser_interceptions()
+                .any(|(e, _)| e == strike.emission)
+        {
+            return Err(INVALID);
+        }
+        strike.validate_ray(world, shot.facing)?;
     }
     for hit in ordinary {
         if hit.weapon.is_laser() {

@@ -415,6 +415,19 @@ impl State {
             (cleared, m.player_alive),
             INVALID,
         )?;
+        super::utility_contact(
+            world,
+            self,
+            &p,
+            i,
+            (ray, travel),
+            p.origin
+                .physical_tick
+                .checked_add(u64::from(p.age_ticks))
+                .ok_or(INVALID)?,
+            &mut best,
+        )
+        .map_err(|_| INVALID)?;
         if let Some(d) = player_contact {
             choose(
                 &mut best,

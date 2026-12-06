@@ -306,7 +306,8 @@ pub(in crate::flight) fn replay_launch_step(
             use crate::station::remote_utility::Contact;
             match data
                 .station_contact(
-                    owner.system == crate::navigation::SystemId::MAMANAR,
+                    owner.system == crate::navigation::SystemId::MAMANAR
+                        && world.utility_alive_at_world_tick(opening.tick),
                     before,
                     after,
                     f64::from(attempted.speed * super::super::DISTANCE_PER_SPEED_UNIT),
@@ -443,7 +444,8 @@ pub(super) fn replay_motion<'a>(
     use crate::station::remote_utility::Contact;
     let contact = data
         .station_contact(
-            anchor.system == crate::navigation::SystemId::MAMANAR,
+            anchor.system == crate::navigation::SystemId::MAMANAR
+                && world.utility_energy_at(anchor.clock) > 0,
             before,
             after,
             f64::from(attempted.speed * super::super::DISTANCE_PER_SPEED_UNIT),

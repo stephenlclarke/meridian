@@ -78,7 +78,9 @@ pub use shield::ShieldGrade;
 mod equipment;
 pub use equipment::{EquipmentPreparationError, PreparedEquipment};
 mod cold_chain;
+mod field_relief;
 mod remote_utility;
+pub use field_relief::{ReliefAction, ReliefReview};
 mod repair_loop;
 pub use cold_chain::{ClinicAction, ClinicReview, PreparedClinic};
 pub use repair_loop::{RepairAction, RepairReview};
@@ -218,8 +220,11 @@ pub struct World {
     jump_journal: crate::navigation::JumpJournal,
     commander_account: Option<CommanderAccount>,
     utility_berths: remote_utility::Berths,
+    utility_birth: Option<field_relief::Birth>,
+    utility_condition: field_relief::condition::Condition,
     cold_chain: cold_chain::State,
     seeds: cold_chain::State,
+    field_relief: field_relief::State,
     repair_loop: repair_loop::State,
     freight_session: Option<mission::FreightSession>,
     station_markets: Option<crate::station_services::StationMarkets>,
@@ -276,8 +281,11 @@ impl World {
             jump_journal: crate::navigation::JumpJournal::default(),
             commander_account: None,
             utility_berths: Default::default(),
+            utility_birth: None,
+            utility_condition: Default::default(),
             cold_chain: cold_chain::State::default(),
             seeds: cold_chain::State::seeds(),
+            field_relief: Default::default(),
             repair_loop: repair_loop::State::default(),
             freight_session: None,
             station_markets: None,
@@ -631,7 +639,10 @@ impl World {
             a.revision() > u64::MAX - 3
                 && a.revision()
                     .checked_add(u64::from(
-                        self.cold_chain.active() + self.seeds.active() + self.repair_loop.active(),
+                        self.cold_chain.active()
+                            + self.seeds.active()
+                            + self.repair_loop.active()
+                            + self.field_relief.active(),
                     ))
                     .is_none()
         }) {
@@ -759,9 +770,10 @@ impl World {
                 );
             }
             use crate::station::remote_utility::Contact;
-            let utility = self
-                .navigation
-                .is_some_and(|n| n.snapshot(0).system == crate::navigation::SystemId::MAMANAR);
+            let utility = self.utility_energy_at(self.combat.physical_tick()) > 0
+                && self
+                    .navigation
+                    .is_some_and(|n| n.snapshot(0).system == crate::navigation::SystemId::MAMANAR);
             let contact = data
                 .station_contact(
                     utility,
@@ -1011,6 +1023,45 @@ impl World {
         if let Some((traffic, _)) = &mut traffic {
             *traffic = prepared.traffic.clone();
         }
+        let mut utility_birth = self.utility_birth;
+        if completed_leg.is_some()
+            && let Some(nav) = navigation.map(|state| state.snapshot(0))
+            && nav.system == crate::navigation::SystemId::MAMANAR
+            && self.utility_energy_at(self.combat.physical_tick()) > 0
+        {
+            let data = self
+                .station_data
+                .as_ref()
+                .ok_or(StepError::NonFiniteState)?;
+            let anchor = next.station.ok_or(StepError::NonFiniteState)?.pose.position;
+            let system = self
+                .navigation_catalogue
+                .as_ref()
+                .ok_or(StepError::NonFiniteState)?
+                .system(nav.system)
+                .map_err(|_| StepError::NonFiniteState)?;
+            let sky = crate::celestial::scene(system, nav.visit, next.tick, anchor);
+            let [x, y, z] = next.position.map(f64::from);
+            if !data
+                .accepts_utility_population(
+                    anchor,
+                    sky,
+                    crate::docking::Vec3::new(x, y, z),
+                    prepared.traffic.snapshot(nav.system),
+                )
+                .map_err(|_| StepError::NonFiniteState)?
+            {
+                return Err(StepError::NonFiniteState);
+            }
+            if utility_birth.is_none() {
+                utility_birth = Some(field_relief::Birth::admitted(
+                    self.commander_id().ok_or(StepError::NonFiniteState)?.seed(),
+                    nav.visit,
+                    next.tick,
+                    prepared.combat.physical_tick(),
+                ));
+            }
+        }
         let navigation_trade =
             self.prepare_navigation_trade_step(navigation, planned_debit, next.tick)?;
         if (entry && !self.modular.has_berth_room())
@@ -1065,6 +1116,7 @@ impl World {
         if let Some(navigation_trade) = navigation_trade {
             self.navigation_trade = navigation_trade;
         }
+        self.utility_birth = utility_birth;
         self.traffic = prepared.traffic;
         self.missiles = prepared.missiles;
         self.combat = prepared.combat;
@@ -1098,6 +1150,7 @@ impl World {
         self.refresh_deferred_renas_mule();
         self.observe_clinic();
         self.observe_repair_loan_loss();
+        self.observe_relief_carrier_loss();
         self.observe_flight_reception(flight_reception_start);
         if let Some((session, epoch)) = self.freight_session.as_mut().zip(mission_epoch) {
             session.rebind_dock(navigation.and_then(NavigationState::dock), epoch);

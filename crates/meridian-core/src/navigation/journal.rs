@@ -316,6 +316,24 @@ impl JumpJournal {
                 .all(|(leg, hop)| leg.source == hop[0] && leg.destination == hop[1])
     }
 
+    pub(crate) fn local_flight_ticks(&self, target: SystemId, start: u64, end: u64) -> u64 {
+        if start >= end {
+            return 0;
+        }
+        let mut elapsed = 0;
+        let mut system = SystemId::AVENOR;
+        let mut cursor = start;
+        for leg in self.legs.iter().take_while(|leg| leg.physical_tick <= end) {
+            if leg.physical_tick > cursor {
+                if system == target {
+                    elapsed += leg.physical_tick - cursor;
+                }
+                cursor = leg.physical_tick;
+            }
+            system = leg.destination;
+        }
+        elapsed + if system == target { end - cursor } else { 0 }
+    }
     pub(crate) fn emp_arrival_clocks(&self) -> Vec<u64> {
         self.legs.iter().map(|leg| leg.physical_tick).collect()
     }

@@ -1158,9 +1158,9 @@ fn clinic_refuses_an_offer_until_the_actual_onward_leg_is_fuelled() {
 
 #[test]
 fn utility_route_reaches_mamanar_main_orbital_with_measured_fuel_and_cold_stops() {
-    earned_mamanar_main();
+    earned_mamanar_main(false);
 }
-fn earned_mamanar_main() -> World {
+fn earned_mamanar_main(with_materials: bool) -> World {
     use crate::navigation::{OriginalNavigation, stock_jump_fuel_cost};
     let mut world = earned_world(19408);
     module(&mut world, ModuleKind::FuelScoops);
@@ -1188,6 +1188,16 @@ fn earned_mamanar_main() -> World {
             SystemId::MAMANAR
         ]
     );
+    if with_materials {
+        let review = world.review_field_relief_desk().unwrap();
+        assert_eq!(review.route, route);
+        assert_eq!(review.payment_tenths, 9400);
+        let cash = world.credits_tenths();
+        world.prepare_field_relief(review).unwrap().commit();
+        assert_eq!(world.field_relief.tonnes(), 4);
+        assert_eq!(cash, world.credits_tenths());
+        world = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    }
     for (leg, expected) in route.windows(2).zip([75, 89, 74]) {
         let distance = catalogue.distance_ly(leg[0], leg[1]).unwrap();
         assert_eq!(stock_jump_fuel_cost(distance).unwrap(), expected);
@@ -1206,13 +1216,19 @@ fn earned_mamanar_main() -> World {
 
 #[test]
 fn mamanar_remote_utility_requires_a_separate_physical_entry_and_relaunches_at_its_own_berth() {
-    let mut world = earned_mamanar_main();
-    let main = world.current_dock_context().unwrap();
+    let mut world = earned_mamanar_main(false);
+    fly_to_remote_utility(&mut world);
     launch(&mut world);
-    stop(&mut world);
+    assert_eq!(world.snapshot().position[1], -6000.0);
+    World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+}
+fn fly_to_remote_utility(world: &mut World) {
+    let main = world.current_dock_context().unwrap();
+    launch(world);
+    stop(world);
     let opening = world.snapshot().position;
     aim_3d(
-        &mut world,
+        world,
         Vec3::new(f64::from(opening[0]), -6000.0, f64::from(opening[2])),
     );
     for _ in 0..15000 {
@@ -1220,17 +1236,17 @@ fn mamanar_remote_utility_requires_a_separate_physical_entry_and_relaunches_at_i
         if remaining < 1.0 {
             break;
         }
-        cruise(&mut world, (remaining / 50.0).clamp(0.2, 24.0));
+        cruise(world, (remaining / 50.0).clamp(0.2, 24.0));
         assert_eq!(world.snapshot().motion_refusal, None);
     }
-    stop(&mut world);
+    stop(world);
     let position = world.snapshot().position.map(f64::from);
     assert!((position[1] + 6000.0).abs() < 2.0);
     aim_3d(
-        &mut world,
+        world,
         Vec3::new(position[0], position[1], position[2] + 2000.0),
     );
-    aim_3d(&mut world, Vec3::new(0.0, -6000.0, 0.0));
+    aim_3d(world, Vec3::new(0.0, -6000.0, 0.0));
     let snapshot = world.snapshot();
     let pose = crate::station::flight_pose(snapshot.position, snapshot.orientation).unwrap();
     let up = pose
@@ -1251,13 +1267,13 @@ fn mamanar_remote_utility_requires_a_separate_physical_entry_and_relaunches_at_i
         if world.current_dock_context().is_some() {
             break;
         }
-        cruise(&mut world, 4.0);
+        cruise(world, 4.0);
         assert_eq!(world.snapshot().motion_refusal, None);
     }
     let berth = world.current_dock_context().unwrap();
     assert_eq!(berth.station_class(), "remote-utility-sh102-g0-s237");
     assert_ne!(main, berth);
-    let mut world = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    *world = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
     assert_eq!(world.current_dock_context(), Some(berth));
     let genuine = world.save_bytes().unwrap();
     let mut forged = World::from_save_bytes(&genuine).unwrap();
@@ -1268,7 +1284,106 @@ fn mamanar_remote_utility_requires_a_separate_physical_entry_and_relaunches_at_i
             .is_err()
     );
     assert_eq!(world.save_bytes().unwrap(), genuine);
+}
+
+#[test]
+fn four_original_relief_tonnes_fly_to_the_utility_and_settle_once_after_cold_installation() {
+    let mut world = earned_mamanar_main(true);
+    assert!(
+        world
+            .review_field_relief(crate::ReliefAction::Install)
+            .is_err()
+    );
+    fly_to_remote_utility(&mut world);
+    let cash = world.credits_tenths().unwrap();
+    let review = world.review_field_relief_desk().unwrap();
+    assert_eq!(review.action, crate::ReliefAction::Install);
+    world.prepare_field_relief(review).unwrap().commit();
+    assert_eq!(world.field_relief.tonnes(), 0);
+    assert_eq!(world.credits_tenths(), Some(cash));
+    world = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    let mut forged = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    forged.utility_birth = None;
+    assert!(forged.save_bytes().is_err());
+    assert!(
+        forged
+            .review_field_relief(crate::ReliefAction::Receive)
+            .is_err()
+    );
+    let review = world.review_field_relief_desk().unwrap();
+    assert_eq!(review.action, crate::ReliefAction::Receive);
+    world.prepare_field_relief(review.clone()).unwrap().commit();
+    assert!(world.prepare_field_relief(review).is_err());
+    assert_eq!(world.credits_tenths(), Some(cash + 9400));
+    let cold = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    assert!(cold.field_relief_completed());
+}
+
+#[test]
+fn utility_regulator_recharges_actual_source_hull_damage_only_in_physical_time() {
+    let mut world = earned_mamanar_main(true);
+    fly_to_remote_utility(&mut world);
+    let review = world.review_field_relief_desk().unwrap();
+    world.prepare_field_relief(review).unwrap().commit();
     launch(&mut world);
-    assert_eq!(world.snapshot().position[1], -6000.0);
-    World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    stop(&mut world);
+    // Authored front-face centroid on the right strut, outside the useful aperture.
+    aim_3d(&mut world, Vec3::new(69.495, -6016.128, 141.12));
+    let shot = world
+        .request_fire_front_pulse(world.snapshot().tick)
+        .unwrap();
+    assert!(
+        matches!(
+            shot.contact,
+            super::super::PulseContact::UtilityStation { .. }
+        ),
+        "{shot:?}"
+    );
+    assert_eq!(world.remote_utility_energy_hundredths(), Some(498500));
+    let bytes = world.save_bytes().unwrap();
+    let mut forged = World::from_save_bytes(&bytes).unwrap();
+    forged.utility_condition = Default::default();
+    assert!(World::from_save_bytes(&forged.unchecked_test_save().unwrap()).is_err());
+    let mut cold = World::from_save_bytes(&bytes).unwrap();
+    for _ in 0..30 {
+        cold.step(FlightInput::default()).unwrap();
+    }
+    assert_eq!(cold.remote_utility_energy_hundredths(), Some(499000));
+    for _ in 0..90 {
+        cold.step(FlightInput::default()).unwrap();
+    }
+    assert_eq!(cold.remote_utility_energy_hundredths(), Some(500000));
+}
+
+#[test]
+fn destruction_of_the_original_haven_ends_station_receiving_and_preserves_the_held_property() {
+    let mut world = earned_mamanar_main(true);
+    fly_to_remote_utility(&mut world);
+    launch(&mut world);
+    stop(&mut world);
+    aim_3d(&mut world, Vec3::new(69.495, -6016.128, 141.12));
+    let opening = world.credits_tenths();
+    for _ in 0..334 {
+        let shot = world
+            .request_fire_front_pulse(world.snapshot().tick)
+            .unwrap();
+        assert!(matches!(
+            shot.contact,
+            super::super::PulseContact::UtilityStation { .. }
+        ));
+        for _ in 0..60 {
+            world.step(FlightInput::default()).unwrap();
+        }
+    }
+    assert_eq!(world.remote_utility_energy_hundredths(), Some(0));
+    let saved = world.save_bytes().unwrap();
+    let mut cold = World::from_save_bytes(&saved).unwrap();
+    let shot = cold.request_fire_front_pulse(cold.snapshot().tick).unwrap();
+    assert!(!matches!(
+        shot.contact,
+        super::super::PulseContact::UtilityStation { .. }
+    ));
+    assert_eq!(cold.field_relief.tonnes(), 4);
+    assert_eq!(opening, cold.credits_tenths());
+    assert!(!cold.field_relief_completed());
 }

@@ -285,6 +285,7 @@ impl World {
                 + self.cold_chain.issued()
                 + self.seeds.issued()
                 + self.repair_loop.issued()
+                + self.field_relief.issued()
                 + passenger_records
                 + t04_records
                 + practice_count
@@ -294,7 +295,10 @@ impl World {
                     .map_or(0, |s| s.state.retained_mission_records()),
             active
                 + usize::from(
-                    self.cold_chain.active() + self.seeds.active() + self.repair_loop.active(),
+                    self.cold_chain.active()
+                        + self.seeds.active()
+                        + self.repair_loop.active()
+                        + self.active_relief_missions(),
                 )
                 + passenger_active
                 + t04_active

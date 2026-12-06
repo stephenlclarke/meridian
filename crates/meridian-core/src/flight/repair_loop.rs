@@ -372,7 +372,10 @@ impl World {
                 reward = FEE;
             }
         }
-        let tonnes = self.cold_chain.active() + self.seeds.tonnes() + state.tonnes();
+        let tonnes = self.cold_chain.active()
+            + self.seeds.tonnes()
+            + self.field_relief.tonnes()
+            + state.tonnes();
         self.prepare_wayfarer_change(Change::Repair(state), tonnes, reward, revision)
     }
     pub(super) fn observe_repair_loan_loss(&mut self) {

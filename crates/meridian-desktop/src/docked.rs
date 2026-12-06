@@ -167,9 +167,10 @@ impl Anchor {
         })
     }
 }
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 enum Intent {
     Clinic(meridian_core::ClinicReview),
+    Relief(meridian_core::ReliefReview),
     Repair(meridian_core::RepairReview),
     Change(Action),
     Route(SystemId),
@@ -383,6 +384,7 @@ impl Docked {
                         self.route = Some(target);
                         self.feedback = "Destination selected; launch and press J to jump".into();
                     }
+                    Intent::Relief(review) => self.feedback = profile.field_relief(review)?,
                     Intent::Repair(review) => self.feedback = profile.repair_loan(review)?,
                     Intent::Clinic(review) => self.feedback = profile.clinic(review)?,
                     Intent::Change(action) => self.feedback = profile.command(action)?,
@@ -416,6 +418,43 @@ impl Docked {
                 self.feedback = profile.command(Action::StationService(
                     station_services::Command::RefillFuel,
                 ))?;
+            }
+            ui::Request::ReviewRelief => {
+                if self.screen() != ui::Screen::System
+                    || world
+                        .current_dock_context()
+                        .is_none_or(|d| d.system() != self.screens.selected_system())
+                {
+                    return Err("Open System at the current relief station".into());
+                }
+                let review = world.review_field_relief_desk()?;
+                let title = match review.action {
+                    meridian_core::ReliefAction::Collect => "Collect four original tonnes",
+                    meridian_core::ReliefAction::Return => "Return the four original materials",
+                    meridian_core::ReliefAction::Install => "Install original regulator materials",
+                    meridian_core::ReliefAction::Receive => {
+                        "Receive the current engineer's inspection"
+                    }
+                };
+                let route = review
+                    .route
+                    .iter()
+                    .map(|s| format!("G01-S{:03}", s.system))
+                    .collect::<Vec<_>>()
+                    .join(" → ");
+                let details = vec![
+                    format!(
+                        "Consignment {} of 2 | four serialised one-tonne originals",
+                        review.batch
+                    ),
+                    route,
+                    "Each installed regulator restores 10 energy per second at Dhole Haven.".into(),
+                    format!(
+                        "{} CR on engineer reception | H0 | no deadline",
+                        review.payment_tenths / 10
+                    ),
+                ];
+                return self.review(world, Intent::Relief(review), title, details);
             }
             ui::Request::ReviewClinic | ui::Request::ReviewSeeds | ui::Request::ReviewRepair => {
                 if self.screen() != ui::Screen::System
@@ -493,7 +532,8 @@ impl Docked {
                 )?;
             }
             ui::Request::ReviewRoute(target) => {
-                if !CHART_DESTINATIONS.contains(&target)
+                if !(CHART_DESTINATIONS.contains(&target)
+                    || world.field_relief_route().contains(&target))
                     || Some(target) == world.snapshot().navigation.map(|n| n.system)
                 {
                     return Err("This destination is not available for travel".into());
@@ -1751,6 +1791,7 @@ pub fn key(code: winit::keyboard::KeyCode, shift: bool, screen: ui::Screen) -> O
     use ui::Key as K;
     use winit::keyboard::KeyCode as C;
     Some(match code {
+        C::KeyU if screen == ui::Screen::System && !shift => K::ReliefDesk,
         C::KeyI if screen == ui::Screen::System && !shift => K::Seeds,
         C::KeyK if screen == ui::Screen::System => K::Clinic,
         C::KeyJ if screen == ui::Screen::System && !shift => K::RepairDesk,

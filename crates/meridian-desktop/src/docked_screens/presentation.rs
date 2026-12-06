@@ -542,7 +542,9 @@ fn chart(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
         "Plan route",
         Rect::new(info.x - 106.0, info.y, 102.0, 21.0),
         Control::Key(Key::Route),
-        c.route_targets.contains(&s.selected_world) && !c.paused,
+        (c.route_targets.contains(&s.selected_world)
+            || c.world.field_relief_route().contains(&s.selected_world))
+            && !c.paused,
         Some("This chart destination has no supported route or the game is paused"),
     );
     if s.searching {
@@ -674,11 +676,13 @@ fn world_details(s: &DockedScreens, c: &Context<'_>) -> Vec<String> {
             None => rows.push("Distance/routes unavailable across galaxies".into()),
         }
     }
-    rows.push(if c.route_targets.contains(&w.id) {
-        "Route available for review".into()
-    } else {
-        "Reference only: travel to this system is unavailable".into()
-    });
+    rows.push(
+        if c.route_targets.contains(&w.id) || c.world.field_relief_route().contains(&w.id) {
+            "Route available for review".into()
+        } else {
+            "Reference only: travel to this system is unavailable".into()
+        },
+    );
     rows
 }
 fn system(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
@@ -768,6 +772,20 @@ fn system(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
         dock.system() == s.selected_world
             && [SystemId::CEDAMAR, SystemId::CELALEN].contains(&dock.system())
     });
+    let relief_site = c.world.current_dock_context().is_some_and(|dock| {
+        dock.system() == s.selected_world
+            && (dock.system() == SystemId::AVENOR || c.world.at_remote_utility())
+    });
+    if relief_site {
+        button(
+            f,
+            "Field relief (U)",
+            Rect::new(body.x + 164.0, body.y + body.height - 26.0, 160.0, 24.0),
+            Control::Key(Key::ReliefDesk),
+            !c.paused,
+            None,
+        );
+    }
     let width = if local_service {
         ((body.width - 12.0) / 4.0).min(154.0)
     } else {
@@ -819,7 +837,9 @@ fn system(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
         "Review route",
         Rect::new(body.x, body.y + body.height - 26.0, width, 24.0),
         Control::Key(Key::Route),
-        c.route_targets.contains(&s.selected_world) && !c.paused,
+        (c.route_targets.contains(&s.selected_world)
+            || c.world.field_relief_route().contains(&s.selected_world))
+            && !c.paused,
         Some("This scene/route is not admitted or the game is paused"),
     );
 }

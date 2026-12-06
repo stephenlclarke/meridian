@@ -38,9 +38,9 @@ impl World {
         pulse: &PulseResources,
         missiles: &missiles::State,
         practice: Option<practice::Practice>,
-    ) -> Result<(), SaveError> {
+    ) -> Result<usize, SaveError> {
         if self.commander_account.is_none() {
-            return Ok(());
+            return Ok(MAX_SAVE_BYTES);
         }
         let old = parts(
             &self.traffic,
@@ -56,10 +56,7 @@ impl World {
             .checked_sub(old)
             .and_then(|n| n.checked_add(new))
             .ok_or(SaveError::TooLarge)?;
-        if total > MAX_SAVE_BYTES {
-            return Err(SaveError::TooLarge);
-        }
-        Ok(())
+        MAX_SAVE_BYTES.checked_sub(total).ok_or(SaveError::TooLarge)
     }
     pub(in crate::flight) fn check_step_combat_capacity(
         &self,
@@ -177,6 +174,14 @@ impl World {
                 .ok_or(SaveError::TooLarge)?;
         }
         if journal_grows {
+            if self.utility_birth.is_none()
+                && navigation
+                    .is_some_and(|n| n.snapshot(0).system == crate::navigation::SystemId::MAMANAR)
+            {
+                total = total
+                    .checked_add(super::super::field_relief::Birth::EXTENSION_BYTES)
+                    .ok_or(SaveError::TooLarge)?;
+            }
             total = total
                 .checked_add(crate::navigation::CompletedJump::ENCODED_SIZE)
                 .ok_or(SaveError::TooLarge)?;
