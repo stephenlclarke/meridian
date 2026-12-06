@@ -98,6 +98,12 @@ const DESCRIPTORS: &[StockDescriptor] = stock_registry! {
         "integration/sh007-impala-voyager/SH007-STUDIO.json",
         0x240d_76b4_197d_8a16
     ),
+    stock_package!(
+        SH011,
+        "Goshawk Scout",
+        "integration/sh011-goshawk-scout/SH011-STUDIO.json",
+        0x9923_7568_2ef0_10a7
+    ),
     StockDescriptor {
         model: AvailableModel {
             object: "SH026",
@@ -909,7 +915,7 @@ mod tests {
     #[test]
     fn every_stock_descriptor_authenticates_its_own_source_and_real_preview() {
         let catalogue = ok(crate::docked_screens::Catalogue::bundled());
-        assert_eq!(STOCK_MODELS.len(), 135);
+        assert_eq!(STOCK_MODELS.len(), 136);
         assert!(
             STOCK_MODELS
                 .windows(2)

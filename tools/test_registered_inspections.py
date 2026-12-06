@@ -81,6 +81,12 @@ class RegisteredInspectionTests(unittest.TestCase):
             "SH007", "Impala Voyager", 5044, 264,
         )
 
+    def test_goshawk_scout_registered_meshes(self):
+        self.check_package(
+            "integration/sh011-goshawk-scout/SOURCE.json",
+            "SH011", "Goshawk Scout", 3532, 1012,
+        )
+
     def test_documented_relative_check(self):
         script = ROOT / "tools/prepare_registered_inspection.py"
         with chdir(ROOT), patch.object(sys, "argv", [str(script), str(ASSAULT_RECEIPT), "--check"]):
