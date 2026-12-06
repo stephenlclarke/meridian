@@ -165,7 +165,7 @@ impl World {
             ray,
             limit,
             u64::MAX,
-            !self.recorder_aboard(),
+            self.recorder_in_space(),
         )
     }
     pub(in crate::flight) fn record_recorder_strike(&mut self, s: Strike) {

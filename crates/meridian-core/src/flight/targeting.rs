@@ -282,7 +282,7 @@ impl World {
     fn scanner_candidates(&self, origin: CombatIdentity) -> Vec<Candidate> {
         let mut contacts = self.targeting_candidates(origin, true);
         if let Some(scene) = self.recorder_encounter()
-            && !self.recorder_aboard()
+            && self.recorder_in_space()
         {
             contacts.push(Candidate::Recorder(origin.visit, scene.recorder));
         }

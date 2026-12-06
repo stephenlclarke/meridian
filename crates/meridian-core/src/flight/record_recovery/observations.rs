@@ -150,7 +150,8 @@ impl Interval {
 impl World {
     pub(in crate::flight) fn recorder_sample(&self, end: bool) -> Option<Sample> {
         let p = self.record_recovery.0?;
-        if p.capture.is_some()
+        if p.loss.is_some()
+            || p.capture.is_some()
             || p.cancel.is_some()
             || self.is_paused()
             || self.emp.electrical_disabled()

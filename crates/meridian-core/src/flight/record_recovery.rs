@@ -212,8 +212,10 @@ impl State {
                     if self.energy(true, u64::MAX) != 0
                         || self
                             .1
-                            .last()
-                            .is_none_or(|s| !s.recorder || s.clock != clock)
+                            .iter()
+                            .rev()
+                            .find(|s| s.recorder)
+                            .is_none_or(|s| s.clock != clock)
                         || p.capture.is_some() =>
                 {
                     return Err(INVALID);
@@ -396,6 +398,13 @@ impl World {
             .0
             .is_some_and(|p| p.capture.is_some() && p.cancel.is_none() && p.loss.is_none())
     }
+    /// An intact exterior recorder can be drawn, selected or hit until its capture.
+    pub fn recorder_in_space(&self) -> bool {
+        self.record_recovery
+            .0
+            .is_some_and(|p| p.capture.is_none() && p.loss.is_none() && p.cancel.is_none())
+            && self.record_recovery.energy(true, u64::MAX) > 0
+    }
     pub fn recorder_identified(&self) -> bool {
         self.record_recovery.0.is_some_and(|p| p.scan.is_some())
     }
@@ -426,7 +435,6 @@ impl World {
         let p = self.record_recovery.0?;
         let identity = self.combat_identity()?;
         if p.cancel.is_some()
-            || p.loss.is_some()
             || !self.pulse.alive()
             || self.state.mode != crate::FlightMode::Flight
             || identity.system != SystemId::CELALEN

@@ -1480,6 +1480,41 @@ fn senn_permit_binds_paid_fit_and_reserves_one_tonne_across_continue() {
     assert!(!lost.recorder_complete());
     assert_eq!(lost.credits_tenths(), cash_before_loss);
     assert_eq!(lost.service_snapshot().unwrap().used_tonnes, before);
+    let scene = lost.recorder_encounter().expect("surviving SH141 exterior");
+    assert!(lost.recorder_cradle_intact() && !lost.recorder_in_space());
+    assert!(
+        !lost
+            .scanner_targets()
+            .iter()
+            .any(|(id, _)| matches!(id, TargetIdentity::CrewRecorder { .. }))
+    );
+    let mesh = crate::station::recovery::RecoveryModel::SalamanderCradle
+        .mesh()
+        .unwrap();
+    let face = mesh.triangles.first().unwrap();
+    let vertex = scene.cradle.orientation.apply(mesh.vertices[face[0]]);
+    aim_3d(
+        &mut lost,
+        Vec3::new(
+            scene.cradle.position.x + vertex.x,
+            scene.cradle.position.y + vertex.y,
+            scene.cradle.position.z + vertex.z,
+        ),
+    );
+    let hit = lost.request_fire_front_pulse(lost.snapshot().tick).unwrap();
+    assert!(
+        matches!(
+            hit.contact,
+            crate::PulseContact::RecoveryActor {
+                recorder: false,
+                ..
+            }
+        ),
+        "{:?}",
+        hit.contact
+    );
+    let cold = World::from_save_bytes(&lost.save_bytes().unwrap()).unwrap();
+    assert!(cold.recorder_cradle_intact() && !cold.recorder_in_space());
     // Approach parallel to the +Z axis. The package must fit through the lower forward scoop.
     approach_recorder_waypoint(&mut w, Vec3::new(target.x, target.y + 45., target.z - 300.));
     let opening = w.snapshot().position.map(f64::from);

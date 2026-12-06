@@ -1715,7 +1715,7 @@ impl App {
                             senn_bodies: self.game.world.recorder_encounter().map(|_| {
                                 (
                                     self.game.world.recorder_cradle_intact(),
-                                    !self.game.world.recorder_aboard(),
+                                    self.game.world.recorder_in_space(),
                                 )
                             }),
                             utility_alive: self
