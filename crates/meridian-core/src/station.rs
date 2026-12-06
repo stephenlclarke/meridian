@@ -8,6 +8,7 @@ use core::fmt;
 pub(crate) mod beam;
 mod medusa;
 mod mule;
+pub mod remote_utility;
 
 const STATION_BYTES: &[u8] = include_bytes!("../../../assets/legacy/sh028.physics");
 const HULL_BYTES: &[u8] = include_bytes!("../../../assets/legacy/sh025.physics");
@@ -67,7 +68,7 @@ pub struct FlightStart {
     pub speed: f32,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct CollisionMesh {
     vertices: Vec<Vec3>,
     faces: Vec<Vec<usize>>,
@@ -219,6 +220,7 @@ pub struct OriginalStationData {
     port: DockingPort,
     medusa: Option<Box<[SmoothPiece]>>,
     npc_geometry: Option<Box<Self>>,
+    utility_geometry: std::sync::OnceLock<Result<Box<Self>, StationError>>,
 }
 
 impl OriginalStationData {
@@ -281,6 +283,7 @@ impl OriginalStationData {
             port: docking,
             medusa,
             npc_geometry: None,
+            utility_geometry: std::sync::OnceLock::new(),
         };
         if !result
             .port
