@@ -28,6 +28,10 @@ mod navigation_trade;
 mod route;
 pub use route::PreparedNavigationRoute;
 mod auto_docking;
+mod measured_extraction;
+pub use measured_extraction::{
+    ExtractionAction, ExtractionCustody, ExtractionProduct, ExtractionReview,
+};
 mod occupied_salvage;
 mod targeting;
 mod traffic;
@@ -222,6 +226,7 @@ pub struct World {
     xyzzy: xyzzy::State,
     emp: emp::State,
     ecm: ecm::State,
+    extraction: Option<measured_extraction::State>,
     occupied_salvage: occupied_salvage::State,
     navigation_trade: navigation_trade::State,
     flight_reception: flight_reception::State,
@@ -276,6 +281,7 @@ impl World {
             xyzzy: xyzzy::State::default(),
             emp: emp::State::default(),
             ecm: ecm::State::default(),
+            extraction: None,
             occupied_salvage: occupied_salvage::State::default(),
             navigation_trade: navigation_trade::State::default(),
             flight_reception: flight_reception::State::default(),
@@ -862,6 +868,7 @@ impl World {
                 next.motion_refusal = None;
             }
         }
+        let previous_mining_system = self.combat_identity().map(|o| o.system);
         let mining = match (self.combat_identity(), navigation) {
             (Some(source), Some(nav)) => {
                 self.mining
@@ -1015,6 +1022,9 @@ impl World {
         self.solar = solar;
         self.emp = emp.state;
         self.ecm = ecm;
+        if let (Some(source), Some(nav)) = (previous_mining_system, navigation) {
+            self.observe_extraction_departure(source, nav.snapshot(0).system, next.tick);
+        }
         self.mining = mining;
         self.practice = prepared.practice;
         if let Some(account) = &mut self.commander_account {
@@ -1024,6 +1034,9 @@ impl World {
             // Docked preview has no flight body. Do not save a pose inside station geometry.
             next.position = [0.0; 3];
             next.orientation = [0.0, 0.0, 0.0, 1.0];
+        }
+        if let Some(s) = self.extraction.as_mut() {
+            s.observe_rotation(self.state.orientation, next.orientation);
         }
         self.state = next;
         self.navigation = navigation;
@@ -1035,6 +1048,7 @@ impl World {
         }
         self.refresh_deferred_renas_mule();
         self.observe_flight_reception(flight_reception_start);
+        self.observe_extraction_hull_loss(next.tick);
         if let Some((session, epoch)) = self.freight_session.as_mut().zip(mission_epoch) {
             session.rebind_dock(navigation.and_then(NavigationState::dock), epoch);
         }

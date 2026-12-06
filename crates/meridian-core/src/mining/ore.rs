@@ -45,6 +45,26 @@ impl OreSnapshot {
         ]
         .map(|offset| add(self.position, offset))
     }
+    pub(crate) fn measured_intake(self, pose: RigidPose, speed: f32, turn_rate: f64) -> bool {
+        let centre = pose.orientation.inverse_coordinates(Vec3::new(
+            self.position.x - pose.position.x,
+            self.position.y - pose.position.y,
+            self.position.z - pose.position.z,
+        ));
+        let velocity = add(
+            self.velocity,
+            scale(
+                pose.orientation.z,
+                -f64::from(speed * crate::station::DISTANCE_PER_SPEED_UNIT),
+            ),
+        );
+        let aperture_speed = velocity.dot(velocity).sqrt() + turn_rate * 45.0_f64.hypot(55.);
+        aperture_speed <= SCOOP_MAX_RELATIVE_SPEED
+            && centre.x.abs() <= 16.0
+            && (centre.y + 45.0).abs() <= 16.0
+            && (centre.z - 55.0).abs() <= 16.0
+            && self.scoop_admissible(pose, speed, true)
+    }
     pub(crate) fn scoop_admissible(self, pose: RigidPose, speed: f32, full_aperture: bool) -> bool {
         let displacement = |p: Vec3| {
             Vec3::new(
@@ -130,7 +150,7 @@ impl State {
         }
         ore
     }
-    fn fragment_at(&self, id: OreId, physical_tick: u64) -> Option<OreSnapshot> {
+    pub(crate) fn fragment_at(&self, id: OreId, physical_tick: u64) -> Option<OreSnapshot> {
         let body = self.body(usize::from(id.asteroid.ordinal))?;
         let release = self.terminal_stroke(usize::from(id.asteroid.ordinal))?;
         if body.id != id.asteroid

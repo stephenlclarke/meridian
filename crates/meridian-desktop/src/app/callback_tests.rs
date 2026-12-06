@@ -2056,3 +2056,45 @@ fn shift_j_shows_the_actual_earned_cabin_journey_after_cold_profile_continue() {
     );
     assert_eq!(ok(app.game.world.save_bytes()), before);
 }
+
+#[test]
+fn measured_extraction_desk_reviews_and_settles_actual_earned_property() {
+    let permit = include_bytes!(
+        "../../../../integration/g12-measured-extraction/avenor-before-permit.meridian"
+    );
+    let raw = include_bytes!(
+        "../../../../integration/g12-measured-extraction/renas-before-grading.meridian"
+    );
+    for (bytes, titles) in [
+        (permit.as_slice(), &["Measured extraction permit"][..]),
+        (
+            raw.as_slice(),
+            &["Grade twelve measured fragments", "Deliver graded products"][..],
+        ),
+    ] {
+        let directory = TestDirectory::new();
+        let slot = directory.0.join("commander.meridian");
+        ok(std::fs::write(&slot, bytes));
+        let mut profile = open(&directory.0);
+        ok(profile.continue_saved());
+        let cash = profile.world.credits_tenths();
+        for title in titles {
+            let mut app = App::with_profile(profile);
+            app.show_station_commander();
+            let before = ok(std::fs::read(&slot));
+            assert!(app.commander_key(KeyCode::KeyM));
+            let frame = ok(app.docked_frame(10., |_| Some([640., 480.])))
+                .unwrap_or_else(|| panic!("missing Commander desk"));
+            assert!(frame.labels.iter().any(|label| label.text == *title));
+            assert!(app.commander_key(KeyCode::KeyB));
+            assert_eq!(ok(std::fs::read(&slot)), before);
+            assert!(app.commander_key(KeyCode::KeyM));
+            assert!(app.commander_key(KeyCode::Enter));
+            drop(app);
+            profile = open(&directory.0);
+            ok(profile.continue_saved());
+        }
+        let reward = if titles.len() == 2 { 8900 } else { 0 };
+        assert_eq!(profile.world.credits_tenths(), cash.map(|c| c + reward));
+    }
+}

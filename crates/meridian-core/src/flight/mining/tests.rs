@@ -802,3 +802,280 @@ fn medusa_mining_above_peregrine_speed_repeats_and_replays_cold() {
     }
     panic!("Medusa did not reach a native mining contact at speed");
 }
+
+fn measured_permit(seed: u64) -> World {
+    use crate::{ExtractionAction, ModuleKind, equipment::TargetingTier};
+    let (mut w, _) = paid(seed);
+    assert!(
+        w.review_measured_extraction(ExtractionAction::Accept)
+            .is_none()
+    );
+    for kind in [
+        ModuleKind::Targeting(TargetingTier::Basic),
+        ModuleKind::MiningTargeting,
+        ModuleKind::FuelScoops,
+    ] {
+        module(&mut w, ModuleAction::Purchase { kind });
+    }
+    let offer = some(w.review_measured_extraction(ExtractionAction::Accept));
+    let initial = ok(w.save_bytes());
+    assert!(
+        w.publish_measured_extraction(offer, |_| Err::<(), _>("disk full"))
+            .is_err()
+    );
+    assert_eq!(ok(w.save_bytes()), initial);
+    ok(w.publish_measured_extraction(offer, |_| Ok::<_, String>(())));
+    assert_eq!(w.measured_extraction_counts(), Some((0, 0)));
+    assert!(
+        w.review_measured_extraction(ExtractionAction::Accept)
+            .is_none()
+    );
+    cold(&w)
+}
+
+#[test]
+fn measured_extraction_reserved_permit_can_be_returned_unpaid_after_cold_continue() {
+    use crate::ExtractionAction;
+    let mut w = measured_permit(12005);
+    let cash = w.credits_tenths();
+    let held = some(w.service_snapshot()).used_tonnes;
+    assert!(
+        w.review_measured_extraction(ExtractionAction::Receive)
+            .is_none()
+    );
+    let review = some(w.review_measured_extraction(ExtractionAction::Return));
+    ok(w.publish_measured_extraction(review, |_| Ok::<_, String>(())));
+    let w = cold(&w);
+    assert_eq!(w.credits_tenths(), cash);
+    assert_eq!(some(w.service_snapshot()).used_tonnes + 12, held);
+    assert!(!w.extraction_clue());
+    assert!(
+        w.review_measured_extraction(ExtractionAction::Return)
+            .is_none()
+    );
+}
+
+fn measured_approach(w: &mut World, point: impl Fn(&World) -> crate::docking::Vec3, scoop: bool) {
+    measured_approach_at(w, point, scoop, if scoop { 50.0 } else { 1100.0 });
+}
+
+fn measured_approach_at(
+    w: &mut World,
+    point: impl Fn(&World) -> crate::docking::Vec3,
+    scoop: bool,
+    stop_at: f64,
+) {
+    use crate::docking::Vec3;
+    for _ in 0..32000 {
+        let s = w.snapshot();
+        let p = some(flight_pose(s.position, s.orientation));
+        let q = point(w);
+        let delta = Vec3::new(q.x - p.position.x, q.y - p.position.y, q.z - p.position.z);
+        let d = delta.dot(delta).sqrt();
+        let local = p.orientation.inverse_coordinates(delta);
+        let pitch = local.y.atan2(local.x.hypot(local.z));
+        let yaw = local.x.atan2(local.z);
+        let aperture = scoop && d < 73.;
+        let angle = if aperture { 0.68 } else { 0.0 };
+
+        let speed = if yaw.abs() > 0.08 || pitch.abs() > 0.09 || aperture {
+            0.
+        } else {
+            ((d - stop_at).max(0.) * 0.65).sqrt().min(32.) as f32
+        };
+        if s.speed == 0.0
+            && if scoop {
+                aperture && (pitch + angle).abs() < 0.02 && yaw.abs() < 0.02
+            } else {
+                d < stop_at + 1. && local.x.hypot(local.y) < 0.5 && local.z > 0.
+            }
+        {
+            if scoop {
+                ok(w.step(FlightInput::default()));
+            }
+            return;
+        }
+        ok(w.step(FlightInput {
+            pitch: ((pitch + angle) / (0.7 / 60.)).clamp(-1., 1.) as f32,
+            yaw: (yaw / (0.65 / 60.)).clamp(-1., 1.) as f32,
+            throttle: ((speed - s.speed) / (9.1 / 60.)).clamp(-1., 1.),
+            ..FlightInput::default()
+        }));
+        assert_eq!(
+            w.snapshot().motion_refusal,
+            None,
+            "distance {d}, scoop {scoop}"
+        );
+    }
+    panic!(
+        "could not approach actual target {:?} from {:?}",
+        point(w),
+        w.snapshot().position
+    );
+}
+
+fn measured_release() -> World {
+    use crate::equipment::WorkTargetId;
+    let mut w = measured_permit(12005);
+    launch(&mut w);
+    stop(&mut w);
+    let body = some(w.mining_belt_snapshot()).bodies[4];
+    measured_approach(&mut w, |_| body.position, false);
+    designate(&mut w, WorkTargetId::Asteroid(body.id));
+    for _ in 0..5000 {
+        if some(w.mining_belt_snapshot()).bodies[4].extracted_units == 20 {
+            break;
+        }
+        ok(w.step(FlightInput::default()));
+    }
+    assert_eq!(
+        some(w.mining_belt_snapshot()).bodies[4].extracted_units,
+        20,
+        "{:?}",
+        w.automatic_work_status()
+    );
+    w.cancel_targeting();
+    w
+}
+
+#[test]
+fn measured_extraction_collects_twelve_originals_and_settles_once_at_renas() {
+    use crate::ExtractionAction;
+    let mut w = measured_release();
+    let issued = some(w.mining_belt_snapshot()).pending_ore;
+    let cash = w.credits_tenths();
+    for ore in issued.iter().take(12) {
+        measured_approach(&mut w, |w| some(w.mining_ore_target(ore.id)).position, true);
+        designate(&mut w, crate::equipment::WorkTargetId::Ore(ore.id));
+        if !w.pilot_operates_selected_tool() {
+            ok(w.toggle_scanner_assistance());
+        }
+        ok(w.request_manual_ore_collection());
+        w.cancel_targeting();
+        assert_eq!(
+            w.measured_extraction_counts(),
+            Some((u16::from(ore.id.fragment()) + 1, 0))
+        );
+        assert_eq!(
+            w.commodity_quantity(crate::station_services::CommodityId::Minerals),
+            Some(0)
+        );
+    }
+    let mut w = cold(&w);
+    ok(w.request_jump(SystemId::RENAS, w.snapshot().tick));
+    let ticks = some(some(w.snapshot().navigation).travel).remaining_ticks;
+    for _ in 0..ticks {
+        ok(w.step(FlightInput::default()));
+    }
+    dock(&mut w);
+    let process = some(w.review_measured_extraction(ExtractionAction::Process));
+    ok(w.publish_measured_extraction(process, |_| Ok::<_, String>(())));
+    let mut w = cold(&w);
+    assert_eq!(w.measured_extraction_counts(), Some((12, 12)));
+    let products = w.measured_extraction_products();
+    assert_eq!(products.len(), 12);
+    for (i, p) in products.iter().enumerate() {
+        assert_eq!(usize::from(p.input.fragment()), i);
+        assert_eq!(p.mass_kg, 1000);
+        assert_eq!(p.custody, crate::ExtractionCustody::Held);
+        assert!(
+            p.permission_revision < p.intake_revision && p.intake_revision < p.processing_revision
+        );
+    }
+    assert_eq!(w.credits_tenths(), cash);
+    let receive = some(w.review_measured_extraction(ExtractionAction::Receive));
+    ok(w.publish_measured_extraction(receive, |_| Ok::<_, String>(())));
+    let w = cold(&w);
+    assert_eq!(w.credits_tenths(), cash.map(|v| v + 8900));
+    assert!(w.extraction_clue());
+    assert!(
+        w.review_measured_extraction(ExtractionAction::Receive)
+            .is_none()
+    );
+}
+
+#[test]
+fn measured_extraction_partial_departure_preserves_raw_for_unpaid_return() {
+    use crate::ExtractionAction;
+    let mut w = measured_release();
+    let ore = some(w.mining_belt_snapshot()).pending_ore[0];
+    measured_approach(&mut w, |w| some(w.mining_ore_target(ore.id)).position, true);
+    ok(w.request_collect_mined_ore(w.snapshot().tick));
+    let full = some(w.service_snapshot()).used_tonnes;
+    ok(w.request_jump(SystemId::RENAS, w.snapshot().tick));
+    let ticks = some(some(w.snapshot().navigation).travel).remaining_ticks;
+    for _ in 0..ticks {
+        ok(w.step(FlightInput::default()));
+    }
+    dock(&mut w);
+    let mut w = cold(&w);
+    assert_eq!(some(w.service_snapshot()).used_tonnes + 11, full);
+    assert!(
+        w.review_measured_extraction(ExtractionAction::Process)
+            .is_none()
+    );
+    crate::flight::equipment::tests::journey(&mut w, SystemId::AVENOR);
+    let cash = w.credits_tenths();
+    let review = some(w.review_measured_extraction(ExtractionAction::Return));
+    ok(w.publish_measured_extraction(review, |_| Ok::<_, String>(())));
+    let w = cold(&w);
+    assert_eq!(some(w.service_snapshot()).used_tonnes + 12, full);
+    assert_eq!(w.credits_tenths(), cash);
+    assert!(!w.extraction_clue());
+}
+
+#[test]
+fn measured_extraction_unselected_terminal_work_releases_the_permit_without_goods() {
+    let mut w = measured_permit(12005);
+    let reserved = some(w.service_snapshot()).used_tonnes;
+    launch(&mut w);
+    stop(&mut w);
+    let source = some(w.mining_belt_snapshot()).bodies[4];
+    measured_approach(&mut w, |_| source.position, false);
+    while work(&mut w).extracted_units == 0 {
+        steps(&mut w, 18);
+    }
+    let w = cold(&w);
+    assert_eq!(some(w.service_snapshot()).used_tonnes + 12, reserved);
+    assert_eq!(w.measured_extraction_counts(), Some((0, 0)));
+    assert!(w.measured_extraction_products().is_empty());
+    assert_eq!(w.extraction_occupancy(), (1, 0));
+    assert!(!w.extraction_clue());
+}
+
+#[test]
+fn measured_extraction_collector_can_redock_and_relaunch_in_the_source_system() {
+    use crate::docking::Vec3;
+    let mut w = measured_release();
+    let ore = some(w.mining_belt_snapshot()).pending_ore[0];
+    measured_approach_at(&mut w, |_| Vec3::new(0., 0., 4200.), false, 3.);
+    // Align with the port before handing over to the physical docking controls.
+    let distance = some(flight_pose(w.snapshot().position, w.snapshot().orientation)).position;
+    measured_approach_at(
+        &mut w,
+        |_| Vec3::new(0., 0., 0.),
+        false,
+        distance.dot(distance).sqrt(),
+    );
+    for _ in 0..400 {
+        let axes = some(flight_pose(w.snapshot().position, w.snapshot().orientation)).orientation;
+        if axes.y.y > 0.99999 {
+            break;
+        }
+        let roll = (-axes.x.y).atan2(axes.y.y);
+        ok(w.step(FlightInput {
+            roll: (roll * 60.).clamp(-1., 1.) as f32,
+            ..FlightInput::default()
+        }));
+    }
+    dock(&mut w);
+    launch(&mut w);
+    stop(&mut w);
+    measured_approach(&mut w, |w| some(w.mining_ore_target(ore.id)).position, true);
+    designate(&mut w, crate::equipment::WorkTargetId::Ore(ore.id));
+    if !w.pilot_operates_selected_tool() {
+        ok(w.toggle_scanner_assistance());
+    }
+    ok(w.request_manual_ore_collection());
+    assert_eq!(cold(&w).measured_extraction_counts(), Some((1, 0)));
+}

@@ -42,6 +42,10 @@ impl World {
         let owner = self.commander_id()?.seed();
         let hull = self.player_ship_id()?.ordinal();
         let receipts = [
+            self.extraction_clue().then_some(BaseClue::new(
+                "l337.contract/measured-extraction",
+                "measured-extraction-family-trace",
+            )),
             self.mission_snapshot()
                 .and_then(|snapshot| snapshot.freight.clue)
                 .map(|award| BaseClue::new(award.source_id(), award.clue_id())),
