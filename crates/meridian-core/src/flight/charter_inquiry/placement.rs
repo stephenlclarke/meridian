@@ -1,8 +1,8 @@
 //! Live C01 broad-phase site survey. Source: NativeC01InquiryFixtureGeometry,
 //! NativeC01InquiryFixturePlacementData and NativeC01InquiryProtectedPortPolicy
 //! at a11fe169. A result describes this instant; it cannot publish a fixture.
-use super::World;
-use crate::docking::{Basis3, RigidPose, Vec3};
+use super::{World, apparatus::envelope};
+use crate::docking::{RigidPose, Vec3};
 use crate::station::FlightMode;
 
 /// Coordinates of the first candidate whose padded envelope clears the current scene.
@@ -12,29 +12,6 @@ pub struct CharterSurveySite {
     pub frame: RigidPose,
     pub range_metres: f64,
     pub observed_tick: u64,
-}
-
-// Local source metres. The support and the three heads retain their actual closed bounds.
-const PARTS: [(Vec3, Vec3); 4] = [
-    (Vec3::new(0.0, 50.0, 2.0), Vec3::new(301.0, 51.0, 1.0)),
-    (Vec3::new(-300.0, 0.0, 0.0), Vec3::new(1.0, 1.0, 1.0)),
-    (Vec3::new(0.0, 100.0, 0.0), Vec3::new(1.0, 1.0, 1.0)),
-    (Vec3::new(300.0, 0.0, 0.0), Vec3::new(1.0, 1.0, 1.0)),
-];
-
-fn envelope(orientation: Basis3) -> f64 {
-    let mut bound = 0.0_f64;
-    for (centre, half) in PARTS {
-        for x in [-half.x, half.x] {
-            for y in [-half.y, half.y] {
-                for z in [-half.z, half.z] {
-                    let p = orientation.apply(Vec3::new(centre.x + x, centre.y + y, centre.z + z));
-                    bound = bound.max(((p.x.abs() + p.y.abs()).next_up() + p.z.abs()).next_up());
-                }
-            }
-        }
-    }
-    (bound + 2000.0_f64.next_up()).next_up()
 }
 
 fn distance(a: Vec3, b: Vec3) -> f64 {
@@ -69,7 +46,7 @@ impl World {
         let frame = station.model_pose().ok()?;
         let port = station.entrance_frame(data.port()).ok()?;
         let outward = port.outward();
-        let radius = envelope(frame.orientation);
+        let radius = envelope(frame.orientation)?;
         let [x, y, z] = self.state.position.map(f64::from);
         let player = Vec3::new(x, y, z);
         let celestial = self.celestial_snapshot()?;
@@ -220,7 +197,8 @@ mod tests {
     fn c01_charter_site_encloses_source_parts_and_refuses_touching_volumes() {
         // Furthest support corner is (301,101,3), L1 radius 405 m,
         // plus the separately specified 2 km exclusion margin.
-        let radius = envelope(Basis3::IDENTITY);
+        let radius =
+            envelope(crate::docking::Basis3::IDENTITY).unwrap_or_else(|| panic!("closed geometry"));
         assert!(radius > 2405.0 && radius < 2_405.000_000_001);
         let zero = Vec3::new(0.0, 0.0, 0.0);
         assert!(!outside(zero, 100.0, Vec3::new(110.0, 0.0, 0.0), 10.0));
