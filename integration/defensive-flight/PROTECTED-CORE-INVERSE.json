@@ -38,7 +38,7 @@
       ]
     },
     "flight.rs": {
-      "afterSHA256": "51f58a3fd4b050f155df9ec56bad5427f1353ca30b660dcdc5dde3c5a622826a",
+      "afterSHA256": "318b40148c54d1485b05c09622e68048b50c4e369a09abf1b441da31d84335e4",
       "beforeSHA256": "abb0b55ddbf5336fccb757514e3e6fceba26519bde173bf243abfec7604bb4d3",
       "hunks": [
         {
@@ -72,14 +72,19 @@
           "offset": 25261
         },
         {
+          "after": "            practice.after_step(\n                self.state.mode,\n                next,\n                nav,\n                data,\n                !self.defensive.beacons_live(),\n            );\n",
+          "before": "            practice.after_step(self.state.mode, next, nav, data);\n",
+          "offset": 39413
+        },
+        {
           "after": "        let released_emp = emp.state.release_count() != self.emp.release_count();\n",
           "before": "",
-          "offset": 40848
+          "offset": 40975
         },
         {
           "after": "        if released_emp {\n            self.defensive_failure(DefensiveFailure::Discharge);\n        }\n        if let Some(hit) = self.combat.last_impact().filter(|h| h.tick == next.tick) {\n            self.defensive_ordinary_impact(hit);\n        }\n",
           "before": "",
-          "offset": 41502
+          "offset": 41629
         }
       ]
     },
@@ -179,6 +184,17 @@
         }
       ]
     },
+    "flight/mining/tests.rs": {
+      "afterSHA256": "e6adbd424525571a04abbdc8a0fe7d4c3f29b3cfbf8d491fe83373ad89491d1d",
+      "beforeSHA256": "312104aedaff5325e04f7424d0987ff017ea97487e932248ff52e5d40e649ccc",
+      "hunks": [
+        {
+          "after": "}\npub(in crate::flight) fn earn_ore_fragment() -> crate::mining::OreSnapshot {\n    let (mut w, _) = paid(12005);\n    approach(&mut w);\n    assert_eq!(work(&mut w).extracted_units, 0);\n    steps(&mut w, 18);\n    assert_eq!(work(&mut w).extracted_units, 1);\n    some(w.mining_belt_snapshot()).pending_ore[0]\n",
+          "before": "",
+          "offset": 2541
+        }
+      ]
+    },
     "flight/missiles.rs": {
       "afterSHA256": "ee91c4c8ffdc32ee351c5172d3975e7bd46252b1a3c60c931bb98d81122500e5",
       "beforeSHA256": "7644022abc69a14323bdade0e666c0330075f3b7616e6d0b1f1028fc26fb2fe8",
@@ -223,68 +239,68 @@
       ]
     },
     "flight/persistence.rs": {
-      "afterSHA256": "597ba5a6a9cceba1a3cb8403c791536fc766eb12dac813c04cec286a06297eb5",
+      "afterSHA256": "80071f9df3e8f7db92dbecd6cb9c53b866ccc30e30e93b93351e96b4abef58c0",
       "beforeSHA256": "bb87f33082373c193045b436e09ce093cadce5516a7c070667910c4844f4160f",
       "hunks": [
         {
-          "after": "const DEFENSIVE_EXTENSION: &[u8; 8] = b\"MT030001\";\n",
+          "after": "const DEFENSIVE_V1: &[u8; 8] = b\"MT030001\";\nconst DEFENSIVE_EXTENSION: &[u8; 8] = b\"MT030002\";\n",
           "before": "",
           "offset": 865
         },
         {
           "after": "        .map(|w| w.bytes.len() + 8 + self.defensive.remaining_bytes())\n",
           "before": "        .map(|w| w.bytes.len() + 8)\n",
-          "offset": 5626
+          "offset": 5670
         },
         {
           "after": "        let defensive_header = usize::from(!self.defensive.is_empty()) * DEFENSIVE_EXTENSION.len();\n        let flight_start =\n            defensive_header + MAGIC.len() + size_of::<u16>() + CONTENT.len() + size_of::<u64>();\n",
           "before": "        let flight_start = MAGIC.len() + size_of::<u16>() + CONTENT.len() + size_of::<u64>();\n",
-          "offset": 7196
+          "offset": 7240
         },
         {
           "after": "        if !self.defensive.is_empty() {\n            w.bytes.extend(DEFENSIVE_EXTENSION);\n        }\n",
           "before": "",
-          "offset": 13503
+          "offset": 13547
         },
         {
           "after": "        if !self.defensive.is_empty() {\n            w.bytes.extend(DEFENSIVE_EXTENSION);\n            self.defensive.encode(&mut w);\n        }\n",
           "before": "",
-          "offset": 16069
+          "offset": 16113
         },
         {
           "after": "        if w.bytes.len() + 8 + self.defensive.remaining_bytes() > MAX_SAVE_BYTES {\n",
           "before": "        if w.bytes.len() + 8 > MAX_SAVE_BYTES {\n",
-          "offset": 16446
+          "offset": 16490
         },
         {
-          "after": "        let first = header.u64()?;\n        let has_defensive = first.to_le_bytes() == *DEFENSIVE_EXTENSION;\n        let fingerprint = if has_defensive { header.u64()? } else { first };\n",
+          "after": "        let first = header.u64()?;\n        let defensive_tag = first.to_le_bytes();\n        let has_defensive = defensive_tag == *DEFENSIVE_EXTENSION || defensive_tag == *DEFENSIVE_V1;\n        let fingerprint = if has_defensive { header.u64()? } else { first };\n",
           "before": "        let fingerprint = header.u64()?;\n",
-          "offset": 19270
+          "offset": 19314
         },
         {
           "after": "            defensive: Default::default(),\n",
           "before": "",
-          "offset": 24404
+          "offset": 24525
         },
         {
-          "after": "        if has_defensive {\n            if tag != Some(*DEFENSIVE_EXTENSION) {\n                return Err(SaveError::InvalidEncoding);\n            }\n            candidate.defensive = super::defensive::State::decode(&mut r)?;\n            tag = next_tag(&mut r)?;\n        }\n",
+          "after": "        if has_defensive {\n            if tag != Some(defensive_tag) {\n                return Err(SaveError::InvalidEncoding);\n            }\n            candidate.defensive = super::defensive::State::decode(\n                &mut r,\n                defensive_tag == *DEFENSIVE_EXTENSION,\n                candidate.xyzzy_medusa_issue(),\n            )?;\n            tag = next_tag(&mut r)?;\n        }\n",
           "before": "",
-          "offset": 26508
+          "offset": 26629
         },
         {
           "after": "        }\n        if base_end + 8 + candidate.defensive.remaining_bytes() > MAX_SAVE_BYTES {\n            return Err(SaveError::TooLarge);\n",
           "before": "",
-          "offset": 27921
+          "offset": 28169
         },
         {
-          "after": "        self.defensive.validate(self, nav)?;\n",
+          "after": "        if self.defensive.beacons_live()\n            && practice.is_some_and(practice::Practice::has_live_beacons)\n        {\n            return Err(SaveError::InvalidState(\"two live practice ranges\"));\n        }\n        self.defensive.validate(self, nav)?;\n",
           "before": "",
-          "offset": 32532
+          "offset": 32780
         }
       ]
     },
     "flight/practice.rs": {
-      "afterSHA256": "1ff42047559694eb32b135f94ae054fa313a14506357d8a78f6d8744bd8ae0f4",
+      "afterSHA256": "71b3d32255cc05a73e89decbf2de917d1caa1f8c627668e72636696ed2f783fb",
       "beforeSHA256": "50fa7692dac817f02ff75607d88b05ca1ffad84992ff6ccfb4602a7ead8038ef",
       "hunks": [
         {
@@ -318,14 +334,29 @@
           "offset": 4241
         },
         {
-          "after": "}\npub(super) fn inert_beacon(\n    dock: DockContext,\n    frame: RigidPose,\n    ordinal: usize,\n) -> PracticeBeaconSnapshot {\n    PracticeBeaconSnapshot {\n        id: PracticeBeaconId {\n            owner: dock.owner().seed(),\n            visit: dock.visit() + 1,\n            ordinal: ordinal as u8,\n        },\n        pose: geometry::beacon_pose(frame, ordinal),\n        hit: false,\n        flashing: false,\n        missile_hit: None,\n    }\n",
+          "after": "pub(super) fn inert_beacon(\n    dock: DockContext,\n    frame: RigidPose,\n    ordinal: usize,\n) -> PracticeBeaconSnapshot {\n    PracticeBeaconSnapshot {\n        id: PracticeBeaconId {\n            owner: dock.owner().seed(),\n            visit: dock.visit() + 1,\n            ordinal: ordinal as u8,\n        },\n        pose: geometry::beacon_pose(frame, ordinal),\n        hit: false,\n        flashing: false,\n        missile_hit: None,\n    }\n}\n",
           "before": "",
-          "offset": 5214
+          "offset": 5216
         },
         {
-          "after": "        if self.defensive.occupancy().1 != 0 {\n            return Err(PracticeError::AlreadyConsented);\n        }\n",
+          "after": "    pub(in crate::flight) fn has_live_beacons(self) -> bool {\n        self.active_range().is_some()\n    }\n",
           "before": "",
-          "offset": 16000
+          "offset": 6663
+        },
+        {
+          "after": "        range_available: bool,\n",
+          "before": "",
+          "offset": 7143
+        },
+        {
+          "after": "        if range_available\n            && self.range.is_none()\n            && next.mode == FlightMode::Flight\n            && nav.travel.is_none()\n        {\n",
+          "before": "        if self.range.is_none() && next.mode == FlightMode::Flight && nav.travel.is_none() {\n",
+          "offset": 7653
+        },
+        {
+          "after": "        if self.defensive.beacons_live() {\n            return Err(PracticeError::AlreadyConsented);\n        }\n",
+          "before": "",
+          "offset": 16200
         }
       ]
     },

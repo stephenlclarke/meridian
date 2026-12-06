@@ -209,6 +209,9 @@ impl Practice {
             ordinal: ordinal as u8,
         }
     }
+    pub(in crate::flight) fn has_live_beacons(self) -> bool {
+        self.active_range().is_some()
+    }
     fn active_range(self) -> Option<Range> {
         (self.retired.is_none() && self.ordinary_hit.is_none() && !self.reception_is_terminal())
             .then_some(self.range)
@@ -220,6 +223,7 @@ impl Practice {
         next: Snapshot,
         nav: NavigationState,
         data: &OriginalStationData,
+        range_available: bool,
     ) {
         if self.reception_is_terminal() || self.retired.is_some() || opening == FlightMode::Docked {
             return;
@@ -235,7 +239,11 @@ impl Practice {
             });
             return;
         }
-        if self.range.is_none() && next.mode == FlightMode::Flight && nav.travel.is_none() {
+        if range_available
+            && self.range.is_none()
+            && next.mode == FlightMode::Flight
+            && nav.travel.is_none()
+        {
             let opening = RecordedPose::from_snapshot(next);
             if let Some(pose) = opening.pose()
                 && next
@@ -469,7 +477,7 @@ impl PreparedPracticeConfirmation<'_> {
 
 impl World {
     pub fn review_practice(&self, expected_tick: u64) -> Result<PracticeReview, PracticeError> {
-        if self.defensive.occupancy().1 != 0 {
+        if self.defensive.beacons_live() {
             return Err(PracticeError::AlreadyConsented);
         }
         if expected_tick != self.state.tick {

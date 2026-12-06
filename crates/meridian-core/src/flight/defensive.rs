@@ -98,14 +98,18 @@ struct Attempt {
     failure: Option<(DefensiveFailure, u64)>,
     near_pass: Option<Interval>,
     impact: Option<super::OrdinaryImpact>,
+    reception_revision: Option<u64>,
     terminal: Option<(DefensiveOutcome, u64, Option<DockContext>)>,
 }
 impl Attempt {
     fn verified(&self) -> bool {
         self.progress.windows.len() == 4 && self.failure.is_none()
     }
-    fn ready(&self, dock: DockContext) -> bool {
+    fn ready(&self, dock: DockContext, revision: u64, issue: Option<u64>) -> bool {
         self.verified()
+            && revision >= self.account_revision
+            && issue
+                .is_none_or(|exchange| (self.account_revision < exchange) == (revision < exchange))
             && dock.system() == self.dock.system()
             && dock.owner() == self.dock.owner()
             && dock.ship() == self.dock.ship()
@@ -140,6 +144,10 @@ impl State {
     }
     pub(super) fn occupancy(&self) -> (usize, usize) {
         (self.attempts.len(), usize::from(self.active().is_some()))
+    }
+    pub(super) fn beacons_live(&self) -> bool {
+        self.active()
+            .is_some_and(|a| a.course.is_some() && !a.verified())
     }
     pub(super) fn is_empty(&self) -> bool {
         self.attempts.is_empty()
@@ -177,14 +185,23 @@ impl PreparedDefensive<'_> {
 }
 
 impl World {
+    fn defensive_reception_ready(&self, attempt: &Attempt, dock: DockContext) -> bool {
+        self.commander_account.as_ref().is_some_and(|account| {
+            attempt.ready(
+                dock,
+                account.revision(),
+                self.xyzzy_medusa_issue().map(|issue| issue.2),
+            )
+        })
+    }
+
     pub fn defensive_snapshot(&self) -> DefensiveSnapshot {
         let last = self.defensive.attempts.last();
         let active = self.defensive.active();
         DefensiveSnapshot {
             attempts: self.defensive.attempts.len(),
             active: active.is_some(),
-            course_open: active
-                .is_some_and(|a| a.course.is_some() && !a.verified() && a.failure.is_none()),
+            course_open: self.defensive.beacons_live(),
             obstructed: active
                 .and_then(|a| a.progress.previous)
                 .is_some_and(|s| !s.clear),
@@ -200,7 +217,7 @@ impl World {
             failure: last.and_then(|a| a.failure.map(|f| f.0)),
             ready: active
                 .zip(self.current_dock_context())
-                .is_some_and(|(a, d)| a.ready(d)),
+                .is_some_and(|(a, d)| self.defensive_reception_ready(a, d)),
             last_outcome: last.and_then(|a| a.terminal.map(|t| t.0)),
             first_success: self.defensive.attempts.iter().position(|a| {
                 a.terminal
@@ -229,7 +246,9 @@ impl World {
         }
         if action == DefensiveAction::Accept {
             if self.defensive.active().is_some()
-                || self.practice.is_some_and(|p| !p.reception_is_terminal())
+                || self
+                    .practice
+                    .is_some_and(practice::Practice::has_live_beacons)
             {
                 return Err(DefensiveError::RangeOccupied);
             }
@@ -257,7 +276,8 @@ impl World {
             let attempt = self.defensive.active().ok_or(DefensiveError::NoAttempt)?;
             if attempt.dock.owner() != dock.owner()
                 || attempt.dock.ship() != dock.ship()
-                || (action == DefensiveAction::Receive && !attempt.ready(dock))
+                || (action == DefensiveAction::Receive
+                    && !self.defensive_reception_ready(attempt, dock))
             {
                 return Err(DefensiveError::NotReady);
             }
@@ -312,6 +332,7 @@ impl World {
                 failure: None,
                 near_pass: None,
                 impact: None,
+                reception_revision: None,
                 terminal: None,
             });
         } else {
@@ -321,6 +342,9 @@ impl World {
                 (_, Some(_)) => DefensiveOutcome::Failed,
                 _ => DefensiveOutcome::Abandoned,
             };
+            if outcome == DefensiveOutcome::Complete {
+                attempt.reception_revision = self.commander_account.as_ref().map(|a| a.revision());
+            }
             attempt.terminal = Some((outcome, tick, Some(current.dock)));
             attempt.progress.reset_window();
         }

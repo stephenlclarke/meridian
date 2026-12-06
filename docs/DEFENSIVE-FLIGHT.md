@@ -1,6 +1,6 @@
 # Defensive flight practice at Avenor
 
-At **Avenor main orbital (G01-S007)**, press **Shift+6** to review the optional lesson. Press **Enter** to consent or **B** to go back. You can use the starting ship. You need no targeting equipment, gunnery qualification, cargo or payment. Finish any active practice range and resolve your own live projectiles before you accept.
+At **Avenor main orbital (G01-S007)**, press **Shift+6** to review the optional lesson. Press **Enter** to consent or **B** to go back. You can use the starting ship. You need no targeting equipment, gunnery qualification, cargo or payment. A retired gunnery range leaves the course available even if its debrief is still open. The normal shared board limits still apply. Resolve your own live projectiles before you accept.
 
 Launch with **L**. Fly clear of the orbital until the three inert beacons appear. The course uses your orientation at the moment it opens. **Shift+8** shows your position in metres relative to its centre beacon, speed in metres per second, current objective and hold time. If traffic occupies the course, give it room to pass. Its arrival resets an unfinished hold.
 
@@ -19,7 +19,7 @@ Keep your whole ship more than 32 m clear of every beacon throughout each step. 
 
 ## Receive the trace
 
-After withdrawal, the beacons retire. Fly back through Avenor's doorway. Press **Shift+6**, review the debrief, then press **Enter**. The first completion adds the **Defensive Flight Family Trace** to the **Shift+J** clue journal. The settlement is zero credits. **Shift+7** opens a separate review to close an active attempt at Avenor. A new attempt requires fresh consent.
+After withdrawal, the beacons retire. Fly back through Avenor's doorway. Use the hull that flew the lesson. Press **Shift+6**, review the debrief, then press **Enter**. If you exchange hulls first, **Shift+7** still lets you close the attempt without a trace. The first completion adds the **Defensive Flight Family Trace** to the **Shift+J** clue journal. The settlement is zero credits. **Shift+7** opens a separate review to close an active attempt at Avenor. A new attempt requires fresh consent.
 
 The original source is `l337.training/defensive-flight` at `a11fe16924d87d06021816f9037952afcbac08db`. The [source inventory](DEFENSIVE-FLIGHT-SOURCES.json) records the original contract, implementation and tests. The Meridian World and desktop callback tests exercise normal controls, cold saves and reception.
 

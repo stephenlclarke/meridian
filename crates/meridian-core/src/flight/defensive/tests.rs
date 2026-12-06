@@ -186,6 +186,27 @@ fn manual_signed_gates_withdrawal_and_later_avenor_reception_earn_one_clue() {
     let a = forged.defensive.active_mut().unwrap();
     a.terminal = Some((DefensiveOutcome::Complete, a.accepted, Some(a.dock)));
     assert!(World::from_save_bytes(&forged.unchecked_test_save().unwrap()).is_err());
+    let mut exchanged = cold(&w);
+    exchange_hull(&mut exchanged);
+    for refused in [&exchanged, &cold(&exchanged)] {
+        assert!(!refused.defensive_snapshot().ready);
+        assert_eq!(
+            refused.review_defensive(DefensiveAction::Receive, refused.snapshot().tick),
+            Err(DefensiveError::NotReady)
+        );
+        assert!(refused.defensive_snapshot().first_success.is_none());
+    }
+    let after_exchange = exchanged.credits_tenths();
+    confirm(&mut exchanged, DefensiveAction::Close);
+    assert_eq!(cold(&exchanged).credits_tenths(), after_exchange);
+    assert!(
+        exchanged
+            .unwritten_route_clue_progress()
+            .unwrap()
+            .earned
+            .is_empty()
+    );
+
     let cash = w.credits_tenths();
     confirm(&mut w, DefensiveAction::Receive);
     w = cold(&w);
@@ -194,6 +215,14 @@ fn manual_signed_gates_withdrawal_and_later_avenor_reception_earn_one_clue() {
     let journal = w.unwritten_route_clue_progress().unwrap();
     assert_eq!(journal.earned.len(), 1);
     assert_eq!(journal.earned[0].clue_id, "defensive-flight-family-trace");
+    // Exchange at the same simulation tick, after the completed debrief.
+    let mut later = cold(&w);
+    exchange_hull(&mut later);
+    assert_eq!(cold(&later).defensive_snapshot().first_success, Some(0));
+    let issue = later.xyzzy_medusa_issue().unwrap();
+    later.defensive.attempts[0].reception_revision = Some(issue.2);
+    assert!(World::from_save_bytes(&later.unchecked_test_save().unwrap()).is_err());
+
     assert!(
         w.review_defensive(DefensiveAction::Receive, w.snapshot().tick)
             .is_err()
@@ -215,7 +244,7 @@ fn actual_unsafe_approach_fails_even_before_acquisition() {
 }
 
 #[test]
-fn stale_consent_and_an_existing_gunnery_range_leave_the_durable_slot_free() {
+fn retired_gunnery_beacons_release_the_range_while_the_board_record_stays_open() {
     let mut w = World::new_commander(732).unwrap();
     let review = w.review_defensive(DefensiveAction::Accept, 0).unwrap();
     w.request_pause(true, 0).unwrap();
@@ -225,11 +254,57 @@ fn stale_consent_and_an_existing_gunnery_range_leave_the_durable_slot_free() {
         Err(DefensiveError::StaleReview)
     ));
     crate::flight::practice::tests::consent(&mut w);
+    // Two consent records can share the board, but only one provider can open in a sortie.
+    let mut both = cold(&w);
+    confirm(&mut both, DefensiveAction::Accept);
+    launch(&mut both);
+    for _ in 0..120 {
+        both.step(Default::default()).unwrap();
+    }
+    for live in [&both, &cold(&both)] {
+        assert!(live.practice.unwrap().has_live_beacons());
+        assert!(!live.defensive_snapshot().course_open);
+        assert_eq!(
+            live.visible_practice_beacons(),
+            live.practice_snapshot().unwrap().beacons
+        );
+    }
+    launch(&mut w);
+    assert!(w.practice.unwrap().has_live_beacons());
+    dock(&mut w);
+    let before = w.original_service_occupancy();
+    assert_eq!(before.1, 1);
+    for retired in [&w, &cold(&w)] {
+        assert!(!retired.practice.unwrap().has_live_beacons());
+        assert!(!retired.practice.unwrap().reception_is_terminal());
+        assert!(
+            retired
+                .review_defensive(DefensiveAction::Accept, retired.snapshot().tick)
+                .is_ok()
+        );
+    }
+    confirm(&mut w, DefensiveAction::Accept);
     assert_eq!(
-        w.review_defensive(DefensiveAction::Accept, 0),
-        Err(DefensiveError::RangeOccupied)
+        cold(&w).original_service_occupancy(),
+        (before.0 + 1, before.1 + 1)
     );
-    assert_eq!(cold(&w).defensive_snapshot().attempts, 0);
+    let mut next = cold(&w);
+    launch(&mut next);
+    for _ in 0..120 {
+        next.step(Default::default()).unwrap();
+    }
+    assert!(next.defensive_snapshot().course_open);
+    assert!(!next.practice.unwrap().has_live_beacons());
+}
+fn exchange_hull(w: &mut World) {
+    let tick = w.snapshot().tick;
+    for action in [
+        crate::XyzzyAction::Enter,
+        crate::XyzzyAction::ActivateMedusa,
+    ] {
+        let review = w.review_xyzzy(action, tick).unwrap();
+        w.prepare_xyzzy(review, tick).unwrap().commit();
+    }
 }
 
 #[test]

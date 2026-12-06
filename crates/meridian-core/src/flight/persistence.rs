@@ -17,7 +17,8 @@ use crate::station_services::{SavedServiceSummary, StationMarkets};
 const MAGIC: &[u8; 8] = b"MERSAVE1";
 // A route is optional in v17. The exact legacy encoding is retained when no
 // route exists; a distinct tag separates the additive trailer from corruption.
-const DEFENSIVE_EXTENSION: &[u8; 8] = b"MT030001";
+const DEFENSIVE_V1: &[u8; 8] = b"MT030001";
+const DEFENSIVE_EXTENSION: &[u8; 8] = b"MT030002";
 const ROUTE_EXTENSION: &[u8; 8] = b"MRTE0001";
 const SOLAR_EXTENSION: &[u8; 8] = b"MSOL0003";
 const ECM_EXTENSION: &[u8; 8] = b"MECM0002";
@@ -501,7 +502,8 @@ impl World {
             return Err(SaveError::ContentMismatch);
         }
         let first = header.u64()?;
-        let has_defensive = first.to_le_bytes() == *DEFENSIVE_EXTENSION;
+        let defensive_tag = first.to_le_bytes();
+        let has_defensive = defensive_tag == *DEFENSIVE_EXTENSION || defensive_tag == *DEFENSIVE_V1;
         let fingerprint = if has_defensive { header.u64()? } else { first };
         let (fingerprint, cut_expected) = [
             compiled_content_fingerprint(CONTENT),
@@ -667,10 +669,14 @@ impl World {
             tag = next_tag(&mut r)?;
         }
         if has_defensive {
-            if tag != Some(*DEFENSIVE_EXTENSION) {
+            if tag != Some(defensive_tag) {
                 return Err(SaveError::InvalidEncoding);
             }
-            candidate.defensive = super::defensive::State::decode(&mut r)?;
+            candidate.defensive = super::defensive::State::decode(
+                &mut r,
+                defensive_tag == *DEFENSIVE_EXTENSION,
+                candidate.xyzzy_medusa_issue(),
+            )?;
             tag = next_tag(&mut r)?;
         }
         if cut_expected {
@@ -811,6 +817,11 @@ impl World {
         // shared player-pool replay checks the same altered weapon resources.
         for attempt in practice::lifecycle::lessons(practice, history) {
             attempt.validate(nav, navigation, self.state, station, self)?;
+        }
+        if self.defensive.beacons_live()
+            && practice.is_some_and(practice::Practice::has_live_beacons)
+        {
+            return Err(SaveError::InvalidState("two live practice ranges"));
         }
         self.defensive.validate(self, nav)?;
         lesson.validate(self, nav, practice, history)?;

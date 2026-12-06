@@ -70,6 +70,14 @@ fn work(w: &mut World) -> MiningShot {
     let t = w.snapshot().tick;
     ok(w.request_mining(tool, t))
 }
+pub(in crate::flight) fn earn_ore_fragment() -> crate::mining::OreSnapshot {
+    let (mut w, _) = paid(12005);
+    approach(&mut w);
+    assert_eq!(work(&mut w).extracted_units, 0);
+    steps(&mut w, 18);
+    assert_eq!(work(&mut w).extracted_units, 1);
+    some(w.mining_belt_snapshot()).pending_ore[0]
+}
 fn cold(w: &World) -> World {
     let loaded = ok(World::from_save_bytes(&ok(w.save_bytes())));
     assert_eq!(loaded.mining_belt_snapshot(), w.mining_belt_snapshot());

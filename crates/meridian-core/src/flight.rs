@@ -985,7 +985,13 @@ impl World {
         if let (Some(practice), Some(nav), Some(data)) =
             (&mut prepared.practice, navigation, &self.station_data)
         {
-            practice.after_step(self.state.mode, next, nav, data);
+            practice.after_step(
+                self.state.mode,
+                next,
+                nav,
+                data,
+                !self.defensive.beacons_live(),
+            );
         }
         self.check_step_combat_capacity(
             next,

@@ -89,6 +89,20 @@ impl Interval {
     }
 }
 
+fn revision_valid_at(world: &World, revision: u64, tick: u64) -> bool {
+    world
+        .commander_account
+        .as_ref()
+        .is_some_and(|a| revision <= a.revision())
+        && world.xyzzy_medusa_issue().is_none_or(|(_, exchanged, at)| {
+            if revision < at {
+                tick <= exchanged
+            } else {
+                tick >= exchanged
+            }
+        })
+}
+
 impl State {
     /// Reserve room at consent for the longest remaining flight record. Other ordinary
     /// actions can use the free part of the save while the exercise is active.
@@ -145,9 +159,14 @@ impl State {
                 w.u64(*t);
                 w.option(d.as_ref(), |w, d| d.encode_save(w));
             });
+            w.option(a.reception_revision.as_ref(), |w, rev| w.u64(*rev));
         }
     }
-    pub(in crate::flight) fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
+    pub(in crate::flight) fn decode(
+        r: &mut Reader<'_>,
+        records_carrier: bool,
+        issue: Option<(DockContext, u64, u64)>,
+    ) -> Result<Self, SaveError> {
         let count = r.u8()?;
         if !(1..=16).contains(&count) {
             return Err(INVALID);
@@ -193,6 +212,20 @@ impl State {
                     r.option(DockContext::decode_save)?,
                 ))
             })?;
+            let reception_revision = if records_carrier {
+                r.option(Reader::u64)?
+            } else if let Some((DefensiveOutcome::Complete, received, _)) = terminal {
+                // V1 retained the consent revision only. This identifies the carrier
+                // at receipt when the exchange and reception order is unambiguous.
+                if issue.is_some_and(|(_, exchanged, revision)| {
+                    account_revision < revision && exchanged <= received
+                }) {
+                    return Err(INVALID);
+                }
+                Some(account_revision)
+            } else {
+                None
+            };
             attempts.push(Attempt {
                 dock,
                 accepted,
@@ -204,6 +237,7 @@ impl State {
                 failure,
                 near_pass,
                 impact,
+                reception_revision,
                 terminal,
             });
         }
@@ -225,28 +259,10 @@ impl State {
             {
                 return Err(INVALID);
             }
-            let station = world.station_data.as_ref().ok_or(INVALID)?;
-            if world
-                .commander_account
-                .as_ref()
-                .is_none_or(|account| a.account_revision > account.revision())
-            {
+            if !revision_valid_at(world, a.account_revision, a.accepted) {
                 return Err(INVALID);
             }
-            let radius = if let Some((_, issued, revision)) = world.xyzzy_medusa_issue() {
-                let before = a.account_revision < revision;
-                if (before && a.accepted > issued) || (!before && a.accepted < issued) {
-                    return Err(INVALID);
-                }
-                if before {
-                    station.npc_geometry()
-                } else {
-                    station
-                }
-            } else {
-                station
-            }
-            .player_radius();
+            let radius = a.consent_geometry(world)?.player_radius();
             if a.radius.to_bits() != radius.to_bits() || !geometry::fits(radius) {
                 return Err(INVALID);
             }
@@ -271,6 +287,12 @@ impl State {
                 }
                 hit.validate(world)?;
             }
+            if a.terminal
+                .is_some_and(|t| t.0 == DefensiveOutcome::Complete)
+                != a.reception_revision.is_some()
+            {
+                return Err(INVALID);
+            }
             a.validate_progress(world, nav)?;
             if let Some((outcome, t, dock)) = a.terminal {
                 if t < a.accepted
@@ -286,7 +308,10 @@ impl State {
                         || dock.system() != a.dock.system()
                         || t < dock.tick()
                         || outcome == DefensiveOutcome::Failed
-                        || (outcome == DefensiveOutcome::Complete && !a.ready(dock))
+                        || a.reception_revision.is_some_and(|revision| {
+                            !revision_valid_at(world, revision, t)
+                                || !a.ready(dock, revision, world.xyzzy_medusa_issue().map(|i| i.2))
+                        })
                     {
                         return Err(INVALID);
                     }
@@ -300,6 +325,22 @@ impl State {
     }
 }
 impl Attempt {
+    fn consent_geometry<'a>(
+        &self,
+        world: &'a World,
+    ) -> Result<&'a crate::station::OriginalStationData, SaveError> {
+        let current = world.station_data.as_ref().ok_or(INVALID)?;
+        Ok(
+            if world
+                .xyzzy_medusa_issue()
+                .is_some_and(|(_, _, at)| self.account_revision < at)
+            {
+                current.npc_geometry()
+            } else {
+                current
+            },
+        )
+    }
     fn validate_progress(
         &self,
         world: &World,
@@ -329,7 +370,7 @@ impl Attempt {
             return Err(INVALID);
         }
         let source = pose.checked_pose_at(opened, world.state)?;
-        let data = world.station_data.as_ref().ok_or(INVALID)?;
+        let data = self.consent_geometry(world)?;
         if !practice::geometry::range_clear(data, data.station_pose(), source) {
             return Err(INVALID);
         }

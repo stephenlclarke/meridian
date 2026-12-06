@@ -30,6 +30,9 @@ impl Region {
             && p.length() > practice::VOLUME_RADIUS + m + radius
             && p.subtract(nearest).length() > radius
     }
+    fn ore_clear(&self, ore: crate::mining::OreSnapshot) -> bool {
+        self.mesh_clear(ore.vertices().into_iter())
+    }
     fn mesh_clear(&self, vertices: impl Iterator<Item = Vec3>) -> bool {
         let inf = f64::INFINITY;
         let mut low = Vec3::new(inf, inf, inf);
@@ -99,9 +102,7 @@ impl World {
             {
                 return false;
             }
-            if belt.pending_ore.iter().any(|ore| {
-                !region.mesh_clear(ore.vertices().into_iter().map(|v| ore.position.add(v)))
-            }) {
+            if belt.pending_ore.iter().any(|&ore| !region.ore_clear(ore)) {
                 return false;
             }
         }
@@ -243,6 +244,12 @@ impl World {
             return;
         }
         if a.course.is_none() {
+            if self
+                .practice
+                .is_some_and(practice::Practice::has_live_beacons)
+            {
+                return;
+            }
             let source = practice::RecordedPose::from_snapshot(self.state);
             let Some(frame) = source.pose() else {
                 return;
@@ -300,5 +307,26 @@ impl World {
         Some(std::array::from_fn(|i| {
             practice::inert_beacon(a.dock, frame, i)
         }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn released_ore_uses_its_world_vertices_once_in_the_course_frame() {
+        let centre = Vec3::new(4000.0, 0.0, 8000.0);
+        let region = Region {
+            centre: RigidPose {
+                position: centre,
+                orientation: crate::docking::Basis3::IDENTITY,
+            },
+            margin: 73.0 + 64.0,
+        };
+        let mut ore = crate::flight::mining::tests::earn_ore_fragment();
+        ore.position = centre;
+        assert!(!region.ore_clear(ore));
+        ore.position = centre.scale(0.5);
+        assert!(region.ore_clear(ore));
     }
 }
