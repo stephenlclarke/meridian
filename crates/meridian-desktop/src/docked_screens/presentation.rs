@@ -775,7 +775,7 @@ fn system(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
     if local_service {
         button(
             f,
-            "Repair (P)",
+            "Repair (J)",
             Rect::new(
                 body.x + 2.0 * (width + 4.0),
                 body.y + body.height - 26.0,

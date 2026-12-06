@@ -1732,7 +1732,7 @@ pub fn key(code: winit::keyboard::KeyCode, shift: bool, screen: ui::Screen) -> O
     use winit::keyboard::KeyCode as C;
     Some(match code {
         C::KeyK if screen == ui::Screen::System => K::Clinic,
-        C::KeyP if screen == ui::Screen::System => K::RepairDesk,
+        C::KeyJ if screen == ui::Screen::System && !shift => K::RepairDesk,
         C::Tab if shift => K::PreviousTab,
         C::Tab => K::NextTab,
         C::Escape | C::KeyB if !shift => K::Back,
@@ -1894,6 +1894,17 @@ mod tests {
             kind: ModuleKind::FuelStorage,
         })));
     }
+    #[test]
+    fn system_repair_shortcut_leaves_pause_and_shift_journal_available() {
+        use winit::keyboard::KeyCode;
+        assert_eq!(
+            key(KeyCode::KeyJ, false, ui::Screen::System),
+            Some(ui::Key::RepairDesk)
+        );
+        assert_eq!(key(KeyCode::KeyJ, true, ui::Screen::System), None);
+        assert_eq!(key(KeyCode::KeyP, false, ui::Screen::System), None);
+    }
+
     #[test]
     fn market_refuel_key_pays_for_actual_tank_and_preserves_identity() {
         use winit::keyboard::KeyCode;
