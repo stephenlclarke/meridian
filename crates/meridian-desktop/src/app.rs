@@ -1145,6 +1145,9 @@ impl App {
         } else {
             Ok(None)
         };
+        if active && result.is_ok() && !self.modal_open() {
+            self.observe_selected_ship();
+        }
         self.frame_feedback(result)
     }
 

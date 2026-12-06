@@ -528,7 +528,11 @@ impl Session {
                 objective.completed_jobs
             ));
             if let Some(systems) = world.logged_main_station_systems() {
-                lines.push(format!("MAIN ORBITALS VISITED: {}", systems.len()));
+                lines.push(format!(
+                    "MAIN ORBITALS VISITED: {} | SHIP TYPES IDENTIFIED: {}",
+                    systems.len(),
+                    world.identified_ship_count()
+                ));
             }
             if let Some(ledger) = world.practice_ledger_snapshot() {
                 let count = |outcome| {

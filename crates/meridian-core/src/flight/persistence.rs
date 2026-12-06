@@ -17,6 +17,7 @@ use crate::station_services::{SavedServiceSummary, StationMarkets};
 const MAGIC: &[u8; 8] = b"MERSAVE1";
 // A route is optional in v17. The exact legacy encoding is retained when no
 // route exists; a distinct tag separates the additive trailer from corruption.
+const DISCOVERY_EXTENSION: &[u8; 8] = b"MFLD0001";
 const ROUTE_EXTENSION: &[u8; 8] = b"MRTE0001";
 const SOLAR_EXTENSION: &[u8; 8] = b"MSOL0003";
 const ECM_EXTENSION: &[u8; 8] = b"MECM0002";
@@ -150,7 +151,15 @@ impl World {
     /// The normalized bytes are fingerprint input only, never a save or a mutated World.
     pub(super) fn flight_reception_material_fingerprint(&self) -> Result<u64, SaveError> {
         let mut bytes = self.save_bytes()?;
-        let flight_start = MAGIC.len() + size_of::<u16>() + CONTENT.len() + size_of::<u64>();
+        let flight_start = MAGIC.len()
+            + size_of::<u16>()
+            + CONTENT.len()
+            + size_of::<u64>()
+            + if self.discovery.is_empty() {
+                0
+            } else {
+                DISCOVERY_EXTENSION.len()
+            };
         let mut material = self.state;
         material.tick = 0;
         let mut encoded = Writer::new();
@@ -336,6 +345,9 @@ impl World {
         w.bytes.extend(MAGIC);
         w.u16(SAVE_VERSION);
         w.bytes.extend(CONTENT);
+        if !self.discovery.is_empty() {
+            w.bytes.extend(DISCOVERY_EXTENSION);
+        }
         let base_fingerprint = if self.solar.legacy_header() {
             compiled_content_fingerprint(CONTENT)
         } else {
@@ -403,6 +415,10 @@ impl World {
                 ECM_EXTENSION
             });
             self.ecm.encode(&mut w);
+        }
+        if !self.discovery.is_empty() {
+            w.bytes.extend(DISCOVERY_EXTENSION);
+            self.discovery.encode(&mut w);
         }
         if !self.occupied_salvage.is_empty() {
             w.bytes.extend(OCCUPIED_CUT_EXTENSION);
@@ -490,7 +506,9 @@ impl World {
         if header.fixed::<{ CONTENT.len() }>()?.as_slice() != CONTENT {
             return Err(SaveError::ContentMismatch);
         }
-        let fingerprint = header.u64()?;
+        let first = header.u64()?;
+        let has_discovery = first.to_le_bytes() == *DISCOVERY_EXTENSION;
+        let fingerprint = if has_discovery { header.u64()? } else { first };
         let (fingerprint, cut_expected) = [
             compiled_content_fingerprint(CONTENT),
             solar_content_fingerprint(true),
@@ -578,6 +596,7 @@ impl World {
             state,
             traffic: crate::traffic::State::default(),
             targeting: super::targeting::State::default(),
+            discovery: Default::default(),
             auto_docking: None,
             goshawk_validation: None,
             mule_validation: None,
@@ -651,6 +670,13 @@ impl World {
                 return Err(SaveError::InvalidEncoding);
             }
             candidate.ecm = super::ecm::State::decode(&mut r, field)?;
+            tag = next_tag(&mut r)?;
+        }
+        if has_discovery {
+            if tag != Some(*DISCOVERY_EXTENSION) {
+                return Err(SaveError::InvalidEncoding);
+            }
+            candidate.discovery = super::targeting::discovery::State::decode(&mut r)?;
             tag = next_tag(&mut r)?;
         }
         if cut_expected {
@@ -744,6 +770,7 @@ impl World {
             .as_ref()
             .ok_or(SaveError::NoCommander)?;
         let markets = commerce.markets.ok_or(SaveError::NoCommander)?;
+        self.discovery.validate(self)?;
         let catalogue = self
             .navigation_catalogue
             .as_ref()

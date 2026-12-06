@@ -16,6 +16,10 @@ Captain Elara Venn investigates three near-collisions on a clinic freight lane. 
 
 The original records a main station when its living body loads into the physical scene. Its admission check counts distinct systems in that history. It does not require three station transactions. The identification producer checks a selected, visible, eligible catalogue actor, fitted Identification targeting or better, the native perception range and nearest-hit sight. Traffic encounters and Showroom inspections alone cannot qualify.
 
+In the Rust candidate, the mission log displays distinct main-orbital visits and ship types identified. The first three distinct visits can be earned by flying from Avenor to Renas and on to Navidor. A new commander starts with Avenor recorded. Completed jumps load each destination station. Planning a route or starting a countdown leaves the count unchanged.
+
+For identification, fit Identification targeting or better, select the ship and bring its hull into the front viewport. Stay within 6,000 units with a clear sight line. Ordinary SH025 traffic and the registered Renas SH001 Mule have separate catalogue identities. The Mule appears on the first departure after completing the original Renas freight job. A successful observation saves automatically and remains in the mission log when the ship leaves.
+
 The historical catalogue assigns the story to **Truth for Sale**. The frozen native commission has no product-entitlement check. The separately owned free continuity inquiry can produce the same clue and has its own intake and terminal. Acceptance for the story must follow the nine stages on the same career and verify each disposition on a separate career.
 
 The frozen implementation is `a11fe16924d87d06021816f9037952afcbac08db`. The historical authored definition is at `c70110b292077588a0855fb48127adfb1b611c9d`. The inventory records their Git object identities and SHA-256 hashes. [Original source inventory](GLASS-MERIDIAN-SOURCES.json)

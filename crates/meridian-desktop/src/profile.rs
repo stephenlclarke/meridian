@@ -662,6 +662,29 @@ impl Profile {
         Ok(publication_message(published, message.into()).unwrap_or_else(|warning| warning))
     }
 
+    pub(crate) fn identify_visible_ship(
+        &mut self,
+        actor: meridian_core::traffic::NpcSnapshot,
+    ) -> Result<Option<String>, String> {
+        let store = self.store.as_ref().ok_or("No commander storage")?;
+        let tick = self.world.snapshot().tick;
+        let Some(record) = self
+            .world
+            .prepare_visible_ship(actor.id, tick)
+            .map_err(|e| e.to_string())?
+        else {
+            return Ok(None);
+        };
+        let published = record
+            .publish_with(|bytes| store.save(bytes, MAX_SAVE_FILE_BYTES))
+            .map_err(|e| e.to_string())?;
+        self.has_save = true;
+        let message = format!("{} ship type identified and logged", actor.hull_id);
+        Ok(Some(
+            publication_message(published, message).unwrap_or_else(|warning| warning),
+        ))
+    }
+
     pub fn save(&mut self) -> Result<String, String> {
         self.save_with_limits(MAX_SAVE_FILE_BYTES, MAX_SOLAR_HISTORY_BYTES)
     }

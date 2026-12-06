@@ -1521,6 +1521,18 @@ impl State {
             .into_iter()
             .find(|i| i.id == item)
     }
+    pub(super) fn identification_item_at(
+        &self,
+        owner: u64,
+        tick: u64,
+        visit: u64,
+    ) -> Option<OwnedModule> {
+        let item = self
+            .ledger_at(owner, tick, visit)?
+            .fitted(ModuleSlot::Targeting)?;
+        matches!(item.kind, ModuleKind::Targeting(tier) if tier >= TargetingTier::Identification)
+            .then_some(item)
+    }
     pub(super) fn scoop_item_at(&self, owner: u64, tick: u64, visit: u64) -> Option<OwnedModule> {
         self.ledger_at(owner, tick, visit)?
             .fitted(ModuleSlot::UtilityFuelScoops)
