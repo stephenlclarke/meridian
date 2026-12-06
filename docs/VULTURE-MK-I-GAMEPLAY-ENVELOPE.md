@@ -97,4 +97,4 @@ exited 1 with the 512-face-limit diagnostic and created no export. The
 packet contains both process receipts and inputs. The stock Showroom now resolves SH037 through the same signed export. The runtime uses the eight-piece envelope against the original SH028 station. This inspection package grants no purchase, flight or docking rights.
 
 Regenerate with `python3 -B tools/prepare_vulture_mk_i_studio.py`.
-Add `--check` to compare the committed definition byte for byte.
+Add `--check` to compare the committed definition byte for byte. To export or check a scratch copy, pass `--output` with a JSON file in the system temporary directory.

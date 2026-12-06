@@ -39,7 +39,8 @@ def definition():
         raise ValueError("Mule membership does not cover both meshes")
     scale = Fraction(manifest["scaleNumerator"], manifest["scaleDenominator"])
     physical = json.loads(source("physical.json"))
-    if Fraction(physical["metresPerSourceUnitExact"]) != scale:
+    physical_scale = Fraction(physical["metresPerSourceUnitExact"])
+    if physical_scale.as_integer_ratio() != scale.as_integer_ratio():
         raise ValueError("Mule calibration differs from its source budget")
 
     def mesh(model, membership):
