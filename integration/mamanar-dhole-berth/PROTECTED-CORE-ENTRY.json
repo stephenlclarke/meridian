@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "mamanar-dhole-berth",
+  "undoBefore": [
+    "mamanar-utility-route",
+    "ordinary-seed-transfer"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/mamanar-dhole-berth/PROTECTED-CORE-INVERSE.json",
+  "sha256": "c57803cc515c47262f59bdea99bee266753bb7db89f55a2efc07b4e3463c826d",
+  "base": "6f1f3c554cb88a758fa6494e32f0d57cb5f627c7",
+  "label": "mamanar dhole berth"
+}
