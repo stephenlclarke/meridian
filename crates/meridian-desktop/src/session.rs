@@ -840,6 +840,12 @@ impl Session {
             }
             return lines;
         }
+        if let Some((serial, ticks)) = world.oldest_clinic_sample() {
+            lines.push(format!(
+                "Clinic sample {serial} | Celalen main orbital | {} seconds remaining",
+                ticks.div_ceil(60)
+            ));
+        }
         append_missile_panel(world, snapshot.mode, &mut lines);
         if let Some(line) = practice_line(world) {
             lines.push(line);

@@ -1078,3 +1078,25 @@ fn original_clinic_ports_require_physical_entry_and_retain_the_current_visit_on_
     let mut world = earned_cedamar(19407);
     journey_by_clinic_corridor(&mut world, SystemId::CELALEN);
 }
+
+#[test]
+fn destroying_the_loaded_clinic_carrier_ends_original_custody_without_reception() {
+    let mut world = earned_cedamar(19410);
+    let pickup = world.review_clinic_desk().unwrap();
+    world.prepare_clinic(pickup).unwrap().commit();
+    let cash = world.credits_tenths();
+    solar_approach(&mut world);
+    for _ in 0..3000 {
+        if world.combat_snapshot().unwrap().player.destroyed {
+            break;
+        }
+        let speed = if ratio(&world) > 1.95 { 34.3 } else { 0.0 };
+        cruise(&mut world, speed);
+    }
+    assert!(world.combat_snapshot().unwrap().player.destroyed);
+    let cold = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    assert_eq!(cold.cold_chain.issued(), 1);
+    assert_eq!(cold.oldest_clinic_sample(), None);
+    assert!(!cold.clinic_family_completed());
+    assert_eq!(cold.credits_tenths(), cash);
+}

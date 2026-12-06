@@ -99,6 +99,7 @@ pub enum Key {
     Details,
     NextBody,
     PreviousBody,
+    Clinic,
     BodyRoute,
 }
 #[derive(Debug, Clone, PartialEq)]
@@ -139,6 +140,7 @@ pub enum EquipmentOperation {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Request {
     Close,
+    ReviewClinic,
     ReviewRoute(SystemId),
     SetNavigationRoute(RoutePlan),
     ClearNavigationRoute,

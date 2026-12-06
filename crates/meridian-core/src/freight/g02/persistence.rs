@@ -239,6 +239,7 @@ impl CommanderAccount {
         state: &State,
         nav: SavedNavigationSummary,
         epoch: u64,
+        clinic_tonnes: u16,
     ) -> Result<SavedDomainSummary, SaveError> {
         validate_account(&state.data, &self.data)
             .map_err(|_| SaveError::InvalidState("owned account/fit/cargo"))?;
@@ -249,7 +250,7 @@ impl CommanderAccount {
         if self.data.owner != nav.owner
             || self.data.hull != nav.hull
             || fit.items[3].is_none_or(|item| item.id != nav.drive)
-            || self.data.other_tonnes != 0
+            || self.data.other_tonnes != clinic_tonnes
             || self.data.reserved_food_tonnes != 0
             || self.data.reserved_commodities != [0; 16]
         {

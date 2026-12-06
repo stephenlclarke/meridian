@@ -169,6 +169,7 @@ impl Anchor {
 }
 #[derive(Clone, Copy)]
 enum Intent {
+    Clinic(meridian_core::ClinicReview),
     Change(Action),
     Route(SystemId),
 }
@@ -381,6 +382,7 @@ impl Docked {
                         self.route = Some(target);
                         self.feedback = "Destination selected; launch and press J to jump".into();
                     }
+                    Intent::Clinic(review) => self.feedback = profile.clinic(review)?,
                     Intent::Change(action) => self.feedback = profile.command(action)?,
                 }
             }
@@ -412,6 +414,39 @@ impl Docked {
                 self.feedback = profile.command(Action::StationService(
                     station_services::Command::RefillFuel,
                 ))?;
+            }
+            ui::Request::ReviewClinic => {
+                if self.screen() != ui::Screen::System
+                    || world
+                        .current_dock_context()
+                        .is_none_or(|dock| dock.system() != self.screens.selected_system())
+                {
+                    return Err("Open the local system clinic desk".into());
+                }
+                let review = world.review_clinic_desk()?;
+                let stage = match review.action {
+                    meridian_core::ClinicAction::Collect => "Collect original sealed sample",
+                    meridian_core::ClinicAction::VerifyArrival(_) => "Verify this sample's arrival",
+                    meridian_core::ClinicAction::Receive(_) => "Hand this sample to the clinic",
+                };
+                self.review(
+                    world,
+                    Intent::Clinic(review),
+                    stage,
+                    vec![
+                        format!(
+                            "Cedamar sample {} of 6 | one protected tonne",
+                            review.serial
+                        ),
+                        "Celalen main orbital | hazard tier 0 | no passenger berth".into(),
+                        format!(
+                            "Integrity: {} armed-flight seconds left",
+                            review.remaining_ticks.div_ceil(60)
+                        ),
+                        "405 CR at qualifying reception (320 + 85 for one leg).".into(),
+                        "A spoiled or lost sample earns no fee. Stock is finite.".into(),
+                    ],
+                )?;
             }
             ui::Request::ReviewRoute(target) => {
                 if !CHART_DESTINATIONS.contains(&target)
@@ -1659,6 +1694,7 @@ pub fn key(code: winit::keyboard::KeyCode, shift: bool, screen: ui::Screen) -> O
     use ui::Key as K;
     use winit::keyboard::KeyCode as C;
     Some(match code {
+        C::KeyK if screen == ui::Screen::System => K::Clinic,
         C::Tab if shift => K::PreviousTab,
         C::Tab => K::NextTab,
         C::Escape | C::KeyB if !shift => K::Back,

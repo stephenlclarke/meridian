@@ -1,0 +1,148 @@
+{
+  "base": "1e591a733fe3b9d34267586d190025d063f0340e",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "abb0b55ddbf5336fccb757514e3e6fceba26519bde173bf243abfec7604bb4d3",
+      "afterSHA256": "0bf04d8113c349f158f874dbc56ffe48d2ca2bb329353b383cf9ca545bd66e60",
+      "hunks": [
+        {
+          "offset": 3282,
+          "before": "",
+          "after": "mod cold_chain;\npub use cold_chain::{ClinicAction, ClinicReview, PreparedClinic};\n"
+        },
+        {
+          "offset": 8397,
+          "before": "",
+          "after": "    cold_chain: cold_chain::State,\n"
+        },
+        {
+          "offset": 10271,
+          "before": "",
+          "after": "            cold_chain: cold_chain::State::default(),\n"
+        },
+        {
+          "offset": 41474,
+          "before": "",
+          "after": "        self.observe_clinic();\n"
+        }
+      ]
+    },
+    "flight/emp/tests.rs": {
+      "beforeSHA256": "2c4f2bb6b02667ae003a236fd9c88109d9b4c90953d486d45072059f0e1d43a5",
+      "afterSHA256": "9c6b76bf7962615e2dc23a2a2f9845cf86727c914b653061958e8144d44aa3b2",
+      "hunks": [
+        {
+          "offset": 24703,
+          "before": "",
+          "after": "        cold_chain: decoded.cold_chain,\n"
+        }
+      ]
+    },
+    "flight/flight_reception.rs": {
+      "beforeSHA256": "66613ec89ba35f5dc6a398f7548ddc1c304c39674a9d20a34ec4467fcfa80984",
+      "afterSHA256": "33b91a792d9223260ff2d591e9db322ecc6ef32e28f366fb162052017bb15880",
+      "hunks": [
+        {
+          "offset": 8227,
+          "before": "",
+          "after": "                + self.cold_chain.issued()\n"
+        },
+        {
+          "offset": 8550,
+          "before": "",
+          "after": "                + usize::from(self.cold_chain.active())\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "bb87f33082373c193045b436e09ce093cadce5516a7c070667910c4844f4160f",
+      "afterSHA256": "5cb003e02c23f6868122c2f1a50d2a6f9a4875503f058ac37cf6a3564600082d",
+      "hunks": [
+        {
+          "offset": 865,
+          "before": "",
+          "after": "const CLINIC_EXTENSION: &[u8; 8] = b\"MCLN0001\";\n"
+        },
+        {
+          "offset": 15801,
+          "before": "",
+          "after": "        if self.cold_chain.issued() > 0 {\n            w.bytes.extend(CLINIC_EXTENSION);\n            self.cold_chain.encode(&mut w);\n        }\n"
+        },
+        {
+          "offset": 23570,
+          "before": "",
+          "after": "            cold_chain: super::cold_chain::State::default(),\n"
+        },
+        {
+          "offset": 26032,
+          "before": "",
+          "after": "            tag = next_tag(&mut r)?;\n        }\n        if tag == Some(*CLINIC_EXTENSION) {\n            candidate.cold_chain = super::cold_chain::State::decode(&mut r)?;\n"
+        },
+        {
+          "offset": 34096,
+          "before": "        let domain = account.validate_saved_domain(&session.state, nav, session.epoch())?;\n",
+          "after": "        self.cold_chain.validate(self)?;\n        let domain = account.validate_saved_domain(\n            &session.state,\n            nav,\n            session.epoch(),\n            self.cold_chain.active(),\n        )?;\n"
+        },
+        {
+          "offset": 37048,
+          "before": "",
+          "after": "                    .and_then(|revisions| revisions.checked_add(self.cold_chain.revisions()))\n"
+        },
+        {
+          "offset": 37201,
+          "before": "                modular.passenger_totals().0,\n",
+          "after": "                modular\n                    .passenger_totals()\n                    .0\n                    .checked_add(self.cold_chain.income())\n                    .ok_or(SaveError::SequenceExhausted)?,\n"
+        }
+      ]
+    },
+    "flight/xyzzy/history.rs": {
+      "beforeSHA256": "5609a93205ac96bc02866070ba5cc2c307becfb9e3e70cf5c37d153d4b751e47",
+      "afterSHA256": "c5dbe227dd8c959d19287e6d7d384f3e90364eb793b0e50c264285e0f1accc26",
+      "hunks": [
+        {
+          "offset": 3514,
+          "before": "",
+          "after": "        events.extend(world.cold_chain.account_events());\n"
+        }
+      ]
+    },
+    "freight/g02.rs": {
+      "beforeSHA256": "1e90d45a5187463588ed527c676f1a1a4a9ad900cdaf22519704aa88f398c26d",
+      "afterSHA256": "6531636c831393ed6b4892786b9074292f9a30c8ad4a7bd7f50707bd3df4c210",
+      "hunks": [
+        {
+          "offset": 9174,
+          "before": "",
+          "after": "    pub(crate) fn prepare_clinic_account(\n        &self,\n        held: u16,\n        reward: u32,\n        revision: u64,\n    ) -> Option<Self> {\n        let mut data = self.data;\n        data.credits = data.credits.checked_add(reward)?;\n        data.other_tonnes = held;\n        data.revision = revision;\n        Some(Self { data })\n    }\n    pub(crate) fn set_clinic_tonnes(&mut self, held: u16) {\n        self.data.other_tonnes = held;\n    }\n"
+        }
+      ]
+    },
+    "freight/g02/persistence.rs": {
+      "beforeSHA256": "b9f2d7d8ab7f0efabae6b1b719282b729eebe30cde31def228c2ec04e3a17fa8",
+      "afterSHA256": "89285b865e285ef4d516792242d8c572dfc00d070e65d6ec365f0f20e71fd39b",
+      "hunks": [
+        {
+          "offset": 7859,
+          "before": "",
+          "after": "        clinic_tonnes: u16,\n"
+        },
+        {
+          "offset": 8334,
+          "before": "            || self.data.other_tonnes != 0\n",
+          "after": "            || self.data.other_tonnes != clinic_tonnes\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "39d10227ea284a0363da33f9419aad4bbe2724d0f49093a5a80d55bfe562de82",
+      "afterSHA256": "bd92f05aefe8a8bf9af4520db4bc4495d91f3224d314cbf11d2cbc17f4e861a4",
+      "hunks": [
+        {
+          "offset": 2949,
+          "before": "",
+          "after": "pub use flight::{ClinicAction, ClinicReview, PreparedClinic};\n"
+        }
+      ]
+    }
+  }
+}

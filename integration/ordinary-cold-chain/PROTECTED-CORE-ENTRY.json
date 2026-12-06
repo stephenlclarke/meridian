@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "ordinary-cold-chain",
+  "undoBefore": [
+    "player-laser-fittings",
+    "sh026-harrier",
+    "sh027-ibex",
+    "sh029-okapi",
+    "sh032-panther-explorer",
+    "sh037-vulture-mk-i"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/ordinary-cold-chain/PROTECTED-CORE-INVERSE.json",
+  "sha256": "c385a8ff7126e7428d69b7817316602978f9e5c306ae120c96ab87b5a7ca495f",
+  "base": "1e591a733fe3b9d34267586d190025d063f0340e",
+  "label": "ordinary cold chain"
+}

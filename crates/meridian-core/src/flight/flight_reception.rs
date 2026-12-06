@@ -267,6 +267,7 @@ impl World {
         let practice_count = self.practice_history.len() + usize::from(self.practice.is_some());
         (
             records
+                + self.cold_chain.issued()
                 + passenger_records
                 + t04_records
                 + practice_count
@@ -275,6 +276,7 @@ impl World {
                     .as_ref()
                     .map_or(0, |s| s.state.retained_mission_records()),
             active
+                + usize::from(self.cold_chain.active())
                 + passenger_active
                 + t04_active
                 + usize::from(self.active_freight_job().is_some())
