@@ -223,7 +223,11 @@ pub(crate) fn commander_frame(
                 Ink::Cyan,
                 canvas,
             );
-            "L Launch | Ctrl+S Save | Ctrl+R Reload"
+            if world.wayfarer_induction_offer().is_some() {
+                "W Wayfarer desk | L Launch | Ctrl+S Save | Ctrl+R Reload"
+            } else {
+                "L Launch | Ctrl+S Save | Ctrl+R Reload"
+            }
         } else {
             "Enter Resume flight | Ctrl+S Save | Ctrl+R Reload"
         }

@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "c08-commission",
+  "undoBefore": [
+    "c08-induction-admission",
+    "wayfarer-induction-ports"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/c08-commission/PROTECTED-CORE-INVERSE.json",
+  "sha256": "a51418a6d28234fcd83eaf75ff4a4778f9967675f272f463b01417dcd16409f2",
+  "base": "3c78e3fde55b7e70bfff22343cfd5c86673e14de",
+  "label": "Earned C08 commission at Avenor"
+}

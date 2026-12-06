@@ -1,0 +1,172 @@
+//! Senn's original private development commission at the Avenor main orbital.
+use super::World;
+use crate::navigation::{DockContext, DockOrigin, SystemId};
+use crate::save::{Reader, SaveError, Writer};
+use std::sync::Arc;
+
+#[derive(Debug, Clone, Default)]
+pub(super) struct State {
+    scope: Arc<()>,
+    pub(super) commission: Option<Commission>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Commission {
+    dock: DockContext,
+    tick: u64,
+    trade_revision: u64,
+    account_revision: u64,
+}
+
+#[derive(Debug, Clone)]
+pub struct InductionReview {
+    scope: Arc<()>,
+    dock: DockContext,
+    epoch: u64,
+    trade_revision: u64,
+    account_revision: u64,
+}
+
+impl Commission {
+    pub(super) fn encode(self, writer: &mut Writer) {
+        self.dock.encode_save(writer);
+        writer.u64(self.tick);
+        writer.u64(self.trade_revision);
+        writer.u64(self.account_revision);
+    }
+
+    pub(super) fn decode(reader: &mut Reader<'_>) -> Result<Self, SaveError> {
+        Ok(Self {
+            dock: DockContext::decode_save(reader)?,
+            tick: reader.u64()?,
+            trade_revision: reader.u64()?,
+            account_revision: reader.u64()?,
+        })
+    }
+
+    pub(super) fn validate(
+        self,
+        world: &World,
+        nav: crate::navigation::SavedNavigationSummary,
+    ) -> Result<(), SaveError> {
+        let invalid = SaveError::InvalidState("C08 original commission");
+        let d = self.dock;
+        if world.first_induction_trade_revision() != Some(self.trade_revision)
+            || self.trade_revision > self.account_revision
+            || self.account_revision > world.commander_account.as_ref().ok_or(invalid)?.revision()
+            || d.system() != SystemId::AVENOR
+            || d.owner().seed() != nav.owner
+            || d.ship().owner() != d.owner()
+            || d.ship().ordinal() != nav.hull
+            || d.sequence() == 0
+            || d.sequence() > nav.dock_sequence
+            || d.visit() < d.sequence()
+            || d.visit() > nav.visit
+            || d.tick() > self.tick
+            || self.tick > world.state.tick
+            || world
+                .current_dock_context()
+                .is_some_and(|now| now.sequence() == d.sequence() && now != d)
+        {
+            return Err(invalid);
+        }
+        match d.origin() {
+            DockOrigin::InitialStart if d.sequence() == 1 && d.visit() == 1 && d.tick() == 0 => {}
+            DockOrigin::PhysicalEntry if d.sequence() > 1 && d.visit() > 1 && d.tick() > 0 => {}
+            _ => return Err(invalid),
+        }
+        world.jump_journal.validate_passenger_berth(d, self.tick)
+    }
+}
+
+impl World {
+    fn first_induction_trade_revision(&self) -> Option<u64> {
+        let sale = self.station_markets.as_ref()?.first_sale_revision();
+        let completed = self
+            .freight_session
+            .as_ref()?
+            .state
+            .snapshot()
+            .clue
+            .map(|c| c.completion().account_revision());
+        sale.into_iter().chain(completed).min()
+    }
+
+    pub fn review_wayfarer_induction(&self) -> Result<InductionReview, &'static str> {
+        if !cfg!(c08_original_development_pack) {
+            return Err("The original Wayfarer development pack is required.");
+        }
+        let dock = self
+            .current_dock_context()
+            .filter(|dock| dock.system() == SystemId::AVENOR)
+            .ok_or("Visit Senn at the Avenor main orbital station.")?;
+        if self.is_paused()
+            || self.medusa_preview_fit.is_some()
+            || self.combat_snapshot().is_some_and(|s| s.player.destroyed)
+        {
+            return Err("Resume your living commander to speak to Senn.");
+        }
+        if self.c08.commission.is_some() {
+            return Err("Senn's commission is already recorded. Collect the sample at Renas.");
+        }
+        let trade_revision = self
+            .first_induction_trade_revision()
+            .ok_or("Complete a freight job or sell a commodity first.")?;
+        let space = self
+            .service_snapshot()
+            .ok_or("Check your current cargo hold.")?;
+        if space.used_tonnes >= space.hold_capacity_tonnes {
+            return Err("Free one tonne before accepting the induction.");
+        }
+        Ok(InductionReview {
+            scope: self.c08.scope.clone(),
+            dock,
+            epoch: self
+                .freight_session
+                .as_ref()
+                .ok_or("Open a commander first.")?
+                .epoch(),
+            trade_revision,
+            account_revision: self
+                .commander_account
+                .as_ref()
+                .ok_or("Open a commander first.")?
+                .revision(),
+        })
+    }
+
+    pub fn confirm_wayfarer_induction<T>(
+        &mut self,
+        review: &InductionReview,
+        publish: impl FnOnce(&[u8]) -> Result<T, String>,
+    ) -> Result<T, String> {
+        let now = self.review_wayfarer_induction()?;
+        if !Arc::ptr_eq(&now.scope, &review.scope)
+            || (
+                now.dock,
+                now.epoch,
+                now.trade_revision,
+                now.account_revision,
+            ) != (
+                review.dock,
+                review.epoch,
+                review.trade_revision,
+                review.account_revision,
+            )
+        {
+            return Err("The commission review expired. Speak to Senn again.".into());
+        }
+        let commission = Commission {
+            dock: now.dock,
+            tick: self.state.tick,
+            trade_revision: now.trade_revision,
+            account_revision: now.account_revision,
+        };
+        self.c08.commission = Some(commission);
+        let candidate = self.save_bytes();
+        self.c08.commission = None;
+        let result = publish(&candidate.map_err(|e| e.to_string())?)?;
+        self.c08.commission = Some(commission);
+        Ok(result)
+    }
+}
