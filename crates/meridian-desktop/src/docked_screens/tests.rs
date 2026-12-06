@@ -204,10 +204,14 @@ fn exact_catalogue_taxonomy_is_162_ships_not_171_ships() {
     let c = catalogue();
     assert_eq!(c.worlds.len(), 2048);
     assert_eq!(c.objects.len(), 171);
-    assert_eq!(c.search_ships("").len(), 162);
+    assert_eq!(c.ship_count(), 162);
+    assert_eq!(c.search_showroom("").len(), 169);
     assert_eq!(c.object("SH028").map(|o| o.kind), Some("station"));
     assert_eq!(c.object("SH025").map(|o| o.name), Some("Peregrine Mk V"));
-    assert!(c.search_ships("SH028").is_empty());
+    assert_eq!(
+        c.search_showroom("SH028").first().map(|row| row.id),
+        Some("SH028")
+    );
     assert!(
         c.world(SystemId {
             galaxy: 0,
@@ -263,8 +267,8 @@ fn search_orders_prefixes_and_retains_source_identities() {
     let results = c.search_worlds(0, "ave");
     assert!(!results.is_empty());
     assert!(results[0].name.to_lowercase().starts_with("ave"));
-    assert_eq!(c.search_ships("sh025")[0].id, "SH025");
-    assert!(c.search_ships("not-a-hull").is_empty());
+    assert_eq!(c.search_showroom("sh025")[0].id, "SH025");
+    assert!(c.search_showroom("not-a-hull").is_empty());
 }
 #[test]
 fn all_five_tabs_are_navigable_by_pointer_and_semantic_keyboard() {
@@ -544,6 +548,294 @@ fn model_previews_require_real_asset_handles_and_share_the_same_orientation() {
     ctx.models = &[];
     assert!(ui.frame(&ctx, view()).models.is_empty());
 }
+fn assert_inspection_only_catalogue_object(id: &str, name: &str, kind: &str, geometry_key: &str) {
+    let catalogue = catalogue();
+    let world = world();
+    let offers = [ShipExchange {
+        object: id,
+        purchase_tenths: 1,
+        trade_in_tenths: 0,
+        refusal: None,
+    }];
+    let mut ctx = context(&world, &catalogue);
+    ctx.models = &crate::authored_hull::STOCK_MODELS;
+    ctx.exchanges = &offers;
+    let policy = catalogue
+        .object(id)
+        .map(|row| (row.kind, row.player_flyable, row.purchase_policy));
+    assert_eq!(policy, Some((kind, false, "never")));
+    for query in [id, name] {
+        let mut ui = DockedScreens::new(SystemId::AVENOR, "SH025");
+        ui.open(Screen::Showroom);
+        key(&mut ui, &ctx, Key::Search);
+        let before = ui.frame(&ctx, view());
+        ui.handle(Input::Text(query.into()), &before, &ctx);
+        let frame = ui.frame(&ctx, view());
+        assert_eq!(ui.selected_ship(), id);
+        assert!(
+            frame
+                .models
+                .iter()
+                .any(|model| model.object == id && model.geometry_key == geometry_key)
+        );
+        assert!(
+            frame
+                .hits
+                .iter()
+                .any(|hit| hit.control == Control::Key(Key::Exchange) && !hit.enabled)
+        );
+        key(&mut ui, &ctx, Key::Confirm);
+        assert!(matches!(
+            key(&mut ui, &ctx, Key::Exchange),
+            Outcome::Refused(_)
+        ));
+    }
+}
+
+#[test]
+fn salamander_station_showroom_inspection_preserves_catalogue_kind_and_refuses_exchange() {
+    assert_inspection_only_catalogue_object(
+        "SH141",
+        "Salamander Station",
+        "station",
+        "integration/sh141-salamander-station/SALAMANDER-STUDIO.json",
+    );
+}
+
+#[test]
+fn lion_bastion_showroom_inspection_preserves_catalogue_kind_and_refuses_exchange() {
+    assert_inspection_only_catalogue_object(
+        "SH156",
+        "Lion Bastion",
+        "platform",
+        "integration/sh156-lion-bastion/ORIGINAL-INSPECTION.json",
+    );
+}
+
+#[test]
+fn wolf_citadel_showroom_inspection_preserves_catalogue_kind_and_refuses_exchange() {
+    assert_inspection_only_catalogue_object(
+        "SH161",
+        "Wolf Citadel",
+        "station",
+        "integration/sh161-wolf-citadel/ORIGINAL-INSPECTION.json",
+    );
+}
+
+#[test]
+fn showroom_empty_search_hides_models_and_refuses_stale_exchange_selection() {
+    let catalogue = catalogue();
+    let world = world();
+    let before_world = world.save_bytes().unwrap_or_else(|error| panic!("{error}"));
+    for id in ["SH141", "SH156", "SH161"] {
+        let offers = [ShipExchange {
+            object: id,
+            purchase_tenths: 1,
+            trade_in_tenths: 0,
+            refusal: None,
+        }];
+        let mut ctx = context(&world, &catalogue);
+        ctx.models = &crate::authored_hull::STOCK_MODELS;
+        ctx.exchanges = &offers;
+        let mut ui = DockedScreens::new(SystemId::AVENOR, id);
+        ui.open(Screen::Showroom);
+        assert!(
+            ui.frame(&ctx, view())
+                .models
+                .iter()
+                .any(|model| model.object == id)
+        );
+        assert_eq!(key(&mut ui, &ctx, Key::Search), Outcome::Updated);
+        let frame = ui.frame(&ctx, view());
+        let query = "no-such-catalogue-object-141-156-161";
+        assert!(catalogue.search_showroom(query).is_empty());
+        assert_eq!(
+            ui.handle(Input::Text(query.into()), &frame, &ctx),
+            Outcome::Updated
+        );
+        assert_eq!(ui.selected_ship(), id);
+        let empty = ui.frame(&ctx, view());
+        assert!(
+            empty
+                .labels
+                .iter()
+                .any(|label| label.text == "No matching catalogue object"
+                    && label.ink == Ink::Orange)
+        );
+        assert!(empty.models.is_empty());
+        assert!(!empty.hits.iter().any(|hit| matches!(
+            hit.control,
+            Control::SelectShip(_) | Control::Key(Key::Exchange)
+        )));
+        assert_eq!(key(&mut ui, &ctx, Key::Confirm), Outcome::Updated);
+        assert_eq!(
+            key(&mut ui, &ctx, Key::Exchange),
+            Outcome::Refused("Select a visible catalogue entry".into())
+        );
+        assert_eq!(key(&mut ui, &ctx, Key::Search), Outcome::Updated);
+        assert_eq!(key(&mut ui, &ctx, Key::ClearSearch), Outcome::Updated);
+        assert!(
+            ui.frame(&ctx, view())
+                .models
+                .iter()
+                .any(|model| model.object == id)
+        );
+        assert_eq!(ui.selected_ship(), id);
+    }
+    assert_eq!(
+        world.save_bytes().unwrap_or_else(|error| panic!("{error}")),
+        before_world
+    );
+}
+
+#[test]
+fn larvaal_probe_showroom_inspection_preserves_catalogue_kind_and_refuses_exchange() {
+    assert_inspection_only_catalogue_object(
+        "SH162",
+        "Larvaal Probe",
+        "other",
+        "integration/sh162-larvaal-probe/ORIGINAL-INSPECTION.json",
+    );
+}
+
+#[test]
+fn toad_drug_factory_showroom_inspection_preserves_catalogue_kind_and_refuses_exchange() {
+    assert_inspection_only_catalogue_object(
+        "SH164",
+        "Toad Drug Factory",
+        "station",
+        "integration/sh164-toad-drug-factory/ORIGINAL-INSPECTION.json",
+    );
+}
+
+#[test]
+fn lion_citadel_showroom_inspection_preserves_catalogue_kind_and_refuses_exchange() {
+    assert_inspection_only_catalogue_object(
+        "SH028",
+        "Lion Citadel",
+        "station",
+        "integration/sh028-lion-citadel/SH028-STUDIO.json",
+    );
+}
+
+#[test]
+fn newt_capsule_is_searchable_and_its_never_purchase_policy_refuses_an_offer() {
+    let catalogue = catalogue();
+    let world = world();
+    let mut context = context(&world, &catalogue);
+    context.models = &crate::authored_hull::STOCK_MODELS;
+    context.exchanges = &[ShipExchange {
+        object: "SH040",
+        purchase_tenths: 1,
+        trade_in_tenths: 0,
+        refusal: None,
+    }];
+    let mut ui = DockedScreens::new(SystemId::AVENOR, "SH025");
+    ui.open(Screen::Showroom);
+    key(&mut ui, &context, Key::Search);
+    let before = ui.frame(&context, view());
+    ui.handle(Input::Text("Newt".into()), &before, &context);
+    let frame = ui.frame(&context, view());
+    assert!(frame.models.iter().any(|model| model.object == "SH040"));
+    assert!(
+        frame
+            .hits
+            .iter()
+            .any(|hit| hit.control == Control::Key(Key::Exchange) && !hit.enabled)
+    );
+    key(&mut ui, &context, Key::Confirm);
+    assert!(matches!(
+        key(&mut ui, &context, Key::Exchange),
+        Outcome::Refused(_)
+    ));
+    assert_eq!(
+        catalogue
+            .object("SH040")
+            .map(|row| (row.kind, row.purchase_policy)),
+        Some(("capsule", "never"))
+    );
+}
+
+#[test]
+fn ibex_showroom_search_requires_its_registered_stock_geometry() {
+    let catalogue = catalogue();
+    let world = world();
+    let mut ctx = context(&world, &catalogue);
+    let policy = catalogue
+        .object("SH027")
+        .map(|row| (row.name, row.purchase_policy));
+    assert_eq!(policy, Some(("Ibex", "blueprintFabrication")));
+    let stock = &crate::authored_hull::STOCK_MODELS[..];
+    let without_ibex: Vec<_> = stock
+        .iter()
+        .copied()
+        .filter(|asset| asset.object != "SH027")
+        .collect();
+    for query in ["Ibex", "SH027"] {
+        let mut ui = DockedScreens::new(SystemId::AVENOR, "SH025");
+        ui.open(Screen::Showroom);
+        ctx.models = &without_ibex;
+        key(&mut ui, &ctx, Key::Search);
+        let frame = ui.frame(&ctx, view());
+        ui.handle(Input::Text(query.into()), &frame, &ctx);
+        assert_eq!(ui.selected_ship(), "SH027");
+        assert!(
+            !ui.frame(&ctx, view())
+                .models
+                .iter()
+                .any(|m| m.object == "SH027")
+        );
+        ctx.models = stock;
+        assert!(
+            ui.frame(&ctx, view())
+                .models
+                .iter()
+                .any(|m| m.object == "SH027"
+                    && m.geometry_key == "integration/sh027-ibex/IBEX-STUDIO.json")
+        );
+    }
+}
+
+#[test]
+fn harrier_showroom_search_requires_its_registered_stock_geometry() {
+    let catalogue = catalogue();
+    let world = world();
+    let mut ctx = context(&world, &catalogue);
+    let policy = catalogue
+        .object("SH026")
+        .map(|row| (row.name, row.purchase_policy));
+    assert_eq!(policy, Some(("Harrier", "blueprintFabrication")));
+    let stock = &crate::authored_hull::STOCK_MODELS[..];
+    let without_harrier: Vec<_> = stock
+        .iter()
+        .copied()
+        .filter(|asset| asset.object != "SH026")
+        .collect();
+    for query in ["Harrier", "SH026"] {
+        let mut ui = DockedScreens::new(SystemId::AVENOR, "SH025");
+        ui.open(Screen::Showroom);
+        ctx.models = &without_harrier;
+        key(&mut ui, &ctx, Key::Search);
+        let frame = ui.frame(&ctx, view());
+        ui.handle(Input::Text(query.into()), &frame, &ctx);
+        assert_eq!(ui.selected_ship(), "SH026");
+        assert!(
+            !ui.frame(&ctx, view())
+                .models
+                .iter()
+                .any(|m| m.object == "SH026")
+        );
+        ctx.models = stock;
+        assert!(
+            ui.frame(&ctx, view())
+                .models
+                .iter()
+                .any(|m| m.object == "SH026"
+                    && m.geometry_key == "integration/sh026-harrier/HARRIER-STUDIO.json")
+        );
+    }
+}
+
 #[test]
 fn unsupported_exchange_cannot_be_inferred_from_catalogue_flyable_status() {
     let c = catalogue();

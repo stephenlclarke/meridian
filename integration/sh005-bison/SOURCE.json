@@ -1,0 +1,17 @@
+{
+  "id": "SH005",
+  "name": "Bison",
+  "revision": "0d8cc9ebe0018bf74b0d9fa10ef23b70339dd6b0",
+  "resource": "Sources/L337Core/Resources/Ships/SH005.toml",
+  "resourceSHA256": "a1592e007d95c8608f5bcc893d3ecf450fa94e9b4437d15f5fddc593f4d6e9fb",
+  "originalGeometry": "replacement-hulls/SH005-design.toml",
+  "originalGeometrySHA256": "63aba498e570d6b6e33f77c261019502cbe2c23b7aed69629a84c7ac17f52a08",
+  "contract": "docs/fleet-design-v2/ships/SH005.toml",
+  "contractSHA256": "abb18a2f94877670d18008dddde590a16a2322bdcc2311cd11b3f241fac43bcd",
+  "archivedNative": "Sources/L337Core/Resources/OriginalFleetShowroomModels/SH005.json",
+  "archivedNativeSHA256": "91ac66861111d246a2193ab9d451df54b3f082746391cdbcbc2ce911a32b283e",
+  "registeredNativeMatchesOriginalArchive": false,
+  "metresPerUnitExact": "1",
+  "nativeSource": "nativeDesign of the registered ship resource",
+  "license": "MIT"
+}

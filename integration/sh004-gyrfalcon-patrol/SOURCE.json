@@ -1,0 +1,17 @@
+{
+  "id": "SH004",
+  "name": "Gyrfalcon Patrol",
+  "revision": "0d8cc9ebe0018bf74b0d9fa10ef23b70339dd6b0",
+  "resource": "Sources/L337Core/Resources/Ships/SH004.toml",
+  "resourceSHA256": "0e3362cebc552a63e8670e35d9124266fcf5db337312cb8be7eb1f19e4afe6f3",
+  "originalGeometry": "fleet-completion-20261019/batch-01-native-lod/SH004-design.toml",
+  "originalGeometrySHA256": "aa7bd053625093d77bdb1414e43c77278e68f1bbb6db3ab37c409700bcdcfeb5",
+  "contract": "docs/fleet-design-v2/ships/SH004.toml",
+  "contractSHA256": "9d5f40fbdb42fe6539e9cee6906a07aff1a6caa192f164cffda019e8b79e3d47",
+  "archivedNative": "Sources/L337Core/Resources/OriginalFleetShowroomModels/SH004.json",
+  "archivedNativeSHA256": "4b20f0c1543862f040ef91fb680ce998c033351e2aa29ae496e35c643bf8cb3a",
+  "registeredNativeMatchesOriginalArchive": true,
+  "metresPerUnitExact": "1",
+  "nativeSource": "nativeDesign of the registered ship resource",
+  "license": "MIT"
+}
