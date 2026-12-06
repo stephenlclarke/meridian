@@ -8,7 +8,7 @@ At a station, open **5 Equipment** to buy, store or refit the Fleet Medusa’s f
 
 The centre sight identifies the active laser or work tool. Press **H**, then **I**, for Flight Status. Press **N** on that card to choose where notices appear. [Cockpit instruments](docs/COCKPIT-HUD.md)
 
-SH018 Onager has a source-defined 26-piece collision shield for controlled station sweeps. [Onager geometry and clearances](docs/ONAGER-GAMEPLAY-ENVELOPE.md)
+In the development build, open the station Showroom and search for Onager or SH018. Its original ochre-and-steel model uses the same 26 collision pieces as the controlled station sweeps. [Onager geometry and clearances](docs/ONAGER-GAMEPLAY-ENVELOPE.md)
 
 The ordinary-drive development candidate adds the Basic, Intermediate and Advanced hyperspace drive slot to Equipment. Paid upgrades change the actual jump countdown and station mass lock; explicit XYZZY maximum fitting uses the Advanced drive. The [equipment implementation and testing ledger](docs/EQUIPMENT-PLAYABLE.md) records all catalogue grades, remaining gameplay paths and Medusa compatibility constraints. This candidate is not part of Preview 10 and awaits owned validation.
 
