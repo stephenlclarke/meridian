@@ -279,6 +279,21 @@ pub(super) struct Anchor {
     frame: MotionFrame,
 }
 impl Anchor {
+    pub(super) fn observer(self) -> Option<crate::docking::RigidPose> {
+        crate::station::flight_pose(self.frame.position, self.frame.orientation)
+    }
+    pub(super) fn after_input(
+        self,
+        input: FlightInput,
+        hull: super::PlayerHullKind,
+    ) -> Option<Self> {
+        Some(Self {
+            tick: self.tick.checked_add(1)?,
+            clock: self.clock.checked_add(1)?,
+            frame: self.frame.advance(Motion::Active(input), hull)?,
+            ..self
+        })
+    }
     pub(super) fn position(self) -> [f32; 3] {
         self.frame.position
     }

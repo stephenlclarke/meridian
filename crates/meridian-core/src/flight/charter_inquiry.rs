@@ -2,13 +2,19 @@
 //! the two standing duties and the three challenges for this commander's case.
 mod apparatus;
 mod deployment;
+mod exposure;
+pub use exposure::CharterReferenceExposure;
+mod measurements;
 mod placement;
+pub(super) use measurements::Measurements;
+mod sight;
 use super::World;
 use crate::navigation::{DockContext, DockOrigin, SavedNavigationSummary, SystemId};
 use crate::save::{Reader, SaveError, Writer, checksum};
 pub use apparatus::CharterApparatus;
 pub(super) use deployment::Deployment;
 pub use placement::CharterSurveySite;
+pub use sight::{CharterReceiverReading, CharterReferencePulse};
 use std::sync::Arc;
 
 const OBSERVATIONS: &[u8] =
@@ -22,6 +28,9 @@ pub(super) struct State {
     scope: Arc<()>,
     pub(super) mandate: Option<CharterMandate>,
     pub(super) deployment: Option<Deployment>,
+    exposure: Option<CharterReferenceExposure>,
+    capture: Option<measurements::Trace>,
+    pub(super) measurements: Measurements,
 }
 
 #[derive(Debug, Clone)]

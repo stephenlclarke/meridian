@@ -46,7 +46,7 @@ pub use targeting::{
 mod charter_inquiry;
 pub use charter_inquiry::{
     CharterApparatus, CharterAssignment, CharterChallenge, CharterInquiryReview, CharterMandate,
-    CharterSurveySite,
+    CharterReceiverReading, CharterReferenceExposure, CharterReferencePulse, CharterSurveySite,
 };
 mod flight_reception;
 pub use flight_reception::{
@@ -617,6 +617,12 @@ impl World {
         let previous_docking = self.auto_docking;
         let occupied_motion = self.occupied_motion_opening();
         let input = self.flight_computer_input(input);
+        let input = if self.emp.electrical_disabled() {
+            FlightInput::default()
+        } else {
+            input
+        };
+        let opening_receiver = self.charter_exposure_endpoint();
         let result = self.step_flight(input);
         if result.is_err() {
             self.targeting = previous_targeting;
@@ -631,16 +637,12 @@ impl World {
             // the accepted tick, including when no further flight input follows.
             self.admit_charter_site();
             self.advance_selected_work();
+            self.advance_charter_exposure(opening_receiver, input);
         }
         result
     }
 
     fn step_flight(&mut self, input: FlightInput) -> Result<(), StepError> {
-        let input = if self.emp.electrical_disabled() {
-            FlightInput::default()
-        } else {
-            input
-        };
         if self.combat_snapshot().is_some_and(|s| s.player.destroyed) {
             return Err(StepError::InvalidMode);
         }

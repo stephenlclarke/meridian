@@ -17,6 +17,7 @@ use crate::station_services::{SavedServiceSummary, StationMarkets};
 const MAGIC: &[u8; 8] = b"MERSAVE1";
 // A route is optional in v17. The exact legacy encoding is retained when no
 // route exists; a distinct tag separates the additive trailer from corruption.
+const OBSERVATION_MAGIC: &[u8; 8] = b"MERC01O1";
 const DEPLOYMENT_MAGIC: &[u8; 8] = b"MERC01F1";
 const CHARTER_MAGIC: &[u8; 8] = b"MERC01Q1";
 const ROUTE_EXTENSION: &[u8; 8] = b"MRTE0001";
@@ -336,7 +337,9 @@ impl World {
     ) -> Result<Writer, SaveError> {
         let mut w = Writer::new();
         w.bytes
-            .extend(if self.charter_inquiry.deployment.is_some() {
+            .extend(if !self.charter_inquiry.measurements.is_empty() {
+                OBSERVATION_MAGIC
+            } else if self.charter_inquiry.deployment.is_some() {
                 DEPLOYMENT_MAGIC
             } else if self.charter_mandate().is_some() {
                 CHARTER_MAGIC
@@ -419,6 +422,10 @@ impl World {
             if let Some(deployment) = &self.charter_inquiry.deployment {
                 w.bytes.extend(DEPLOYMENT_MAGIC);
                 deployment.encode(&mut w);
+                if !self.charter_inquiry.measurements.is_empty() {
+                    w.bytes.extend(OBSERVATION_MAGIC);
+                    self.charter_inquiry.measurements.encode(&mut w);
+                }
             }
         }
         if !self.occupied_salvage.is_empty() {
@@ -498,7 +505,8 @@ impl World {
         }
         let mut header = Reader::new(body);
         let magic = header.fixed::<8>()?;
-        let deployment_expected = &magic == DEPLOYMENT_MAGIC;
+        let observation_expected = &magic == OBSERVATION_MAGIC;
+        let deployment_expected = &magic == DEPLOYMENT_MAGIC || observation_expected;
         let charter_expected = &magic == CHARTER_MAGIC || deployment_expected;
         if &magic != MAGIC && !charter_expected {
             return Err(SaveError::InvalidEncoding);
@@ -689,6 +697,14 @@ impl World {
                 Some(super::charter_inquiry::Deployment::decode(&mut r)?);
             tag = next_tag(&mut r)?;
         }
+        if observation_expected {
+            if tag != Some(*OBSERVATION_MAGIC) {
+                return Err(SaveError::InvalidEncoding);
+            }
+            candidate.charter_inquiry.measurements =
+                super::charter_inquiry::Measurements::decode(&mut r)?;
+            tag = next_tag(&mut r)?;
+        }
         if cut_expected {
             if tag != Some(*OCCUPIED_CUT_EXTENSION) {
                 return Err(SaveError::InvalidEncoding);
@@ -821,6 +837,7 @@ impl World {
             mandate.validate(self, nav)?;
             if let Some(deployment) = &self.charter_inquiry.deployment {
                 deployment.validate(self, mandate)?;
+                self.charter_inquiry.measurements.validate(self)?;
             }
         }
         self.solar.validate(self, account, commerce.modular)?;

@@ -244,6 +244,9 @@ impl World {
         } else {
             self.flight_reception_admission(expected_tick)?;
         }
+        if view != FlightView::Front {
+            self.interrupt_charter_observation();
+        }
         self.flight_reception.view = view;
         Ok(())
     }
