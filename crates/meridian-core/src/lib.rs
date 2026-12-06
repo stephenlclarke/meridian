@@ -139,6 +139,8 @@ pub use flight::GoshawkCustomApproachSnapshot;
 pub use flight::PeregrineMkIApproachSnapshot;
 pub use flight::PreparedNavigationRoute;
 pub use flight::ShieldGrade;
+pub use flight::record_recovery::geometry::Scene as CrewRecorderScene;
+pub use flight::record_recovery::{RecorderAction, RecorderLoss, RecorderReview};
 pub use flight::{
     ClinicAction, ClinicReview, PreparedClinic, ReliefAction, ReliefReview, RepairAction,
     RepairReview,

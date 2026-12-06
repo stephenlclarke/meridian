@@ -311,15 +311,16 @@ impl CommanderAccount {
         self.data.fit.as_ref().map(|fit| StarterItems(&fit.items))
     }
 
-    pub(crate) fn prepare_service_cargo_account(
+    pub(crate) fn prepare_service_cargo_delta(
         &self,
-        held: u16,
+        before: u16,
+        after: u16,
         reward: u32,
         revision: u64,
     ) -> Option<Self> {
         let mut data = self.data;
         data.credits = data.credits.checked_add(reward)?;
-        data.other_tonnes = held;
+        data.other_tonnes = data.other_tonnes.checked_sub(before)?.checked_add(after)?;
         data.revision = revision;
         Some(Self { data })
     }

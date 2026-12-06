@@ -171,6 +171,7 @@ impl Anchor {
 enum Intent {
     Clinic(meridian_core::ClinicReview),
     Relief(meridian_core::ReliefReview),
+    Recorder(meridian_core::RecorderReview),
     Repair(meridian_core::RepairReview),
     Change(Action),
     Route(SystemId),
@@ -384,6 +385,7 @@ impl Docked {
                         self.route = Some(target);
                         self.feedback = "Destination selected; launch and press J to jump".into();
                     }
+                    Intent::Recorder(review) => self.feedback = profile.recorder(review)?,
                     Intent::Relief(review) => self.feedback = profile.field_relief(review)?,
                     Intent::Repair(review) => self.feedback = profile.repair_loan(review)?,
                     Intent::Clinic(review) => self.feedback = profile.clinic(review)?,
@@ -418,6 +420,29 @@ impl Docked {
                 self.feedback = profile.command(Action::StationService(
                     station_services::Command::RefillFuel,
                 ))?;
+            }
+            ui::Request::ReviewRecorder(cancel) => {
+                use meridian_core::RecorderAction;
+                if self.screen() != ui::Screen::System
+                    || self.screens.selected_system()
+                        != meridian_core::navigation::SystemId::CEDAMAR
+                {
+                    return Err("Select the current Cedamar orbital".into());
+                }
+                let action = if cancel {
+                    RecorderAction::Cancel
+                } else if world.recorder_permitted() {
+                    RecorderAction::Receive
+                } else {
+                    RecorderAction::Permit
+                };
+                let review = world.review_recorder(action)?;
+                let title = match action {
+                    RecorderAction::Permit => "SENN / accept depot retrieval permission",
+                    RecorderAction::Receive => "SENN / return original depot property",
+                    RecorderAction::Cancel => "SENN / cancel and return held property",
+                };
+                return self.review(world,Intent::Recorder(review),title,vec!["CDR-001 • one protected tonne • Cedamar–Celalen–Cedamar • 650 CR".into(),"Select CDR-001 in front view and hold its surface at 250–1,500 m. Then fly a slow pass with the recorder below the nose.".into()]);
             }
             ui::Request::ReviewRelief => {
                 if self.screen() != ui::Screen::System
@@ -1791,6 +1816,8 @@ pub fn key(code: winit::keyboard::KeyCode, shift: bool, screen: ui::Screen) -> O
     use ui::Key as K;
     use winit::keyboard::KeyCode as C;
     Some(match code {
+        C::KeyO if screen == ui::Screen::System && shift => K::CancelRecorder,
+        C::KeyO if screen == ui::Screen::System => K::RecorderDesk,
         C::KeyU if screen == ui::Screen::System && !shift => K::ReliefDesk,
         C::KeyI if screen == ui::Screen::System && !shift => K::Seeds,
         C::KeyK if screen == ui::Screen::System => K::Clinic,

@@ -111,10 +111,10 @@ pub struct SolarSnapshot {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct MotionFrame {
-    position: [f32; 3],
-    orientation: [f32; 4],
-    speed: f32,
+pub(super) struct MotionFrame {
+    pub(super) position: [f32; 3],
+    pub(super) orientation: [f32; 4],
+    pub(super) speed: f32,
 }
 impl From<Snapshot> for MotionFrame {
     fn from(frame: Snapshot) -> Self {
@@ -133,6 +133,7 @@ pub(super) enum Motion {
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum StopKind {
+    RecoveryActor,
     Celestial,
     Traffic,
     Mule,
@@ -141,7 +142,7 @@ pub(super) enum StopKind {
     Entry,
 }
 impl MotionFrame {
-    fn advance(self, motion: Motion, hull: super::PlayerHullKind) -> Option<Self> {
+    pub(super) fn advance(self, motion: Motion, hull: super::PlayerHullKind) -> Option<Self> {
         let Motion::Active(input) = motion else {
             return Some(Self { speed: 0.0, ..self });
         };
@@ -207,7 +208,9 @@ impl Motion {
             Self::Active(_) => None,
             Self::Stopped { kind, .. } => Some(match kind {
                 StopKind::Celestial => MotionRefusal::CelestialContact,
-                StopKind::Traffic | StopKind::Mule => MotionRefusal::NpcContact,
+                StopKind::Traffic | StopKind::Mule | StopKind::RecoveryActor => {
+                    MotionRefusal::NpcContact
+                }
                 StopKind::Asteroid => MotionRefusal::AsteroidContact,
                 StopKind::Station => MotionRefusal::StationContact,
                 StopKind::Entry => MotionRefusal::EntryConditions,

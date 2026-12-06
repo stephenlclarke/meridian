@@ -562,6 +562,7 @@ impl World {
             && self.seeds.active() == 0
             && self.repair_loop.active() == 0
             && self.field_relief.active() == 0
+            && self.record_recovery.reserved() == 0
             && self.navigation_trade.occupancy().1 == 0
             && self.modular.passenger_occupancy().1 == 0
     }

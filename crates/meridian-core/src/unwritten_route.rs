@@ -42,6 +42,10 @@ impl World {
         let owner = self.commander_id()?.seed();
         let hull = self.player_ship_id()?.ordinal();
         let receipts = [
+            self.recorder_complete().then_some(BaseClue::new(
+                "l337.wayfarer-service/record-recovery",
+                "exchange-service-record-recovery",
+            )),
             self.field_relief_completed().then_some(BaseClue::new(
                 "l337.wayfarer-service/field-relief",
                 "exchange-service-field-relief",

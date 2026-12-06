@@ -177,10 +177,20 @@ pub(super) enum Change {
     Repair(super::repair_loop::State),
     Seeds(State),
     Relief(super::field_relief::State),
+    Recorder(Box<super::record_recovery::State>),
 }
 impl Change {
+    fn reserved_tonnes(&self) -> u16 {
+        match self {
+            Self::Clinic(s) | Self::Seeds(s) => s.tonnes(),
+            Self::Repair(s) => s.tonnes(),
+            Self::Relief(s) => s.tonnes(),
+            Self::Recorder(s) => s.reserved(),
+        }
+    }
     fn swap(&mut self, world: &mut World) {
         match self {
+            Self::Recorder(state) => std::mem::swap(state.as_mut(), &mut world.record_recovery),
             Self::Relief(state) => std::mem::swap(state, &mut world.field_relief),
             Self::Seeds(state) => std::mem::swap(state, &mut world.seeds),
             Self::Clinic(state) => std::mem::swap(state, &mut world.cold_chain),
@@ -419,38 +429,28 @@ impl World {
                 state.samples[usize::from(i - 1)].end = Some(End::Received(contact, revision));
             }
         }
-        let (change, tonnes) = match review.service {
-            Service::Clinic => {
-                let tonnes = state.tonnes() + self.seeds.tonnes();
-                (Change::Clinic(state), tonnes)
-            }
-            Service::Seeds => {
-                let tonnes = state.tonnes() + self.cold_chain.tonnes();
-                (Change::Seeds(state), tonnes)
-            }
+        let change = match review.service {
+            Service::Clinic => Change::Clinic(state),
+            Service::Seeds => Change::Seeds(state),
         };
-        self.prepare_wayfarer_change(
-            change,
-            tonnes + self.repair_loop.tonnes() + self.field_relief.tonnes(),
-            reward,
-            revision,
-        )
+        self.prepare_wayfarer_change(change, reward, revision)
     }
     pub(super) fn prepare_wayfarer_change(
         &mut self,
         mut change: Change,
-        tonnes: u16,
         reward: u32,
         revision: u64,
     ) -> Result<PreparedClinic<'_>, &'static str> {
-        let account = self
-            .commander_account
-            .as_ref()
-            .ok_or("Commander required")?
-            .prepare_service_cargo_account(tonnes, reward, revision)
-            .ok_or("Payment exceeds account capacity")?;
-        let old_account = self.commander_account.replace(account);
+        let after = change.reserved_tonnes();
         change.swap(self);
+        let before = change.reserved_tonnes();
+        let Some(account) = self.commander_account.as_ref().and_then(|account| {
+            account.prepare_service_cargo_delta(before, after, reward, revision)
+        }) else {
+            change.swap(self);
+            return Err("Cargo or payment exceeds account capacity");
+        };
+        let old_account = self.commander_account.replace(account);
         let bytes = self.save_bytes();
         change.swap(self);
         let account = std::mem::replace(&mut self.commander_account, old_account)

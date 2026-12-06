@@ -11,6 +11,7 @@ mod wreck_avoidance;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TargetIdentity {
     Ship(NpcId),
+    CrewRecorder { visit: u64 },
     Station { system: SystemId, visit: u64 },
     Work(WorkTargetId),
 }
@@ -18,6 +19,7 @@ pub enum TargetIdentity {
 impl TargetIdentity {
     pub fn label(self) -> String {
         match self {
+            Self::CrewRecorder { .. } => "CDR-001".into(),
             Self::Ship(id) => format!("Target #{}", id.serial()),
             Self::Station { .. } => "Target #0".into(),
             Self::Work(WorkTargetId::Asteroid(id)) => format!("Rock #{}", id.ordinal() + 1),
@@ -30,6 +32,7 @@ impl TargetIdentity {
 
     fn order(self) -> (u8, u8, u8) {
         match self {
+            Self::CrewRecorder { .. } => (5, 0, 0),
             Self::Ship(id) => (0, id.serial(), 0),
             Self::Station { .. } => (1, 0, 0),
             Self::Work(WorkTargetId::Asteroid(id)) => (2, id.ordinal(), 0),
@@ -109,6 +112,7 @@ pub struct TargetingSnapshot {
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Candidate {
     Ship(NpcSnapshot),
+    Recorder(u64, RigidPose),
     Station(TargetIdentity, crate::docking::StationPose),
     Work(WorkTarget),
 }
@@ -116,6 +120,7 @@ enum Candidate {
 impl Candidate {
     fn identity(self) -> TargetIdentity {
         match self {
+            Self::Recorder(visit, _) => TargetIdentity::CrewRecorder { visit },
             Self::Ship(actor) => TargetIdentity::Ship(actor.id),
             Self::Station(identity, _) => identity,
             Self::Work(work) => TargetIdentity::Work(work.id),
@@ -124,6 +129,7 @@ impl Candidate {
 
     fn position(self) -> Vec3 {
         match self {
+            Self::Recorder(_, pose) => pose.position,
             Self::Ship(actor) => actor.pose.position,
             Self::Station(_, pose) => pose.pose.position,
             Self::Work(work) => work.position,
@@ -206,7 +212,7 @@ fn offset(a: Vec3, b: Vec3) -> Vec3 {
 fn grouped(candidate: Candidate, visible: &[NpcId], work_visible: &[WorkTargetId]) -> u8 {
     match candidate {
         Candidate::Ship(actor) if visible.contains(&actor.id) => 0,
-        Candidate::Ship(_) => 1,
+        Candidate::Ship(_) | Candidate::Recorder(..) => 1,
         Candidate::Station(..) => 2,
         Candidate::Work(work) if work_visible.contains(&work.id) => 0,
         Candidate::Work(_) => 1,
@@ -275,6 +281,11 @@ impl World {
 
     fn scanner_candidates(&self, origin: CombatIdentity) -> Vec<Candidate> {
         let mut contacts = self.targeting_candidates(origin, true);
+        if let Some(scene) = self.recorder_encounter()
+            && !self.recorder_aboard()
+        {
+            contacts.push(Candidate::Recorder(origin.visit, scene.recorder));
+        }
         for work in self.available_work_contacts(false) {
             if matches!(work.id, WorkTargetId::Wreck(id) if contacts.iter().any(|c| c.identity() == TargetIdentity::Ship(id)))
             {
@@ -376,7 +387,7 @@ impl World {
         let is_work = match candidate {
             Candidate::Work(_) => true,
             Candidate::Ship(ship) => ship.electrical_disabled,
-            Candidate::Station(..) => false,
+            Candidate::Station(..) | Candidate::Recorder(..) => false,
         };
         is_work && self.automatic_work_target(candidate).is_none()
     }
@@ -594,6 +605,11 @@ impl World {
             .map(|c| (fitted, c))
     }
 
+    pub(super) fn selected_recorder(&self, visit: u64) -> bool {
+        self.targeting.scanner
+            && self.targeting.selected == Some(TargetIdentity::CrewRecorder { visit })
+            && self.targeting.origin == self.combat_identity()
+    }
     pub fn targeting_station_selected(&self) -> bool {
         matches!(
             self.targeting.selected,
@@ -956,6 +972,22 @@ impl World {
                     model,
                     status,
                     ship_fields(actor, tier, local_system),
+                )
+            }
+            Candidate::Recorder(_, pose) => {
+                let p = super::flight_pose(self.state.position, self.state.orientation)?;
+                let delta = offset(pose.position, p.position);
+                (
+                    TargetMode::Tracking,
+                    if self.recorder_identified() {
+                        "Fly a slow scoop pass beneath the nose"
+                    } else {
+                        "Face the recorder at 250–1,500 m"
+                    },
+                    pose,
+                    Some("SH058"),
+                    Some("SENN archive property"),
+                    vec![("Range", format!("{:.0} m", delta.dot(delta).sqrt()))],
                 )
             }
             Candidate::Station(_, pose) => {

@@ -286,6 +286,7 @@ impl World {
                 + self.seeds.issued()
                 + self.repair_loop.issued()
                 + self.field_relief.issued()
+                + self.record_recovery.issued()
                 + passenger_records
                 + t04_records
                 + practice_count
@@ -298,7 +299,8 @@ impl World {
                     self.cold_chain.active()
                         + self.seeds.active()
                         + self.repair_loop.active()
-                        + self.active_relief_missions(),
+                        + self.active_relief_missions()
+                        + self.record_recovery.reserved(),
                 )
                 + passenger_active
                 + t04_active

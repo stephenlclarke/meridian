@@ -32,6 +32,40 @@ pub fn load_remote_utility() -> Result<Vec<Vertex>, String> {
     decode_mesh(include_bytes!("../../../assets/legacy/sh102.mesh"))
 }
 
+/// Build one ordered corner per original face corner in the station-local flight frame.
+pub fn senn_geometry(station: &[Vertex]) -> Result<(Vec<Vertex>, usize), String> {
+    use meridian_core::station::recovery::RecoveryModel;
+    let scene = meridian_core::CrewRecorderScene::deploy(RigidPose {
+        position: Vec3::new(0., 0., 0.),
+        orientation: Basis3::IDENTITY,
+    });
+    let mut vertices = station.to_vec();
+    let mut cradle_end = 0;
+    for (model, pose) in [
+        (RecoveryModel::SalamanderCradle, scene.cradle),
+        (RecoveryModel::MuskoxPackage, scene.recorder),
+    ] {
+        let mesh = model.mesh().ok_or("Missing original SENN geometry")?;
+        for (triangle, index) in mesh.triangles.iter().zip(&mesh.face_materials) {
+            let color = paint::linear(mesh.palette[*index].rgb);
+            for i in triangle {
+                let p = pose.orientation.apply(mesh.vertices[*i]);
+                vertices.push(Vertex {
+                    position: [
+                        (p.x + pose.position.x) as f32,
+                        (p.y + pose.position.y) as f32,
+                        (p.z + pose.position.z) as f32,
+                    ],
+                    color,
+                });
+            }
+        }
+        if model == RecoveryModel::SalamanderCradle {
+            cradle_end = vertices.len();
+        }
+    }
+    Ok((vertices, cradle_end))
+}
 /// Presentation borrows content and the authoritative station frame; it grants no admission.
 #[derive(Clone, Copy)]
 pub struct StationRender<'a> {

@@ -601,25 +601,40 @@ fn validate_laser_receipts(
             return Err(INVALID);
         }
     }
-    if lasers.iter().filter(|shot| shot.utility).count() != world.utility_condition.strikes().len()
+    if lasers.iter().filter(|shot| shot.utility).count()
+        != world.utility_condition.strikes().len() + world.record_recovery.strikes().len()
     {
         return Err(INVALID);
     }
-    for strike in world.utility_condition.strikes() {
-        let shot = spend(strike.emission)?;
-        if !shot.utility
-            || (shot.clock, shot.weapon) != (strike.clock, strike.weapon)
-            || practice_emissions.contains(&strike.emission)
-            || player_beams.clone().any(|(_, _, e)| e == strike.emission)
-            || ordinary.clone().any(|hit| hit.emission == strike.emission)
+    let mut used_emissions = std::collections::BTreeSet::new();
+    let mut scripted_facing = |emission, clock, weapon| {
+        let shot = spend(emission)?;
+        if !used_emissions.insert(emission)
+            || !shot.utility
+            || (shot.clock, shot.weapon) != (clock, weapon)
+            || practice_emissions.contains(&emission)
+            || player_beams.clone().any(|(_, _, e)| e == emission)
+            || ordinary.clone().any(|hit| hit.emission == emission)
             || world
                 .missiles
                 .laser_interceptions()
-                .any(|(e, _)| e == strike.emission)
+                .any(|(e, _)| e == emission)
         {
             return Err(INVALID);
         }
-        strike.validate_ray(world, shot.facing)?;
+        Ok(shot.facing)
+    };
+    for strike in world.utility_condition.strikes() {
+        strike.validate_ray(
+            world,
+            scripted_facing(strike.emission, strike.clock, strike.weapon)?,
+        )?;
+    }
+    for strike in world.record_recovery.strikes() {
+        strike.validate_ray(
+            world,
+            scripted_facing(strike.emission, strike.clock, strike.weapon)?,
+        )?;
     }
     for hit in ordinary {
         if hit.weapon.is_laser() {

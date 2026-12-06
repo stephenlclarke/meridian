@@ -513,7 +513,10 @@ impl World {
                 self.combat.physical_tick(),
                 fitted.1,
                 facing,
-                matches!(shot.contact, PulseContact::UtilityStation { .. }),
+                matches!(
+                    shot.contact,
+                    PulseContact::UtilityStation { .. } | PulseContact::RecoveryActor { .. }
+                ),
             )?,
             pulse,
             epoch: self

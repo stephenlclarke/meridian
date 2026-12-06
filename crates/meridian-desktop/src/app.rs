@@ -1548,6 +1548,10 @@ impl App {
                     PulseContact::Clear => "Laser fired",
                     PulseContact::Projectile { .. } => "Laser intercepted missile",
                     PulseContact::UtilityStation { .. } => "Dhole Haven hull struck",
+                    PulseContact::RecoveryActor { recorder: true, .. } => "CDR-001 struck",
+                    PulseContact::RecoveryActor {
+                        recorder: false, ..
+                    } => "Archive cradle struck",
                     PulseContact::StationBlocked { .. } => {
                         "Station struck | legal incident recorded"
                     }
@@ -1708,6 +1712,12 @@ impl App {
                             pose.pose.position = meridian_core::station::remote_utility::OFFSET;
                         }
                         StationScene {
+                            senn_bodies: self.game.world.recorder_encounter().map(|_| {
+                                (
+                                    self.game.world.recorder_cradle_intact(),
+                                    !self.game.world.recorder_aboard(),
+                                )
+                            }),
                             utility_alive: self
                                 .game
                                 .world

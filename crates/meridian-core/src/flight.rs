@@ -79,6 +79,7 @@ mod equipment;
 pub use equipment::{EquipmentPreparationError, PreparedEquipment};
 mod cold_chain;
 mod field_relief;
+pub mod record_recovery;
 mod remote_utility;
 pub use field_relief::{ReliefAction, ReliefReview};
 mod repair_loop;
@@ -224,6 +225,8 @@ pub struct World {
     utility_condition: field_relief::condition::Condition,
     cold_chain: cold_chain::State,
     seeds: cold_chain::State,
+    recorder_pending: Option<record_recovery::observations::Interval>,
+    record_recovery: record_recovery::State,
     field_relief: field_relief::State,
     repair_loop: repair_loop::State,
     freight_session: Option<mission::FreightSession>,
@@ -285,6 +288,8 @@ impl World {
             utility_condition: Default::default(),
             cold_chain: cold_chain::State::default(),
             seeds: cold_chain::State::seeds(),
+            recorder_pending: None,
+            record_recovery: Default::default(),
             field_relief: Default::default(),
             repair_loop: repair_loop::State::default(),
             freight_session: None,
@@ -642,7 +647,8 @@ impl World {
                         self.cold_chain.active()
                             + self.seeds.active()
                             + self.repair_loop.active()
-                            + self.field_relief.active(),
+                            + self.field_relief.active()
+                            + self.record_recovery.reserved(),
                     ))
                     .is_none()
         }) {
@@ -769,6 +775,28 @@ impl World {
                     }),
                 );
             }
+            if let Some(nav) = self.state.navigation
+                && !self.recorder_motion_clear(
+                    nav.system,
+                    next.tick,
+                    data,
+                    before,
+                    after,
+                    angular_travel,
+                )
+            {
+                let mut stopped = self.state;
+                stopped.tick = next.tick;
+                stopped.speed = 0.;
+                stopped.motion_refusal = Some(MotionRefusal::NpcContact);
+                return self.publish_step(
+                    stopped,
+                    Some(solar::Motion::Stopped {
+                        input,
+                        kind: solar::StopKind::RecoveryActor,
+                    }),
+                );
+            }
             use crate::station::remote_utility::Contact;
             let utility = self.utility_energy_at(self.combat.physical_tick()) > 0
                 && self
@@ -845,6 +873,7 @@ impl World {
         motion: Option<solar::Motion>,
         entry_contact: Option<(crate::navigation::DockOrigin, remote_utility::Sweep)>,
     ) -> Result<(), StepError> {
+        let recorder_start = self.recorder_sample(false);
         let flight_reception_start = self.flight_reception_start();
         let mut navigation = self.navigation;
         let mut mission_epoch = None;
@@ -1151,6 +1180,8 @@ impl World {
         self.observe_clinic();
         self.observe_repair_loan_loss();
         self.observe_relief_carrier_loss();
+        self.observe_recorder_loss();
+        self.observe_recorder(recorder_start, motion);
         self.observe_flight_reception(flight_reception_start);
         if let Some((session, epoch)) = self.freight_session.as_mut().zip(mission_epoch) {
             session.rebind_dock(navigation.and_then(NavigationState::dock), epoch);

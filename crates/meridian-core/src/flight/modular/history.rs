@@ -394,6 +394,7 @@ impl State {
             .chain(world.seeds.mass_events())
             .chain(world.repair_loop.mass_events())
             .chain(world.field_relief.mass_events())
+            .chain(world.record_recovery.mass_events())
         {
             if revision <= anchor.revision {
                 cargo = cargo.checked_add(delta).ok_or(INVALID)?;

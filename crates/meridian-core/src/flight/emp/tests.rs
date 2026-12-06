@@ -671,6 +671,8 @@ fn actual_secret_base_release_spends_once_drains_shield_and_preserves_hull_cargo
         navigation_route: decoded.navigation_route,
         jump_journal: decoded.jump_journal,
         commander_account: decoded.commander_account,
+        recorder_pending: None,
+        record_recovery: Default::default(),
         field_relief: Default::default(),
         utility_berths: decoded.utility_berths,
         utility_birth: decoded.utility_birth,

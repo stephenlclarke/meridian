@@ -17,6 +17,7 @@ use crate::station_services::{SavedServiceSummary, StationMarkets};
 const MAGIC: &[u8; 8] = b"MERSAVE1";
 // A route is optional in v17. The exact legacy encoding is retained when no
 // route exists; a distinct tag separates the additive trailer from corruption.
+const RECORDER_EXTENSION: &[u8; 8] = b"MSEN0001";
 const RELIEF_EXTENSION: &[u8; 8] = b"MFRL0001";
 const REPAIR_EXTENSION: &[u8; 8] = b"MRPR0001";
 const UTILITY_HITS_EXTENSION: &[u8; 8] = b"MUHI0001";
@@ -431,6 +432,10 @@ impl World {
             w.bytes.extend(SEED_EXTENSION);
             self.seeds.encode(&mut w);
         }
+        if self.record_recovery.issued() > 0 {
+            w.bytes.extend(RECORDER_EXTENSION);
+            self.record_recovery.encode(&mut w);
+        }
         if self.field_relief.issued() > 0 {
             w.bytes.extend(RELIEF_EXTENSION);
             self.field_relief.encode(&mut w);
@@ -635,6 +640,8 @@ impl World {
             utility_condition: Default::default(),
             cold_chain: super::cold_chain::State::default(),
             seeds: super::cold_chain::State::seeds(),
+            recorder_pending: None,
+            record_recovery: Default::default(),
             field_relief: Default::default(),
             repair_loop: super::repair_loop::State::default(),
             freight_session: Some(freight_session),
@@ -714,6 +721,10 @@ impl World {
         }
         if tag == Some(*SEED_EXTENSION) {
             candidate.seeds = super::cold_chain::State::decode_seeds(&mut r)?;
+            tag = next_tag(&mut r)?;
+        }
+        if tag == Some(*RECORDER_EXTENSION) {
+            candidate.record_recovery = super::record_recovery::State::decode(&mut r)?;
             tag = next_tag(&mut r)?;
         }
         if tag == Some(*RELIEF_EXTENSION) {
@@ -931,6 +942,7 @@ impl World {
         self.cold_chain.validate(self)?;
         self.seeds.validate(self)?;
         self.repair_loop.validate(self)?;
+        self.record_recovery.validate(self)?;
         self.field_relief.validate(self)?;
         let domain = account.validate_saved_domain(
             &session.state,
@@ -939,7 +951,8 @@ impl World {
             self.cold_chain.active()
                 + self.seeds.tonnes()
                 + self.repair_loop.tonnes()
-                + self.field_relief.tonnes(),
+                + self.field_relief.tonnes()
+                + self.record_recovery.reserved(),
         )?;
         if !self.damage.enabled() && !self.traffic.player_hits().is_empty() {
             return Err(SaveError::InvalidState(
@@ -1013,7 +1026,8 @@ impl World {
                             self.cold_chain.revisions()
                                 + self.seeds.revisions()
                                 + self.repair_loop.revisions()
-                                + self.field_relief.account_events().count() as u64,
+                                + self.field_relief.account_events().count() as u64
+                                + self.record_recovery.account_events().count() as u64,
                         )
                     })
                     .ok_or(SaveError::SequenceExhausted)?,
@@ -1024,7 +1038,8 @@ impl World {
                         self.cold_chain.income()
                             + self.seeds.income()
                             + self.repair_loop.income()
-                            + self.field_relief.income(),
+                            + self.field_relief.income()
+                            + 6500 * u32::from(self.recorder_complete()),
                     )
                     .ok_or(SaveError::SequenceExhausted)?,
             ),
