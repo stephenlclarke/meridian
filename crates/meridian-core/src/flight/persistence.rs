@@ -22,6 +22,7 @@ const SOLAR_EXTENSION: &[u8; 8] = b"MSOL0003";
 const ECM_EXTENSION: &[u8; 8] = b"MECM0002";
 const ECM_FIELD_EXTENSION: &[u8; 8] = b"MECM0003";
 const MINING_INTAKE_EXTENSION: &[u8; 8] = b"MINT0001";
+const CONTRIBUTION_EXTENSION: &[u8; 8] = b"MG130001";
 const OCCUPIED_CUT_EXTENSION: &[u8; 8] = b"MCUT0002";
 const CONTENT: &[u8] = concat!(
     "meridian-world/rules/17;explicit-xyzzy/account-prefix-replay-v2/a11fe169;distinct-emp/paid-defensive-local-v1/a11fe169;navigation-computer/exact-route-journal/a11fe169;lareria-main-services/station-combat-three-v1/a11fe169;rapid-lasers-energy/shared-nine-byte-resources-v1/a11fe169;mining/native-work-pending-v2;fuel-scoops/paid-utility-v1;npc-missiles/canonical-native-ray-v3;traffic/local-paid-sh025-v2;npc-player/exact-pools-journal-v1;modular-mining/front-paid-v1/a11fe169;paid-standard-missile/pylon-nine-retained-v1/a11fe169;t04/8c23ce72936e8bdfa47978f7d7d4240171babe05c2da5ac49727d2616e38d802/a11fe169/fuel-chain-v1;t01/native-main-berth-flight-v1/a11fe169;practice-attempts/a11fe169;durable-missiles/a11fe169;ordinary-impact/a11fe169;t02/4e55aeba14211b7b064088f1248602161a53c728f5447f1bd29a3f7cec6f81d7;",
@@ -408,6 +409,10 @@ impl World {
             w.bytes.extend(OCCUPIED_CUT_EXTENSION);
             self.occupied_salvage.encode(&mut w);
         }
+        if !self.contribution.is_empty() {
+            w.bytes.extend(CONTRIBUTION_EXTENSION);
+            self.contribution.encode(&mut w);
+        }
         // The checksum remains part of the original fixed ordinary budget.
         if w.bytes.len() + 8 > MAX_SAVE_BYTES {
             return Err(SaveError::TooLarge);
@@ -592,6 +597,7 @@ impl World {
                 OriginalNavigation::bundled().map_err(|_| SaveError::ContentMismatch)?,
             ),
             navigation: Some(navigation),
+            contribution: super::mutual_contribution::State::default(),
             navigation_route: None,
             jump_journal: crate::navigation::JumpJournal::default(),
             commander_account: Some(commander_account),
@@ -658,7 +664,11 @@ impl World {
                 return Err(SaveError::InvalidEncoding);
             }
             candidate.occupied_salvage = super::occupied_salvage::State::decode(&mut r)?;
-            tag = None;
+            tag = next_tag(&mut r)?;
+        }
+        if tag == Some(*CONTRIBUTION_EXTENSION) {
+            candidate.contribution = super::mutual_contribution::State::decode(&mut r)?;
+            tag = next_tag(&mut r)?;
         }
         if tag.is_some()
             || !r.finished()
@@ -892,6 +902,7 @@ impl World {
         commerce
             .modular
             .validate_capacity_history(self, account, markets, commerce.lesson)?;
+        self.contribution.validate(self)?;
         let secret = self.xyzzy.validate(self, account, commerce)?;
         commerce.modular.validate_test_custody_history(
             self,
@@ -906,13 +917,16 @@ impl World {
             self.combat.penalties(),
             intakes.len() as u64,
             (
-                ammunition
-                    .paid
+                (self.contribution.count() * super::mutual_contribution::DONATION_TENTHS)
+                    .checked_add(ammunition.paid)
+                    .ok_or(SaveError::InvalidState("contribution total"))?
                     .checked_add(modular.paid)
                     .and_then(|paid| paid.checked_add(emp.0))
                     .ok_or(SaveError::InvalidState("paid equipment overflow"))?,
                 ammunition
                     .extra_revisions
+                    .checked_add(u64::from(self.contribution.count()))
+                    .ok_or(SaveError::SequenceExhausted)?
                     .checked_add(modular.revision)
                     .and_then(|revisions| revisions.checked_add(modular.passenger_totals().1))
                     .and_then(|revisions| revisions.checked_add(emp.1))

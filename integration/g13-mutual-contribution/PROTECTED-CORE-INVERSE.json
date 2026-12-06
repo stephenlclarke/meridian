@@ -1,0 +1,110 @@
+{
+  "base": "8e0da40ec4cb5947a6d9d7f7b0f71570aff21bdc",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "abb0b55ddbf5336fccb757514e3e6fceba26519bde173bf243abfec7604bb4d3",
+      "afterSHA256": "7ff68f6c982140e2b5c4ea9062a2c91898585278c6fdd1fd390098bbcd41ed6a",
+      "hunks": [
+        {
+          "offset": 3282,
+          "before": "",
+          "after": "pub(crate) mod mutual_contribution;\npub use mutual_contribution::ContributionReview;\n"
+        },
+        {
+          "offset": 8301,
+          "before": "",
+          "after": "    contribution: mutual_contribution::State,\n"
+        },
+        {
+          "offset": 10179,
+          "before": "",
+          "after": "            contribution: mutual_contribution::State::default(),\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "bb87f33082373c193045b436e09ce093cadce5516a7c070667910c4844f4160f",
+      "afterSHA256": "dd5dae88f3d4be50d200841389e1f9aefe403d8e64dd8b6f6e3d6f66cc4b161f",
+      "hunks": [
+        {
+          "offset": 1110,
+          "before": "",
+          "after": "const CONTRIBUTION_EXTENSION: &[u8; 8] = b\"MG130001\";\n"
+        },
+        {
+          "offset": 15966,
+          "before": "",
+          "after": "        if !self.contribution.is_empty() {\n            w.bytes.extend(CONTRIBUTION_EXTENSION);\n            self.contribution.encode(&mut w);\n        }\n"
+        },
+        {
+          "offset": 23424,
+          "before": "",
+          "after": "            contribution: super::mutual_contribution::State::default(),\n"
+        },
+        {
+          "offset": 26345,
+          "before": "            tag = None;\n",
+          "after": "            tag = next_tag(&mut r)?;\n        }\n        if tag == Some(*CONTRIBUTION_EXTENSION) {\n            candidate.contribution = super::mutual_contribution::State::decode(&mut r)?;\n            tag = next_tag(&mut r)?;\n"
+        },
+        {
+          "offset": 36050,
+          "before": "",
+          "after": "        self.contribution.validate(self)?;\n"
+        },
+        {
+          "offset": 36496,
+          "before": "                ammunition\n                    .paid\n",
+          "after": "                (self.contribution.count() * super::mutual_contribution::DONATION_TENTHS)\n                    .checked_add(ammunition.paid)\n                    .ok_or(SaveError::InvalidState(\"contribution total\"))?\n"
+        },
+        {
+          "offset": 36965,
+          "before": "",
+          "after": "                    .checked_add(u64::from(self.contribution.count()))\n                    .ok_or(SaveError::SequenceExhausted)?\n"
+        }
+      ]
+    },
+    "flight/xyzzy/history.rs": {
+      "beforeSHA256": "5609a93205ac96bc02866070ba5cc2c307becfb9e3e70cf5c37d153d4b751e47",
+      "afterSHA256": "ae8a198b47542d7765cb0b46934206eb4fdf41846d317ad34d391389cae8d773",
+      "hunks": [
+        {
+          "offset": 431,
+          "before": "",
+          "after": "    Contribution { before: u32 },\n"
+        },
+        {
+          "offset": 3488,
+          "before": "",
+          "after": "        events.extend(world.contribution.account_events());\n"
+        },
+        {
+          "offset": 5183,
+          "before": "",
+          "after": "                AccountEffect::Contribution { before } => {\n                    if cash != before {\n                        return Err(INVALID);\n                    }\n                    cash = cash\n                        .checked_sub(crate::flight::mutual_contribution::DONATION_TENTHS)\n                        .ok_or(INVALID)?;\n                }\n"
+        }
+      ]
+    },
+    "freight/g02.rs": {
+      "beforeSHA256": "1e90d45a5187463588ed527c676f1a1a4a9ad900cdaf22519704aa88f398c26d",
+      "afterSHA256": "ff3bb9967fd8ec946f0f8d02d8a8e6c37a88540b3582559005ded0628f5e2eac",
+      "hunks": [
+        {
+          "offset": 12097,
+          "before": "",
+          "after": "        Ok(Self { data })\n    }\n    pub(crate) fn prepare_contribution(&self) -> Result<Self, Error> {\n        let mut data = self.data;\n        data.credits = data\n            .credits\n            .checked_sub(crate::flight::mutual_contribution::DONATION_TENTHS)\n            .ok_or(Error::InsufficientFunds)?;\n        data.revision = data\n            .revision\n            .checked_add(1)\n            .ok_or(Error::SequenceExhausted)?;\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "39d10227ea284a0363da33f9419aad4bbe2724d0f49093a5a80d55bfe562de82",
+      "afterSHA256": "365258e196369fdf0cc4784f0ee348966df2c99248bf8512076f6f85703e5e83",
+      "hunks": [
+        {
+          "offset": 2920,
+          "before": "pub use flight::ShieldGrade;\n",
+          "after": "pub use flight::{ContributionReview, ShieldGrade};\n"
+        }
+      ]
+    }
+  }
+}

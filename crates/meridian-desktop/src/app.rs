@@ -202,6 +202,7 @@ struct App {
     focused: bool,
     docked: Option<Docked>,
     commander_open: bool,
+    contribution_review: Option<meridian_core::ContributionReview>,
     modifiers: ModifiersState,
     cursor: [f64; 2],
     dragging: bool,
@@ -311,6 +312,7 @@ impl App {
             xyzzy: None,
             focused: true,
             docked: None,
+            contribution_review: None,
             commander_open: false,
             modifiers: ModifiersState::empty(),
             cursor: [0.0; 2],
@@ -570,6 +572,7 @@ impl App {
     }
 
     fn reset_input(&mut self) {
+        self.contribution_review = None;
         if (!self.focused || self.occluded)
             && self.cancel_occupied_cut("Occupied contact cancelled on focus loss")
         {
@@ -739,6 +742,7 @@ impl App {
     }
 
     fn leave_commander(&mut self) {
+        self.contribution_review = None;
         self.commander_open = false;
         self.quit_failed = false;
         self.reset_input();
@@ -746,6 +750,33 @@ impl App {
 
     // Returns false for shared profile and window shortcuts handled by key().
     fn commander_key(&mut self, code: KeyCode) -> bool {
+        if let Some(review) = self.contribution_review {
+            match code {
+                KeyCode::KeyB | KeyCode::Escape => {
+                    self.contribution_review = None;
+                    self.notice
+                        .set("Contribution review closed. No credits transferred.".into());
+                }
+                KeyCode::Enter | KeyCode::KeyX => {
+                    let donate = code == KeyCode::Enter;
+                    match self.game.settle_contribution(review, donate) {
+                        Ok(message) => self.notice.set(message),
+                        Err(message) => self.notice.warn(message),
+                    }
+                    self.contribution_review = None;
+                }
+                _ => {}
+            }
+            return true;
+        }
+        if code == KeyCode::KeyR
+            && let Some(review) = self.game.world.review_mutual_contribution()
+        {
+            self.contribution_review = Some(review);
+            self.notice.set("Donate 500 CR to the Cedamar Orbital Relief Reserve. No cash reward, refund or privilege. Enter: Donate | X: Decline this hourly offer | B: Back".into());
+            return true;
+        }
+
         match code {
             KeyCode::Escape => return false,
             KeyCode::KeyN | KeyCode::KeyC if !self.game.playing() => return false,

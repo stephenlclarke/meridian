@@ -77,6 +77,8 @@ pub use combat::{
 pub use shield::ShieldGrade;
 mod equipment;
 pub use equipment::{EquipmentPreparationError, PreparedEquipment};
+pub(crate) mod mutual_contribution;
+pub use mutual_contribution::ContributionReview;
 mod mission;
 mod persistence;
 mod practice;
@@ -210,6 +212,7 @@ pub struct World {
     navigation_catalogue: Option<OriginalNavigation>,
     navigation: Option<NavigationState>,
     navigation_route: Option<crate::navigation::RoutePlan>,
+    contribution: mutual_contribution::State,
     jump_journal: crate::navigation::JumpJournal,
     commander_account: Option<CommanderAccount>,
     freight_session: Option<mission::FreightSession>,
@@ -264,6 +267,7 @@ impl World {
             navigation_catalogue: None,
             navigation: None,
             navigation_route: None,
+            contribution: mutual_contribution::State::default(),
             jump_journal: crate::navigation::JumpJournal::default(),
             commander_account: None,
             freight_session: None,

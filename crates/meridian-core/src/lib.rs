@@ -138,7 +138,7 @@ pub mod yak;
 pub use flight::GoshawkCustomApproachSnapshot;
 pub use flight::PeregrineMkIApproachSnapshot;
 pub use flight::PreparedNavigationRoute;
-pub use flight::ShieldGrade;
+pub use flight::{ContributionReview, ShieldGrade};
 pub use flight::{
     ECM_ENERGY_HUNDREDTHS, ECM_FIELD_TICKS, EcmActivation, EcmError, EcmSnapshot, EcmTermination,
     EcmTrigger, PreparedEcm,

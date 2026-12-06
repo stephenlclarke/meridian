@@ -223,7 +223,11 @@ pub(crate) fn commander_frame(
                 Ink::Cyan,
                 canvas,
             );
-            "L Launch | Ctrl+S Save | Ctrl+R Reload"
+            if world.review_mutual_contribution().is_some() {
+                "R Review Cedamar relief offer (500 CR) | L Launch"
+            } else {
+                "L Launch | Ctrl+S Save | Ctrl+R Reload"
+            }
         } else {
             "Enter Resume flight | Ctrl+S Save | Ctrl+R Reload"
         }
