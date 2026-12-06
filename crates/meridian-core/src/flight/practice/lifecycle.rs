@@ -264,6 +264,7 @@ impl World {
             records
                 + self.extraction_occupancy().0
                 + self.pell_occupancy().0
+                + self.isolation_occupancy().0
                 + history.len()
                 + usize::from(current.is_some())
                 + t01_records
@@ -274,7 +275,8 @@ impl World {
                 + t04_active
                 + passenger_active
                 + self.extraction_occupancy().1
-                + self.pell_occupancy().1,
+                + self.pell_occupancy().1
+                + self.isolation_occupancy().1,
         )
     }
     pub(in crate::flight) fn check_practice_capacity(&self) -> Result<(), PracticeError> {

@@ -62,6 +62,7 @@ impl State {
         let records = own_records
             + world.extraction_occupancy().0
             + world.pell_occupancy().0
+            + world.isolation_occupancy().0
             + passenger_records
             + t04_records
             + history.len()
@@ -73,6 +74,7 @@ impl State {
         let active = own_active
             + world.extraction_occupancy().1
             + world.pell_occupancy().1
+            + world.isolation_occupancy().1
             + passenger_active
             + t04_active
             + usize::from(practice.is_some_and(|p| !p.reception_is_terminal()))

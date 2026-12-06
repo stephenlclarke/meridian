@@ -24,6 +24,7 @@ impl TargetIdentity {
             Self::Work(WorkTargetId::Ore(id)) => {
                 format!("Ore #{}-{}", id.asteroid().ordinal() + 1, id.fragment() + 1)
             }
+            Self::Work(WorkTargetId::Feeder(id)) => id.role.name().into(),
             Self::Work(WorkTargetId::Pell(id)) => id.body.label().into(),
             Self::Work(WorkTargetId::Wreck(id)) => format!("Wreck #{}", id.serial()),
         }
@@ -35,6 +36,7 @@ impl TargetIdentity {
             Self::Station { .. } => (1, 0, 0),
             Self::Work(WorkTargetId::Asteroid(id)) => (2, id.ordinal(), 0),
             Self::Work(WorkTargetId::Ore(id)) => (3, id.asteroid().ordinal(), id.fragment()),
+            Self::Work(WorkTargetId::Feeder(id)) => (6, id.role as u8, 0),
             Self::Work(WorkTargetId::Pell(id)) => (5, id.body.tag(), 0),
             Self::Work(WorkTargetId::Wreck(id)) => (4, id.serial(), 0),
         }
@@ -71,6 +73,7 @@ impl TargetFilter {
 
     fn includes_work(self, role: WorkTargetRole) -> bool {
         match role {
+            WorkTargetRole::IsolationContact => self == Self::All,
             WorkTargetRole::RockHold | WorkTargetRole::OreTracking => {
                 matches!(self, Self::Mining | Self::All)
             }
@@ -350,6 +353,9 @@ impl World {
         self.targeting.pilot_override = false;
         self.targeting.filter = TargetFilter::All;
         self.targeting.origin = Some(origin);
+        if next != self.targeting.selected {
+            self.clear_isolation_arm();
+        }
         self.targeting.selected = next;
         self.targeting.size = size;
         self.targeting.work_status = None;
@@ -532,6 +538,7 @@ impl World {
     }
 
     pub fn cancel_targeting(&mut self) {
+        self.clear_isolation_arm();
         if matches!(
             self.targeting.selected,
             Some(TargetIdentity::Station { .. })
@@ -628,6 +635,7 @@ impl World {
         {
             let fit = self.work_targeting_fit();
             if !match work.id {
+                WorkTargetId::Feeder(_) => false,
                 WorkTargetId::Pell(_) | WorkTargetId::Wreck(_) => fit.salvage,
                 _ => fit.mining,
             } {
@@ -808,7 +816,7 @@ impl World {
                     }
                 }
                 WorkTargetId::Wreck(id) => self.auto_salvage_tick(id),
-                WorkTargetId::Pell(_) | WorkTargetId::Ore(_) => return,
+                WorkTargetId::Feeder(_) | WorkTargetId::Pell(_) | WorkTargetId::Ore(_) => return,
             }
         });
     }
@@ -1008,6 +1016,7 @@ impl World {
                 let (model, guidance) = match work.role {
                     WorkTargetRole::RockHold => ("Asteroid", "Rock guidance"),
                     WorkTargetRole::OreTracking => ("Ore", "Ore tracking"),
+                    WorkTargetRole::IsolationContact => ("Renas feeder", "Programmer contact"),
                     WorkTargetRole::DepotRecovery => ("PELL", "Depot recovery"),
                     WorkTargetRole::WreckTracking => ("Wreck", "Wreck tracking"),
                 };
@@ -1026,6 +1035,7 @@ impl World {
                 // The selected work record can follow a released fragment away from its rock.
                 let kind = match work.id {
                     WorkTargetId::Asteroid(_) => Some("rock"),
+                    WorkTargetId::Feeder(_) => Some("feeder"),
                     WorkTargetId::Pell(_) | WorkTargetId::Ore(_) => Some("cargo"),
                     WorkTargetId::Wreck(_) => None,
                 };

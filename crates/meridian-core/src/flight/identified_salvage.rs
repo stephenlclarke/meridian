@@ -245,6 +245,7 @@ impl World {
     pub(super) fn original_contract_cargo(&self) -> u16 {
         self.extraction.as_ref().map_or(0, |s| s.tonnes())
             + self.pell.as_ref().map_or(0, State::tonnes)
+            + self.isolation_cargo()
     }
     pub(super) fn pell_occupancy(&self) -> (usize, usize) {
         (

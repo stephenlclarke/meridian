@@ -1276,3 +1276,223 @@ fn identified_salvage_failed_batch_returns_surviving_original_without_payment() 
     assert!(!w.pell_clue());
     assert!(w.review_pell(PellAction::Accept).is_none());
 }
+
+#[test]
+fn external_isolation_opens_both_contacts_and_returns_the_same_programmer() {
+    use crate::{Feeder, IsolationAction, equipment::WorkTargetId};
+    let mut w = ok(World::new_commander(11105));
+    let credits = w.credits_tenths();
+    let before = ok(w.save_bytes());
+    let checkpoint = |name: &str, w: &World| {
+        let bytes: &[u8] = match name {
+            "avenor-before-loan.meridian" => include_bytes!(
+                "../../../../../integration/g11-external-isolation/avenor-before-loan.meridian"
+            ),
+            "renas-primary-approach.meridian" => include_bytes!(
+                "../../../../../integration/g11-external-isolation/renas-primary-approach.meridian"
+            ),
+            "renas-reserve-approach.meridian" => include_bytes!(
+                "../../../../../integration/g11-external-isolation/renas-reserve-approach.meridian"
+            ),
+            "avenor-before-return.meridian" => include_bytes!(
+                "../../../../../integration/g11-external-isolation/avenor-before-return.meridian"
+            ),
+            _ => panic!("unknown earned checkpoint"),
+        };
+        assert_eq!(ok(w.save_bytes()), bytes, "{name}");
+    };
+    checkpoint("avenor-before-loan.meridian", &w);
+    let accept = some(w.review_isolation(IsolationAction::Borrow));
+    assert_eq!(ok(w.save_bytes()), before);
+    assert!(
+        w.publish_isolation(accept, |_| Err::<(), _>("disk full"))
+            .is_err()
+    );
+    assert_eq!(ok(w.save_bytes()), before);
+    ok(w.publish_isolation(accept, |_| Ok::<_, String>(())));
+    let mut w = cold(&w);
+    assert_eq!(w.isolation_cargo(), 1);
+    launch(&mut w);
+    ok(w.request_jump(SystemId::RENAS, w.snapshot().tick));
+    let ticks = some(some(w.snapshot().navigation).travel).remaining_ticks;
+    steps(&mut w, ticks as usize);
+    stop(&mut w);
+    steps(&mut w, 126);
+    for role in [Feeder::Primary, Feeder::Reserve] {
+        let actor = some(w.feeder_actors().into_iter().find(|a| a.id.role == role));
+        let target = WorkTargetId::Feeder(actor.id);
+        let normal = actor.pose.orientation.z;
+        let q = actor.pose.position;
+        let staging = crate::docking::Vec3::new(
+            q.x - normal.x * 1300.,
+            q.y - normal.y * 1300.,
+            q.z - normal.z * 1300.,
+        );
+        measured_approach_at(&mut w, |_| staging, false, 20.);
+        measured_approach_at(&mut w, |_| actor.pose.position, false, 103.);
+        checkpoint(
+            match role {
+                Feeder::Primary => "renas-primary-approach.meridian",
+                Feeder::Reserve => "renas-reserve-approach.meridian",
+            },
+            &w,
+        );
+        let select = |w: &mut World| {
+            for _ in 0..128 {
+                if w.selected_work_target().is_some_and(|t| t.id == target) {
+                    return;
+                }
+                ok(w.cycle_scanner_target(w.snapshot().tick, [1280, 720]));
+            }
+            panic!("Missing original feeder in native scanner");
+        };
+        select(&mut w);
+        ok(w.operate_isolation_programmer());
+        steps(&mut w, 10);
+        assert_eq!(some(w.feeder_meter(role)).work_ticks, 0);
+        ok(w.operate_isolation_programmer());
+        steps(&mut w, 600);
+        assert_eq!(some(w.feeder_meter(role)).work_ticks, 600);
+        w = cold(&w);
+        steps(&mut w, 60);
+        assert_eq!(some(w.feeder_meter(role)).work_ticks, 600);
+        select(&mut w);
+        ok(w.operate_isolation_programmer());
+        ok(w.operate_isolation_programmer());
+        steps(&mut w, 600);
+        assert!(w.isolation_transition_ready());
+        assert!(
+            w.publish_isolation_transition(|_| Err::<(), _>("disk full"))
+                .is_err()
+        );
+        let prior = some(w.feeder_meter(role));
+        assert!(!prior.open);
+        steps(&mut w, 1);
+        assert_eq!(some(w.feeder_meter(role)).load, prior.load + 1);
+        ok(w.publish_isolation_transition(|_| Ok::<_, String>(())));
+        let opened = some(w.feeder_meter(role));
+        assert!(opened.open);
+        assert_eq!(opened.verification_ticks, 0);
+        steps(&mut w, 59);
+        assert!(!w.isolation_transition_ready());
+        steps(&mut w, 1);
+        assert!(w.isolation_transition_ready());
+        ok(w.publish_isolation_transition(|_| Ok::<_, String>(())));
+        let m = some(w.feeder_meter(role));
+        assert_eq!(m.load, opened.load);
+        assert_eq!(m.supply + m.load, 600000);
+        assert!(m.verified);
+        w = cold(&w);
+    }
+    assert!(w.review_isolation(IsolationAction::Return).is_none());
+    ok(w.request_jump(SystemId::AVENOR, w.snapshot().tick));
+    let ticks = some(some(w.snapshot().navigation).travel).remaining_ticks;
+    steps(&mut w, ticks as usize);
+    dock(&mut w);
+    checkpoint("avenor-before-return.meridian", &w);
+    let review = some(w.review_isolation(IsolationAction::Return));
+    ok(w.publish_isolation(review, |_| Ok::<_, String>(())));
+    let w = cold(&w);
+    assert_eq!(w.credits_tenths(), credits.map(|n| n + 9700));
+    assert!(w.isolation_clue());
+    assert_eq!(
+        some(w.unwritten_route_clue_progress())
+            .earned
+            .iter()
+            .filter(|c| c.clue_id == "isolation-work-family-trace")
+            .count(),
+        1
+    );
+    assert_eq!(w.isolation_cargo(), 0);
+    assert!(w.review_isolation(IsolationAction::Return).is_none());
+}
+
+fn primary_feeder_approach() -> World {
+    let mut world = ok(World::from_save_bytes(include_bytes!(
+        "../../../../../integration/g11-external-isolation/renas-primary-approach.meridian"
+    )));
+    for _ in world.scanner_targets() {
+        ok(world.cycle_scanner_target(world.snapshot().tick, [1280, 720]));
+        if world.selected_work_target().is_some_and(|t|matches!(t.id,crate::equipment::WorkTargetId::Feeder(id) if id.role==crate::Feeder::Primary)){return world;}
+    }
+    panic!("No original primary feeder at the earned Renas approach");
+}
+
+#[test]
+fn external_isolation_dry_contact_needs_mechanical_opening_and_later_meter() {
+    use crate::Feeder;
+    let mut w = primary_feeder_approach();
+    // A real pilot can wait 10,000 local seconds near an unarmed feeder. The
+    // production World test above verifies that one admitted tick calls this same meter.
+    // Run the real flight producer over physical steps, including the independent reserve.
+    let remaining = some(w.feeder_meter(Feeder::Primary)).supply;
+    steps(&mut w, remaining as usize);
+    for role in [Feeder::Primary, Feeder::Reserve] {
+        let m = some(w.feeder_meter(role));
+        assert_eq!((m.supply, m.load), (0, 600000));
+        assert!(!m.open && !m.verified);
+    }
+    assert!(!w.isolation_transition_ready());
+    ok(w.operate_isolation_programmer());
+    ok(w.operate_isolation_programmer());
+    steps(&mut w, 1200);
+    ok(w.publish_isolation_transition(|_| Ok::<_, String>(())));
+    assert_eq!(some(w.feeder_meter(Feeder::Primary)).verification_ticks, 0);
+    steps(&mut w, 60);
+    ok(w.publish_isolation_transition(|_| Ok::<_, String>(())));
+    let w = cold(&w);
+    assert!(some(w.feeder_meter(Feeder::Primary)).verified);
+    assert!(!some(w.feeder_meter(Feeder::Reserve)).verified);
+    assert!(!w.isolation_clue());
+}
+
+#[test]
+fn external_isolation_direct_hit_and_unpaid_return_preserve_actual_loan() {
+    use crate::{Feeder, IsolationAction};
+    let mut w = primary_feeder_approach();
+    let credits = w.credits_tenths();
+    for _ in 0..7 {
+        let shot = ok(w.request_fire_front_laser(w.snapshot().tick));
+        assert!(matches!(shot.contact,PulseContact::Feeder{id,..} if id.role==Feeder::Primary));
+        steps(&mut w, 120);
+    }
+    let mut w = cold(&w);
+    assert_eq!(w.isolation_cargo(), 1);
+    assert!(w.feeder_actors().is_empty());
+    assert!(!w.isolation_clue());
+    ok(w.request_jump(SystemId::AVENOR, w.snapshot().tick));
+    let t = some(some(w.snapshot().navigation).travel).remaining_ticks;
+    steps(&mut w, t as usize);
+    dock(&mut w);
+    let review = some(w.review_isolation(IsolationAction::Return));
+    ok(w.publish_isolation(review, |_| Ok::<_, String>(())));
+    let w = cold(&w);
+    assert_eq!(w.isolation_cargo(), 0);
+    assert_eq!(w.credits_tenths(), credits);
+    assert!(!w.isolation_clue());
+}
+
+#[test]
+fn external_isolation_ending_away_preserves_the_named_loan_until_lerr_receives_it() {
+    use crate::IsolationAction;
+    let mut w = primary_feeder_approach();
+    let loan = some(w.isolation_programmer());
+    assert_eq!(loan.definition, "g11-isolation-programmer");
+    let credits = w.credits_tenths();
+    let end = some(w.review_isolation(IsolationAction::EndUnpaid));
+    ok(w.publish_isolation(end, |_| Ok::<_, String>(())));
+    let mut w = cold(&w);
+    assert_eq!(w.isolation_programmer(), Some(loan));
+    assert!(w.review_isolation(IsolationAction::Return).is_none());
+    ok(w.request_jump(SystemId::AVENOR, w.snapshot().tick));
+    let remaining = some(some(w.snapshot().navigation).travel).remaining_ticks;
+    steps(&mut w, remaining as usize);
+    dock(&mut w);
+    assert_eq!(w.isolation_programmer(), Some(loan));
+    let review = some(w.review_isolation(IsolationAction::Return));
+    ok(w.publish_isolation(review, |_| Ok::<_, String>(())));
+    let w = cold(&w);
+    assert!(w.isolation_programmer().is_none());
+    assert_eq!(w.credits_tenths(), credits);
+    assert!(!w.isolation_clue());
+}

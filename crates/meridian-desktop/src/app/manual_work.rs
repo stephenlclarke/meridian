@@ -15,6 +15,7 @@ impl FlightTrigger {
         if world.selected_laser_view() == meridian_core::FlightView::Front {
             if world.pilot_operates_selected_tool()
                 && let Some(target) = world.selected_work_target()
+                && !matches!(target.id, WorkTargetId::Feeder(_))
             {
                 return Self::Manual(target.id);
             }
@@ -44,6 +45,11 @@ impl App {
         } else {
             let message = match work {
                 WorkTargetId::Wreck(_) => world.request_manual_wreck_recovery(),
+                WorkTargetId::Feeder(_) => {
+                    self.notice
+                        .set("Use Return to review the Lerr programmer".into());
+                    return true;
+                }
                 WorkTargetId::Pell(_) => {
                     self.notice
                         .set(self.game.collect_pell().unwrap_or_else(|reason| reason));

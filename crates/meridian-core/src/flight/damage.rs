@@ -561,13 +561,21 @@ fn validate_laser_receipts(
             return Err(INVALID);
         }
     }
+    let mut recovery_emissions = std::collections::BTreeSet::new();
     for (emission, clock, facing, weapon, item) in world
         .pell
         .iter()
         .flat_map(super::identified_salvage::State::laser_contacts)
+        .chain(
+            world
+                .isolation
+                .iter()
+                .flat_map(super::isolation::State::laser_contacts),
+        )
     {
         let shot = spend(emission)?;
-        if (shot.clock, shot.facing, shot.weapon, shot.item) != (clock, facing, weapon, item)
+        if !recovery_emissions.insert(emission)
+            || (shot.clock, shot.facing, shot.weapon, shot.item) != (clock, facing, weapon, item)
             || practice_emissions.contains(&emission)
             || ordinary.clone().any(|hit| hit.emission == emission)
             || player_beams.clone().any(|(_, _, e)| e == emission)

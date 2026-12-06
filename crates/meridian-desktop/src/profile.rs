@@ -283,6 +283,43 @@ impl Profile {
         Ok(())
     }
 
+    pub(crate) fn settle_isolation(
+        &mut self,
+        review: meridian_core::IsolationReview,
+    ) -> Result<String, String> {
+        self.require_profile()?;
+        let store = self.store.as_ref().ok_or("Commander storage unavailable")?;
+        let publication = self
+            .world
+            .publish_isolation(review, |b| store.save(b, MAX_SAVE_FILE_BYTES))?;
+        self.has_save = true;
+        self.session.invalidate();
+        publication_message(
+            publication,
+            match review.action {
+                meridian_core::IsolationAction::Borrow => {
+                    "Lerr issued the original one-tonne programmer. Fly to Renas."
+                }
+                meridian_core::IsolationAction::Return if self.world.isolation_clue() => {
+                    "Both feeders verified. Lerr received the original programmer and paid 970 CR."
+                }
+                _ if self.world.isolation_cargo() > 0 => {
+                    "Job ended unpaid. Return the original programmer to Lerr in Avenor."
+                }
+                _ => "Lerr received the original programmer. No payment.",
+            }
+            .into(),
+        )
+    }
+    pub(crate) fn commit_feeder_transition(&mut self) -> Result<String, String> {
+        let store = self.store.as_ref().ok_or("Commander storage unavailable")?;
+        let publication = self
+            .world
+            .publish_isolation_transition(|b| store.save(b, MAX_SAVE_FILE_BYTES))?;
+        self.has_save = true;
+        self.session.invalidate();
+        publication_message(publication, "Renas feeder meter receipt saved.".into())
+    }
     pub(crate) fn settle_pell(
         &mut self,
         review: meridian_core::PellReview,

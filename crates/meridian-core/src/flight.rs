@@ -28,6 +28,11 @@ mod navigation_trade;
 mod route;
 pub use route::PreparedNavigationRoute;
 mod auto_docking;
+mod isolation;
+pub use isolation::{
+    Feeder, FeederActor, FeederId, FeederMeter, IsolationAction, IsolationProgrammer,
+    IsolationReview,
+};
 mod identified_salvage;
 pub use identified_salvage::{PellAction, PellActor, PellActorId, PellBody, PellReview};
 mod measured_extraction;
@@ -229,6 +234,8 @@ pub struct World {
     emp: emp::State,
     ecm: ecm::State,
     extraction: Option<measured_extraction::State>,
+    isolation: Option<isolation::State>,
+    isolation_session: isolation::Session,
     pell: Option<identified_salvage::State>,
     occupied_salvage: occupied_salvage::State,
     navigation_trade: navigation_trade::State,
@@ -286,6 +293,8 @@ impl World {
             ecm: ecm::State::default(),
             extraction: None,
             pell: None,
+            isolation: None,
+            isolation_session: Default::default(),
             occupied_salvage: occupied_salvage::State::default(),
             navigation_trade: navigation_trade::State::default(),
             flight_reception: flight_reception::State::default(),
@@ -617,6 +626,7 @@ impl World {
         if let Some(result) = self.controlled_hull_step(input) {
             return result;
         }
+        let isolation_start = self.isolation_sample();
         let previous_targeting = self.targeting.clone();
         let previous_docking = self.auto_docking;
         let occupied_motion = self.occupied_motion_opening();
@@ -626,6 +636,7 @@ impl World {
             self.targeting = previous_targeting;
             self.auto_docking = previous_docking;
         } else {
+            self.advance_feeders(isolation_start);
             self.occupied_salvage.before_motion = occupied_motion;
             if self.state.mode != FlightMode::Flight || self.state.motion_refusal.is_some() {
                 self.cancel_targeting();
@@ -734,9 +745,9 @@ impl World {
                     }),
                 );
             }
-            if self.pell.is_some()
+            if (self.pell.is_some() || self.isolation.is_some())
                 && self.combat_identity().is_some_and(|owner| {
-                    !self.pell_motion_clear(
+                    !self.contract_sweep_clear(
                         data,
                         owner.system,
                         self.state.tick,
@@ -1080,6 +1091,7 @@ impl World {
         self.observe_flight_reception(flight_reception_start);
         self.observe_extraction_hull_loss(next.tick);
         self.observe_pell_hull_loss();
+        self.observe_programmer_loss();
         if let Some((session, epoch)) = self.freight_session.as_mut().zip(mission_epoch) {
             session.rebind_dock(navigation.and_then(NavigationState::dock), epoch);
         }

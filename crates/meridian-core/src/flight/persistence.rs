@@ -416,6 +416,10 @@ impl World {
             w.bytes.extend(b"MG090001");
             pell.write(&mut w)?;
         }
+        if let Some(s) = &self.isolation {
+            w.bytes.extend(b"MG110001");
+            s.write(&mut w, self.navigation)?;
+        }
         // The checksum remains part of the original fixed ordinary budget.
         if w.bytes.len() + 8 > MAX_SAVE_BYTES {
             return Err(SaveError::TooLarge);
@@ -613,6 +617,8 @@ impl World {
             ecm: super::ecm::State::default(),
             extraction: None,
             pell: None,
+            isolation: None,
+            isolation_session: Default::default(),
             occupied_salvage: super::occupied_salvage::State::default(),
             flight_reception,
             navigation_trade,
@@ -686,6 +692,11 @@ impl World {
         }
         if tag == Some(*b"MG090001") {
             candidate.pell = Some(super::identified_salvage::State::read(&mut r)?);
+            tag = next_tag(&mut r)?;
+        }
+        if tag == Some(*b"MG110001") {
+            candidate.isolation =
+                Some(super::isolation::State::read(&mut r, candidate.navigation)?);
             tag = next_tag(&mut r)?;
         }
         if tag.is_some()
@@ -876,6 +887,9 @@ impl World {
             }
         }
         session.validate_save(navigation.dock())?;
+        if let Some(s) = &self.isolation {
+            s.validate(self)?;
+        }
         if let Some(pell) = &self.pell {
             pell.validate(self)?;
         }
@@ -958,6 +972,10 @@ impl World {
                     .and_then(|n| {
                         n.checked_add(
                             self.extraction.as_ref().map_or(0, |s| s.revisions())
+                                + self
+                                    .isolation
+                                    .as_ref()
+                                    .map_or(0, |s| s.events().count() as u64)
                                 + self.pell.as_ref().map_or(0, |s| s.events().count() as u64),
                         )
                     })
@@ -967,6 +985,7 @@ impl World {
                     .0
                     .checked_add(self.extraction.as_ref().map_or(0, |s| s.income()))
                     .and_then(|n| n.checked_add(self.pell.as_ref().map_or(0, |s| s.reward())))
+                    .and_then(|n| n.checked_add(self.isolation.as_ref().map_or(0, |s| s.reward())))
                     .ok_or(SaveError::SequenceExhausted)?,
             ),
             (

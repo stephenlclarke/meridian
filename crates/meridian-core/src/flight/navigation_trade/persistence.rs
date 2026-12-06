@@ -28,6 +28,7 @@ impl State {
         let records = self.attempts.len()
             + world.extraction_occupancy().0
             + world.pell_occupancy().0
+            + world.isolation_occupancy().0
             + passenger_records
             + t01.0
             + t02.0
@@ -38,6 +39,7 @@ impl State {
         let active = usize::from(self.active().is_some())
             + world.extraction_occupancy().1
             + world.pell_occupancy().1
+            + world.isolation_occupancy().1
             + passenger_active
             + t01.1
             + t02.1

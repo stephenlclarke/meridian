@@ -103,6 +103,8 @@ Moving EMP-disabled coast, Help interruption during held U, the exact native 1,8
 
 Avenor also offers [PELL identified salvage](integration/g09-identified-salvage/README.md). Fit salvage targeting and fuel scoops, recover both originals at the Renas wreck cradle and return them to the depot for 880 CR.
 
+Lerr lends a one-tonne programmer at Avenor for two original Renas feeder enclosures. Each requires 20 seconds of work and one later second of zero-flow verification. Return both receipts and the same tool to Avenor for 970 CR. [External isolation work](integration/g11-external-isolation/README.md)
+
 The [Measured Extraction contract](docs/ASTEROID-MINING.md#measured-extraction-at-avenor) starts at the Avenor mining office in Commander Details. Recover twelve original fragments and take them to Renas for grading and delivery.
 
 ### Earlier Preview 6 mining evidence

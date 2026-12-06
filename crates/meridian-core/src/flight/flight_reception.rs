@@ -244,6 +244,9 @@ impl World {
         } else {
             self.flight_reception_admission(expected_tick)?;
         }
+        if view != FlightView::Front {
+            self.clear_isolation_arm();
+        }
         self.flight_reception.view = view;
         Ok(())
     }
@@ -269,6 +272,7 @@ impl World {
             records
                 + self.extraction_occupancy().0
                 + self.pell_occupancy().0
+                + self.isolation_occupancy().0
                 + passenger_records
                 + t04_records
                 + practice_count
@@ -279,6 +283,7 @@ impl World {
             active
                 + self.extraction_occupancy().1
                 + self.pell_occupancy().1
+                + self.isolation_occupancy().1
                 + passenger_active
                 + t04_active
                 + usize::from(self.active_freight_job().is_some())

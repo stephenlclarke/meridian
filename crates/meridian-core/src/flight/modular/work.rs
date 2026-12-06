@@ -50,6 +50,7 @@ impl World {
         self.available_work_contacts(true)
             .into_iter()
             .filter(|work| match work.id {
+                WorkTargetId::Feeder(_) => true,
                 WorkTargetId::Wreck(_) | WorkTargetId::Pell(_) => fit.salvage,
                 WorkTargetId::Asteroid(_) | WorkTargetId::Ore(_) => fit.mining,
             })
@@ -102,6 +103,11 @@ impl World {
                 position: ore.position,
             }));
         }
+        targets.extend(self.feeder_actors().into_iter().map(|a| WorkTarget {
+            id: WorkTargetId::Feeder(a.id),
+            role: WorkTargetRole::IsolationContact,
+            position: a.pose.position,
+        }));
         targets.extend(
             self.pell_actors()
                 .into_iter()
@@ -147,6 +153,7 @@ impl World {
                 // the inner edge of its half-unit position tolerance.
                 Some(rock.bounding_radius() + hull.player_clearance_radius() + 2.0)
             }
+            WorkTargetId::Feeder(_) => Some(103.),
             WorkTargetId::Wreck(_) => Some(hull.wreck_work_standoff()),
             // Original local scoop aperture is 45 below and 55 forward.
             WorkTargetId::Ore(_) | WorkTargetId::Pell(_) => {
