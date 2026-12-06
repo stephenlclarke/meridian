@@ -2068,6 +2068,9 @@ fn c01_charter_journal_and_station_desk_share_review_and_cold_mandate() {
     assert!(app.charter_review.is_some());
     assert!(app.route_help(KeyCode::Escape, false, None));
     assert_eq!(ok(app.game.world.save_bytes()), before);
+    assert!(app.route_help(KeyCode::KeyI, false, None));
+    assert!(app.charter_review.is_some());
+    assert!(app.route_help(KeyCode::Escape, false, None));
     assert!(app.open_menu_key(KeyCode::Digit4));
     assert!(app.route_help(KeyCode::KeyI, false, None));
     assert!(app.charter_review.is_some());

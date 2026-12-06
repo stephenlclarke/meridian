@@ -232,7 +232,7 @@ impl Panel {
             &[
                 "L Launch | F Buy fuel | P Pause",
                 "T Select crew | R Review interaction | I Mission details",
-                "V Review deliveries | X Review abandonment",
+                "V Review deliveries | X Review abandonment | Shift+I Charter desk",
                 "Enter Confirm review | B Cancel review",
                 "Shift+1 Flight lesson | Shift+2 Cancel | C Lesson details",
                 "Shift+5 Close practice | Shift+4 Reception | Shift+3 Practice review",

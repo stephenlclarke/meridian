@@ -1,7 +1,7 @@
 # Glass Meridian charter desk
 
 At a main orbital station, open the Clue Journal with **Shift+J** and press **I**.
-You can also open the station Market with **4** and press **Shift+I**.
+From the normal docked mission controls or the station Market, press **Shift+I**.
 Review the survey mandate. Press **Escape** to leave the review, or **Enter** to
 open the case and save it. You can request the inquiry from a fresh commander.
 The desk requires no credits, cargo space, paid campaign or completed job.

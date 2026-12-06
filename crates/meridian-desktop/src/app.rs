@@ -468,13 +468,14 @@ impl App {
             .help
             .as_ref()
             .is_some_and(|p| p.title == crate::help::CLUE_JOURNAL);
-        let at_desk = self.help.is_none()
-            && self.menu_active()
-            && !searching
-            && self
-                .docked
-                .as_ref()
-                .is_some_and(|d| d.screen() == ui::Screen::Trading);
+        let at_desk = !self.modal_open()
+            && self.has_berth()
+            && !self.commander_open
+            && (!self.menu_active()
+                || self
+                    .docked
+                    .as_ref()
+                    .is_some_and(|d| d.screen() == ui::Screen::Trading));
         if !repeat
             && code == KeyCode::KeyI
             && (in_journal || (at_desk && self.modifiers.shift_key()))
