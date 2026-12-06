@@ -6,6 +6,6 @@
   "undoAfter": [],
   "manifest": "integration/orbital-outlook/PROTECTED-CORE-INVERSE.json",
   "base": "6cd25aa0d1eeebe519d077b1407cba6b8404f31e",
-  "sha256": "6833cba910754093948de6540ad4c725c6bc883ae6744dbf973f5761de032e21",
+  "sha256": "3df559abc7f43d3c39cabbd25f6214543728cc0f536e0db2aa965d0d525b6c31",
   "label": "G05 native passenger custody and orbital outlook"
 }

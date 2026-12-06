@@ -366,6 +366,14 @@ impl World {
         self.modular.outlook.readings.len()
     }
 
+    pub(in crate::flight) fn outlook_dwell_ticks(&self) -> u64 {
+        self.outlook_runtime.clock.elapsed_ticks()
+    }
+
+    pub(in crate::flight) fn interrupt_outlook_reading(&mut self) {
+        self.outlook_runtime = Runtime::default();
+    }
+
     pub fn outlook_unread_marker_lost(&self) -> bool {
         self.modular.outlook.unread_lost()
     }
@@ -377,7 +385,7 @@ impl World {
                 .is_ok_and(|size| size <= crate::save::MAX_SAVE_BYTES - 65)
     }
 
-    pub(in crate::flight) fn nearest_outlook_marker(
+    pub(crate) fn nearest_outlook_marker(
         &self,
         ray: RigidPose,
         limit: f64,

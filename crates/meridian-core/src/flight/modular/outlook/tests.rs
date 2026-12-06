@@ -133,6 +133,14 @@ fn orbital_outlook_requires_exact_readings_and_commits_care_once() {
     assert_eq!(world.outlook_reading_count(), 0);
     aim_fixture(&mut world, 0);
     step(&mut world, 360);
+    let tick = world.snapshot().tick;
+    world.request_pause(true, tick).unwrap();
+    assert_eq!(world.outlook_dwell_ticks(), 360);
+    world.request_pause(false, tick).unwrap();
+    world.request_flight_view(FlightView::Rear, tick).unwrap();
+    world.request_flight_view(FlightView::Front, tick).unwrap();
+    assert_eq!(world.outlook_dwell_ticks(), 0);
+    step(&mut world, 360);
     world = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
     aim_fixture(&mut world, 0);
     step(&mut world, 719);

@@ -355,6 +355,9 @@ impl World {
         self.targeting.pilot_override = false;
         self.targeting.filter = TargetFilter::All;
         self.targeting.origin = Some(origin);
+        if self.targeting.selected != next {
+            self.interrupt_outlook_reading();
+        }
         self.targeting.selected = next;
         self.targeting.size = size;
         self.targeting.work_status = None;
@@ -502,7 +505,11 @@ impl World {
             self.targeting.selected,
             Some(TargetIdentity::Station { .. })
         );
+        let previous = self.targeting.selected;
         let selected = self.targeting.cycle(origin, tier, viewport.size, ordered);
+        if previous != selected {
+            self.interrupt_outlook_reading();
+        }
         self.targeting.scanner = false;
         if (station_was_selected || selected.is_some())
             && !matches!(selected, Some(TargetIdentity::Station { .. }))
@@ -537,6 +544,7 @@ impl World {
     }
 
     pub fn cancel_targeting(&mut self) {
+        self.interrupt_outlook_reading();
         if matches!(
             self.targeting.selected,
             Some(TargetIdentity::Station { .. })
@@ -934,14 +942,24 @@ impl World {
             _ => None,
         };
         let (mode, guidance, pose, model, status, fields) = match candidate {
-            Candidate::Outlook(marker) => (
-                TargetMode::Outlook,
-                "View marker",
-                marker.pose,
-                Some(marker.id.label()),
-                Some("Orbital Outlook"),
-                vec![("Readings", format!("{}/3", self.outlook_reading_count()))],
-            ),
+            Candidate::Outlook(marker) => {
+                let readings = self.outlook_reading_count();
+                let mut fields = vec![("Readings", format!("{readings}/3"))];
+                if usize::from(marker.id.ordinal()) == readings
+                    && !self.outlook_unread_marker_lost()
+                {
+                    let seconds = self.outlook_dwell_ticks() as f64 / 60.0;
+                    fields.push(("Hold aim", format!("{seconds:.1}/12 s")));
+                }
+                (
+                    TargetMode::Outlook,
+                    "View marker",
+                    marker.pose,
+                    Some(marker.id.label()),
+                    Some("Orbital Outlook"),
+                    fields,
+                )
+            }
             Candidate::Ship(actor) => {
                 let identified = tier >= TargetingTier::Identification;
                 let model = identified.then_some(match actor.hull_id {
