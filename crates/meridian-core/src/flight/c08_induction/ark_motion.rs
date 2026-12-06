@@ -235,6 +235,11 @@ impl World {
         } else {
             0.0
         };
-        Some(13.0 - cost)
+        Some(
+            13.0 - cost
+                + self
+                    .wayfarer_ark_fuel_purchase()
+                    .map_or(0.0, |p| f64::from(p.billed_tenths) / 10.0),
+        )
     }
 }

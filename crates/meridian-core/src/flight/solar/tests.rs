@@ -1737,4 +1737,39 @@ fn c08_same_physical_ark_accelerates_and_crosses_its_own_disk_before_fuel_debit(
     assert_eq!(resumed.snapshot().mode, FlightMode::Flight);
     let berthed = World::from_save_bytes(&resumed.save_bytes().unwrap()).unwrap();
     assert_eq!(berthed.wayfarer_ark_berth(), Some(SystemId::RESARIA));
+    let mut berthed = berthed;
+    assert!(berthed.wayfarer_ark_fuel_purchase().is_none());
+    let player_credits = berthed.credits_tenths();
+    let player_fuel = fuel(&berthed);
+    berthed.step(FlightInput::default()).unwrap();
+    let bill = berthed.wayfarer_ark_fuel_purchase().unwrap();
+    assert_eq!(bill.station, SystemId::RESARIA);
+    assert_eq!(
+        (
+            bill.billed_tenths,
+            bill.cost_decicredits,
+            bill.escrow_after,
+            bill.stock_after
+        ),
+        (33, 66, 9934, 967)
+    );
+    assert_eq!(bill.reservoir_after_ly, 13.0 - distance + 3.3);
+    assert_eq!(
+        berthed.wayfarer_ark_fuel_ly(),
+        Some(bill.reservoir_after_ly)
+    );
+    assert_eq!(
+        berthed
+            .wayfarer_registered_ark()
+            .unwrap()
+            .custodian_escrow_tenths,
+        9934
+    );
+    let mut paid = World::from_save_bytes(&berthed.save_bytes().unwrap()).unwrap();
+    paid.step(FlightInput::default()).unwrap();
+    assert_eq!(paid.wayfarer_ark_fuel_purchase(), Some(bill));
+    assert_eq!(
+        (paid.credits_tenths(), fuel(&paid)),
+        (player_credits, player_fuel)
+    );
 }

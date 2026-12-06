@@ -120,7 +120,7 @@ pub(in crate::flight) struct Course {
     // Tick ranges are authoritative. The pose cache is reconstructed through the same finite controller.
     runs: Vec<Run>,
     samples: Vec<(u64, Ship)>,
-    berth: Option<u64>,
+    pub(super) berth: Option<u64>,
 }
 impl Course {
     pub(in crate::flight) fn empty(&self) -> bool {

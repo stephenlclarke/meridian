@@ -14,6 +14,7 @@ use crate::save::{
 };
 use crate::station_services::{SavedServiceSummary, StationMarkets};
 
+const INDUCTION_ARK_FUEL: &[u8; 8] = b"MERIND12";
 const INDUCTION_ARK_BERTH: &[u8; 8] = b"MERIND11";
 const INDUCTION_ARK_ARRIVAL: &[u8; 8] = b"MERIND10";
 const INDUCTION_ARK_MOTION: &[u8; 8] = b"MERIND09";
@@ -345,7 +346,9 @@ impl World {
         commerce: &Commerce<'_>,
     ) -> Result<Writer, SaveError> {
         let mut w = Writer::new();
-        w.bytes.extend(if !self.c08.ark_course.empty() {
+        w.bytes.extend(if self.c08.ark_purchase.is_some() {
+            INDUCTION_ARK_FUEL
+        } else if !self.c08.ark_course.empty() {
             INDUCTION_ARK_BERTH
         } else if self.c08.ark_arrival.is_some() {
             INDUCTION_ARK_ARRIVAL
@@ -478,6 +481,9 @@ impl World {
                     arrival.encode(&mut w);
                     if !self.c08.ark_course.empty() {
                         self.c08.ark_course.encode(&mut w)?;
+                        if let Some(sale) = self.c08.ark_purchase {
+                            sale.encode(&mut w);
+                        }
                     }
                 }
             } else if let Some(opening) = self.c08.ark_opening {
@@ -557,7 +563,8 @@ impl World {
         }
         let mut header = Reader::new(body);
         let magic = header.fixed::<8>()?;
-        let berth = &magic == INDUCTION_ARK_BERTH;
+        let sale = &magic == INDUCTION_ARK_FUEL;
+        let berth = sale || &magic == INDUCTION_ARK_BERTH;
         let arrival = berth || &magic == INDUCTION_ARK_ARRIVAL;
         let motion = arrival || &magic == INDUCTION_ARK_MOTION;
         let opening = motion || &magic == INDUCTION_ARK_OPENING;
@@ -797,6 +804,11 @@ impl World {
             if berth {
                 candidate.c08.ark_course =
                     super::c08_induction::ark_berth::Course::decode(&mut r, &candidate)?;
+            }
+            if sale {
+                candidate.c08.ark_purchase = Some(
+                    super::c08_induction::ark_fuel::Purchase::decode(&mut r, &candidate)?,
+                );
             }
             tag = None;
         }

@@ -135,7 +135,9 @@ impl World {
             },
             route: registration.route.clone(),
             fuel_tenths_ly: (self.wayfarer_ark_fuel_ly()? * 10.0).floor() as u16,
-            custodian_escrow_tenths: 10_000,
+            custodian_escrow_tenths: self
+                .wayfarer_ark_fuel_purchase()
+                .map_or(10_000, |p| p.escrow_after),
         })
     }
     pub(super) fn confirm_ark_registration<T>(

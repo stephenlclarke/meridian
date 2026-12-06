@@ -4,6 +4,8 @@ pub(super) mod ark_arrival;
 pub(super) mod ark_berth;
 pub(super) mod ark_body;
 pub(super) mod ark_drive;
+pub(super) mod ark_fuel;
+pub use ark_fuel::ArkFuelPurchase;
 pub(super) mod ark_motion;
 pub(super) mod ark_passage;
 pub(super) mod clinic;
@@ -23,6 +25,7 @@ pub(super) struct State {
     pub(super) ark_body: Option<ark_body::Admission>,
     pub(super) ark_charge: Option<ark_drive::Charge>,
     pub(super) ark_motion: ark_motion::Motion,
+    pub(super) ark_purchase: Option<ark_fuel::Purchase>,
     pub(super) ark_course: ark_berth::Course,
     pub(super) ark_arrival: Option<ark_arrival::Arrival>,
     pub(super) ark_opening: Option<ark_passage::Opening>,

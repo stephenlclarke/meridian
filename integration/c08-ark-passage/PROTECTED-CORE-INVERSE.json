@@ -3,58 +3,74 @@
   "files": {
     "flight.rs": {
       "beforeSHA256": "82635adde5e185ca9b051b636fc88ea862a3fa5fb42ef2e37d60488e3d7d82f5",
-      "afterSHA256": "76f9314b3493d90780e13f49ff2b8d961efdd3e0ee7e5e65b0da1cdc52533077",
+      "afterSHA256": "824ad7215d5006f53af9e923d1e7dd21adaaf2eaea00e0c89201674506d7fb25",
       "hunks": [
         {
-          "offset": 42887,
+          "offset": 3876,
+          "before": "pub use c08_induction::{ArkIdentity, ArkManifest, ArkStock, InductionAction, InductionReview};\n",
+          "after": "pub use c08_induction::{\n    ArkFuelPurchase, ArkIdentity, ArkManifest, ArkStock, InductionAction, InductionReview,\n};\n"
+        },
+        {
+          "offset": 42911,
           "before": "",
-          "after": "        self.advance_ark_opening();\n        self.advance_ark_motion();\n        self.try_ark_arrival();\n        self.advance_ark_berth();\n"
+          "after": "        self.advance_ark_opening();\n        self.advance_ark_motion();\n        self.try_ark_arrival();\n        self.advance_ark_berth();\n        self.try_ark_fuel_purchase();\n"
         }
       ]
     },
     "flight/persistence.rs": {
       "beforeSHA256": "1b61fe77122311840c1d21e7a8b011f18f39a1f9b37f6831913cd49c986df768",
-      "afterSHA256": "4dcd0f1739e814fb2e4969248585acb68221c192ca26c0102a037d3732ed7d71",
+      "afterSHA256": "217c20fb1b0c968174005b6bbddfd7aa94c0595754681104e611f201cb2edc22",
       "hunks": [
         {
           "offset": 671,
           "before": "",
-          "after": "const INDUCTION_ARK_BERTH: &[u8; 8] = b\"MERIND11\";\nconst INDUCTION_ARK_ARRIVAL: &[u8; 8] = b\"MERIND10\";\nconst INDUCTION_ARK_MOTION: &[u8; 8] = b\"MERIND09\";\nconst INDUCTION_ARK_OPENING: &[u8; 8] = b\"MERIND08\";\n"
+          "after": "const INDUCTION_ARK_FUEL: &[u8; 8] = b\"MERIND12\";\nconst INDUCTION_ARK_BERTH: &[u8; 8] = b\"MERIND11\";\nconst INDUCTION_ARK_ARRIVAL: &[u8; 8] = b\"MERIND10\";\nconst INDUCTION_ARK_MOTION: &[u8; 8] = b\"MERIND09\";\nconst INDUCTION_ARK_OPENING: &[u8; 8] = b\"MERIND08\";\n"
         },
         {
-          "offset": 13792,
+          "offset": 13842,
           "before": "        w.bytes.extend(if self.c08.ark_charge.is_some() {\n",
-          "after": "        w.bytes.extend(if !self.c08.ark_course.empty() {\n            INDUCTION_ARK_BERTH\n        } else if self.c08.ark_arrival.is_some() {\n            INDUCTION_ARK_ARRIVAL\n        } else if !self.c08.ark_motion.empty() {\n            INDUCTION_ARK_MOTION\n        } else if self.c08.ark_opening.is_some() {\n            INDUCTION_ARK_OPENING\n        } else if self.c08.ark_charge.is_some() {\n"
+          "after": "        w.bytes.extend(if self.c08.ark_purchase.is_some() {\n            INDUCTION_ARK_FUEL\n        } else if !self.c08.ark_course.empty() {\n            INDUCTION_ARK_BERTH\n        } else if self.c08.ark_arrival.is_some() {\n            INDUCTION_ARK_ARRIVAL\n        } else if !self.c08.ark_motion.empty() {\n            INDUCTION_ARK_MOTION\n        } else if self.c08.ark_opening.is_some() {\n            INDUCTION_ARK_OPENING\n        } else if self.c08.ark_charge.is_some() {\n"
         },
         {
-          "offset": 18214,
+          "offset": 18347,
           "before": "            if let Some(charge) = self.c08.ark_charge {\n",
           "after": "            if self.c08.ark_opening.is_some() || !self.c08.ark_motion.empty() {\n                w.option(self.c08.ark_charge.as_ref(), |w, c| c.encode(w));\n            } else if let Some(charge) = self.c08.ark_charge {\n"
         },
         {
-          "offset": 18472,
+          "offset": 18605,
           "before": "",
-          "after": "            }\n            if !self.c08.ark_motion.empty() {\n                w.option(self.c08.ark_opening.as_ref(), |w, o| o.encode(w));\n                self.c08.ark_motion.encode(&mut w)?;\n                if let Some(arrival) = self.c08.ark_arrival {\n                    arrival.encode(&mut w);\n                    if !self.c08.ark_course.empty() {\n                        self.c08.ark_course.encode(&mut w)?;\n                    }\n                }\n            } else if let Some(opening) = self.c08.ark_opening {\n                opening.encode(&mut w);\n"
+          "after": "            }\n            if !self.c08.ark_motion.empty() {\n                w.option(self.c08.ark_opening.as_ref(), |w, o| o.encode(w));\n                self.c08.ark_motion.encode(&mut w)?;\n                if let Some(arrival) = self.c08.ark_arrival {\n                    arrival.encode(&mut w);\n                    if !self.c08.ark_course.empty() {\n                        self.c08.ark_course.encode(&mut w)?;\n                        if let Some(sale) = self.c08.ark_purchase {\n                            sale.encode(&mut w);\n                        }\n                    }\n                }\n            } else if let Some(opening) = self.c08.ark_opening {\n                opening.encode(&mut w);\n"
         },
         {
-          "offset": 21580,
+          "offset": 21856,
           "before": "        let charge = &magic == INDUCTION_ARK_CHARGE;\n",
-          "after": "        let berth = &magic == INDUCTION_ARK_BERTH;\n        let arrival = berth || &magic == INDUCTION_ARK_ARRIVAL;\n        let motion = arrival || &magic == INDUCTION_ARK_MOTION;\n        let opening = motion || &magic == INDUCTION_ARK_OPENING;\n        let charge = opening || &magic == INDUCTION_ARK_CHARGE;\n"
+          "after": "        let sale = &magic == INDUCTION_ARK_FUEL;\n        let berth = sale || &magic == INDUCTION_ARK_BERTH;\n        let arrival = berth || &magic == INDUCTION_ARK_ARRIVAL;\n        let motion = arrival || &magic == INDUCTION_ARK_MOTION;\n        let opening = motion || &magic == INDUCTION_ARK_OPENING;\n        let charge = opening || &magic == INDUCTION_ARK_CHARGE;\n"
         },
         {
-          "offset": 31261,
+          "offset": 31594,
           "before": "            if charge {\n",
           "after": "            if charge && (!opening || r.bool()?) {\n"
         },
         {
-          "offset": 31439,
+          "offset": 31772,
           "before": "",
-          "after": "            }\n            if opening && (!motion || r.bool()?) {\n                candidate.c08.ark_opening =\n                    Some(super::c08_induction::ark_passage::Opening::decode(&mut r)?);\n            }\n            if motion {\n                candidate.c08.ark_motion =\n                    super::c08_induction::ark_motion::Motion::decode(&mut r)?;\n            }\n            if arrival {\n                candidate.c08.ark_arrival =\n                    Some(super::c08_induction::ark_arrival::Arrival::decode(&mut r)?);\n            }\n            if berth {\n                candidate.c08.ark_course =\n                    super::c08_induction::ark_berth::Course::decode(&mut r, &candidate)?;\n"
+          "after": "            }\n            if opening && (!motion || r.bool()?) {\n                candidate.c08.ark_opening =\n                    Some(super::c08_induction::ark_passage::Opening::decode(&mut r)?);\n            }\n            if motion {\n                candidate.c08.ark_motion =\n                    super::c08_induction::ark_motion::Motion::decode(&mut r)?;\n            }\n            if arrival {\n                candidate.c08.ark_arrival =\n                    Some(super::c08_induction::ark_arrival::Arrival::decode(&mut r)?);\n            }\n            if berth {\n                candidate.c08.ark_course =\n                    super::c08_induction::ark_berth::Course::decode(&mut r, &candidate)?;\n            }\n            if sale {\n                candidate.c08.ark_purchase = Some(\n                    super::c08_induction::ark_fuel::Purchase::decode(&mut r, &candidate)?,\n                );\n"
         },
         {
-          "offset": 37456,
+          "offset": 37986,
           "before": "",
           "after": "                                }\n                                if let Some(opening) = self.c08.ark_opening {\n                                    opening.validate(self)?;\n                                }\n                                self.c08.ark_motion.validate(self)?;\n                                if let Some(arrival) = self.c08.ark_arrival {\n                                    arrival.validate(self)?;\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "76148f6a41f21e4e91902b108b4c554da16b77f8aaba4a5a75d9ff5853d15575",
+      "afterSHA256": "19a297e3de5c8791314abe8ea656ca26d68e8e84548214612b57d9c5d2763004",
+      "hunks": [
+        {
+          "offset": 2949,
+          "before": "pub use flight::{ArkIdentity, ArkManifest, ArkStock, InductionAction, InductionReview};\n",
+          "after": "pub use flight::{\n    ArkFuelPurchase, ArkIdentity, ArkManifest, ArkStock, InductionAction, InductionReview,\n};\n"
         }
       ]
     },
