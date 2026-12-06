@@ -19,6 +19,7 @@ REGISTERED_RECEIPTS = {
     "SH006": "integration/sh006-bison-mk-ii/SOURCE.json",
     "SH007": "integration/sh007-impala-voyager/SOURCE.json",
     "SH011": "integration/sh011-goshawk-scout/SOURCE.json",
+    "SH024": "integration/sh024-peregrine-mk-iv/SOURCE.json",
 }
 
 
