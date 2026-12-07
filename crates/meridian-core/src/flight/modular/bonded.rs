@@ -319,12 +319,29 @@ mod tests {
 
     #[test]
     fn bonded_freight_and_sealed_dispatch_use_the_first_earned_limited_fuel_at_renas() {
-        let mut world = ok(World::new_commander(41019));
-        journey(&mut world, SystemId::RENAS);
-        journey(&mut world, SystemId::LARERIA);
+        let mut world = crate::flight::equipment::tests::earned_world(41019);
+        let buy = |world: &mut World, kind| {
+            let tick = world.snapshot().tick;
+            let review = ok(world.review_module(ModuleAction::Purchase { kind }, tick));
+            ok(world.prepare_module(review, tick)).commit();
+        };
+        buy(&mut world, crate::ModuleKind::FuelStorage);
         ok(world.request_refuel(world.snapshot().tick));
+        journey(
+            &mut world,
+            SystemId {
+                galaxy: 0,
+                system: 164,
+            },
+        );
         journey(&mut world, SystemId::RENAS);
-        assert_eq!(world.snapshot().navigation.map(|n| n.fuel_units), Some(57));
+        assert_eq!(
+            world
+                .snapshot()
+                .navigation
+                .map(|n| (n.fuel_units, n.fuel_capacity_units)),
+            Some((50, 200))
+        );
 
         for command in [
             ModuleAction::Dispatch(super::super::DispatchAction::OpenBoard),
@@ -352,6 +369,8 @@ mod tests {
                 .all(|offer| offer.path == [SystemId::RENAS, SystemId::AVENOR])
         );
         ok(world.request_refuel(world.snapshot().tick));
+        buy(&mut world, crate::ModuleKind::IntermediateNavigation);
+        assert_eq!(world.jump_reach_ly(), Some(14.0));
         let continued = cold(&world);
         assert_eq!(continued.dispatch_offers(), dispatch);
         assert_eq!(continued.bonded_offers(), bonded);
