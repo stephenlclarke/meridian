@@ -101,6 +101,16 @@ impl Panel {
     ) -> Self {
         use meridian_core::InductionAction;
         match action {
+            Some(InductionAction::EscortCrew) => {
+                return Self::new(
+                    WAYFARER_INDUCTION,
+                    &[
+                        "Cevilis rescue escort to Enmadan",
+                        "Two crew aboard the original Okapi. Its tank holds 13 LY and its custodian has 1,000 CR for fuel.",
+                        "Enter authorises the route. Escape leaves the launch at Cevilis.",
+                    ],
+                );
+            }
             Some(InductionAction::ReceiveArk) => {
                 return Self::new(
                     WAYFARER_INDUCTION,

@@ -1900,6 +1900,31 @@ fn c08_same_physical_ark_accelerates_and_crosses_its_own_disk_before_fuel_debit(
     );
 }
 
+#[cfg(c08_original_crew_log_pack)]
+fn approach_cevilis_waypoint(world: &mut World, target: Vec3) {
+    aim_3d(world, target);
+    let mut fine = false;
+    for _ in 0..18_000 {
+        let p = world.snapshot().position.map(f64::from);
+        let d = Vec3::new(target.x - p[0], target.y - p[1], target.z - p[2]);
+        let distance = d.dot(d).sqrt();
+        if distance < 1.5 {
+            stop(world);
+            return;
+        }
+        if distance < 250. && !fine {
+            aim_3d(world, target);
+            fine = true;
+        }
+        cruise(world, (distance * 0.6).sqrt().clamp(0.3, 33.) as f32);
+        assert_eq!(world.snapshot().motion_refusal, None);
+    }
+    panic!(
+        "missed Cevilis waypoint {target:?} at {:?}",
+        world.snapshot().position
+    );
+}
+
 #[test]
 #[cfg(c08_original_crew_log_pack)]
 #[ignore = "requires a real waypoint exported by the C08 private ark journey"]
@@ -2021,4 +2046,48 @@ fn c08_cevilis_admits_distinct_original_empty_tender_two_person_launch_and_recor
         restored.publish_wayfarer_recorder(|_| Ok(())).unwrap(),
         None
     );
+    let route_before = restored.wayfarer_cevilis_rescue().unwrap();
+    assert_eq!(route_before.authorised_route, None);
+    assert_eq!(route_before.fuel_tenths_ly, 130);
+    assert_eq!(route_before.custodian_escrow_tenths, 10_000);
+    assert_eq!(route_before.crew, [0, 1]);
+    assert!(restored.review_wayfarer_induction().is_err());
+    approach_cevilis_waypoint(&mut restored, Vec3::new(60_000., 20_000., 30_000.));
+    approach_cevilis_waypoint(&mut restored, Vec3::new(0., 0., 20_000.));
+    aim_3d(&mut restored, Vec3::new(0., 0., 0.));
+    crate::flight::missiles::tests::dock(&mut restored);
+    let review = restored.review_wayfarer_induction().unwrap();
+    assert_eq!(review.action(), InductionAction::EscortCrew);
+    let before = restored.save_bytes().unwrap();
+    assert!(
+        restored
+            .confirm_wayfarer_induction(&review, |_| Err::<(), _>("disk full".into()))
+            .is_err()
+    );
+    assert_eq!(restored.save_bytes().unwrap(), before);
+    let bytes = restored
+        .confirm_wayfarer_induction(&review, |b| Ok(b.to_vec()))
+        .unwrap();
+    let accepted = World::from_save_bytes(&bytes).unwrap();
+    let escort = accepted.wayfarer_cevilis_rescue().unwrap();
+    let legs = escort.authorised_route.as_ref().unwrap();
+    assert_eq!(legs.first(), Some(&SystemId::CEVILIS));
+    assert_eq!(legs.last(), Some(&SystemId::ENMADAN));
+    assert_eq!(escort.crew, route_before.crew);
+    assert_eq!(escort.registration_tick, route_before.registration_tick);
+    assert_eq!(escort.fuel_tenths_ly, 130);
+    assert_eq!(escort.custodian_escrow_tenths, 10_000);
+    assert_eq!(accepted.credits_tenths(), credits);
+    assert_eq!(accepted.service_snapshot().unwrap().used_tonnes, hold + 1);
+    assert!(accepted.review_wayfarer_induction().is_err());
+    if let Some(path) = std::env::var_os("MERIDIAN_C08_CEVILIS_EXPORT") {
+        use std::io::Write;
+        let mut f = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(path)
+            .unwrap();
+        f.write_all(&bytes).unwrap();
+        f.sync_all().unwrap();
+    }
 }

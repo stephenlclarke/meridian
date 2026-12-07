@@ -24,6 +24,16 @@ impl World {
         }
         let station = self.current_dock_context()?.system();
         if self.c08.commission.is_some() {
+            if station == SystemId::CEVILIS
+                && cfg!(c08_original_crew_log_pack)
+                && self.c08.recorder.is_some_and(|r| r.lost.is_none())
+            {
+                return Some(if self.c08.rescue.is_some() {
+                    "Rescue escort registered for Enmadan."
+                } else {
+                    "Cevilis custodian: review the marked rescue launch escort."
+                });
+            }
             if ![
                 SystemId::AVENOR,
                 SystemId::RENAS,

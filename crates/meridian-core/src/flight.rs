@@ -93,7 +93,7 @@ mod c08_induction;
 mod profit_scan;
 mod services;
 pub use c08_induction::{
-    ArkFuelPurchase, ArkIdentity, ArkManifest, ArkStock, CevilisActor, CevilisRole,
+    ArkFuelPurchase, ArkIdentity, ArkManifest, ArkStock, CevilisActor, CevilisRescue, CevilisRole,
     InductionAction, InductionReview,
 };
 pub use profit_scan::{ProfitDestination, ProfitDetail};

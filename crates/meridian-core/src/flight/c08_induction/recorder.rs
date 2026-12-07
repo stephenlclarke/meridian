@@ -16,7 +16,7 @@ const MOUTH: Vec3 = Vec3::new(0., -45., 55.);
 #[derive(Clone, Copy, Debug)]
 pub(in crate::flight) struct Capture {
     scene: Registration,
-    revision: u64,
+    pub(super) revision: u64,
     scoop: u64,
     position: [f32; 3],
     orientation: [f32; 4],

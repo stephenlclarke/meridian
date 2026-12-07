@@ -180,6 +180,10 @@ impl Profile {
         publication_message(
             published,
             match action {
+                meridian_core::InductionAction::EscortCrew => {
+                    "Cevilis registered the marked rescue launch and its two crew for Enmadan."
+                        .into()
+                }
                 meridian_core::InductionAction::ReceiveArk => {
                     "Lareria received the ark consignment. Original vault key returned."
                 }
