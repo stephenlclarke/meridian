@@ -33,6 +33,8 @@ pub(super) struct State {
     pub(super) ark_egress: ark_motion::Motion,
     pub(super) crew_admission: Option<crew_log::Registration>,
     pub(super) rescue_flight: rescue_flight::Flight,
+    pub(super) rescue_relaunch: Option<ark_relaunch::Relaunch>,
+    pub(super) rescue_onward: rescue_flight::Flight,
     pub(super) rescue: Option<rescue::Escort>,
     pub(super) recorder: Option<recorder::Capture>,
     pub(super) pending_recorder: Option<recorder::Capture>,

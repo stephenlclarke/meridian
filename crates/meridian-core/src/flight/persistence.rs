@@ -521,6 +521,15 @@ impl World {
                                                     escort.encode(&mut w);
                                                     if self.c08.rescue_flight.started() {
                                                         self.c08.rescue_flight.encode(&mut w)?;
+                                                        w.option(
+                                                            self.c08.rescue_relaunch.as_ref(),
+                                                            |w, l| l.encode(w),
+                                                        );
+                                                        if self.c08.rescue_relaunch.is_some() {
+                                                            self.c08
+                                                                .rescue_onward
+                                                                .encode(&mut w)?;
+                                                        }
                                                     }
                                                 }
                                             }
@@ -907,6 +916,14 @@ impl World {
                                         super::c08_induction::rescue_flight::Flight::decode(
                                             &mut r, &candidate,
                                         )?;
+                                    if r.bool()? {
+                                        candidate.c08.rescue_relaunch = Some(super::c08_induction::ark_relaunch::Relaunch::decode_for(
+                                            &mut r, &candidate, candidate.c08.rescue_flight.supplier_tick().ok_or(SaveError::InvalidState("crew launch supplier"))?, SystemId::VERASEL)?);
+                                        candidate.c08.rescue_onward =
+                                            super::c08_induction::rescue_flight::Flight::decode(
+                                                &mut r, &candidate,
+                                            )?;
+                                    }
                                 }
                             }
                         }

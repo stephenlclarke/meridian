@@ -270,9 +270,7 @@ impl World {
         if self.ark_blocks_motion(system, tick, data, before, after, angle) {
             return true;
         }
-        if (system != SystemId::CEVILIS && self.wayfarer_rescue_arrival() != Some(system))
-            || self.c08.crew_admission.is_none_or(|a| tick <= a.tick)
-        {
+        if self.c08.crew_admission.is_none_or(|a| tick <= a.tick) {
             return false;
         }
         CevilisRole::ALL.iter().any(|role| {

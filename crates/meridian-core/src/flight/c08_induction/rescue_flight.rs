@@ -6,6 +6,7 @@ use super::{
     ark_fuel::{CustodianFuelPurchase, Purchase},
     ark_motion::{Motion, swept_entry},
     ark_passage::{Opening, forward, passage_disk},
+    ark_relaunch::Relaunch,
     crew_log::CevilisRole,
 };
 use crate::{
@@ -33,7 +34,54 @@ pub(in crate::flight) struct Flight {
     course: Course,
     sale: Option<Purchase>,
 }
+/// The consented first journey and the paid supplier departure share one physical drive.
+#[derive(Clone, Copy)]
+struct Leg {
+    source: SystemId,
+    target: SystemId,
+    start: u64,
+    clock: u64,
+    first_visit: u64,
+    supplier: Option<Relaunch>,
+}
+impl Leg {
+    fn current(w: &World) -> Option<Self> {
+        let escort = w.c08.rescue.as_ref()?;
+        let [first, supplier, receiver] = escort.route.as_slice() else {
+            return None;
+        };
+        Some(if let Some(launch) = w.c08.rescue_relaunch {
+            Self {
+                source: *supplier,
+                target: *receiver,
+                start: launch.tick,
+                clock: launch.clock,
+                first_visit: launch.visit,
+                supplier: Some(launch),
+            }
+        } else {
+            Self {
+                source: *first,
+                target: *supplier,
+                start: escort.berth.tick,
+                clock: escort.berth.clock,
+                first_visit: escort.berth.dock.visit().checked_add(1)?,
+                supplier: None,
+            }
+        })
+    }
+    fn release(self) -> f64 {
+        if self.supplier.is_some() {
+            RELEASE - 500.
+        } else {
+            RELEASE
+        }
+    }
+}
 impl Flight {
+    pub(in crate::flight) fn supplier_tick(&self) -> Option<u64> {
+        Some(self.sale?.tick)
+    }
     pub(in crate::flight) fn started(&self) -> bool {
         !self.egress.empty()
     }
@@ -80,28 +128,29 @@ impl Flight {
             sale: None,
         };
         let escort = w.c08.rescue.as_ref().ok_or(INVALID)?;
-        f.egress.validate_runs(escort.berth.tick, w.state.tick)?;
+        let leg = Leg::current(w).ok_or(INVALID)?;
+        f.egress.validate_runs(leg.start, w.state.tick)?;
         let distance = f.egress.distance_with(w.state.tick, WORK_SPEED, ACCEL);
-        if f.egress.departed().is_some() || distance >= RELEASE + WORK_SPEED / 60.0 {
+        if f.egress.departed().is_some() || distance >= leg.release() + WORK_SPEED / 60.0 {
             return Err(INVALID);
         }
         if let Some(c) = f.charge
-            && (c.visit <= escort.berth.dock.visit()
-                || c.start <= escort.berth.clock
+            && (c.visit < leg.first_visit
+                || c.start <= leg.clock
                 || c.last < c.start
                 || c.last > w.combat.physical_tick()
                 || f.passage.departed().is_some()
-                || w.jump_journal.system_at_visit(c.visit, w.state.tick)? != SystemId::CEVILIS)
+                || w.jump_journal.system_at_visit(c.visit, w.state.tick)? != leg.source)
         {
             return Err(INVALID);
         }
         if let Some(o) = f.opening {
-            if o.tick <= escort.berth.tick
+            if o.tick <= leg.start
                 || o.tick > w.state.tick
                 || o.clock > w.combat.physical_tick()
-                || o.visit <= escort.berth.dock.visit()
-                || w.jump_journal.system_at_visit(o.visit, o.tick)? != SystemId::CEVILIS
-                || f.egress.distance_with(o.tick, WORK_SPEED, ACCEL) < RELEASE
+                || o.visit < leg.first_visit
+                || w.jump_journal.system_at_visit(o.visit, o.tick)? != leg.source
+                || f.egress.distance_with(o.tick, WORK_SPEED, ACCEL) < leg.release()
             {
                 return Err(INVALID);
             }
@@ -128,7 +177,7 @@ impl Flight {
         } else if f.departed().is_some() {
             return Err(INVALID);
         }
-        f.passage.validate_runs(escort.berth.tick, w.state.tick)?;
+        f.passage.validate_runs(leg.start, w.state.tick)?;
         if let Some(a) = f.arrival {
             let (departed, _) = f.departed().ok_or(INVALID)?;
             let target = f.due_at(w, a.clock).ok_or(INVALID)?;
@@ -144,6 +193,9 @@ impl Flight {
             )?;
         }
         if r.bool()? {
+            if leg.supplier.is_some() {
+                return Err(INVALID);
+            }
             f.sale = Some(Purchase::decode_for(
                 r,
                 w,
@@ -155,32 +207,36 @@ impl Flight {
     }
     fn due_at(&self, w: &World, clock: u64) -> Option<SystemId> {
         let (_, departed) = self.departed()?;
-        let target = *w.c08.rescue.as_ref()?.route.get(1)?;
+        let leg = Leg::current(w)?;
         let catalogue = w.navigation_catalogue.as_ref()?;
         let elapsed = clock.checked_sub(departed)? as f64 / 60.
             + w.jump_journal
                 .travel_seconds_between(departed, clock, catalogue)?;
-        let duration = catalogue
-            .distance_ly(SystemId::CEVILIS, target)
-            .ok()?
-            .powi(2)
-            * 3600.;
-        (elapsed >= duration).then_some(target)
+        let duration = catalogue.distance_ly(leg.source, leg.target).ok()?.powi(2) * 3600.;
+        (elapsed >= duration).then_some(leg.target)
     }
     fn launch_pose(
         &self,
         data: &crate::station::OriginalStationData,
         tick: u64,
+        supplier: Option<Relaunch>,
     ) -> Option<RigidPose> {
-        let mut pose = CevilisRole::Launch.pose(data)?;
+        let mut pose = match supplier {
+            Some(l) => l.pose_at(tick)?,
+            None => CevilisRole::Launch.pose(data)?,
+        };
         let distance = self.egress.distance_with(tick, WORK_SPEED, ACCEL)
             + self.passage.distance_with(tick, SPEED, ACCEL);
         pose.position = forward(pose, distance);
         Some(pose)
     }
-    fn disk(&self, data: &crate::station::OriginalStationData) -> Option<RigidPose> {
+    fn disk(
+        &self,
+        data: &crate::station::OriginalStationData,
+        supplier: Option<Relaunch>,
+    ) -> Option<RigidPose> {
         Some(passage_disk(
-            self.launch_pose(data, self.opening?.tick)?,
+            self.launch_pose(data, self.opening?.tick, supplier)?,
             RADIUS,
         ))
     }
@@ -195,6 +251,20 @@ fn near(a: Vec3, b: Vec3, d: f64) -> bool {
 }
 
 impl World {
+    fn rescue_leg(&self) -> &Flight {
+        if self.c08.rescue_relaunch.is_some() {
+            &self.c08.rescue_onward
+        } else {
+            &self.c08.rescue_flight
+        }
+    }
+    fn rescue_leg_mut(&mut self) -> &mut Flight {
+        if self.c08.rescue_relaunch.is_some() {
+            &mut self.c08.rescue_onward
+        } else {
+            &mut self.c08.rescue_flight
+        }
+    }
     pub(super) fn cevilis_actor_pose(
         &self,
         role: CevilisRole,
@@ -203,12 +273,25 @@ impl World {
         tick: u64,
     ) -> Option<RigidPose> {
         if system != SystemId::CEVILIS {
-            let a = self.c08.rescue_flight.arrival?;
-            if role != CevilisRole::Launch
-                || tick < a.tick
-                || self.c08.rescue.as_ref()?.route.get(1) != Some(&system)
-            {
+            if role != CevilisRole::Launch {
                 return None;
+            }
+            let route = &self.c08.rescue.as_ref()?.route;
+            if route.get(2) == Some(&system) {
+                let flight = &self.c08.rescue_onward;
+                return (tick >= flight.arrival?.tick)
+                    .then(|| flight.course.pose_at(tick))
+                    .flatten();
+            }
+            if route.get(1) != Some(&system) || tick < self.c08.rescue_flight.arrival?.tick {
+                return None;
+            }
+            if let Some(launch) = self.c08.rescue_relaunch.filter(|l| tick >= l.tick) {
+                let flight = &self.c08.rescue_onward;
+                if flight.departed().is_some_and(|(t, _)| tick >= t) {
+                    return None;
+                }
+                return flight.launch_pose(data, tick, Some(launch));
             }
             return self.c08.rescue_flight.course.pose_at(tick);
         }
@@ -223,7 +306,7 @@ impl World {
         {
             return None;
         }
-        self.c08.rescue_flight.launch_pose(data, tick)
+        self.c08.rescue_flight.launch_pose(data, tick, None)
     }
     pub fn wayfarer_rescue_fuel_ly(&self) -> Option<f64> {
         self.c08.crew_log?;
@@ -236,10 +319,18 @@ impl World {
                 .distance_ly(*route.first()?, *route.get(1)?)
                 .ok()?;
         }
-        Some(
-            self.wayfarer_rescue_fuel_purchase()
-                .map_or(fuel, |p| p.reservoir_after_ly),
-        )
+        fuel = self
+            .wayfarer_rescue_fuel_purchase()
+            .map_or(fuel, |p| p.reservoir_after_ly);
+        if self.c08.rescue_onward.departed().is_some() {
+            let leg = Leg::current(self)?;
+            fuel -= self
+                .navigation_catalogue
+                .as_ref()?
+                .distance_ly(leg.source, leg.target)
+                .ok()?;
+        }
+        Some(fuel)
     }
     pub fn wayfarer_rescue_fuel_purchase(&self) -> Option<CustodianFuelPurchase> {
         self.c08.rescue_flight.sale?;
@@ -249,11 +340,17 @@ impl World {
         )
     }
     pub fn wayfarer_rescue_berth(&self) -> Option<SystemId> {
+        if self.c08.rescue_onward.course.berth.is_some() {
+            return Some(Leg::current(self)?.target);
+        }
+        if self.c08.rescue_relaunch.is_some() {
+            return None;
+        }
         self.c08.rescue_flight.course.berth?;
         self.c08.rescue.as_ref()?.route.get(1).copied()
     }
     fn receive_rescue_hull(&mut self) {
-        let flight = &self.c08.rescue_flight;
+        let flight = self.rescue_leg();
         let Some(a) = flight.arrival else { return };
         let Some(nav) = self.navigation.map(|n| n.snapshot(0)) else {
             return;
@@ -261,19 +358,20 @@ impl World {
         let Some(escort) = &self.c08.rescue else {
             return;
         };
-        let Some(target) = escort.route.get(1).copied() else {
+        let Some(leg) = Leg::current(self) else {
             return;
         };
         if self.state.mode != FlightMode::Flight
             || !self.pulse.alive()
-            || nav.system != target
+            || nav.system != leg.target
             || nav.travel.is_some()
         {
             return;
         }
         let tick = self.state.tick;
         if let Some(berth) = flight.course.berth {
-            if tick > berth
+            if leg.supplier.is_none()
+                && tick > berth
                 && flight.sale.is_none()
                 && let Some(quote) = self.custodian_fuel_quote(&escort.route, berth)
             {
@@ -288,37 +386,42 @@ impl World {
         let Some(speed) = flight.passage.speed_with(ACCEL, SPEED) else {
             return;
         };
-        if let Some((next, berth)) =
-            self.custodian_berth_step(&flight.course, a.tick, speed, target, BerthingHull::Rescue)
-        {
-            self.c08.rescue_flight.course.accept(tick, next, berth);
+        if let Some((next, berth)) = self.custodian_berth_step(
+            &flight.course,
+            a.tick,
+            speed,
+            leg.target,
+            BerthingHull::Rescue,
+        ) {
+            self.rescue_leg_mut().course.accept(tick, next, berth);
         }
     }
     pub fn wayfarer_rescue_departure(&self) -> Option<(u64, u64)> {
         self.c08.rescue_flight.departed()
     }
     pub fn wayfarer_rescue_entrance(&self) -> Option<(RigidPose, f64, SystemId)> {
-        let f = &self.c08.rescue_flight;
-        if self.navigation?.snapshot(0).system != SystemId::CEVILIS
+        let leg = Leg::current(self)?;
+        let f = self.rescue_leg();
+        if self.navigation?.snapshot(0).system != leg.source
             || f.departed().is_some()
             || f.opening?.elapsed_seconds(self)? > 120.
         {
             return None;
         }
         Some((
-            f.disk(self.station_data.as_ref()?)?,
+            f.disk(self.station_data.as_ref()?, leg.supplier)?,
             (2. * RADIUS).max(20.),
-            *self.c08.rescue.as_ref()?.route.get(1)?,
+            leg.target,
         ))
     }
-    fn crew_drive_clear(&self, body: RigidPose, target: SystemId) -> bool {
+    fn crew_drive_clear(&self, body: RigidPose, leg: Leg) -> bool {
         let Some(data) = self.station_data.as_ref() else {
             return false;
         };
         let Some(distance) = self
             .navigation_catalogue
             .as_ref()
-            .and_then(|cat| cat.distance_ly(SystemId::CEVILIS, target).ok())
+            .and_then(|cat| cat.distance_ly(leg.source, leg.target).ok())
         else {
             return false;
         };
@@ -338,27 +441,31 @@ impl World {
                 .is_some_and(|fuel| distance <= fuel)
             && !near(body.position, player.position, lock)
             && !near(body.position, data.station_pose().pose.position, lock)
-            && tender.is_some_and(|t| !near(body.position, t.position, lock))
+            && (leg.supplier.is_some()
+                || tender.is_some_and(|t| !near(body.position, t.position, lock)))
             && !self
                 .traffic
-                .drive_mass_locked(SystemId::CEVILIS, body.position, lock)
+                .drive_mass_locked(leg.source, body.position, lock)
             && [sky.sun, sky.planet]
                 .into_iter()
                 .all(|b| !near(body.position, b.position, b.radius * 4.))
     }
     pub fn wayfarer_rescue_arrival(&self) -> Option<SystemId> {
+        if self.c08.rescue_onward.arrival.is_some() {
+            return Some(Leg::current(self)?.target);
+        }
         self.c08.rescue_flight.arrival?;
         self.c08.rescue.as_ref()?.route.get(1).copied()
     }
     fn admit_rescue_arrival(&mut self) {
-        if self.c08.rescue_flight.arrival.is_some()
+        if self.rescue_leg().arrival.is_some()
             || self.state.mode != FlightMode::Flight
             || !self.pulse.alive()
         {
             return;
         }
         let clock = self.combat.physical_tick();
-        let Some(target) = self.c08.rescue_flight.due_at(self, clock) else {
+        let Some(target) = self.rescue_leg().due_at(self, clock) else {
             return;
         };
         let Some(nav) = self.navigation.map(|n| n.snapshot(0)) else {
@@ -373,18 +480,51 @@ impl World {
         let pose = exit();
         let radius = crate::mule::rounded_maximum_origin_radius(pieces);
         if self.custodian_translation_clear(target, pose, pose, radius, pieces) {
-            self.c08.rescue_flight.arrival = Some(Arrival {
+            self.rescue_leg_mut().arrival = Some(Arrival {
                 visit: nav.visit,
                 tick: self.state.tick,
                 clock,
             });
         }
     }
+    fn try_rescue_relaunch(&mut self) {
+        let Some(paid) = self.c08.rescue_flight.sale else {
+            return;
+        };
+        if self.c08.rescue_relaunch.is_some()
+            || self.state.tick <= paid.tick
+            || self.state.mode != FlightMode::Flight
+            || !self.pulse.alive()
+        {
+            return;
+        }
+        let Some(nav) = self.navigation.map(|n| n.snapshot(0)) else {
+            return;
+        };
+        if nav.system != SystemId::VERASEL || nav.travel.is_some() {
+            return;
+        }
+        let l = Relaunch {
+            tick: self.state.tick,
+            clock: self.combat.physical_tick(),
+            visit: nav.visit,
+        };
+        if let Some(pose) = l.pose_at(l.tick)
+            && let Some(hull) = CevilisRole::Launch.pieces()
+            && self.custodian_translation_clear(nav.system, pose, pose, RADIUS, hull)
+        {
+            self.c08.rescue_relaunch = Some(l);
+        }
+    }
     pub(in crate::flight) fn advance_rescue_flight(&mut self) {
         if !cfg!(c08_original_crew_log_pack) || self.c08.rescue.is_none() {
             return;
         }
-        if self.c08.rescue_flight.departed().is_some() {
+        self.try_rescue_relaunch();
+        let Some(leg) = Leg::current(self) else {
+            return;
+        };
+        if self.rescue_leg().departed().is_some() {
             self.admit_rescue_arrival();
             self.receive_rescue_hull();
             return;
@@ -394,36 +534,30 @@ impl World {
         };
         let tick = self.state.tick;
         let clock = self.combat.physical_tick();
-        let f = &self.c08.rescue_flight;
+        let f = self.rescue_leg();
         if self.state.mode != FlightMode::Flight
             || !self.pulse.alive()
-            || nav.system != SystemId::CEVILIS
+            || nav.system != leg.source
             || nav.travel.is_some()
         {
             if f.opening.is_none() {
-                self.c08.rescue_flight.charge = None;
+                self.rescue_leg_mut().charge = None;
             }
             return;
         }
-        let Some(target) = self
-            .c08
-            .rescue
-            .as_ref()
-            .and_then(|e| e.route.get(1))
-            .copied()
-        else {
+        if tick <= leg.start {
             return;
-        };
+        }
         let Some(data) = self.station_data.as_ref() else {
             return;
         };
-        let Some(before) = f.launch_pose(data, tick) else {
+        let Some(before) = f.launch_pose(data, tick, leg.supplier) else {
             return;
         };
         let Some(pieces) = CevilisRole::Launch.pieces() else {
             return;
         };
-        if f.egress.distance_with(tick, WORK_SPEED, ACCEL) < RELEASE {
+        if f.egress.distance_with(tick, WORK_SPEED, ACCEL) < leg.release() {
             let Some(step) = f.egress.step_with(tick, WORK_SPEED, ACCEL) else {
                 return;
             };
@@ -431,19 +565,21 @@ impl World {
                 position: forward(before, step),
                 ..before
             };
-            if self.custodian_translation_clear(SystemId::CEVILIS, before, after, RADIUS, pieces) {
-                self.c08.rescue_flight.egress.record(tick);
+            if self.custodian_translation_clear(leg.source, before, after, RADIUS, pieces) {
+                self.rescue_leg_mut().egress.record(tick);
             }
             return;
         }
         if let Some(o) = f.opening {
             if o.elapsed_seconds(self).is_none_or(|s| s > 120.) {
                 // Keep the attained position on expiry. A fresh opening starts ahead of it.
-                self.c08.rescue_flight.opening = None;
-                self.c08.rescue_flight.charge = None;
+                self.rescue_leg_mut().opening = None;
+                self.rescue_leg_mut().charge = None;
                 return;
             }
-            let Some(disk) = f.disk(data) else { return };
+            let Some(disk) = f.disk(data, leg.supplier) else {
+                return;
+            };
             let Some(step) = f.passage.step_with(tick, SPEED, ACCEL) else {
                 return;
             };
@@ -451,7 +587,7 @@ impl World {
                 position: forward(before, step),
                 ..before
             };
-            if !self.custodian_translation_clear(SystemId::CEVILIS, before, after, RADIUS, pieces) {
+            if !self.custodian_translation_clear(leg.source, before, after, RADIUS, pieces) {
                 return;
             }
             let crossed = swept_entry(
@@ -461,18 +597,18 @@ impl World {
                 after.position,
                 RADIUS,
             );
-            if crossed && !self.crew_drive_clear(before, target) {
+            if crossed && !self.crew_drive_clear(before, leg) {
                 return;
             }
-            let f = &mut self.c08.rescue_flight;
+            let f = self.rescue_leg_mut();
             f.passage.record(tick);
             if crossed {
                 f.passage.departure = Some((tick, clock));
                 f.charge = None;
             }
         } else {
-            let clear = self.crew_drive_clear(before, target);
-            let f = &mut self.c08.rescue_flight;
+            let clear = self.crew_drive_clear(before, leg);
+            let f = self.rescue_leg_mut();
             if !clear {
                 f.charge = None;
                 return;

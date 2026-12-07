@@ -18,7 +18,7 @@ const INVALID: SaveError = SaveError::InvalidState("SH061 supplier departure");
 pub(in crate::flight) struct Relaunch {
     pub(super) tick: u64,
     pub(super) clock: u64,
-    visit: u64,
+    pub(super) visit: u64,
 }
 
 impl Relaunch {
@@ -34,12 +34,24 @@ impl Relaunch {
         w.u64(self.visit);
     }
     pub(in crate::flight) fn decode(r: &mut Reader<'_>, w: &World) -> Result<Self, SaveError> {
+        Self::decode_for(
+            r,
+            w,
+            w.c08.ark_purchase.ok_or(INVALID)?.tick,
+            SystemId::RESARIA,
+        )
+    }
+    pub(in crate::flight) fn decode_for(
+        r: &mut Reader<'_>,
+        w: &World,
+        paid: u64,
+        supplier: SystemId,
+    ) -> Result<Self, SaveError> {
         let launch = Self {
             tick: r.u64()?,
             clock: r.u64()?,
             visit: r.u64()?,
         };
-        let purchase = w.c08.ark_purchase.ok_or(INVALID)?;
         let (jumps, arrived) = w.jump_journal.visit_origin(launch.visit);
         let berth = launch
             .visit
@@ -49,7 +61,7 @@ impl Relaunch {
         let first = arrived
             .unwrap_or(0)
             .max(w.damage.berth_clock(berth).ok_or(INVALID)?);
-        if launch.tick <= purchase.tick
+        if launch.tick <= paid
             || launch.tick > w.state.tick
             || launch.clock < first
             || launch.clock > w.combat.physical_tick()
@@ -60,7 +72,7 @@ impl Relaunch {
             || w.damage
                 .berth_clock(berth + 1)
                 .is_some_and(|next| launch.clock >= next)
-            || w.jump_journal.system_at_visit(launch.visit, launch.tick)? != SystemId::RESARIA
+            || w.jump_journal.system_at_visit(launch.visit, launch.tick)? != supplier
         {
             return Err(INVALID);
         }
