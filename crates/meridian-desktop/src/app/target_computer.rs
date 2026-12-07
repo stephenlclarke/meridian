@@ -30,7 +30,8 @@ impl App {
             .selected_ship_visible(&self.game.world, actor)
             .and_then(|visible| {
                 if visible {
-                    self.game.identify_visible_ship(actor)
+                    self.game
+                        .identify_visible_ship(actor, renderer.scanner_viewport())
                 } else {
                     Ok(None)
                 }

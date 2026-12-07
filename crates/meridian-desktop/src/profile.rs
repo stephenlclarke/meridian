@@ -665,12 +665,13 @@ impl Profile {
     pub(crate) fn identify_visible_ship(
         &mut self,
         actor: meridian_core::traffic::NpcSnapshot,
+        viewport: [u32; 2],
     ) -> Result<Option<String>, String> {
         let store = self.store.as_ref().ok_or("No commander storage")?;
         let tick = self.world.snapshot().tick;
         let Some(record) = self
             .world
-            .prepare_visible_ship(actor.id, tick)
+            .prepare_visible_ship_in_view(actor.id, tick, viewport)
             .map_err(|e| e.to_string())?
         else {
             return Ok(None);

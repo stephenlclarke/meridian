@@ -160,6 +160,17 @@
         }
       ]
     },
+    "lib.rs": {
+      "afterSHA256": "b13a68f4044d4224c0261cc270a4f79df7d1d3362db48b3102e6f8bb6280db5d",
+      "beforeSHA256": "39d10227ea284a0363da33f9419aad4bbe2724d0f49093a5a80d55bfe562de82",
+      "hunks": [
+        {
+          "after": "\npub mod ship_visibility;\n",
+          "before": "",
+          "offset": 6463
+        }
+      ]
+    },
     "navigation.rs": {
       "afterSHA256": "8fce4500d9d0427dcaea446fac21a93e7bb9b02bee4f6df7794df4bd71c7f5fa",
       "beforeSHA256": "e8dd0982a09f199a2c730d9e16f122da94e0be6326ef7b9747ab0ebadbf41e3a",
