@@ -2,17 +2,12 @@
   "schema": 1,
   "id": "glass-meridian-commission",
   "undoBefore": [
-    "glass-meridian-opening",
-    "sh026-harrier",
-    "sh027-ibex",
-    "sh029-okapi",
-    "sh032-panther-explorer",
-    "sh037-vulture-mk-i"
+    "glass-meridian-opening"
   ],
   "undoAfter": [],
   "kind": "inverse",
   "manifest": "integration/glass-meridian-commission/PROTECTED-CORE-INVERSE.json",
-  "sha256": "df22a2a080c12b7bcfc03b6c287b8c586cde1a0b208586939803e38f4bbc93e5",
-  "base": "ed6315afceb8522024de1ce2f1652729afbe52ec",
+  "sha256": "90584beff5215125e335a1193581de1a9a2b09fcb7213e070efe4424a10cd0fa",
+  "base": "248665aef5260ae3a7d9b4c8a69b535adbb3a989",
   "label": "Captain Venn commission"
 }

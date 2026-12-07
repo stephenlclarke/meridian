@@ -56,3 +56,49 @@ fn glass_meridian_replay_rejects_crossed_clock_contents() -> Result<(), SaveErro
     assert!(world.save_bytes().is_err());
     Ok(())
 }
+
+#[test]
+fn venn_and_three_original_services_can_be_accepted_in_either_order() -> Result<(), SaveError> {
+    use crate::{FlightReceptionAction, NavigationTradeAction};
+    fn accept(world: &mut World) {
+        let terms = world
+            .review_glass_meridian()
+            .unwrap_or_else(|r| panic!("{r}"));
+        world
+            .prepare_glass_meridian(&terms)
+            .unwrap_or_else(|r| panic!("{r}"))
+            .publish_with(|_| Ok::<_, ()>(()))
+            .unwrap_or_else(|_| panic!("publication"));
+    }
+    for story_first in [true, false] {
+        let mut world = World::from_save_bytes(ELIGIBLE)?;
+        let before = world.original_service_occupancy();
+        if story_first {
+            accept(&mut world);
+        }
+        let tick = world.snapshot().tick;
+        let flight = world
+            .review_flight_reception(FlightReceptionAction::Accept, tick)
+            .unwrap_or_else(|e| panic!("{e:?}"));
+        world
+            .prepare_flight_reception(flight, tick)
+            .unwrap_or_else(|e| panic!("{e:?}"))
+            .commit();
+        crate::flight::practice::tests::consent(&mut world);
+        let trade = world
+            .review_navigation_trade(NavigationTradeAction::Accept, tick)
+            .unwrap_or_else(|e| panic!("{e:?}"));
+        world
+            .prepare_navigation_trade(trade, tick)
+            .unwrap_or_else(|e| panic!("{e:?}"))
+            .commit();
+        if !story_first {
+            accept(&mut world);
+        }
+        let cold = World::from_save_bytes(&world.save_bytes()?)?;
+        assert!(cold.glass_meridian_accepted());
+        assert_eq!(cold.original_service_occupancy(), (before.0 + 4, 3));
+        assert!(!cold.original_service_has_capacity());
+    }
+    Ok(())
+}

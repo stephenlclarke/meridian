@@ -36,7 +36,6 @@ impl State {
                 .as_ref()
                 .map_or(0, |s| s.state.retained_mission_records());
         let active = usize::from(self.active().is_some())
-            + glass
             + passenger_active
             + t01.1
             + t02.1

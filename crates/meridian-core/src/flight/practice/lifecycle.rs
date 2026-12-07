@@ -268,11 +268,7 @@ impl World {
                 + t01_records
                 + t04_records
                 + passenger_records,
-            active
-                + t01_active
-                + t04_active
-                + passenger_active
-                + usize::from(self.glass_meridian.is_some()),
+            active + t01_active + t04_active + passenger_active,
         )
     }
     pub(in crate::flight) fn check_practice_capacity(&self) -> Result<(), PracticeError> {

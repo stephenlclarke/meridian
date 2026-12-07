@@ -149,7 +149,7 @@ impl World {
         if self.identified_ship_count() < 2 {
             return Err("Identify two different ship types with fitted Identification targeting.");
         }
-        if !self.original_service_has_capacity() {
+        if !self.original_mission_has_record_capacity() {
             return Err("Commander mission capacity is full.");
         }
         let account = self
