@@ -28,6 +28,7 @@ pub use scoops::{FittedFuelScoops, FuelScoopsSnapshot};
 pub const MINING_LASER_PRICE_TENTHS: u32 = 33_000;
 pub const MINING_LASER_REQUIRED_TL: u8 = 6;
 const DISPATCH_COLLECT_TAG: u8 = 28;
+const DISPATCH_OPEN_BOARD_TAG: u8 = 30;
 const INVALID: SaveError = SaveError::InvalidState("modular equipment ownership or fitting");
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ModuleKind {
@@ -1107,9 +1108,11 @@ impl State {
                 super::AccountEffect::Debit(paid)
             } else if let ModuleAction::Dispatch(action) = e.action {
                 match action {
-                    DispatchAction::Collect(_) => super::AccountEffect::ObserveFuel(
-                        dispatch::collection_terms(e.item).ok_or(INVALID)?.0,
-                    ),
+                    DispatchAction::OpenBoard | DispatchAction::Collect(_) => {
+                        super::AccountEffect::ObserveFuel(
+                            dispatch::collection_terms(e.item).ok_or(INVALID)?.0,
+                        )
+                    }
                     DispatchAction::Receive => {
                         super::AccountEffect::Reward(ledger.dispatch.earnings - previous_earnings)
                     }
@@ -1764,6 +1767,7 @@ impl State {
                 }
                 ModuleAction::Dispatch(DispatchAction::Receive) => w.u8(29),
                 ModuleAction::Dispatch(DispatchAction::Abandon) => w.u8(23),
+                ModuleAction::Dispatch(DispatchAction::OpenBoard) => w.u8(DISPATCH_OPEN_BOARD_TAG),
                 ModuleAction::Store { .. } => w.u8(1),
                 ModuleAction::Install { replacing, .. } => {
                     w.u8(2);
@@ -1899,6 +1903,7 @@ impl State {
                 )),
                 29 => ModuleAction::Dispatch(DispatchAction::Receive),
                 23 => ModuleAction::Dispatch(DispatchAction::Abandon),
+                DISPATCH_OPEN_BOARD_TAG => ModuleAction::Dispatch(DispatchAction::OpenBoard),
                 _ => return Err(SaveError::InvalidEncoding),
             };
             events.push(Event {
@@ -2247,14 +2252,17 @@ impl World {
             return Err(ModuleError::Capacity);
         }
         let item = match action {
-            ModuleAction::Dispatch(DispatchAction::Collect(_)) => {
+            ModuleAction::Dispatch(DispatchAction::OpenBoard | DispatchAction::Collect(_)) => {
                 if !self
                     .xyzzy
                     .dispatch_fuel_is_ordinary(account.revision(), account.revision())
                 {
                     return Err(ModuleError::DispatchUnavailable);
                 }
-                dispatch::collection_fuel(account.fuel_tenths())
+                dispatch::collection_fuel(
+                    account.fuel_tenths(),
+                    ledger.dispatch.board(dock).is_some(),
+                )
             }
             ModuleAction::Dispatch(action) => {
                 let record = ledger
@@ -2360,6 +2368,10 @@ impl World {
             .commander_account
             .as_ref()
             .ok_or(ModuleError::NoCommander)?;
+        let mut ledger = self
+            .modular
+            .ledger(self, current)
+            .map_err(ModuleError::Save)?;
         let item = if review.action.purchase_kind().is_some() {
             review
                 .dock
@@ -2372,13 +2384,14 @@ impl World {
                 ModuleAction::Store { item }
                 | ModuleAction::Install { item, .. }
                 | ModuleAction::InstallLaser { item, .. } => item,
-                ModuleAction::Dispatch(DispatchAction::Collect(_)) => {
-                    dispatch::collection_fuel(current.fuel_tenths())
+                ModuleAction::Dispatch(DispatchAction::OpenBoard | DispatchAction::Collect(_)) => {
+                    dispatch::collection_fuel(
+                        current.fuel_tenths(),
+                        ledger.dispatch.board(review.dock).is_some(),
+                    )
                 }
                 ModuleAction::Dispatch(_) => {
-                    self.modular
-                        .ledger(self, current)
-                        .map_err(ModuleError::Save)?
+                    ledger
                         .dispatch
                         .active()
                         .ok_or(ModuleError::DispatchUnavailable)?
@@ -2410,10 +2423,6 @@ impl World {
             tick,
             revision,
         };
-        let mut ledger = self
-            .modular
-            .ledger(self, current)
-            .map_err(ModuleError::Save)?;
         let old_earnings = ledger.dispatch.earnings;
         ledger.apply(event, (self.modular.purchase_count() + 1) as u32)?;
         let owner = review.dock.owner().seed();

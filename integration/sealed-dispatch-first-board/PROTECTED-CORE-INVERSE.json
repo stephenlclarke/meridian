@@ -1,0 +1,61 @@
+{
+  "base": "825e5176e2da0d54f4ada7f3fe69ec1d6265f204",
+  "files": {
+    "flight/modular.rs": {
+      "beforeSHA256": "a11fcdf203141c6c88f3c38959e5bae77d896cef04d59c5414f46b97e5097c83",
+      "afterSHA256": "ec5be75dd18f52e256200e3e246565ec3f8d516a36da50008addff7c5ff4dc4e",
+      "hunks": [
+        {
+          "offset": 1111,
+          "before": "",
+          "after": "const DISPATCH_OPEN_BOARD_TAG: u8 = 30;\n"
+        },
+        {
+          "offset": 40716,
+          "before": "                    DispatchAction::Collect(_) => super::AccountEffect::ObserveFuel(\n                        dispatch::collection_terms(e.item).ok_or(INVALID)?.0,\n                    ),\n",
+          "after": "                    DispatchAction::OpenBoard | DispatchAction::Collect(_) => {\n                        super::AccountEffect::ObserveFuel(\n                            dispatch::collection_terms(e.item).ok_or(INVALID)?.0,\n                        )\n                    }\n"
+        },
+        {
+          "offset": 67522,
+          "before": "",
+          "after": "                ModuleAction::Dispatch(DispatchAction::OpenBoard) => w.u8(DISPATCH_OPEN_BOARD_TAG),\n"
+        },
+        {
+          "offset": 73025,
+          "before": "",
+          "after": "                DISPATCH_OPEN_BOARD_TAG => ModuleAction::Dispatch(DispatchAction::OpenBoard),\n"
+        },
+        {
+          "offset": 86429,
+          "before": "            ModuleAction::Dispatch(DispatchAction::Collect(_)) => {\n",
+          "after": "            ModuleAction::Dispatch(DispatchAction::OpenBoard | DispatchAction::Collect(_)) => {\n"
+        },
+        {
+          "offset": 86766,
+          "before": "                dispatch::collection_fuel(account.fuel_tenths())\n",
+          "after": "                dispatch::collection_fuel(\n                    account.fuel_tenths(),\n                    ledger.dispatch.board(dock).is_some(),\n                )\n"
+        },
+        {
+          "offset": 90609,
+          "before": "",
+          "after": "        let mut ledger = self\n            .modular\n            .ledger(self, current)\n            .map_err(ModuleError::Save)?;\n"
+        },
+        {
+          "offset": 91239,
+          "before": "                ModuleAction::Dispatch(DispatchAction::Collect(_)) => {\n                    dispatch::collection_fuel(current.fuel_tenths())\n",
+          "after": "                ModuleAction::Dispatch(DispatchAction::OpenBoard | DispatchAction::Collect(_)) => {\n                    dispatch::collection_fuel(\n                        current.fuel_tenths(),\n                        ledger.dispatch.board(review.dock).is_some(),\n                    )\n"
+        },
+        {
+          "offset": 91590,
+          "before": "                    self.modular\n                        .ledger(self, current)\n                        .map_err(ModuleError::Save)?\n",
+          "after": "                    ledger\n"
+        },
+        {
+          "offset": 92596,
+          "before": "        let mut ledger = self\n            .modular\n            .ledger(self, current)\n            .map_err(ModuleError::Save)?;\n",
+          "after": ""
+        }
+      ]
+    }
+  }
+}

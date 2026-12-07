@@ -361,6 +361,9 @@ impl Profile {
                 }
                 meridian_core::ModuleAction::Install { .. } => "Owned module fitted.",
                 meridian_core::ModuleAction::Dispatch(action) => match action {
+                    meridian_core::freight::DispatchAction::OpenBoard => {
+                        "Dispatch offers recorded."
+                    }
                     meridian_core::freight::DispatchAction::Collect(_) => {
                         "Original sealed record aboard. Fly the quoted route."
                     }

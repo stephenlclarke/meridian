@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "sealed-dispatch-first-board",
+  "undoBefore": ["sealed-dispatch-custody"],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/sealed-dispatch-first-board/PROTECTED-CORE-INVERSE.json",
+  "sha256": "3ec7f369b75e9ab701946f0cbb6734a2ad484ee422586c0961043adacee3ed5e",
+  "base": "825e5176e2da0d54f4ada7f3fe69ec1d6265f204",
+  "label": "Observed Sealed Dispatch board terms"
+}

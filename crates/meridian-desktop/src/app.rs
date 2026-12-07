@@ -983,7 +983,7 @@ impl App {
         self.mining = None;
         self.wheel = 0.0;
         if let Some(menu) = &mut self.docked
-            && let Err(error) = menu.open(&self.game.world, screen)
+            && let Err(error) = menu.open_for_profile(&mut self.game, screen)
         {
             menu.feedback(error);
         }

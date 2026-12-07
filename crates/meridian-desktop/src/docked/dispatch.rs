@@ -31,10 +31,15 @@ fn name(system: SystemId) -> &'static str {
 pub(super) fn rows(world: &World) -> Vec<ui::EquipmentRow> {
     let records = world.dispatch_records();
     let held = records.last().filter(|r| r.terminal.is_none());
-    let offers = world.dispatch_offers();
+    let offers = if world.dispatch_board_needs_opening() {
+        Vec::new()
+    } else {
+        world.dispatch_offers()
+    };
     let mut rows = Vec::new();
     for (node, action) in ACTIONS {
         let (terms, label) = match action {
+            DispatchAction::OpenBoard => continue,
             DispatchAction::Collect(row) => {
                 let Some(offer) = offers.iter().find(|o| o.row == row) else {
                     continue;
