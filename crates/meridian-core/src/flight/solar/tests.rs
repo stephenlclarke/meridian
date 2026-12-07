@@ -2055,6 +2055,32 @@ fn c08_cevilis_admits_distinct_original_empty_tender_two_person_launch_and_recor
     approach_cevilis_waypoint(&mut restored, Vec3::new(60_000., 20_000., 30_000.));
     approach_cevilis_waypoint(&mut restored, Vec3::new(0., 0., 20_000.));
     aim_3d(&mut restored, Vec3::new(0., 0., 0.));
+    // The cross-system approach leaves a bank angle. Match the actual port's up vector.
+    let station = restored.station_data.as_ref().unwrap();
+    let up = station
+        .station_pose()
+        .entrance_frame(station.port())
+        .unwrap()
+        .up();
+    for _ in 0..360 {
+        let s = restored.snapshot();
+        let local = crate::station::flight_pose(s.position, s.orientation)
+            .unwrap()
+            .orientation
+            .inverse_coordinates(up);
+        let bank = -local.x.atan2(local.y);
+        if bank.abs() < 0.001 {
+            break;
+        }
+        restored
+            .step(FlightInput {
+                roll: (bank
+                    / f64::from(super::super::ROLL_RATE * super::super::FIXED_DELTA_SECONDS))
+                .clamp(-1.0, 1.0) as f32,
+                ..FlightInput::default()
+            })
+            .unwrap();
+    }
     crate::flight::missiles::tests::dock(&mut restored);
     let review = restored.review_wayfarer_induction().unwrap();
     assert_eq!(review.action(), InductionAction::EscortCrew);
