@@ -1955,4 +1955,68 @@ fn c08_cevilis_admits_distinct_original_empty_tender_two_person_launch_and_recor
     ))
     .unwrap();
     assert_eq!(original, archive["nativeDesign"]);
+
+    // Point at the marked object, then offset that line by the fitted scoop mouth.
+    let mut pilot = cold;
+    let recorder = actors[2].pose.position;
+    aim_3d(&mut pilot, recorder);
+    let pose = crate::station::flight_pose(pilot.snapshot().position, pilot.snapshot().orientation)
+        .unwrap();
+    let mouth = pose.orientation.apply(Vec3::new(0., -45., 55.));
+    let destination = Vec3::new(
+        recorder.x - mouth.x,
+        recorder.y - mouth.y,
+        recorder.z - mouth.z,
+    );
+    aim_3d(&mut pilot, destination);
+    let hold = pilot.service_snapshot().unwrap().used_tonnes;
+    let credits = pilot.credits_tenths();
+    let mut nearest = f64::INFINITY;
+    for _ in 0..16000 {
+        let p = pilot.snapshot().position.map(f64::from);
+        let d = Vec3::new(
+            destination.x - p[0],
+            destination.y - p[1],
+            destination.z - p[2],
+        );
+        let remaining = d.dot(d).sqrt();
+        nearest = nearest.min(remaining);
+        let desired = if remaining < 6. {
+            0.
+        } else {
+            (remaining * 0.6).sqrt().clamp(0.45, 33.) as f32
+        };
+        cruise(&mut pilot, desired);
+        assert_eq!(pilot.snapshot().motion_refusal, None);
+        if pilot.c08.pending_recorder.is_some() {
+            break;
+        }
+    }
+    assert!(
+        pilot.c08.pending_recorder.is_some(),
+        "nearest approach {nearest}m"
+    );
+    let before = pilot.save_bytes().unwrap();
+    assert!(
+        pilot
+            .publish_wayfarer_recorder(|_| Err::<(), _>("disk full".into()))
+            .is_err()
+    );
+    assert_eq!(pilot.save_bytes().unwrap(), before);
+    assert!(pilot.wayfarer_cevilis_actors().unwrap()[2].present);
+    let published = pilot
+        .publish_wayfarer_recorder(|b| Ok(b.to_vec()))
+        .unwrap()
+        .unwrap();
+    let mut restored = World::from_save_bytes(&published).unwrap();
+    assert_eq!(restored.service_snapshot().unwrap().used_tonnes, hold + 1);
+    assert_eq!(restored.credits_tenths(), credits);
+    let remaining = restored.wayfarer_cevilis_actors().unwrap();
+    assert!(!remaining[2].present);
+    assert!(remaining[0].present && remaining[1].present);
+    assert_eq!(remaining[1].crew, 2);
+    assert_eq!(
+        restored.publish_wayfarer_recorder(|_| Ok(())).unwrap(),
+        None
+    );
 }

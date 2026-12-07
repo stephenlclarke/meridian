@@ -141,6 +141,25 @@ impl Profile {
         }
         Ok(())
     }
+    pub(crate) fn collect_wayfarer_recorder(&mut self) -> Result<Option<String>, String> {
+        let Some(store) = self.store.as_ref() else {
+            return Ok(None);
+        };
+        let Some(published) = self.world.publish_wayfarer_recorder(|bytes| {
+            store
+                .save(bytes, MAX_SAVE_FILE_BYTES)
+                .map_err(|e| e.to_string())
+        })?
+        else {
+            return Ok(None);
+        };
+        self.has_save = true;
+        publication_message(
+            published,
+            "Original Cevilis recorder aboard (1 t). The two crew remain on their launch.".into(),
+        )
+        .map(Some)
+    }
     pub(crate) fn confirm_wayfarer_commission(&mut self) -> Result<String, String> {
         let review = self
             .session

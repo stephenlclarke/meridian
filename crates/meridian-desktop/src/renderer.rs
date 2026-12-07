@@ -703,6 +703,12 @@ impl Renderer {
             use crate::mule_render::showroom::{FlightModel, FlightModelPass};
             let camera = mesh::scene_camera_pose(snapshot, station)?;
             for (pass, actor) in self.cevilis.iter_mut().zip(actors) {
+                if !actor.present {
+                    if let Some(pass) = pass {
+                        pass.hide();
+                    }
+                    continue;
+                }
                 if pass.is_none() {
                     let model = match actor.role {
                         meridian_core::CevilisRole::Tender | meridian_core::CevilisRole::Launch => {

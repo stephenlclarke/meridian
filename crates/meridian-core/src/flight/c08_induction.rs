@@ -11,6 +11,7 @@ pub(super) mod ark_passage;
 pub(super) mod ark_relaunch;
 pub(super) mod clinic;
 pub(super) mod crew_log;
+pub(super) mod recorder;
 use super::World;
 use super::cold_chain::Contact;
 use crate::navigation::{DockContext, DockOrigin, SystemId};
@@ -28,6 +29,8 @@ pub(super) struct State {
     pub(super) ark_body: Option<ark_body::Admission>,
     pub(super) ark_egress: ark_motion::Motion,
     pub(super) crew_admission: Option<crew_log::Registration>,
+    pub(super) recorder: Option<recorder::Capture>,
+    pub(super) pending_recorder: Option<recorder::Capture>,
     pub(super) crew_log: Option<crew_log::Registration>,
     pub(super) first_leg: ArkLeg,
     pub(super) final_leg: ArkLeg,

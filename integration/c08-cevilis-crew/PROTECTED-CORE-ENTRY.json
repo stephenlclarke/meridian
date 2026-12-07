@@ -7,7 +7,7 @@
   "undoAfter": [],
   "kind": "inverse",
   "manifest": "integration/c08-cevilis-crew/PROTECTED-CORE-INVERSE.json",
-  "sha256": "890b322686b271549a3c2e3443cfea2efd67eb2e30c0ee213a097b0f5cafcfac",
+  "sha256": "88ba2fe825a6271c5e97ced5d6ac50ef36dad537a3f16113291f510e953dcb95",
   "base": "d91ce1bb7cc32e79f3a286a384e7415be63aa836",
   "label": "Original Cevilis custody tender, launch and recorder"
 }

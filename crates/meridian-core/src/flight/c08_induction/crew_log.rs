@@ -10,9 +10,9 @@ const INVALID: SaveError = SaveError::InvalidState("C08 Cevilis custodian regist
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::flight) struct Registration {
-    visit: u64,
-    tick: u64,
-    clock: u64,
+    pub(super) visit: u64,
+    pub(super) tick: u64,
+    pub(super) clock: u64,
 }
 
 impl Registration {
@@ -152,7 +152,7 @@ impl CevilisRole {
             Self::Recorder => Vec3::new(60000., 20000., 100.),
         }
     }
-    fn pose(self, data: &OriginalStationData) -> Option<RigidPose> {
+    pub(super) fn pose(self, data: &OriginalStationData) -> Option<RigidPose> {
         let frame = data.station_pose().model_pose().ok()?;
         let v = frame.orientation.apply(self.offset());
         Some(RigidPose {
@@ -173,6 +173,7 @@ pub struct CevilisActor {
     pub role: CevilisRole,
     pub pose: RigidPose,
     pub crew: u8,
+    pub present: bool,
 }
 
 use crate::{
@@ -237,6 +238,7 @@ impl World {
             Some(CevilisActor {
                 owner,
                 role,
+                present: role != CevilisRole::Recorder || self.c08.recorder.is_none(),
                 pose: role.pose(data)?,
                 crew: if role == CevilisRole::Launch { 2 } else { 0 },
             })
@@ -266,6 +268,10 @@ impl World {
             return false;
         }
         CevilisRole::ALL.iter().any(|role| {
+            if *role == CevilisRole::Recorder && self.c08.recorder.is_some_and(|r| tick > r.tick())
+            {
+                return false;
+            }
             role.pieces()
                 .zip(role.pose(data))
                 .is_none_or(|(parts, pose)| {
