@@ -1,0 +1,243 @@
+{
+  "base": "81b3c9faa4fac77daaacb3bd285592e438981404",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "6408618602411ab667b871849c38f2f1c519223e5e48102ab5506ae762c4d3c5",
+      "afterSHA256": "7f32f2219df318a39f2eb9231516b6a1bcae62a6f1124e63d630b1e0628f6087",
+      "hunks": [
+        {
+          "offset": 2097,
+          "before": "    CABIN_TONNES, CabinGrade, CabinStatus, DispatchAction, DispatchOffer, DispatchRecord,\n    DispatchTerminal, FittedFuelScoops, FittedMiningTool, FuelScoopsSnapshot,\n    ModularEquipmentSnapshot, ModuleAction, ModuleError, ModuleKind, ModuleOffer, ModuleProvenance,\n    ModuleReview, ModuleSlot, OwnedModule, PASSAGE_CLUE_ID, PASSAGE_REWARD_TENTHS, PassageStatus,\n    PassageTerminalReceipt, PassengerAction, PassengerIdentity, PassengerJourneySnapshot,\n    PreparedModule,\n",
+          "after": "    BondedAction, BondedOffer, BondedRecord, BondedUnit, CABIN_TONNES, CabinGrade, CabinStatus,\n    DispatchAction, DispatchOffer, DispatchRecord, DispatchTerminal, FittedFuelScoops,\n    FittedMiningTool, FuelScoopsSnapshot, ModularEquipmentSnapshot, ModuleAction, ModuleError,\n    ModuleKind, ModuleOffer, ModuleProvenance, ModuleReview, ModuleSlot, OwnedModule,\n    PASSAGE_CLUE_ID, PASSAGE_REWARD_TENTHS, PassageStatus, PassageTerminalReceipt, PassengerAction,\n    PassengerIdentity, PassengerJourneySnapshot, PreparedModule,\n"
+        }
+      ]
+    },
+    "flight/mission.rs": {
+      "beforeSHA256": "8a27c24221dbac7ba45953cc81b57507f1a78784c650a46594d9377ac9bbc5f3",
+      "afterSHA256": "de6298252beff7c5c97dc8484a93f8455a0c6934ed94b12543880471ddfdbba9",
+      "hunks": [
+        {
+          "offset": 10086,
+          "before": "        ) && !self.original_service_has_capacity()\n",
+          "after": "        ) && (!self.original_service_has_capacity()\n            || self\n                .modular\n                .bonded_occupancy(self.dispatch_carrier_destroyed())\n                .1\n                != 0)\n"
+        },
+        {
+          "offset": 13073,
+          "before": "",
+          "after": "    }\n    #[test]\n    fn bonded_freight_and_consented_freight_share_the_original_exclusive_group() {\n        use crate::{ModuleAction, freight::BondedAction};\n        let mut world = World::new_commander(41009).unwrap();\n        let action = ModuleAction::Bonded(BondedAction::Accept(0));\n        let tick = world.snapshot().tick;\n        let bonded = world.review_module(action, tick).unwrap();\n        world.prepare_module(bonded, tick).unwrap().commit();\n        let npc = world.station_contacts()[0];\n        world.request_contact(npc, tick).unwrap();\n        let offer = reviewed(&mut world, Command::ReviewOffer { actor: npc.actor() });\n        assert_eq!(\n            command(\n                &mut world,\n                Command::Confirm {\n                    review: offer,\n                    choice: Choice::Accept\n                }\n            ),\n            Err(MissionError::SharedCapacity)\n        );\n        assert_eq!(world.credits_tenths(), Some(6450));\n        let mut world = World::new_commander(41010).unwrap();\n        accept(&mut world);\n        assert!(world.bonded_offers().is_empty());\n        assert!(world.review_module(action, world.snapshot().tick).is_err());\n        assert!(world.bonded_records().is_empty());\n"
+        }
+      ]
+    },
+    "flight/modular.rs": {
+      "beforeSHA256": "ec5be75dd18f52e256200e3e246565ec3f8d516a36da50008addff7c5ff4dc4e",
+      "afterSHA256": "49c0bd6c9eba55d8b0ce7b6d561a5ba370aba2cc2bd3250509038c740cd7a3d2",
+      "hunks": [
+        {
+          "offset": 372,
+          "before": "",
+          "after": "mod bonded;\n"
+        },
+        {
+          "offset": 396,
+          "before": "",
+          "after": "pub use bonded::{BondedAction, BondedOffer, BondedRecord, BondedUnit};\n"
+        },
+        {
+          "offset": 1234,
+          "before": "",
+          "after": "const BONDED_OPEN_BOARD_TAG: u8 = 31;\n"
+        },
+        {
+          "offset": 16692,
+          "before": "",
+          "after": "    Bonded(BondedAction),\n"
+        },
+        {
+          "offset": 18022,
+          "before": "",
+          "after": "    BondedUnavailable,\n"
+        },
+        {
+          "offset": 18580,
+          "before": "",
+          "after": "        if *self == Self::BondedUnavailable {\n            return f.write_str(\n                \"TOREN cannot accept this transaction for the current ship or consignment\",\n            );\n        }\n"
+        },
+        {
+          "offset": 21198,
+          "before": "",
+          "after": "    bonded: bonded::Bonded,\n"
+        },
+        {
+          "offset": 21471,
+          "before": "            self.passage.reward() + self.dispatch.earnings,\n            self.passage.events + self.dispatch.events,\n",
+          "after": "            self.passage.reward() + self.dispatch.earnings + self.bonded.credited,\n            self.passage.events + self.dispatch.events + self.bonded.events,\n"
+        },
+        {
+          "offset": 21641,
+          "before": "",
+          "after": "    }\n    pub(super) fn bonds_paid(&self) -> u32 {\n        self.bonded.records.len() as u32 * bonded::BOND\n"
+        },
+        {
+          "offset": 36847,
+          "before": "",
+          "after": "                ModuleAction::Bonded(action) => return self.apply_bonded(event, action),\n"
+        },
+        {
+          "offset": 40561,
+          "before": "",
+          "after": "            let previous_credit = ledger.bonded.credited;\n"
+        },
+        {
+          "offset": 41306,
+          "before": "",
+          "after": "            } else if let ModuleAction::Bonded(action) = e.action {\n                if action == BondedAction::OpenBoard {\n                    super::AccountEffect::ObserveFuel(\n                        dispatch::collection_terms(e.item).ok_or(INVALID)?.0,\n                    )\n                } else if matches!(action, BondedAction::Accept(_)) {\n                    super::AccountEffect::Bond {\n                        fuel: dispatch::collection_terms(e.item).ok_or(INVALID)?.0,\n                        paid: bonded::BOND,\n                    }\n                } else {\n                    super::AccountEffect::Reward(ledger.bonded.credited - previous_credit)\n                }\n"
+        },
+        {
+          "offset": 44455,
+          "before": "",
+          "after": "        let (bonded_records, bonded_hold) = self.bonded_occupancy(carrier_destroyed);\n"
+        },
+        {
+          "offset": 44645,
+          "before": "            usize::from(boarded) + dispatch_records,\n            usize::from(boarded && !ended) + dispatch_active,\n",
+          "after": "            usize::from(boarded) + dispatch_records + bonded_records,\n            usize::from(boarded && !ended) + dispatch_active + usize::from(bonded_hold > 0),\n"
+        },
+        {
+          "offset": 52797,
+          "before": "",
+          "after": "            if let ModuleAction::Bonded(action) = e.action {\n                world\n                    .jump_journal\n                    .validate_passenger_berth(e.dock, e.tick)?;\n                let active = ledger.bonded.active();\n                if !self.history.owns_berth(e.dock)\n                    || !world.xyzzy.dispatch_fuel_is_ordinary(\n                        active.map_or(e.revision, |r| r.issue_revision),\n                        e.revision,\n                    )\n                    || (action.receiving()\n                        && !active.is_some_and(|r| {\n                            world\n                                .jump_journal\n                                .flown_dispatch(r.issuer, e.dock, &r.offer.path)\n                        }))\n                {\n                    return Err(INVALID);\n                }\n            }\n"
+        },
+        {
+          "offset": 60975,
+          "before": "",
+          "after": "        if ledger.bonded.active().is_some_and(|r| {\n            !world\n                .xyzzy\n                .dispatch_fuel_is_ordinary(r.issue_revision, account.revision())\n        }) {\n            return Err(INVALID);\n        }\n"
+        },
+        {
+          "offset": 61594,
+          "before": "",
+          "after": "        ledger.bonded.settle_carrier_loss(world)?;\n"
+        },
+        {
+          "offset": 70012,
+          "before": "",
+          "after": "                ModuleAction::Bonded(BondedAction::Accept(tier)) => {\n                    w.u8(24);\n                    w.u8(tier);\n                }\n                ModuleAction::Bonded(BondedAction::ReceiveOne) => w.u8(25),\n                ModuleAction::Bonded(BondedAction::ReceiveAll) => w.u8(26),\n                ModuleAction::Bonded(BondedAction::Abandon) => w.u8(27),\n                ModuleAction::Bonded(BondedAction::OpenBoard) => w.u8(BONDED_OPEN_BOARD_TAG),\n"
+        },
+        {
+          "offset": 73345,
+          "before": "            let dispatch_row = if tag == DISPATCH_COLLECT_TAG {\n",
+          "after": "            let board_row = if matches!(tag, DISPATCH_COLLECT_TAG | 24) {\n"
+        },
+        {
+          "offset": 75917,
+          "before": "                    dispatch_row.ok_or(SaveError::InvalidEncoding)?,\n",
+          "after": "                    board_row.ok_or(SaveError::InvalidEncoding)?,\n"
+        },
+        {
+          "offset": 76003,
+          "before": "",
+          "after": "                24 => ModuleAction::Bonded(BondedAction::Accept(\n                    board_row.ok_or(SaveError::InvalidEncoding)?,\n                )),\n                25 => ModuleAction::Bonded(BondedAction::ReceiveOne),\n                26 => ModuleAction::Bonded(BondedAction::ReceiveAll),\n                27 => ModuleAction::Bonded(BondedAction::Abandon),\n                BONDED_OPEN_BOARD_TAG => ModuleAction::Bonded(BondedAction::OpenBoard),\n"
+        },
+        {
+          "offset": 89843,
+          "before": "",
+          "after": "                | ModuleAction::Bonded(BondedAction::Accept(_))\n"
+        },
+        {
+          "offset": 90059,
+          "before": "",
+          "after": "            ModuleAction::Bonded(action @ (BondedAction::OpenBoard | BondedAction::Accept(_))) => {\n                if self.active_freight_job().is_some()\n                    || !self\n                        .xyzzy\n                        .dispatch_fuel_is_ordinary(account.revision(), account.revision())\n                {\n                    return Err(ModuleError::BondedUnavailable);\n                }\n                if action != BondedAction::OpenBoard && account.credits_tenths() < bonded::BOND {\n                    return Err(ModuleError::InsufficientCredits);\n                }\n                dispatch::collection_fuel(\n                    account.fuel_tenths(),\n                    ledger.bonded.board(dock).is_some(),\n                )\n            }\n            ModuleAction::Bonded(action) => {\n                let record = ledger\n                    .bonded\n                    .active()\n                    .ok_or(ModuleError::BondedUnavailable)?;\n                if action.receiving()\n                    && !self\n                        .jump_journal\n                        .flown_dispatch(record.issuer, dock, &record.offer.path)\n                {\n                    return Err(ModuleError::BerthRequired);\n                }\n                record.issue_revision\n            }\n"
+        },
+        {
+          "offset": 96167,
+          "before": "",
+          "after": "                ModuleAction::Bonded(BondedAction::OpenBoard | BondedAction::Accept(_)) => {\n                    dispatch::collection_fuel(\n                        current.fuel_tenths(),\n                        ledger.bonded.board(review.dock).is_some(),\n                    )\n                }\n"
+        },
+        {
+          "offset": 96748,
+          "before": "",
+          "after": "                }\n                ModuleAction::Bonded(_) => {\n                    self.modular\n                        .ledger(self, current)\n                        .map_err(ModuleError::Save)?\n                        .bonded\n                        .active()\n                        .ok_or(ModuleError::BondedUnavailable)?\n                        .issue_revision\n"
+        },
+        {
+          "offset": 98185,
+          "before": "",
+          "after": "        let old_credit = ledger.bonded.credited;\n"
+        },
+        {
+          "offset": 99133,
+          "before": "            current.prepare_contract_action(if action == PassengerAction::Receive {\n                PASSAGE_REWARD_TENTHS\n            } else {\n                0\n            })\n",
+          "after": "            current.prepare_contract_action(\n                0,\n                if action == PassengerAction::Receive {\n                    PASSAGE_REWARD_TENTHS\n                } else {\n                    0\n                },\n            )\n        } else if let ModuleAction::Bonded(action) = review.action {\n            current.prepare_contract_action(\n                if matches!(action, BondedAction::Accept(_)) {\n                    bonded::BOND\n                } else {\n                    0\n                },\n                ledger.bonded.credited - old_credit,\n            )\n"
+        },
+        {
+          "offset": 99789,
+          "before": "            current.prepare_contract_action(ledger.dispatch.earnings - old_earnings)\n",
+          "after": "            current.prepare_contract_action(0, ledger.dispatch.earnings - old_earnings)\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "aaeb6151f5041ffd1508e9e26d2fddfaaa917904c1c9cd298b47d60842820d71",
+      "afterSHA256": "172f5e0ff085e1e5b7990b66e131b3c5740e9c8f189270deeff7ea2ed8c9e993",
+      "hunks": [
+        {
+          "offset": 36077,
+          "before": "",
+          "after": "                    .and_then(|paid| paid.checked_add(modular.bonds_paid()))\n"
+        }
+      ]
+    },
+    "flight/xyzzy.rs": {
+      "beforeSHA256": "1cc456254411d22db884000f6b1442bb967883db5a1d7da1a862ed53db8e72c1",
+      "afterSHA256": "1ed5f466fb9c5e05a10a388f435b2eba6f5a069a409f1271116e02848febad0f",
+      "hunks": [
+        {
+          "offset": 23350,
+          "before": "        if self\n            .modular\n            .dispatch_occupancy(self.dispatch_carrier_destroyed())\n            .1\n            != 0\n",
+          "after": "        let carrier_destroyed = self.dispatch_carrier_destroyed();\n        if (self.modular.dispatch_occupancy(carrier_destroyed).1 != 0\n            || self.modular.bonded_occupancy(carrier_destroyed).1 != 0)\n"
+        }
+      ]
+    },
+    "flight/xyzzy/history.rs": {
+      "beforeSHA256": "5609a93205ac96bc02866070ba5cc2c307becfb9e3e70cf5c37d153d4b751e47",
+      "afterSHA256": "91105891c92295f62eeaa6607023da17bc6d4586e968a4624c20695c8098c0c5",
+      "hunks": [
+        {
+          "offset": 470,
+          "before": "",
+          "after": "    Bond { fuel: u16, paid: u32 },\n"
+        },
+        {
+          "offset": 5222,
+          "before": "",
+          "after": "                AccountEffect::Bond {\n                    fuel: observed,\n                    paid,\n                } => {\n                    if observed != fuel {\n                        return Err(INVALID);\n                    }\n                    cash = cash.checked_sub(paid).ok_or(INVALID)?;\n                }\n"
+        }
+      ]
+    },
+    "freight.rs": {
+      "beforeSHA256": "46c652c4c1ae30fa718d13af3e96e98a1ffa0336ddd8db5b76f8a09c45deddad",
+      "afterSHA256": "07fd3626c26fd7948411a077541f139f5bb1af3ab06d054c4084dbd0fe80cb95",
+      "hunks": [
+        {
+          "offset": 203,
+          "before": "pub use crate::flight::{DispatchAction, DispatchOffer, DispatchRecord, DispatchTerminal};\n",
+          "after": "pub use crate::flight::{\n    BondedAction, BondedOffer, BondedRecord, BondedUnit, DispatchAction, DispatchOffer,\n    DispatchRecord, DispatchTerminal,\n};\n"
+        }
+      ]
+    },
+    "freight/g02.rs": {
+      "beforeSHA256": "09baa3e6d83dd2b003e4d8854b20bd7c1ebdba212f536b889f431b64d5b70719",
+      "afterSHA256": "be707a9a6b2d4836a0e66b4932991f91c097fdb7ae4ca049c6dfe185de3cd46e",
+      "hunks": [
+        {
+          "offset": 11649,
+          "before": "    pub(crate) fn prepare_contract_action(&self, reward: u32) -> Result<Self, Error> {\n",
+          "after": "    pub(crate) fn prepare_contract_action(&self, paid: u32, reward: u32) -> Result<Self, Error> {\n"
+        },
+        {
+          "offset": 11956,
+          "before": "",
+          "after": "            .checked_sub(paid)\n            .ok_or(Error::InsufficientFunds)?\n"
+        }
+      ]
+    }
+  }
+}

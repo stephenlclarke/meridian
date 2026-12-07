@@ -423,6 +423,46 @@ fn sealed_dispatch_fatal_solar_loss_survives_cold_without_payment_or_clue() {
     );
 }
 
+#[test]
+fn bonded_freight_fatal_solar_loss_keeps_workshop_stamp_and_frees_remaining_tonnes() {
+    use crate::flight::equipment::tests::journey;
+    use crate::freight::{BondedAction, BondedUnit};
+    let mut world = World::new_commander(18293).unwrap();
+    for action in [BondedAction::Accept(0), BondedAction::ReceiveOne] {
+        if action == BondedAction::ReceiveOne {
+            journey(&mut world, SystemId::RENAS);
+        }
+        let tick = world.snapshot().tick;
+        let review = world
+            .review_module(ModuleAction::Bonded(action), tick)
+            .unwrap();
+        world.prepare_module(review, tick).unwrap().commit();
+    }
+    let cash = world.credits_tenths();
+    let original = world.bonded_records().pop().unwrap();
+    assert!(matches!(original.units[0], BondedUnit::Received(_)));
+    assert_eq!(world.contract_hold_tonnes(), Ok(2));
+    let active = world.original_service_occupancy();
+    solar_approach(&mut world);
+    overheat_unfitted_ship(&mut world);
+    let cold = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    let lost = cold.bonded_records().pop().unwrap();
+    assert_eq!(lost.issue_revision, original.issue_revision);
+    assert_eq!(
+        lost.units,
+        [original.units[0], BondedUnit::Lost, BondedUnit::Lost]
+    );
+    assert_eq!(cold.credits_tenths(), cash);
+    assert_eq!(cold.contract_hold_tonnes(), Ok(0));
+    assert_eq!(cold.original_service_occupancy(), (active.0, active.1 - 1));
+    assert!(
+        cold.unwritten_route_clue_progress()
+            .unwrap()
+            .earned
+            .is_empty()
+    );
+}
+
 fn outward_target(world: &World) -> Vec3 {
     let p = world.snapshot().position;
     let sun = world.celestial_snapshot().unwrap().sun.position;
@@ -1033,4 +1073,29 @@ fn fitted_partially_charged_emp_keeps_actual_final_transfer_when_solar_heat_kill
     let cold = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
     assert_eq!(cold.emp_snapshot(), Some(emp));
     assert_eq!(cold.combat_snapshot(), world.combat_snapshot());
+}
+
+#[test]
+fn bonded_freight_loss_forfeits_bond_and_preserves_original_ids() {
+    use crate::freight::{BondedAction, BondedUnit};
+    let mut world = World::new_commander(18294).unwrap();
+    let tick = world.snapshot().tick;
+    let review = world
+        .review_module(ModuleAction::Bonded(BondedAction::Accept(0)), tick)
+        .unwrap();
+    world.prepare_module(review, tick).unwrap().commit();
+    let issued = world.bonded_records().pop().unwrap();
+    solar_approach(&mut world);
+    overheat_unfitted_ship(&mut world);
+    let cold = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    let lost = cold.bonded_records().pop().unwrap();
+    assert_eq!(lost.issue_revision, issued.issue_revision);
+    assert_eq!(lost.units, [BondedUnit::Lost; 3]);
+    assert_eq!(cold.credits_tenths(), Some(6450));
+    assert!(
+        cold.unwritten_route_clue_progress()
+            .unwrap()
+            .earned
+            .is_empty()
+    );
 }

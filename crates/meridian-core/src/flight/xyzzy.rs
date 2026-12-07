@@ -629,11 +629,9 @@ impl World {
         {
             return Err(XyzzyError::Inactive);
         }
-        if self
-            .modular
-            .dispatch_occupancy(self.dispatch_carrier_destroyed())
-            .1
-            != 0
+        let carrier_destroyed = self.dispatch_carrier_destroyed();
+        if (self.modular.dispatch_occupancy(carrier_destroyed).1 != 0
+            || self.modular.bonded_occupancy(carrier_destroyed).1 != 0)
             && (action == XyzzyAction::ToggleUnlimitedFuel || action.refills(false))
         {
             return Err(XyzzyError::ActiveFuelPractice);
