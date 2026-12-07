@@ -169,7 +169,7 @@ impl MotionFrame {
             speed,
         })
     }
-    fn ratio_and_nose(self, sun: Body) -> (f64, f64) {
+    pub(super) fn ratio_and_nose(self, sun: Body) -> (f64, f64) {
         let toward = std::array::from_fn::<_, 3, _>(|i| {
             [sun.position.x, sun.position.y, sun.position.z][i] - f64::from(self.position[i])
         });
@@ -223,6 +223,15 @@ fn cool(temperature: f64, ticks: u64) -> f64 {
     temperature * COOLING.powf(ticks as f64)
 }
 
+pub(super) fn cabin_after_exposure(prior: f64, ratio: f64) -> f64 {
+    let radiation = if ratio <= THERMAL_LIMIT {
+        (0.04 * (3.2 / ratio.max(0.2)).powi(4)).min(2.0)
+    } else {
+        0.0
+    };
+    (prior + DELTA * (radiation - 0.14 * prior)).clamp(0.0, 1.0)
+}
+
 fn accepted_exposure(
     prior: SolarSnapshot,
     ratio: f64,
@@ -232,14 +241,7 @@ fn accepted_exposure(
     fuel: u16,
     capacity: u16,
 ) -> (SolarSnapshot, u16) {
-    let radiation = if ratio <= THERMAL_LIMIT {
-        (0.04 * (3.2 / ratio.max(0.2)).powi(4)).min(2.0)
-    } else {
-        0.0
-    };
-    let cabin_temperature = (prior.cabin_temperature
-        + DELTA * (radiation - 0.14 * prior.cabin_temperature))
-        .clamp(0.0, 1.0);
+    let cabin_temperature = cabin_after_exposure(prior.cabin_temperature, ratio);
     let result = |status, fuel_remainder| SolarSnapshot {
         status,
         cabin_temperature,
