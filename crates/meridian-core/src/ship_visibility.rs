@@ -35,16 +35,19 @@ pub(crate) fn ship_visible(
     mule: bool,
     camera: RigidPose,
     actor: RigidPose,
-    size: [u32; 2],
+    viewport: Option<[u32; 2]>,
 ) -> bool {
-    let [width, height] = size;
-    if width == 0 || height == 0 {
-        return false;
-    }
-    let projection = [width as f32 / height as f32, 1.6, 1.0, 20_000.0];
+    // Old receipts identify a visible ship but do not store the window aspect.
+    // The depth and vertical planes are common to every original front projection.
+    let (aspect, planes) = match viewport {
+        Some([0, _] | [_, 0]) => return false,
+        Some([width, height]) => (width as f32 / height as f32, FRONT_PLANES),
+        None => (1.0, LEGACY_FRONT_PLANES),
+    };
+    let projection = [aspect, 1.6, 1.0, 20_000.0];
     let mesh = if mule { &*SH001 } else { &*SH025 };
     mesh.iter().any(|tri| {
-        triangle_visible(
+        clip_triangle(
             tri.map(|v| {
                 let point =
                     actor
@@ -58,6 +61,7 @@ pub(crate) fn ship_visible(
                 [local.x as f32, local.y as f32, local.z as f32]
             }),
             projection,
+            planes,
         )
     })
 }
@@ -75,13 +79,20 @@ fn plane(point: [f64; 3], projection: [f64; 4], side: usize) -> f64 {
     }
 }
 
+const FRONT_PLANES: &[usize] = &[0, 1, 2, 3, 4, 5];
+const LEGACY_FRONT_PLANES: &[usize] = &[0, 1, 4, 5];
+
 pub fn triangle_visible(triangle: [[f32; 3]; 3], projection: [f32; 4]) -> bool {
+    clip_triangle(triangle, projection, FRONT_PLANES)
+}
+
+fn clip_triangle(triangle: Triangle, projection: [f32; 4], planes: &[usize]) -> bool {
     let triangle = triangle.map(|vertex| vertex.map(f64::from));
     let projection = projection.map(f64::from);
     if triangle.iter().flatten().any(|v| !v.is_finite()) {
         return false;
     }
-    if (0..6).any(|side| {
+    if planes.iter().any(|&side| {
         triangle
             .iter()
             .all(|&point| plane(point, projection, side) < 0.0)
@@ -91,7 +102,7 @@ pub fn triangle_visible(triangle: [[f32; 3]; 3], projection: [f32; 4]) -> bool {
     // Clip entire triangles, including ones whose three vertices lie outside different planes.
     let mut polygon = triangle.to_vec();
     let mut clipped = Vec::with_capacity(9);
-    for side in 0..6 {
+    for &side in planes {
         clipped.clear();
         let Some(mut previous) = polygon.last().copied() else {
             return false;
@@ -138,11 +149,36 @@ mod tests {
         };
         let camera = pose(0., 0.);
         for mule in [false, true] {
+            // G2's legacy off-centre case was visible in the ordinary widescreen window.
+            let off_centre = pose(-47.229, 90.667);
+            assert!(ship_visible(mule, camera, off_centre, Some([1280, 720])));
+            assert!(ship_visible(mule, camera, off_centre, None));
+            assert!(!ship_visible(mule, camera, pose(0., -100.), None));
+            let above = RigidPose {
+                position: Vec3::new(0., 200., 100.),
+                ..camera
+            };
+            assert!(!ship_visible(mule, camera, above, None));
             // A square viewport's right edge at z=100 is x=62.5.
-            assert!(ship_visible(mule, camera, pose(63., 100.), [600, 600]));
-            assert!(!ship_visible(mule, camera, pose(200., 100.), [600, 600]));
-            assert!(!ship_visible(mule, camera, pose(0., -100.), [1280, 720]));
-            assert!(!ship_visible(mule, camera, pose(0., 100.), [0, 720]));
+            assert!(ship_visible(
+                mule,
+                camera,
+                pose(63., 100.),
+                Some([600, 600])
+            ));
+            assert!(!ship_visible(
+                mule,
+                camera,
+                pose(200., 100.),
+                Some([600, 600])
+            ));
+            assert!(!ship_visible(
+                mule,
+                camera,
+                pose(0., -100.),
+                Some([1280, 720])
+            ));
+            assert!(!ship_visible(mule, camera, pose(0., 100.), Some([0, 720])));
         }
     }
 }

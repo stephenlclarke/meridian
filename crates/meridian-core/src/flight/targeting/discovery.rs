@@ -163,10 +163,12 @@ impl Observation {
             }
         };
         let camera = self.observer.checked_pose_at(tick, world.state)?;
-        // Older rehearsal receipts had no viewport. An intersection at the narrowest
-        // possible aspect also intersects every wider front projection.
-        let viewport = self.viewport.unwrap_or([1, u32::MAX]);
-        if !crate::ship_visibility::ship_visible(self.ship == Ship::Mule, camera, actor, viewport) {
+        if !crate::ship_visibility::ship_visible(
+            self.ship == Ship::Mule,
+            camera,
+            actor,
+            self.viewport,
+        ) {
             return Err(INVALID);
         }
         let origin = camera.position;
