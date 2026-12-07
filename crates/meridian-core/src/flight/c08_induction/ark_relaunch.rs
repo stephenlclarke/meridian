@@ -9,6 +9,9 @@ use crate::{
     station::FlightMode,
 };
 
+const SPEED: f64 = 144.0;
+const GOAL: f64 = 1200.0;
+const TOLERANCE: f64 = 50.0;
 const INVALID: SaveError = SaveError::InvalidState("SH061 supplier departure");
 
 #[derive(Debug, Clone, Copy)]
@@ -65,6 +68,61 @@ impl Relaunch {
     }
 }
 impl World {
+    pub(super) fn ark_egress_pose(&self, tick: u64) -> Option<RigidPose> {
+        let mut pose = self.c08.ark_relaunch?.pose_at(tick)?;
+        pose.position.z += self.c08.ark_egress.distance_limited(tick, SPEED);
+        Some(pose)
+    }
+    pub(in crate::flight) fn validate_ark_egress(&self) -> Result<(), SaveError> {
+        let departure = self.c08.ark_relaunch.ok_or(INVALID)?;
+        let track = &self.c08.ark_egress;
+        track.validate_runs(departure.tick, self.state.tick)?;
+        if track.departed().is_some()
+            || self
+                .ark_egress_pose(self.state.tick)
+                .ok_or(INVALID)?
+                .position
+                .z
+                >= GOAL - TOLERANCE + SPEED / 60.0
+        {
+            return Err(INVALID);
+        }
+        Ok(())
+    }
+    pub(in crate::flight) fn advance_ark_egress(&mut self) {
+        let tick = self.state.tick;
+        if !cfg!(c08_original_ark_pack)
+            || self.c08.ark_relaunch.is_none_or(|r| tick <= r.tick)
+            || self.state.mode != FlightMode::Flight
+            || !self.pulse.alive()
+            || self
+                .navigation
+                .is_none_or(|n| n.snapshot(0).system != SystemId::RESARIA)
+        {
+            return;
+        }
+        let Some(before) = self.ark_egress_pose(tick) else {
+            return;
+        };
+        if before.position.z >= GOAL - TOLERANCE {
+            return;
+        }
+        let Some(step) = self.c08.ark_egress.next_step(tick, SPEED) else {
+            return;
+        };
+        let mut after = before;
+        after.position.z += step;
+        if let Some(hull) = geometry()
+            && self.ark_translation_clear(
+                SystemId::RESARIA,
+                before,
+                after,
+                rounded_maximum_origin_radius(hull.pieces()),
+            )
+        {
+            self.c08.ark_egress.record(tick);
+        }
+    }
     pub(in crate::flight) fn try_ark_relaunch(&mut self) {
         if !cfg!(c08_original_ark_pack)
             || self.c08.ark_relaunch.is_some()

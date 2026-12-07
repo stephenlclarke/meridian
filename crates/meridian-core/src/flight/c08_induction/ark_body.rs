@@ -173,9 +173,7 @@ impl World {
                 return None;
             }
             return self
-                .c08
-                .ark_relaunch
-                .and_then(|s| s.pose_at(tick))
+                .ark_egress_pose(tick)
                 .or_else(|| self.c08.ark_course.pose_at(tick));
         }
         if self

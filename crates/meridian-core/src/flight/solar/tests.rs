@@ -1773,6 +1773,13 @@ fn c08_same_physical_ark_accelerates_and_crosses_its_own_disk_before_fuel_debit(
     assert_eq!(exit.position, Vec3::new(0.0, 0.0, 500.0));
     let cold = World::from_save_bytes(&paid.save_bytes().unwrap()).unwrap();
     assert_eq!(cold.wayfarer_ark_pose(), Some(exit));
+    for _ in 0..600 {
+        paid.step(FlightInput::default()).unwrap();
+    }
+    let clear = paid.wayfarer_ark_pose().unwrap();
+    assert!((1150.0..1152.4).contains(&clear.position.z), "{clear:?}");
+    let restored = World::from_save_bytes(&paid.save_bytes().unwrap()).unwrap();
+    assert_eq!(restored.wayfarer_ark_pose(), Some(clear));
     assert_eq!(
         (paid.credits_tenths(), fuel(&paid)),
         (player_credits, player_fuel)

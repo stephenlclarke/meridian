@@ -26,6 +26,7 @@ pub(super) struct State {
     pub(super) ark_body: Option<ark_body::Admission>,
     pub(super) ark_charge: Option<ark_drive::Charge>,
     pub(super) ark_motion: ark_motion::Motion,
+    pub(super) ark_egress: ark_motion::Motion,
     pub(super) ark_relaunch: Option<ark_relaunch::Relaunch>,
     pub(super) ark_purchase: Option<ark_fuel::Purchase>,
     pub(super) ark_course: ark_berth::Course,

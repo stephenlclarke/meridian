@@ -25,10 +25,10 @@ pub(in crate::flight) struct Motion {
     departure: Option<(u64, u64)>,
 }
 
-fn distance(ticks: u64) -> f64 {
+fn distance(ticks: u64, limit: f64) -> f64 {
     let n = ticks as f64;
-    let rising = n.min((SPEED * 60.0 / ACCEL).floor());
-    (ACCEL * rising * (rising + 1.0) / 120.0 + SPEED * (n - rising)) / 60.0
+    let rising = n.min((limit * 60.0 / ACCEL).floor());
+    (ACCEL * rising * (rising + 1.0) / 120.0 + limit * (n - rising)) / 60.0
 }
 
 fn swept_entry(disk: RigidPose, aperture: f64, from: Vec3, to: Vec3, radius: f64) -> bool {
@@ -59,13 +59,16 @@ impl Motion {
         self.departure
     }
     pub(super) fn distance_at(&self, tick: u64) -> f64 {
+        self.distance_limited(tick, SPEED)
+    }
+    pub(super) fn distance_limited(&self, tick: u64, limit: f64) -> f64 {
         self.runs
             .iter()
             .take_while(|r| r.first <= tick)
-            .map(|r| distance(tick.min(r.last) - r.first + 1))
+            .map(|r| distance(tick.min(r.last) - r.first + 1, limit))
             .sum()
     }
-    fn next_step(&self, tick: u64) -> Option<f64> {
+    pub(super) fn next_step(&self, tick: u64, limit: f64) -> Option<f64> {
         let prior = self
             .runs
             .last()
@@ -74,9 +77,9 @@ impl Motion {
             return None;
         }
         let n = prior.map_or(0, |r| r.last - r.first + 1);
-        Some(distance(n + 1) - distance(n))
+        Some(distance(n + 1, limit) - distance(n, limit))
     }
-    fn record(&mut self, tick: u64) {
+    pub(super) fn record(&mut self, tick: u64) {
         if let Some(run) = self.runs.last_mut()
             && run.last.checked_add(1) == Some(tick)
         {
@@ -119,18 +122,24 @@ impl Motion {
         };
         Ok(Self { runs, departure })
     }
-    pub(in crate::flight) fn validate(&self, w: &World) -> Result<(), SaveError> {
+    pub(super) fn validate_runs(&self, after: u64, now: u64) -> Result<(), SaveError> {
         let mut end = 0_u64;
         for run in &self.runs {
-            if run.first <= end.saturating_add(1)
+            if run.first <= after
+                || (end != 0 && run.first <= end.saturating_add(1))
                 || run.first > run.last
-                || run.last > w.state.tick
+                || run.last > now
                 || run.last - run.first > 7200
             {
                 return Err(INVALID);
             }
             end = run.last;
         }
+        Ok(())
+    }
+    pub(in crate::flight) fn validate(&self, w: &World) -> Result<(), SaveError> {
+        self.validate_runs(0, w.state.tick)?;
+        let end = self.runs.last().map_or(0, |r| r.last);
         if let Some((tick, clock)) = self.departure {
             let opening = w.c08.ark_opening.ok_or(INVALID)?;
             if end != tick
@@ -156,6 +165,39 @@ impl Motion {
     }
 }
 impl World {
+    pub(super) fn ark_translation_clear(
+        &self,
+        system: SystemId,
+        before: RigidPose,
+        after: RigidPose,
+        radius: f64,
+    ) -> bool {
+        let Some((station, hull)) = self.station_data.as_ref().zip(geometry()) else {
+            return false;
+        };
+        let Some(player) = crate::station::flight_pose(self.state.position, self.state.orientation)
+        else {
+            return false;
+        };
+        // Hold the pilot at its attained pose. Express the moving ark sweep in the ark's start frame.
+        let relative = RigidPose {
+            position: Vec3::new(
+                player.position.x - (after.position.x - before.position.x),
+                player.position.y - (after.position.y - before.position.y),
+                player.position.z - (after.position.z - before.position.z),
+            ),
+            ..player
+        };
+        let p = |v: Vec3| [v.x as f32, v.y as f32, v.z as f32];
+        station.rounded_station_motion_clear(hull.pieces(), before, after, 0.0)
+            && station.rounded_ordinary_player_clear(hull.pieces(), before, player, relative, 0.0)
+            && self
+                .traffic
+                .player_motion_clear(system, before.position, after.position, radius)
+            && self.celestial_snapshot().is_some_and(|scene| {
+                !scene.blocks_motion(p(before.position), p(after.position), radius)
+            })
+    }
     pub(in crate::flight) fn advance_ark_motion(&mut self) {
         if !cfg!(c08_original_ark_pack) || self.c08.ark_motion.departure.is_some() {
             return;
@@ -173,45 +215,17 @@ impl World {
         let Some((disk, aperture, _)) = self.wayfarer_ark_entrance() else {
             return;
         };
-        let Some(step) = self.c08.ark_motion.next_step(tick) else {
+        let Some(step) = self.c08.ark_motion.next_step(tick, SPEED) else {
             return;
         };
         let after = RigidPose {
             position: forward(before, step),
             ..before
         };
-        let Some((station, hull)) = self.station_data.as_ref().zip(geometry()) else {
-            return;
-        };
         let Some(radius) = hull_radius() else {
             return;
         };
-        let Some(player) = crate::station::flight_pose(self.state.position, self.state.orientation)
-        else {
-            return;
-        };
-        // Hold the pilot at its attained pose. Express the moving ark sweep in the ark's start frame.
-        let relative = RigidPose {
-            position: Vec3::new(
-                player.position.x - (after.position.x - before.position.x),
-                player.position.y - (after.position.y - before.position.y),
-                player.position.z - (after.position.z - before.position.z),
-            ),
-            ..player
-        };
-        let p = |v: Vec3| [v.x as f32, v.y as f32, v.z as f32];
-        if !station.rounded_station_motion_clear(hull.pieces(), before, after, 0.0)
-            || !station.rounded_ordinary_player_clear(hull.pieces(), before, player, relative, 0.0)
-            || !self.traffic.player_motion_clear(
-                SystemId::ENLIRIN,
-                before.position,
-                after.position,
-                radius,
-            )
-            || self.celestial_snapshot().is_none_or(|scene| {
-                scene.blocks_motion(p(before.position), p(after.position), radius)
-            })
-        {
+        if !self.ark_translation_clear(SystemId::ENLIRIN, before, after, radius) {
             return;
         }
         let crossed = swept_entry(disk, aperture, before.position, after.position, radius);

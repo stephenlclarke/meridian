@@ -7,7 +7,7 @@
   "undoAfter": [],
   "kind": "inverse",
   "manifest": "integration/c08-ark-passage/PROTECTED-CORE-INVERSE.json",
-  "sha256": "c6dcf72aa20f2f1b8351551ae10effd3107322c47d4e772ecda7723c0ad398c2",
+  "sha256": "0acfd783713c246feb35b2be708cd76cc6ac989cd82f36205cd1a0b0176670ba",
   "base": "52ca30391739653b6268fc9cfaa29414c1bbcef3",
   "label": "Original Enlirin ark opening and independent passage"
 }

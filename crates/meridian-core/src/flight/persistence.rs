@@ -14,6 +14,7 @@ use crate::save::{
 };
 use crate::station_services::{SavedServiceSummary, StationMarkets};
 
+const INDUCTION_ARK_EGRESS: &[u8; 8] = b"MERIND14";
 const INDUCTION_ARK_RELAUNCH: &[u8; 8] = b"MERIND13";
 const INDUCTION_ARK_FUEL: &[u8; 8] = b"MERIND12";
 const INDUCTION_ARK_BERTH: &[u8; 8] = b"MERIND11";
@@ -347,7 +348,9 @@ impl World {
         commerce: &Commerce<'_>,
     ) -> Result<Writer, SaveError> {
         let mut w = Writer::new();
-        w.bytes.extend(if self.c08.ark_relaunch.is_some() {
+        w.bytes.extend(if !self.c08.ark_egress.empty() {
+            INDUCTION_ARK_EGRESS
+        } else if self.c08.ark_relaunch.is_some() {
             INDUCTION_ARK_RELAUNCH
         } else if self.c08.ark_purchase.is_some() {
             INDUCTION_ARK_FUEL
@@ -488,6 +491,9 @@ impl World {
                             sale.encode(&mut w);
                             if let Some(launch) = self.c08.ark_relaunch {
                                 launch.encode(&mut w);
+                                if !self.c08.ark_egress.empty() {
+                                    self.c08.ark_egress.encode(&mut w)?;
+                                }
                             }
                         }
                     }
@@ -569,7 +575,8 @@ impl World {
         }
         let mut header = Reader::new(body);
         let magic = header.fixed::<8>()?;
-        let relaunch = &magic == INDUCTION_ARK_RELAUNCH;
+        let egress = &magic == INDUCTION_ARK_EGRESS;
+        let relaunch = egress || &magic == INDUCTION_ARK_RELAUNCH;
         let sale = relaunch || &magic == INDUCTION_ARK_FUEL;
         let berth = sale || &magic == INDUCTION_ARK_BERTH;
         let arrival = berth || &magic == INDUCTION_ARK_ARRIVAL;
@@ -821,6 +828,11 @@ impl World {
                         super::c08_induction::ark_relaunch::Relaunch::decode(&mut r, &candidate)?,
                     );
                 }
+            }
+            if egress {
+                candidate.c08.ark_egress =
+                    super::c08_induction::ark_motion::Motion::decode(&mut r)?;
+                candidate.validate_ark_egress()?;
             }
             tag = None;
         }
