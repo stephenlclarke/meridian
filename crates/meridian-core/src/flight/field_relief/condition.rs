@@ -3,6 +3,7 @@ use super::{INVALID, World};
 use crate::flight::{FlightView, OrdinaryWeapon};
 use crate::navigation::SystemId;
 use crate::save::{Reader, SaveError, Writer};
+use crate::station::remote_utility::{Resident, StationLoss};
 use std::sync::Arc;
 const MAXIMUM: u64 = 5000 * 100 * 60;
 // Sixtieths of an energy hundredth keep both 10 energy/second regulators exact at 60 Hz.
@@ -172,6 +173,20 @@ impl World {
         missiles: &crate::flight::missiles::State,
         slot: usize,
     ) -> u64 {
+        self.utility_condition_before(clock, missiles, slot).0
+    }
+    pub fn remote_utility_resident(&self) -> Option<Resident> {
+        let birth = self.utility_birth?;
+        let (_, incident) =
+            self.utility_condition_before(self.combat.physical_tick(), &self.missiles, usize::MAX);
+        Some(birth.resident(incident))
+    }
+    fn utility_condition_before(
+        &self,
+        clock: u64,
+        missiles: &crate::flight::missiles::State,
+        slot: usize,
+    ) -> (u64, Option<StationLoss>) {
         let mut ordnance = missiles
             .projectiles
             .iter()
@@ -182,10 +197,10 @@ impl World {
                     return None;
                 }
                 let when = p.origin.physical_tick.checked_add(u64::from(p.age_ticks))?;
-                (when < clock || when == clock && i < slot).then_some((when, i))
+                (when < clock || when == clock && i < slot).then_some((when, i, p))
             })
             .collect::<Vec<_>>();
-        ordnance.sort_unstable();
+        ordnance.sort_unstable_by_key(|(when, i, _)| (*when, *i));
         let mut ordnance = ordnance.into_iter().peekable();
         let mut lasers = self
             .utility_condition
@@ -196,27 +211,44 @@ impl World {
         let mut last = 0;
         let mut hp = MAXIMUM;
         loop {
-            let (when, damage) = if let Some(&(when, _)) = ordnance.peek()
+            let incident = if let Some(&(when, _, p)) = ordnance.peek()
                 && lasers.peek().is_none_or(|s| when <= s.clock)
             {
                 ordnance.next();
-                (when, OrdinaryWeapon::StandardMissile.damage_hundredths())
+                StationLoss {
+                    physical_tick: when,
+                    visit: p.origin.owner.visit,
+                    tick: p.last_tick,
+                    emission: p.origin.emission,
+                    weapon: OrdinaryWeapon::StandardMissile,
+                }
             } else if let Some(s) = lasers.next() {
-                (s.clock, s.weapon.damage_hundredths())
+                StationLoss {
+                    physical_tick: s.clock,
+                    visit: s.visit,
+                    tick: s.tick,
+                    emission: s.emission,
+                    weapon: s.weapon,
+                }
             } else {
                 break;
             };
+            let when = incident.physical_tick;
+            let damage = incident.weapon.damage_hundredths();
             hp = hp
                 .saturating_add(self.regulator_recovery(last, when))
                 .min(MAXIMUM)
                 .saturating_sub(u64::from(damage) * 60);
             if hp == 0 {
-                return 0;
+                return (0, Some(incident));
             }
             last = when;
         }
-        hp.saturating_add(self.regulator_recovery(last, clock))
-            .min(MAXIMUM)
+        (
+            hp.saturating_add(self.regulator_recovery(last, clock))
+                .min(MAXIMUM),
+            None,
+        )
     }
     pub(in crate::flight) fn utility_alive_at_world_tick(&self, tick: u64) -> bool {
         // Structural loss is permanent; the only event that can reach zero is a physical hit.

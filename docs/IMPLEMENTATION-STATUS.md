@@ -1,5 +1,9 @@
 # Implementation and validation status
 
+## Dhole Haven resident after station loss
+
+The native W04 replay fired 334 genuine pulse shots at Dhole Haven. The same resident remained registered through every nonfatal contact. At the fatal contact the resident's location became unobserved. The record identifies the original engineer, birth, visit, weapon emission and fatal physical tick. The contact and records survive a cold reload. Subsequent fire clears the destroyed station, and the original materials remain aboard without payment. This is a location and authority record. The source leaves the engineer's fate unknown. The separate successful station reception and its 940 CR payment retain their original acceptance on `b6733322`.
+
 ## Mamanar main orbital
 
 A core regression flies an earned commander from Avenor through Navidor and Orvia to Mamanar, checks jump debits of 75, 89 and 74 tenths, docks at each main orbital and reopens the saved commander. A desktop chart regression covers destination selection. A second core regression flies from that main orbital to the separate Dhole Haven utility, checks physical entry and a cold relaunch from the utility, and rejects a missing remote berth record. The flight renderer loads the registered SH102 detailed shape. W04 carries four serialised materials in the actual hold. Two finite consignments feed two regulator sockets. Collect at Avenor, install at Dhole Haven, then confirm the engineer’s inspection separately. A three-leg route pays 940 CR. A core journey reopens the loaded and installed saves, settles once and retains its clue. Damage tests hit the source hull, confirm 10 energy per second from the first installed regulator and retain the destroyed station and original held materials after Continue. The original station has 5,000 energy and zero passive recharge. The paid W06 convoy requires its own entitlement and journey acceptance.
