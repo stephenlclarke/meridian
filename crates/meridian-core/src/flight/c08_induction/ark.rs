@@ -126,7 +126,7 @@ impl Registration {
     }
 }
 impl World {
-    pub(super) fn ark_ready_at_lareria(&self) -> bool {
+    pub(in crate::flight) fn ark_ready_at_lareria(&self) -> bool {
         self.c08
             .ark
             .as_ref()
