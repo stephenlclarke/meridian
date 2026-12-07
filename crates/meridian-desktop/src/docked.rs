@@ -241,6 +241,29 @@ impl Docked {
         self.open = true;
         Ok(())
     }
+    pub(crate) fn open_for_profile(
+        &mut self,
+        profile: &mut Profile,
+        screen: ui::Screen,
+    ) -> Result<(), String> {
+        self.open(&profile.world, screen)?;
+        if screen == ui::Screen::Equipment {
+            Self::open_freight_board(profile, &self.slot)?;
+        }
+        Ok(())
+    }
+    fn open_freight_board(profile: &mut Profile, slot: &str) -> Result<(), String> {
+        if slot == dispatch::BOARD && profile.world.dispatch_board_needs_opening() {
+            profile.command(Action::Module(ModuleAction::Dispatch(
+                meridian_core::freight::DispatchAction::OpenBoard,
+            )))?;
+        } else if slot == bonded::BOARD && profile.world.bonded_board_needs_opening() {
+            profile.command(Action::Module(ModuleAction::Bonded(
+                meridian_core::freight::BondedAction::OpenBoard,
+            )))?;
+        }
+        Ok(())
+    }
     pub(crate) fn open_authored_showroom(&mut self, world: &World) -> Result<(), String> {
         let id = self
             .authored
@@ -395,6 +418,9 @@ impl Docked {
                         ) {
                             // Publishing a dispatch replaces the offers with contacts, or vice versa.
                             self.screens.reset_equipment_selection();
+                            if let Err(error) = Self::open_freight_board(profile, &self.slot) {
+                                self.feedback.push_str(&format!(" | {error}"));
+                            }
                         }
                     }
                 }
@@ -526,6 +552,7 @@ impl Docked {
                 if !panel.slots.iter().any(|s| s.id == slot && s.available) {
                     return Err("Slot not available".into());
                 }
+                Self::open_freight_board(profile, &slot)?;
                 self.slot = slot;
                 self.screens.reset_equipment_selection();
                 self.pending = None;
@@ -2201,6 +2228,16 @@ mod tests {
             key(&mut menu, &mut profile, ui::Key::Confirm);
         }
         let mut profile = reopen(profile, &dir, 0);
+        assert!(profile.world.bonded_offers().is_empty());
+        assert!(profile.world.bonded_records()[0].complete());
+        let mut menu = ok(Docked::new(&profile.world));
+        board(&mut menu, &mut profile);
+        assert_visible_feedback(&mut menu, &profile, "No TOREN offer available");
+        assert_visible_feedback(&mut menu, &profile, "575 CR fee and 75 CR bond returned");
+        ok(profile.command(Action::StationService(
+            station_services::Command::RefillFuel,
+        )));
+        ok(menu.open_for_profile(&mut profile, ui::Screen::Equipment));
         let offers = profile.world.bonded_offers();
         assert_eq!(
             offers.iter().map(|offer| offer.tier).collect::<Vec<_>>(),
@@ -2208,8 +2245,6 @@ mod tests {
         );
         assert!(offers.iter().all(|offer| offer.board_revision == 0));
         assert!(profile.world.bonded_records()[0].complete());
-        let mut menu = ok(Docked::new(&profile.world));
-        board(&mut menu, &mut profile);
         assert_visible_feedback(&mut menu, &profile, "Bonded machinery / premium H0");
         assert_visible_feedback(&mut menu, &profile, "575 CR fee and 75 CR bond returned");
     }

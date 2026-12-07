@@ -6,8 +6,10 @@ Open the galaxy chart with **1** and select the next quoted stop. Review the dir
 
 On the first Avenor board with the stock ship and a full tank, packages 1 and 2 go to Renas and pay 410 CR. Package 3 goes through Renas to Lareria and pays 500 CR. The two jumps use 34 and 73 fuel units. Renas can sell fuel before the second leg. Prices, stock and the wallet remain under ordinary station control.
 
-Each board revision keeps its own package routes and fees through refuelling,
-refitting and Continue. Collection checks the current first-leg fuel, fitted
+The first opening with a reachable route records the board's routes and fees
+using the actual fuel, range and tank capacity. These terms persist through
+refuelling, refitting and Continue. An empty opening leaves the revision ready
+to generate when the ship can reach a destination. Collection checks the current first-leg fuel, fitted
 range and tank capacity. A route can remain on the board while the ship lacks
 the resources to accept it.
 

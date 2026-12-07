@@ -45,7 +45,11 @@ pub(super) fn action(node: &str) -> Option<BondedAction> {
 pub(super) fn rows(world: &World) -> Vec<ui::EquipmentRow> {
     let records = world.bonded_records();
     let active = records.last().filter(|r| r.remaining() > 0);
-    let offers = world.bonded_offers();
+    let offers = if world.bonded_board_needs_opening() {
+        Vec::new()
+    } else {
+        world.bonded_offers()
+    };
     let mut rows = Vec::new();
     for (node, label, action) in ACTIONS {
         let offer = if let BondedAction::Accept(tier) = action {

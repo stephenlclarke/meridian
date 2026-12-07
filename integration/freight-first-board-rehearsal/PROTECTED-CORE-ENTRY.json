@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "freight-first-board-rehearsal",
+  "undoBefore": ["bonded-freight"],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/freight-first-board-rehearsal/PROTECTED-CORE-INVERSE.json",
+  "sha256": "3eb8f84acbe8ca477749255794f280105bea09ec83beded6e68c20b1ad8af5f8",
+  "base": "763c56b212423022ec3a5dd2bbb1a4e0e68b4ce8",
+  "label": "Observed Dispatch and Bonded board terms on the combined rehearsal"
+}

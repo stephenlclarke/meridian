@@ -10,10 +10,12 @@ To abandon, return to the original sender and confirm **Return consignment at se
 
 ## Source and route coverage
 
-The board advances its offer revision from the issuer's job history. Each
-revision keeps the same package terms through refuelling, refitting and
-Continue. Acceptance checks the current fitted reach, tank and first-leg
-fuel. Each receipt requires a physical workshop entry with a later dock
+The board advances its offer revision from the issuer's job history. The
+first opening with a reachable destination records the offer terms using
+the actual fuel, fitted range and tank capacity. Refuelling, refitting and
+Continue preserve those terms. An empty opening can generate offers later
+when a destination becomes reachable. Acceptance checks the current fitted
+reach, tank and first-leg fuel. Each receipt requires a physical workshop entry with a later dock
 sequence and visit than the issue. Market Machinery stays separate. Actual
 carrier destruction keeps prior workshop stamps and releases the reserved
 tonnes and active contract slot for any remaining originals.

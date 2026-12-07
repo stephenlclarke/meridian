@@ -1,0 +1,91 @@
+{
+  "base": "763c56b212423022ec3a5dd2bbb1a4e0e68b4ce8",
+  "files": {
+    "flight/modular.rs": {
+      "beforeSHA256": "6bdc7affedb5b29b8a8e30909f4e5274acd2e728f45433a1456f2a67fdf32864",
+      "afterSHA256": "49c0bd6c9eba55d8b0ce7b6d561a5ba370aba2cc2bd3250509038c740cd7a3d2",
+      "hunks": [
+        {
+          "offset": 1194,
+          "before": "",
+          "after": "const DISPATCH_OPEN_BOARD_TAG: u8 = 30;\nconst BONDED_OPEN_BOARD_TAG: u8 = 31;\n"
+        },
+        {
+          "offset": 41374,
+          "before": "                if matches!(action, BondedAction::Accept(_)) {\n",
+          "after": "                if action == BondedAction::OpenBoard {\n                    super::AccountEffect::ObserveFuel(\n                        dispatch::collection_terms(e.item).ok_or(INVALID)?.0,\n                    )\n                } else if matches!(action, BondedAction::Accept(_)) {\n"
+        },
+        {
+          "offset": 42088,
+          "before": "                    DispatchAction::Collect(_) => super::AccountEffect::ObserveFuel(\n                        dispatch::collection_terms(e.item).ok_or(INVALID)?.0,\n                    ),\n",
+          "after": "                    DispatchAction::OpenBoard | DispatchAction::Collect(_) => {\n                        super::AccountEffect::ObserveFuel(\n                            dispatch::collection_terms(e.item).ok_or(INVALID)?.0,\n                        )\n                    }\n"
+        },
+        {
+          "offset": 70387,
+          "before": "",
+          "after": "                ModuleAction::Bonded(BondedAction::OpenBoard) => w.u8(BONDED_OPEN_BOARD_TAG),\n"
+        },
+        {
+          "offset": 70635,
+          "before": "",
+          "after": "                ModuleAction::Dispatch(DispatchAction::OpenBoard) => w.u8(DISPATCH_OPEN_BOARD_TAG),\n"
+        },
+        {
+          "offset": 76361,
+          "before": "",
+          "after": "                BONDED_OPEN_BOARD_TAG => ModuleAction::Bonded(BondedAction::OpenBoard),\n"
+        },
+        {
+          "offset": 76591,
+          "before": "",
+          "after": "                DISPATCH_OPEN_BOARD_TAG => ModuleAction::Dispatch(DispatchAction::OpenBoard),\n"
+        },
+        {
+          "offset": 90059,
+          "before": "            ModuleAction::Bonded(BondedAction::Accept(_)) => {\n",
+          "after": "            ModuleAction::Bonded(action @ (BondedAction::OpenBoard | BondedAction::Accept(_))) => {\n"
+        },
+        {
+          "offset": 90465,
+          "before": "                if account.credits_tenths() < bonded::BOND {\n",
+          "after": "                if action != BondedAction::OpenBoard && account.credits_tenths() < bonded::BOND {\n"
+        },
+        {
+          "offset": 90647,
+          "before": "                dispatch::collection_fuel(account.fuel_tenths())\n",
+          "after": "                dispatch::collection_fuel(\n                    account.fuel_tenths(),\n                    ledger.bonded.board(dock).is_some(),\n                )\n"
+        },
+        {
+          "offset": 91357,
+          "before": "            ModuleAction::Dispatch(DispatchAction::Collect(_)) => {\n",
+          "after": "            ModuleAction::Dispatch(DispatchAction::OpenBoard | DispatchAction::Collect(_)) => {\n"
+        },
+        {
+          "offset": 91694,
+          "before": "                dispatch::collection_fuel(account.fuel_tenths())\n",
+          "after": "                dispatch::collection_fuel(\n                    account.fuel_tenths(),\n                    ledger.dispatch.board(dock).is_some(),\n                )\n"
+        },
+        {
+          "offset": 95537,
+          "before": "",
+          "after": "        let mut ledger = self\n            .modular\n            .ledger(self, current)\n            .map_err(ModuleError::Save)?;\n"
+        },
+        {
+          "offset": 96167,
+          "before": "                ModuleAction::Bonded(BondedAction::Accept(_))\n                | ModuleAction::Dispatch(DispatchAction::Collect(_)) => {\n                    dispatch::collection_fuel(current.fuel_tenths())\n",
+          "after": "                ModuleAction::Bonded(BondedAction::OpenBoard | BondedAction::Accept(_)) => {\n                    dispatch::collection_fuel(\n                        current.fuel_tenths(),\n                        ledger.bonded.board(review.dock).is_some(),\n                    )\n                }\n                ModuleAction::Dispatch(DispatchAction::OpenBoard | DispatchAction::Collect(_)) => {\n                    dispatch::collection_fuel(\n                        current.fuel_tenths(),\n                        ledger.dispatch.board(review.dock).is_some(),\n                    )\n"
+        },
+        {
+          "offset": 97179,
+          "before": "                    self.modular\n                        .ledger(self, current)\n                        .map_err(ModuleError::Save)?\n",
+          "after": "                    ledger\n"
+        },
+        {
+          "offset": 98185,
+          "before": "        let mut ledger = self\n            .modular\n            .ledger(self, current)\n            .map_err(ModuleError::Save)?;\n",
+          "after": ""
+        }
+      ]
+    }
+  }
+}

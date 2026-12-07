@@ -30,6 +30,8 @@ pub use scoops::{FittedFuelScoops, FuelScoopsSnapshot};
 pub const MINING_LASER_PRICE_TENTHS: u32 = 33_000;
 pub const MINING_LASER_REQUIRED_TL: u8 = 6;
 const DISPATCH_COLLECT_TAG: u8 = 28;
+const DISPATCH_OPEN_BOARD_TAG: u8 = 30;
+const BONDED_OPEN_BOARD_TAG: u8 = 31;
 const INVALID: SaveError = SaveError::InvalidState("modular equipment ownership or fitting");
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ModuleKind {
@@ -1121,7 +1123,11 @@ impl State {
             } else if let Some(paid) = paid {
                 super::AccountEffect::Debit(paid)
             } else if let ModuleAction::Bonded(action) = e.action {
-                if matches!(action, BondedAction::Accept(_)) {
+                if action == BondedAction::OpenBoard {
+                    super::AccountEffect::ObserveFuel(
+                        dispatch::collection_terms(e.item).ok_or(INVALID)?.0,
+                    )
+                } else if matches!(action, BondedAction::Accept(_)) {
                     super::AccountEffect::Bond {
                         fuel: dispatch::collection_terms(e.item).ok_or(INVALID)?.0,
                         paid: bonded::BOND,
@@ -1131,9 +1137,11 @@ impl State {
                 }
             } else if let ModuleAction::Dispatch(action) = e.action {
                 match action {
-                    DispatchAction::Collect(_) => super::AccountEffect::ObserveFuel(
-                        dispatch::collection_terms(e.item).ok_or(INVALID)?.0,
-                    ),
+                    DispatchAction::OpenBoard | DispatchAction::Collect(_) => {
+                        super::AccountEffect::ObserveFuel(
+                            dispatch::collection_terms(e.item).ok_or(INVALID)?.0,
+                        )
+                    }
                     DispatchAction::Receive => {
                         super::AccountEffect::Reward(ledger.dispatch.earnings - previous_earnings)
                     }
@@ -1822,8 +1830,10 @@ impl State {
                 ModuleAction::Bonded(BondedAction::ReceiveOne) => w.u8(25),
                 ModuleAction::Bonded(BondedAction::ReceiveAll) => w.u8(26),
                 ModuleAction::Bonded(BondedAction::Abandon) => w.u8(27),
+                ModuleAction::Bonded(BondedAction::OpenBoard) => w.u8(BONDED_OPEN_BOARD_TAG),
                 ModuleAction::Dispatch(DispatchAction::Receive) => w.u8(29),
                 ModuleAction::Dispatch(DispatchAction::Abandon) => w.u8(23),
+                ModuleAction::Dispatch(DispatchAction::OpenBoard) => w.u8(DISPATCH_OPEN_BOARD_TAG),
                 ModuleAction::Store { .. } => w.u8(1),
                 ModuleAction::Install { replacing, .. } => {
                     w.u8(2);
@@ -1963,8 +1973,10 @@ impl State {
                 25 => ModuleAction::Bonded(BondedAction::ReceiveOne),
                 26 => ModuleAction::Bonded(BondedAction::ReceiveAll),
                 27 => ModuleAction::Bonded(BondedAction::Abandon),
+                BONDED_OPEN_BOARD_TAG => ModuleAction::Bonded(BondedAction::OpenBoard),
                 29 => ModuleAction::Dispatch(DispatchAction::Receive),
                 23 => ModuleAction::Dispatch(DispatchAction::Abandon),
+                DISPATCH_OPEN_BOARD_TAG => ModuleAction::Dispatch(DispatchAction::OpenBoard),
                 _ => return Err(SaveError::InvalidEncoding),
             };
             events.push(Event {
@@ -2314,7 +2326,7 @@ impl World {
             return Err(ModuleError::Capacity);
         }
         let item = match action {
-            ModuleAction::Bonded(BondedAction::Accept(_)) => {
+            ModuleAction::Bonded(action @ (BondedAction::OpenBoard | BondedAction::Accept(_))) => {
                 if self.active_freight_job().is_some()
                     || !self
                         .xyzzy
@@ -2322,10 +2334,13 @@ impl World {
                 {
                     return Err(ModuleError::BondedUnavailable);
                 }
-                if account.credits_tenths() < bonded::BOND {
+                if action != BondedAction::OpenBoard && account.credits_tenths() < bonded::BOND {
                     return Err(ModuleError::InsufficientCredits);
                 }
-                dispatch::collection_fuel(account.fuel_tenths())
+                dispatch::collection_fuel(
+                    account.fuel_tenths(),
+                    ledger.bonded.board(dock).is_some(),
+                )
             }
             ModuleAction::Bonded(action) => {
                 let record = ledger
@@ -2341,14 +2356,17 @@ impl World {
                 }
                 record.issue_revision
             }
-            ModuleAction::Dispatch(DispatchAction::Collect(_)) => {
+            ModuleAction::Dispatch(DispatchAction::OpenBoard | DispatchAction::Collect(_)) => {
                 if !self
                     .xyzzy
                     .dispatch_fuel_is_ordinary(account.revision(), account.revision())
                 {
                     return Err(ModuleError::DispatchUnavailable);
                 }
-                dispatch::collection_fuel(account.fuel_tenths())
+                dispatch::collection_fuel(
+                    account.fuel_tenths(),
+                    ledger.dispatch.board(dock).is_some(),
+                )
             }
             ModuleAction::Dispatch(action) => {
                 let record = ledger
@@ -2454,6 +2472,10 @@ impl World {
             .commander_account
             .as_ref()
             .ok_or(ModuleError::NoCommander)?;
+        let mut ledger = self
+            .modular
+            .ledger(self, current)
+            .map_err(ModuleError::Save)?;
         let item = if review.action.purchase_kind().is_some() {
             review
                 .dock
@@ -2466,9 +2488,17 @@ impl World {
                 ModuleAction::Store { item }
                 | ModuleAction::Install { item, .. }
                 | ModuleAction::InstallLaser { item, .. } => item,
-                ModuleAction::Bonded(BondedAction::Accept(_))
-                | ModuleAction::Dispatch(DispatchAction::Collect(_)) => {
-                    dispatch::collection_fuel(current.fuel_tenths())
+                ModuleAction::Bonded(BondedAction::OpenBoard | BondedAction::Accept(_)) => {
+                    dispatch::collection_fuel(
+                        current.fuel_tenths(),
+                        ledger.bonded.board(review.dock).is_some(),
+                    )
+                }
+                ModuleAction::Dispatch(DispatchAction::OpenBoard | DispatchAction::Collect(_)) => {
+                    dispatch::collection_fuel(
+                        current.fuel_tenths(),
+                        ledger.dispatch.board(review.dock).is_some(),
+                    )
                 }
                 ModuleAction::Bonded(_) => {
                     self.modular
@@ -2480,9 +2510,7 @@ impl World {
                         .issue_revision
                 }
                 ModuleAction::Dispatch(_) => {
-                    self.modular
-                        .ledger(self, current)
-                        .map_err(ModuleError::Save)?
+                    ledger
                         .dispatch
                         .active()
                         .ok_or(ModuleError::DispatchUnavailable)?
@@ -2514,10 +2542,6 @@ impl World {
             tick,
             revision,
         };
-        let mut ledger = self
-            .modular
-            .ledger(self, current)
-            .map_err(ModuleError::Save)?;
         let old_credit = ledger.bonded.credited;
         let old_earnings = ledger.dispatch.earnings;
         ledger.apply(event, (self.modular.purchase_count() + 1) as u32)?;

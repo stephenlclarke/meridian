@@ -1,7 +1,10 @@
 //! Original G03 TOREN bonded machinery and workshop receipts.
 use super::{
     Event, Ledger, ModuleAction, ModuleError, State, World,
-    dispatch::{RouteEnvelope, board_draws, verified_carrier_loss},
+    dispatch::{
+        BoardEnvelope, BoardSnapshots, CollectionBoard, board_draws, collection_terms,
+        verified_carrier_loss,
+    },
 };
 use crate::navigation::{DockContext, DockOrigin, SystemId};
 
@@ -10,6 +13,7 @@ pub(super) const BOND: u32 = 750;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum BondedAction {
+    OpenBoard,
     Accept(u8),
     ReceiveOne,
     ReceiveAll,
@@ -22,6 +26,7 @@ impl BondedAction {
     }
     fn remaining_after(self, count: u16) -> u16 {
         match self {
+            Self::OpenBoard => count,
             Self::Accept(_) => 3,
             Self::ReceiveOne => count.saturating_sub(1),
             Self::ReceiveAll | Self::Abandon => 0,
@@ -70,6 +75,7 @@ impl BondedRecord {
 
 #[derive(Default)]
 pub(super) struct Bonded {
+    boards: BoardSnapshots,
     pub(super) records: Vec<BondedRecord>,
     pub(super) credited: u32,
     pub(super) events: u64,
@@ -78,15 +84,23 @@ impl Bonded {
     pub(super) fn active(&self) -> Option<&BondedRecord> {
         self.records.last().filter(|r| r.remaining() > 0)
     }
-    fn offers(&self, dock: DockContext, envelope: RouteEnvelope) -> Vec<BondedOffer> {
-        if self.active().is_some() {
-            return Vec::new();
-        }
-        let revision = 2 * self
+    fn revision(&self, dock: DockContext) -> usize {
+        2 * self
             .records
             .iter()
             .filter(|r| r.issuer.system() == dock.system())
-            .count();
+            .count()
+    }
+
+    pub(super) fn board(&self, dock: DockContext) -> Option<BoardEnvelope> {
+        self.boards.get(dock, self.revision(dock))
+    }
+
+    fn offers(&self, dock: DockContext, envelope: BoardEnvelope) -> Vec<BondedOffer> {
+        if self.active().is_some() {
+            return Vec::new();
+        }
+        let revision = self.revision(dock);
         board_draws(dock, envelope, PACK, "bonded-freight", revision)
             .into_iter()
             .step_by(2)
@@ -128,20 +142,39 @@ impl Ledger {
         event: Event,
         action: BondedAction,
     ) -> Result<(), ModuleError> {
-        if let BondedAction::Accept(tier) = action {
-            let (envelope, frozen) = RouteEnvelope::from_collection(self, event.item)
-                .ok_or(ModuleError::BondedUnavailable)?;
-            let board = if frozen {
-                RouteEnvelope::BOARD
-            } else {
-                envelope
+        if action == BondedAction::OpenBoard {
+            let fuel = u16::try_from(event.item).map_err(|_| ModuleError::BondedUnavailable)?;
+            let envelope =
+                BoardEnvelope::from_fit(self, fuel).ok_or(ModuleError::BondedUnavailable)?;
+            let revision = self.bonded.revision(event.dock);
+            if self.bonded.board(event.dock).is_some()
+                || self.bonded.offers(event.dock, envelope).is_empty()
+            {
+                return Err(ModuleError::BondedUnavailable);
+            }
+            self.bonded.boards.remember(event.dock, revision, envelope);
+        } else if let BondedAction::Accept(tier) = action {
+            let (fuel, board) =
+                collection_terms(event.item).ok_or(ModuleError::BondedUnavailable)?;
+            let current =
+                BoardEnvelope::from_fit(self, fuel).ok_or(ModuleError::BondedUnavailable)?;
+            let quoted = match board {
+                CollectionBoard::AtCollection if self.bonded.board(event.dock).is_none() => current,
+                CollectionBoard::LegacyFixed if self.bonded.board(event.dock).is_none() => {
+                    BoardEnvelope::LEGACY
+                }
+                CollectionBoard::Observed => self
+                    .bonded
+                    .board(event.dock)
+                    .ok_or(ModuleError::BondedUnavailable)?,
+                _ => return Err(ModuleError::BondedUnavailable),
             };
             let offer = self
                 .bonded
-                .offers(event.dock, board)
+                .offers(event.dock, quoted)
                 .into_iter()
                 .find(|offer| offer.tier == tier)
-                .filter(|offer| !frozen || envelope.accepts(&offer.path))
+                .filter(|offer| current.accepts(&offer.path))
                 .ok_or(ModuleError::BondedUnavailable)?;
             self.bonded.records.push(BondedRecord {
                 issuer: event.dock,
@@ -227,7 +260,29 @@ impl World {
         let Ok(ledger) = self.modular.ledger(self, account) else {
             return Vec::new();
         };
-        ledger.bonded.offers(dock, RouteEnvelope::BOARD)
+        ledger
+            .bonded
+            .board(dock)
+            .or_else(|| BoardEnvelope::from_fit(&ledger, account.fuel_tenths()))
+            .map_or_else(Vec::new, |envelope| ledger.bonded.offers(dock, envelope))
+    }
+
+    pub fn bonded_board_needs_opening(&self) -> bool {
+        let Some(dock) = self.current_dock_context() else {
+            return false;
+        };
+        let Some(account) = &self.commander_account else {
+            return false;
+        };
+        if self.active_freight_job().is_some() {
+            return false;
+        }
+        let Ok(ledger) = self.modular.ledger(self, account) else {
+            return false;
+        };
+        ledger.bonded.board(dock).is_none()
+            && BoardEnvelope::from_fit(&ledger, account.fuel_tenths())
+                .is_some_and(|value| !ledger.bonded.offers(dock, value).is_empty())
     }
     pub fn bonded_records(&self) -> Vec<BondedRecord> {
         if self
@@ -263,9 +318,80 @@ mod tests {
     }
 
     #[test]
+    fn bonded_freight_and_sealed_dispatch_use_the_first_earned_limited_fuel_at_renas() {
+        let mut world = ok(World::new_commander(41019));
+        journey(&mut world, SystemId::RENAS);
+        journey(&mut world, SystemId::LARERIA);
+        ok(world.request_refuel(world.snapshot().tick));
+        journey(&mut world, SystemId::RENAS);
+        assert_eq!(world.snapshot().navigation.map(|n| n.fuel_units), Some(57));
+
+        for command in [
+            ModuleAction::Dispatch(super::super::DispatchAction::OpenBoard),
+            ModuleAction::Bonded(BondedAction::OpenBoard),
+        ] {
+            let tick = world.snapshot().tick;
+            let before = ok(world.save_bytes());
+            let review = ok(world.review_module(command, tick));
+            drop(ok(world.prepare_module(review, tick)));
+            assert_eq!(ok(world.save_bytes()), before);
+            ok(world.prepare_module(review, tick)).commit();
+        }
+        let dispatch = world.dispatch_offers();
+        let bonded = world.bonded_offers();
+        assert_eq!(dispatch.len(), 3);
+        assert_eq!(bonded.len(), 3);
+        assert!(
+            dispatch
+                .iter()
+                .all(|offer| offer.path == [SystemId::RENAS, SystemId::AVENOR])
+        );
+        assert!(
+            bonded
+                .iter()
+                .all(|offer| offer.path == [SystemId::RENAS, SystemId::AVENOR])
+        );
+        ok(world.request_refuel(world.snapshot().tick));
+        let continued = cold(&world);
+        assert_eq!(continued.dispatch_offers(), dispatch);
+        assert_eq!(continued.bonded_offers(), bonded);
+    }
+
+    #[test]
     fn bonded_freight_board_terms_survive_fuel_and_continue() {
         let mut world = ok(World::new_commander(41009));
         journey(&mut world, SystemId::RENAS);
+        let dock = world
+            .current_dock_context()
+            .unwrap_or_else(|| panic!("missing Renas berth"));
+        let account = world
+            .commander_account
+            .as_ref()
+            .unwrap_or_else(|| panic!("missing account"));
+        let mut ledger = ok(world.modular.ledger(&world, account));
+        ok(ledger.apply_bonded(
+            Event {
+                xyzzy: false,
+                action: ModuleAction::Bonded(BondedAction::OpenBoard),
+                item: 50,
+                dock,
+                tick: world.snapshot().tick,
+                revision: account.revision() + 1,
+            },
+            BondedAction::OpenBoard,
+        ));
+        let envelope = ledger
+            .bonded
+            .board(dock)
+            .unwrap_or_else(|| panic!("missing observed board"));
+        let fifty = ledger.bonded.offers(dock, envelope);
+        assert_eq!(fifty.len(), 3);
+        assert!(
+            fifty
+                .iter()
+                .all(|offer| offer.path == [SystemId::RENAS, SystemId::AVENOR])
+        );
+        confirm(&mut world, BondedAction::OpenBoard);
         let offers = world.bonded_offers();
         assert_eq!(offers[0].board_revision, 0);
         journey(&mut world, SystemId::AVENOR);

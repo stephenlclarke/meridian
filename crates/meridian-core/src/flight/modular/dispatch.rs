@@ -10,6 +10,7 @@ use std::sync::OnceLock;
 // The saved collect tag selects this immutable route graph. New issuers require a new generation.
 const MARKETS_V1: [SystemId; 3] = [SystemId::AVENOR, SystemId::LARERIA, SystemId::RENAS];
 const FROZEN_OFFER: u64 = 1 << 16;
+const OBSERVED_BOARD: u64 = 1 << 17;
 const BOARD_REACH_LY: f64 = 9.0;
 
 pub const DISPATCH_DIGEST: &str =
@@ -17,6 +18,7 @@ pub const DISPATCH_DIGEST: &str =
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DispatchAction {
+    OpenBoard,
     Collect(u8),
     Receive,
     Abandon,
@@ -49,42 +51,49 @@ pub enum DispatchTerminal {
     },
 }
 
-pub(super) fn collection_fuel(fuel: u16) -> u64 {
-    FROZEN_OFFER | u64::from(fuel)
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum CollectionBoard {
+    AtCollection,
+    LegacyFixed,
+    Observed,
 }
 
-pub(super) fn collection_terms(item: u64) -> Option<(u16, bool)> {
-    Some((
-        u16::try_from(item & !FROZEN_OFFER).ok()?,
-        item & FROZEN_OFFER != 0,
-    ))
+pub(super) fn collection_fuel(fuel: u16, observed: bool) -> u64 {
+    u64::from(fuel) | if observed { OBSERVED_BOARD } else { 0 }
+}
+
+pub(super) fn collection_terms(item: u64) -> Option<(u16, CollectionBoard)> {
+    let flags = item & !u64::from(u16::MAX);
+    let board = match flags {
+        0 => CollectionBoard::AtCollection,
+        FROZEN_OFFER => CollectionBoard::LegacyFixed,
+        OBSERVED_BOARD => CollectionBoard::Observed,
+        _ => return None,
+    };
+    Some((item as u16, board))
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct RouteEnvelope {
-    fuel: u16,
-    capacity: u16,
-    reach: f64,
+pub(super) struct BoardEnvelope {
+    pub(super) fuel: u16,
+    pub(super) capacity: u16,
+    pub(super) reach: f64,
 }
 
-impl RouteEnvelope {
-    pub(super) const BOARD: Self = Self {
+impl BoardEnvelope {
+    pub(super) const LEGACY: Self = Self {
         fuel: FUEL_CAPACITY,
         capacity: FUEL_CAPACITY,
         reach: BOARD_REACH_LY,
     };
 
-    pub(super) fn from_collection(ledger: &Ledger, item: u64) -> Option<(Self, bool)> {
-        let (fuel, frozen) = collection_terms(item)?;
+    pub(super) fn from_fit(ledger: &Ledger, fuel: u16) -> Option<Self> {
         let capacity = fuel_capacity(ledger.fuel_storage_count());
-        (fuel <= capacity).then_some((
-            Self {
-                fuel,
-                capacity,
-                reach: ledger.jump_reach_ly(),
-            },
-            frozen,
-        ))
+        (fuel <= capacity).then(|| Self {
+            fuel,
+            capacity,
+            reach: ledger.jump_reach_ly(),
+        })
     }
 
     pub(super) fn accepts(self, path: &[SystemId]) -> bool {
@@ -101,7 +110,27 @@ impl RouteEnvelope {
 }
 
 #[derive(Default)]
+pub(super) struct BoardSnapshots(Vec<(SystemId, usize, BoardEnvelope)>);
+
+impl BoardSnapshots {
+    pub(super) fn get(&self, dock: DockContext, revision: usize) -> Option<BoardEnvelope> {
+        self.0
+            .iter()
+            .find(|(system, saved_revision, _)| {
+                *system == dock.system() && *saved_revision == revision
+            })
+            .map(|(_, _, envelope)| *envelope)
+    }
+
+    pub(super) fn remember(&mut self, dock: DockContext, revision: usize, envelope: BoardEnvelope) {
+        self.0.retain(|(system, _, _)| *system != dock.system());
+        self.0.push((dock.system(), revision, envelope));
+    }
+}
+
+#[derive(Default)]
 pub(super) struct Dispatch {
+    boards: BoardSnapshots,
     pub(super) records: Vec<DispatchRecord>,
     pub(super) events: u64,
     pub(super) earnings: u32,
@@ -109,7 +138,7 @@ pub(super) struct Dispatch {
 
 pub(super) fn board_draws(
     dock: DockContext,
-    envelope: RouteEnvelope,
+    envelope: BoardEnvelope,
     digest: &str,
     board: &str,
     revision: usize,
@@ -179,16 +208,23 @@ impl Dispatch {
             .last()
             .filter(|record| record.terminal.is_none())
     }
-    fn offers(&self, dock: DockContext, envelope: RouteEnvelope) -> Vec<DispatchOffer> {
-        if self.active().is_some() || !MARKETS_V1.contains(&dock.system()) {
-            return Vec::new();
-        }
-        let revision = self
-            .records
+    fn revision(&self, dock: DockContext) -> usize {
+        self.records
             .iter()
             .filter(|r| r.issuer.system() == dock.system())
             .count()
-            * 2;
+            * 2
+    }
+
+    pub(super) fn board(&self, dock: DockContext) -> Option<BoardEnvelope> {
+        self.boards.get(dock, self.revision(dock))
+    }
+
+    fn offers_with(&self, dock: DockContext, envelope: BoardEnvelope) -> Vec<DispatchOffer> {
+        if self.active().is_some() || !MARKETS_V1.contains(&dock.system()) {
+            return Vec::new();
+        }
+        let revision = self.revision(dock);
         board_draws(dock, envelope, DISPATCH_DIGEST, "sealed-dispatch", revision)
             .into_iter()
             .enumerate()
@@ -201,10 +237,6 @@ impl Dispatch {
                 path,
             })
             .collect()
-    }
-
-    fn frozen_offers(&self, dock: DockContext) -> Vec<DispatchOffer> {
-        self.offers(dock, RouteEnvelope::BOARD)
     }
 
     pub(super) fn settle_carrier_loss(
@@ -263,19 +295,45 @@ impl Ledger {
         action: DispatchAction,
     ) -> Result<(), ModuleError> {
         match action {
+            DispatchAction::OpenBoard => {
+                let fuel =
+                    u16::try_from(event.item).map_err(|_| ModuleError::DispatchUnavailable)?;
+                let envelope =
+                    BoardEnvelope::from_fit(self, fuel).ok_or(ModuleError::DispatchUnavailable)?;
+                let revision = self.dispatch.revision(event.dock);
+                if self.dispatch.board(event.dock).is_some()
+                    || self.dispatch.offers_with(event.dock, envelope).is_empty()
+                {
+                    return Err(ModuleError::DispatchUnavailable);
+                }
+                self.dispatch
+                    .boards
+                    .remember(event.dock, revision, envelope);
+            }
             DispatchAction::Collect(row) => {
-                let (envelope, frozen) = RouteEnvelope::from_collection(self, event.item)
-                    .ok_or(ModuleError::DispatchUnavailable)?;
-                let offers = if frozen {
-                    self.dispatch.frozen_offers(event.dock)
-                } else {
-                    // Existing rehearsal saves retain the route quoted at their actual collection.
-                    self.dispatch.offers(event.dock, envelope)
+                let (fuel, board) =
+                    collection_terms(event.item).ok_or(ModuleError::DispatchUnavailable)?;
+                let current =
+                    BoardEnvelope::from_fit(self, fuel).ok_or(ModuleError::DispatchUnavailable)?;
+                let quoted = match board {
+                    CollectionBoard::AtCollection if self.dispatch.board(event.dock).is_none() => {
+                        current
+                    }
+                    CollectionBoard::LegacyFixed if self.dispatch.board(event.dock).is_none() => {
+                        BoardEnvelope::LEGACY
+                    }
+                    CollectionBoard::Observed => self
+                        .dispatch
+                        .board(event.dock)
+                        .ok_or(ModuleError::DispatchUnavailable)?,
+                    _ => return Err(ModuleError::DispatchUnavailable),
                 };
-                let offer = offers
+                let offer = self
+                    .dispatch
+                    .offers_with(event.dock, quoted)
                     .into_iter()
                     .find(|o| o.row == row)
-                    .filter(|offer| !frozen || envelope.accepts(&offer.path))
+                    .filter(|offer| current.accepts(&offer.path))
                     .ok_or(ModuleError::DispatchUnavailable)?;
                 self.dispatch.records.push(DispatchRecord {
                     issuer: event.dock,
@@ -328,6 +386,9 @@ impl State {
         let mut active = 0;
         for event in &self.events {
             if let ModuleAction::Dispatch(action) = event.action {
+                if action == DispatchAction::OpenBoard {
+                    continue;
+                }
                 active = usize::from(matches!(action, DispatchAction::Collect(_)));
                 total += active;
             }
@@ -352,7 +413,29 @@ impl World {
         let Ok(ledger) = self.modular.ledger(self, account) else {
             return Vec::new();
         };
-        ledger.dispatch.frozen_offers(dock)
+        ledger
+            .dispatch
+            .board(dock)
+            .or_else(|| BoardEnvelope::from_fit(&ledger, account.fuel_tenths()))
+            .map_or_else(Vec::new, |envelope| {
+                ledger.dispatch.offers_with(dock, envelope)
+            })
+    }
+
+    /// A successful first opening is a saved command. Reading or opening an empty board changes no state.
+    pub fn dispatch_board_needs_opening(&self) -> bool {
+        let Some(dock) = self.current_dock_context() else {
+            return false;
+        };
+        let Some(account) = &self.commander_account else {
+            return false;
+        };
+        let Ok(ledger) = self.modular.ledger(self, account) else {
+            return false;
+        };
+        ledger.dispatch.board(dock).is_none()
+            && BoardEnvelope::from_fit(&ledger, account.fuel_tenths())
+                .is_some_and(|value| !ledger.dispatch.offers_with(dock, value).is_empty())
     }
     pub fn dispatch_records(&self) -> Vec<DispatchRecord> {
         if self
@@ -540,6 +623,37 @@ mod tests {
             confirm(&mut world, DispatchAction::Collect(1));
             confirm(&mut world, DispatchAction::Abandon);
         }
+        let dock = world
+            .current_dock_context()
+            .unwrap_or_else(|| panic!("missing Renas berth"));
+        let account = world
+            .commander_account
+            .as_ref()
+            .unwrap_or_else(|| panic!("missing account"));
+        let mut ledger = world
+            .modular
+            .ledger(&world, account)
+            .unwrap_or_else(|error| panic!("{error:?}"));
+        let opening = Event {
+            xyzzy: false,
+            action: ModuleAction::Dispatch(DispatchAction::OpenBoard),
+            item: 50,
+            dock,
+            tick: world.snapshot().tick,
+            revision: account.revision() + 1,
+        };
+        ledger
+            .apply_dispatch(opening, DispatchAction::OpenBoard)
+            .unwrap_or_else(|error| panic!("{error:?}"));
+        let envelope = ledger
+            .dispatch
+            .board(dock)
+            .unwrap_or_else(|| panic!("missing observed board"));
+        let fifty = ledger.dispatch.offers_with(dock, envelope);
+        assert_eq!(fifty[1].board_revision, 4);
+        assert_eq!(fifty[1].path, [SystemId::RENAS, SystemId::AVENOR]);
+
+        confirm(&mut world, DispatchAction::OpenBoard);
         let offers = world.dispatch_offers();
         assert_eq!(offers[1].row, 3);
         assert_eq!(offers[1].board_revision, 4);
@@ -580,6 +694,33 @@ mod tests {
         let records = cold(&world).dispatch_records();
         assert_eq!(records[2].offer, offers[1]);
         assert_eq!(records[2].terminal, None);
+    }
+
+    #[test]
+    fn sealed_dispatch_empty_first_open_can_generate_after_paid_refuel() {
+        let mut world = World::new_commander(41009).unwrap_or_else(|error| panic!("{error:?}"));
+        for destination in [SystemId::RENAS, SystemId::AVENOR, SystemId::RENAS] {
+            journey(&mut world, destination);
+        }
+        assert_eq!(world.snapshot().navigation.map(|n| n.fuel_units), Some(28));
+        assert!(world.dispatch_offers().is_empty());
+        assert!(!world.dispatch_board_needs_opening());
+        let open = ModuleAction::Dispatch(DispatchAction::OpenBoard);
+        assert_eq!(
+            world.review_module(open, world.snapshot().tick),
+            Err(ModuleError::DispatchUnavailable)
+        );
+        world = cold(&world);
+        world
+            .request_refuel(world.snapshot().tick)
+            .unwrap_or_else(|error| panic!("{error:?}"));
+        assert!(world.dispatch_board_needs_opening());
+        confirm(&mut world, DispatchAction::OpenBoard);
+        let offers = world.dispatch_offers();
+        assert_eq!(offers.len(), 3);
+        let continued = cold(&world);
+        assert_eq!(continued.dispatch_offers(), offers);
+        assert!(!continued.dispatch_board_needs_opening());
     }
 
     #[test]
