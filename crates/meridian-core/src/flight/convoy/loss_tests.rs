@@ -112,7 +112,20 @@ fn partial_depot_custody_survives_the_other_carriers_fatal_solar_approach() -> R
     assert_eq!(convoy.delivery(Carrier::Lead), Some(lead));
     assert!(convoy.begin_transit(ship, &chart).is_err());
     convoy.step(&station, coast)?;
-    let restored = ConvoyTransport::from_checkpoint(&world, &convoy.checkpoint(), convoy.tick)?;
+    let mut commander = World::new_commander(19429).map_err(|e| e.to_string())?;
+    let mut escort = ConvoyEscort::new(&convoy);
+    let restored =
+        ConvoyTransport::replay_observed(&world, &convoy.checkpoint(), convoy.tick, |t| {
+            commander
+                .step(FlightInput::default())
+                .map_err(|_| "Commander clock did not advance")?;
+            let status = escort.observe(&commander, t)?;
+            if t.loss(ship).is_some() {
+                assert_eq!(status, FormationStatus::Separated);
+                assert_eq!(escort.last_change().map(|c| c.tick), Some(loss.tick));
+            }
+            Ok(())
+        })?;
     assert_eq!(restored, convoy);
     eprintln!(
         "Lead delivered at {}, trail lost both original units in Navidor at {}. Cold depot receipt and exact loss restored.",

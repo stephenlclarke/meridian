@@ -108,6 +108,9 @@ impl ConvoyEscort {
             return Err("Escort observation belongs to another flight or tick");
         }
         let nav = s.navigation.ok_or("Commander navigation unavailable")?;
+        if transport.vessels.iter().any(|v| v.loss.is_some()) {
+            return Ok(self.update(FormationStatus::Separated, s.tick, nav.system, nav.visit));
+        }
         if nav
             .travel
             .is_some_and(|t| t.destination == SystemId::NAVIDOR)
@@ -155,12 +158,21 @@ impl ConvoyEscort {
             (FormationStatus::Separated, true) => FormationStatus::Rejoined,
             (phase, _) => phase,
         };
+        Ok(self.update(next, s.tick, nav.system, nav.visit))
+    }
+    fn update(
+        &mut self,
+        next: FormationStatus,
+        tick: u64,
+        system: SystemId,
+        player_visit: u64,
+    ) -> FormationStatus {
         if next != self.status {
             let change = FormationChange {
                 status: next,
-                tick: s.tick,
-                system: nav.system,
-                player_visit: nav.visit,
+                tick,
+                system,
+                player_visit,
             };
             if next == FormationStatus::OnStation {
                 self.first_contact = Some(change);
@@ -168,8 +180,8 @@ impl ConvoyEscort {
             self.last_change = Some(change);
             self.status = next;
         }
-        self.previous_tick = s.tick;
-        Ok(self.status)
+        self.previous_tick = tick;
+        self.status
     }
 }
 fn tracks_slot(member: MotionFrame, lead: MotionFrame, offset: f64, radius: f64) -> bool {
