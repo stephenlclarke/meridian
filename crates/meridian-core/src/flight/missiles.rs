@@ -4,6 +4,7 @@ use super::{CombatIdentity, FlightMode, PracticeBeaconId, Snapshot, StepError, W
 use crate::docking::Vec3;
 use core::fmt;
 mod geometry;
+pub(super) use geometry::pose as sight_ray;
 mod npc;
 mod persistence;
 pub(super) struct RetainedBeam<'a> {

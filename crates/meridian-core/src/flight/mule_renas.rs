@@ -5,8 +5,8 @@ use crate::mule::MuleHullSource;
 use crate::traffic::mule_validation::State;
 
 pub(super) struct HistoricMuleCollider {
-    source: MuleHullSource,
-    pose: RigidPose,
+    pub(super) source: MuleHullSource,
+    pub(super) pose: RigidPose,
 }
 
 impl World {

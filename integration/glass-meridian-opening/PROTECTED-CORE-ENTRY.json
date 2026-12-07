@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "glass-meridian-opening",
+  "undoBefore": [
+    "player-laser-fittings",
+    "sh026-harrier",
+    "sh027-ibex",
+    "sh029-okapi",
+    "sh032-panther-explorer",
+    "sh037-vulture-mk-i"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/glass-meridian-opening/PROTECTED-CORE-INVERSE.json",
+  "sha256": "32d939a96f409de08e2037b6c758241574f82e695ca76335e2ed92cccadaa7fb",
+  "base": "b8611bbc58ef49c135957eecdb1a321b9915d5e1",
+  "label": "Original Glass Meridian opening"
+}

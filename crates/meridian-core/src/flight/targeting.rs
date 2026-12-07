@@ -6,6 +6,7 @@ use crate::docking::{RigidPose, Vec3};
 use crate::equipment::{TargetingTier, WorkTarget, WorkTargetId, WorkTargetRole};
 use crate::navigation::SystemId;
 use crate::traffic::{NpcId, NpcPhase, NpcSnapshot, Population};
+pub(super) mod discovery;
 mod wreck_avoidance;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1210,6 +1211,124 @@ mod tests {
             world.step(FlightInput::default()).unwrap();
         }
         panic!("real local trader did not appear");
+    }
+
+    #[test]
+    fn fleet_identification_requires_live_selected_ship_and_durable_publication() {
+        let mut world = fitted(TargetingTier::Identification);
+        let actor = actual_ship(&mut world);
+        let tick = world.snapshot().tick;
+        assert!(
+            world
+                .prepare_visible_ship(actor.id, tick)
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            world
+                .cycle_targeting(tick, viewport(vec![actor.id]))
+                .unwrap()
+        );
+        assert_eq!(world.unidentified_selected_ship().unwrap().id, actor.id);
+        for view in [FlightView::Rear, FlightView::Left, FlightView::Right] {
+            world.request_flight_view(view, tick).unwrap();
+            assert_eq!(
+                world.targeting_snapshot().unwrap().identity,
+                TargetIdentity::Ship(actor.id)
+            );
+            assert!(world.unidentified_selected_ship().is_none());
+            assert!(
+                world
+                    .prepare_visible_ship(actor.id, tick)
+                    .unwrap()
+                    .is_none()
+            );
+            assert_eq!(world.identified_ship_count(), 0);
+        }
+        world.request_flight_view(FlightView::Front, tick).unwrap();
+        // The selected trader can initially be outside the camera. Fly the real
+        // fitted tracker until a hull triangle enters the current front viewport.
+        let mut acquired = false;
+        for _ in 0..900 {
+            if world
+                .prepare_visible_ship(actor.id, world.snapshot().tick)
+                .unwrap()
+                .is_some()
+            {
+                acquired = true;
+                break;
+            }
+            world.step(FlightInput::default()).unwrap();
+        }
+        assert!(acquired, "trader never entered the front viewport");
+        let tick = world.snapshot().tick;
+
+        assert!(
+            world
+                .prepare_visible_ship(actor.id, tick + 1)
+                .unwrap()
+                .is_none()
+        );
+        let opening = world.save_bytes().unwrap();
+        let pending = world.prepare_visible_ship(actor.id, tick).unwrap().unwrap();
+        assert_eq!(
+            pending.publish_with(|_| Err::<(), _>("read-only store")),
+            Err("read-only store")
+        );
+        assert_eq!(world.save_bytes().unwrap(), opening);
+        let bytes = world
+            .prepare_visible_ship(actor.id, tick)
+            .unwrap()
+            .unwrap()
+            .publish_with(|data| Ok::<_, ()>(data.to_vec()))
+            .unwrap();
+        assert_eq!(world.identified_ship_count(), 1);
+        assert!(world.unidentified_selected_ship().is_none());
+        assert_eq!(world.save_bytes().unwrap(), bytes);
+        let mut snapshot = world.snapshot();
+        let mut pose = crate::save::Writer::new();
+        crate::flight::practice::RecordedPose::from_snapshot(snapshot).encode(&mut pose);
+        let [x, y, z, w] = snapshot.orientation;
+        snapshot.orientation = [-z, w, x, -y];
+        let mut reversed = crate::save::Writer::new();
+        crate::flight::practice::RecordedPose::from_snapshot(snapshot).encode(&mut reversed);
+        world.step(FlightInput::default()).unwrap();
+        let history = world.save_bytes().unwrap();
+        let tag = history.windows(8).rposition(|w| w == b"MFLD0001").unwrap();
+        let at = tag
+            + history[tag..]
+                .windows(pose.bytes.len())
+                .position(|w| w == pose.bytes)
+                .unwrap();
+        for bad_view in [false, true] {
+            let mut damaged = history.clone();
+            if bad_view {
+                damaged[tag + 10] = 1;
+            } else {
+                damaged[at..at + pose.bytes.len()].copy_from_slice(&reversed.bytes);
+            }
+            let end = damaged.len() - 8;
+            let hash = crate::save::checksum(&damaged[..end]);
+            damaged[end..].copy_from_slice(&hash.to_le_bytes());
+            assert!(World::from_save_bytes(&damaged).is_err());
+        }
+        let cold = World::from_save_bytes(&bytes).unwrap();
+        assert_eq!(cold.identified_ship_count(), 1);
+        assert!(cold.targeting_snapshot().is_none());
+        let mut basic = fitted(TargetingTier::Basic);
+        let actor = actual_ship(&mut basic);
+        let tick = basic.snapshot().tick;
+        assert!(
+            basic
+                .cycle_targeting(tick, viewport(vec![actor.id]))
+                .unwrap()
+        );
+        assert!(
+            basic
+                .prepare_visible_ship(actor.id, tick)
+                .unwrap()
+                .is_none()
+        );
     }
 
     #[test]

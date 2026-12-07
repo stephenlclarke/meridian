@@ -139,6 +139,14 @@ impl FreightSession {
 }
 
 impl World {
+    /// Three distinct actual system visits are part of Captain Venn's commission.
+    /// This query also works on existing commanders through their validated jump history.
+    pub fn logged_main_station_systems(&self) -> Option<Vec<SystemId>> {
+        self.commander_account.as_ref()?;
+        self.state.station?;
+        Some(self.jump_journal.visited_systems())
+    }
+
     pub fn mission_snapshot(&self) -> Option<MissionSnapshot> {
         self.freight_session
             .as_ref()
@@ -737,6 +745,73 @@ mod tests {
         );
     }
 
+    #[test]
+    fn fleet_identification_retains_the_real_renas_mule_after_its_only_visit() {
+        let mut world = World::new_commander(501).unwrap();
+        let (job, units) = accept(&mut world);
+        travel_to_receiving_station(&mut world);
+        let receiver = world.station_contacts()[0];
+        world
+            .request_contact(receiver, world.snapshot().tick)
+            .unwrap();
+        for unit in units {
+            let review = reviewed(
+                &mut world,
+                Command::ReviewReceiving {
+                    actor: receiver.actor(),
+                    job,
+                },
+            );
+            command(
+                &mut world,
+                Command::Confirm {
+                    review,
+                    choice: Choice::ReceiveOne(unit),
+                },
+            )
+            .unwrap();
+        }
+        let tick = world.snapshot().tick;
+        let fit = world.review_xyzzy(crate::XyzzyAction::Enter, tick).unwrap();
+        world.prepare_xyzzy(fit, tick).unwrap().commit();
+        world.request_launch(tick).unwrap();
+        world.step(FlightInput::default()).unwrap();
+        let mule = *world.mule_actor_snapshot().unwrap().actor();
+        let viewport = crate::TargetingViewport {
+            size: [1280, 720],
+            front: vec![mule.id],
+        };
+        let tick = world.snapshot().tick;
+        assert!(world.cycle_targeting(tick, viewport).unwrap());
+        assert_eq!(world.unidentified_selected_ship().unwrap().id, mule.id);
+        // Fly out until the actual first-hit line to the berthed hull clears the station.
+        let mut logged = false;
+        for _ in 0..1800 {
+            let tick = world.snapshot().tick;
+            if let Some(record) = world.prepare_visible_ship(mule.id, tick).unwrap() {
+                record.publish_with(|_| Ok::<_, ()>(())).unwrap();
+                logged = true;
+                break;
+            }
+            world
+                .step(FlightInput {
+                    throttle: 0.2,
+                    ..Default::default()
+                })
+                .unwrap();
+        }
+        assert!(logged, "the registered Mule was never in clear sight");
+        let mut cold = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+        assert_eq!(cold.identified_ship_count(), 1);
+        cold.request_jump(SystemId::AVENOR, cold.snapshot().tick)
+            .unwrap();
+        for _ in 0..BASIC_SPOOL_TICKS {
+            cold.step(FlightInput::default()).unwrap();
+        }
+        assert!(cold.mule_actor_snapshot().is_none());
+        let cold = World::from_save_bytes(&cold.save_bytes().unwrap()).unwrap();
+        assert_eq!(cold.identified_ship_count(), 1);
+    }
     fn return_to_renas_berth(world: &mut World) {
         use super::super::{FIXED_DELTA_SECONDS, YAW_RATE};
         for _ in 0..80 {

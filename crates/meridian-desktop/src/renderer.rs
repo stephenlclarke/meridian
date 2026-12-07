@@ -379,6 +379,39 @@ impl Renderer {
         )
     }
 
+    /// The selected live ship must contribute a triangle to the actual front flight viewport.
+    pub(crate) fn selected_ship_visible(
+        &mut self,
+        world: &meridian_core::World,
+        actor: meridian_core::traffic::NpcSnapshot,
+    ) -> Result<bool, String> {
+        if self.is_zero_sized() {
+            return Ok(false);
+        }
+        let snapshot = world.snapshot();
+        let station = StationScene {
+            pose: snapshot.station.ok_or("No current orbital")?,
+            port: world.station_port().ok_or("No station geometry")?,
+            docked: false,
+        };
+        let camera = self.targeting_camera(&snapshot, &station)?;
+        let size = self.scanner_viewport();
+        let projection = flight_projection(size[0], size[1]);
+        let mesh = match actor.hull_id {
+            "SH025" => &self.ship,
+            "SH001" => {
+                if self.target_mule_mesh.is_none() {
+                    self.target_mule_mesh = Some(crate::mule_render::targeting_vertices()?);
+                }
+                self.target_mule_mesh
+                    .as_ref()
+                    .ok_or("Missing Mule geometry")?
+            }
+            _ => return Ok(false),
+        };
+        Ok(targeting::visible(mesh, camera, actor.pose, projection))
+    }
+
     pub fn scanner_viewport(&self) -> [u32; 2] {
         self.cockpit_viewport(false)
     }

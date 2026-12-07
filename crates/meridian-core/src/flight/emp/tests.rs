@@ -657,6 +657,7 @@ fn actual_secret_base_release_spends_once_drains_shield_and_preserves_hull_cargo
         mule_renas: None,
         state: w.state,
         traffic: w.traffic.clone(),
+        discovery: w.discovery.clone(),
         targeting: w.targeting.clone(),
         auto_docking: w.auto_docking,
         mining: w.mining.clone(),

@@ -941,6 +941,42 @@ mod tests {
     }
 
     #[test]
+    fn station_log_counts_distinct_loaded_systems_and_survives_continue() {
+        assert_eq!(World::new().logged_main_station_systems(), None);
+        let mut world = launched(51);
+        assert_eq!(
+            world.logged_main_station_systems().unwrap(),
+            [SystemId::AVENOR]
+        );
+        world
+            .request_jump(SystemId::RENAS, world.snapshot().tick)
+            .unwrap();
+        assert_eq!(
+            world.logged_main_station_systems().unwrap(),
+            [SystemId::AVENOR]
+        );
+        for _ in 0..BASIC_SPOOL_TICKS {
+            world.step(FlightInput::default()).unwrap();
+        }
+        assert!(world.current_dock_context().is_none());
+        let systems = [SystemId::AVENOR, SystemId::RENAS];
+        assert_eq!(world.logged_main_station_systems().unwrap(), systems);
+        let mut restored = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+        assert_eq!(restored.logged_main_station_systems().unwrap(), systems);
+        jump(&mut restored, SystemId::AVENOR);
+        assert_eq!(restored.logged_main_station_systems().unwrap(), systems);
+        let navidor = SystemId {
+            galaxy: 0,
+            system: 164,
+        };
+        jump(&mut world, navidor);
+        let three = [SystemId::AVENOR, SystemId::RENAS, navidor];
+        assert_eq!(world.logged_main_station_systems().unwrap(), three);
+        let restored = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+        assert_eq!(restored.logged_main_station_systems().unwrap(), three);
+    }
+
+    #[test]
     fn destination_context_requires_actual_public_flight_and_physical_entry() {
         let mut world = World::new_commander(41).unwrap();
         let source = world.current_dock_context().unwrap();

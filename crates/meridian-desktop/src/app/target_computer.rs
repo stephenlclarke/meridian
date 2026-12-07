@@ -19,6 +19,31 @@ impl App {
             .map(|target| with_work_status(target, world.automatic_work_status()))
     }
 
+    pub(super) fn observe_selected_ship(&mut self) {
+        let Some(actor) = self.game.world.unidentified_selected_ship() else {
+            return;
+        };
+        let Some(renderer) = self.renderer.as_mut() else {
+            return;
+        };
+        match renderer
+            .selected_ship_visible(&self.game.world, actor)
+            .and_then(|visible| {
+                if visible {
+                    self.game
+                        .identify_visible_ship(actor, renderer.scanner_viewport())
+                } else {
+                    Ok(None)
+                }
+            }) {
+            Ok(Some(message)) => self.notice.set(message),
+            Err(error) => self
+                .notice
+                .set(format!("Ship identification could not be saved: {error}")),
+            Ok(None) => {}
+        }
+    }
+
     pub(super) fn cycle_computer_target(&mut self) {
         // Scanner membership comes from World, not camera clipping or fitted equipment.
         let size = self

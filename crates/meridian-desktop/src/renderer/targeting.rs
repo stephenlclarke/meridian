@@ -28,6 +28,22 @@ fn relative(camera: RigidPose, pose: RigidPose, source: [f32; 3]) -> [f32; 3] {
     [local.x as f32, local.y as f32, local.z as f32]
 }
 
+use meridian_core::ship_visibility::triangle_visible;
+
+pub(super) fn visible(
+    mesh: &[Vertex],
+    camera: RigidPose,
+    pose: RigidPose,
+    projection: [f32; 4],
+) -> bool {
+    mesh.as_chunks::<3>().0.iter().any(|triangle| {
+        triangle_visible(
+            std::array::from_fn(|i| relative(camera, pose, triangle[i].position)),
+            projection,
+        )
+    })
+}
+
 /// The same physical asteroid corners and face ordering as the ordinary belt renderer.
 pub(super) fn asteroid_model(body: &meridian_core::mining::AsteroidSnapshot) -> Vec<Vertex> {
     mineral_model(body.vertices, body.position)
@@ -292,6 +308,23 @@ mod tests {
     use meridian_core::{
         TargetIdentity, TargetMode, equipment::TargetingTier, navigation::SystemId,
     };
+    #[test]
+    fn actual_triangle_crossing_view_counts_without_visible_vertices() {
+        let projection = [1.0, 1.6, 1.0, 20_000.0];
+        assert!(triangle_visible(
+            [[-10.0, -10.0, 4.0], [10.0, -10.0, 4.0], [0.0, 10.0, 4.0]],
+            projection
+        ));
+        assert!(!triangle_visible(
+            [[8.0, 0.0, 4.0], [9.0, 1.0, 4.0], [10.0, -1.0, 4.0]],
+            projection
+        ));
+        assert!(!triangle_visible(
+            [[-1.0, -1.0, -4.0], [1.0, -1.0, -4.0], [0.0, 1.0, -4.0]],
+            projection
+        ));
+    }
+
     #[test]
     fn cue_uses_supplied_projection_and_tiny_drawable_produces_no_vertices() {
         let camera = RigidPose {

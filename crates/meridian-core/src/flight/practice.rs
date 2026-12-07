@@ -116,12 +116,12 @@ pub struct PracticeSnapshot {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct RecordedPose {
+pub(in crate::flight) struct RecordedPose {
     position: [f32; 3],
     orientation: [f32; 4],
 }
 impl RecordedPose {
-    fn from_snapshot(snapshot: Snapshot) -> Self {
+    pub(in crate::flight) fn from_snapshot(snapshot: Snapshot) -> Self {
         Self {
             position: snapshot.position,
             orientation: snapshot.orientation,

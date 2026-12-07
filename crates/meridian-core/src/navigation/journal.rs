@@ -234,6 +234,20 @@ impl JumpJournal {
     pub(crate) fn append_ecm_start(&mut self, start: EcmJumpStart) {
         self.ecm_starts.push(start);
     }
+    /// Original main orbitals loaded on this career, in first-visit order.
+    /// A completed jump installs the original station scene before publishing the leg.
+    pub(crate) fn visited_systems(&self) -> Vec<SystemId> {
+        let mut seen = std::collections::HashSet::from([SystemId::AVENOR]);
+        std::iter::once(SystemId::AVENOR)
+            .chain(
+                self.legs
+                    .iter()
+                    .map(|leg| leg.destination)
+                    .filter(|id| seen.insert(*id)),
+            )
+            .collect()
+    }
+
     pub(crate) fn completed_timing(&self, visit: u64) -> Result<Option<JumpTiming>, SaveError> {
         let Some(leg) = self.legs.iter().find(|leg| leg.source_visit == visit) else {
             return Ok(None);
