@@ -6,7 +6,6 @@ The Mac core run on `a43df465` passed 880 tests. The owner's earned commander se
 
 The three focused convoy tests passed on `2dc199fc`. The player save was opened in a fresh World after the first deposit and again after the second. Both replays rebuilt the escort observer from the earned opening and real pilot inputs. An incomplete journal and a commander who had since departed were refused. Strict core all-targets Clippy and all 115 protected source checks passed. This provides a physical replay for development. Ordinary profile publication, paid board admission, verified C08 accreditation, trusted product entitlement and funded settlement remain open.
 
-
 On `0672f139` four focused convoy tests passed. A lead carrier deposited its original two units at 8,255. The other ship suffered fatal solar exposure in Navidor at 10,062. The cold transport replay retained its exact pilot, cargo and terminal position and kept the lead's depot receipt. The flight uses the original system sun and the same cabin temperature calculation as the ordinary commander. The escort reports separation when either carrier is lost. Damage from hostile encounters and a native operator run remain open.
 
 ## Mamanar main orbital
