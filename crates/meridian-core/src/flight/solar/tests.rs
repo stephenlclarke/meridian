@@ -1899,3 +1899,60 @@ fn c08_same_physical_ark_accelerates_and_crosses_its_own_disk_before_fuel_debit(
         (player_credits, player_fuel)
     );
 }
+
+#[test]
+#[cfg(c08_original_crew_log_pack)]
+#[ignore = "requires a real waypoint exported by the C08 private ark journey"]
+fn c08_cevilis_admits_distinct_original_empty_tender_two_person_launch_and_recorder() {
+    use crate::{CevilisRole, InductionAction};
+    let bytes =
+        std::fs::read(std::env::var_os("MERIDIAN_C08_LARERIA_CHECKPOINT").unwrap()).unwrap();
+    let mut w = World::from_save_bytes(&bytes).unwrap();
+    assert!(w.wayfarer_cevilis_actors().is_none());
+    let reviewed = w.review_wayfarer_induction().unwrap();
+    assert_eq!(reviewed.action(), InductionAction::ReceiveArk);
+    w.confirm_wayfarer_induction(&reviewed, |_| Ok(())).unwrap();
+    w.request_refuel(w.snapshot().tick).unwrap();
+    launch(&mut w);
+    w.request_jump(SystemId::CEVILIS, w.snapshot().tick)
+        .unwrap();
+    let ticks = w
+        .snapshot()
+        .navigation
+        .unwrap()
+        .travel
+        .unwrap()
+        .remaining_ticks;
+    for _ in 0..ticks {
+        w.step(FlightInput::default()).unwrap();
+    }
+    assert!(w.wayfarer_cevilis_actors().is_none());
+    let first = w.original_service_occupancy();
+    for _ in 0..6 {
+        w.step(FlightInput::default()).unwrap();
+    }
+    let actors = w.wayfarer_cevilis_actors().unwrap();
+    assert_eq!(
+        actors.map(|a| (a.role, a.crew)),
+        [
+            (CevilisRole::Tender, 0),
+            (CevilisRole::Launch, 2),
+            (CevilisRole::Recorder, 0)
+        ]
+    );
+    assert_eq!(actors[1].pose.position.x - actors[0].pose.position.x, 300.);
+    assert_eq!(actors[2].pose.position.z - actors[0].pose.position.z, 100.);
+    let cold = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();
+    assert_eq!(cold.wayfarer_cevilis_actors().unwrap(), actors);
+    assert_eq!(cold.original_service_occupancy(), first);
+    let pack = std::env::var_os("MERIDIAN_C08_DEVELOPMENT_CREW_LOG_PACK").unwrap();
+    let original: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(std::path::Path::new(&pack).join("models/burro.json")).unwrap(),
+    )
+    .unwrap();
+    let archive: serde_json::Value = serde_json::from_slice(include_bytes!(
+        "../../../../../assets/fleet/sh029/native-export.json"
+    ))
+    .unwrap();
+    assert_eq!(original, archive["nativeDesign"]);
+}

@@ -297,7 +297,14 @@ pub(in crate::flight) fn replay_launch_step(
                 },
                 FlightMode::Launching,
             )
-        } else if world.ark_blocks_motion(owner.system, tick, data, before, after, angular) {
+        } else if world.induction_actor_blocks_motion(
+            owner.system,
+            tick,
+            data,
+            before,
+            after,
+            angular,
+        ) {
             (
                 Motion::Stopped {
                     input,
@@ -453,8 +460,9 @@ pub(super) fn replay_motion<'a>(
         input.pitch.abs() * pitch_rate + input.yaw.abs() * yaw_rate + input.roll.abs() * roll_rate,
     ) * f64::from(super::super::FIXED_DELTA_SECONDS);
     let next_tick = anchor.tick.checked_add(1).ok_or(INVALID)?;
-    let ark_blocked =
-        || world.ark_blocks_motion(anchor.system, next_tick, data, before, after, angular);
+    let ark_blocked = || {
+        world.induction_actor_blocks_motion(anchor.system, next_tick, data, before, after, angular)
+    };
     let asteroid_clear = || {
         world.mining_motion_clear_at_step(data, anchor.system, next_tick, before, after, angular)
     };

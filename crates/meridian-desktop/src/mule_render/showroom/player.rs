@@ -46,11 +46,31 @@ fn flight_uniforms(model: RigidPose, view: View, srgb: bool) -> Result<Uniforms,
 pub(crate) enum FlightModel {
     Medusa,
     Saiga,
+    Okapi,
+    CustodyRecorder,
 }
 impl FlightModel {
     fn visual(self) -> Result<Vec<super::VisualVertex>, &'static str> {
         match self {
             Self::Medusa => medusa::visual(),
+            Self::Okapi => super::authenticated_visual(
+                include_bytes!("../../../../../assets/fleet/sh029/native-visual.bin"),
+                0x5dd2_c770_55e7_ad03,
+                b"OKAPVIZ1",
+                120 * 3,
+            ),
+            Self::CustodyRecorder => {
+                let mut vertices = super::authenticated_visual(
+                    include_bytes!("../../../../../assets/fleet/sh058/native-visual.bin"),
+                    0xfe3f_2e4b_0997_8f6f,
+                    b"MUSKVIZ1",
+                    244 * 3,
+                )?;
+                for v in &mut vertices {
+                    v.position = v.position.map(|metres| metres * 0.2);
+                }
+                Ok(vertices)
+            }
             Self::Saiga => super::authenticated_visual(
                 include_bytes!("../../../../../assets/fleet/sh061/visual.bin"),
                 0x48ee_66cb_49b1_ca6f,

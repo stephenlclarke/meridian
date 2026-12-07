@@ -4,6 +4,8 @@ use std::path::Path;
 fn main() {
     println!("cargo::rustc-check-cfg=cfg(c08_original_development_pack)");
     println!("cargo::rustc-check-cfg=cfg(c08_original_ark_pack)");
+    println!("cargo::rustc-check-cfg=cfg(c08_original_crew_log_pack)");
+    println!("cargo::rerun-if-env-changed=MERIDIAN_C08_DEVELOPMENT_CREW_LOG_PACK");
     println!("cargo::rerun-if-env-changed=MERIDIAN_C08_DEVELOPMENT_PACK");
     println!("cargo::rerun-if-env-changed=MERIDIAN_C08_DEVELOPMENT_ARK_PACK");
     #[cfg(feature = "private-c08-development")]
@@ -22,6 +24,48 @@ fn main() {
             ],
         );
         println!("cargo::rustc-cfg=c08_original_development_pack");
+        if let Some(pack) = std::env::var_os("MERIDIAN_C08_DEVELOPMENT_CREW_LOG_PACK") {
+            verify_original_pack(
+                Path::new(&pack),
+                &[
+                    (
+                        "manifest.toml",
+                        "1eaaa253bb005b2927f42d5a78c36c92aaf2b171ca2145634ef22ec91b146bd4",
+                    ),
+                    (
+                        "scripts/main.lua",
+                        "ee936260f102ea9655740065abf4f82908b67e124331d69187cd925bfe6038dc",
+                    ),
+                    (
+                        "models/burro.json",
+                        "6849e1de018d7c555a5398d33a57c0ac8308950980503abf3733693559894055",
+                    ),
+                ],
+            );
+            let fleet = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fleet");
+            verify_original_pack(
+                &fleet,
+                &[
+                    (
+                        "sh029/contract.toml",
+                        "229d27ea2c5213bd0993c99b9545997e065673e578b7120829e5c6bd06dafc59",
+                    ),
+                    (
+                        "sh029/native-export.json",
+                        "57ce315d0c17fcc402f3bda4f94573fcc1f9fdee460ddadd12eccb42bb572473",
+                    ),
+                    (
+                        "sh058/contract.toml",
+                        "fd5f2d8a64762ab74e1849985e6cf3bf25184968e5cf6f7d6d15213eadd3b11c",
+                    ),
+                    (
+                        "sh058/native-export.json",
+                        "12d1d0a8d3c17a3c2996b6e2c0f1321beaee0d77371e3ea8292a75958836b2c8",
+                    ),
+                ],
+            );
+            println!("cargo::rustc-cfg=c08_original_crew_log_pack");
+        }
         if let Some(ark) = std::env::var_os("MERIDIAN_C08_DEVELOPMENT_ARK_PACK") {
             verify_original_pack(
                 Path::new(&ark),

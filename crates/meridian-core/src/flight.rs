@@ -93,7 +93,8 @@ mod c08_induction;
 mod profit_scan;
 mod services;
 pub use c08_induction::{
-    ArkFuelPurchase, ArkIdentity, ArkManifest, ArkStock, InductionAction, InductionReview,
+    ArkFuelPurchase, ArkIdentity, ArkManifest, ArkStock, CevilisActor, CevilisRole,
+    InductionAction, InductionReview,
 };
 pub use profit_scan::{ProfitDestination, ProfitDetail};
 mod medusa_lasers;
@@ -730,7 +731,7 @@ impl World {
                 return self.publish_step(stopped, Some(solar::Motion::Stopped { input, kind }));
             }
             if self.navigation.is_some_and(|nav| {
-                self.ark_blocks_motion(
+                self.induction_actor_blocks_motion(
                     nav.snapshot(0).system,
                     next.tick,
                     data,
@@ -1086,6 +1087,7 @@ impl World {
         self.try_ark_fuel_purchase();
         self.try_ark_relaunch();
         self.advance_ark_egress();
+        self.observe_cevilis_custodian();
         self.observe_flight_reception(flight_reception_start);
         if let Some((session, epoch)) = self.freight_session.as_mut().zip(mission_epoch) {
             session.rebind_dock(navigation.and_then(NavigationState::dock), epoch);

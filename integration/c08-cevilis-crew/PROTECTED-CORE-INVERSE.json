@@ -1,0 +1,79 @@
+{
+  "base": "d91ce1bb7cc32e79f3a286a384e7415be63aa836",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "c0b25138b5619b82f4c198921c8bfe5279f3e748b5a4892f1feec6d5233e9413",
+      "afterSHA256": "7ec66eafd558b3de0b104247ec92cfade9627206b0518211573c831d590569ed",
+      "hunks": [
+        {
+          "offset": 3901,
+          "before": "    ArkFuelPurchase, ArkIdentity, ArkManifest, ArkStock, InductionAction, InductionReview,\n",
+          "after": "    ArkFuelPurchase, ArkIdentity, ArkManifest, ArkStock, CevilisActor, CevilisRole,\n    InductionAction, InductionReview,\n"
+        },
+        {
+          "offset": 29459,
+          "before": "                self.ark_blocks_motion(\n",
+          "after": "                self.induction_actor_blocks_motion(\n"
+        },
+        {
+          "offset": 43197,
+          "before": "",
+          "after": "        self.observe_cevilis_custodian();\n"
+        }
+      ]
+    },
+    "flight/flight_reception.rs": {
+      "beforeSHA256": "bc11c99113664a5ab420f8a51c9f61273579c1446402edb852b72624825b9ddc",
+      "afterSHA256": "b3b2ec7535d695c68ab9a3815a6c7ca00e84b23656d8466c1a415d114c481b1a",
+      "hunks": [
+        {
+          "offset": 8912,
+          "before": "",
+          "after": "                + usize::from(self.c08.crew_log.is_some())\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "d2c7f1f0cc9f82211ca1d149b97af1f72b39b05d339c5cfacdd4a326891432b8",
+      "afterSHA256": "6e91c102416e2fc802c840b6b64b413174ac965a22a694b88df942ff8f2969ad",
+      "hunks": [
+        {
+          "offset": 671,
+          "before": "",
+          "after": "const INDUCTION_CREW_LOG: &[u8; 8] = b\"MERIND16\";\n"
+        },
+        {
+          "offset": 14050,
+          "before": "        w.bytes.extend(if self.c08.final_leg.started() {\n",
+          "after": "        w.bytes.extend(if self.c08.crew_log.is_some() {\n            INDUCTION_CREW_LOG\n        } else if self.c08.final_leg.started() {\n"
+        },
+        {
+          "offset": 20175,
+          "before": "",
+          "after": "                                        if let Some(log) = self.c08.crew_log {\n                                            log.encode(&mut w);\n                                            w.option(self.c08.crew_admission.as_ref(), |w, a| {\n                                                a.encode(w)\n                                            });\n                                        }\n"
+        },
+        {
+          "offset": 23395,
+          "before": "        let onward = &magic == INDUCTION_ARK_ONWARD;\n",
+          "after": "        let crew_log = &magic == INDUCTION_CREW_LOG;\n        let onward = crew_log || &magic == INDUCTION_ARK_ONWARD;\n"
+        },
+        {
+          "offset": 35076,
+          "before": "",
+          "after": "                    if crew_log {\n                        candidate.c08.crew_log =\n                            Some(super::c08_induction::crew_log::Registration::decode(\n                                &mut r, &candidate,\n                            )?);\n                        if r.bool()? {\n                            let admission = super::c08_induction::crew_log::Registration::decode(\n                                &mut r, &candidate,\n                            )?;\n                            if !candidate\n                                .c08\n                                .crew_log\n                                .is_some_and(|first| admission.follows(first))\n                            {\n                                return Err(SaveError::InvalidState(\"C08 Cevilis local admission\"));\n                            }\n                            candidate.c08.crew_admission = Some(admission);\n                        }\n                    }\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "19a297e3de5c8791314abe8ea656ca26d68e8e84548214612b57d9c5d2763004",
+      "afterSHA256": "2abd79b78884ff3a8eaae3cf0344f3b6d93c6762e2adbbed185412139046bd0b",
+      "hunks": [
+        {
+          "offset": 2967,
+          "before": "    ArkFuelPurchase, ArkIdentity, ArkManifest, ArkStock, InductionAction, InductionReview,\n",
+          "after": "    ArkFuelPurchase, ArkIdentity, ArkManifest, ArkStock, CevilisActor, CevilisRole,\n    InductionAction, InductionReview,\n"
+        }
+      ]
+    }
+  }
+}

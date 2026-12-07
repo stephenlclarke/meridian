@@ -10,11 +10,13 @@ pub(super) mod ark_motion;
 pub(super) mod ark_passage;
 pub(super) mod ark_relaunch;
 pub(super) mod clinic;
+pub(super) mod crew_log;
 use super::World;
 use super::cold_chain::Contact;
 use crate::navigation::{DockContext, DockOrigin, SystemId};
 use crate::save::{Reader, SaveError, Writer};
 pub use ark::{ArkIdentity, ArkManifest, ArkStock};
+pub use crew_log::{CevilisActor, CevilisRole};
 use std::sync::Arc;
 
 #[derive(Debug, Clone, Default)]
@@ -25,6 +27,8 @@ pub(super) struct State {
     pub(super) ark: Option<ark::Registration>,
     pub(super) ark_body: Option<ark_body::Admission>,
     pub(super) ark_egress: ark_motion::Motion,
+    pub(super) crew_admission: Option<crew_log::Registration>,
+    pub(super) crew_log: Option<crew_log::Registration>,
     pub(super) first_leg: ArkLeg,
     pub(super) final_leg: ArkLeg,
     pub(super) ark_relaunch: Option<ark_relaunch::Relaunch>,
