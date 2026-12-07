@@ -24,6 +24,8 @@ In a normal Fleet commander slot, dock and press **Ctrl+Shift+X**. Choose **Acti
 
 The development chart also reaches Mamanar’s main orbital from Avenor via Navidor and Orvia. In Mamanar, the SH025 can enter Dhole Haven through its own door and resume there after Continue. Press **U** on System at Avenor to review a four-tonne Field Relief consignment. At the Dhole Haven berth, use **U** to install the materials, then return to the desk for the engineer’s paid inspection. Development builds support single-hop travel along the [Cedamar clinic corridor](docs/CEDAMAR-CLINIC-CORRIDOR.md).
 
+The W06 development convoy flies two loaded SH025s from Avenor to Navidor. Its physical replay restores the escort and each carrier's receiving record from the earned commander and three pilot histories. The ordinary profile and the paid Contract Board still need integration. [Convoy development checks](docs/IMPLEMENTATION-STATUS.md#w06-development-convoy)
+
 At Cedamar’s main orbital, press **O** on System to review SENN’s permit for CDR-001. Fit targeting, salvage targeting and Fuel Scoops. Keep one tonne free. Fly to Celalen, select the recorder in front view and hold its surface in sight at 250–1,500 metres. Make a separate slow pass with the recorder below the nose to scoop it. Return the original to SENN at Cedamar for 650 CR. **Shift+O** reviews cancellation. A destroyed recorder ends this permit.
 
 ## Goshawk Explorer in the Ship Showroom
