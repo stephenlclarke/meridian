@@ -150,12 +150,32 @@ impl ConvoyPilotLog {
         {
             return Err("Incomplete or noncanonical escort flight");
         }
+        // Continue invalidates the previous UI review authority. Give both
+        // comparison copies the same fresh epoch and sequence before encoding.
+        let freight_floor = |w: &World| {
+            w.freight_session
+                .as_ref()
+                .map(|s| s.continue_floor())
+                .ok_or("Escort commander has no freight session")
+        };
+        let replay_floor = freight_floor(&world)?;
+        let live_floor = freight_floor(current)?;
+        let floor = (
+            replay_floor.0.max(live_floor.0),
+            replay_floor.1.max(live_floor.1),
+        );
         let canonical = |w: &World| {
             let bytes = w
                 .save_bytes()
                 .map_err(|_| "Invalid escort commander state")?;
-            World::from_save_bytes(&bytes)
-                .and_then(|restored| restored.save_bytes())
+            let mut copy =
+                World::decode_saved_world(&bytes).map_err(|_| "Invalid escort commander state")?;
+            copy.freight_session
+                .as_mut()
+                .ok_or("Escort commander has no freight session")?
+                .invalidate_after_continue(floor)
+                .map_err(|_| "Escort review authority exhausted")?;
+            copy.save_bytes()
                 .map_err(|_| "Invalid escort commander state")
         };
         if canonical(&world)? != canonical(current)? {

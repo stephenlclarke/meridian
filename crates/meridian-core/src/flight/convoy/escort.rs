@@ -345,6 +345,8 @@ mod tests {
             }
             if let Some(record) = escort.receiving_record(&world, &transport) {
                 assert!(partial);
+                world = World::from_save_bytes(&world.save_bytes().map_err(|e| e.to_string())?)
+                    .map_err(|e| e.to_string())?;
                 let (_, cold_transport, cold_escort) = ConvoyPilotLog::restore(
                     &opening,
                     &world,
@@ -366,6 +368,18 @@ mod tests {
                         .carriers
                         .map(|v| v.units.map(|u| (u.carrier, u.ordinal)))
                 );
+                world
+                    .request_launch(world.snapshot().tick)
+                    .map_err(|e| e.to_string())?;
+                assert!(matches!(
+                    ConvoyPilotLog::restore(
+                        &opening,
+                        &world,
+                        &pilot.checkpoint(),
+                        &transport.checkpoint()
+                    ),
+                    Err("Escort journey does not match current commander")
+                ));
                 return Ok(());
             }
         }
