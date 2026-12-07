@@ -21,9 +21,9 @@ pub(super) fn exit() -> RigidPose {
 }
 #[derive(Debug, Clone, Copy)]
 pub(in crate::flight) struct Arrival {
-    visit: u64,
+    pub(super) visit: u64,
     pub(super) tick: u64,
-    clock: u64,
+    pub(super) clock: u64,
 }
 impl Arrival {
     pub(in crate::flight) fn encode(self, w: &mut Writer) {
@@ -41,6 +41,14 @@ impl Arrival {
     pub(in crate::flight) fn validate(self, w: &World) -> Result<(), SaveError> {
         let (depart_tick, _) = w.c08.leg().motion.departed().ok_or(INVALID)?;
         let target = w.due_ark_at(self.clock).ok_or(INVALID)?;
+        self.validate_at(w, depart_tick, target)
+    }
+    pub(super) fn validate_at(
+        self,
+        w: &World,
+        depart_tick: u64,
+        target: SystemId,
+    ) -> Result<(), SaveError> {
         let (jumps, arrival) = w.jump_journal.visit_origin(self.visit);
         let berth = self
             .visit

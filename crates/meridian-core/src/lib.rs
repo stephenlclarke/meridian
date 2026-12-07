@@ -141,7 +141,7 @@ pub use flight::PreparedNavigationRoute;
 pub use flight::ShieldGrade;
 pub use flight::{
     ArkFuelPurchase, ArkIdentity, ArkManifest, ArkStock, CevilisActor, CevilisRescue, CevilisRole,
-    InductionAction, InductionReview,
+    CustodianFuelPurchase, InductionAction, InductionReview,
 };
 pub use flight::{ClinicAction, ClinicReview, PreparedClinic};
 pub use flight::{

@@ -5,7 +5,7 @@ pub(super) mod ark_berth;
 pub(super) mod ark_body;
 pub(super) mod ark_drive;
 pub(super) mod ark_fuel;
-pub use ark_fuel::ArkFuelPurchase;
+pub use ark_fuel::{ArkFuelPurchase, CustodianFuelPurchase};
 pub(super) mod ark_motion;
 pub(super) mod ark_passage;
 pub(super) mod ark_relaunch;
@@ -13,6 +13,7 @@ pub(super) mod clinic;
 pub(super) mod crew_log;
 pub(super) mod recorder;
 pub(super) mod rescue;
+pub(super) mod rescue_flight;
 use super::World;
 use super::cold_chain::Contact;
 use crate::navigation::{DockContext, DockOrigin, SystemId};
@@ -31,6 +32,10 @@ pub(super) struct State {
     pub(super) ark_body: Option<ark_body::Admission>,
     pub(super) ark_egress: ark_motion::Motion,
     pub(super) crew_admission: Option<crew_log::Registration>,
+    pub(super) crew_received: Option<rescue::Receiving>,
+    pub(super) rescue_flight: rescue_flight::Flight,
+    pub(super) rescue_relaunch: Option<ark_relaunch::Relaunch>,
+    pub(super) rescue_onward: rescue_flight::Flight,
     pub(super) rescue: Option<rescue::Escort>,
     pub(super) recorder: Option<recorder::Capture>,
     pub(super) pending_recorder: Option<recorder::Capture>,
@@ -144,6 +149,7 @@ pub enum InductionAction {
     BorrowVaultKey,
     RegisterArk,
     EscortCrew,
+    ReceiveCrew,
     ReceiveArk,
     RepairAndReturn,
     Accept,
@@ -316,6 +322,21 @@ impl World {
             {
                 InductionAction::EscortCrew
             }
+            (Some(_), Some(_))
+                if cfg!(c08_original_crew_log_pack)
+                    && dock.system() == SystemId::ENMADAN
+                    && dock.origin() == DockOrigin::PhysicalEntry
+                    && self.c08.crew_received.is_none()
+                    && self.wayfarer_rescue_berth() == Some(SystemId::ENMADAN)
+                    && self
+                        .c08
+                        .rescue
+                        .as_ref()
+                        .is_some_and(|e| e.berth.dock.ship() == dock.ship())
+                    && self.c08.recorder.is_some_and(|r| r.lost.is_none()) =>
+            {
+                InductionAction::ReceiveCrew
+            }
             (Some(_), Some(s))
                 if dock.system() == SystemId::NAVIDOR
                     && dock.origin() == DockOrigin::PhysicalEntry
@@ -347,6 +368,7 @@ impl World {
                 | InductionAction::RegisterArk
                 | InductionAction::ReceiveArk
                 | InductionAction::EscortCrew
+                | InductionAction::ReceiveCrew
         ) {
             let space = self
                 .service_snapshot()
@@ -450,7 +472,8 @@ impl World {
             | InductionAction::BorrowVaultKey => 1,
             InductionAction::Receive
             | InductionAction::RepairAndReturn
-            | InductionAction::ReceiveArk => 0,
+            | InductionAction::ReceiveArk
+            | InductionAction::ReceiveCrew => 0,
             InductionAction::Accept
             | InductionAction::RegisterArk
             | InductionAction::EscortCrew => {
@@ -464,25 +487,31 @@ impl World {
             .prepare_clinic_account(self.cold_chain.active() + held, 0, revision)
             .ok_or("Cargo accounting refused")?;
         let mut next = self.c08.clone();
-        let original = match review.action {
-            InductionAction::Collect | InductionAction::Receive => &mut next.sample,
-            InductionAction::CollectCassette | InductionAction::RepairAndReturn => {
-                &mut next.cassette
-            }
-            InductionAction::BorrowVaultKey | InductionAction::ReceiveArk => &mut next.seed_key,
-            InductionAction::Accept
-            | InductionAction::RegisterArk
-            | InductionAction::EscortCrew => {
-                return Err("Review the cargo desk".into());
-            }
-        };
-        if held == 1 {
-            *original = Some(clinic::Consignment::new(contact, revision));
+        if review.action == InductionAction::ReceiveCrew {
+            next.crew_received =
+                Some(rescue::Receiving::issue(self, contact, revision).map_err(|e| e.to_string())?);
         } else {
-            original
-                .as_mut()
-                .ok_or("The original unit is required")?
-                .receive(contact, revision);
+            let original = match review.action {
+                InductionAction::Collect | InductionAction::Receive => &mut next.sample,
+                InductionAction::CollectCassette | InductionAction::RepairAndReturn => {
+                    &mut next.cassette
+                }
+                InductionAction::BorrowVaultKey | InductionAction::ReceiveArk => &mut next.seed_key,
+                InductionAction::Accept
+                | InductionAction::RegisterArk
+                | InductionAction::EscortCrew
+                | InductionAction::ReceiveCrew => {
+                    return Err("Review the cargo desk".into());
+                }
+            };
+            if held == 1 {
+                *original = Some(clinic::Consignment::new(contact, revision));
+            } else {
+                original
+                    .as_mut()
+                    .ok_or("The original unit is required")?
+                    .receive(contact, revision);
+            }
         }
         let previous = std::mem::replace(&mut self.c08, next);
         let old_account = self.commander_account.replace(candidate_account);

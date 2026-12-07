@@ -101,6 +101,16 @@ impl Panel {
     ) -> Self {
         use meridian_core::InductionAction;
         match action {
+            Some(InductionAction::ReceiveCrew) => {
+                return Self::new(
+                    WAYFARER_INDUCTION,
+                    &[
+                        "Enmadan receiving has the marked launch and both original crew.",
+                        "Enter hands over the recorder and returns the unused fuel funds to the Cevilis custodian.",
+                        "Escape keeps the recorder aboard.",
+                    ],
+                );
+            }
             Some(InductionAction::EscortCrew) => {
                 return Self::new(
                     WAYFARER_INDUCTION,

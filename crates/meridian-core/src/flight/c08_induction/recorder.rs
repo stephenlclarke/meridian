@@ -129,7 +129,6 @@ impl Capture {
                     || clock < row.scene.clock
                     || rev <= row.revision
             })
-            || (row.lost.is_none() && !w.pulse.alive())
         {
             return Err(INVALID);
         }

@@ -94,7 +94,7 @@ mod profit_scan;
 mod services;
 pub use c08_induction::{
     ArkFuelPurchase, ArkIdentity, ArkManifest, ArkStock, CevilisActor, CevilisRescue, CevilisRole,
-    InductionAction, InductionReview,
+    CustodianFuelPurchase, InductionAction, InductionReview,
 };
 pub use profit_scan::{ProfitDestination, ProfitDetail};
 mod medusa_lasers;
@@ -1089,6 +1089,7 @@ impl World {
         self.advance_ark_egress();
         self.observe_cevilis_custodian();
         self.sample_cevilis_recorder(motion);
+        self.advance_rescue_flight();
         self.observe_flight_reception(flight_reception_start);
         if let Some((session, epoch)) = self.freight_session.as_mut().zip(mission_epoch) {
             session.rebind_dock(navigation.and_then(NavigationState::dock), epoch);

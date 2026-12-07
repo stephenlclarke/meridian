@@ -2123,3 +2123,209 @@ fn c08_cevilis_admits_distinct_original_empty_tender_two_person_launch_and_recor
         f.sync_all().unwrap();
     }
 }
+
+#[test]
+#[cfg(c08_original_crew_log_pack)]
+#[ignore = "requires earned Cevilis escort consent from the physical recorder run"]
+fn c08_original_rescue_launch_leaves_the_tender_and_enters_its_quoted_verasel_exit() {
+    let bytes =
+        std::fs::read(std::env::var_os("MERIDIAN_C08_CEVILIS_CHECKPOINT").unwrap()).unwrap();
+    let mut pilot = World::from_save_bytes(&bytes).unwrap();
+    assert_eq!(
+        pilot
+            .wayfarer_cevilis_rescue()
+            .unwrap()
+            .authorised_route
+            .as_deref(),
+        Some([SystemId::CEVILIS, SystemId::VERASEL, SystemId::ENMADAN].as_slice())
+    );
+    launch(&mut pilot);
+    let original = pilot.wayfarer_cevilis_actors().unwrap();
+    let fuel_before = pilot.wayfarer_rescue_fuel_ly().unwrap();
+    assert_eq!(fuel_before, 13.);
+    let wallet = pilot.credits_tenths();
+    for _ in 0..1900 {
+        if pilot.wayfarer_rescue_entrance().is_some() {
+            break;
+        }
+        pilot.step(FlightInput::default()).unwrap();
+    }
+    let (entrance, radius, to) = pilot.wayfarer_rescue_entrance().unwrap();
+    assert_eq!(to, SystemId::VERASEL);
+    assert!(radius > 40. && radius < 41.);
+    let launch_at_open = pilot.wayfarer_cevilis_actors().unwrap();
+    assert_eq!(launch_at_open[0], original[0]);
+    assert_eq!(launch_at_open[1].crew, 2);
+    assert!(launch_at_open[1].pose.position.z - original[1].pose.position.z >= 1150.);
+    assert_eq!(pilot.wayfarer_rescue_fuel_ly(), Some(fuel_before));
+    let mut pilot = World::from_save_bytes(&pilot.save_bytes().unwrap()).unwrap();
+    assert_eq!(pilot.wayfarer_rescue_entrance().unwrap().0, entrance);
+    let escort_fuel = fuel(&pilot);
+    for _ in 0..400 {
+        if pilot.wayfarer_rescue_departure().is_some() {
+            break;
+        }
+        pilot.step(FlightInput::default()).unwrap();
+    }
+    assert!(pilot.wayfarer_rescue_departure().is_some());
+    let source = pilot.wayfarer_cevilis_actors().unwrap();
+    assert!(source[0].present && !source[1].present && !source[2].present);
+    let dist = pilot
+        .navigation_catalogue
+        .as_ref()
+        .unwrap()
+        .distance_ly(SystemId::CEVILIS, SystemId::VERASEL)
+        .unwrap();
+    assert_eq!(pilot.wayfarer_rescue_fuel_ly(), Some(13. - dist));
+    assert_eq!(fuel(&pilot), escort_fuel);
+    assert_eq!(pilot.credits_tenths(), wallet);
+    let mut pilot = World::from_save_bytes(&pilot.save_bytes().unwrap()).unwrap();
+    if fuel(&pilot) < (dist * 10.).ceil() as u16 {
+        crate::flight::missiles::tests::dock(&mut pilot);
+        scoop_for_jump(&mut pilot, (dist * 10.).ceil() as u16);
+    }
+    pilot
+        .request_jump(SystemId::VERASEL, pilot.snapshot().tick)
+        .unwrap();
+    while pilot.snapshot().navigation.unwrap().travel.is_some() {
+        pilot.step(FlightInput::default()).unwrap();
+    }
+    assert_eq!(pilot.wayfarer_rescue_arrival(), None);
+    let x = pilot.snapshot().position[0];
+    crate::flight::missiles::tests::fly_axis(&mut pilot, 0, f64::from(x) + 320., 4.);
+    assert_eq!(pilot.wayfarer_rescue_arrival(), Some(SystemId::VERASEL));
+    let current = pilot.wayfarer_cevilis_actors().unwrap();
+    assert!(!current[0].present && current[1].present && !current[2].present);
+    assert_eq!(current[1].crew, 2);
+    assert_eq!(current[1].owner, original[1].owner);
+    let mut restored = World::from_save_bytes(&pilot.save_bytes().unwrap()).unwrap();
+    assert_eq!(restored.wayfarer_rescue_arrival(), Some(SystemId::VERASEL));
+    assert_eq!(restored.wayfarer_cevilis_actors().unwrap(), current);
+    for _ in 0..9000 {
+        if restored.wayfarer_rescue_fuel_purchase().is_some() {
+            break;
+        }
+        restored.step(FlightInput::default()).unwrap();
+    }
+    assert_eq!(restored.wayfarer_rescue_berth(), Some(SystemId::VERASEL));
+    let bill = restored.wayfarer_rescue_fuel_purchase().unwrap();
+    assert_eq!(
+        (bill.station, bill.billed_tenths, bill.cost_decicredits),
+        (SystemId::VERASEL, 11, 22)
+    );
+    assert_eq!(bill.stock_after, 989);
+    assert_eq!(bill.escrow_after, 9978);
+    assert_eq!(restored.wayfarer_rescue_fuel_ly(), Some(13. - dist + 1.1));
+    assert_eq!(restored.credits_tenths(), wallet);
+    let cold = World::from_save_bytes(&restored.save_bytes().unwrap()).unwrap();
+    assert_eq!(cold.wayfarer_rescue_fuel_purchase(), Some(bill));
+    assert_eq!(cold.wayfarer_rescue_berth(), Some(SystemId::VERASEL));
+    let mut paid = cold;
+    paid.step(FlightInput::default()).unwrap();
+    assert_eq!(paid.wayfarer_rescue_berth(), None);
+    assert_eq!(
+        paid.wayfarer_cevilis_actors().unwrap()[1].pose.position,
+        Vec3::new(0., 0., 500.)
+    );
+    let mut paid = World::from_save_bytes(&paid.save_bytes().unwrap()).unwrap();
+    for _ in 0..1800 {
+        if paid.wayfarer_rescue_entrance().is_some() {
+            break;
+        }
+        paid.step(FlightInput::default()).unwrap();
+    }
+    assert_eq!(
+        paid.wayfarer_rescue_entrance().unwrap().2,
+        SystemId::ENMADAN
+    );
+    for _ in 0..400 {
+        if !paid.wayfarer_cevilis_actors().unwrap()[1].present {
+            break;
+        }
+        paid.step(FlightInput::default()).unwrap();
+    }
+    assert!(!paid.wayfarer_cevilis_actors().unwrap()[1].present);
+    let distance = paid
+        .navigation_catalogue
+        .as_ref()
+        .unwrap()
+        .distance_ly(SystemId::VERASEL, SystemId::ENMADAN)
+        .unwrap();
+    assert_eq!(
+        paid.wayfarer_rescue_fuel_ly(),
+        Some(bill.reservoir_after_ly - distance)
+    );
+    let mut paid = World::from_save_bytes(&paid.save_bytes().unwrap()).unwrap();
+    crate::flight::missiles::tests::fly_axis(&mut paid, 0, 0., 2.);
+    crate::flight::missiles::tests::dock(&mut paid);
+    let needed = (distance * 10.).ceil() as u16;
+    if fuel(&paid) < needed {
+        scoop_for_jump(&mut paid, needed)
+    } else {
+        launch(&mut paid)
+    }
+    paid.request_jump(SystemId::ENMADAN, paid.snapshot().tick)
+        .unwrap();
+    while paid.snapshot().navigation.unwrap().travel.is_some() {
+        paid.step(FlightInput::default()).unwrap();
+    }
+    let x = paid.snapshot().position[0];
+    crate::flight::missiles::tests::fly_axis(&mut paid, 0, f64::from(x) + 320., 4.);
+    assert_eq!(paid.wayfarer_rescue_arrival(), Some(SystemId::ENMADAN));
+    let delivered_launch = paid.wayfarer_cevilis_actors().unwrap()[1];
+    assert!(delivered_launch.present);
+    assert_eq!(delivered_launch.crew, 2);
+    assert_eq!(delivered_launch.owner, original[1].owner);
+    for _ in 0..12000 {
+        if paid.wayfarer_rescue_berth().is_some() {
+            break;
+        }
+        paid.step(FlightInput::default()).unwrap();
+    }
+    assert_eq!(paid.wayfarer_rescue_berth(), Some(SystemId::ENMADAN));
+    let cold = World::from_save_bytes(&paid.save_bytes().unwrap()).unwrap();
+    assert_eq!(cold.wayfarer_rescue_berth(), Some(SystemId::ENMADAN));
+    assert_eq!(cold.wayfarer_rescue_fuel_purchase(), Some(bill));
+    let mut carrier = cold;
+    assert!(carrier.review_wayfarer_induction().is_err());
+    crate::flight::missiles::tests::fly_axis(&mut carrier, 0, 0., 2.);
+    crate::flight::missiles::tests::dock(&mut carrier);
+    let review = carrier.review_wayfarer_induction().unwrap();
+    assert_eq!(review.action(), crate::InductionAction::ReceiveCrew);
+    let before = carrier.save_bytes().unwrap();
+    if let Some(path) = std::env::var_os("MERIDIAN_C08_ENMADAN_EXPORT") {
+        use std::io::Write;
+        let mut file = std::fs::OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .open(path)
+            .unwrap();
+        file.write_all(&before).unwrap();
+        file.sync_all().unwrap();
+    }
+    assert!(
+        carrier
+            .confirm_wayfarer_induction(&review, |_| Err::<(), _>("disk full".into()))
+            .is_err()
+    );
+    assert_eq!(carrier.save_bytes().unwrap(), before);
+    let held = carrier.service_snapshot().unwrap().used_tonnes;
+    let bytes = carrier
+        .confirm_wayfarer_induction(&review, |bytes| Ok(bytes.to_vec()))
+        .unwrap();
+    let restored = World::from_save_bytes(&bytes).unwrap();
+    assert_eq!(restored.credits_tenths(), wallet);
+    assert_eq!(restored.service_snapshot().unwrap().used_tonnes + 1, held);
+    assert_eq!(
+        restored.wayfarer_rescue_returned_escrow_tenths(),
+        Some(9978)
+    );
+    assert_eq!(
+        restored
+            .wayfarer_cevilis_rescue()
+            .unwrap()
+            .custodian_escrow_tenths,
+        0
+    );
+    assert!(restored.review_wayfarer_induction().is_err());
+}

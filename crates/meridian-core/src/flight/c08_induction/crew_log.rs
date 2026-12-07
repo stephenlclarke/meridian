@@ -114,7 +114,7 @@ pub enum CevilisRole {
 }
 impl CevilisRole {
     const ALL: [Self; 3] = [Self::Tender, Self::Launch, Self::Recorder];
-    fn pieces(self) -> Option<&'static [crate::mule::SmoothPiece]> {
+    pub(super) fn pieces(self) -> Option<&'static [crate::mule::SmoothPiece]> {
         use crate::mule::SmoothPiece;
         use std::sync::OnceLock;
         static OKAPI: OnceLock<Option<OkapiHullSource>> = OnceLock::new();
@@ -227,8 +227,9 @@ impl World {
     }
     pub fn wayfarer_cevilis_actors(&self) -> Option<[CevilisActor; 3]> {
         self.c08.crew_admission?;
+        let system = self.navigation?.snapshot(0).system;
         if self.state.mode != FlightMode::Flight
-            || self.navigation?.snapshot(0).system != SystemId::CEVILIS
+            || (system != SystemId::CEVILIS && self.wayfarer_rescue_arrival() != Some(system))
         {
             return None;
         }
@@ -238,8 +239,13 @@ impl World {
             Some(CevilisActor {
                 owner,
                 role,
-                present: role != CevilisRole::Recorder || self.c08.recorder.is_none(),
-                pose: role.pose(data)?,
+                present: (role != CevilisRole::Recorder || self.c08.recorder.is_none())
+                    && self
+                        .cevilis_actor_pose(role, system, data, self.state.tick)
+                        .is_some(),
+                pose: self
+                    .cevilis_actor_pose(role, system, data, self.state.tick)
+                    .or_else(|| role.pose(data))?,
                 crew: if role == CevilisRole::Launch { 2 } else { 0 },
             })
         };
@@ -264,7 +270,7 @@ impl World {
         if self.ark_blocks_motion(system, tick, data, before, after, angle) {
             return true;
         }
-        if system != SystemId::CEVILIS || self.c08.crew_admission.is_none_or(|a| tick <= a.tick) {
+        if self.c08.crew_admission.is_none_or(|a| tick <= a.tick) {
             return false;
         }
         CevilisRole::ALL.iter().any(|role| {
@@ -272,11 +278,13 @@ impl World {
             {
                 return false;
             }
-            role.pieces()
-                .zip(role.pose(data))
-                .is_none_or(|(parts, pose)| {
-                    !data.rounded_ordinary_player_clear(parts, pose, before, after, angle)
-                })
+            let Some(body) = self.cevilis_actor_pose(*role, system, data, tick.saturating_sub(1))
+            else {
+                return false;
+            };
+            role.pieces().is_none_or(|parts| {
+                !data.rounded_ordinary_player_clear(parts, body, before, after, angle)
+            })
         })
     }
 }

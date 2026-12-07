@@ -161,18 +161,21 @@ impl World {
         };
         start.position = forward(start, self.c08.leg().motion.distance_at(opening.tick));
         let radius = hull_radius()?;
-        let basis = Basis3 {
-            x: scale(start.orientation.x, -1.0),
-            y: start.orientation.y,
-            z: scale(start.orientation.z, -1.0),
-        };
         Some((
-            RigidPose {
-                position: forward(start, (4.0 * radius).max(500.0)),
-                orientation: basis,
-            },
+            passage_disk(start, radius),
             (2.0 * radius).max(20.0),
             self.c08.leg_route()?.1,
         ))
+    }
+}
+pub(super) fn passage_disk(start: RigidPose, radius: f64) -> RigidPose {
+    let basis = Basis3 {
+        x: scale(start.orientation.x, -1.0),
+        y: start.orientation.y,
+        z: scale(start.orientation.z, -1.0),
+    };
+    RigidPose {
+        position: forward(start, (4.0 * radius).max(500.0)),
+        orientation: basis,
     }
 }

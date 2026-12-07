@@ -24,6 +24,15 @@ impl World {
         }
         let station = self.current_dock_context()?.system();
         if self.c08.commission.is_some() {
+            if station == SystemId::ENMADAN
+                && self.wayfarer_rescue_berth() == Some(SystemId::ENMADAN)
+            {
+                return Some(if self.c08.crew_received.is_some() {
+                    "Enmadan received both crew and their original recorder."
+                } else {
+                    "Enmadan receiving: review the two crew and their original recorder."
+                });
+            }
             if station == SystemId::CEVILIS
                 && cfg!(c08_original_crew_log_pack)
                 && self.c08.recorder.is_some_and(|r| r.lost.is_none())

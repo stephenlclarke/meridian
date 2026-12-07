@@ -8,12 +8,11 @@ use crate::{
 
 const INVALID: SaveError = SaveError::InvalidState("C08 Cevilis rescue escort");
 const RESCUE_DRIVE_LY: f64 = 10.;
-const INITIAL_FUEL_TENTHS: u16 = 130;
 const CUSTODIAN_TENTHS: u16 = 10_000;
 
 #[derive(Debug, Clone)]
 pub(in crate::flight) struct Escort {
-    berth: Contact,
+    pub(super) berth: Contact,
     revision: u64,
     pub(super) route: Vec<SystemId>,
 }
@@ -52,6 +51,45 @@ impl Escort {
     }
 }
 
+/// Return the original one-tonne recorder and the two crew from their loaded launch.
+#[derive(Debug, Clone, Copy)]
+pub(in crate::flight) struct Receiving {
+    berth: Contact,
+    pub(super) revision: u64,
+}
+impl Receiving {
+    pub(super) fn issue(world: &World, berth: Contact, revision: u64) -> Result<Self, SaveError> {
+        let escort = world.c08.rescue.as_ref().ok_or(INVALID)?;
+        let recorder = world.c08.recorder.ok_or(INVALID)?;
+        let launch_tick = world.c08.rescue_onward.berth_tick().ok_or(INVALID)?;
+        berth.validate(SystemId::ENMADAN, world)?;
+        if world.wayfarer_rescue_berth() != Some(SystemId::ENMADAN)
+            || berth.dock.ship() != escort.berth.dock.ship()
+            || berth.dock.owner() != escort.berth.dock.owner()
+            || berth.tick < launch_tick
+            || berth.dock.visit() <= escort.berth.dock.visit()
+            || recorder.lost.is_some()
+            || revision <= escort.revision
+            || revision <= recorder.revision
+        {
+            return Err(INVALID);
+        }
+        Ok(Self { berth, revision })
+    }
+    pub(in crate::flight) fn encode(self, w: &mut Writer) {
+        self.berth.encode(w);
+        w.u64(self.revision);
+    }
+    pub(in crate::flight) fn decode(r: &mut Reader<'_>, world: &World) -> Result<Self, SaveError> {
+        let berth = Contact::decode(r)?;
+        let rev = r.u64()?;
+        if rev > world.commander_account.as_ref().ok_or(INVALID)?.revision() {
+            return Err(INVALID);
+        }
+        Self::issue(world, berth, rev)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CevilisRescue {
     pub commander: u64,
@@ -63,14 +101,23 @@ pub struct CevilisRescue {
 }
 
 impl World {
+    pub fn wayfarer_rescue_returned_escrow_tenths(&self) -> Option<u16> {
+        self.c08.crew_received?;
+        Some(self.wayfarer_rescue_fuel_purchase()?.escrow_after)
+    }
     /// The separately budgeted replacement hull has no crew and is not available for flight.
     pub fn wayfarer_cevilis_rescue(&self) -> Option<CevilisRescue> {
         Some(CevilisRescue {
             commander: self.commander_id()?.seed(),
             registration_tick: self.c08.crew_log?.tick,
             crew: [0, 1],
-            fuel_tenths_ly: INITIAL_FUEL_TENTHS,
-            custodian_escrow_tenths: CUSTODIAN_TENTHS,
+            fuel_tenths_ly: (self.wayfarer_rescue_fuel_ly()? * 10.).floor() as u16,
+            custodian_escrow_tenths: if self.c08.crew_received.is_some() {
+                0
+            } else {
+                self.wayfarer_rescue_fuel_purchase()
+                    .map_or(CUSTODIAN_TENTHS, |p| p.escrow_after)
+            },
             authorised_route: self.c08.rescue.as_ref().map(|flight| flight.route.clone()),
         })
     }

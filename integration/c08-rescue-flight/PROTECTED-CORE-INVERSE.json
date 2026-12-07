@@ -1,0 +1,79 @@
+{
+  "base": "4ae1c31b1869ebafdd9651b45f5a713ba17f102e",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "be2d8cb79423ceb1f325657d781a97fcc40ce958d42608063cf9f88c1d2d80e9",
+      "afterSHA256": "2c98239f8690428c5cfed77d146282b5423a66508516aa6a51c4f6bd46122d57",
+      "hunks": [
+        {
+          "offset": 4000,
+          "before": "    InductionAction, InductionReview,\n",
+          "after": "    CustodianFuelPurchase, InductionAction, InductionReview,\n"
+        },
+        {
+          "offset": 43323,
+          "before": "",
+          "after": "        self.advance_rescue_flight();\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "801d4e73362b985a0cb18a72e8ac89dcb80e2facb6c34b3849314dbc98d6fe07",
+      "afterSHA256": "2ef2a9acb59ac71b916c8beefae4c735b6adac602b6957375f8c42876f6fe190",
+      "hunks": [
+        {
+          "offset": 671,
+          "before": "",
+          "after": "const INDUCTION_RESCUE_FLIGHT: &[u8; 8] = b\"MERIND19\";\n"
+        },
+        {
+          "offset": 14203,
+          "before": "        w.bytes.extend(if self.c08.rescue.is_some() {\n",
+          "after": "        w.bytes.extend(if self.c08.rescue_flight.started() {\n            INDUCTION_RESCUE_FLIGHT\n        } else if self.c08.rescue.is_some() {\n"
+        },
+        {
+          "offset": 21233,
+          "before": "",
+          "after": "                                                    if self.c08.rescue_flight.started() {\n                                                        self.encode_rescue_journey(&mut w)?;\n                                                    }\n"
+        },
+        {
+          "offset": 24439,
+          "before": "        let rescue = &magic == INDUCTION_RESCUE;\n",
+          "after": "        let rescue_flight = &magic == INDUCTION_RESCUE_FLIGHT;\n        let rescue = rescue_flight || &magic == INDUCTION_RESCUE;\n"
+        },
+        {
+          "offset": 37815,
+          "before": "",
+          "after": "                                if rescue_flight {\n                                    candidate.decode_rescue_journey(&mut r)?;\n                                }\n"
+        },
+        {
+          "offset": 38122,
+          "before": "        if tag.is_some()\n",
+          "after": "        if (!candidate.pulse.alive()\n            && candidate.c08.recorder.is_some_and(|r| r.lost.is_none())\n            && candidate.c08.crew_received.is_none())\n            || tag.is_some()\n"
+        }
+      ]
+    },
+    "flight/services.rs": {
+      "beforeSHA256": "4f105a27d2ac1508af2ebb17c7a1b7d59803dab3c171cc6810ee952b696ae4ec",
+      "afterSHA256": "553d11a52030a7d2c3fd8c9955605e85ccfbad5bd36970089cd5a5dbe62ee625",
+      "hunks": [
+        {
+          "offset": 1049,
+          "before": "",
+          "after": "            if station == SystemId::ENMADAN\n                && self.wayfarer_rescue_berth() == Some(SystemId::ENMADAN)\n            {\n                return Some(if self.c08.crew_received.is_some() {\n                    \"Enmadan received both crew and their original recorder.\"\n                } else {\n                    \"Enmadan receiving: review the two crew and their original recorder.\"\n                });\n            }\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "4e1d57f710c4fa6d6aaab9bd5b224e92f849e75214e40041af0524225bd9770e",
+      "afterSHA256": "699c306797cfd442d12034fb5a4fcab2ab29e92ab0650c6c8d32532532cf40d5",
+      "hunks": [
+        {
+          "offset": 3066,
+          "before": "    InductionAction, InductionReview,\n",
+          "after": "    CustodianFuelPurchase, InductionAction, InductionReview,\n"
+        }
+      ]
+    }
+  }
+}

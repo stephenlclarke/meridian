@@ -492,10 +492,9 @@ fn flight_status_cycles_notice_positions_and_keeps_the_last_launch_notice() {
     assert_eq!(ok(app.game.world.save_bytes()), before);
 }
 
-fn earned_lareria_app(directory: &TestDirectory) -> App {
-    let path = std::env::var_os("MERIDIAN_C08_LARERIA_CHECKPOINT").unwrap_or_else(|| {
-        panic!("provide the earned Lareria checkpoint from the private C08 journey")
-    });
+fn earned_receiving_app(directory: &TestDirectory, checkpoint: &str) -> App {
+    let path = std::env::var_os(checkpoint)
+        .unwrap_or_else(|| panic!("provide the earned checkpoint in {checkpoint}"));
     ok(std::fs::copy(path, directory.0.join("commander.meridian")));
     let mut profile = open(&directory.0);
     ok(profile.continue_saved());
@@ -507,8 +506,36 @@ fn earned_lareria_app(directory: &TestDirectory) -> App {
 #[test]
 #[ignore = "uses the private C08 core journey's earned Lareria checkpoint"]
 fn c08_earned_lareria_commander_cancels_then_saves_same_ark_and_vault_key_return() {
+    exercise_receiving(
+        "MERIDIAN_C08_LARERIA_CHECKPOINT",
+        "forty seed tonnes and its six crew",
+        "Original vault key returned",
+        |w| w.wayfarer_ark_returned_escrow_tenths(),
+        9934,
+    );
+}
+
+#[test]
+#[ignore = "uses the private C08 journey's earned Enmadan recorder-carrier berth"]
+fn c08_earned_enmadan_commander_cancels_then_returns_the_original_recorder() {
+    exercise_receiving(
+        "MERIDIAN_C08_ENMADAN_CHECKPOINT",
+        "marked launch and both original crew",
+        "Enmadan received both crew and the recorder",
+        |w| w.wayfarer_rescue_returned_escrow_tenths(),
+        9978,
+    );
+}
+
+fn exercise_receiving(
+    checkpoint: &str,
+    review: &str,
+    confirmation: &str,
+    returned: impl FnOnce(&meridian_core::World) -> Option<u16>,
+    balance: u16,
+) {
     let dir = TestDirectory::new();
-    let mut app = earned_lareria_app(&dir);
+    let mut app = earned_receiving_app(&dir, checkpoint);
     let slot = dir.0.join("commander.meridian");
     let before = ok(std::fs::read(&slot));
     let credits = app.game.world.credits_tenths();
@@ -520,11 +547,11 @@ fn c08_earned_lareria_commander_cancels_then_saves_same_ark_and_vault_key_return
         .used_tonnes;
     for confirm in [false, true] {
         assert_eq!(press(&mut app, KeyCode::KeyW, Some("w")), None);
-        assert!(app.help.as_ref().is_some_and(|p| {
-            p.lines
-                .iter()
-                .any(|l| l.contains("forty seed tonnes and its six crew"))
-        }));
+        assert!(
+            app.help
+                .as_ref()
+                .is_some_and(|p| { p.lines.iter().any(|l| l.contains(review)) })
+        );
         assert_eq!(
             press(
                 &mut app,
@@ -541,15 +568,15 @@ fn c08_earned_lareria_commander_cancels_then_saves_same_ark_and_vault_key_return
             assert_eq!(ok(std::fs::read(&slot)), before);
         }
     }
-    assert!(app.help.as_ref().is_some_and(|p| {
-        p.lines
-            .iter()
-            .any(|l| l.contains("Original vault key returned"))
-    }));
+    assert!(
+        app.help
+            .as_ref()
+            .is_some_and(|p| { p.lines.iter().any(|l| l.contains(confirmation)) })
+    );
     drop(app);
     let mut cold = open(&dir.0);
     ok(cold.continue_saved());
-    assert_eq!(cold.world.wayfarer_ark_returned_escrow_tenths(), Some(9934));
+    assert_eq!(returned(&cold.world), Some(balance));
     assert_eq!(cold.world.credits_tenths(), credits);
     assert_eq!(
         cold.world
@@ -565,8 +592,16 @@ fn c08_earned_lareria_commander_cancels_then_saves_same_ark_and_vault_key_return
 #[test]
 #[ignore = "uses the earned private C08 checkpoint in an ordinary build"]
 fn c08_ordinary_build_cannot_accept_private_lareria_reception() {
+    ordinary_receiving_refusal("MERIDIAN_C08_LARERIA_CHECKPOINT");
+}
+#[test]
+#[ignore = "uses the earned private Enmadan recorder-carrier checkpoint in an ordinary build"]
+fn c08_ordinary_build_cannot_accept_private_enmadan_reception() {
+    ordinary_receiving_refusal("MERIDIAN_C08_ENMADAN_CHECKPOINT");
+}
+fn ordinary_receiving_refusal(checkpoint: &str) {
     let dir = TestDirectory::new();
-    let mut app = earned_lareria_app(&dir);
+    let mut app = earned_receiving_app(&dir, checkpoint);
     let before = ok(app.game.world.save_bytes());
     assert!(app.game.world.wayfarer_induction_offer().is_none());
     assert!(app.game.world.review_wayfarer_induction().is_err());
