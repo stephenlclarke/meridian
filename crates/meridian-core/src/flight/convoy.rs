@@ -1,5 +1,7 @@
 //! W06 native two-carrier transport. This state does not modify the commander's account.
 mod escort;
+#[cfg(test)]
+mod loss_tests;
 mod pilot;
 mod replay;
 use super::solar::{Motion, MotionFrame};
@@ -62,6 +64,15 @@ pub struct ConvoyDelivery {
     pub berth: ConvoyBerth,
     pub fuel_spent: u16,
 }
+/// The fatal exposure binds the two original units to their own carrier and pilot.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CarrierLoss {
+    pub pilot: ConvoyPilot,
+    pub units: [ConvoyUnit; 2],
+    pub sun: crate::celestial::BodyId,
+    pub position: [f32; 3],
+    pub tick: u64,
+}
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Vessel {
     pilot: ConvoyPilot,
@@ -71,11 +82,14 @@ struct Vessel {
     drive: u64,
     frame: Option<MotionFrame>,
     delivered: Option<ConvoyDelivery>,
+    cabin_temperature: f64,
+    loss: Option<CarrierLoss>,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct ConvoyTransport {
     registration: ConvoyRegistration,
     vessels: [Vessel; 2],
+    route: [crate::navigation::OriginalSystem; 2],
     commands: Vec<Command>,
     encoded_len: usize,
     start_tick: u64,
@@ -120,9 +134,24 @@ impl ConvoyTransport {
                 fuel: FUEL_CAPACITY,
                 frame: None,
                 delivered: None,
+                loss: None,
+                cabin_temperature: 0.,
             }
         });
+        let chart = w
+            .navigation_catalogue
+            .as_ref()
+            .ok_or("Convoy chart unavailable")?;
+        let route = [
+            chart
+                .system(SystemId::AVENOR)
+                .map_err(|_| "Unknown convoy origin")?,
+            chart
+                .system(SystemId::NAVIDOR)
+                .map_err(|_| "Unknown convoy destination")?,
+        ];
         Ok(Self {
+            route,
             registration,
             vessels,
             commands: vec![],
@@ -139,6 +168,9 @@ impl ConvoyTransport {
     }
     pub fn delivery(&self, role: Carrier) -> Option<ConvoyDelivery> {
         self.vessels[role.index()].delivered
+    }
+    pub fn loss(&self, role: Carrier) -> Option<CarrierLoss> {
+        self.vessels[role.index()].loss
     }
     pub fn pose(&self, role: Carrier) -> Option<RigidPose> {
         let f = self.vessels[role.index()].frame?;
@@ -249,6 +281,22 @@ impl ConvoyTransport {
                     * super::FIXED_DELTA_SECONDS,
             );
             let source = self.system(role);
+            let nav = v.navigation.snapshot(v.fuel);
+            let site = self
+                .route
+                .iter()
+                .find(|s| s.id == nav.system)
+                .copied()
+                .ok_or("Carrier outside registered route")?;
+            let scene = crate::celestial::scene(
+                site,
+                nav.visit,
+                next_tick,
+                stock.station_pose().pose.position,
+            );
+            if scene.blocks_motion(before.position, after.position, stock.player_radius()) {
+                return Err("Celestial body obstructs carrier flight path");
+            }
             let entry = stock.crosses_aperture(start, end);
             if entry
                 && (source != SystemId::NAVIDOR
@@ -276,6 +324,7 @@ impl ConvoyTransport {
                 )
                 .map_err(|_| "Invalid carrier transit")?;
             if let Some(units) = debit {
+                v.cabin_temperature = 0.;
                 v.fuel = v.fuel.checked_sub(units).ok_or("Fuel exhausted")?;
                 v.frame = Some(MotionFrame {
                     position: [0., 0., 16000.],
@@ -313,7 +362,21 @@ impl ConvoyTransport {
                 });
                 v.frame = None;
             } else {
-                v.frame = Some(after);
+                let ratio = after.ratio_and_nose(scene.sun).0;
+                v.cabin_temperature =
+                    super::solar::cabin_after_exposure(v.cabin_temperature, ratio);
+                if v.cabin_temperature >= 1. {
+                    v.loss = Some(CarrierLoss {
+                        pilot: v.pilot,
+                        units: v.cargo.take().ok_or("Carrier originals missing")?,
+                        sun: scene.sun.id,
+                        position: after.position,
+                        tick: next_tick,
+                    });
+                    v.frame = None;
+                } else {
+                    v.frame = Some(after);
+                }
             }
         }
         if let [Some((a, from_a, to_a)), Some((b, from_b, to_b))] = segments
