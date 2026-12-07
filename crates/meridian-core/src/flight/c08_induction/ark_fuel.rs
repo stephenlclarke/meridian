@@ -65,7 +65,7 @@ impl World {
         leg: &[SystemId],
         berth_tick: u64,
     ) -> Option<CustodianFuelPurchase> {
-        let [from, station, next, ..] = leg.as_slice() else {
+        let [from, station, next, ..] = leg else {
             return None;
         };
         let cat = self.navigation_catalogue.as_ref()?;
