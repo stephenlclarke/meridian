@@ -10,11 +10,16 @@ pub(super) mod ark_motion;
 pub(super) mod ark_passage;
 pub(super) mod ark_relaunch;
 pub(super) mod clinic;
+pub(super) mod crew_log;
+pub(super) mod recorder;
+pub(super) mod rescue;
 use super::World;
 use super::cold_chain::Contact;
 use crate::navigation::{DockContext, DockOrigin, SystemId};
 use crate::save::{Reader, SaveError, Writer};
 pub use ark::{ArkIdentity, ArkManifest, ArkStock};
+pub use crew_log::{CevilisActor, CevilisRole};
+pub use rescue::CevilisRescue;
 use std::sync::Arc;
 
 #[derive(Debug, Clone, Default)]
@@ -25,6 +30,11 @@ pub(super) struct State {
     pub(super) ark: Option<ark::Registration>,
     pub(super) ark_body: Option<ark_body::Admission>,
     pub(super) ark_egress: ark_motion::Motion,
+    pub(super) crew_admission: Option<crew_log::Registration>,
+    pub(super) rescue: Option<rescue::Escort>,
+    pub(super) recorder: Option<recorder::Capture>,
+    pub(super) pending_recorder: Option<recorder::Capture>,
+    pub(super) crew_log: Option<crew_log::Registration>,
     pub(super) first_leg: ArkLeg,
     pub(super) final_leg: ArkLeg,
     pub(super) ark_relaunch: Option<ark_relaunch::Relaunch>,
@@ -133,6 +143,7 @@ pub enum InductionAction {
     CollectCassette,
     BorrowVaultKey,
     RegisterArk,
+    EscortCrew,
     ReceiveArk,
     RepairAndReturn,
     Accept,
@@ -293,6 +304,18 @@ impl World {
             {
                 InductionAction::ReceiveArk
             }
+            (Some(_), Some(_))
+                if cfg!(c08_original_crew_log_pack)
+                    && dock.system() == SystemId::CEVILIS
+                    && dock.origin() == DockOrigin::PhysicalEntry
+                    && self.c08.rescue.is_none()
+                    && self
+                        .c08
+                        .recorder
+                        .is_some_and(|r| r.lost.is_none() && r.tick() < dock.tick()) =>
+            {
+                InductionAction::EscortCrew
+            }
             (Some(_), Some(s))
                 if dock.system() == SystemId::NAVIDOR
                     && dock.origin() == DockOrigin::PhysicalEntry
@@ -323,6 +346,7 @@ impl World {
                 | InductionAction::RepairAndReturn
                 | InductionAction::RegisterArk
                 | InductionAction::ReceiveArk
+                | InductionAction::EscortCrew
         ) {
             let space = self
                 .service_snapshot()
@@ -331,7 +355,7 @@ impl World {
                 return Err("Free one lawful cargo tonne before accepting custody.");
             }
         }
-        Ok(InductionReview {
+        let review = InductionReview {
             action,
             scope: self.c08.scope.clone(),
             dock,
@@ -346,7 +370,12 @@ impl World {
                 .as_ref()
                 .ok_or("Open a commander first.")?
                 .revision(),
-        })
+        };
+        if review.action == InductionAction::EscortCrew {
+            self.rescue_quote(&review)
+                .map_err(|_| "No current route serves this launch and escort.")?;
+        }
+        Ok(review)
     }
 
     pub fn confirm_wayfarer_induction<T>(
@@ -370,6 +399,9 @@ impl World {
             )
         {
             return Err("The commission review expired. Speak to Senn again.".into());
+        }
+        if now.action == InductionAction::EscortCrew {
+            return self.confirm_rescue(&now, publish);
         }
         if now.action == InductionAction::RegisterArk {
             return self.confirm_ark_registration(&now, publish);
@@ -419,7 +451,9 @@ impl World {
             InductionAction::Receive
             | InductionAction::RepairAndReturn
             | InductionAction::ReceiveArk => 0,
-            InductionAction::Accept | InductionAction::RegisterArk => {
+            InductionAction::Accept
+            | InductionAction::RegisterArk
+            | InductionAction::EscortCrew => {
                 return Err("Use the commission intake".into());
             }
         };
@@ -436,7 +470,9 @@ impl World {
                 &mut next.cassette
             }
             InductionAction::BorrowVaultKey | InductionAction::ReceiveArk => &mut next.seed_key,
-            InductionAction::Accept | InductionAction::RegisterArk => {
+            InductionAction::Accept
+            | InductionAction::RegisterArk
+            | InductionAction::EscortCrew => {
                 return Err("Review the cargo desk".into());
             }
         };

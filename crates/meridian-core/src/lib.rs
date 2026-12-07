@@ -140,7 +140,8 @@ pub use flight::PeregrineMkIApproachSnapshot;
 pub use flight::PreparedNavigationRoute;
 pub use flight::ShieldGrade;
 pub use flight::{
-    ArkFuelPurchase, ArkIdentity, ArkManifest, ArkStock, InductionAction, InductionReview,
+    ArkFuelPurchase, ArkIdentity, ArkManifest, ArkStock, CevilisActor, CevilisRescue, CevilisRole,
+    InductionAction, InductionReview,
 };
 pub use flight::{ClinicAction, ClinicReview, PreparedClinic};
 pub use flight::{

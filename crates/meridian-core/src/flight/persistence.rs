@@ -14,6 +14,9 @@ use crate::save::{
 };
 use crate::station_services::{SavedServiceSummary, StationMarkets};
 
+const INDUCTION_RESCUE: &[u8; 8] = b"MERIND18";
+const INDUCTION_RECORDER: &[u8; 8] = b"MERIND17";
+const INDUCTION_CREW_LOG: &[u8; 8] = b"MERIND16";
 const INDUCTION_ARK_ONWARD: &[u8; 8] = b"MERIND15";
 const INDUCTION_ARK_EGRESS: &[u8; 8] = b"MERIND14";
 const INDUCTION_ARK_RELAUNCH: &[u8; 8] = b"MERIND13";
@@ -349,7 +352,13 @@ impl World {
         commerce: &Commerce<'_>,
     ) -> Result<Writer, SaveError> {
         let mut w = Writer::new();
-        w.bytes.extend(if self.c08.final_leg.started() {
+        w.bytes.extend(if self.c08.rescue.is_some() {
+            INDUCTION_RESCUE
+        } else if self.c08.recorder.is_some() {
+            INDUCTION_RECORDER
+        } else if self.c08.crew_log.is_some() {
+            INDUCTION_CREW_LOG
+        } else if self.c08.final_leg.started() {
             INDUCTION_ARK_ONWARD
         } else if !self.c08.ark_egress.empty() {
             INDUCTION_ARK_EGRESS
@@ -498,6 +507,18 @@ impl World {
                                     self.c08.ark_egress.encode(&mut w)?;
                                     if self.c08.final_leg.started() {
                                         self.c08.final_leg.encode(&mut w)?;
+                                        if let Some(log) = self.c08.crew_log {
+                                            log.encode(&mut w);
+                                            w.option(self.c08.crew_admission.as_ref(), |w, a| {
+                                                a.encode(w)
+                                            });
+                                            if let Some(row) = self.c08.recorder {
+                                                row.encode(&mut w);
+                                                if let Some(escort) = &self.c08.rescue {
+                                                    escort.encode(&mut w);
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -581,7 +602,10 @@ impl World {
         }
         let mut header = Reader::new(body);
         let magic = header.fixed::<8>()?;
-        let onward = &magic == INDUCTION_ARK_ONWARD;
+        let rescue = &magic == INDUCTION_RESCUE;
+        let recorder = rescue || &magic == INDUCTION_RECORDER;
+        let crew_log = recorder || &magic == INDUCTION_CREW_LOG;
+        let onward = crew_log || &magic == INDUCTION_ARK_ONWARD;
         let egress = onward || &magic == INDUCTION_ARK_EGRESS;
         let relaunch = egress || &magic == INDUCTION_ARK_RELAUNCH;
         let sale = relaunch || &magic == INDUCTION_ARK_FUEL;
@@ -843,6 +867,37 @@ impl World {
                 candidate.validate_ark_egress()?;
                 if onward {
                     candidate.decode_final_ark_leg(&mut r)?;
+                    if crew_log {
+                        candidate.c08.crew_log =
+                            Some(super::c08_induction::crew_log::Registration::decode(
+                                &mut r, &candidate,
+                            )?);
+                        if r.bool()? {
+                            let admission = super::c08_induction::crew_log::Registration::decode(
+                                &mut r, &candidate,
+                            )?;
+                            if !candidate
+                                .c08
+                                .crew_log
+                                .is_some_and(|first| admission.follows(first))
+                            {
+                                return Err(SaveError::InvalidState("C08 Cevilis local admission"));
+                            }
+                            candidate.c08.crew_admission = Some(admission);
+                        }
+                        if recorder {
+                            candidate.c08.recorder =
+                                Some(super::c08_induction::recorder::Capture::decode(
+                                    &mut r, &candidate,
+                                )?);
+                            if rescue {
+                                candidate.c08.rescue =
+                                    Some(super::c08_induction::rescue::Escort::decode(
+                                        &mut r, &candidate,
+                                    )?);
+                            }
+                        }
+                    }
                 }
             }
             tag = None;

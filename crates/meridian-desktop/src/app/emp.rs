@@ -47,6 +47,14 @@ impl App {
                 || fired = true,
             )?
             .or(refusal);
+            match self.game.collect_wayfarer_recorder() {
+                Ok(Some(message)) => self.notice.set(message),
+                Err(message) => {
+                    self.notice.warn(message);
+                    break;
+                }
+                Ok(None) => {}
+            }
             self.emp_feedback(previous);
             self.publish_audio(fired);
             if player_destroyed(&self.game.world) {

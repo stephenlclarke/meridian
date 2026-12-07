@@ -43,25 +43,40 @@ impl ArkManifest {
     }
 }
 
+pub(super) fn escort_course(
+    world: &World,
+    dock: Contact,
+    revision: u64,
+    from: SystemId,
+    to: SystemId,
+    drive: f64,
+) -> Result<Vec<SystemId>, SaveError> {
+    let owner = dock.dock.owner().seed();
+    let fit = world.modular.ledger_at_revision(owner, revision)?;
+    if fit.drive().is_none() {
+        return Err(INVALID);
+    }
+    let tank = world.modular.fuel_capacity_at_revision(owner, revision)?;
+    let reach = drive.min(fit.jump_reach_ly()).min(f64::from(tank) / 10.0);
+    world
+        .navigation_catalogue
+        .as_ref()
+        .ok_or(INVALID)?
+        .fewest_jumps(from, to, reach, reach)
+        .map_err(|_| INVALID)
+}
+
 impl Registration {
     fn course(world: &World, dock: Contact, revision: u64) -> Result<Vec<SystemId>, SaveError> {
-        let owner = dock.dock.owner().seed();
-        let fit = world.modular.ledger_at_revision(owner, revision)?;
-        if fit.drive().is_none() {
-            return Err(INVALID);
-        }
-        let tank = world.modular.fuel_capacity_at_revision(owner, revision)?;
-        let reach = ARK_DRIVE_LY
-            .min(fit.jump_reach_ly())
-            .min(f64::from(tank) / 10.0);
-        world
-            .navigation_catalogue
-            .as_ref()
-            .ok_or(INVALID)?
-            .fewest_jumps(SystemId::ENLIRIN, SystemId::LARERIA, reach, reach)
-            .map_err(|_| INVALID)
+        escort_course(
+            world,
+            dock,
+            revision,
+            SystemId::ENLIRIN,
+            SystemId::LARERIA,
+            ARK_DRIVE_LY,
+        )
     }
-
     pub(super) fn issue(world: &World, review: &InductionReview) -> Result<Self, SaveError> {
         let authorization = Contact {
             dock: review.dock,

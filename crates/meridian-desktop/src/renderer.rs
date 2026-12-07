@@ -37,6 +37,7 @@ struct TargetHud<'a> {
 
 pub struct SceneEffects<'a> {
     pub(crate) mule: Option<crate::mule_render::Placement<'a>>,
+    pub cevilis_actors: Option<[meridian_core::CevilisActor; 3]>,
     pub ark_pose: Option<meridian_core::docking::RigidPose>,
     pub traffic: Option<&'a meridian_core::traffic::TrafficSnapshot>,
     pub targeting: Option<&'a meridian_core::TargetingSnapshot>,
@@ -86,6 +87,7 @@ pub struct Renderer {
     player_hull: meridian_core::PlayerHullKind,
     medusa_preview: bool,
     player_medusa: Option<crate::mule_render::showroom::FlightModelPass>,
+    cevilis: [Option<crate::mule_render::showroom::FlightModelPass>; 3],
     seed_ark: Option<crate::mule_render::showroom::FlightModelPass>,
     celestial: crate::celestial::Pass,
     mule: Option<crate::mule_render::Pass>,
@@ -284,6 +286,7 @@ impl Renderer {
             medusa_preview: false,
             player_medusa: None,
             seed_ark: None,
+            cevilis: [None, None, None],
             celestial,
             mule: None,
             docked,
@@ -696,6 +699,51 @@ impl Renderer {
         } else if let Some(pass) = &mut self.seed_ark {
             pass.hide();
         }
+        if let Some((actors, station)) = effects.cevilis_actors.zip(station) {
+            use crate::mule_render::showroom::{FlightModel, FlightModelPass};
+            let camera = mesh::scene_camera_pose(snapshot, station)?;
+            for (pass, actor) in self.cevilis.iter_mut().zip(actors) {
+                if !actor.present {
+                    if let Some(pass) = pass {
+                        pass.hide();
+                    }
+                    continue;
+                }
+                if pass.is_none() {
+                    let model = match actor.role {
+                        meridian_core::CevilisRole::Tender | meridian_core::CevilisRole::Launch => {
+                            FlightModel::Okapi
+                        }
+                        meridian_core::CevilisRole::Recorder => FlightModel::CustodyRecorder,
+                    };
+                    *pass = Some(FlightModelPass::new(
+                        &self.device,
+                        &self.queue,
+                        self.config.format,
+                        model,
+                    )?);
+                }
+                if let Some(pass) = pass {
+                    pass.prepare(
+                        &self.queue,
+                        actor.pose,
+                        crate::mule_render::View {
+                            camera,
+                            flight: self.flight_view,
+                            projection: flight_projection(
+                                self.flight_size.width,
+                                self.flight_size.height,
+                            ),
+                            tick: snapshot.tick,
+                        },
+                    )?;
+                }
+            }
+        } else {
+            for pass in self.cevilis.iter_mut().flatten() {
+                pass.hide();
+            }
+        }
         let internal_observer = mule.and_then(crate::mule_render::Placement::internal_observer);
         let medusa_camera = if let Some(station) = station {
             mesh::medusa_chase_camera(snapshot, station)?
@@ -846,6 +894,9 @@ impl Renderer {
             pass.set_bind_group(0, &self.projection_group, &[]);
             pass.set_vertex_buffer(0, self.vertices.slice(..));
             pass.draw(0..self.frame.len() as u32, 0..1);
+            for actor in self.cevilis.iter().flatten() {
+                actor.draw(&mut pass);
+            }
             if let Some(ark) = &self.seed_ark {
                 ark.draw(&mut pass);
             }

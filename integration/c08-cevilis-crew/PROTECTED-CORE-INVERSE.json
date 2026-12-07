@@ -1,0 +1,111 @@
+{
+  "base": "d91ce1bb7cc32e79f3a286a384e7415be63aa836",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "c0b25138b5619b82f4c198921c8bfe5279f3e748b5a4892f1feec6d5233e9413",
+      "afterSHA256": "be2d8cb79423ceb1f325657d781a97fcc40ce958d42608063cf9f88c1d2d80e9",
+      "hunks": [
+        {
+          "offset": 3901,
+          "before": "    ArkFuelPurchase, ArkIdentity, ArkManifest, ArkStock, InductionAction, InductionReview,\n",
+          "after": "    ArkFuelPurchase, ArkIdentity, ArkManifest, ArkStock, CevilisActor, CevilisRescue, CevilisRole,\n    InductionAction, InductionReview,\n"
+        },
+        {
+          "offset": 29474,
+          "before": "                self.ark_blocks_motion(\n",
+          "after": "                self.induction_actor_blocks_motion(\n"
+        },
+        {
+          "offset": 43212,
+          "before": "",
+          "after": "        self.observe_cevilis_custodian();\n        self.sample_cevilis_recorder(motion);\n"
+        }
+      ]
+    },
+    "flight/flight_reception.rs": {
+      "beforeSHA256": "bc11c99113664a5ab420f8a51c9f61273579c1446402edb852b72624825b9ddc",
+      "afterSHA256": "b3b2ec7535d695c68ab9a3815a6c7ca00e84b23656d8466c1a415d114c481b1a",
+      "hunks": [
+        {
+          "offset": 8912,
+          "before": "",
+          "after": "                + usize::from(self.c08.crew_log.is_some())\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "d2c7f1f0cc9f82211ca1d149b97af1f72b39b05d339c5cfacdd4a326891432b8",
+      "afterSHA256": "801d4e73362b985a0cb18a72e8ac89dcb80e2facb6c34b3849314dbc98d6fe07",
+      "hunks": [
+        {
+          "offset": 671,
+          "before": "",
+          "after": "const INDUCTION_RESCUE: &[u8; 8] = b\"MERIND18\";\nconst INDUCTION_RECORDER: &[u8; 8] = b\"MERIND17\";\nconst INDUCTION_CREW_LOG: &[u8; 8] = b\"MERIND16\";\n"
+        },
+        {
+          "offset": 14148,
+          "before": "        w.bytes.extend(if self.c08.final_leg.started() {\n",
+          "after": "        w.bytes.extend(if self.c08.rescue.is_some() {\n            INDUCTION_RESCUE\n        } else if self.c08.recorder.is_some() {\n            INDUCTION_RECORDER\n        } else if self.c08.crew_log.is_some() {\n            INDUCTION_CREW_LOG\n        } else if self.c08.final_leg.started() {\n"
+        },
+        {
+          "offset": 20427,
+          "before": "",
+          "after": "                                        if let Some(log) = self.c08.crew_log {\n                                            log.encode(&mut w);\n                                            w.option(self.c08.crew_admission.as_ref(), |w, a| {\n                                                a.encode(w)\n                                            });\n                                            if let Some(row) = self.c08.recorder {\n                                                row.encode(&mut w);\n                                                if let Some(escort) = &self.c08.rescue {\n                                                    escort.encode(&mut w);\n                                                }\n                                            }\n                                        }\n"
+        },
+        {
+          "offset": 24058,
+          "before": "        let onward = &magic == INDUCTION_ARK_ONWARD;\n",
+          "after": "        let rescue = &magic == INDUCTION_RESCUE;\n        let recorder = rescue || &magic == INDUCTION_RECORDER;\n        let crew_log = recorder || &magic == INDUCTION_CREW_LOG;\n        let onward = crew_log || &magic == INDUCTION_ARK_ONWARD;\n"
+        },
+        {
+          "offset": 35863,
+          "before": "",
+          "after": "                    if crew_log {\n                        candidate.c08.crew_log =\n                            Some(super::c08_induction::crew_log::Registration::decode(\n                                &mut r, &candidate,\n                            )?);\n                        if r.bool()? {\n                            let admission = super::c08_induction::crew_log::Registration::decode(\n                                &mut r, &candidate,\n                            )?;\n                            if !candidate\n                                .c08\n                                .crew_log\n                                .is_some_and(|first| admission.follows(first))\n                            {\n                                return Err(SaveError::InvalidState(\"C08 Cevilis local admission\"));\n                            }\n                            candidate.c08.crew_admission = Some(admission);\n                        }\n                        if recorder {\n                            candidate.c08.recorder =\n                                Some(super::c08_induction::recorder::Capture::decode(\n                                    &mut r, &candidate,\n                                )?);\n                            if rescue {\n                                candidate.c08.rescue =\n                                    Some(super::c08_induction::rescue::Escort::decode(\n                                        &mut r, &candidate,\n                                    )?);\n                            }\n                        }\n                    }\n"
+        }
+      ]
+    },
+    "flight/services.rs": {
+      "beforeSHA256": "86f5c5a34d773dde18fc2c3e2fe65d7c3dbbe005cbd7686332727b857ff85c1c",
+      "afterSHA256": "4f105a27d2ac1508af2ebb17c7a1b7d59803dab3c171cc6810ee952b696ae4ec",
+      "hunks": [
+        {
+          "offset": 1049,
+          "before": "",
+          "after": "            if station == SystemId::CEVILIS\n                && cfg!(c08_original_crew_log_pack)\n                && self.c08.recorder.is_some_and(|r| r.lost.is_none())\n            {\n                return Some(if self.c08.rescue.is_some() {\n                    \"Rescue escort registered for Enmadan.\"\n                } else {\n                    \"Cevilis custodian: review the marked rescue launch escort.\"\n                });\n            }\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "19a297e3de5c8791314abe8ea656ca26d68e8e84548214612b57d9c5d2763004",
+      "afterSHA256": "4e1d57f710c4fa6d6aaab9bd5b224e92f849e75214e40041af0524225bd9770e",
+      "hunks": [
+        {
+          "offset": 2967,
+          "before": "    ArkFuelPurchase, ArkIdentity, ArkManifest, ArkStock, InductionAction, InductionReview,\n",
+          "after": "    ArkFuelPurchase, ArkIdentity, ArkManifest, ArkStock, CevilisActor, CevilisRescue, CevilisRole,\n    InductionAction, InductionReview,\n"
+        }
+      ]
+    },
+    "navigation.rs": {
+      "beforeSHA256": "04c778e7fae68fdad8d60d2e1ab7e938ceca20fcae987911d6c7f19860330683",
+      "afterSHA256": "e2dc8d52eb6fe3d086e9ab11ea6b31e9b1c16d2d792c7960952e04cd94372131",
+      "hunks": [
+        {
+          "offset": 3319,
+          "before": "",
+          "after": "    pub const VERASEL: Self = Self {\n        galaxy: 0,\n        system: 69,\n    };\n"
+        },
+        {
+          "offset": 4334,
+          "before": "pub const CHART_DESTINATIONS: [SystemId; 15] = [\n",
+          "after": "pub const CHART_DESTINATIONS: [SystemId; 16] = [\n"
+        },
+        {
+          "offset": 4917,
+          "before": "",
+          "after": "    SystemId::VERASEL,\n"
+        }
+      ]
+    }
+  }
+}

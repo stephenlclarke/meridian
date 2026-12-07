@@ -1899,3 +1899,227 @@ fn c08_same_physical_ark_accelerates_and_crosses_its_own_disk_before_fuel_debit(
         (player_credits, player_fuel)
     );
 }
+
+#[cfg(c08_original_crew_log_pack)]
+fn approach_cevilis_waypoint(world: &mut World, target: Vec3) {
+    aim_3d(world, target);
+    let mut fine = false;
+    for _ in 0..18_000 {
+        let p = world.snapshot().position.map(f64::from);
+        let d = Vec3::new(target.x - p[0], target.y - p[1], target.z - p[2]);
+        let distance = d.dot(d).sqrt();
+        if distance < 1.5 {
+            stop(world);
+            return;
+        }
+        if distance < 250. && !fine {
+            aim_3d(world, target);
+            fine = true;
+        }
+        cruise(world, (distance * 0.6).sqrt().clamp(0.3, 33.) as f32);
+        assert_eq!(world.snapshot().motion_refusal, None);
+    }
+    panic!(
+        "missed Cevilis waypoint {target:?} at {:?}",
+        world.snapshot().position
+    );
+}
+
+#[test]
+#[cfg(c08_original_crew_log_pack)]
+#[ignore = "requires a real waypoint exported by the C08 private ark journey"]
+fn c08_cevilis_admits_distinct_original_empty_tender_two_person_launch_and_recorder() {
+    use crate::{CevilisRole, InductionAction};
+    let bytes =
+        std::fs::read(std::env::var_os("MERIDIAN_C08_LARERIA_CHECKPOINT").unwrap()).unwrap();
+    let mut w = World::from_save_bytes(&bytes).unwrap();
+    assert!(w.wayfarer_cevilis_actors().is_none());
+    let reviewed = w.review_wayfarer_induction().unwrap();
+    assert_eq!(reviewed.action(), InductionAction::ReceiveArk);
+    w.confirm_wayfarer_induction(&reviewed, |_| Ok(())).unwrap();
+    w.request_refuel(w.snapshot().tick).unwrap();
+    launch(&mut w);
+    w.request_jump(SystemId::CEVILIS, w.snapshot().tick)
+        .unwrap();
+    let ticks = w
+        .snapshot()
+        .navigation
+        .unwrap()
+        .travel
+        .unwrap()
+        .remaining_ticks;
+    for _ in 0..ticks {
+        w.step(FlightInput::default()).unwrap();
+    }
+    assert!(w.wayfarer_cevilis_actors().is_none());
+    let first = w.original_service_occupancy();
+    for _ in 0..6 {
+        w.step(FlightInput::default()).unwrap();
+    }
+    let actors = w.wayfarer_cevilis_actors().unwrap();
+    assert_eq!(
+        actors.map(|a| (a.role, a.crew)),
+        [
+            (CevilisRole::Tender, 0),
+            (CevilisRole::Launch, 2),
+            (CevilisRole::Recorder, 0)
+        ]
+    );
+    assert_eq!(actors[1].pose.position.x - actors[0].pose.position.x, 300.);
+    assert_eq!(actors[2].pose.position.z - actors[0].pose.position.z, 100.);
+    let cold = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();
+    assert_eq!(cold.wayfarer_cevilis_actors().unwrap(), actors);
+    assert_eq!(cold.original_service_occupancy(), first);
+    let pack = std::env::var_os("MERIDIAN_C08_DEVELOPMENT_CREW_LOG_PACK").unwrap();
+    let original: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(std::path::Path::new(&pack).join("models/burro.json")).unwrap(),
+    )
+    .unwrap();
+    let archive: serde_json::Value = serde_json::from_slice(include_bytes!(
+        "../../../../../assets/fleet/sh029/native-export.json"
+    ))
+    .unwrap();
+    assert_eq!(original, archive["nativeDesign"]);
+
+    // Point at the marked object, then offset that line by the fitted scoop mouth.
+    let mut pilot = cold;
+    // Clear the stellar approach before turning across the system to the work area.
+    crate::flight::missiles::tests::fly_axis(&mut pilot, 2, 30_000., 20.);
+    let recorder = actors[2].pose.position;
+    aim_3d(&mut pilot, recorder);
+    let pose = crate::station::flight_pose(pilot.snapshot().position, pilot.snapshot().orientation)
+        .unwrap();
+    let mouth = pose.orientation.apply(Vec3::new(0., -45., 55.));
+    let destination = Vec3::new(
+        recorder.x - mouth.x,
+        recorder.y - mouth.y,
+        recorder.z - mouth.z,
+    );
+    aim_3d(&mut pilot, destination);
+    let hold = pilot.service_snapshot().unwrap().used_tonnes;
+    let credits = pilot.credits_tenths();
+    let mut nearest = f64::INFINITY;
+    for _ in 0..16000 {
+        let p = pilot.snapshot().position.map(f64::from);
+        let d = Vec3::new(
+            destination.x - p[0],
+            destination.y - p[1],
+            destination.z - p[2],
+        );
+        let remaining = d.dot(d).sqrt();
+        nearest = nearest.min(remaining);
+        let desired = if remaining < 6. {
+            0.
+        } else {
+            (remaining * 0.6).sqrt().clamp(0.45, 33.) as f32
+        };
+        cruise(&mut pilot, desired);
+        assert_eq!(pilot.snapshot().motion_refusal, None);
+        if pilot.c08.pending_recorder.is_some() {
+            break;
+        }
+    }
+    assert!(
+        pilot.c08.pending_recorder.is_some(),
+        "nearest approach {nearest}m"
+    );
+    let before = pilot.save_bytes().unwrap();
+    assert!(
+        pilot
+            .publish_wayfarer_recorder(|_| Err::<(), _>("disk full".into()))
+            .is_err()
+    );
+    assert_eq!(pilot.save_bytes().unwrap(), before);
+    assert!(pilot.wayfarer_cevilis_actors().unwrap()[2].present);
+    let published = pilot
+        .publish_wayfarer_recorder(|b| Ok(b.to_vec()))
+        .unwrap()
+        .unwrap();
+    let mut restored = World::from_save_bytes(&published).unwrap();
+    assert_eq!(restored.service_snapshot().unwrap().used_tonnes, hold + 1);
+    assert_eq!(restored.credits_tenths(), credits);
+    let remaining = restored.wayfarer_cevilis_actors().unwrap();
+    assert!(!remaining[2].present);
+    assert!(remaining[0].present && remaining[1].present);
+    assert_eq!(remaining[1].crew, 2);
+    assert_eq!(
+        restored.publish_wayfarer_recorder(|_| Ok(())).unwrap(),
+        None
+    );
+    let route_before = restored.wayfarer_cevilis_rescue().unwrap();
+    assert_eq!(route_before.authorised_route, None);
+    assert_eq!(route_before.fuel_tenths_ly, 130);
+    assert_eq!(route_before.custodian_escrow_tenths, 10_000);
+    assert_eq!(route_before.crew, [0, 1]);
+    assert!(restored.review_wayfarer_induction().is_err());
+    approach_cevilis_waypoint(&mut restored, Vec3::new(60_000., 20_000., 30_000.));
+    approach_cevilis_waypoint(&mut restored, Vec3::new(0., 0., 20_000.));
+    aim_3d(&mut restored, Vec3::new(0., 0., 0.));
+    // The cross-system approach leaves a bank angle. Match the actual port's up vector.
+    let station = restored.station_data.as_ref().unwrap();
+    let up = station
+        .station_pose()
+        .entrance_frame(station.port())
+        .unwrap()
+        .up();
+    for _ in 0..360 {
+        let s = restored.snapshot();
+        let local = crate::station::flight_pose(s.position, s.orientation)
+            .unwrap()
+            .orientation
+            .inverse_coordinates(up);
+        let bank = -local.x.atan2(local.y);
+        if bank.abs() < 0.001 {
+            break;
+        }
+        restored
+            .step(FlightInput {
+                roll: (bank
+                    / f64::from(super::super::ROLL_RATE * super::super::FIXED_DELTA_SECONDS))
+                .clamp(-1.0, 1.0) as f32,
+                ..FlightInput::default()
+            })
+            .unwrap();
+    }
+    crate::flight::missiles::tests::dock(&mut restored);
+    let review = restored.review_wayfarer_induction().unwrap();
+    assert_eq!(review.action(), InductionAction::EscortCrew);
+    let before = restored.save_bytes().unwrap();
+    assert!(
+        restored
+            .confirm_wayfarer_induction(&review, |_| Err::<(), _>("disk full".into()))
+            .is_err()
+    );
+    assert_eq!(restored.save_bytes().unwrap(), before);
+    let bytes = restored
+        .confirm_wayfarer_induction(&review, |b| Ok(b.to_vec()))
+        .unwrap();
+    let accepted = World::from_save_bytes(&bytes).unwrap();
+    let escort = accepted.wayfarer_cevilis_rescue().unwrap();
+    let legs = escort.authorised_route.as_ref().unwrap();
+    assert_eq!(
+        legs,
+        &[SystemId::CEVILIS, SystemId::VERASEL, SystemId::ENMADAN]
+    );
+    assert!(
+        legs.iter()
+            .all(|s| crate::navigation::CHART_DESTINATIONS.contains(s))
+    );
+    assert_eq!(escort.crew, route_before.crew);
+    assert_eq!(escort.registration_tick, route_before.registration_tick);
+    assert_eq!(escort.fuel_tenths_ly, 130);
+    assert_eq!(escort.custodian_escrow_tenths, 10_000);
+    assert_eq!(accepted.credits_tenths(), credits);
+    assert_eq!(accepted.service_snapshot().unwrap().used_tonnes, hold + 1);
+    assert!(accepted.review_wayfarer_induction().is_err());
+    if let Some(path) = std::env::var_os("MERIDIAN_C08_CEVILIS_EXPORT") {
+        use std::io::Write;
+        let mut f = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(path)
+            .unwrap();
+        f.write_all(&bytes).unwrap();
+        f.sync_all().unwrap();
+    }
+}
