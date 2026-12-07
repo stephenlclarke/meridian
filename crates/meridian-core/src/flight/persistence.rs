@@ -918,11 +918,18 @@ impl World {
                                         )?;
                                     if r.bool()? {
                                         candidate.c08.rescue_relaunch = Some(super::c08_induction::ark_relaunch::Relaunch::decode_for(
-                                            &mut r, &candidate, candidate.c08.rescue_flight.supplier_tick().ok_or(SaveError::InvalidState("crew launch supplier"))?, SystemId::VERASEL)?);
+                                            &mut r, &candidate, candidate.c08.rescue_flight.supplier_tick().ok_or(SaveError::InvalidState("crew launch supplier"))?, crate::navigation::SystemId::VERASEL)?);
                                         candidate.c08.rescue_onward =
                                             super::c08_induction::rescue_flight::Flight::decode(
                                                 &mut r, &candidate,
                                             )?;
+                                        if r.bool()? {
+                                            candidate.c08.crew_received = Some(
+                                                super::c08_induction::rescue::Receiving::decode(
+                                                    &mut r, &candidate,
+                                                )?,
+                                            );
+                                        }
                                     }
                                 }
                             }
@@ -932,7 +939,10 @@ impl World {
             }
             tag = None;
         }
-        if tag.is_some()
+        if (!candidate.pulse.alive()
+            && candidate.c08.recorder.is_some_and(|r| r.lost.is_none())
+            && candidate.c08.crew_received.is_none())
+            || tag.is_some()
             || !r.finished()
             || ecm_expected == candidate.ecm.is_empty()
             || cut_expected == candidate.occupied_salvage.is_empty()

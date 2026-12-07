@@ -79,6 +79,9 @@ impl Leg {
     }
 }
 impl Flight {
+    pub(super) fn berth_tick(&self) -> Option<u64> {
+        self.course.berth
+    }
     pub(in crate::flight) fn supplier_tick(&self) -> Option<u64> {
         Some(self.sale?.tick)
     }

@@ -2286,4 +2286,46 @@ fn c08_original_rescue_launch_leaves_the_tender_and_enters_its_quoted_verasel_ex
     let cold = World::from_save_bytes(&paid.save_bytes().unwrap()).unwrap();
     assert_eq!(cold.wayfarer_rescue_berth(), Some(SystemId::ENMADAN));
     assert_eq!(cold.wayfarer_rescue_fuel_purchase(), Some(bill));
+    let mut carrier = cold;
+    assert!(carrier.review_wayfarer_induction().is_err());
+    crate::flight::missiles::tests::fly_axis(&mut carrier, 0, 0., 2.);
+    crate::flight::missiles::tests::dock(&mut carrier);
+    let review = carrier.review_wayfarer_induction().unwrap();
+    assert_eq!(review.action(), crate::InductionAction::ReceiveCrew);
+    let before = carrier.save_bytes().unwrap();
+    if let Some(path) = std::env::var_os("MERIDIAN_C08_ENMADAN_EXPORT") {
+        use std::io::Write;
+        let mut file = std::fs::OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .open(path)
+            .unwrap();
+        file.write_all(&before).unwrap();
+        file.sync_all().unwrap();
+    }
+    assert!(
+        carrier
+            .confirm_wayfarer_induction(&review, |_| Err::<(), _>("disk full".into()))
+            .is_err()
+    );
+    assert_eq!(carrier.save_bytes().unwrap(), before);
+    let held = carrier.service_snapshot().unwrap().used_tonnes;
+    let bytes = carrier
+        .confirm_wayfarer_induction(&review, |bytes| Ok(bytes.to_vec()))
+        .unwrap();
+    let restored = World::from_save_bytes(&bytes).unwrap();
+    assert_eq!(restored.credits_tenths(), wallet);
+    assert_eq!(restored.service_snapshot().unwrap().used_tonnes + 1, held);
+    assert_eq!(
+        restored.wayfarer_rescue_returned_escrow_tenths(),
+        Some(9978)
+    );
+    assert_eq!(
+        restored
+            .wayfarer_cevilis_rescue()
+            .unwrap()
+            .custodian_escrow_tenths,
+        0
+    );
+    assert!(restored.review_wayfarer_induction().is_err());
 }

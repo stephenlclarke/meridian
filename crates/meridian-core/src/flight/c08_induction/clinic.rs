@@ -187,7 +187,9 @@ impl State {
         u16::from(self.sample.is_some_and(Consignment::aboard))
             + u16::from(self.cassette.is_some_and(Consignment::aboard))
             + u16::from(self.seed_key.is_some_and(Consignment::aboard))
-            + u16::from(self.recorder.is_some_and(|r| r.lost.is_none()))
+            + u16::from(
+                self.recorder.is_some_and(|r| r.lost.is_none()) && self.crew_received.is_none(),
+            )
     }
     pub(in crate::flight) fn mass_events(&self) -> impl Iterator<Item = (u64, i16)> {
         self.sample
@@ -196,6 +198,7 @@ impl State {
             .chain(self.seed_key)
             .flat_map(|s| std::iter::once((s.revision, 1)).chain(s.end.map(|e| (e.revision(), -1))))
             .chain(self.recorder.into_iter().flat_map(|r| r.mass()))
+            .chain(self.crew_received.map(|received| (received.revision, -1)))
     }
     pub(in crate::flight) fn account_events(&self) -> impl Iterator<Item = AccountEvent> {
         self.mass_events().map(|(revision, _)| AccountEvent {
@@ -261,6 +264,7 @@ impl World {
         }
         if let (Some(r), Some(a)) = (&mut self.c08.recorder, &mut self.commander_account)
             && r.lost.is_none()
+            && self.c08.crew_received.is_none()
         {
             r.lost = Some((self.combat.physical_tick(), a.release_clinic_tonne()));
             return;

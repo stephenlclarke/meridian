@@ -19,7 +19,7 @@
     },
     "flight/persistence.rs": {
       "beforeSHA256": "801d4e73362b985a0cb18a72e8ac89dcb80e2facb6c34b3849314dbc98d6fe07",
-      "afterSHA256": "1134af972ea5df801162a90ce7fb65677c24ff9b6d6ed6b56ae5cf4ea7abc6d2",
+      "afterSHA256": "65f9a9554afc40036c10f6f7bf3484991c245c336c9638b7f6d449cf422d1a71",
       "hunks": [
         {
           "offset": 671,
@@ -44,7 +44,23 @@
         {
           "offset": 38502,
           "before": "",
-          "after": "                                if rescue_flight {\n                                    candidate.c08.rescue_flight =\n                                        super::c08_induction::rescue_flight::Flight::decode(\n                                            &mut r, &candidate,\n                                        )?;\n                                    if r.bool()? {\n                                        candidate.c08.rescue_relaunch = Some(super::c08_induction::ark_relaunch::Relaunch::decode_for(\n                                            &mut r, &candidate, candidate.c08.rescue_flight.supplier_tick().ok_or(SaveError::InvalidState(\"crew launch supplier\"))?, SystemId::VERASEL)?);\n                                        candidate.c08.rescue_onward =\n                                            super::c08_induction::rescue_flight::Flight::decode(\n                                                &mut r, &candidate,\n                                            )?;\n                                    }\n                                }\n"
+          "after": "                                if rescue_flight {\n                                    candidate.c08.rescue_flight =\n                                        super::c08_induction::rescue_flight::Flight::decode(\n                                            &mut r, &candidate,\n                                        )?;\n                                    if r.bool()? {\n                                        candidate.c08.rescue_relaunch = Some(super::c08_induction::ark_relaunch::Relaunch::decode_for(\n                                            &mut r, &candidate, candidate.c08.rescue_flight.supplier_tick().ok_or(SaveError::InvalidState(\"crew launch supplier\"))?, crate::navigation::SystemId::VERASEL)?);\n                                        candidate.c08.rescue_onward =\n                                            super::c08_induction::rescue_flight::Flight::decode(\n                                                &mut r, &candidate,\n                                            )?;\n                                        if r.bool()? {\n                                            candidate.c08.crew_received = Some(\n                                                super::c08_induction::rescue::Receiving::decode(\n                                                    &mut r, &candidate,\n                                                )?,\n                                            );\n                                        }\n                                    }\n                                }\n"
+        },
+        {
+          "offset": 40156,
+          "before": "        if tag.is_some()\n",
+          "after": "        if (!candidate.pulse.alive()\n            && candidate.c08.recorder.is_some_and(|r| r.lost.is_none())\n            && candidate.c08.crew_received.is_none())\n            || tag.is_some()\n"
+        }
+      ]
+    },
+    "flight/services.rs": {
+      "beforeSHA256": "4f105a27d2ac1508af2ebb17c7a1b7d59803dab3c171cc6810ee952b696ae4ec",
+      "afterSHA256": "553d11a52030a7d2c3fd8c9955605e85ccfbad5bd36970089cd5a5dbe62ee625",
+      "hunks": [
+        {
+          "offset": 1049,
+          "before": "",
+          "after": "            if station == SystemId::ENMADAN\n                && self.wayfarer_rescue_berth() == Some(SystemId::ENMADAN)\n            {\n                return Some(if self.c08.crew_received.is_some() {\n                    \"Enmadan received both crew and their original recorder.\"\n                } else {\n                    \"Enmadan receiving: review the two crew and their original recorder.\"\n                });\n            }\n"
         }
       ]
     },
