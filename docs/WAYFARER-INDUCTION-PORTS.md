@@ -60,7 +60,6 @@ The 3 November fleet revision `4e5352d0f161dc10d5ec7374e601fd3b2bb11d22` changed
 
 Meridian’s private development build authenticates the original manifest, script and model and independently authenticates the SH061 contract and native export. This binding applies to the Enlirin ark. The source test compares the complete historical model with the registered native design, including geometry and appearance.
 
-
 Once admitted at Enlirin, the ark can charge its fitted drive for its first quoted leg. It needs 12 uninterrupted seconds of armed flight clear of the pilot, station, other traffic and celestial mass locks. Pause freezes the charge and Continue restores it. Entering a mass lock clears the accumulated charge. Charging leaves the fuel, custodian escrow, crew and seed units aboard.
 
 ### Escort and receiving
