@@ -1797,6 +1797,8 @@ fn c08_same_physical_ark_accelerates_and_crosses_its_own_disk_before_fuel_debit(
         Some(bill.reservoir_after_ly - distance)
     );
     let mut onward = World::from_save_bytes(&onward.save_bytes().unwrap()).unwrap();
+    // The escort moved laterally to clear the original exit. Regain the port axis before approach.
+    crate::flight::missiles::tests::fly_axis(&mut onward, 0, 0.0, 2.0);
     crate::flight::missiles::tests::dock(&mut onward);
     let minimum = (10.0 * distance).ceil() as u16;
     if fuel(&onward) < minimum {
@@ -1853,6 +1855,8 @@ fn c08_same_physical_ark_accelerates_and_crosses_its_own_disk_before_fuel_debit(
     assert_eq!(cold.wayfarer_ark_fuel_purchase(), Some(bill));
     let mut carrier = cold;
     assert!(carrier.review_wayfarer_induction().is_err());
+    // The escort moved laterally to clear the original exit. Regain the port axis before approach.
+    crate::flight::missiles::tests::fly_axis(&mut carrier, 0, 0.0, 2.0);
     crate::flight::missiles::tests::dock(&mut carrier);
     let review = carrier.review_wayfarer_induction().unwrap();
     assert_eq!(review.action(), crate::InductionAction::ReceiveArk);
