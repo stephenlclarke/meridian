@@ -112,8 +112,8 @@ mod tests {
             orientation: crate::docking::Basis3::IDENTITY,
         };
         let actor = pose(0., 100.);
-        let distance = rescue_surface_distance(pose(0., 0.), actor, 100.).expect("native shell");
-        assert!((distance - 98.8).abs() < 1e-8);
+        let distance = rescue_surface_distance(pose(0., 0.), actor, 100.);
+        assert!(distance.is_some_and(|hit| (hit - 98.8).abs() < 1e-8));
         let off_axis = pose(0.30, 0.);
         assert!(crate::orbital_observation::marker_surface_distance(off_axis, actor).is_none());
         assert!(rescue_surface_distance(off_axis, actor, 101.).is_some());

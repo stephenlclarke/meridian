@@ -583,8 +583,8 @@ pub fn apply_flight_view(view: meridian_core::FlightView, vertices: &mut [Vertex
 mod tests {
     #[test]
     fn custody_rescue_renders_every_original_corner_in_metres() {
-        let optics = super::outlook_vertices().expect("optical SH040");
-        let rescue = super::rescue_vertices().expect("physical SH040");
+        let optics = super::outlook_vertices().unwrap_or_else(|error| panic!("{error}"));
+        let rescue = super::rescue_vertices().unwrap_or_else(|error| panic!("{error}"));
         assert_eq!(rescue.len(), 416 * 3);
         assert_eq!(rescue.len(), optics.len());
         for (visual, body) in optics.iter().zip(rescue) {
