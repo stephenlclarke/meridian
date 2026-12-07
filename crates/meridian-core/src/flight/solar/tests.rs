@@ -1958,6 +1958,8 @@ fn c08_cevilis_admits_distinct_original_empty_tender_two_person_launch_and_recor
 
     // Point at the marked object, then offset that line by the fitted scoop mouth.
     let mut pilot = cold;
+    // Clear the stellar approach before turning across the system to the work area.
+    crate::flight::missiles::tests::fly_axis(&mut pilot, 2, 30_000., 20.);
     let recorder = actors[2].pose.position;
     aim_3d(&mut pilot, recorder);
     let pose = crate::station::flight_pose(pilot.snapshot().position, pilot.snapshot().orientation)
