@@ -21,6 +21,22 @@ pub(in crate::flight) struct Birth {
     clock: u64,
 }
 impl Birth {
+    pub(super) fn resident(
+        self,
+        incident: Option<crate::station::remote_utility::StationLoss>,
+    ) -> crate::station::remote_utility::Resident {
+        use crate::station::remote_utility::{Resident, ResidentLocation};
+        Resident {
+            owner: self.owner,
+            engineer: identity(b"field-relief-engineer-v1", self.owner, 0),
+            birth_visit: self.visit,
+            birth_tick: self.tick,
+            location: incident.map_or(
+                ResidentLocation::AtDholeHaven,
+                ResidentLocation::UnobservedAfterStationLoss,
+            ),
+        }
+    }
     pub(super) fn clock(self) -> u64 {
         self.clock
     }

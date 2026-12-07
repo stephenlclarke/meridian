@@ -854,8 +854,16 @@ impl Session {
                 "{:016x}  {:016x}  {:016x}  {:016x}",
                 units[0], units[1], units[2], units[3]
             ));
-            if world.remote_utility_energy_hundredths() == Some(0) {
-                lines.push("Dhole Haven lost | return originals at Avenor".to_owned());
+        }
+        if let Some(
+            meridian_core::station::remote_utility::ResidentLocation::UnobservedAfterStationLoss(_),
+        ) = world
+            .remote_utility_resident()
+            .map(|person| person.location)
+        {
+            lines.push("Dhole Haven lost | resident engineer unaccounted for".to_owned());
+            if world.held_relief_materials().is_some() {
+                lines.push("Return the four original materials at Avenor".to_owned());
             }
         }
         if let Some((serial, ticks)) = world.oldest_seed_lot() {

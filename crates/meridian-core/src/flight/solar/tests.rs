@@ -1362,6 +1362,10 @@ fn destruction_of_the_original_haven_ends_station_receiving_and_preserves_the_he
     launch(&mut world);
     stop(&mut world);
     aim_3d(&mut world, Vec3::new(69.495, -6016.128, 141.12));
+    use crate::station::remote_utility::ResidentLocation;
+    let resident = world.remote_utility_resident().unwrap();
+    assert_eq!(resident.location, ResidentLocation::AtDholeHaven);
+    let mut fatal = None;
     let opening = world.credits_tenths();
     for _ in 0..334 {
         let shot = world
@@ -1371,6 +1375,27 @@ fn destruction_of_the_original_haven_ends_station_receiving_and_preserves_the_he
             shot.contact,
             super::super::PulseContact::UtilityStation { .. }
         ));
+        if world.remote_utility_energy_hundredths() == Some(0) {
+            let current = world.remote_utility_resident().unwrap();
+            assert_eq!(current.engineer, resident.engineer);
+            assert_eq!(current.birth_visit, resident.birth_visit);
+            let ResidentLocation::UnobservedAfterStationLoss(incident) = current.location else {
+                panic!("missing resident casualty")
+            };
+            assert_eq!(
+                (incident.emission, incident.tick, incident.physical_tick),
+                (
+                    world.combat.emissions,
+                    world.snapshot().tick,
+                    world.combat.physical_tick()
+                )
+            );
+            assert_eq!(incident.weapon, crate::OrdinaryWeapon::FrontPulseLaser);
+            assert_eq!(incident.visit, world.snapshot().navigation.unwrap().visit);
+            assert!(fatal.replace(current).is_none());
+        } else {
+            assert_eq!(world.remote_utility_resident(), Some(resident));
+        }
         for _ in 0..60 {
             world.step(FlightInput::default()).unwrap();
         }
@@ -1383,6 +1408,8 @@ fn destruction_of_the_original_haven_ends_station_receiving_and_preserves_the_he
         shot.contact,
         super::super::PulseContact::UtilityStation { .. }
     ));
+    assert!(fatal.is_some());
+    assert_eq!(cold.remote_utility_resident(), fatal);
     assert_eq!(cold.field_relief.tonnes(), 4);
     assert_eq!(opening, cold.credits_tenths());
     assert!(!cold.field_relief_completed());

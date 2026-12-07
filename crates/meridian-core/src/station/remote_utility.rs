@@ -197,3 +197,29 @@ mod tests {
         assert!(site.launch_start().is_ok());
     }
 }
+
+/// Read-only location of the originally admitted resident engineer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Resident {
+    pub owner: u64,
+    pub engineer: u64,
+    pub birth_visit: u64,
+    pub birth_tick: u64,
+    pub location: ResidentLocation,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ResidentLocation {
+    AtDholeHaven,
+    UnobservedAfterStationLoss(StationLoss),
+}
+
+/// First fatal contact with the bound Mamanar utility station, actor 2.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StationLoss {
+    pub visit: u64,
+    pub tick: u64,
+    pub physical_tick: u64,
+    pub emission: u64,
+    pub weapon: crate::OrdinaryWeapon,
+}
