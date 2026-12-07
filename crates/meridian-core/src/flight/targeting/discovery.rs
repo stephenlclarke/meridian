@@ -34,6 +34,7 @@ struct Observation {
     actor: NpcId,
     visit: u64,
     item: u64,
+    viewport: Option<[u32; 2]>,
     observer: RecordedPose,
     scene: MissileScene,
 }
@@ -56,10 +57,21 @@ impl State {
     pub(in crate::flight) fn encode(&self, w: &mut Writer) {
         w.u8(self.0.len() as u8);
         for observation in &self.0 {
-            w.u8(match observation.ship {
+            let kind = match observation.ship {
                 Ship::Peregrine => 25,
                 Ship::Mule => 1,
-            });
+            };
+            w.u8(kind
+                | if observation.viewport.is_some() {
+                    0x80
+                } else {
+                    0
+                });
+            if let Some([width, height]) = observation.viewport {
+                w.u8(0); // FlightView::Front at the observation
+                w.u32(width);
+                w.u32(height);
+            }
             observation.actor.encode(w);
             w.u64(observation.visit);
             w.u64(observation.item);
@@ -75,15 +87,25 @@ impl State {
         }
         let mut records = Vec::with_capacity(usize::from(count));
         for _ in 0..count {
-            let ship = match r.u8()? {
+            let kind = r.u8()?;
+            let ship = match kind & 0x7f {
                 25 => Ship::Peregrine,
                 1 => Ship::Mule,
                 _ => return Err(INVALID),
+            };
+            let viewport = if kind & 0x80 != 0 {
+                if r.u8()? != 0 {
+                    return Err(INVALID);
+                }
+                Some([r.u32()?, r.u32()?])
+            } else {
+                None
             };
             let actor = NpcId::decode(r)?;
             records.push(Observation {
                 ship,
                 actor,
+                viewport,
                 visit: r.u64()?,
                 item: r.u64()?,
                 observer: RecordedPose::decode(r)?,
@@ -130,17 +152,25 @@ impl Observation {
         let collider = world
             .historic_renas_mule_collider(system, self.visit)
             .map_err(|_| INVALID)?;
-        let centre = match self.ship {
-            Ship::Peregrine => self.scene.target(self.actor).ok_or(INVALID)?.pose.position,
+        let actor = match self.ship {
+            Ship::Peregrine => self.scene.target(self.actor).ok_or(INVALID)?.pose,
             Ship::Mule => {
                 let mule = collider.as_ref().ok_or(INVALID)?;
                 if crate::traffic::mule_validation::State::renas_id(owner.owner) != self.actor {
                     return Err(INVALID);
                 }
-                mule.pose.position
+                mule.pose
             }
         };
-        let origin = self.observer.checked_pose_at(tick, world.state)?.position;
+        let camera = self.observer.checked_pose_at(tick, world.state)?;
+        // Older rehearsal receipts had no viewport. An intersection at the narrowest
+        // possible aspect also intersects every wider front projection.
+        let viewport = self.viewport.unwrap_or([1, u32::MAX]);
+        if !crate::ship_visibility::ship_visible(self.ship == Ship::Mule, camera, actor, viewport) {
+            return Err(INVALID);
+        }
+        let origin = camera.position;
+        let centre = actor.position;
         let ray = sight_to(origin, centre).ok_or(INVALID)?;
         let npc = self
             .scene
@@ -223,13 +253,22 @@ impl World {
         id: NpcId,
         tick: u64,
     ) -> Result<Option<PreparedIdentification<'_>>, SaveError> {
+        self.prepare_visible_ship_in_view(id, tick, self.targeting.size)
+    }
+
+    pub fn prepare_visible_ship_in_view(
+        &mut self,
+        id: NpcId,
+        tick: u64,
+        viewport: [u32; 2],
+    ) -> Result<Option<PreparedIdentification<'_>>, SaveError> {
         let Some(actor) = self
             .unidentified_selected_ship()
             .filter(|a| a.id == id && self.state.tick == tick)
         else {
             return Ok(None);
         };
-        let Some(record) = self.identification_observation(actor) else {
+        let Some(record) = self.identification_observation(actor, viewport) else {
             return Ok(None);
         };
         if record.validate(self).is_err() {
@@ -245,7 +284,11 @@ impl World {
         }))
     }
 
-    fn identification_observation(&self, actor: NpcSnapshot) -> Option<Observation> {
+    fn identification_observation(
+        &self,
+        actor: NpcSnapshot,
+        viewport: [u32; 2],
+    ) -> Option<Observation> {
         let owner = self.combat_identity()?;
         let ship = Ship::of(actor)?;
         let player = crate::flight::flight_pose(self.state.position, self.state.orientation)?;
@@ -269,6 +312,7 @@ impl World {
         Some(Observation {
             ship,
             actor: actor.id,
+            viewport: Some(viewport),
             visit: owner.visit,
             item: ledger.fitted(ModuleSlot::Targeting)?.id,
             observer: RecordedPose::from_snapshot(self.state),

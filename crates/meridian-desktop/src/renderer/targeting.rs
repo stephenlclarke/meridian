@@ -28,66 +28,7 @@ fn relative(camera: RigidPose, pose: RigidPose, source: [f32; 3]) -> [f32; 3] {
     [local.x as f32, local.y as f32, local.z as f32]
 }
 
-fn plane(point: [f32; 3], projection: [f32; 4], side: usize) -> f32 {
-    let [x, y, z] = point;
-    let [aspect, focal, near, far] = projection;
-    match side {
-        0 => z - near,
-        1 => far - z,
-        2 => z + x * focal / aspect,
-        3 => z - x * focal / aspect,
-        4 => z + y * focal,
-        _ => z - y * focal,
-    }
-}
-
-fn triangle_visible(triangle: [[f32; 3]; 3], projection: [f32; 4]) -> bool {
-    if triangle.iter().flatten().any(|v| !v.is_finite()) {
-        return false;
-    }
-    if (0..6).any(|side| {
-        triangle
-            .iter()
-            .all(|&point| plane(point, projection, side) < 0.0)
-    }) {
-        return false;
-    }
-    // Clip entire triangles, including ones whose three vertices lie outside different planes.
-    let mut polygon = triangle.to_vec();
-    let mut clipped = Vec::with_capacity(9);
-    for side in 0..6 {
-        clipped.clear();
-        let Some(mut previous) = polygon.last().copied() else {
-            return false;
-        };
-        let mut previous_distance = plane(previous, projection, side);
-        for &point in &polygon {
-            let distance = plane(point, projection, side);
-            if (distance >= 0.0) != (previous_distance >= 0.0) {
-                let fraction = previous_distance / (previous_distance - distance);
-                clipped.push(std::array::from_fn(|i| {
-                    previous[i] + fraction * (point[i] - previous[i])
-                }));
-            }
-            if distance >= 0.0 {
-                clipped.push(point);
-            }
-            previous = point;
-            previous_distance = distance;
-        }
-        std::mem::swap(&mut polygon, &mut clipped);
-    }
-    if polygon.len() < 3 {
-        return false;
-    }
-    let origin = polygon[0];
-    let projected = |p: [f32; 3]| [p[0] / p[2], p[1] / p[2]];
-    let origin = projected(origin);
-    polygon[1..].windows(2).any(|pair| {
-        let [a, b] = [projected(pair[0]), projected(pair[1])];
-        (a[0] - origin[0]) * (b[1] - origin[1]) - (a[1] - origin[1]) * (b[0] - origin[0]) != 0.0
-    })
-}
+use meridian_core::ship_visibility::triangle_visible;
 
 pub(super) fn visible(
     mesh: &[Vertex],

@@ -1246,6 +1246,22 @@ mod tests {
             assert_eq!(world.identified_ship_count(), 0);
         }
         world.request_flight_view(FlightView::Front, tick).unwrap();
+        // The selected trader can initially be outside the camera. Fly the real
+        // fitted tracker until a hull triangle enters the current front viewport.
+        let mut acquired = false;
+        for _ in 0..900 {
+            if world
+                .prepare_visible_ship(actor.id, world.snapshot().tick)
+                .unwrap()
+                .is_some()
+            {
+                acquired = true;
+                break;
+            }
+            world.step(FlightInput::default()).unwrap();
+        }
+        assert!(acquired, "trader never entered the front viewport");
+        let tick = world.snapshot().tick;
 
         assert!(
             world
@@ -1269,6 +1285,33 @@ mod tests {
         assert_eq!(world.identified_ship_count(), 1);
         assert!(world.unidentified_selected_ship().is_none());
         assert_eq!(world.save_bytes().unwrap(), bytes);
+        let mut snapshot = world.snapshot();
+        let mut pose = crate::save::Writer::new();
+        crate::flight::practice::RecordedPose::from_snapshot(snapshot).encode(&mut pose);
+        let [x, y, z, w] = snapshot.orientation;
+        snapshot.orientation = [-z, w, x, -y];
+        let mut reversed = crate::save::Writer::new();
+        crate::flight::practice::RecordedPose::from_snapshot(snapshot).encode(&mut reversed);
+        world.step(FlightInput::default()).unwrap();
+        let history = world.save_bytes().unwrap();
+        let tag = history.windows(8).rposition(|w| w == b"MFLD0001").unwrap();
+        let at = tag
+            + history[tag..]
+                .windows(pose.bytes.len())
+                .position(|w| w == pose.bytes)
+                .unwrap();
+        for bad_view in [false, true] {
+            let mut damaged = history.clone();
+            if bad_view {
+                damaged[tag + 10] = 1;
+            } else {
+                damaged[at..at + pose.bytes.len()].copy_from_slice(&reversed.bytes);
+            }
+            let end = damaged.len() - 8;
+            let hash = crate::save::checksum(&damaged[..end]);
+            damaged[end..].copy_from_slice(&hash.to_le_bytes());
+            assert!(World::from_save_bytes(&damaged).is_err());
+        }
         let cold = World::from_save_bytes(&bytes).unwrap();
         assert_eq!(cold.identified_ship_count(), 1);
         assert!(cold.targeting_snapshot().is_none());
