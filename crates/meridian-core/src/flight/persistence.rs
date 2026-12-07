@@ -601,6 +601,7 @@ impl World {
             ammunition,
             modular,
             outlook_runtime: super::modular::outlook::Runtime::default(),
+            rescue_motion: None,
             xyzzy,
             emp,
             ecm: super::ecm::State::default(),

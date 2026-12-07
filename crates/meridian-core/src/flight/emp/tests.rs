@@ -679,6 +679,7 @@ fn actual_secret_base_release_spends_once_drains_shield_and_preserves_hull_cargo
         ammunition: w.ammunition.clone(),
         modular: w.modular.clone(),
         outlook_runtime: w.outlook_runtime.clone(),
+        rescue_motion: w.rescue_motion,
         xyzzy: w.xyzzy.clone(),
         emp: w.emp.clone(),
         ecm: w.ecm.clone(),

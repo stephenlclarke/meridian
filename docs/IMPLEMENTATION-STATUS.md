@@ -58,6 +58,8 @@ The [six paid passenger cabin layouts](PASSENGER-CABINS.md) use actual hold and 
 
 [G14 Registered orbital evacuation](ORBITAL-EVACUATION.md) supports the four original Avenor residents, separate awake cabins, consent, paid Renas care, unpaid Avenor care and carrier loss. G1 qualified the paid journey and cold Continue on Apple M5 Pro Metal at `0cd28f63`. Protected integration is pending.
 
+[G08 Consented custody rescue](../integration/g08-custody-rescue/README.md) adds two named Cedamar recoveries, separate consent and boarding, and reception of both survivors with their original emergency record at Celalen. Native application acceptance is pending.
+
 ## Medusa Showroom inspection
 
 The empty stock reference exposes 40,712 kg in the Showroom. The MacBook Air replayed the original 14 finite distributions and passed all six source tests. The `5a924315` Mac desktop test also checked this stock mass and the ordinary Showroom purchase refusal. Final native verification of the ordinary inspection screen remains separate. Ordinary player acquisition, exchange and PLUGH fabrication remain unavailable.

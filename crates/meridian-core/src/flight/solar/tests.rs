@@ -1016,6 +1016,14 @@ fn scoop_for_jump(world: &mut World, minimum: u16) {
 }
 
 pub(in crate::flight) fn journey_by_clinic_corridor(world: &mut World, station: SystemId) {
+    journey_to_orbital(world, station, false);
+}
+
+pub(in crate::flight) fn journey_to_orbital(
+    world: &mut World,
+    station: SystemId,
+    reserve_clinic_fuel: bool,
+) {
     use crate::navigation::{CHART_DESTINATIONS, DockOrigin, OriginalNavigation};
     assert!(CHART_DESTINATIONS.contains(&station));
     let departure = world.current_dock_context().unwrap();
@@ -1023,7 +1031,23 @@ pub(in crate::flight) fn journey_by_clinic_corridor(world: &mut World, station: 
         .unwrap()
         .distance_ly(departure.system(), station)
         .unwrap();
-    let minimum = (10.0 * distance).ceil() as u16;
+    // A clinic offer checks the next leg against the fuel actually on board at pickup.
+    let onward = if reserve_clinic_fuel {
+        OriginalNavigation::bundled()
+            .unwrap()
+            .distance_ly(
+                station,
+                if station == SystemId::CELALEN {
+                    SystemId::CEDAMAR
+                } else {
+                    SystemId::CELALEN
+                },
+            )
+            .unwrap()
+    } else {
+        0.0
+    };
+    let minimum = (10.0 * distance).ceil() as u16 + (10.0 * onward).ceil() as u16;
     if departure.system() == SystemId::LARERIA {
         world.request_refuel(world.snapshot().tick).unwrap();
     }
@@ -1079,3 +1103,6 @@ fn original_clinic_ports_require_physical_entry_and_retain_the_current_visit_on_
     let mut world = earned_cedamar(19407);
     journey_by_clinic_corridor(&mut world, SystemId::CELALEN);
 }
+
+#[path = "custody_rescue_tests.rs"]
+mod custody_rescue;

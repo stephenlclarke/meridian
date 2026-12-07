@@ -54,6 +54,14 @@ impl App {
                 self.notice.set(DESTROYED_NOTICE.into());
                 break;
             }
+            if self.game.world.rescue_intake_ready() {
+                let notice = self
+                    .game
+                    .collect_rescue_body()
+                    .unwrap_or_else(|error| error);
+                self.notice.set(notice);
+                break;
+            }
             // Stop catch-up at the first accepted physical hold that needs consent.
             if self.maybe_open_occupied_cut() {
                 break;

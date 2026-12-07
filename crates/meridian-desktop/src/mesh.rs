@@ -257,19 +257,20 @@ pub fn outlook_vertices() -> Result<&'static [Vertex], String> {
     GEOMETRY.as_deref().map_err(Clone::clone)
 }
 
-pub fn append_outlook_markers(
+pub fn append_newt_bodies(
     snapshot: &Snapshot,
     station: StationRender<'_>,
-    markers: &[meridian_core::OutlookMarker],
+    poses: impl Iterator<Item = meridian_core::docking::RigidPose>,
     output: &mut Vec<Vertex>,
 ) -> Result<(), String> {
-    if markers.is_empty() {
+    let mut poses = poses.peekable();
+    if poses.peek().is_none() {
         return Ok(());
     }
     let camera = camera_for(snapshot, station)?;
     let vertices = outlook_vertices()?;
-    for marker in markers {
-        append_mesh(vertices, marker.pose, &camera, output)?;
+    for pose in poses {
+        append_mesh(vertices, pose, &camera, output)?;
     }
     Ok(())
 }

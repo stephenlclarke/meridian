@@ -240,7 +240,11 @@ impl Ledger {
             .items
             .iter()
             .filter(|item| fitted_cabin(item).is_some_and(CabinGrade::supports_awake))
-            .filter(|item| !self.passage.occupied(item.id) && !self.outlook.occupied(item.id))
+            .filter(|item| {
+                !self.passage.occupied(item.id)
+                    && !self.outlook.occupied(item.id)
+                    && !self.rescue.reserved(item.id)
+            })
             .map(|item| item.id);
         let cabins: [Option<u64>; 4] = std::array::from_fn(|_| free.next());
         let accepted = cabins.iter().all(Option::is_some)
@@ -404,4 +408,4 @@ impl World {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

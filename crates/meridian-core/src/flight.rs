@@ -9,6 +9,8 @@ pub use ecm::{
     EcmTrigger, PreparedEcm,
 };
 mod celestial;
+mod custody_rescue;
+pub use custody_rescue::RescueBody;
 mod medusa_preview;
 pub use medusa_preview::{MedusaPreviewFit, PlayerHullKind};
 mod solar;
@@ -57,6 +59,7 @@ pub use modular::{
     ModuleError, ModuleKind, ModuleOffer, ModuleProvenance, ModuleReview, ModuleSlot, OwnedModule,
     PASSAGE_CLUE_ID, PASSAGE_REWARD_TENTHS, PassageStatus, PassageTerminalReceipt, PassengerAction,
     PassengerIdentity, PassengerJourneySnapshot, PassengerLossReceipt, PreparedModule,
+    RescueAction, RescueActor, RescueReply, RescueSnapshot,
 };
 mod ammunition;
 mod missiles;
@@ -221,6 +224,7 @@ pub struct World {
     ammunition: ammunition::State,
     modular: modular::State,
     outlook_runtime: modular::outlook::Runtime,
+    rescue_motion: Option<(u64, f64)>,
     xyzzy: xyzzy::State,
     emp: emp::State,
     ecm: ecm::State,
@@ -276,6 +280,7 @@ impl World {
             ammunition: ammunition::State::default(),
             modular: modular::State::default(),
             outlook_runtime: modular::outlook::Runtime::default(),
+            rescue_motion: None,
             xyzzy: xyzzy::State::default(),
             emp: emp::State::default(),
             ecm: ecm::State::default(),
@@ -585,6 +590,7 @@ impl World {
         if let Some(account) = &mut self.commander_account {
             account.record_departure_legality();
         }
+        self.rescue_motion = None;
         self.state = next;
         self.navigation = navigation;
         self.ecm = ecm;
@@ -1030,6 +1036,23 @@ impl World {
             next.position = [0.0; 3];
             next.orientation = [0.0, 0.0, 0.0, 1.0];
         }
+        self.rescue_motion = match motion {
+            Some(solar::Motion::Active(input))
+                if next.motion_refusal.is_none()
+                    && self.state.mode == FlightMode::Flight
+                    && next.mode == FlightMode::Flight
+                    && completed_leg.is_none() =>
+            {
+                let (_, _, pitch, yaw, roll) = self.player_hull_kind().flight_rates();
+                Some((
+                    next.tick,
+                    f64::from(
+                        input.pitch.abs() * pitch + input.yaw.abs() * yaw + input.roll.abs() * roll,
+                    ),
+                ))
+            }
+            _ => None,
+        };
         self.state = next;
         self.navigation = navigation;
         if entry && let Some(dock) = navigation.and_then(NavigationState::dock) {

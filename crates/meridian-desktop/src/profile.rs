@@ -19,6 +19,26 @@ pub struct Profile {
 }
 
 impl Profile {
+    pub(crate) fn collect_rescue_body(&mut self) -> Result<String, String> {
+        let store = self.store.as_ref().ok_or("No profile storage")?;
+        let (body, published) = self
+            .world
+            .publish_rescue_intake(|bytes| store.save(bytes, MAX_SAVE_FILE_BYTES))?;
+        self.has_save = true;
+        self.session.invalidate();
+        publication_message(
+            published,
+            format!(
+                "{} aboard. {}",
+                body.name(),
+                if body == meridian_core::RescueBody::EmergencyRecord {
+                    "Fly to Celalen for reception."
+                } else {
+                    "Return to Cedamar care."
+                }
+            ),
+        )
+    }
     pub(crate) fn open_medusa_preview(
         directory: PathBuf,
     ) -> Result<Self, Box<dyn std::error::Error>> {
@@ -360,6 +380,26 @@ impl Profile {
                     "Owned laser fitted to the selected mount."
                 }
                 meridian_core::ModuleAction::Install { .. } => "Owned module fitted.",
+                meridian_core::ModuleAction::Rescue(action) => match action {
+                    meridian_core::RescueAction::Accept => {
+                        "DAIN reserved two cabins and one tonne. Recover the Cedamar capsules one at a time."
+                    }
+                    meridian_core::RescueAction::ReceiveCapsule => {
+                        "The recovered survivor is in Cedamar care."
+                    }
+                    meridian_core::RescueAction::RequestReplies => {
+                        "Neri Voss and Ilan Rook have replied. Review each answer before boarding."
+                    }
+                    meridian_core::RescueAction::BoardBoth => {
+                        "Both survivors are aboard. Collect the original emergency record before flying to Celalen."
+                    }
+                    meridian_core::RescueAction::ReceiveAll => {
+                        "Celalen received both survivors and their record. 1,020 CR paid."
+                    }
+                    meridian_core::RescueAction::ReturnSafely => {
+                        "Cedamar closed the rescue and released the reservations."
+                    }
+                },
                 meridian_core::ModuleAction::OrbitalEvacuation(action) => match action {
                     meridian_core::PassengerAction::RequestReplies => {
                         "The four Avenor residents have replied. Review each reply before boarding."

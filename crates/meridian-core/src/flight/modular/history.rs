@@ -651,6 +651,7 @@ pub(super) fn requires_history(action: ModuleAction) -> bool {
         } | ModuleAction::Passenger(_)
             | ModuleAction::OrbitalOutlook(_)
             | ModuleAction::OrbitalEvacuation(_)
+            | ModuleAction::Rescue(_)
     )
 }
 

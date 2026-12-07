@@ -234,7 +234,7 @@ fn capture_scanner_targets(
                 TargetIdentity::Work(WorkTargetId::Asteroid(_)) => YELLOW,
                 TargetIdentity::Work(WorkTargetId::Ore(_)) => CYAN,
                 TargetIdentity::Work(WorkTargetId::Wreck(_)) => BLUE,
-                TargetIdentity::Outlook(_) => CYAN,
+                TargetIdentity::Outlook(_) | TargetIdentity::Rescue(..) => CYAN,
                 TargetIdentity::Ship(id) => {
                     let actor = traffic
                         .and_then(|s| s.actors.iter().find(|actor| actor.id == id))

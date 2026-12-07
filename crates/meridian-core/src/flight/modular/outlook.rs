@@ -63,20 +63,27 @@ pub(in crate::flight) struct Sample {
 }
 
 impl Sample {
-    fn ray(self) -> Option<RigidPose> {
+    pub(super) fn from_world(w: &World) -> Self {
+        Self {
+            position: w.state.position.map(f32::to_bits),
+            orientation: w.state.orientation.map(f32::to_bits),
+        }
+    }
+
+    pub(super) fn ray(self) -> Option<RigidPose> {
         flight_pose(
             self.position.map(f32::from_bits),
             self.orientation.map(f32::from_bits),
         )
     }
 
-    fn encode(self, w: &mut Writer) {
+    pub(super) fn encode(self, w: &mut Writer) {
         for bits in self.position.into_iter().chain(self.orientation) {
             w.u32(bits);
         }
     }
 
-    fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
+    pub(super) fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
         let sample = Self {
             position: r.array(Reader::u32)?,
             orientation: r.array(Reader::u32)?,

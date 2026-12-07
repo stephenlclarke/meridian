@@ -545,6 +545,7 @@ fn validate_laser_receipts(
         .map(|(tick, facing, emission)| (tick, facing, emission, None));
     let outlook_hits = world
         .outlook_laser_receipts()
+        .chain(world.rescue_laser_receipts())
         .map(|(tick, facing, emission, weapon)| (tick, facing, emission, Some(weapon)));
     for (tick, facing, emission, expected_weapon) in practice_hits.chain(outlook_hits) {
         let shot = spend(emission)?;

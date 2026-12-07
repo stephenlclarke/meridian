@@ -14,6 +14,7 @@ pub enum TargetIdentity {
     Station { system: SystemId, visit: u64 },
     Work(WorkTargetId),
     Outlook(super::OutlookMarkerId),
+    Rescue(CombatIdentity, super::RescueBody),
 }
 
 impl TargetIdentity {
@@ -27,6 +28,7 @@ impl TargetIdentity {
             }
             Self::Work(WorkTargetId::Wreck(id)) => format!("Wreck #{}", id.serial()),
             Self::Outlook(id) => id.label().into(),
+            Self::Rescue(_, body) => body.name().into(),
         }
     }
 
@@ -38,6 +40,7 @@ impl TargetIdentity {
             Self::Work(WorkTargetId::Ore(id)) => (3, id.asteroid().ordinal(), id.fragment()),
             Self::Work(WorkTargetId::Wreck(id)) => (4, id.serial(), 0),
             Self::Outlook(id) => (5, id.ordinal(), 0),
+            Self::Rescue(_, body) => (6, body as u8, 0),
         }
     }
 }
@@ -94,6 +97,7 @@ pub enum TargetMode {
     Station,
     Work(WorkTargetRole),
     Outlook,
+    Rescue,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -116,6 +120,7 @@ enum Candidate {
     Station(TargetIdentity, crate::docking::StationPose),
     Work(WorkTarget),
     Outlook(super::OutlookMarker),
+    Rescue(CombatIdentity, super::RescueActor),
 }
 
 impl Candidate {
@@ -125,6 +130,7 @@ impl Candidate {
             Self::Station(identity, _) => identity,
             Self::Work(work) => TargetIdentity::Work(work.id),
             Self::Outlook(marker) => TargetIdentity::Outlook(marker.id),
+            Self::Rescue(identity, actor) => TargetIdentity::Rescue(identity, actor.body),
         }
     }
 
@@ -134,6 +140,7 @@ impl Candidate {
             Self::Station(_, pose) => pose.pose.position,
             Self::Work(work) => work.position,
             Self::Outlook(marker) => marker.pose.position,
+            Self::Rescue(_, actor) => actor.pose.position,
         }
     }
 }
@@ -217,7 +224,7 @@ fn grouped(candidate: Candidate, visible: &[NpcId], work_visible: &[WorkTargetId
         Candidate::Station(..) => 2,
         Candidate::Work(work) if work_visible.contains(&work.id) => 0,
         Candidate::Work(_) => 1,
-        Candidate::Outlook(_) => 1,
+        Candidate::Outlook(_) | Candidate::Rescue(..) => 1,
     }
 }
 
@@ -307,6 +314,12 @@ impl World {
             .into_iter()
             .map(|c| (c.identity(), c.position()))
             .collect();
+        contacts.extend(self.rescue_actors().into_iter().map(|actor| {
+            (
+                TargetIdentity::Rescue(origin, actor.body),
+                actor.pose.position,
+            )
+        }));
         let range = |position| {
             let delta = offset(position, player.position);
             delta.dot(delta)
@@ -388,7 +401,7 @@ impl World {
         let is_work = match candidate {
             Candidate::Work(_) => true,
             Candidate::Ship(ship) => ship.electrical_disabled,
-            Candidate::Station(..) | Candidate::Outlook(_) => false,
+            Candidate::Station(..) | Candidate::Outlook(_) | Candidate::Rescue(..) => false,
         };
         is_work && self.automatic_work_target(candidate).is_none()
     }
@@ -475,6 +488,13 @@ impl World {
         } else {
             Vec::new()
         };
+        if matches!(filter, TargetFilter::Salvage | TargetFilter::All) {
+            candidates.extend(
+                self.rescue_actors()
+                    .into_iter()
+                    .map(|actor| Candidate::Rescue(origin, actor)),
+            );
+        }
         if filter != TargetFilter::Ships {
             candidates.extend(
                 self.work_targets()
@@ -579,6 +599,22 @@ impl World {
             return None;
         }
         let fitted = self.targeting_tier();
+        if let TargetIdentity::Rescue(identity, body) = selected {
+            if identity != origin
+                || !(self.targeting.scanner
+                    || matches!(
+                        self.targeting.filter,
+                        TargetFilter::Salvage | TargetFilter::All
+                    ) && fitted.is_some())
+            {
+                return None;
+            }
+            return self
+                .rescue_actors()
+                .into_iter()
+                .find(|a| a.body == body)
+                .map(|a| (fitted, Candidate::Rescue(origin, a)));
+        }
         if self.targeting.scanner {
             if let TargetIdentity::Work(WorkTargetId::Asteroid(id)) = selected {
                 // Only a previously acquired automated mining job can follow ore after
@@ -942,6 +978,14 @@ impl World {
             _ => None,
         };
         let (mode, guidance, pose, model, status, fields) = match candidate {
+            Candidate::Rescue(_, actor) => (
+                TargetMode::Rescue,
+                "Align lower scoop",
+                actor.pose,
+                Some(actor.body.name()),
+                Some("Cedamar rescue"),
+                vec![("Intake", "45 m below, 55 m forward, at most 15 m/s".into())],
+            ),
             Candidate::Outlook(marker) => {
                 let readings = self.outlook_reading_count();
                 let mut fields = vec![("Readings", format!("{readings}/3"))];
