@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "c08-rescue-flight",
+  "undoBefore": [
+    "c08-cevilis-crew"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/c08-rescue-flight/PROTECTED-CORE-INVERSE.json",
+  "sha256": "12cfe7cb52e2231d2c3908199dc40212816383669c8ab36d54de49d489a8164f",
+  "base": "4ae1c31b1869ebafdd9651b45f5a713ba17f102e",
+  "label": "Independent SH029 crew launch transit"
+}

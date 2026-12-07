@@ -13,6 +13,7 @@ pub(super) mod clinic;
 pub(super) mod crew_log;
 pub(super) mod recorder;
 pub(super) mod rescue;
+pub(super) mod rescue_flight;
 use super::World;
 use super::cold_chain::Contact;
 use crate::navigation::{DockContext, DockOrigin, SystemId};
@@ -31,6 +32,7 @@ pub(super) struct State {
     pub(super) ark_body: Option<ark_body::Admission>,
     pub(super) ark_egress: ark_motion::Motion,
     pub(super) crew_admission: Option<crew_log::Registration>,
+    pub(super) rescue_flight: rescue_flight::Flight,
     pub(super) rescue: Option<rescue::Escort>,
     pub(super) recorder: Option<recorder::Capture>,
     pub(super) pending_recorder: Option<recorder::Capture>,

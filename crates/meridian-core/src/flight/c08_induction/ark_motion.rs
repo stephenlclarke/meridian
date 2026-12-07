@@ -22,16 +22,22 @@ struct Run {
 #[derive(Debug, Clone, Default)]
 pub(in crate::flight) struct Motion {
     runs: Vec<Run>,
-    departure: Option<(u64, u64)>,
+    pub(super) departure: Option<(u64, u64)>,
 }
 
-fn distance(ticks: u64, limit: f64) -> f64 {
+fn distance(ticks: u64, limit: f64, acceleration: f64) -> f64 {
     let n = ticks as f64;
-    let rising = n.min((limit * 60.0 / ACCEL).floor());
-    (ACCEL * rising * (rising + 1.0) / 120.0 + limit * (n - rising)) / 60.0
+    let rising = n.min((limit * 60.0 / acceleration).floor());
+    (acceleration * rising * (rising + 1.0) / 120.0 + limit * (n - rising)) / 60.0
 }
 
-fn swept_entry(disk: RigidPose, aperture: f64, from: Vec3, to: Vec3, radius: f64) -> bool {
+pub(super) fn swept_entry(
+    disk: RigidPose,
+    aperture: f64,
+    from: Vec3,
+    to: Vec3,
+    radius: f64,
+) -> bool {
     let local = |p: Vec3| {
         disk.orientation.inverse_coordinates(Vec3::new(
             p.x - disk.position.x,
@@ -62,13 +68,19 @@ impl Motion {
         self.distance_limited(tick, SPEED)
     }
     pub(super) fn distance_limited(&self, tick: u64, limit: f64) -> f64 {
+        self.distance_with(tick, limit, ACCEL)
+    }
+    pub(super) fn distance_with(&self, tick: u64, limit: f64, accel: f64) -> f64 {
         self.runs
             .iter()
             .take_while(|r| r.first <= tick)
-            .map(|r| distance(tick.min(r.last) - r.first + 1, limit))
+            .map(|r| distance(tick.min(r.last) - r.first + 1, limit, accel))
             .sum()
     }
     pub(super) fn next_step(&self, tick: u64, limit: f64) -> Option<f64> {
+        self.step_with(tick, limit, ACCEL)
+    }
+    pub(super) fn step_with(&self, tick: u64, limit: f64, accel: f64) -> Option<f64> {
         let prior = self
             .runs
             .last()
@@ -77,7 +89,7 @@ impl Motion {
             return None;
         }
         let n = prior.map_or(0, |r| r.last - r.first + 1);
-        Some(distance(n + 1, limit) - distance(n, limit))
+        Some(distance(n + 1, limit, accel) - distance(n, limit, accel))
     }
     pub(super) fn record(&mut self, tick: u64) {
         if let Some(run) = self.runs.last_mut()
@@ -172,7 +184,20 @@ impl World {
         after: RigidPose,
         radius: f64,
     ) -> bool {
-        let Some((station, hull)) = self.station_data.as_ref().zip(geometry()) else {
+        let Some(hull) = geometry() else {
+            return false;
+        };
+        self.custodian_translation_clear(system, before, after, radius, hull.pieces())
+    }
+    pub(super) fn custodian_translation_clear(
+        &self,
+        system: SystemId,
+        before: RigidPose,
+        after: RigidPose,
+        radius: f64,
+        pieces: &[crate::mule::SmoothPiece],
+    ) -> bool {
+        let Some(station) = self.station_data.as_ref() else {
             return false;
         };
         let Some(player) = crate::station::flight_pose(self.state.position, self.state.orientation)
@@ -189,8 +214,8 @@ impl World {
             ..player
         };
         let p = |v: Vec3| [v.x as f32, v.y as f32, v.z as f32];
-        station.rounded_station_motion_clear(hull.pieces(), before, after, 0.0)
-            && station.rounded_ordinary_player_clear(hull.pieces(), before, player, relative, 0.0)
+        station.rounded_station_motion_clear(pieces, before, after, 0.0)
+            && station.rounded_ordinary_player_clear(pieces, before, player, relative, 0.0)
             && self
                 .traffic
                 .player_motion_clear(system, before.position, after.position, radius)

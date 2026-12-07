@@ -8,12 +8,11 @@ use crate::{
 
 const INVALID: SaveError = SaveError::InvalidState("C08 Cevilis rescue escort");
 const RESCUE_DRIVE_LY: f64 = 10.;
-const INITIAL_FUEL_TENTHS: u16 = 130;
 const CUSTODIAN_TENTHS: u16 = 10_000;
 
 #[derive(Debug, Clone)]
 pub(in crate::flight) struct Escort {
-    berth: Contact,
+    pub(super) berth: Contact,
     revision: u64,
     pub(super) route: Vec<SystemId>,
 }
@@ -69,7 +68,7 @@ impl World {
             commander: self.commander_id()?.seed(),
             registration_tick: self.c08.crew_log?.tick,
             crew: [0, 1],
-            fuel_tenths_ly: INITIAL_FUEL_TENTHS,
+            fuel_tenths_ly: (self.wayfarer_rescue_fuel_ly()? * 10.).floor() as u16,
             custodian_escrow_tenths: CUSTODIAN_TENTHS,
             authorised_route: self.c08.rescue.as_ref().map(|flight| flight.route.clone()),
         })

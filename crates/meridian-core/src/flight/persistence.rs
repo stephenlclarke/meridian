@@ -14,6 +14,7 @@ use crate::save::{
 };
 use crate::station_services::{SavedServiceSummary, StationMarkets};
 
+const INDUCTION_RESCUE_FLIGHT: &[u8; 8] = b"MERIND19";
 const INDUCTION_RESCUE: &[u8; 8] = b"MERIND18";
 const INDUCTION_RECORDER: &[u8; 8] = b"MERIND17";
 const INDUCTION_CREW_LOG: &[u8; 8] = b"MERIND16";
@@ -352,7 +353,9 @@ impl World {
         commerce: &Commerce<'_>,
     ) -> Result<Writer, SaveError> {
         let mut w = Writer::new();
-        w.bytes.extend(if self.c08.rescue.is_some() {
+        w.bytes.extend(if self.c08.rescue_flight.started() {
+            INDUCTION_RESCUE_FLIGHT
+        } else if self.c08.rescue.is_some() {
             INDUCTION_RESCUE
         } else if self.c08.recorder.is_some() {
             INDUCTION_RECORDER
@@ -516,6 +519,9 @@ impl World {
                                                 row.encode(&mut w);
                                                 if let Some(escort) = &self.c08.rescue {
                                                     escort.encode(&mut w);
+                                                    if self.c08.rescue_flight.started() {
+                                                        self.c08.rescue_flight.encode(&mut w)?;
+                                                    }
                                                 }
                                             }
                                         }
@@ -602,7 +608,8 @@ impl World {
         }
         let mut header = Reader::new(body);
         let magic = header.fixed::<8>()?;
-        let rescue = &magic == INDUCTION_RESCUE;
+        let rescue_flight = &magic == INDUCTION_RESCUE_FLIGHT;
+        let rescue = rescue_flight || &magic == INDUCTION_RESCUE;
         let recorder = rescue || &magic == INDUCTION_RECORDER;
         let crew_log = recorder || &magic == INDUCTION_CREW_LOG;
         let onward = crew_log || &magic == INDUCTION_ARK_ONWARD;
@@ -895,6 +902,12 @@ impl World {
                                     Some(super::c08_induction::rescue::Escort::decode(
                                         &mut r, &candidate,
                                     )?);
+                                if rescue_flight {
+                                    candidate.c08.rescue_flight =
+                                        super::c08_induction::rescue_flight::Flight::decode(
+                                            &mut r, &candidate,
+                                        )?;
+                                }
                             }
                         }
                     }

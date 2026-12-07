@@ -1,0 +1,47 @@
+{
+  "base": "4ae1c31b1869ebafdd9651b45f5a713ba17f102e",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "be2d8cb79423ceb1f325657d781a97fcc40ce958d42608063cf9f88c1d2d80e9",
+      "afterSHA256": "ae9cae6f0e709949d987c50ac35f44811bee05fc440aad3f3d8b27d9d1e3b024",
+      "hunks": [
+        {
+          "offset": 43300,
+          "before": "",
+          "after": "        self.advance_rescue_flight();\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "801d4e73362b985a0cb18a72e8ac89dcb80e2facb6c34b3849314dbc98d6fe07",
+      "afterSHA256": "4138b5b62adf17e00a7bf868b28dbbb77817784c5fa80f692e2191b16142d3a2",
+      "hunks": [
+        {
+          "offset": 671,
+          "before": "",
+          "after": "const INDUCTION_RESCUE_FLIGHT: &[u8; 8] = b\"MERIND19\";\n"
+        },
+        {
+          "offset": 14203,
+          "before": "        w.bytes.extend(if self.c08.rescue.is_some() {\n",
+          "after": "        w.bytes.extend(if self.c08.rescue_flight.started() {\n            INDUCTION_RESCUE_FLIGHT\n        } else if self.c08.rescue.is_some() {\n"
+        },
+        {
+          "offset": 21233,
+          "before": "",
+          "after": "                                                    if self.c08.rescue_flight.started() {\n                                                        self.c08.rescue_flight.encode(&mut w)?;\n                                                    }\n"
+        },
+        {
+          "offset": 24442,
+          "before": "        let rescue = &magic == INDUCTION_RESCUE;\n",
+          "after": "        let rescue_flight = &magic == INDUCTION_RESCUE_FLIGHT;\n        let rescue = rescue_flight || &magic == INDUCTION_RESCUE;\n"
+        },
+        {
+          "offset": 37818,
+          "before": "",
+          "after": "                                if rescue_flight {\n                                    candidate.c08.rescue_flight =\n                                        super::c08_induction::rescue_flight::Flight::decode(\n                                            &mut r, &candidate,\n                                        )?;\n                                }\n"
+        }
+      ]
+    }
+  }
+}
