@@ -7,7 +7,7 @@
   "undoAfter": [],
   "kind": "inverse",
   "manifest": "integration/c08-rescue-flight/PROTECTED-CORE-INVERSE.json",
-  "sha256": "279f64e543614f1c64f53157e4b966c704a24e38c7c0ff989a5aaaf622bf555d",
+  "sha256": "e5e7848e7aaf34b733580ed9ef1473323e31817d5313eb24a89fccb53128eaf8",
   "base": "4ae1c31b1869ebafdd9651b45f5a713ba17f102e",
   "label": "Independent SH029 crew launch transit"
 }

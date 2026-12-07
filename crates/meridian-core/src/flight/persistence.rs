@@ -526,9 +526,14 @@ impl World {
                                                             |w, l| l.encode(w),
                                                         );
                                                         if self.c08.rescue_relaunch.is_some() {
-                                                            self.c08
-                                                                .rescue_onward
-                                                                .encode(&mut w)?;
+                                                            w.bool(
+                                                                self.c08.rescue_onward.started(),
+                                                            );
+                                                            if self.c08.rescue_onward.started() {
+                                                                self.c08
+                                                                    .rescue_onward
+                                                                    .encode(&mut w)?;
+                                                            }
                                                             w.option(
                                                                 self.c08.crew_received.as_ref(),
                                                                 |w, row| row.encode(w),
@@ -923,10 +928,12 @@ impl World {
                                     if r.bool()? {
                                         candidate.c08.rescue_relaunch = Some(super::c08_induction::ark_relaunch::Relaunch::decode_for(
                                             &mut r, &candidate, candidate.c08.rescue_flight.supplier_tick().ok_or(SaveError::InvalidState("crew launch supplier"))?, crate::navigation::SystemId::VERASEL)?);
-                                        candidate.c08.rescue_onward =
+                                        if r.bool()? {
+                                            candidate.c08.rescue_onward =
                                             super::c08_induction::rescue_flight::Flight::decode(
                                                 &mut r, &candidate,
                                             )?;
+                                        }
                                         if r.bool()? {
                                             candidate.c08.crew_received = Some(
                                                 super::c08_induction::rescue::Receiving::decode(
