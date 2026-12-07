@@ -520,25 +520,7 @@ impl World {
                                                 if let Some(escort) = &self.c08.rescue {
                                                     escort.encode(&mut w);
                                                     if self.c08.rescue_flight.started() {
-                                                        self.c08.rescue_flight.encode(&mut w)?;
-                                                        w.option(
-                                                            self.c08.rescue_relaunch.as_ref(),
-                                                            |w, l| l.encode(w),
-                                                        );
-                                                        if self.c08.rescue_relaunch.is_some() {
-                                                            w.bool(
-                                                                self.c08.rescue_onward.started(),
-                                                            );
-                                                            if self.c08.rescue_onward.started() {
-                                                                self.c08
-                                                                    .rescue_onward
-                                                                    .encode(&mut w)?;
-                                                            }
-                                                            w.option(
-                                                                self.c08.crew_received.as_ref(),
-                                                                |w, row| row.encode(w),
-                                                            );
-                                                        }
+                                                        self.encode_rescue_journey(&mut w)?;
                                                     }
                                                 }
                                             }
@@ -921,27 +903,7 @@ impl World {
                                         &mut r, &candidate,
                                     )?);
                                 if rescue_flight {
-                                    candidate.c08.rescue_flight =
-                                        super::c08_induction::rescue_flight::Flight::decode(
-                                            &mut r, &candidate,
-                                        )?;
-                                    if r.bool()? {
-                                        candidate.c08.rescue_relaunch = Some(super::c08_induction::ark_relaunch::Relaunch::decode_for(
-                                            &mut r, &candidate, candidate.c08.rescue_flight.supplier_tick().ok_or(SaveError::InvalidState("crew launch supplier"))?, crate::navigation::SystemId::VERASEL)?);
-                                        if r.bool()? {
-                                            candidate.c08.rescue_onward =
-                                            super::c08_induction::rescue_flight::Flight::decode(
-                                                &mut r, &candidate,
-                                            )?;
-                                        }
-                                        if r.bool()? {
-                                            candidate.c08.crew_received = Some(
-                                                super::c08_induction::rescue::Receiving::decode(
-                                                    &mut r, &candidate,
-                                                )?,
-                                            );
-                                        }
-                                    }
+                                    candidate.decode_rescue_journey(&mut r)?;
                                 }
                             }
                         }

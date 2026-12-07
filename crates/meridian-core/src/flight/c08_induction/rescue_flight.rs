@@ -82,9 +82,6 @@ impl Flight {
     pub(super) fn berth_tick(&self) -> Option<u64> {
         self.course.berth
     }
-    pub(in crate::flight) fn supplier_tick(&self) -> Option<u64> {
-        Some(self.sale?.tick)
-    }
     pub(in crate::flight) fn started(&self) -> bool {
         !self.egress.empty()
     }
@@ -254,6 +251,38 @@ fn near(a: Vec3, b: Vec3, d: f64) -> bool {
 }
 
 impl World {
+    pub(in crate::flight) fn encode_rescue_journey(&self, w: &mut Writer) -> Result<(), SaveError> {
+        let state = &self.c08;
+        state.rescue_flight.encode(w)?;
+        w.option(state.rescue_relaunch.as_ref(), |w, l| l.encode(w));
+        if state.rescue_relaunch.is_some() {
+            w.bool(state.rescue_onward.started());
+            if state.rescue_onward.started() {
+                state.rescue_onward.encode(w)?;
+            }
+            w.option(state.crew_received.as_ref(), |w, row| row.encode(w));
+        }
+        Ok(())
+    }
+
+    pub(in crate::flight) fn decode_rescue_journey(
+        &mut self,
+        r: &mut Reader<'_>,
+    ) -> Result<(), SaveError> {
+        self.c08.rescue_flight = Flight::decode(r, self)?;
+        if r.bool()? {
+            let paid = self.c08.rescue_flight.sale.ok_or(INVALID)?;
+            self.c08.rescue_relaunch =
+                Some(Relaunch::decode_for(r, self, paid.tick, SystemId::VERASEL)?);
+            if r.bool()? {
+                self.c08.rescue_onward = Flight::decode(r, self)?;
+            }
+            if r.bool()? {
+                self.c08.crew_received = Some(super::rescue::Receiving::decode(r, self)?);
+            }
+        }
+        Ok(())
+    }
     fn rescue_leg(&self) -> &Flight {
         if self.c08.rescue_relaunch.is_some() {
             &self.c08.rescue_onward
@@ -399,6 +428,7 @@ impl World {
             self.rescue_leg_mut().course.accept(tick, next, berth);
         }
     }
+    /// First physical Cevilis departure, retained through both legs.
     pub fn wayfarer_rescue_departure(&self) -> Option<(u64, u64)> {
         self.c08.rescue_flight.departed()
     }
