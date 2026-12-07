@@ -167,25 +167,30 @@ impl World {
         data: &OriginalStationData,
         tick: u64,
     ) -> Option<RigidPose> {
-        if system != SystemId::ENLIRIN {
-            let arrival = self.c08.ark_arrival?;
-            if tick < arrival.tick || *self.c08.ark.as_ref()?.route.get(1)? != system {
-                return None;
-            }
-            return self
-                .ark_egress_pose(tick)
-                .or_else(|| self.c08.ark_course.pose_at(tick));
+        let onward = self.c08.ark_relaunch.is_some_and(|r| r.tick <= tick);
+        let (leg, index) = if onward {
+            (&self.c08.final_leg, 1)
+        } else {
+            (&self.c08.first_leg, 0)
+        };
+        let route = &self.c08.ark.as_ref()?.route;
+        if system == *route.get(index + 1)? {
+            let arrival = leg.arrival?;
+            return (tick >= arrival.tick)
+                .then(|| leg.course.pose_at(tick))
+                .flatten();
         }
-        if self
-            .c08
-            .ark_motion
-            .departed()
-            .is_some_and(|(left, _)| tick >= left)
+        if system != *route.get(index)?
+            || leg.motion.departed().is_some_and(|(left, _)| tick >= left)
         {
             return None;
         }
-        let mut pose = station_pose(data)?;
-        pose.position = super::ark_passage::forward(pose, self.c08.ark_motion.distance_at(tick));
+        let mut pose = if onward {
+            self.ark_egress_pose(tick)?
+        } else {
+            station_pose(data)?
+        };
+        pose.position = super::ark_passage::forward(pose, leg.motion.distance_at(tick));
         Some(pose)
     }
     pub(in crate::flight) fn ark_blocks_motion(

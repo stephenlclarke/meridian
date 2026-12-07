@@ -1780,6 +1780,77 @@ fn c08_same_physical_ark_accelerates_and_crosses_its_own_disk_before_fuel_debit(
     assert!((1150.0..1152.4).contains(&clear.position.z), "{clear:?}");
     let restored = World::from_save_bytes(&paid.save_bytes().unwrap()).unwrap();
     assert_eq!(restored.wayfarer_ark_pose(), Some(clear));
+    let mut onward = restored;
+    for _ in 0..900 {
+        if onward.wayfarer_ark_pose().is_none() {
+            break;
+        }
+        onward.step(FlightInput::default()).unwrap();
+    }
+    assert!(onward.wayfarer_ark_pose().is_none());
+    let distance = crate::navigation::OriginalNavigation::bundled()
+        .unwrap()
+        .distance_ly(SystemId::RESARIA, SystemId::LARERIA)
+        .unwrap();
+    assert_eq!(
+        onward.wayfarer_ark_fuel_ly(),
+        Some(bill.reservoir_after_ly - distance)
+    );
+    let mut onward = World::from_save_bytes(&onward.save_bytes().unwrap()).unwrap();
+    crate::flight::missiles::tests::dock(&mut onward);
+    let minimum = (10.0 * distance).ceil() as u16;
+    if fuel(&onward) < minimum {
+        scoop_for_jump(&mut onward, minimum);
+    } else {
+        launch(&mut onward);
+    }
+    onward
+        .request_jump(SystemId::LARERIA, onward.snapshot().tick)
+        .unwrap();
+    let ticks = onward
+        .snapshot()
+        .navigation
+        .unwrap()
+        .travel
+        .unwrap()
+        .remaining_ticks;
+    for _ in 0..ticks {
+        onward.step(FlightInput::default()).unwrap();
+    }
+    assert_eq!(
+        onward.snapshot().navigation.unwrap().system,
+        SystemId::LARERIA
+    );
+    assert!(onward.wayfarer_ark_pose().is_none());
+    for _ in 0..800 {
+        cruise(&mut onward, 30.0);
+        if onward.wayfarer_ark_pose().is_some() {
+            break;
+        }
+    }
+    assert_eq!(
+        onward.wayfarer_ark_pose().unwrap().position,
+        Vec3::new(0., 0., 16000.)
+    );
+    let pilot = onward.snapshot().position;
+    aim_3d(
+        &mut onward,
+        Vec3::new(2000., f64::from(pilot[1]), f64::from(pilot[2])),
+    );
+    for _ in 0..600 {
+        cruise(&mut onward, 30.);
+    }
+    stop(&mut onward);
+    for _ in 0..12000 {
+        if onward.wayfarer_ark_berth().is_some() {
+            break;
+        }
+        onward.step(FlightInput::default()).unwrap();
+    }
+    assert_eq!(onward.wayfarer_ark_berth(), Some(SystemId::LARERIA));
+    let cold = World::from_save_bytes(&onward.save_bytes().unwrap()).unwrap();
+    assert_eq!(cold.wayfarer_ark_berth(), Some(SystemId::LARERIA));
+    assert_eq!(cold.wayfarer_ark_fuel_purchase(), Some(bill));
     assert_eq!(
         (paid.credits_tenths(), fuel(&paid)),
         (player_credits, player_fuel)

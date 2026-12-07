@@ -179,8 +179,8 @@ impl Course {
     pub(in crate::flight) fn decode(r: &mut Reader<'_>, w: &World) -> Result<Self, SaveError> {
         let station = w.station_data.as_ref().ok_or(INVALID)?;
         let port = centered_port(station).ok_or(INVALID)?;
-        let arrival = w.c08.ark_arrival.ok_or(INVALID)?;
-        let speed = w.c08.ark_motion.exit_speed().ok_or(INVALID)?;
+        let arrival = w.c08.leg().arrival.ok_or(INVALID)?;
+        let speed = w.c08.leg().motion.exit_speed().ok_or(INVALID)?;
         let count = usize::from(r.u16()?);
         if !(1..=MAX_RUNS).contains(&count) {
             return Err(INVALID);
@@ -241,16 +241,16 @@ fn crosses(station: &OriginalStationData, before: Ship, after: Ship) -> Result<b
 }
 impl World {
     pub(in crate::flight) fn advance_ark_berth(&mut self) {
-        let Some(arrival) = self.c08.ark_arrival else {
+        let Some(arrival) = self.c08.leg().arrival else {
             return;
         };
         if self.state.mode != FlightMode::Flight
             || !self.pulse.alive()
-            || self.c08.ark_course.berth.is_some()
+            || self.c08.leg().course.berth.is_some()
         {
             return;
         }
-        let Some(target) = self.c08.ark.as_ref().and_then(|a| a.route.get(1)).copied() else {
+        let Some((_, target)) = self.c08.leg_route() else {
             return;
         };
         if self
@@ -262,12 +262,12 @@ impl World {
         let Some(station) = self.station_data.as_ref() else {
             return;
         };
-        let Some((port, speed)) = centered_port(station).zip(self.c08.ark_motion.exit_speed())
+        let Some((port, speed)) = centered_port(station).zip(self.c08.leg().motion.exit_speed())
         else {
             return;
         };
         let tick = self.state.tick;
-        let Some((before, after)) = self.c08.ark_course.next(tick, arrival.tick, speed, port)
+        let Some((before, after)) = self.c08.leg().course.next(tick, arrival.tick, speed, port)
         else {
             return;
         };
@@ -296,15 +296,12 @@ impl World {
             return;
         }
         if let Ok(berth) = crosses(station, before, after) {
-            self.c08.ark_course.accept(tick, after, berth);
+            self.c08.leg_mut().course.accept(tick, after, berth);
         }
     }
     /// A station receives the ark only after its own qualified hull has crossed the port.
     pub fn wayfarer_ark_berth(&self) -> Option<SystemId> {
-        if self.c08.ark_relaunch.is_some() {
-            return None;
-        }
-        self.c08.ark_course.berth?;
-        self.c08.ark.as_ref()?.route.get(1).copied()
+        self.c08.leg().course.berth?;
+        Some(self.c08.leg_route()?.1)
     }
 }

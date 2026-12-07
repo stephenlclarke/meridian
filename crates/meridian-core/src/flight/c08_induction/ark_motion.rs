@@ -141,7 +141,7 @@ impl Motion {
         self.validate_runs(0, w.state.tick)?;
         let end = self.runs.last().map_or(0, |r| r.last);
         if let Some((tick, clock)) = self.departure {
-            let opening = w.c08.ark_opening.ok_or(INVALID)?;
+            let opening = w.c08.leg().opening.ok_or(INVALID)?;
             if end != tick
                 || tick <= opening.tick
                 || clock <= opening.clock
@@ -199,10 +199,10 @@ impl World {
             })
     }
     pub(in crate::flight) fn advance_ark_motion(&mut self) {
-        if !cfg!(c08_original_ark_pack) || self.c08.ark_motion.departure.is_some() {
+        if !cfg!(c08_original_ark_pack) || self.c08.leg().motion.departure.is_some() {
             return;
         }
-        let Some(opening) = self.c08.ark_opening else {
+        let Some(opening) = self.c08.leg().opening else {
             return;
         };
         let tick = self.state.tick;
@@ -215,7 +215,7 @@ impl World {
         let Some((disk, aperture, _)) = self.wayfarer_ark_entrance() else {
             return;
         };
-        let Some(step) = self.c08.ark_motion.next_step(tick, SPEED) else {
+        let Some(step) = self.c08.leg().motion.next_step(tick, SPEED) else {
             return;
         };
         let after = RigidPose {
@@ -225,35 +225,40 @@ impl World {
         let Some(radius) = hull_radius() else {
             return;
         };
-        if !self.ark_translation_clear(SystemId::ENLIRIN, before, after, radius) {
+        let Some((source, _)) = self.c08.leg_route() else {
+            return;
+        };
+        if !self.ark_translation_clear(source, before, after, radius) {
             return;
         }
         let crossed = swept_entry(disk, aperture, before.position, after.position, radius);
         if crossed && self.ready_ark_leg().is_none() {
             return;
         }
-        self.c08.ark_motion.record(tick);
+        self.c08.leg_mut().motion.record(tick);
         if crossed {
-            self.c08.ark_motion.departure = Some((tick, self.combat.physical_tick()));
-            self.c08.ark_charge = None;
+            self.c08.leg_mut().motion.departure = Some((tick, self.combat.physical_tick()));
+            self.c08.leg_mut().charge = None;
         }
     }
     /// Original actor reservoir in light-years. Billing later uses the custodian's account.
     pub fn wayfarer_ark_fuel_ly(&self) -> Option<f64> {
         let registration = self.c08.ark.as_ref()?;
-        let cost = if self.c08.ark_motion.departure.is_some() {
-            self.navigation_catalogue
-                .as_ref()?
+        let mut fuel = 13.0;
+        let cat = self.navigation_catalogue.as_ref()?;
+        if self.c08.first_leg.motion.departed().is_some() {
+            fuel -= cat
                 .distance_ly(SystemId::ENLIRIN, *registration.route.get(1)?)
-                .ok()?
-        } else {
-            0.0
-        };
-        Some(
-            13.0 - cost
-                + self
-                    .wayfarer_ark_fuel_purchase()
-                    .map_or(0.0, |p| f64::from(p.billed_tenths) / 10.0),
-        )
+                .ok()?;
+        }
+        if let Some(sale) = self.wayfarer_ark_fuel_purchase() {
+            fuel += f64::from(sale.billed_tenths) / 10.0;
+        }
+        if self.c08.final_leg.motion.departed().is_some() {
+            fuel -= cat
+                .distance_ly(*registration.route.get(1)?, *registration.route.get(2)?)
+                .ok()?;
+        }
+        Some(fuel)
     }
 }

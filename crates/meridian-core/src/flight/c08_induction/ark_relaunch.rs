@@ -16,8 +16,8 @@ const INVALID: SaveError = SaveError::InvalidState("SH061 supplier departure");
 
 #[derive(Debug, Clone, Copy)]
 pub(in crate::flight) struct Relaunch {
-    tick: u64,
-    clock: u64,
+    pub(super) tick: u64,
+    pub(super) clock: u64,
     visit: u64,
 }
 
@@ -47,7 +47,7 @@ impl Relaunch {
             .and_then(|n| n.checked_sub(1))
             .ok_or(INVALID)?;
         let first = arrived
-            .ok_or(INVALID)?
+            .unwrap_or(0)
             .max(w.damage.berth_clock(berth).ok_or(INVALID)?);
         if launch.tick <= purchase.tick
             || launch.tick > w.state.tick
@@ -93,6 +93,7 @@ impl World {
         let tick = self.state.tick;
         if !cfg!(c08_original_ark_pack)
             || self.c08.ark_relaunch.is_none_or(|r| tick <= r.tick)
+            || self.c08.final_leg.opening.is_some()
             || self.state.mode != FlightMode::Flight
             || !self.pulse.alive()
             || self

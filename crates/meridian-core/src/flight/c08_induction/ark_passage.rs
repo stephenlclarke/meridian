@@ -77,7 +77,12 @@ impl Opening {
         Some(world.combat.physical_tick().checked_sub(self.clock)? as f64 / 60.0 + calendar)
     }
     pub(in crate::flight) fn validate(self, world: &World) -> Result<(), SaveError> {
-        let body = world.c08.ark_body.ok_or(INVALID)?;
+        let start = world
+            .c08
+            .ark_relaunch
+            .map(|r| r.clock)
+            .or_else(|| world.c08.ark_body.map(|b| b.clock))
+            .ok_or(INVALID)?;
         let elapsed = self.elapsed_seconds(world).ok_or(INVALID)?;
         let (jumps, arrival) = world.jump_journal.visit_origin(self.visit);
         let berth = self
@@ -90,8 +95,8 @@ impl Opening {
             .berth_clock(berth)
             .ok_or(INVALID)?
             .max(arrival.unwrap_or(0))
-            .max(body.clock);
-        if (elapsed > LIFETIME_SECONDS && world.c08.ark_motion.departed().is_none())
+            .max(start);
+        if (elapsed > LIFETIME_SECONDS && world.c08.leg().motion.departed().is_none())
             || self
                 .clock
                 .checked_sub(origin)
@@ -103,7 +108,8 @@ impl Opening {
                 .damage
                 .berth_clock(berth + 1)
                 .is_some_and(|c| self.clock >= c)
-            || world.jump_journal.system_at_visit(self.visit, self.tick)? != SystemId::ENLIRIN
+            || world.jump_journal.system_at_visit(self.visit, self.tick)?
+                != world.c08.leg_route().ok_or(INVALID)?.0
         {
             return Err(INVALID);
         }
@@ -112,27 +118,27 @@ impl Opening {
 }
 impl World {
     pub(in crate::flight) fn advance_ark_opening(&mut self) {
-        if self.c08.ark_motion.departed().is_some() {
+        if self.c08.leg().motion.departed().is_some() {
             return;
         }
-        if let Some(opening) = self.c08.ark_opening {
+        if let Some(opening) = self.c08.leg().opening {
             if opening
                 .elapsed_seconds(self)
                 .is_some_and(|t| t > LIFETIME_SECONDS)
             {
-                self.c08.ark_opening = None;
-                self.c08.ark_charge = None;
+                self.c08.leg_mut().opening = None;
+                self.c08.leg_mut().charge = None;
             }
             return;
         }
         if !cfg!(c08_original_ark_pack) {
             return;
         }
-        if let Some(Charge { visit, start, last }) = self.c08.ark_charge
+        if let Some(Charge { visit, start, last }) = self.c08.leg().charge
             && last.checked_sub(start).is_some_and(|t| t >= ACTIVATION)
             && hull_radius().is_some()
         {
-            self.c08.ark_opening = Some(Opening {
+            self.c08.leg_mut().opening = Some(Opening {
                 visit,
                 tick: self.state.tick,
                 clock: last,
@@ -141,13 +147,19 @@ impl World {
     }
     /// Oriented entrance, aperture radius and destination for the active Enlirin opening.
     pub fn wayfarer_ark_entrance(&self) -> Option<(RigidPose, f64, SystemId)> {
-        let opening = self.c08.ark_opening?;
+        let opening = self.c08.leg().opening?;
         let nav = self.navigation?.snapshot(0);
-        if nav.system != SystemId::ENLIRIN || opening.elapsed_seconds(self)? > LIFETIME_SECONDS {
+        if nav.system != self.c08.leg_route()?.0
+            || opening.elapsed_seconds(self)? > LIFETIME_SECONDS
+        {
             return None;
         }
-        let mut start = station_pose(self.station_data.as_ref()?)?;
-        start.position = forward(start, self.c08.ark_motion.distance_at(opening.tick));
+        let mut start = if self.c08.ark_relaunch.is_some() {
+            self.ark_egress_pose(opening.tick)?
+        } else {
+            station_pose(self.station_data.as_ref()?)?
+        };
+        start.position = forward(start, self.c08.leg().motion.distance_at(opening.tick));
         let radius = hull_radius()?;
         let basis = Basis3 {
             x: scale(start.orientation.x, -1.0),
@@ -160,7 +172,7 @@ impl World {
                 orientation: basis,
             },
             (2.0 * radius).max(20.0),
-            *self.c08.ark.as_ref()?.route.get(1)?,
+            self.c08.leg_route()?.1,
         ))
     }
 }

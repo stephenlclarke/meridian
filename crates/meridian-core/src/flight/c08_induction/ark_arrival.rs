@@ -39,7 +39,7 @@ impl Arrival {
         })
     }
     pub(in crate::flight) fn validate(self, w: &World) -> Result<(), SaveError> {
-        let (depart_tick, _) = w.c08.ark_motion.departed().ok_or(INVALID)?;
+        let (depart_tick, _) = w.c08.leg().motion.departed().ok_or(INVALID)?;
         let target = w.due_ark_at(self.clock).ok_or(INVALID)?;
         let (jumps, arrival) = w.jump_journal.visit_origin(self.visit);
         let berth = self
@@ -72,10 +72,10 @@ impl Arrival {
 }
 impl World {
     fn due_ark_at(&self, clock: u64) -> Option<SystemId> {
-        let (_, departed) = self.c08.ark_motion.departed()?;
-        let target = *self.c08.ark.as_ref()?.route.get(1)?;
+        let (_, departed) = self.c08.leg().motion.departed()?;
+        let (source, target) = self.c08.leg_route()?;
         let cat = self.navigation_catalogue.as_ref()?;
-        let hours = cat.distance_ly(SystemId::ENLIRIN, target).ok()?.powi(2);
+        let hours = cat.distance_ly(source, target).ok()?.powi(2);
         let elapsed = clock.checked_sub(departed)? as f64 / 60.0
             + self
                 .jump_journal
@@ -84,8 +84,8 @@ impl World {
     }
     pub(in crate::flight) fn try_ark_arrival(&mut self) {
         if !cfg!(c08_original_ark_pack)
-            || self.c08.ark_arrival.is_some()
-            || self.c08.ark_motion.departed().is_none()
+            || self.c08.leg().arrival.is_some()
+            || self.c08.leg().motion.departed().is_none()
             || self.state.mode != FlightMode::Flight
             || !self.pulse.alive()
         {
@@ -119,7 +119,7 @@ impl World {
                 .celestial_snapshot()
                 .is_some_and(|s| !s.blocks_motion([0.0, 0.0, 16000.0], [0.0, 0.0, 16000.0], radius))
         {
-            self.c08.ark_arrival = Some(Arrival {
+            self.c08.leg_mut().arrival = Some(Arrival {
                 visit: nav.visit,
                 tick: self.state.tick,
                 clock,

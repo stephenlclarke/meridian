@@ -68,7 +68,7 @@ impl World {
         }
         Some(ArkFuelPurchase {
             station: *station,
-            berth_tick: self.c08.ark_course.berth?,
+            berth_tick: self.c08.first_leg.course.berth?,
             billed_tenths: units,
             cost_decicredits: cost,
             stock_after: STOCK.checked_sub(units)?,
@@ -83,7 +83,7 @@ impl World {
     pub(in crate::flight) fn try_ark_fuel_purchase(&mut self) {
         if !cfg!(c08_original_ark_pack)
             || self.c08.ark_purchase.is_some()
-            || self.c08.ark_course.berth.is_none()
+            || self.c08.first_leg.course.berth.is_none()
         {
             return;
         }
