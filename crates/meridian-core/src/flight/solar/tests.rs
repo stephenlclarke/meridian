@@ -2071,8 +2071,14 @@ fn c08_cevilis_admits_distinct_original_empty_tender_two_person_launch_and_recor
     let accepted = World::from_save_bytes(&bytes).unwrap();
     let escort = accepted.wayfarer_cevilis_rescue().unwrap();
     let legs = escort.authorised_route.as_ref().unwrap();
-    assert_eq!(legs.first(), Some(&SystemId::CEVILIS));
-    assert_eq!(legs.last(), Some(&SystemId::ENMADAN));
+    assert_eq!(
+        legs,
+        &[SystemId::CEVILIS, SystemId::VERASEL, SystemId::ENMADAN]
+    );
+    assert!(
+        legs.iter()
+            .all(|s| crate::navigation::CHART_DESTINATIONS.contains(s))
+    );
     assert_eq!(escort.crew, route_before.crew);
     assert_eq!(escort.registration_tick, route_before.registration_tick);
     assert_eq!(escort.fuel_tenths_ly, 130);

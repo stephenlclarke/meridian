@@ -85,6 +85,27 @@
           "after": "    ArkFuelPurchase, ArkIdentity, ArkManifest, ArkStock, CevilisActor, CevilisRescue, CevilisRole,\n    InductionAction, InductionReview,\n"
         }
       ]
+    },
+    "navigation.rs": {
+      "beforeSHA256": "04c778e7fae68fdad8d60d2e1ab7e938ceca20fcae987911d6c7f19860330683",
+      "afterSHA256": "e2dc8d52eb6fe3d086e9ab11ea6b31e9b1c16d2d792c7960952e04cd94372131",
+      "hunks": [
+        {
+          "offset": 3319,
+          "before": "",
+          "after": "    pub const VERASEL: Self = Self {\n        galaxy: 0,\n        system: 69,\n    };\n"
+        },
+        {
+          "offset": 4334,
+          "before": "pub const CHART_DESTINATIONS: [SystemId; 15] = [\n",
+          "after": "pub const CHART_DESTINATIONS: [SystemId; 16] = [\n"
+        },
+        {
+          "offset": 4917,
+          "before": "",
+          "after": "    SystemId::VERASEL,\n"
+        }
+      ]
     }
   }
 }

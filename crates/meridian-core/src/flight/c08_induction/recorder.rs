@@ -43,6 +43,14 @@ impl Capture {
         std::iter::once((self.revision, 1)).chain(self.lost.map(|(_, rev)| (rev, -1)))
     }
     fn ingress(self, w: &World) -> bool {
+        let norm = self
+            .orientation
+            .iter()
+            .map(|a| f64::from(*a).powi(2))
+            .sum::<f64>();
+        if !norm.is_finite() || (norm - 1.0).abs() > 0.0001 {
+            return false;
+        }
         let Some(pose) = flight_pose(self.position, self.orientation) else {
             return false;
         };
@@ -241,6 +249,26 @@ mod tests {
 
     #[test]
     fn c08_recorder_ingress_checks_the_complete_mesh_at_the_original_scoop_speed() {
+        #[derive(serde::Deserialize)]
+        struct Archive {
+            #[serde(rename = "nativeDesign")]
+            design: Mesh,
+        }
+        #[derive(serde::Deserialize)]
+        struct Mesh {
+            vertices: Vec<[f64; 3]>,
+        }
+        let archive: Archive = serde_json::from_slice(include_bytes!(
+            "../../../../../assets/fleet/sh058/native-export.json"
+        ))
+        .unwrap_or_else(|e| panic!("Invalid SH058 archive: {e}"));
+        let source_radius = archive
+            .design
+            .vertices
+            .iter()
+            .map(|v| v.iter().map(|x| x * x).sum::<f64>().sqrt() * 0.2)
+            .fold(0.0, f64::max);
+        assert_eq!(source_radius, RADIUS);
         assert!(allows(MOUTH, 15.0));
         assert!(!allows(MOUTH, 15.01));
         assert!(!allows(Vec3::new(10., -45., 55.), 0.));
