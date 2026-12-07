@@ -133,6 +133,7 @@ pub enum InductionAction {
     CollectCassette,
     BorrowVaultKey,
     RegisterArk,
+    ReceiveArk,
     RepairAndReturn,
     Accept,
     Collect,
@@ -280,6 +281,18 @@ impl World {
                 }
                 InductionAction::RegisterArk
             }
+            (Some(_), Some(_))
+                if cfg!(c08_original_ark_pack)
+                    && self
+                        .c08
+                        .seed_key
+                        .is_some_and(|k| k.aboard() && k.pickup.dock.ship() == dock.ship())
+                    && dock.system() == SystemId::LARERIA
+                    && dock.origin() == DockOrigin::PhysicalEntry
+                    && self.ark_ready_at_lareria() =>
+            {
+                InductionAction::ReceiveArk
+            }
             (Some(_), Some(s))
                 if dock.system() == SystemId::NAVIDOR
                     && dock.origin() == DockOrigin::PhysicalEntry
@@ -309,6 +322,7 @@ impl World {
             InductionAction::Receive
                 | InductionAction::RepairAndReturn
                 | InductionAction::RegisterArk
+                | InductionAction::ReceiveArk
         ) {
             let space = self
                 .service_snapshot()
@@ -402,7 +416,9 @@ impl World {
             InductionAction::Collect
             | InductionAction::CollectCassette
             | InductionAction::BorrowVaultKey => 1,
-            InductionAction::Receive | InductionAction::RepairAndReturn => 0,
+            InductionAction::Receive
+            | InductionAction::RepairAndReturn
+            | InductionAction::ReceiveArk => 0,
             InductionAction::Accept | InductionAction::RegisterArk => {
                 return Err("Use the commission intake".into());
             }
@@ -419,7 +435,7 @@ impl World {
             InductionAction::CollectCassette | InductionAction::RepairAndReturn => {
                 &mut next.cassette
             }
-            InductionAction::BorrowVaultKey => &mut next.seed_key,
+            InductionAction::BorrowVaultKey | InductionAction::ReceiveArk => &mut next.seed_key,
             InductionAction::Accept | InductionAction::RegisterArk => {
                 return Err("Review the cargo desk".into());
             }

@@ -101,6 +101,16 @@ impl Panel {
     ) -> Self {
         use meridian_core::InductionAction;
         match action {
+            Some(InductionAction::ReceiveArk) => {
+                return Self::new(
+                    WAYFARER_INDUCTION,
+                    &[
+                        "Lareria holds the registered ark, forty seed tonnes and its six crew.",
+                        "Enter confirms receiving and returns the loaned vault key and unused custodian funds.",
+                        "Escape leaves the key aboard.",
+                    ],
+                );
+            }
             Some(InductionAction::RegisterArk) => {
                 return Self::new(
                     WAYFARER_INDUCTION,

@@ -1851,6 +1851,34 @@ fn c08_same_physical_ark_accelerates_and_crosses_its_own_disk_before_fuel_debit(
     let cold = World::from_save_bytes(&onward.save_bytes().unwrap()).unwrap();
     assert_eq!(cold.wayfarer_ark_berth(), Some(SystemId::LARERIA));
     assert_eq!(cold.wayfarer_ark_fuel_purchase(), Some(bill));
+    let mut carrier = cold;
+    assert!(carrier.review_wayfarer_induction().is_err());
+    crate::flight::missiles::tests::dock(&mut carrier);
+    let review = carrier.review_wayfarer_induction().unwrap();
+    assert_eq!(review.action(), crate::InductionAction::ReceiveArk);
+    let before = carrier.save_bytes().unwrap();
+    assert!(
+        carrier
+            .confirm_wayfarer_induction(&review, |_| Err::<(), _>("disk full".into()))
+            .is_err()
+    );
+    assert_eq!(carrier.save_bytes().unwrap(), before);
+    let credits = carrier.credits_tenths();
+    let hold = carrier.service_snapshot().unwrap().used_tonnes;
+    let saved = carrier
+        .confirm_wayfarer_induction(&review, |bytes| Ok(bytes.to_vec()))
+        .unwrap();
+    let received = World::from_save_bytes(&saved).unwrap();
+    assert_eq!(received.credits_tenths(), credits);
+    assert_eq!(received.service_snapshot().unwrap().used_tonnes + 1, hold);
+    assert_eq!(received.wayfarer_ark_returned_escrow_tenths(), Some(9934));
+    let archive = received.wayfarer_registered_ark().unwrap();
+    assert_eq!(archive.custodian_escrow_tenths, 0);
+    assert_eq!(
+        archive.stock().collect::<Vec<_>>(),
+        registered.stock().collect::<Vec<_>>()
+    );
+    assert!(received.review_wayfarer_induction().is_err());
     assert_eq!(
         (paid.credits_tenths(), fuel(&paid)),
         (player_credits, player_fuel)
