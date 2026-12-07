@@ -46,6 +46,14 @@ impl World {
             {
                 return Some("Enlirin seed custodian: review the one-tonne vault key loan.");
             }
+            if self.wayfarer_ark_returned_escrow_tenths().is_some() {
+                return self.wayfarer_vault_key_state();
+            }
+            if station == SystemId::LARERIA && self.ark_ready_at_lareria() {
+                return Some(
+                    "Lareria receiving: review the registered ark and original loaned key.",
+                );
+            }
             if self.c08.ark.is_some() {
                 return Some("Enlirin’s seed ark is registered for Lareria.");
             }

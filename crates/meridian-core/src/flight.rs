@@ -92,7 +92,9 @@ pub use practice::{
 mod c08_induction;
 mod profit_scan;
 mod services;
-pub use c08_induction::{ArkIdentity, ArkManifest, ArkStock, InductionAction, InductionReview};
+pub use c08_induction::{
+    ArkFuelPurchase, ArkIdentity, ArkManifest, ArkStock, InductionAction, InductionReview,
+};
 pub use profit_scan::{ProfitDestination, ProfitDetail};
 mod medusa_lasers;
 mod weapons;
@@ -1077,6 +1079,13 @@ impl World {
         self.observe_c08_clinic();
         self.observe_enlirin_ark();
         self.advance_ark_drive();
+        self.advance_ark_opening();
+        self.advance_ark_motion();
+        self.try_ark_arrival();
+        self.advance_ark_berth();
+        self.try_ark_fuel_purchase();
+        self.try_ark_relaunch();
+        self.advance_ark_egress();
         self.observe_flight_reception(flight_reception_start);
         if let Some((session, epoch)) = self.freight_session.as_mut().zip(mission_epoch) {
             session.rebind_dock(navigation.and_then(NavigationState::dock), epoch);

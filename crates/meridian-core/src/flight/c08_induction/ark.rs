@@ -126,6 +126,26 @@ impl Registration {
     }
 }
 impl World {
+    pub(in crate::flight) fn ark_ready_at_lareria(&self) -> bool {
+        self.c08
+            .ark
+            .as_ref()
+            .is_some_and(|r| r.route == [SystemId::ENLIRIN, SystemId::RESARIA, SystemId::LARERIA])
+            && self.c08.ark_purchase.is_some()
+            && self.c08.ark_relaunch.is_some()
+            && [&self.c08.first_leg, &self.c08.final_leg]
+                .into_iter()
+                .all(|leg| {
+                    leg.motion.departed().is_some()
+                        && leg.arrival.is_some()
+                        && leg.course.berth.is_some()
+                })
+    }
+    /// The original loan return binds the retained crew and seed units to the same receiving berth.
+    pub fn wayfarer_ark_returned_escrow_tenths(&self) -> Option<u16> {
+        self.c08.seed_key?.received()?;
+        Some(self.wayfarer_ark_fuel_purchase()?.escrow_after)
+    }
     pub fn wayfarer_registered_ark(&self) -> Option<ArkManifest> {
         let registration = self.c08.ark.as_ref()?;
         Some(ArkManifest {
@@ -134,8 +154,13 @@ impl World {
                 key_issue_revision: self.c08.seed_key?.revision,
             },
             route: registration.route.clone(),
-            fuel_tenths_ly: 130,
-            custodian_escrow_tenths: 10_000,
+            fuel_tenths_ly: (self.wayfarer_ark_fuel_ly()? * 10.0).floor() as u16,
+            custodian_escrow_tenths: if self.wayfarer_ark_returned_escrow_tenths().is_some() {
+                0
+            } else {
+                self.wayfarer_ark_fuel_purchase()
+                    .map_or(10_000, |p| p.escrow_after)
+            },
         })
     }
     pub(super) fn confirm_ark_registration<T>(

@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "c08-ark-passage",
+  "undoBefore": [
+    "c08-ark-drive"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/c08-ark-passage/PROTECTED-CORE-INVERSE.json",
+  "sha256": "889faebae2db1dd9bf45a6d84aff225f8a36732966ec8045b1c132b6ed4ffb60",
+  "base": "52ca30391739653b6268fc9cfaa29414c1bbcef3",
+  "label": "Original Enlirin ark opening and independent passage"
+}

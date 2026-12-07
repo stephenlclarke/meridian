@@ -12,12 +12,12 @@ const INVALID: SaveError = SaveError::InvalidState("Enlirin SH061 local admissio
 const INITIAL_DELAY: u64 = 6; // The original local timer's 0.1 s at 60 Hz.
 const OFFSET: Vec3 = Vec3::new(10000.0, 10000.0, 3000.0);
 
-fn geometry() -> Option<&'static SaigaHullSource> {
+pub(super) fn geometry() -> Option<&'static SaigaHullSource> {
     static SOURCE: OnceLock<Result<SaigaHullSource, crate::mule::EnvelopeError>> = OnceLock::new();
     SOURCE.get_or_init(SaigaHullSource::bundled).as_ref().ok()
 }
 
-fn station_pose(data: &OriginalStationData) -> Option<RigidPose> {
+pub(super) fn station_pose(data: &OriginalStationData) -> Option<RigidPose> {
     let frame = data.station_pose().model_pose().ok()?;
     let offset = frame.orientation.apply(OFFSET);
     Some(RigidPose {
@@ -155,11 +155,43 @@ impl World {
     }
     pub fn wayfarer_ark_pose(&self) -> Option<RigidPose> {
         let nav = self.navigation?.snapshot(0);
-        if self.state.mode == FlightMode::Docked || nav.system != SystemId::ENLIRIN {
+        if self.state.mode == FlightMode::Docked {
             return None;
         }
         self.c08.ark_body?;
-        station_pose(self.station_data.as_ref()?)
+        self.local_ark_pose_at(nav.system, self.station_data.as_ref()?, self.state.tick)
+    }
+    pub(super) fn local_ark_pose_at(
+        &self,
+        system: SystemId,
+        data: &OriginalStationData,
+        tick: u64,
+    ) -> Option<RigidPose> {
+        let onward = self.c08.ark_relaunch.is_some_and(|r| r.tick <= tick);
+        let (leg, index) = if onward {
+            (&self.c08.final_leg, 1)
+        } else {
+            (&self.c08.first_leg, 0)
+        };
+        let route = &self.c08.ark.as_ref()?.route;
+        if system == *route.get(index + 1)? {
+            let arrival = leg.arrival?;
+            return (tick >= arrival.tick)
+                .then(|| leg.course.pose_at(tick))
+                .flatten();
+        }
+        if system != *route.get(index)?
+            || leg.motion.departed().is_some_and(|(left, _)| tick >= left)
+        {
+            return None;
+        }
+        let mut pose = if onward {
+            self.ark_egress_pose(tick)?
+        } else {
+            station_pose(data)?
+        };
+        pose.position = super::ark_passage::forward(pose, leg.motion.distance_at(tick));
+        Some(pose)
     }
     pub(in crate::flight) fn ark_blocks_motion(
         &self,
@@ -173,13 +205,15 @@ impl World {
         let Some(body) = self.c08.ark_body else {
             return false;
         };
-        if system != SystemId::ENLIRIN || tick <= body.tick {
+        if tick <= body.tick {
             return false;
         }
-        !station_pose(data)
-            .zip(geometry())
-            .is_some_and(|(pose, hull)| {
-                data.rounded_ordinary_player_clear(hull.pieces(), pose, before, after, angle)
-            })
+        // The player's sweep precedes the ark update at this tick.
+        let Some(pose) = self.local_ark_pose_at(system, data, tick.saturating_sub(1)) else {
+            return false;
+        };
+        !Some(pose).zip(geometry()).is_some_and(|(pose, hull)| {
+            data.rounded_ordinary_player_clear(hull.pieces(), pose, before, after, angle)
+        })
     }
 }

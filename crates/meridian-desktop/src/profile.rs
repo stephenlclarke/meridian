@@ -161,6 +161,9 @@ impl Profile {
         publication_message(
             published,
             match action {
+                meridian_core::InductionAction::ReceiveArk => {
+                    "Lareria received the ark consignment. Original vault key returned."
+                }
                 meridian_core::InductionAction::RegisterArk => {
                     "Original SH061 seed ark registered at Enlirin."
                 }

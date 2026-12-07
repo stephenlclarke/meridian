@@ -36,6 +36,40 @@ impl OriginalStationData {
             })
         })
     }
+    /// Sweep one moving rounded source hull against the stationary pilot's real hull triangles.
+    pub(crate) fn rounded_motion_clear_of_pilot(
+        &self,
+        pieces: &[SmoothPiece],
+        start: RigidPose,
+        end: RigidPose,
+        turning: f64,
+        pilot: RigidPose,
+    ) -> bool {
+        let radius =
+            rounded_maximum_origin_radius(pieces) * 1.001 + self.player_radius() * 1.001 + 0.001;
+        let a = sub(start.position, pilot.position);
+        let b = sub(end.position, pilot.position);
+        if [(a.x, b.x), (a.y, b.y), (a.z, b.z)]
+            .into_iter()
+            .any(|(p, q)| p.min(q) > radius || p.max(q) < -radius)
+        {
+            return true;
+        }
+        self.hull.faces.iter().all(|face| {
+            let triangle = [face[0], face[1], face[2]].map(|i| {
+                add(
+                    pilot.position,
+                    pilot.orientation.apply(self.hull.vertices[i]),
+                )
+            });
+            pieces
+                .iter()
+                .all(|piece| piece.sweep_clears_triangle(start, end, turning, triangle) == Ok(true))
+        })
+    }
+    pub(crate) fn station_bound_radius(&self) -> f64 {
+        self.station.radius
+    }
     pub fn mule_launch_start(&self, source: &MuleHullSource) -> Result<FlightStart, StationError> {
         self.rounded_station_launch_start(source.pieces().as_ref())
     }

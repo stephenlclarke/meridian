@@ -14,6 +14,14 @@ use crate::save::{
 };
 use crate::station_services::{SavedServiceSummary, StationMarkets};
 
+const INDUCTION_ARK_ONWARD: &[u8; 8] = b"MERIND15";
+const INDUCTION_ARK_EGRESS: &[u8; 8] = b"MERIND14";
+const INDUCTION_ARK_RELAUNCH: &[u8; 8] = b"MERIND13";
+const INDUCTION_ARK_FUEL: &[u8; 8] = b"MERIND12";
+const INDUCTION_ARK_BERTH: &[u8; 8] = b"MERIND11";
+const INDUCTION_ARK_ARRIVAL: &[u8; 8] = b"MERIND10";
+const INDUCTION_ARK_MOTION: &[u8; 8] = b"MERIND09";
+const INDUCTION_ARK_OPENING: &[u8; 8] = b"MERIND08";
 const INDUCTION_ARK_CHARGE: &[u8; 8] = b"MERIND07";
 const INDUCTION_ARK_BODY: &[u8; 8] = b"MERIND06";
 const INDUCTION_ARK: &[u8; 8] = b"MERIND05";
@@ -341,7 +349,23 @@ impl World {
         commerce: &Commerce<'_>,
     ) -> Result<Writer, SaveError> {
         let mut w = Writer::new();
-        w.bytes.extend(if self.c08.ark_charge.is_some() {
+        w.bytes.extend(if self.c08.final_leg.started() {
+            INDUCTION_ARK_ONWARD
+        } else if !self.c08.ark_egress.empty() {
+            INDUCTION_ARK_EGRESS
+        } else if self.c08.ark_relaunch.is_some() {
+            INDUCTION_ARK_RELAUNCH
+        } else if self.c08.ark_purchase.is_some() {
+            INDUCTION_ARK_FUEL
+        } else if !self.c08.first_leg.course.empty() {
+            INDUCTION_ARK_BERTH
+        } else if self.c08.first_leg.arrival.is_some() {
+            INDUCTION_ARK_ARRIVAL
+        } else if !self.c08.first_leg.motion.empty() {
+            INDUCTION_ARK_MOTION
+        } else if self.c08.first_leg.opening.is_some() {
+            INDUCTION_ARK_OPENING
+        } else if self.c08.first_leg.charge.is_some() {
             INDUCTION_ARK_CHARGE
         } else if self.c08.ark_body.is_some() {
             INDUCTION_ARK_BODY
@@ -454,8 +478,34 @@ impl World {
             if let Some(body) = self.c08.ark_body {
                 body.encode(&mut w);
             }
-            if let Some(charge) = self.c08.ark_charge {
+            if self.c08.first_leg.opening.is_some() || !self.c08.first_leg.motion.empty() {
+                w.option(self.c08.first_leg.charge.as_ref(), |w, c| c.encode(w));
+            } else if let Some(charge) = self.c08.first_leg.charge {
                 charge.encode(&mut w);
+            }
+            if !self.c08.first_leg.motion.empty() {
+                w.option(self.c08.first_leg.opening.as_ref(), |w, o| o.encode(w));
+                self.c08.first_leg.motion.encode(&mut w)?;
+                if let Some(arrival) = self.c08.first_leg.arrival {
+                    arrival.encode(&mut w);
+                    if !self.c08.first_leg.course.empty() {
+                        self.c08.first_leg.course.encode(&mut w)?;
+                        if let Some(sale) = self.c08.ark_purchase {
+                            sale.encode(&mut w);
+                            if let Some(launch) = self.c08.ark_relaunch {
+                                launch.encode(&mut w);
+                                if !self.c08.ark_egress.empty() {
+                                    self.c08.ark_egress.encode(&mut w)?;
+                                    if self.c08.final_leg.started() {
+                                        self.c08.final_leg.encode(&mut w)?;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else if let Some(opening) = self.c08.first_leg.opening {
+                opening.encode(&mut w);
             }
         }
         // The checksum remains part of the original fixed ordinary budget.
@@ -531,7 +581,15 @@ impl World {
         }
         let mut header = Reader::new(body);
         let magic = header.fixed::<8>()?;
-        let charge = &magic == INDUCTION_ARK_CHARGE;
+        let onward = &magic == INDUCTION_ARK_ONWARD;
+        let egress = onward || &magic == INDUCTION_ARK_EGRESS;
+        let relaunch = egress || &magic == INDUCTION_ARK_RELAUNCH;
+        let sale = relaunch || &magic == INDUCTION_ARK_FUEL;
+        let berth = sale || &magic == INDUCTION_ARK_BERTH;
+        let arrival = berth || &magic == INDUCTION_ARK_ARRIVAL;
+        let motion = arrival || &magic == INDUCTION_ARK_MOTION;
+        let opening = motion || &magic == INDUCTION_ARK_OPENING;
+        let charge = opening || &magic == INDUCTION_ARK_CHARGE;
         let ark_body = charge || &magic == INDUCTION_ARK_BODY;
         let ark = ark_body || &magic == INDUCTION_ARK;
         let key = ark || &magic == INDUCTION_KEY;
@@ -748,9 +806,44 @@ impl World {
                 candidate.c08.ark_body =
                     Some(super::c08_induction::ark_body::Admission::decode(&mut r)?);
             }
-            if charge {
-                candidate.c08.ark_charge =
+            if charge && (!opening || r.bool()?) {
+                candidate.c08.first_leg.charge =
                     Some(super::c08_induction::ark_drive::Charge::decode(&mut r)?);
+            }
+            if opening && (!motion || r.bool()?) {
+                candidate.c08.first_leg.opening =
+                    Some(super::c08_induction::ark_passage::Opening::decode(&mut r)?);
+            }
+            if motion {
+                candidate.c08.first_leg.motion =
+                    super::c08_induction::ark_motion::Motion::decode(&mut r)?;
+            }
+            if arrival {
+                candidate.c08.first_leg.arrival =
+                    Some(super::c08_induction::ark_arrival::Arrival::decode(&mut r)?);
+            }
+            if berth {
+                candidate.c08.first_leg.course =
+                    super::c08_induction::ark_berth::Course::decode(&mut r, &candidate)?;
+            }
+            if sale {
+                candidate.c08.ark_purchase = Some(
+                    super::c08_induction::ark_fuel::Purchase::decode(&mut r, &candidate)?,
+                );
+                if relaunch {
+                    candidate.validate_active_ark_leg()?;
+                    candidate.c08.ark_relaunch = Some(
+                        super::c08_induction::ark_relaunch::Relaunch::decode(&mut r, &candidate)?,
+                    );
+                }
+            }
+            if egress {
+                candidate.c08.ark_egress =
+                    super::c08_induction::ark_motion::Motion::decode(&mut r)?;
+                candidate.validate_ark_egress()?;
+                if onward {
+                    candidate.decode_final_ark_leg(&mut r)?;
+                }
             }
             tag = None;
         }
@@ -880,9 +973,7 @@ impl World {
                             ark.validate(key, self)?;
                             if let Some(body) = self.c08.ark_body {
                                 body.validate(ark, self)?;
-                                if let Some(charge) = self.c08.ark_charge {
-                                    charge.validate(self)?;
-                                }
+                                self.validate_active_ark_leg()?;
                             }
                         }
                     }

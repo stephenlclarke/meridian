@@ -234,6 +234,21 @@ impl JumpJournal {
     pub(crate) fn append_ecm_start(&mut self, start: EcmJumpStart) {
         self.ecm_starts.push(start);
     }
+    /// The original calendar advances by d² hours on each completed original-world jump.
+    pub(crate) fn travel_seconds_between(
+        &self,
+        clock: u64,
+        end_clock: u64,
+        catalogue: &super::OriginalNavigation,
+    ) -> Option<f64> {
+        self.legs
+            .iter()
+            .filter(|leg| leg.physical_tick > clock && leg.physical_tick <= end_clock)
+            .try_fold(0.0, |total, leg| {
+                let distance = catalogue.distance_ly(leg.source, leg.destination).ok()?;
+                Some(total + distance.powi(2) * 3600.0)
+            })
+    }
     pub(crate) fn completed_timing(&self, visit: u64) -> Result<Option<JumpTiming>, SaveError> {
         let Some(leg) = self.legs.iter().find(|leg| leg.source_visit == visit) else {
             return Ok(None);

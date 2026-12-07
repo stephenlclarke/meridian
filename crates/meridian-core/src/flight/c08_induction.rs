@@ -1,7 +1,14 @@
 //! Senn's original private development commission at the Avenor main orbital.
 pub(super) mod ark;
+pub(super) mod ark_arrival;
+pub(super) mod ark_berth;
 pub(super) mod ark_body;
 pub(super) mod ark_drive;
+pub(super) mod ark_fuel;
+pub use ark_fuel::ArkFuelPurchase;
+pub(super) mod ark_motion;
+pub(super) mod ark_passage;
+pub(super) mod ark_relaunch;
 pub(super) mod clinic;
 use super::World;
 use super::cold_chain::Contact;
@@ -17,11 +24,102 @@ pub(super) struct State {
     pub(super) sample: Option<clinic::Consignment>,
     pub(super) ark: Option<ark::Registration>,
     pub(super) ark_body: Option<ark_body::Admission>,
-    pub(super) ark_charge: Option<ark_drive::Charge>,
+    pub(super) ark_egress: ark_motion::Motion,
+    pub(super) first_leg: ArkLeg,
+    pub(super) final_leg: ArkLeg,
+    pub(super) ark_relaunch: Option<ark_relaunch::Relaunch>,
+    pub(super) ark_purchase: Option<ark_fuel::Purchase>,
     pub(super) seed_key: Option<clinic::Consignment>,
     pub(super) cassette: Option<clinic::Consignment>,
 }
 
+#[derive(Debug, Clone, Default)]
+pub(super) struct ArkLeg {
+    pub(super) charge: Option<ark_drive::Charge>,
+    pub(super) opening: Option<ark_passage::Opening>,
+    pub(super) motion: ark_motion::Motion,
+    pub(super) arrival: Option<ark_arrival::Arrival>,
+    pub(super) course: ark_berth::Course,
+}
+
+impl ArkLeg {
+    pub(super) fn started(&self) -> bool {
+        self.charge.is_some() || self.opening.is_some() || !self.motion.empty()
+    }
+    pub(super) fn encode(&self, w: &mut Writer) -> Result<(), SaveError> {
+        w.option(self.charge.as_ref(), |w, c| c.encode(w));
+        w.option(self.opening.as_ref(), |w, o| o.encode(w));
+        w.bool(!self.motion.empty());
+        if !self.motion.empty() {
+            self.motion.encode(w)?;
+        }
+        w.option(self.arrival.as_ref(), |w, a| a.encode(w));
+        w.bool(!self.course.empty());
+        if !self.course.empty() {
+            self.course.encode(w)?;
+        }
+        Ok(())
+    }
+}
+impl World {
+    pub(super) fn validate_active_ark_leg(&self) -> Result<(), SaveError> {
+        let leg = self.c08.leg();
+        if let Some(charge) = leg.charge {
+            charge.validate(self)?;
+        }
+        if let Some(opening) = leg.opening {
+            opening.validate(self)?;
+        }
+        leg.motion.validate(self)?;
+        if let Some(arrival) = leg.arrival {
+            arrival.validate(self)?;
+        }
+        Ok(())
+    }
+    pub(super) fn decode_final_ark_leg(&mut self, r: &mut Reader<'_>) -> Result<(), SaveError> {
+        let invalid = SaveError::InvalidState("SH061 onward leg");
+        if r.bool()? {
+            self.c08.final_leg.charge = Some(ark_drive::Charge::decode(r)?);
+        }
+        if r.bool()? {
+            self.c08.final_leg.opening = Some(ark_passage::Opening::decode(r)?);
+        }
+        if r.bool()? {
+            self.c08.final_leg.motion = ark_motion::Motion::decode(r)?;
+        }
+        if r.bool()? {
+            self.c08.final_leg.arrival = Some(ark_arrival::Arrival::decode(r)?);
+        }
+        if r.bool()? {
+            self.c08.final_leg.course = ark_berth::Course::decode(r, self)?;
+        }
+        if !self.c08.final_leg.started() {
+            return Err(invalid);
+        }
+        Ok(())
+    }
+}
+impl State {
+    pub(super) fn leg(&self) -> &ArkLeg {
+        if self.ark_relaunch.is_some() {
+            &self.final_leg
+        } else {
+            &self.first_leg
+        }
+    }
+    pub(super) fn leg_mut(&mut self) -> &mut ArkLeg {
+        if self.ark_relaunch.is_some() {
+            &mut self.final_leg
+        } else {
+            &mut self.first_leg
+        }
+    }
+    pub(super) fn leg_route(&self) -> Option<(SystemId, SystemId)> {
+        let route = &self.ark.as_ref()?.route;
+        let i = usize::from(self.ark_relaunch.is_some());
+        Some((*route.get(i)?, *route.get(i + 1)?))
+    }
+}
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Commission {
     dock: DockContext,
@@ -35,6 +133,7 @@ pub enum InductionAction {
     CollectCassette,
     BorrowVaultKey,
     RegisterArk,
+    ReceiveArk,
     RepairAndReturn,
     Accept,
     Collect,
@@ -182,6 +281,18 @@ impl World {
                 }
                 InductionAction::RegisterArk
             }
+            (Some(_), Some(_))
+                if cfg!(c08_original_ark_pack)
+                    && self
+                        .c08
+                        .seed_key
+                        .is_some_and(|k| k.aboard() && k.pickup.dock.ship() == dock.ship())
+                    && dock.system() == SystemId::LARERIA
+                    && dock.origin() == DockOrigin::PhysicalEntry
+                    && self.ark_ready_at_lareria() =>
+            {
+                InductionAction::ReceiveArk
+            }
             (Some(_), Some(s))
                 if dock.system() == SystemId::NAVIDOR
                     && dock.origin() == DockOrigin::PhysicalEntry
@@ -211,6 +322,7 @@ impl World {
             InductionAction::Receive
                 | InductionAction::RepairAndReturn
                 | InductionAction::RegisterArk
+                | InductionAction::ReceiveArk
         ) {
             let space = self
                 .service_snapshot()
@@ -304,7 +416,9 @@ impl World {
             InductionAction::Collect
             | InductionAction::CollectCassette
             | InductionAction::BorrowVaultKey => 1,
-            InductionAction::Receive | InductionAction::RepairAndReturn => 0,
+            InductionAction::Receive
+            | InductionAction::RepairAndReturn
+            | InductionAction::ReceiveArk => 0,
             InductionAction::Accept | InductionAction::RegisterArk => {
                 return Err("Use the commission intake".into());
             }
@@ -321,7 +435,7 @@ impl World {
             InductionAction::CollectCassette | InductionAction::RepairAndReturn => {
                 &mut next.cassette
             }
-            InductionAction::BorrowVaultKey => &mut next.seed_key,
+            InductionAction::BorrowVaultKey | InductionAction::ReceiveArk => &mut next.seed_key,
             InductionAction::Accept | InductionAction::RegisterArk => {
                 return Err("Review the cargo desk".into());
             }

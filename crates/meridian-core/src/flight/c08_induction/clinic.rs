@@ -119,7 +119,16 @@ impl Consignment {
         world: &World,
     ) -> Result<(), SaveError> {
         let (at, revision) = cassette.received().ok_or(INVALID)?;
-        if self.received().is_some() {
+        if let Some((receiver, _)) = self.received()
+            && (!world.ark_ready_at_lareria()
+                || receiver.dock.ship() != self.pickup.dock.ship()
+                || world
+                    .c08
+                    .final_leg
+                    .course
+                    .berth
+                    .is_none_or(|tick| tick > receiver.tick))
+        {
             return Err(SaveError::InvalidState(
                 "vault key return requires the ark reception",
             ));
@@ -225,6 +234,8 @@ impl World {
         let key = self.c08.seed_key?;
         Some(if key.aboard() {
             "Enlirin's original 1 t vault key is on loan for the Lareria ark reception."
+        } else if key.received().is_some() {
+            "Lareria received forty seed tonnes and six crew. The original vault key and unused custodian escrow have been returned."
         } else {
             "Enlirin's original vault key was lost with its carrier."
         })

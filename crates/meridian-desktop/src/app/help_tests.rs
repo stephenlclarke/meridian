@@ -491,3 +491,86 @@ fn flight_status_cycles_notice_positions_and_keeps_the_last_launch_notice() {
     press(&mut app, KeyCode::Escape, None);
     assert_eq!(ok(app.game.world.save_bytes()), before);
 }
+
+fn earned_lareria_app(directory: &TestDirectory) -> App {
+    let path = std::env::var_os("MERIDIAN_C08_LARERIA_CHECKPOINT").unwrap_or_else(|| {
+        panic!("provide the earned Lareria checkpoint from the private C08 journey")
+    });
+    ok(std::fs::copy(path, directory.0.join("commander.meridian")));
+    let mut profile = open(&directory.0);
+    ok(profile.continue_saved());
+    let mut app = App::with_profile(profile);
+    app.show_station_commander();
+    app
+}
+
+#[test]
+#[ignore = "uses the private C08 core journey's earned Lareria checkpoint"]
+fn c08_earned_lareria_commander_cancels_then_saves_same_ark_and_vault_key_return() {
+    let dir = TestDirectory::new();
+    let mut app = earned_lareria_app(&dir);
+    let slot = dir.0.join("commander.meridian");
+    let before = ok(std::fs::read(&slot));
+    let credits = app.game.world.credits_tenths();
+    let cargo = app
+        .game
+        .world
+        .service_snapshot()
+        .unwrap_or_else(|| panic!("hold"))
+        .used_tonnes;
+    for confirm in [false, true] {
+        assert_eq!(press(&mut app, KeyCode::KeyW, Some("w")), None);
+        assert!(app.help.as_ref().is_some_and(|p| {
+            p.lines
+                .iter()
+                .any(|l| l.contains("forty seed tonnes and its six crew"))
+        }));
+        assert_eq!(
+            press(
+                &mut app,
+                if confirm {
+                    KeyCode::Enter
+                } else {
+                    KeyCode::Escape
+                },
+                None
+            ),
+            None
+        );
+        if !confirm {
+            assert_eq!(ok(std::fs::read(&slot)), before);
+        }
+    }
+    assert!(app.help.as_ref().is_some_and(|p| {
+        p.lines
+            .iter()
+            .any(|l| l.contains("Original vault key returned"))
+    }));
+    drop(app);
+    let mut cold = open(&dir.0);
+    ok(cold.continue_saved());
+    assert_eq!(cold.world.wayfarer_ark_returned_escrow_tenths(), Some(9934));
+    assert_eq!(cold.world.credits_tenths(), credits);
+    assert_eq!(
+        cold.world
+            .service_snapshot()
+            .unwrap_or_else(|| panic!("hold"))
+            .used_tonnes
+            + 1,
+        cargo
+    );
+    assert!(cold.world.review_wayfarer_induction().is_err());
+}
+
+#[test]
+#[ignore = "uses the earned private C08 checkpoint in an ordinary build"]
+fn c08_ordinary_build_cannot_accept_private_lareria_reception() {
+    let dir = TestDirectory::new();
+    let mut app = earned_lareria_app(&dir);
+    let before = ok(app.game.world.save_bytes());
+    assert!(app.game.world.wayfarer_induction_offer().is_none());
+    assert!(app.game.world.review_wayfarer_induction().is_err());
+    press(&mut app, KeyCode::KeyW, Some("w"));
+    assert!(app.game.session.c08_review.is_none());
+    assert_eq!(ok(app.game.world.save_bytes()), before);
+}

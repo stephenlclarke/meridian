@@ -60,5 +60,12 @@ The 3 November fleet revision `4e5352d0f161dc10d5ec7374e601fd3b2bb11d22` changed
 
 Meridian’s private development build authenticates the original manifest, script and model and independently authenticates the SH061 contract and native export. This binding applies to the Enlirin ark. The source test compares the complete historical model with the registered native design, including geometry and appearance.
 
-
 Once admitted at Enlirin, the ark can charge its fitted drive for its first quoted leg. It needs 12 uninterrupted seconds of armed flight clear of the pilot, station, other traffic and celestial mass locks. Pause freezes the charge and Continue restores it. Entering a mass lock clears the accumulated charge. Charging leaves the fuel, custodian escrow, crew and seed units aboard.
+
+### Escort and receiving
+
+Keep clear while the ark crosses its own opening. Follow it to Resaria using your own drive and fuel. Move off the arrival point, then keep clear of the station approach. The ark brakes and steers its loaded hull through the port. Resaria bills 6.6 CR to its custodian for the 3.3 LY needed to reach Lareria. The station launches it again after payment.
+
+Follow the second passage to Lareria and clear the arrival point. Let the ark enter the port, then dock the ship carrying the original vault key at the same orbital. Open **W** to review the seed consignment. **Enter** transfers all forty seed tonnes and six crew to the receiving station, returns the one-tonne key and closes the custodian's fuel account. The remaining 993.4 CR returns to the custodian. The commander earns the receiving record here. Recorder recovery and accreditation are later stages.
+
+The original ark service keeps the supplier's fuel allocation and the custodian's funds separate. Its receiving board verifies the two physical contacts, the same carrier and the original cargo and crew before acknowledging the return. [Original supplier](https://github.com/stephenlclarke/l337/blob/a11fe16924d87d06021816f9037952afcbac08db/Sources/L337Core/NativeWayfarerInductionArkSupplier.swift) · [Original receiving board](https://github.com/stephenlclarke/l337/blob/a11fe16924d87d06021816f9037952afcbac08db/Sources/L337Core/NativeWayfarerInductionArkReceivingBoard.swift) · [Original reception and escrow closure](https://github.com/stephenlclarke/l337/blob/a11fe16924d87d06021816f9037952afcbac08db/Sources/L337Core/NativeWayfarerInductionArkReception.swift)

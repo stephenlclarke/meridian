@@ -1608,9 +1608,18 @@ fn c08_original_ark_drive_charges_for_a_full_physical_window_and_preserves_its_f
         cold.step(FlightInput::default()).unwrap();
     }
     assert_eq!(cold.wayfarer_ark_drive_charge(), Some((target, 719)));
+    assert!(cold.wayfarer_ark_entrance().is_none());
     cold.step(FlightInput::default()).unwrap();
     assert_eq!(cold.wayfarer_ark_drive_charge(), Some((target, 720)));
     assert_eq!(cold.wayfarer_registered_ark(), Some(issued));
+    let opening = cold.wayfarer_ark_entrance().unwrap();
+    let (entrance, radius, destination) = opening;
+    assert_eq!(destination, target);
+    assert_eq!(entrance.position, Vec3::new(10000.0, 10000.0, 3500.0));
+    assert_eq!(entrance.orientation.z, Vec3::new(0.0, 0.0, -1.0));
+    assert!((radius - 86.4060029176214).abs() < 1e-11);
+    let restored = World::from_save_bytes(&cold.save_bytes().unwrap()).unwrap();
+    assert_eq!(restored.wayfarer_ark_entrance(), Some(opening));
     // Isolate the original 600 metre interruption boundary in the earned scene.
     // Moving the test pilot never changes the ark, its visit, or its stored drive clock.
     let ark = cold.wayfarer_ark_pose().unwrap().position;
@@ -1620,4 +1629,273 @@ fn c08_original_ark_drive_charges_for_a_full_physical_window_and_preserves_its_f
     cold.state.position[0] = ark.x as f32 + 600.0;
     cold.advance_ark_drive();
     assert_eq!(cold.wayfarer_ark_drive_charge(), Some((target, 0)));
+}
+
+#[cfg(c08_original_ark_pack)]
+#[test]
+fn c08_same_physical_ark_accelerates_and_crosses_its_own_disk_before_fuel_debit() {
+    let mut w = c08_earned_enlirin_key();
+    let review = w.review_wayfarer_induction().unwrap();
+    w.confirm_wayfarer_induction(&review, |_| Ok(())).unwrap();
+    let registered = w.wayfarer_registered_ark().unwrap();
+    let echo = fuel(&w);
+    w.request_launch(w.snapshot().tick).unwrap();
+    for _ in 0..726 {
+        w.step(FlightInput::default()).unwrap();
+    }
+    let (opening, _, target) = w.wayfarer_ark_entrance().unwrap();
+    let origin = w.wayfarer_ark_pose().unwrap();
+    for _ in 0..75 {
+        w.step(FlightInput::default()).unwrap();
+    }
+    let moving = w.wayfarer_ark_pose().unwrap();
+    assert!(origin.position.z < moving.position.z && moving.position.z < opening.position.z);
+    assert_eq!(w.wayfarer_ark_fuel_ly(), Some(13.0));
+    let mut cold = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();
+    assert_eq!(cold.wayfarer_ark_pose(), Some(moving));
+    for _ in 0..90 {
+        if cold.wayfarer_ark_pose().is_none() {
+            break;
+        }
+        cold.step(FlightInput::default()).unwrap();
+    }
+    assert!(cold.wayfarer_ark_pose().is_none());
+    assert_eq!(
+        cold.snapshot().navigation.unwrap().system,
+        SystemId::ENLIRIN
+    );
+    let distance = crate::navigation::OriginalNavigation::bundled()
+        .unwrap()
+        .distance_ly(SystemId::ENLIRIN, target)
+        .unwrap();
+    assert_eq!(cold.wayfarer_ark_fuel_ly(), Some(13.0 - distance));
+    assert_eq!(fuel(&cold), echo);
+    let mut retained = World::from_save_bytes(&cold.save_bytes().unwrap()).unwrap();
+    assert!(retained.wayfarer_ark_pose().is_none());
+    assert_eq!(
+        retained
+            .wayfarer_registered_ark()
+            .unwrap()
+            .stock()
+            .collect::<Vec<_>>(),
+        registered.stock().collect::<Vec<_>>()
+    );
+    assert_eq!(retained.wayfarer_ark_fuel_ly(), cold.wayfarer_ark_fuel_ly());
+    assert_eq!(target, SystemId::RESARIA);
+    assert!(crate::navigation::CHART_DESTINATIONS.contains(&target));
+    crate::flight::missiles::tests::dock(&mut retained);
+    let needed = (10.0 * distance).ceil() as u16;
+    if fuel(&retained) < needed {
+        scoop_for_jump(&mut retained, needed);
+    } else {
+        launch(&mut retained);
+    }
+    retained
+        .request_jump(target, retained.snapshot().tick)
+        .unwrap();
+    let ticks = retained
+        .snapshot()
+        .navigation
+        .unwrap()
+        .travel
+        .unwrap()
+        .remaining_ticks;
+    for _ in 0..ticks {
+        retained.step(FlightInput::default()).unwrap();
+    }
+    assert_eq!(retained.snapshot().navigation.unwrap().system, target);
+    // The escort occupies the original exit. Admission waits for physical clearance.
+    assert!(retained.wayfarer_ark_pose().is_none());
+    for _ in 0..800 {
+        cruise(&mut retained, 30.0);
+        if retained.wayfarer_ark_pose().is_some() {
+            break;
+        }
+    }
+    let arrived = retained.wayfarer_ark_pose().unwrap();
+    assert_eq!(arrived.position, Vec3::new(0.0, 0.0, 16000.0));
+    let resumed = World::from_save_bytes(&retained.save_bytes().unwrap()).unwrap();
+    assert_eq!(resumed.wayfarer_ark_pose(), Some(arrived));
+    assert_eq!(resumed.wayfarer_ark_fuel_ly(), Some(13.0 - distance));
+    let mut resumed = resumed;
+    let pilot = resumed.snapshot().position;
+    aim_3d(
+        &mut resumed,
+        Vec3::new(2000.0, f64::from(pilot[1]), f64::from(pilot[2])),
+    );
+    for _ in 0..600 {
+        cruise(&mut resumed, 30.0);
+    }
+    stop(&mut resumed);
+    for _ in 0..12000 {
+        if resumed.wayfarer_ark_berth().is_some() {
+            break;
+        }
+        resumed.step(FlightInput::default()).unwrap();
+    }
+    assert_eq!(resumed.wayfarer_ark_berth(), Some(SystemId::RESARIA));
+    assert_eq!(resumed.snapshot().mode, FlightMode::Flight);
+    let berthed = World::from_save_bytes(&resumed.save_bytes().unwrap()).unwrap();
+    assert_eq!(berthed.wayfarer_ark_berth(), Some(SystemId::RESARIA));
+    let mut berthed = berthed;
+    assert!(berthed.wayfarer_ark_fuel_purchase().is_none());
+    let player_credits = berthed.credits_tenths();
+    let player_fuel = fuel(&berthed);
+    berthed.step(FlightInput::default()).unwrap();
+    let bill = berthed.wayfarer_ark_fuel_purchase().unwrap();
+    assert_eq!(bill.station, SystemId::RESARIA);
+    assert_eq!(
+        (
+            bill.billed_tenths,
+            bill.cost_decicredits,
+            bill.escrow_after,
+            bill.stock_after
+        ),
+        (33, 66, 9934, 967)
+    );
+    assert_eq!(bill.reservoir_after_ly, 13.0 - distance + 3.3);
+    assert_eq!(
+        berthed.wayfarer_ark_fuel_ly(),
+        Some(bill.reservoir_after_ly)
+    );
+    assert_eq!(
+        berthed
+            .wayfarer_registered_ark()
+            .unwrap()
+            .custodian_escrow_tenths,
+        9934
+    );
+    let mut paid = World::from_save_bytes(&berthed.save_bytes().unwrap()).unwrap();
+    paid.step(FlightInput::default()).unwrap();
+    assert_eq!(paid.wayfarer_ark_fuel_purchase(), Some(bill));
+    assert_eq!(paid.wayfarer_ark_berth(), None);
+    let exit = paid.wayfarer_ark_pose().unwrap();
+    assert_eq!(exit.position, Vec3::new(0.0, 0.0, 500.0));
+    let cold = World::from_save_bytes(&paid.save_bytes().unwrap()).unwrap();
+    assert_eq!(cold.wayfarer_ark_pose(), Some(exit));
+    for _ in 0..600 {
+        paid.step(FlightInput::default()).unwrap();
+    }
+    let clear = paid.wayfarer_ark_pose().unwrap();
+    assert!((1150.0..1152.4).contains(&clear.position.z), "{clear:?}");
+    let restored = World::from_save_bytes(&paid.save_bytes().unwrap()).unwrap();
+    assert_eq!(restored.wayfarer_ark_pose(), Some(clear));
+    let mut onward = restored;
+    for _ in 0..900 {
+        if onward.wayfarer_ark_pose().is_none() {
+            break;
+        }
+        onward.step(FlightInput::default()).unwrap();
+    }
+    assert!(onward.wayfarer_ark_pose().is_none());
+    let distance = crate::navigation::OriginalNavigation::bundled()
+        .unwrap()
+        .distance_ly(SystemId::RESARIA, SystemId::LARERIA)
+        .unwrap();
+    assert_eq!(
+        onward.wayfarer_ark_fuel_ly(),
+        Some(bill.reservoir_after_ly - distance)
+    );
+    let mut onward = World::from_save_bytes(&onward.save_bytes().unwrap()).unwrap();
+    // The escort moved laterally to clear the original exit. Regain the port axis before approach.
+    crate::flight::missiles::tests::fly_axis(&mut onward, 0, 0.0, 2.0);
+    crate::flight::missiles::tests::dock(&mut onward);
+    let minimum = (10.0 * distance).ceil() as u16;
+    if fuel(&onward) < minimum {
+        scoop_for_jump(&mut onward, minimum);
+    } else {
+        launch(&mut onward);
+    }
+    onward
+        .request_jump(SystemId::LARERIA, onward.snapshot().tick)
+        .unwrap();
+    let ticks = onward
+        .snapshot()
+        .navigation
+        .unwrap()
+        .travel
+        .unwrap()
+        .remaining_ticks;
+    for _ in 0..ticks {
+        onward.step(FlightInput::default()).unwrap();
+    }
+    assert_eq!(
+        onward.snapshot().navigation.unwrap().system,
+        SystemId::LARERIA
+    );
+    assert!(onward.wayfarer_ark_pose().is_none());
+    for _ in 0..800 {
+        cruise(&mut onward, 30.0);
+        if onward.wayfarer_ark_pose().is_some() {
+            break;
+        }
+    }
+    assert_eq!(
+        onward.wayfarer_ark_pose().unwrap().position,
+        Vec3::new(0., 0., 16000.)
+    );
+    let pilot = onward.snapshot().position;
+    aim_3d(
+        &mut onward,
+        Vec3::new(2000., f64::from(pilot[1]), f64::from(pilot[2])),
+    );
+    for _ in 0..600 {
+        cruise(&mut onward, 30.);
+    }
+    stop(&mut onward);
+    for _ in 0..12000 {
+        if onward.wayfarer_ark_berth().is_some() {
+            break;
+        }
+        onward.step(FlightInput::default()).unwrap();
+    }
+    assert_eq!(onward.wayfarer_ark_berth(), Some(SystemId::LARERIA));
+    let cold = World::from_save_bytes(&onward.save_bytes().unwrap()).unwrap();
+    assert_eq!(cold.wayfarer_ark_berth(), Some(SystemId::LARERIA));
+    assert_eq!(cold.wayfarer_ark_fuel_purchase(), Some(bill));
+    let mut carrier = cold;
+    assert!(carrier.review_wayfarer_induction().is_err());
+    // The escort moved laterally to clear the original exit. Regain the port axis before approach.
+    crate::flight::missiles::tests::fly_axis(&mut carrier, 0, 0.0, 2.0);
+    crate::flight::missiles::tests::dock(&mut carrier);
+    let review = carrier.review_wayfarer_induction().unwrap();
+    assert_eq!(review.action(), crate::InductionAction::ReceiveArk);
+    let before = carrier.save_bytes().unwrap();
+    // Optional native handoff. Export only this earned state into a new file.
+    if let Some(path) = std::env::var_os("MERIDIAN_C08_LARERIA_EXPORT") {
+        use std::io::Write;
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(path)
+            .unwrap();
+        file.write_all(&before).unwrap();
+        file.sync_all().unwrap();
+    }
+    assert!(
+        carrier
+            .confirm_wayfarer_induction(&review, |_| Err::<(), _>("disk full".into()))
+            .is_err()
+    );
+    assert_eq!(carrier.save_bytes().unwrap(), before);
+    let credits = carrier.credits_tenths();
+    let hold = carrier.service_snapshot().unwrap().used_tonnes;
+    let saved = carrier
+        .confirm_wayfarer_induction(&review, |bytes| Ok(bytes.to_vec()))
+        .unwrap();
+    let received = World::from_save_bytes(&saved).unwrap();
+    assert_eq!(received.credits_tenths(), credits);
+    assert_eq!(received.service_snapshot().unwrap().used_tonnes + 1, hold);
+    assert_eq!(received.wayfarer_ark_returned_escrow_tenths(), Some(9934));
+    let archive = received.wayfarer_registered_ark().unwrap();
+    assert_eq!(archive.custodian_escrow_tenths, 0);
+    assert_eq!(
+        archive.stock().collect::<Vec<_>>(),
+        registered.stock().collect::<Vec<_>>()
+    );
+    assert!(received.review_wayfarer_induction().is_err());
+    assert_eq!(
+        (paid.credits_tenths(), fuel(&paid)),
+        (player_credits, player_fuel)
+    );
 }
