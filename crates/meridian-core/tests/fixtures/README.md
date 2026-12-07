@@ -33,3 +33,7 @@ uses the emitted bytes to check explicit V16 refusal and live-state preservation
 - Save format: V17; World tick 34,515; target profile 16,101, galaxy 0, system 185 (Renas), serial 2; fitted cutter item 116,114; no occupied contact receipt.
 
 The desktop regression copies these unchanged bytes to disposable scratch slots, opens normal Profile Continue, and explicitly selects the actual disabled occupied actor through the public targeting API. It then checks the modal's frozen tick, ordinary key suppression, Escape, stale selection and focus cancellation, one atomic confirmed contact, failed-writer rollback and cold Continue without repeat. It does not infer material, cargo, hull or crew acquisition. No live player profile was used.
+
+## Glass Meridian commission
+
+`glass-meridian-eligible-v17.bin` is the scratch commander saved at Avenor before reviewing Venn’s terms. It was earned through the public simulation. After earning credits by trading, the commander bought Identification targeting, completed the Renas freight job, launched and observed the SH001 Mule and SH025 traffic through fitted targeting. The commander then flew to Lareria and returned via Renas to Avenor, with 1,363.9 CR. The fixture contains the two observations and the completed jumps. SHA-256 `c07adfde6f3419897e3ea2706ff94fea6f3fbd1c3a98fbb937bb1ace0b70a990`.

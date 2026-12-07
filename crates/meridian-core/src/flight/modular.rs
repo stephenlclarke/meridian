@@ -1015,7 +1015,11 @@ fn validate_module_purchase(e: &Event, owner: u64, mut transaction: u32) -> Resu
 }
 
 impl State {
-    fn ledger_at_revision(&self, owner: u64, revision: u64) -> Result<Ledger, SaveError> {
+    pub(super) fn ledger_at_revision(
+        &self,
+        owner: u64,
+        revision: u64,
+    ) -> Result<Ledger, SaveError> {
         let mut ledger = self.born_ledger(owner)?;
         let mut counters = [0; 2];
         for event in self

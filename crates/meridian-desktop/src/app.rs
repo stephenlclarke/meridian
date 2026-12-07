@@ -202,6 +202,7 @@ struct App {
     focused: bool,
     docked: Option<Docked>,
     commander_open: bool,
+    venn_review: Option<meridian_core::GlassMeridianReview>,
     modifiers: ModifiersState,
     cursor: [f64; 2],
     dragging: bool,
@@ -312,6 +313,7 @@ impl App {
             focused: true,
             docked: None,
             commander_open: false,
+            venn_review: None,
             modifiers: ModifiersState::empty(),
             cursor: [0.0; 2],
             dragging: false,
@@ -570,6 +572,7 @@ impl App {
     }
 
     fn reset_input(&mut self) {
+        self.venn_review = None;
         if (!self.focused || self.occluded)
             && self.cancel_occupied_cut("Occupied contact cancelled on focus loss")
         {
@@ -739,6 +742,7 @@ impl App {
     }
 
     fn leave_commander(&mut self) {
+        self.venn_review = None;
         self.commander_open = false;
         self.quit_failed = false;
         self.reset_input();
@@ -746,6 +750,42 @@ impl App {
 
     // Returns false for shared profile and window shortcuts handled by key().
     fn commander_key(&mut self, code: KeyCode) -> bool {
+        if let Some(review) = &self.venn_review {
+            match code {
+                KeyCode::Escape | KeyCode::KeyB => {
+                    self.venn_review = None;
+                    self.notice = Notice::default();
+                }
+                KeyCode::Enter => {
+                    let message = self
+                        .game
+                        .accept_venn(review)
+                        .unwrap_or_else(|reason| reason);
+                    self.venn_review = None;
+                    self.notice.set(message);
+                }
+                _ => {}
+            }
+            return true;
+        }
+        if code == KeyCode::KeyV
+            && self.game.playing()
+            && self
+                .game
+                .world
+                .current_dock_context()
+                .is_some_and(|dock| dock.system() == meridian_core::navigation::SystemId::AVENOR)
+        {
+            match self.game.review_venn() {
+                Ok(review) => {
+                    self.venn_review = Some(review);
+                    self.notice = Notice::default();
+                }
+                Err(reason) => self.notice.set(reason),
+            }
+            return true;
+        }
+
         match code {
             KeyCode::Escape => return false,
             KeyCode::KeyN | KeyCode::KeyC if !self.game.playing() => return false,
@@ -846,6 +886,7 @@ impl App {
     }
 
     fn load_profile(&mut self) {
+        self.venn_review = None;
         match self.game.continue_saved() {
             Ok(()) => {
                 self.sync_profile_controls();
@@ -1439,7 +1480,12 @@ impl App {
             return Ok(viewport(renderer)
                 .and_then(|[width, height]| ui::Viewport::new(width, height))
                 .map(|viewport| {
-                    ui::commander_frame(&self.game, viewport, self.notice.text.as_deref())
+                    ui::commander_frame(
+                        &self.game,
+                        viewport,
+                        self.notice.text.as_deref(),
+                        self.venn_review.is_some(),
+                    )
                 }));
         }
         Self::build_docked_frame(

@@ -236,12 +236,13 @@ impl JumpJournal {
     }
     /// Original main orbitals loaded on this career, in first-visit order.
     /// A completed jump installs the original station scene before publishing the leg.
-    pub(crate) fn visited_systems(&self) -> Vec<SystemId> {
+    pub(crate) fn visited_systems(&self, through: u64) -> Vec<SystemId> {
         let mut seen = std::collections::HashSet::from([SystemId::AVENOR]);
         std::iter::once(SystemId::AVENOR)
             .chain(
                 self.legs
                     .iter()
+                    .take_while(|leg| leg.arrival_tick <= through)
                     .map(|leg| leg.destination)
                     .filter(|id| seen.insert(*id)),
             )

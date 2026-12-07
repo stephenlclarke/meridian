@@ -20,6 +20,10 @@ In the Rust candidate, the mission log displays distinct main-orbital visits and
 
 For identification, fit Identification targeting or better, select the ship and bring its hull into the front viewport. Stay within 6,000 units with a clear sight line. Ordinary SH025 traffic and the registered Renas SH001 Mule have separate catalogue identities. The Mule appears on the first departure after completing the original Renas freight job. A successful observation saves automatically and remains in the mission log when the ship leaves.
 
+At Avenor main orbital, open Commander Details and press **V** to review Venn’s commission. **B** closes the terms. **Enter** accepts them and records the case in the commander save. The two customers each pay 500 units into the contractor’s books. The commander’s credits stay unchanged.
+
+**Existing careers.** Fit Identification targeting before the first post-freight departure from Renas to record the Mule. For a commander who has already passed that encounter without identifying it, a second repeatable scanner-eligible hull has yet to be verified. The log retains actual observations across Continue.
+
 The historical catalogue assigns the story to **Truth for Sale**. The frozen native commission has no product-entitlement check. The separately owned free continuity inquiry can produce the same clue and has its own intake and terminal. Acceptance for the story must follow the nine stages on the same career and verify each disposition on a separate career.
 
 The frozen implementation is `a11fe16924d87d06021816f9037952afcbac08db`. The historical authored definition is at `c70110b292077588a0855fb48127adfb1b611c9d`. The inventory records their Git object identities and SHA-256 hashes. [Original source inventory](GLASS-MERIDIAN-SOURCES.json)

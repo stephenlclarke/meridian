@@ -2,7 +2,7 @@
 
 ## Original Glass Meridian campaign
 
-The Rust candidate records actual system visits and durable ship-type observations for Captain Venn’s commission. The source inventory covers all nine stages. Navigation replay tests cover a three-system career, and focused simulator tests cover clear sight of original SH025 and SH001 actors, a refused writer and cold Continue. Native campaign acceptance remains open. [Campaign source and qualification](GLASS-MERIDIAN.md)
+The Rust candidate records actual system visits and durable ship-type observations for Captain Venn’s commission. The source inventory covers all nine stages. Navigation replay tests cover a three-system career, and focused simulator tests cover clear sight of original SH025 and SH001 actors, a refused writer and cold Continue. A paid-flight CPU rehearsal identified both ships, returned to Avenor after visits to three systems, and accepted Venn’s commission once. Cold Continue retained the case and 1,363.9 CR. A second repeatable scanner-eligible hull for careers past the Mule encounter remains unverified. Clock readings and the later campaign stages await implementation and native acceptance. [Campaign source and qualification](GLASS-MERIDIAN.md)
 
 ## Published Preview 12
 

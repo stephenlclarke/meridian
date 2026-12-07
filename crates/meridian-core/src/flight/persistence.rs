@@ -17,6 +17,7 @@ use crate::station_services::{SavedServiceSummary, StationMarkets};
 const MAGIC: &[u8; 8] = b"MERSAVE1";
 // A route is optional in v17. The exact legacy encoding is retained when no
 // route exists; a distinct tag separates the additive trailer from corruption.
+const GLASS_EXTENSION: &[u8; 8] = b"MC010001";
 const DISCOVERY_EXTENSION: &[u8; 8] = b"MFLD0001";
 const ROUTE_EXTENSION: &[u8; 8] = b"MRTE0001";
 const SOLAR_EXTENSION: &[u8; 8] = b"MSOL0003";
@@ -151,7 +152,11 @@ impl World {
     /// The normalized bytes are fingerprint input only, never a save or a mutated World.
     pub(super) fn flight_reception_material_fingerprint(&self) -> Result<u64, SaveError> {
         let mut bytes = self.save_bytes()?;
-        let flight_start = MAGIC.len()
+        let flight_start = if self.glass_meridian.is_some() {
+            GLASS_EXTENSION.len()
+        } else {
+            0
+        } + MAGIC.len()
             + size_of::<u16>()
             + CONTENT.len()
             + size_of::<u64>()
@@ -348,6 +353,9 @@ impl World {
         if !self.discovery.is_empty() {
             w.bytes.extend(DISCOVERY_EXTENSION);
         }
+        if self.glass_meridian.is_some() {
+            w.bytes.extend(GLASS_EXTENSION);
+        }
         let base_fingerprint = if self.solar.legacy_header() {
             compiled_content_fingerprint(CONTENT)
         } else {
@@ -419,6 +427,10 @@ impl World {
         if !self.discovery.is_empty() {
             w.bytes.extend(DISCOVERY_EXTENSION);
             self.discovery.encode(&mut w);
+        }
+        if let Some(permission) = self.glass_meridian {
+            w.bytes.extend(GLASS_EXTENSION);
+            permission.encode(&mut w);
         }
         if !self.occupied_salvage.is_empty() {
             w.bytes.extend(OCCUPIED_CUT_EXTENSION);
@@ -509,6 +521,12 @@ impl World {
         let first = header.u64()?;
         let has_discovery = first.to_le_bytes() == *DISCOVERY_EXTENSION;
         let fingerprint = if has_discovery { header.u64()? } else { first };
+        let has_glass = fingerprint.to_le_bytes() == *GLASS_EXTENSION;
+        let fingerprint = if has_glass {
+            header.u64()?
+        } else {
+            fingerprint
+        };
         let (fingerprint, cut_expected) = [
             compiled_content_fingerprint(CONTENT),
             solar_content_fingerprint(true),
@@ -597,6 +615,7 @@ impl World {
             traffic: crate::traffic::State::default(),
             targeting: super::targeting::State::default(),
             discovery: Default::default(),
+            glass_meridian: None,
             auto_docking: None,
             goshawk_validation: None,
             mule_validation: None,
@@ -677,6 +696,13 @@ impl World {
                 return Err(SaveError::InvalidEncoding);
             }
             candidate.discovery = super::targeting::discovery::State::decode(&mut r)?;
+            tag = next_tag(&mut r)?;
+        }
+        if has_glass {
+            if tag != Some(*GLASS_EXTENSION) {
+                return Err(SaveError::InvalidEncoding);
+            }
+            candidate.glass_meridian = Some(super::glass_meridian::Permission::decode(&mut r)?);
             tag = next_tag(&mut r)?;
         }
         if cut_expected {
@@ -771,6 +797,9 @@ impl World {
             .ok_or(SaveError::NoCommander)?;
         let markets = commerce.markets.ok_or(SaveError::NoCommander)?;
         self.discovery.validate(self)?;
+        if let Some(permission) = self.glass_meridian {
+            permission.validate(self)?;
+        }
         let catalogue = self
             .navigation_catalogue
             .as_ref()

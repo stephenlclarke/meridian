@@ -262,12 +262,17 @@ impl World {
             + usize::from(current.is_some_and(|p| !p.reception_is_terminal()));
         (
             records
+                + usize::from(self.glass_meridian.is_some())
                 + history.len()
                 + usize::from(current.is_some())
                 + t01_records
                 + t04_records
                 + passenger_records,
-            active + t01_active + t04_active + passenger_active,
+            active
+                + t01_active
+                + t04_active
+                + passenger_active
+                + usize::from(self.glass_meridian.is_some()),
         )
     }
     pub(in crate::flight) fn check_practice_capacity(&self) -> Result<(), PracticeError> {
