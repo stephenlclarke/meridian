@@ -69,7 +69,9 @@ impl World {
             registration_tick: self.c08.crew_log?.tick,
             crew: [0, 1],
             fuel_tenths_ly: (self.wayfarer_rescue_fuel_ly()? * 10.).floor() as u16,
-            custodian_escrow_tenths: CUSTODIAN_TENTHS,
+            custodian_escrow_tenths: self
+                .wayfarer_rescue_fuel_purchase()
+                .map_or(CUSTODIAN_TENTHS, |p| p.escrow_after),
             authorised_route: self.c08.rescue.as_ref().map(|flight| flight.route.clone()),
         })
     }

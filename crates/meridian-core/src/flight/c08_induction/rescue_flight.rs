@@ -1,7 +1,9 @@
 //! The marked SH029 uses its own drive, physical opening and fuel.
 use super::{
     ark_arrival::{Arrival, exit},
+    ark_berth::{BerthingHull, Course},
     ark_drive::{ACTIVATION, Charge},
+    ark_fuel::{CustodianFuelPurchase, Purchase},
     ark_motion::{Motion, swept_entry},
     ark_passage::{Opening, forward, passage_disk},
     crew_log::CevilisRole,
@@ -28,6 +30,8 @@ pub(in crate::flight) struct Flight {
     opening: Option<Opening>,
     passage: Motion,
     arrival: Option<Arrival>,
+    course: Course,
+    sale: Option<Purchase>,
 }
 impl Flight {
     pub(in crate::flight) fn started(&self) -> bool {
@@ -42,10 +46,15 @@ impl Flight {
             self.passage.encode(w)?;
         }
         w.option(self.arrival.as_ref(), |w, a| a.encode(w));
+        w.bool(!self.course.empty());
+        if !self.course.empty() {
+            self.course.encode(w)?;
+        }
+        w.option(self.sale.as_ref(), |w, p| p.encode(w));
         Ok(())
     }
     pub(in crate::flight) fn decode(r: &mut Reader<'_>, w: &World) -> Result<Self, SaveError> {
-        let f = Self {
+        let mut f = Self {
             egress: Motion::decode(r)?,
             charge: if r.bool()? {
                 Some(Charge::decode(r)?)
@@ -67,6 +76,8 @@ impl Flight {
             } else {
                 None
             },
+            course: Course::default(),
+            sale: None,
         };
         let escort = w.c08.rescue.as_ref().ok_or(INVALID)?;
         f.egress.validate_runs(escort.berth.tick, w.state.tick)?;
@@ -123,6 +134,23 @@ impl Flight {
             let target = f.due_at(w, a.clock).ok_or(INVALID)?;
             a.validate_at(w, departed, target)?;
         }
+        if r.bool()? {
+            f.course = Course::decode_for(
+                r,
+                w,
+                f.arrival.ok_or(INVALID)?.tick,
+                f.passage.speed_with(ACCEL, SPEED).ok_or(INVALID)?,
+                BerthingHull::Rescue,
+            )?;
+        }
+        if r.bool()? {
+            f.sale = Some(Purchase::decode_for(
+                r,
+                w,
+                w.custodian_fuel_quote(&escort.route, f.course.berth.ok_or(INVALID)?)
+                    .ok_or(INVALID)?,
+            )?);
+        }
         Ok(f)
     }
     fn due_at(&self, w: &World, clock: u64) -> Option<SystemId> {
@@ -176,10 +204,13 @@ impl World {
     ) -> Option<RigidPose> {
         if system != SystemId::CEVILIS {
             let a = self.c08.rescue_flight.arrival?;
-            return (role == CevilisRole::Launch
-                && tick >= a.tick
-                && self.c08.rescue.as_ref()?.route.get(1) == Some(&system))
-            .then_some(exit());
+            if role != CevilisRole::Launch
+                || tick < a.tick
+                || self.c08.rescue.as_ref()?.route.get(1) != Some(&system)
+            {
+                return None;
+            }
+            return self.c08.rescue_flight.course.pose_at(tick);
         }
         if role != CevilisRole::Launch {
             return role.pose(data);
@@ -205,7 +236,63 @@ impl World {
                 .distance_ly(*route.first()?, *route.get(1)?)
                 .ok()?;
         }
-        Some(fuel)
+        Some(
+            self.wayfarer_rescue_fuel_purchase()
+                .map_or(fuel, |p| p.reservoir_after_ly),
+        )
+    }
+    pub fn wayfarer_rescue_fuel_purchase(&self) -> Option<CustodianFuelPurchase> {
+        self.c08.rescue_flight.sale?;
+        self.custodian_fuel_quote(
+            &self.c08.rescue.as_ref()?.route,
+            self.c08.rescue_flight.course.berth?,
+        )
+    }
+    pub fn wayfarer_rescue_berth(&self) -> Option<SystemId> {
+        self.c08.rescue_flight.course.berth?;
+        self.c08.rescue.as_ref()?.route.get(1).copied()
+    }
+    fn receive_rescue_hull(&mut self) {
+        let flight = &self.c08.rescue_flight;
+        let Some(a) = flight.arrival else { return };
+        let Some(nav) = self.navigation.map(|n| n.snapshot(0)) else {
+            return;
+        };
+        let Some(escort) = &self.c08.rescue else {
+            return;
+        };
+        let Some(target) = escort.route.get(1).copied() else {
+            return;
+        };
+        if self.state.mode != FlightMode::Flight
+            || !self.pulse.alive()
+            || nav.system != target
+            || nav.travel.is_some()
+        {
+            return;
+        }
+        let tick = self.state.tick;
+        if let Some(berth) = flight.course.berth {
+            if tick > berth
+                && flight.sale.is_none()
+                && let Some(quote) = self.custodian_fuel_quote(&escort.route, berth)
+            {
+                self.c08.rescue_flight.sale = Some(Purchase {
+                    tick,
+                    visit: nav.visit,
+                    units: quote.billed_tenths,
+                });
+            }
+            return;
+        }
+        let Some(speed) = flight.passage.speed_with(ACCEL, SPEED) else {
+            return;
+        };
+        if let Some((next, berth)) =
+            self.custodian_berth_step(&flight.course, a.tick, speed, target, BerthingHull::Rescue)
+        {
+            self.c08.rescue_flight.course.accept(tick, next, berth);
+        }
     }
     pub fn wayfarer_rescue_departure(&self) -> Option<(u64, u64)> {
         self.c08.rescue_flight.departed()
@@ -299,6 +386,7 @@ impl World {
         }
         if self.c08.rescue_flight.departed().is_some() {
             self.admit_rescue_arrival();
+            self.receive_rescue_hull();
             return;
         }
         let Some(nav) = self.navigation.map(|n| n.snapshot(0)) else {

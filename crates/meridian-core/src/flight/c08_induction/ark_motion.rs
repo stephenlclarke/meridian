@@ -58,8 +58,11 @@ impl Motion {
         self.runs.is_empty()
     }
     pub(super) fn exit_speed(&self) -> Option<f64> {
+        self.speed_with(ACCEL, SPEED)
+    }
+    pub(super) fn speed_with(&self, accel: f64, limit: f64) -> Option<f64> {
         let last = self.runs.last()?;
-        Some(((last.last - last.first + 1) as f64 * ACCEL / 60.0).min(SPEED))
+        Some(((last.last - last.first + 1) as f64 * accel / 60.).min(limit))
     }
     pub(super) fn departed(&self) -> Option<(u64, u64)> {
         self.departure

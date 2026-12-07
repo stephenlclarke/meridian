@@ -2139,7 +2139,6 @@ fn c08_original_rescue_launch_leaves_the_tender_and_enters_its_quoted_verasel_ex
             .as_deref(),
         Some([SystemId::CEVILIS, SystemId::VERASEL, SystemId::ENMADAN].as_slice())
     );
-    pilot.request_refuel(pilot.snapshot().tick).unwrap();
     launch(&mut pilot);
     let original = pilot.wayfarer_cevilis_actors().unwrap();
     let fuel_before = pilot.wayfarer_rescue_fuel_ly().unwrap();
@@ -2181,6 +2180,10 @@ fn c08_original_rescue_launch_leaves_the_tender_and_enters_its_quoted_verasel_ex
     assert_eq!(fuel(&pilot), escort_fuel);
     assert_eq!(pilot.credits_tenths(), wallet);
     let mut pilot = World::from_save_bytes(&pilot.save_bytes().unwrap()).unwrap();
+    if fuel(&pilot) < (dist * 10.).ceil() as u16 {
+        crate::flight::missiles::tests::dock(&mut pilot);
+        scoop_for_jump(&mut pilot, (dist * 10.).ceil() as u16);
+    }
     pilot
         .request_jump(SystemId::VERASEL, pilot.snapshot().tick)
         .unwrap();
@@ -2195,7 +2198,26 @@ fn c08_original_rescue_launch_leaves_the_tender_and_enters_its_quoted_verasel_ex
     assert!(!current[0].present && current[1].present && !current[2].present);
     assert_eq!(current[1].crew, 2);
     assert_eq!(current[1].owner, original[1].owner);
-    let restored = World::from_save_bytes(&pilot.save_bytes().unwrap()).unwrap();
+    let mut restored = World::from_save_bytes(&pilot.save_bytes().unwrap()).unwrap();
     assert_eq!(restored.wayfarer_rescue_arrival(), Some(SystemId::VERASEL));
     assert_eq!(restored.wayfarer_cevilis_actors().unwrap(), current);
+    for _ in 0..9000 {
+        if restored.wayfarer_rescue_fuel_purchase().is_some() {
+            break;
+        }
+        restored.step(FlightInput::default()).unwrap();
+    }
+    assert_eq!(restored.wayfarer_rescue_berth(), Some(SystemId::VERASEL));
+    let bill = restored.wayfarer_rescue_fuel_purchase().unwrap();
+    assert_eq!(
+        (bill.station, bill.billed_tenths, bill.cost_decicredits),
+        (SystemId::VERASEL, 11, 22)
+    );
+    assert_eq!(bill.stock_after, 989);
+    assert_eq!(bill.escrow_after, 9978);
+    assert_eq!(restored.wayfarer_rescue_fuel_ly(), Some(13. - dist + 1.1));
+    assert_eq!(restored.credits_tenths(), wallet);
+    let cold = World::from_save_bytes(&restored.save_bytes().unwrap()).unwrap();
+    assert_eq!(cold.wayfarer_rescue_fuel_purchase(), Some(bill));
+    assert_eq!(cold.wayfarer_rescue_berth(), Some(SystemId::VERASEL));
 }

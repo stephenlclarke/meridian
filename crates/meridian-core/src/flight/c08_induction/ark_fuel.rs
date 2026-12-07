@@ -10,7 +10,7 @@ const ESCROW: u16 = 10_000; // 1,000 CR in decicredits.
 const INVALID: SaveError = SaveError::InvalidState("SH061 custodian fuel receipt");
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ArkFuelPurchase {
+pub struct CustodianFuelPurchase {
     pub station: SystemId,
     pub berth_tick: u64,
     pub billed_tenths: u16,
@@ -19,11 +19,12 @@ pub struct ArkFuelPurchase {
     pub escrow_after: u16,
     pub reservoir_after_ly: f64,
 }
+pub type ArkFuelPurchase = CustodianFuelPurchase;
 #[derive(Debug, Clone, Copy)]
 pub(in crate::flight) struct Purchase {
     pub(super) tick: u64,
-    visit: u64,
-    units: u16,
+    pub(super) visit: u64,
+    pub(super) units: u16,
 }
 impl Purchase {
     pub(in crate::flight) fn encode(self, w: &mut Writer) {
@@ -32,12 +33,18 @@ impl Purchase {
         w.u16(self.units);
     }
     pub(in crate::flight) fn decode(r: &mut Reader<'_>, w: &World) -> Result<Self, SaveError> {
+        Self::decode_for(r, w, w.ark_fuel_terms().ok_or(INVALID)?)
+    }
+    pub(super) fn decode_for(
+        r: &mut Reader<'_>,
+        w: &World,
+        quote: CustodianFuelPurchase,
+    ) -> Result<Self, SaveError> {
         let sale = Self {
             tick: r.u64()?,
             visit: r.u64()?,
             units: r.u16()?,
         };
-        let quote = w.ark_fuel_terms().ok_or(INVALID)?;
         if sale.tick <= quote.berth_tick
             || sale.tick > w.state.tick
             || sale.units != quote.billed_tenths
@@ -51,6 +58,13 @@ impl Purchase {
 impl World {
     fn ark_fuel_terms(&self) -> Option<ArkFuelPurchase> {
         let leg = &self.c08.ark.as_ref()?.route;
+        self.custodian_fuel_quote(leg, self.c08.first_leg.course.berth?)
+    }
+    pub(super) fn custodian_fuel_quote(
+        &self,
+        leg: &[SystemId],
+        berth_tick: u64,
+    ) -> Option<CustodianFuelPurchase> {
         let [from, station, next, ..] = leg.as_slice() else {
             return None;
         };
@@ -68,7 +82,7 @@ impl World {
         }
         Some(ArkFuelPurchase {
             station: *station,
-            berth_tick: self.c08.first_leg.course.berth?,
+            berth_tick,
             billed_tenths: units,
             cost_decicredits: cost,
             stock_after: STOCK.checked_sub(units)?,

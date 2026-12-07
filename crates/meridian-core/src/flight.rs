@@ -94,7 +94,7 @@ mod profit_scan;
 mod services;
 pub use c08_induction::{
     ArkFuelPurchase, ArkIdentity, ArkManifest, ArkStock, CevilisActor, CevilisRescue, CevilisRole,
-    InductionAction, InductionReview,
+    CustodianFuelPurchase, InductionAction, InductionReview,
 };
 pub use profit_scan::{ProfitDestination, ProfitDetail};
 mod medusa_lasers;

@@ -5,7 +5,7 @@ pub(super) mod ark_berth;
 pub(super) mod ark_body;
 pub(super) mod ark_drive;
 pub(super) mod ark_fuel;
-pub use ark_fuel::ArkFuelPurchase;
+pub use ark_fuel::{ArkFuelPurchase, CustodianFuelPurchase};
 pub(super) mod ark_motion;
 pub(super) mod ark_passage;
 pub(super) mod ark_relaunch;
