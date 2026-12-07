@@ -226,22 +226,23 @@ mod tests {
         let opening = world.save_bytes().map_err(|e| e.to_string())?;
         let mut transport = ConvoyTransport::source_replay(&world)?;
         let mut escort = ConvoyEscort::new(&transport);
-        world
-            .request_launch(world.snapshot().tick)
-            .map_err(|e| e.to_string())?;
-        let step = |w: &mut World,
-                    t: &mut ConvoyTransport,
-                    e: &mut ConvoyEscort,
-                    speed: f32|
+        let mut pilot = ConvoyPilotLog::default();
+        pilot.set_course(&mut world, EscortCourse::Launch)?;
+        let mut step = |w: &mut World,
+                        t: &mut ConvoyTransport,
+                        e: &mut ConvoyEscort,
+                        speed: f32|
          -> Result<FormationStatus, String> {
             let throttle = ((speed - w.snapshot().speed)
                 / (super::super::super::ACCELERATION * super::super::super::FIXED_DELTA_SECONDS))
                 .clamp(-1., 1.);
-            w.step(FlightInput {
-                throttle,
-                ..Default::default()
-            })
-            .map_err(|e| e.to_string())?;
+            pilot.fly(
+                w,
+                FlightInput {
+                    throttle,
+                    ..Default::default()
+                },
+            )?;
             t.step(&station, [FlightInput::default(); 2])?;
             Ok(e.observe(w, t)?)
         };
@@ -278,9 +279,6 @@ mod tests {
         );
         let chart = OriginalNavigation::bundled().map_err(|e| e.to_string())?;
         let cash = world.credits_tenths();
-        world
-            .request_jump(SystemId::NAVIDOR, world.snapshot().tick)
-            .map_err(|e| e.to_string())?;
         let mut partial = false;
         for i in 0..9500 {
             if i == 100 {
@@ -298,14 +296,20 @@ mod tests {
             } else {
                 8.
             };
-            world
-                .step(FlightInput {
-                    throttle: ((target - snap.speed)
-                        / (super::super::super::ACCELERATION
-                            * super::super::super::FIXED_DELTA_SECONDS))
-                        .clamp(-1., 1.),
-                    ..Default::default()
-                })
+            if i == 0 {
+                pilot.set_course(&mut world, EscortCourse::JumpToNavidor)?;
+            }
+            pilot
+                .fly(
+                    &mut world,
+                    FlightInput {
+                        throttle: ((target - snap.speed)
+                            / (super::super::super::ACCELERATION
+                                * super::super::super::FIXED_DELTA_SECONDS))
+                            .clamp(-1., 1.),
+                        ..Default::default()
+                    },
+                )
                 .map_err(|e| e.to_string())?;
             let controls = Carrier::BOTH.map(|r| {
                 let speed = transport.vessels[r.index()].frame.map_or(0., |f| f.speed);
@@ -324,18 +328,33 @@ mod tests {
                 && !partial
             {
                 assert!(escort.receiving_record(&world, &transport).is_none());
-                let origin = World::from_save_bytes(&opening).map_err(|e| e.to_string())?;
-                transport = ConvoyTransport::from_checkpoint(
-                    &origin,
-                    &transport.checkpoint(),
-                    world.snapshot().tick,
-                )?;
+                let flight_bytes = transport.checkpoint();
+                let player_bytes = pilot.checkpoint();
+                let saved_contact = escort.first_contact();
                 world = World::from_save_bytes(&world.save_bytes().map_err(|e| e.to_string())?)
                     .map_err(|e| e.to_string())?;
+                assert!(
+                    ConvoyPilotLog::restore(&opening, &world, &player_bytes[..8], &flight_bytes)
+                        .is_err()
+                );
+                (pilot, transport, escort) =
+                    ConvoyPilotLog::restore(&opening, &world, &player_bytes, &flight_bytes)?;
+                assert_eq!(escort.first_contact(), saved_contact);
+                assert!(escort.receiving_record(&world, &transport).is_none());
                 partial = true;
             }
             if let Some(record) = escort.receiving_record(&world, &transport) {
                 assert!(partial);
+                let (_, cold_transport, cold_escort) = ConvoyPilotLog::restore(
+                    &opening,
+                    &world,
+                    &pilot.checkpoint(),
+                    &transport.checkpoint(),
+                )?;
+                assert_eq!(
+                    cold_escort.receiving_record(&world, &cold_transport),
+                    Some(record)
+                );
                 assert_eq!(record.escort.system(), SystemId::NAVIDOR);
                 assert_eq!(record.carriers.map(|v| v.fuel_spent), [75, 75]);
                 assert_eq!(cash, world.credits_tenths());

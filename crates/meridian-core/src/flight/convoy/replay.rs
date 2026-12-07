@@ -75,6 +75,14 @@ impl ConvoyTransport {
         bytes: &[u8],
         through_tick: u64,
     ) -> Result<Self, &'static str> {
+        Self::replay_observed(world_at_issue, bytes, through_tick, |_| Ok(()))
+    }
+    pub(super) fn replay_observed(
+        world_at_issue: &World,
+        bytes: &[u8],
+        through_tick: u64,
+        mut after_tick: impl FnMut(&Self) -> Result<(), &'static str>,
+    ) -> Result<Self, &'static str> {
         if bytes.len() > crate::save::MAX_SAVE_BYTES {
             return Err("Transport journal exceeds save budget");
         }
@@ -133,6 +141,7 @@ impl ConvoyTransport {
                         .map_err(invalid)?;
                     for _ in 0..n {
                         restored.step(&station, inputs)?;
+                        after_tick(&restored)?;
                     }
                 }
                 _ => return Err("Unknown convoy journal command"),
