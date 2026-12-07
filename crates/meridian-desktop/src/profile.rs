@@ -360,6 +360,20 @@ impl Profile {
                     "Owned laser fitted to the selected mount."
                 }
                 meridian_core::ModuleAction::Install { .. } => "Owned module fitted.",
+                meridian_core::ModuleAction::OrbitalEvacuation(action) => match action {
+                    meridian_core::PassengerAction::RequestReplies => {
+                        "The four Avenor residents have replied. Review each reply before boarding."
+                    }
+                    meridian_core::PassengerAction::Board => {
+                        "Four residents aboard. Fly to Renas and present them to station care."
+                    }
+                    meridian_core::PassengerAction::Receive => {
+                        "Renas received all four residents. 1,065 CR paid."
+                    }
+                    meridian_core::PassengerAction::Cancel => {
+                        "All four residents are in Avenor care. Evacuation closed without payment."
+                    }
+                },
                 meridian_core::ModuleAction::OrbitalOutlook(action) => match action {
                     meridian_core::PassengerAction::RequestReplies => {
                         "SOREL recorded the current Orbital Outlook replies."
@@ -809,6 +823,13 @@ impl Profile {
         }
         if self.playing {
             let mut lines = self.session.lines(&self.world, active, notice);
+            if self
+                .world
+                .evacuation_passengers()
+                .is_some_and(|snapshot| snapshot.loss.is_some())
+            {
+                lines.push("REGISTERED EVACUATION | FOUR RESIDENTS LOST WITH THE SHIP".into());
+            }
             if self.world.outlook_passengers_lost() {
                 lines.push("ORBITAL OUTLOOK | LYSA RENN AND TOVAN HALE LOST WITH THE SHIP".into());
             }

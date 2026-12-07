@@ -316,18 +316,34 @@ impl JumpJournal {
                 .all(|(leg, hop)| leg.source == hop[0] && leg.destination == hop[1])
     }
 
+    fn legs_between_berths(&self, from: DockContext, to: DockContext) -> Option<&[CompletedJump]> {
+        let prefix =
+            |dock: DockContext| usize::try_from(dock.visit().checked_sub(dock.sequence())?).ok();
+        self.legs.get(prefix(from)?..prefix(to)?)
+    }
+
+    /// Account revisions of occupied direct jumps between the offered and receiving orbitals.
+    pub(crate) fn direct_leg_revisions(
+        &self,
+        from: DockContext,
+        to: DockContext,
+    ) -> impl Iterator<Item = u64> + '_ {
+        self.legs_between_berths(from, to)
+            .into_iter()
+            .flatten()
+            .filter(move |leg| {
+                leg.source == from.system() && leg.destination == to.system() && leg.debit > 0
+            })
+            .map(|leg| leg.account_revision)
+    }
+
     pub(crate) fn matches_docked_route(
         &self,
         from: DockContext,
         to: DockContext,
         path: &[SystemId],
     ) -> bool {
-        let prefix =
-            |dock: DockContext| usize::try_from(dock.visit().checked_sub(dock.sequence())?).ok();
-        let Some((start, end)) = prefix(from).zip(prefix(to)) else {
-            return false;
-        };
-        let Some(legs) = self.legs.get(start..end) else {
+        let Some(legs) = self.legs_between_berths(from, to) else {
             return false;
         };
         path.first() == Some(&from.system())

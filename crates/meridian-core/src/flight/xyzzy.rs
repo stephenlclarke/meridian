@@ -163,6 +163,13 @@ impl State {
             .iter()
             .any(|r| r.action == XyzzyAction::ActivateMedusa && r.revision <= revision)
     }
+    pub(super) fn unlimited_fuel_at(&self, revision: u64) -> bool {
+        self.records
+            .iter()
+            .rev()
+            .find(|r| r.revision <= revision)
+            .is_some_and(|r| r.unlimited_fuel)
+    }
     fn unlimited_fuel(&self) -> bool {
         self.records.last().is_some_and(|r| r.unlimited_fuel)
     }
@@ -426,6 +433,12 @@ impl State {
             if r.action == XyzzyAction::ToggleAutoEcm && r.end_revision != r.revision {
                 return Err(INVALID);
             }
+            if r.action == XyzzyAction::ActivateMedusa
+                && !self.medusa_at(r.revision.saturating_sub(1))
+                && commerce.modular.evacuation_aboard_at(r.revision)
+            {
+                return Err(INVALID);
+            }
             if r.action == XyzzyAction::MaximumFuelStorage {
                 if r.end_revision <= r.revision
                     || !world
@@ -618,6 +631,12 @@ impl World {
             && (action.changes_equipment() || !self.xyzzy.unlimited_fuel())
         {
             return Err(XyzzyError::ActiveFuelPractice);
+        }
+        if action == XyzzyAction::ActivateMedusa
+            && !self.xyzzy_medusa_active()
+            && self.modular.evacuation_aboard_at(account.revision())
+        {
+            return Err(XyzzyError::ActiveContractCustody);
         }
         if action == XyzzyAction::ActivateMedusa
             && account.fuel_storage_count() > 0

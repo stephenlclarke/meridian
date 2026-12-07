@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "registered-orbital-evacuation",
+  "undoBefore": [
+    "original-passenger-loss"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/registered-orbital-evacuation/PROTECTED-CORE-INVERSE.json",
+  "sha256": "bb04c288f2da3f9a3a6fcc30daeccca903d74d8295d0b7fed5a30928fb53694f",
+  "base": "344f8ca5a4ebebb801fa8b7cee6ce98a85ea8254",
+  "label": "Registered orbital evacuation"
+}

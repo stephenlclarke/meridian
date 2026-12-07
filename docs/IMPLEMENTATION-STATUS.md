@@ -48,9 +48,11 @@ The [ordinary clue journal](../integration/unwritten-route/README.md) reads the 
 
 ## Passenger cabins and original passage candidates
 
-The [six paid passenger cabin layouts](PASSENGER-CABINS.md) use actual hold and equipment capacity. The original G04 finite pair requires separate current consent, two distinct private awake cabin reservations, physical Renas reception or Avenor cancellation, and durable settlement once. The source candidate includes focused core and desktop regressions but awaits owned compilation, review, hosted and native testing. General life-support damage, hull-loss custody and other passenger contracts are open.
+The [six paid passenger cabin layouts](PASSENGER-CABINS.md) use actual hold and equipment capacity. The original G04 finite pair requires separate current consent, two distinct private awake cabin reservations, physical Renas reception or Avenor cancellation, and durable settlement once. The source candidate includes focused core and desktop regressions but awaits owned compilation, review, hosted and native testing. General life-support damage remains open. The shared loss receipt covers carrier destruction.
 
 [G05 Three-view Orbital Outlook](ORBITAL-OUTLOOK.md) uses its own passenger batch, two cabin reservations, ordered views of three Renas markers, and a physical Avenor care receipt. The source candidate handles unread and completed marker loss after laser hits, and closes passenger custody after fatal hull loss. Mac focused tests at `c7785fcc` passed the marker outcomes, laser receipt validation and fatal solar approach. The unpaid return regression passed at `f53bd93d`. Full native play and shared G05/G10 targeting need separate acceptance.
+
+[G14 Registered orbital evacuation](ORBITAL-EVACUATION.md) supports the four original Avenor residents, separate awake cabins, consent, paid Renas care, unpaid Avenor care and carrier loss. G1 qualified the paid journey and cold Continue on Apple M5 Pro Metal at `0cd28f63`. Protected integration is pending.
 
 ## Medusa Showroom inspection
 

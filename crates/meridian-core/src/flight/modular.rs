@@ -8,11 +8,13 @@ use crate::{
 };
 use core::fmt;
 mod cabins;
+mod evacuation;
 mod fuel_history;
 mod history;
 mod laser_slots;
 pub(super) mod outlook;
 mod passenger_loss;
+pub use evacuation::{EvacuationReply, EvacuationSnapshot, EvacuationTerminal};
 pub(super) use laser_slots::issued_laser_id;
 mod salvage;
 pub(super) use cabins::add_cabin_mass;
@@ -429,6 +431,7 @@ pub enum ModuleAction {
     },
     Passenger(PassengerAction),
     OrbitalOutlook(PassengerAction),
+    OrbitalEvacuation(PassengerAction),
     #[doc(hidden)]
     GrantStoredMiningLaser,
     #[doc(hidden)]
@@ -441,11 +444,29 @@ pub enum ModuleAction {
         restoring: bool,
     },
 }
-impl ModuleAction {
-    fn passenger_action(self) -> Option<(PassengerAction, bool)> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PassengerFamily {
+    Journey,
+    Outlook,
+    Evacuation,
+}
+
+impl PassengerFamily {
+    fn reward(self) -> u32 {
         match self {
-            Self::Passenger(action) => Some((action, false)),
-            Self::OrbitalOutlook(action) => Some((action, true)),
+            Self::Journey => PASSAGE_REWARD_TENTHS,
+            Self::Outlook => outlook::REWARD_TENTHS,
+            Self::Evacuation => evacuation::REWARD_TENTHS,
+        }
+    }
+}
+
+impl ModuleAction {
+    fn passenger_action(self) -> Option<(PassengerAction, PassengerFamily)> {
+        match self {
+            Self::Passenger(action) => Some((action, PassengerFamily::Journey)),
+            Self::OrbitalOutlook(action) => Some((action, PassengerFamily::Outlook)),
+            Self::OrbitalEvacuation(action) => Some((action, PassengerFamily::Evacuation)),
             _ => None,
         }
     }
@@ -585,6 +606,7 @@ pub(super) struct Ledger {
     test_tank_items: Vec<u64>,
     passage: cabins::Passage,
     outlook: cabins::Passage,
+    evacuation: evacuation::Evacuation,
     auto_return: Option<u64>,
     salvage_return: Option<salvage::Exchange>,
     pending_mount_issue: Option<(DockContext, u64, u64)>,
@@ -594,8 +616,9 @@ impl Ledger {
     pub(super) fn passenger_totals(&self) -> (u32, u64) {
         (
             self.passage.reward(PASSAGE_REWARD_TENTHS)
-                + self.outlook.reward(outlook::REWARD_TENTHS),
-            self.passage.events + self.outlook.events,
+                + self.outlook.reward(outlook::REWARD_TENTHS)
+                + self.evacuation.reward(),
+            self.passage.events + self.outlook.events + self.evacuation.events,
         )
     }
     fn born(owner: u64) -> Result<Self, SaveError> {
@@ -936,7 +959,10 @@ impl Ledger {
                     {
                         return Err(ModuleError::Capacity);
                     }
-                    if self.passage.occupied(item) || self.outlook.occupied(item) {
+                    if self.passage.occupied(item)
+                        || self.outlook.occupied(item)
+                        || self.evacuation.occupied(item)
+                    {
                         return Err(ModuleError::CabinOccupied);
                     }
                     let i = self
@@ -984,6 +1010,9 @@ impl Ledger {
                 | ModuleAction::Purchase { .. }
                 | ModuleAction::PurchaseLaser { .. } => {
                     return Err(ModuleError::NotForSale);
+                }
+                ModuleAction::OrbitalEvacuation(action) => {
+                    return self.apply_evacuation(event, action);
                 }
                 ModuleAction::Passenger(action) => return self.apply_passage(event, action, false),
                 ModuleAction::OrbitalOutlook(action) => {
@@ -1111,18 +1140,19 @@ impl State {
                 }
             } else if let Some(paid) = paid {
                 super::AccountEffect::Debit(paid)
-            } else if let Some((action, outlook)) = e.action.passenger_action() {
+            } else if let Some((action, family)) = e.action.passenger_action() {
                 match action {
                     PassengerAction::RequestReplies | PassengerAction::Board => {
                         super::AccountEffect::ObserveFuel(
                             cabins::receipt_fuel(e.item).ok_or(INVALID)?,
                         )
                     }
-                    PassengerAction::Receive => super::AccountEffect::Reward(if outlook {
-                        outlook::REWARD_TENTHS
-                    } else {
-                        PASSAGE_REWARD_TENTHS
-                    }),
+                    PassengerAction::Receive => super::AccountEffect::Reward(family.reward()),
+                    PassengerAction::Cancel if family == PassengerFamily::Evacuation => {
+                        super::AccountEffect::ObserveFuel(
+                            cabins::receipt_fuel(e.item).ok_or(INVALID)?,
+                        )
+                    }
                     PassengerAction::Cancel => super::AccountEffect::Debit(0),
                 }
             } else if matches!(
@@ -1154,13 +1184,26 @@ impl State {
         self.passenger_counts_at(u64::MAX)
     }
 
+    pub(in crate::flight) fn evacuation_aboard_at(&self, revision: u64) -> bool {
+        self.events
+            .iter()
+            .rev()
+            .find_map(|event| match event.action {
+                ModuleAction::OrbitalEvacuation(action) if event.revision <= revision => {
+                    Some(action == PassengerAction::Board)
+                }
+                _ => None,
+            })
+            .unwrap_or(false)
+    }
+
     pub(super) fn passenger_aboard_at(&self, revision: u64) -> bool {
         self.passenger_counts_at(revision).1 > 0
     }
 
     fn passenger_counts_at(&self, revision: u64) -> (usize, usize) {
-        let mut boarded = [false; 2];
-        let mut aboard = [false; 2];
+        let mut boarded = [false; 3];
+        let mut aboard = [false; 3];
         for event in self
             .events
             .iter()
@@ -1168,11 +1211,11 @@ impl State {
         {
             match event.action.passenger_action() {
                 Some((PassengerAction::Board, family)) => {
-                    boarded[usize::from(family)] = true;
-                    aboard[usize::from(family)] = true;
+                    boarded[family as usize] = true;
+                    aboard[family as usize] = true;
                 }
                 Some((PassengerAction::Receive | PassengerAction::Cancel, family)) => {
-                    aboard[usize::from(family)] = false
+                    aboard[family as usize] = false
                 }
                 _ => {}
             }
@@ -1378,14 +1421,23 @@ impl State {
                 transaction
             };
             transaction = validate_module_purchase(e, owner, transaction)?;
-            if let Some((action, is_outlook)) = e.action.passenger_action() {
+            if let Some((action, family)) = e.action.passenger_action() {
                 world
                     .jump_journal
                     .validate_passenger_berth(e.dock, e.tick)?;
                 if !self.history.owns_berth(e.dock) {
                     return Err(INVALID);
                 }
-                if is_outlook && action == PassengerAction::Receive {
+                if family == PassengerFamily::Evacuation {
+                    if self.history.current_berth_at(e.tick) != Some(e.dock) {
+                        return Err(INVALID);
+                    }
+                    ledger
+                        .evacuation
+                        .validate_context(world, *e)
+                        .map_err(|_| INVALID)?;
+                }
+                if family == PassengerFamily::Outlook && action == PassengerAction::Receive {
                     let (revision, boarding) = ledger.outlook.boarding().ok_or(INVALID)?;
                     if !self.outlook.permits_receiving(
                         revision,
@@ -1418,7 +1470,13 @@ impl State {
                     let ordinary = mounts <= budget.utility_mounts_capacity
                         && ledger.fitted_units() + cargo <= budget.equipment_units_capacity;
                     if !ordinary
-                        && (action == PassengerAction::Board || ledger.awake_cabin_count() >= 2)
+                        && (action == PassengerAction::Board
+                            || ledger.awake_cabin_count()
+                                >= if family == PassengerFamily::Evacuation {
+                                    4
+                                } else {
+                                    2
+                                })
                     {
                         return Err(INVALID);
                     }
@@ -1757,6 +1815,12 @@ impl State {
                     PassengerAction::Receive => 6,
                     PassengerAction::Cancel => 7,
                 }),
+                ModuleAction::OrbitalEvacuation(action) => w.u8(match action {
+                    PassengerAction::RequestReplies => 36,
+                    PassengerAction::Board => 37,
+                    PassengerAction::Receive => 38,
+                    PassengerAction::Cancel => 39,
+                }),
                 ModuleAction::OrbitalOutlook(action) => w.u8(match action {
                     PassengerAction::RequestReplies => 32,
                     PassengerAction::Board => 33,
@@ -1880,6 +1944,10 @@ impl State {
                 5 => ModuleAction::Passenger(PassengerAction::Board),
                 6 => ModuleAction::Passenger(PassengerAction::Receive),
                 7 => ModuleAction::Passenger(PassengerAction::Cancel),
+                36 => ModuleAction::OrbitalEvacuation(PassengerAction::RequestReplies),
+                37 => ModuleAction::OrbitalEvacuation(PassengerAction::Board),
+                38 => ModuleAction::OrbitalEvacuation(PassengerAction::Receive),
+                39 => ModuleAction::OrbitalEvacuation(PassengerAction::Cancel),
                 32 => ModuleAction::OrbitalOutlook(PassengerAction::RequestReplies),
                 33 => ModuleAction::OrbitalOutlook(PassengerAction::Board),
                 34 => ModuleAction::OrbitalOutlook(PassengerAction::Receive),
@@ -2235,6 +2303,7 @@ impl World {
             return Err(ModuleError::Capacity);
         }
         let item = match action {
+            ModuleAction::OrbitalEvacuation(action) => evacuation::receipt_data(self, action)?,
             ModuleAction::Passenger(action) | ModuleAction::OrbitalOutlook(action) => {
                 cabins::receipt_data(self, action)?
             }
@@ -2253,17 +2322,23 @@ impl World {
                 return Err(ModuleError::PassageConsent);
             }
         }
-        ledger.apply(
-            Event {
-                xyzzy: false,
-                action,
-                item,
-                dock,
-                tick,
-                revision: account.revision(),
-            },
-            0,
-        )?;
+        let event = Event {
+            xyzzy: false,
+            action,
+            item,
+            dock,
+            tick,
+            revision: account.revision(),
+        };
+        if matches!(action, ModuleAction::OrbitalEvacuation(_)) {
+            ledger.evacuation.validate_context(self, event)?;
+        }
+        ledger.apply(event, 0)?;
+        if action == ModuleAction::OrbitalEvacuation(PassengerAction::RequestReplies)
+            && !ledger.evacuation.has_withdrawal_room()
+        {
+            return Err(ModuleError::Capacity);
+        }
         let allowance = if was_outside_ordinary_budget
             && (matches!(action, ModuleAction::Store { .. })
                 || (action == ModuleAction::Passenger(PassengerAction::RequestReplies)
@@ -2349,6 +2424,7 @@ impl World {
                 .ok_or(ModuleError::SequenceExhausted)?
         } else {
             match review.action {
+                ModuleAction::OrbitalEvacuation(action) => evacuation::receipt_data(self, action)?,
                 ModuleAction::Store { item }
                 | ModuleAction::Install { item, .. }
                 | ModuleAction::InstallLaser { item, .. } => item,
@@ -2398,13 +2474,9 @@ impl World {
             .fitted(ModuleSlot::Shield)
             .is_some_and(|item| item.id == owner + 3);
         let shield_grade = ledger.shield_grade().ok_or(ModuleError::ShieldRequired)?;
-        let account = if let Some((action, outlook)) = review.action.passenger_action() {
+        let account = if let Some((action, family)) = review.action.passenger_action() {
             current.prepare_passage_action(if action == PassengerAction::Receive {
-                if outlook {
-                    outlook::REWARD_TENTHS
-                } else {
-                    PASSAGE_REWARD_TENTHS
-                }
+                family.reward()
             } else {
                 0
             })

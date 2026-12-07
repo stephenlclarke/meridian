@@ -1,8 +1,8 @@
 # Original passenger loss
 
-G04 and G05 use a shared World receipt when their occupied carrier is
-destroyed. G14 can use the same receipt with its four original passengers
-after it validates its own active boarding and reservations.
+G04, G05 and G14 use a shared World receipt when their occupied carrier is
+destroyed. Each family supplies its own active boarding and cabin reservations.
+G14 supplies the four original Avenor residents in boarding order.
 
 The receipt binds the original owner, boarding berth and revision, physical
 carrier, passenger identities, distinct fitted awake cabins and terminal

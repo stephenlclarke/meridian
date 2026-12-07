@@ -142,6 +142,7 @@ struct Anchor {
     ammunition: Option<meridian_core::AmmunitionSnapshot>,
     modules: Option<meridian_core::ModularEquipmentSnapshot>,
     passage: Option<meridian_core::PassengerJourneySnapshot>,
+    evacuation: Option<meridian_core::EvacuationSnapshot>,
     emp: Option<meridian_core::EmpSnapshot>,
     services: Option<meridian_core::ServiceSnapshot>,
     quotes: Vec<Option<station_services::CommodityQuote>>,
@@ -157,6 +158,7 @@ impl Anchor {
             ammunition: world.ammunition_snapshot(),
             modules: world.modular_equipment_snapshot(),
             passage: world.passenger_journey_snapshot(),
+            evacuation: world.evacuation_passengers(),
             emp: world.emp_snapshot(),
             services: world.service_snapshot(),
             quotes: ids
@@ -574,7 +576,10 @@ impl Docked {
                 .unwrap_or_else(|| "This fitting action is unavailable".into()));
         }
         let action = equipment_action(world, &node, instance, &slot, operation)?;
-        let details = if matches!(slot.as_str(), "passenger-service" | "orbital-outlook") {
+        let details = if matches!(
+            slot.as_str(),
+            "passenger-service" | "orbital-outlook" | "orbital-evacuation"
+        ) {
             let mut details = vec![row.name.clone()];
             details.extend(row.readout.clone());
             details.push("Confirm publishes the complete passage action".into());
@@ -596,7 +601,10 @@ impl Docked {
         self.review(
             world,
             Intent::Change(action),
-            if matches!(slot.as_str(), "passenger-service" | "orbital-outlook") {
+            if matches!(
+                slot.as_str(),
+                "passenger-service" | "orbital-outlook" | "orbital-evacuation"
+            ) {
                 "Passenger service review"
             } else {
                 "Equipment review"
@@ -675,6 +683,19 @@ fn equipment_action(
     operation: ui::EquipmentOperation,
 ) -> Result<Action, String> {
     use ui::EquipmentOperation::{Buy, Fit, Store};
+    if slot == "orbital-evacuation" {
+        if operation != Buy || instance.is_some() {
+            return Err("Select a registered evacuation action".into());
+        }
+        let action = match node {
+            "g14-request" => PassengerAction::RequestReplies,
+            "g14-board" => PassengerAction::Board,
+            "g14-receive" => PassengerAction::Receive,
+            "g14-cancel" => PassengerAction::Cancel,
+            _ => return Err("Unknown registered evacuation action".into()),
+        };
+        return Ok(Action::Module(ModuleAction::OrbitalEvacuation(action)));
+    }
     if slot == "orbital-outlook" {
         if operation != Buy || instance.is_some() {
             return Err("Select an Orbital Outlook action".into());
@@ -1232,6 +1253,73 @@ fn passenger_service_rows(world: &World) -> Result<Vec<ui::EquipmentRow>, String
     Ok(rows)
 }
 
+fn evacuation_rows(world: &World) -> Result<Vec<ui::EquipmentRow>, String> {
+    let journey = world
+        .evacuation_passengers()
+        .ok_or("No registered evacuation service")?;
+    let cancel = if journey.status == PassageStatus::Aboard {
+        "Avenor care / return all four"
+    } else {
+        "Avenor office / withdraw the requests"
+    };
+    let mut rows = Vec::new();
+    for (node, label, action) in [
+        (
+            "g14-request",
+            "Request replies",
+            PassengerAction::RequestReplies,
+        ),
+        ("g14-board", "Board all four", PassengerAction::Board),
+        (
+            "g14-receive",
+            "Renas care / receive all four",
+            PassengerAction::Receive,
+        ),
+        ("g14-cancel", cancel, PassengerAction::Cancel),
+    ] {
+        let mut row = base_row(node, label, "G14 Registered orbital evacuation");
+        row.compatibility = "Avenor to Renas | 3.365 LY | 1,065 CR on reception".into();
+        row.readout.push("Avenor's residential wing needs a life-support overhaul. Four residents seek passage to Renas care.".into());
+        row.readout
+            .push("Fit four separate working awake cabins (20 t and four equipment units).".into());
+        for (i, person) in journey.people.iter().enumerate() {
+            let status = match journey.status {
+                PassageStatus::Waiting => "Waiting at Avenor".into(),
+                PassageStatus::Refused | PassageStatus::Accepted if !journey.reply_is_current => {
+                    "Reply expired. Request fresh replies.".into()
+                }
+                PassageStatus::Accepted => format!(
+                    "Accepted cabin {}",
+                    journey
+                        .replies
+                        .and_then(|r| r[i].cabin)
+                        .ok_or("Missing private cabin")?
+                ),
+                PassageStatus::Refused => "Refused the current offer".into(),
+                PassageStatus::Aboard => format!(
+                    "Aboard in cabin {}",
+                    journey.cabins.ok_or("Missing occupied cabin")?[i]
+                ),
+                PassageStatus::Delivered => "Received at Renas".into(),
+                PassageStatus::Cancelled => "In Avenor care".into(),
+                PassageStatus::Lost => "Lost with the carrier".into(),
+            };
+            row.readout.push(format!("{} | {status}", person.name));
+        }
+        if let Some(clue) = journey.terminal.and_then(|receipt| receipt.clue_id()) {
+            row.readout.push(format!("Trusted clue | {clue}"));
+        }
+        let review = world.review_module(
+            ModuleAction::OrbitalEvacuation(action),
+            world.snapshot().tick,
+        );
+        row.can_buy = review.is_ok();
+        row.refusal = review.err().map(|error| error.to_string());
+        rows.push(row);
+    }
+    Ok(rows)
+}
+
 fn orbital_outlook_rows(world: &World) -> Result<Vec<ui::EquipmentRow>, String> {
     let journey = world
         .outlook_passengers()
@@ -1395,6 +1483,14 @@ fn equipment_panel(
         fitted: format!("{}/3 readings", world.outlook_reading_count()),
         available: true,
     });
+    slots.push(ui::EquipmentSlot {
+        id: "orbital-evacuation".into(),
+        label: "G14 Registered orbital evacuation".into(),
+        fitted: world
+            .evacuation_passengers()
+            .map_or_else(|| "Unavailable".into(), |s| format!("{:?}", s.status)),
+        available: true,
+    });
     append_pylon_slots(&mut slots, &ammo);
     for (id, label, slot) in [
         ("targeting", "Targeting computer", ModuleSlot::Targeting),
@@ -1483,6 +1579,8 @@ fn equipment_panel(
         }
     } else if selected == "passenger-service" {
         rows = passenger_service_rows(world)?;
+    } else if selected == "orbital-evacuation" {
+        rows = evacuation_rows(world)?;
     } else if selected == "orbital-outlook" {
         rows = orbital_outlook_rows(world)?;
     } else if selected == ui::emp::SLOT {
@@ -2083,6 +2181,69 @@ mod tests {
     }
 
     #[test]
+    fn evacuation_office_reviews_each_reply_and_rolls_back_a_failed_writer() {
+        let (directory, mut profile, mut menu) = start();
+        ok(profile.save());
+        let rows = ok(evacuation_rows(&profile.world));
+        assert_eq!(rows.iter().filter(|row| row.can_buy).count(), 1);
+        assert!(
+            rows[0]
+                .readout
+                .iter()
+                .any(|line| line.contains("Sera Venn"))
+        );
+        assert!(
+            rows[0]
+                .readout
+                .iter()
+                .any(|line| line.contains("Mara Quill"))
+        );
+        ok(menu.open(&profile.world, ui::Screen::Equipment));
+        menu.slot = "orbital-evacuation".into();
+        present(&mut menu, &profile);
+        ok(menu.input(&mut profile, ui::Input::Key(ui::Key::Confirm)));
+        assert!(
+            menu.pending
+                .as_ref()
+                .is_some_and(|pending| pending.view.title == "Passenger service review")
+        );
+        let path = directory.0.join("commander.meridian");
+        let backup = directory.0.join("previous-save");
+        let saved = ok(std::fs::read(&path));
+        let before = ok(profile.world.save_bytes());
+        ok(std::fs::rename(&path, &backup));
+        ok(std::fs::create_dir(&path));
+        present(&mut menu, &profile);
+        assert!(
+            menu.input(&mut profile, ui::Input::Key(ui::Key::Confirm))
+                .is_err()
+        );
+        assert!(ok(profile.world.save_bytes()) == before);
+        assert!(ok(std::fs::read(&backup)) == saved);
+        ok(std::fs::remove_dir(&path));
+        ok(std::fs::rename(&backup, &path));
+        for _ in 0..2 {
+            present(&mut menu, &profile);
+            ok(menu.input(&mut profile, ui::Input::Key(ui::Key::Confirm)));
+        }
+        let snapshot = profile
+            .world
+            .evacuation_passengers()
+            .unwrap_or_else(|| panic!("evacuation"));
+        assert_eq!(snapshot.status, PassageStatus::Refused);
+        drop(profile);
+        let mut cold = open(&directory.0);
+        ok(cold.continue_saved());
+        let restored = cold
+            .world
+            .evacuation_passengers()
+            .unwrap_or_else(|| panic!("cold evacuation"));
+        assert_eq!(restored.replies, snapshot.replies);
+        assert!(!restored.reply_is_current);
+        assert_eq!(cold.world.credits_tenths(), Some(7200));
+    }
+
+    #[test]
     fn cabin_offers_and_separate_g04_review_use_real_demands_and_persist_refusal() {
         let (directory, mut profile, mut menu) = start();
         let panel = ok(equipment_panel(&profile.world, "passenger-cabins", ""));
@@ -2401,7 +2562,7 @@ mod tests {
     fn front_module_rows_and_pylon_slots_use_real_owned_instances_and_admission() {
         let (_directory, profile, _menu) = start();
         let panel = ok(equipment_panel(&profile.world, "front-laser", ""));
-        assert_eq!(panel.slots.len(), 25);
+        assert_eq!(panel.slots.len(), 27);
         let actual: Vec<_> = panel.slots.iter().map(|slot| slot.id.as_str()).collect();
         assert_eq!(
             actual,
@@ -2417,6 +2578,7 @@ mod tests {
                 "passenger-cabins",
                 "passenger-service",
                 "orbital-outlook",
+                "orbital-evacuation",
                 "pylon-0",
                 "pylon-1",
                 "pylon-2",
