@@ -38,7 +38,7 @@ records the original bytes from L337 revision
 The equipment ledger replays the named offers against the route, fuel and
 individual cabin IDs at each action. The final withdrawal and all four
 replies share the same Avenor office event. Paid care binds the original
-boarding to a later physical Renas berth and its paid jump. The credit
+boarding to a later physical Renas berth after an occupied Avenor–Renas jump paid from the tank. The crew can stay aboard for a later visit. Each accepted offer keeps its assigned cabin if another service frees earlier rooms. Fatal loss lists people in stable person-key order and keeps each person's cabin assignment. The credit
 award and clue come from the same receiving event. The
 [carrier-loss receipt](ORIGINAL-PASSENGER-LOSS.md) binds the active boarding
 to the terminal ship and the historical and current fit.

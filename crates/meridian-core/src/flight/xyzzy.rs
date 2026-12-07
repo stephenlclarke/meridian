@@ -163,6 +163,13 @@ impl State {
             .iter()
             .any(|r| r.action == XyzzyAction::ActivateMedusa && r.revision <= revision)
     }
+    pub(super) fn unlimited_fuel_at(&self, revision: u64) -> bool {
+        self.records
+            .iter()
+            .rev()
+            .find(|r| r.revision <= revision)
+            .is_some_and(|r| r.unlimited_fuel)
+    }
     fn unlimited_fuel(&self) -> bool {
         self.records.last().is_some_and(|r| r.unlimited_fuel)
     }

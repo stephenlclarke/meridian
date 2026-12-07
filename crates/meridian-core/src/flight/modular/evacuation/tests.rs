@@ -296,8 +296,14 @@ fn verified_carrier_loss_ends_only_the_original_boarding_across_continue() {
     let snapshot = cold.evacuation_passengers().unwrap();
     assert_eq!(snapshot.status, PassageStatus::Lost);
     let loss = snapshot.loss.unwrap();
-    assert_eq!(loss.people, boarded.people);
-    assert_eq!(Some(loss.cabins), boarded.cabins);
+    assert_eq!(
+        loss.people.map(|p| p.name),
+        ["Eren Pell", "Mara Quill", "Sera Venn", "Tavi Noll"]
+    );
+    assert_eq!(
+        loss.cabins,
+        [2, 3, 0, 1].map(|i| boarded.cabins.unwrap()[i])
+    );
     assert_eq!(snapshot.terminal, None);
     assert_eq!(cold.outlook_passengers().unwrap().loss, None);
     assert_eq!(
@@ -392,4 +398,64 @@ fn refused_offers_leave_room_for_withdrawal_after_continue() {
     assert_eq!(terminal.terminal.unwrap().boarding, None);
     assert_eq!(cold.credits_tenths(), Some(7200));
     assert!(review(&cold, G14(Cancel)).is_err());
+}
+
+fn secret(world: &mut World, action: crate::XyzzyAction) {
+    let tick = world.snapshot().tick;
+    let terms = world.review_xyzzy(action, tick).unwrap();
+    world.prepare_xyzzy(terms, tick).unwrap().commit();
+}
+
+#[test]
+fn evacuation_rechecks_promised_cabins_after_another_service_releases_earlier_rooms() {
+    let mut world = funded();
+    secret(&mut world, crate::XyzzyAction::Enter);
+    fit(&mut world, 6);
+    confirm(&mut world, ModuleAction::Passenger(RequestReplies));
+    confirm(&mut world, ModuleAction::Passenger(Board));
+    confirm(&mut world, G14(RequestReplies));
+    let promised = world
+        .evacuation_passengers()
+        .unwrap()
+        .replies
+        .unwrap()
+        .map(|reply| reply.cabin.unwrap());
+    confirm(&mut world, ModuleAction::Passenger(Cancel));
+    assert!(world.evacuation_passengers().unwrap().reply_is_current);
+    confirm(&mut world, G14(Board));
+    assert_eq!(
+        reload(&world).evacuation_passengers().unwrap().cabins,
+        Some(promised)
+    );
+}
+
+#[test]
+fn evacuation_care_keeps_paid_leg_authority_across_later_toggles_and_return_visits() {
+    let mut world = funded();
+    secret(&mut world, crate::XyzzyAction::Enter);
+    fit(&mut world, 4);
+    confirm(&mut world, G14(RequestReplies));
+    confirm(&mut world, G14(Board));
+    journey(&mut world, SystemId::RENAS);
+    assert!(review(&world, G14(Receive)).is_err());
+    secret(&mut world, crate::XyzzyAction::ToggleUnlimitedFuel);
+    let mut world = reload(&world);
+    assert!(review(&world, G14(Receive)).is_err());
+    journey(&mut world, SystemId::AVENOR);
+    world.request_refuel(world.snapshot().tick).unwrap();
+    journey(&mut world, SystemId::RENAS);
+    assert!(review(&world, G14(Receive)).is_ok());
+    secret(&mut world, crate::XyzzyAction::ToggleUnlimitedFuel);
+    journey(&mut world, SystemId::AVENOR);
+    journey(&mut world, SystemId::RENAS);
+    let mut world = reload(&world);
+    let cash = world.credits_tenths().unwrap();
+    confirm(&mut world, G14(Receive));
+    let cold = reload(&world);
+    assert_eq!(cold.credits_tenths(), Some(cash + REWARD_TENTHS));
+    assert_eq!(
+        cold.evacuation_passengers().unwrap().status,
+        PassageStatus::Delivered
+    );
+    assert!(review(&cold, G14(Receive)).is_err());
 }

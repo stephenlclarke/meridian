@@ -149,18 +149,23 @@
       ]
     },
     "flight/xyzzy.rs": {
-      "afterSHA256": "0d4eeb28366e35f426a6b468c3314a174d66dbf6a63f9b6456d78af16ef9e9c4",
+      "afterSHA256": "b082edadb5cd09106a92b1a2c670070edfeaa6e98f92e5f62b1ff8e46bb56568",
       "beforeSHA256": "9a316098e5990787ebc2535c4ed1352c856c682e2ae10e87a992cc9841a4f732",
       "hunks": [
         {
+          "after": "    }\n    pub(super) fn unlimited_fuel_at(&self, revision: u64) -> bool {\n        self.records\n            .iter()\n            .rev()\n            .find(|r| r.revision <= revision)\n            .is_some_and(|r| r.unlimited_fuel)\n",
+          "before": "",
+          "offset": 5493
+        },
+        {
           "after": "            if r.action == XyzzyAction::ActivateMedusa\n                && !self.medusa_at(r.revision.saturating_sub(1))\n                && commerce.modular.evacuation_aboard_at(r.revision)\n            {\n                return Err(INVALID);\n            }\n",
           "before": "",
-          "offset": 15575
+          "offset": 15802
         },
         {
           "after": "        }\n        if action == XyzzyAction::ActivateMedusa\n            && !self.xyzzy_medusa_active()\n            && self.modular.evacuation_aboard_at(account.revision())\n        {\n            return Err(XyzzyError::ActiveContractCustody);\n",
           "before": "",
-          "offset": 23264
+          "offset": 23491
         }
       ]
     },
@@ -172,6 +177,22 @@
           "after": "    CABIN_TONNES, CabinGrade, CabinStatus, EvacuationReply, EvacuationSnapshot, EvacuationTerminal,\n    FittedFuelScoops, FittedMiningTool, FuelScoopsSnapshot, ModularEquipmentSnapshot, ModuleAction,\n    ModuleError, ModuleKind, ModuleOffer, ModuleProvenance, ModuleReview, ModuleSlot, OwnedModule,\n    PASSAGE_CLUE_ID, PASSAGE_REWARD_TENTHS, PassageStatus, PassageTerminalReceipt, PassengerAction,\n    PassengerIdentity, PassengerJourneySnapshot, PassengerLossReceipt, PreparedModule,\n",
           "before": "    CABIN_TONNES, CabinGrade, CabinStatus, FittedFuelScoops, FittedMiningTool, FuelScoopsSnapshot,\n    ModularEquipmentSnapshot, ModuleAction, ModuleError, ModuleKind, ModuleOffer, ModuleProvenance,\n    ModuleReview, ModuleSlot, OwnedModule, PASSAGE_CLUE_ID, PASSAGE_REWARD_TENTHS, PassageStatus,\n    PassageTerminalReceipt, PassengerAction, PassengerIdentity, PassengerJourneySnapshot,\n    PassengerLossReceipt, PreparedModule,\n",
           "offset": 5797
+        }
+      ]
+    },
+    "navigation/journal.rs": {
+      "afterSHA256": "ef0b6d95f1053fc0979658fd5ed5b16196103b124a14c84b9f45c70bf82c94bf",
+      "beforeSHA256": "53bc7a40e3d7c3b853dbc63c7cc23f02998af94db51beb93e2439e6a6d64db15",
+      "hunks": [
+        {
+          "after": "    fn legs_between_berths(&self, from: DockContext, to: DockContext) -> Option<&[CompletedJump]> {\n        let prefix =\n            |dock: DockContext| usize::try_from(dock.visit().checked_sub(dock.sequence())?).ok();\n        self.legs.get(prefix(from)?..prefix(to)?)\n    }\n\n    /// Account revisions of occupied direct jumps between the offered and receiving orbitals.\n    pub(crate) fn direct_leg_revisions(\n        &self,\n        from: DockContext,\n        to: DockContext,\n    ) -> impl Iterator<Item = u64> + '_ {\n        self.legs_between_berths(from, to)\n            .into_iter()\n            .flatten()\n            .filter(move |leg| {\n                leg.source == from.system() && leg.destination == to.system() && leg.debit > 0\n            })\n            .map(|leg| leg.account_revision)\n    }\n\n",
+          "before": "",
+          "offset": 10311
+        },
+        {
+          "after": "        let Some(legs) = self.legs_between_berths(from, to) else {\n",
+          "before": "        let prefix =\n            |dock: DockContext| usize::try_from(dock.visit().checked_sub(dock.sequence())?).ok();\n        let Some((start, end)) = prefix(from).zip(prefix(to)) else {\n            return false;\n        };\n        let Some(legs) = self.legs.get(start..end) else {\n",
+          "offset": 11267
         }
       ]
     }

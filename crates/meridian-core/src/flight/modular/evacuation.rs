@@ -101,7 +101,17 @@ pub(super) struct Evacuation {
 impl Evacuation {
     pub(super) fn loss(&self, world: &World) -> Option<super::PassengerLossReceipt<4>> {
         let board = self.aboard?;
-        world.original_passenger_hull_loss(board.revision, board.dock, board.people, board.cabins)
+        let mut loss = world.original_passenger_hull_loss(
+            board.revision,
+            board.dock,
+            board.people,
+            board.cabins,
+        )?;
+        let mut order = [0, 1, 2, 3];
+        order.sort_by_key(|&i| board.people[i].person);
+        loss.people = order.map(|i| board.people[i]);
+        loss.cabins = order.map(|i| board.cabins[i]);
+        Some(loss)
     }
 
     pub(super) fn validate_loss(&self, world: &World) -> Result<(), crate::save::SaveError> {
@@ -207,11 +217,14 @@ impl Evacuation {
             if event.dock.origin() != DockOrigin::PhysicalEntry
                 || event.dock.sequence() <= board.dock.sequence()
                 || event.dock.visit() <= board.dock.visit()
-                || !world.jump_journal.matches_docked_route(
-                    board.dock,
-                    event.dock,
-                    &[SystemId::AVENOR, SystemId::RENAS],
-                )
+                || !world
+                    .jump_journal
+                    .direct_leg_revisions(board.dock, event.dock)
+                    .any(|r| {
+                        r > board.revision
+                            && r <= event.revision
+                            && !world.xyzzy.unlimited_fuel_at(r)
+                    })
             {
                 return Err(ModuleError::BerthRequired);
             }
@@ -231,7 +244,12 @@ pub(super) fn receipt_data(world: &World, action: PassengerAction) -> Result<u64
 }
 
 impl Ledger {
-    fn evacuation_offer(&self, event: Event, withdraw: bool) -> Result<Offer, ModuleError> {
+    fn evacuation_offer(
+        &self,
+        event: Event,
+        withdraw: bool,
+        promised: Option<Offer>,
+    ) -> Result<Offer, ModuleError> {
         if event.dock.system() != SystemId::AVENOR {
             return Err(ModuleError::BerthRequired);
         }
@@ -242,7 +260,14 @@ impl Ledger {
             .filter(|item| fitted_cabin(item).is_some_and(CabinGrade::supports_awake))
             .filter(|item| !self.passage.occupied(item.id) && !self.outlook.occupied(item.id))
             .map(|item| item.id);
-        let cabins: [Option<u64>; 4] = std::array::from_fn(|_| free.next());
+        let cabins: [Option<u64>; 4] = match promised {
+            Some(offer) => offer.replies.map(|reply| {
+                reply
+                    .cabin
+                    .filter(|id| free.clone().any(|available| available == *id))
+            }),
+            None => std::array::from_fn(|_| free.next()),
+        };
         let accepted = cabins.iter().all(Option::is_some)
             && fuel >= crate::freight::g02::DEPARTURE_FUEL_TENTHS
             && self.jump_reach_ly() >= crate::freight::g02::ROUTE_DISTANCE_LY;
@@ -277,12 +302,12 @@ impl Ledger {
         }
         match action {
             PassengerAction::RequestReplies if self.evacuation.aboard.is_none() => {
-                let offer = self.evacuation_offer(event, false)?;
+                let offer = self.evacuation_offer(event, false, None)?;
                 self.evacuation.record_offer(offer)?;
             }
             PassengerAction::Board if self.evacuation.aboard.is_none() => {
-                let current = self.evacuation_offer(event, false)?;
                 let original = self.evacuation.offer.ok_or(ModuleError::PassageConsent)?;
+                let current = self.evacuation_offer(event, false, Some(original))?;
                 if self.evacuation.offer_expired
                     || !original.matches(current)
                     || !current
@@ -327,7 +352,7 @@ impl Ledger {
                         return Err(ModuleError::PassageConsent);
                     }
                 } else if !receiving && self.evacuation.offer.is_some() {
-                    let final_offer = self.evacuation_offer(event, true)?;
+                    let final_offer = self.evacuation_offer(event, true, None)?;
                     // The terminal event owns the final offer and all four withdrawals. This
                     // also closes an older waiting save that already spent its request budget.
                     self.evacuation.offer = Some(final_offer);
@@ -380,7 +405,12 @@ impl World {
                 };
                 state
                     .offer
-                    .zip(ledger.evacuation_offer(event, false).ok())
+                    .and_then(|original| {
+                        let promised =
+                            (state.status == PassageStatus::Accepted).then_some(original);
+                        let fresh = ledger.evacuation_offer(event, false, promised);
+                        fresh.ok().map(|current| (original, current))
+                    })
                     .is_some_and(|(a, b)| {
                         a.matches(b)
                             && self.xyzzy.medusa_at(a.revision) == self.xyzzy_medusa_active()
