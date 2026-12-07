@@ -143,6 +143,7 @@ struct Anchor {
     modules: Option<meridian_core::ModularEquipmentSnapshot>,
     passage: Option<meridian_core::PassengerJourneySnapshot>,
     evacuation: Option<meridian_core::EvacuationSnapshot>,
+    rescue: Option<meridian_core::RescueSnapshot>,
     emp: Option<meridian_core::EmpSnapshot>,
     services: Option<meridian_core::ServiceSnapshot>,
     quotes: Vec<Option<station_services::CommodityQuote>>,
@@ -159,6 +160,7 @@ impl Anchor {
             modules: world.modular_equipment_snapshot(),
             passage: world.passenger_journey_snapshot(),
             evacuation: world.evacuation_passengers(),
+            rescue: world.custody_rescue(),
             emp: world.emp_snapshot(),
             services: world.service_snapshot(),
             quotes: ids
@@ -578,7 +580,7 @@ impl Docked {
         let action = equipment_action(world, &node, instance, &slot, operation)?;
         let details = if matches!(
             slot.as_str(),
-            "passenger-service" | "orbital-outlook" | "orbital-evacuation"
+            "passenger-service" | "orbital-outlook" | "orbital-evacuation" | "custody-rescue"
         ) {
             let mut details = vec![row.name.clone()];
             details.extend(row.readout.clone());
@@ -603,7 +605,7 @@ impl Docked {
             Intent::Change(action),
             if matches!(
                 slot.as_str(),
-                "passenger-service" | "orbital-outlook" | "orbital-evacuation"
+                "passenger-service" | "orbital-outlook" | "orbital-evacuation" | "custody-rescue"
             ) {
                 "Passenger service review"
             } else {
@@ -683,6 +685,16 @@ fn equipment_action(
     operation: ui::EquipmentOperation,
 ) -> Result<Action, String> {
     use ui::EquipmentOperation::{Buy, Fit, Store};
+    if slot == "custody-rescue" {
+        if operation != Buy || instance.is_some() {
+            return Err("Select a custody rescue action".into());
+        }
+        let (_, _, action) = RESCUE_ACTIONS
+            .iter()
+            .find(|(id, _, _)| node == *id)
+            .ok_or("Unknown rescue action")?;
+        return Ok(Action::Module(ModuleAction::Rescue(*action)));
+    }
     if slot == "orbital-evacuation" {
         if operation != Buy || instance.is_some() {
             return Err("Select a registered evacuation action".into());
@@ -1253,6 +1265,90 @@ fn passenger_service_rows(world: &World) -> Result<Vec<ui::EquipmentRow>, String
     Ok(rows)
 }
 
+const RESCUE_ACTIONS: [(&str, &str, meridian_core::RescueAction); 6] = {
+    use meridian_core::RescueAction::*;
+    [
+        ("g08-accept", "DAIN / accept rescue", Accept),
+        (
+            "g08-care",
+            "Transfer recovered capsule to Cedamar care",
+            ReceiveCapsule,
+        ),
+        (
+            "g08-replies",
+            "Request both survivors’ transport replies",
+            RequestReplies,
+        ),
+        ("g08-board", "Board both consenting survivors", BoardBoth),
+        (
+            "g08-receive",
+            "Celalen / receive both people and their record",
+            ReceiveAll,
+        ),
+        (
+            "g08-return",
+            "Cedamar / return safely and close",
+            ReturnSafely,
+        ),
+    ]
+};
+fn rescue_rows(world: &World) -> Vec<ui::EquipmentRow> {
+    let state = world.custody_rescue();
+    let mut rows = Vec::new();
+    for (id, label, action) in RESCUE_ACTIONS {
+        let mut row = base_row(id, label, "G08 Consented custody rescue");
+        row.compatibility = "Cedamar to Celalen | 1,020 CR on reception".into();
+        row.readout.push("Fit targeting, salvage targeting, fuel scoops and two private awake cabins. Keep one tonne free for serial recovery.".into());
+        row.readout.push("Select the capsule with the salvage target filter. Centre the lower intake 45 m below and 55 m ahead. Keep relative speed at or below 15 m/s.".into());
+        if let Some(journey) = &state {
+            for (i, person) in journey.people.iter().enumerate() {
+                let location = if journey.paid {
+                    "Received at Celalen"
+                } else if journey.lost {
+                    "Carrier lost"
+                } else if journey.closed {
+                    "Rescue closed at Cedamar"
+                } else if journey.aboard {
+                    "Aboard"
+                } else if journey.destroyed[i] {
+                    "Original capsule lost"
+                } else if journey.in_care[i] {
+                    "In Cedamar care"
+                } else if journey.captured[i] {
+                    "Capsule in hold"
+                } else {
+                    "In original capsule"
+                };
+                row.readout.push(format!(
+                    "{} | {} | cabin {}",
+                    person.name, location, journey.cabins[i]
+                ));
+                if let Some(replies) = journey.replies {
+                    let status = if journey.reply_is_current {
+                        format!("{:?}", replies[i].status)
+                    } else {
+                        "Request a fresh reply".into()
+                    };
+                    row.readout.push(format!("Transport reply | {status}"));
+                }
+            }
+            if journey.destroyed[2] {
+                row.readout.push("Original emergency record lost".into());
+            } else if journey.captured[2] && !journey.closed {
+                row.readout.push("Original emergency record aboard".into());
+            }
+            if let Some(clue) = journey.clue {
+                row.readout.push(format!("Trusted clue | {clue}"));
+            }
+        }
+        let review = world.review_module(ModuleAction::Rescue(action), world.snapshot().tick);
+        row.can_buy = review.is_ok();
+        row.refusal = review.err().map(|error| error.to_string());
+        rows.push(row);
+    }
+    rows
+}
+
 fn evacuation_rows(world: &World) -> Result<Vec<ui::EquipmentRow>, String> {
     let journey = world
         .evacuation_passengers()
@@ -1491,6 +1587,18 @@ fn equipment_panel(
             .map_or_else(|| "Unavailable".into(), |s| format!("{:?}", s.status)),
         available: true,
     });
+    if world.custody_rescue().is_some()
+        || world
+            .current_dock_context()
+            .is_some_and(|dock| dock.system() == SystemId::CEDAMAR)
+    {
+        slots.push(ui::EquipmentSlot {
+            id: "custody-rescue".into(),
+            label: "G08 Consented custody rescue".into(),
+            fitted: "Cedamar rescue office".into(),
+            available: true,
+        });
+    }
     append_pylon_slots(&mut slots, &ammo);
     for (id, label, slot) in [
         ("targeting", "Targeting computer", ModuleSlot::Targeting),
@@ -1579,6 +1687,8 @@ fn equipment_panel(
         }
     } else if selected == "passenger-service" {
         rows = passenger_service_rows(world)?;
+    } else if selected == "custody-rescue" {
+        rows = rescue_rows(world);
     } else if selected == "orbital-evacuation" {
         rows = evacuation_rows(world)?;
     } else if selected == "orbital-outlook" {
@@ -2178,6 +2288,97 @@ mod tests {
                     .any(|row| row.node == node && row.fitted == 1)
             );
         }
+    }
+
+    #[test]
+    fn custody_rescue_cedamar_office_preserves_review_and_cold_reservations() {
+        let (directory, mut profile, mut menu) = start();
+        profile.world = ok(World::from_save_bytes(include_bytes!(
+            "../../../integration/g08-custody-rescue/cedamar-before-accept.meridian"
+        )));
+        ok(profile.save());
+        let path = directory.0.join("commander.meridian");
+        let disk = ok(std::fs::read(&path));
+        let initial = ok(profile.world.save_bytes());
+        let cash = profile.world.credits_tenths();
+        ok(menu.open(&profile.world, ui::Screen::Equipment));
+        menu.slot = "custody-rescue".into();
+        let panel = ok(equipment_panel(&profile.world, &menu.slot, ""));
+        assert!(
+            panel
+                .rows
+                .iter()
+                .any(|r| r.node == "g08-accept" && r.can_buy)
+        );
+        for _ in 0..2 {
+            present(&mut menu, &profile);
+            ok(menu.input(&mut profile, ui::Input::Key(ui::Key::Confirm)));
+            if menu.pending.is_some() {
+                assert_eq!(ok(profile.world.save_bytes()), initial);
+                assert_eq!(ok(std::fs::read(&path)), disk);
+            }
+        }
+        let accepted = profile
+            .world
+            .custody_rescue()
+            .unwrap_or_else(|| panic!("accepted rescue"));
+        assert_ne!(accepted.cabins[0], accepted.cabins[1]);
+        assert_eq!(profile.world.credits_tenths(), cash);
+        let cold = ok(World::from_save_bytes(&ok(std::fs::read(&path))));
+        assert_eq!(cold.custody_rescue(), Some(accepted));
+    }
+
+    #[test]
+    fn custody_rescue_reception_rejects_failed_write_and_pays_once_on_continue() {
+        let (directory, mut profile, mut menu) = start();
+        profile.world = ok(World::from_save_bytes(include_bytes!(
+            "../../../integration/g08-custody-rescue/celalen-before-reception.meridian"
+        )));
+        ok(profile.save());
+        let original = ok(profile.world.save_bytes());
+        let prior_cash = profile.world.credits_tenths().unwrap_or_default();
+        let path = directory.0.join("commander.meridian");
+        let backup = directory.0.join("pre-reception");
+        ok(menu.open(&profile.world, ui::Screen::Equipment));
+        menu.slot = "custody-rescue".into();
+        let review = |menu: &mut Docked, profile: &Profile| {
+            ok(menu.review_equipment(
+                &profile.world,
+                "g08-receive".into(),
+                None,
+                "custody-rescue".into(),
+                ui::EquipmentOperation::Buy,
+                None,
+            ))
+        };
+        review(&mut menu, &profile);
+        ok(std::fs::rename(&path, &backup));
+        ok(std::fs::create_dir(&path));
+        present(&mut menu, &profile);
+        assert!(
+            menu.input(&mut profile, ui::Input::Key(ui::Key::Confirm))
+                .is_err()
+        );
+        assert_eq!(ok(profile.world.save_bytes()), original);
+        assert_eq!(ok(std::fs::read(&backup)), original);
+        ok(std::fs::remove_dir(&path));
+        ok(std::fs::rename(&backup, &path));
+        review(&mut menu, &profile);
+        present(&mut menu, &profile);
+        ok(menu.input(&mut profile, ui::Input::Key(ui::Key::Confirm)));
+        let cold = ok(World::from_save_bytes(&ok(std::fs::read(&path))));
+        assert_eq!(cold.credits_tenths(), Some(prior_cash + 10_200));
+        assert!(
+            cold.custody_rescue()
+                .is_some_and(|s| s.paid && s.closed && s.clue.is_some())
+        );
+        assert!(
+            cold.review_module(
+                ModuleAction::Rescue(meridian_core::RescueAction::ReceiveAll),
+                cold.snapshot().tick
+            )
+            .is_err()
+        );
     }
 
     #[test]

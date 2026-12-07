@@ -41,6 +41,7 @@ pub mod falcon_mk_iii;
 pub mod falcon_mk_iv;
 pub mod falconet;
 mod flight;
+pub use flight::RescueBody;
 pub mod freight;
 pub mod gaur_trader;
 pub mod giraffe_liner;
@@ -205,6 +206,7 @@ pub use flight::{
     ModuleError, ModuleKind, ModuleOffer, ModuleProvenance, ModuleReview, ModuleSlot, OwnedModule,
     PASSAGE_CLUE_ID, PASSAGE_REWARD_TENTHS, PassageStatus, PassageTerminalReceipt, PassengerAction,
     PassengerIdentity, PassengerJourneySnapshot, PassengerLossReceipt, PreparedModule,
+    RescueAction, RescueActor, RescueReply, RescueSnapshot,
 };
 
 pub use flight::{FlightResourcesSnapshot, FrontLaserSnapshot};

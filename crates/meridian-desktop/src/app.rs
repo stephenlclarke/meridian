@@ -1543,6 +1543,7 @@ impl App {
             self.pulse
                 .filter(|_| frame_refusal.is_none())
                 .map(|shot| match shot.contact {
+                    PulseContact::RescueBody { body, .. } => body.name(),
                     PulseContact::OutlookMarker { .. } => "Orbital Outlook marker struck",
                     PulseContact::AsteroidBlocked { .. } => "Laser blocked by rock",
                     PulseContact::Npc { .. } => "NPC hull struck",
@@ -1715,6 +1716,7 @@ impl App {
             );
             let practice = self.game.world.practice_snapshot();
             let outlook = self.game.world.outlook_markers();
+            let rescue = self.game.world.rescue_actors();
             let targeting = Self::target_readout(&self.game.world);
             if let Some(c) = &mut cockpit
                 && c.flight.mode != FlightMode::Docked
@@ -1752,6 +1754,7 @@ impl App {
                     missiles: &self.missile_bodies,
                     practice: practice.as_ref().and_then(|state| state.beacons.as_ref()),
                     outlook: &outlook,
+                    rescue: &rescue,
                     celestial: celestial_scene.as_ref(),
                     docked: docked_frame.as_ref(),
                     docked_planet: docked_planet.as_ref(),

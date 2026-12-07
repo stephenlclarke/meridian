@@ -35,7 +35,7 @@ fn reload(world: &World) -> World {
     cold
 }
 
-fn funded() -> World {
+pub(in crate::flight) fn funded() -> World {
     static SAVE: OnceLock<Vec<u8>> = OnceLock::new();
     let bytes = SAVE.get_or_init(|| {
         let mut world = earned_world(14531);

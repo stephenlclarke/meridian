@@ -9,6 +9,10 @@ use crate::{
 use core::fmt;
 mod cabins;
 mod evacuation;
+#[cfg(test)]
+pub(in crate::flight) use evacuation::tests::funded as funded_passenger_world;
+mod rescue;
+pub use rescue::{RescueAction, RescueActor, RescueReply, RescueSnapshot};
 mod fuel_history;
 mod history;
 mod laser_slots;
@@ -432,6 +436,7 @@ pub enum ModuleAction {
     Passenger(PassengerAction),
     OrbitalOutlook(PassengerAction),
     OrbitalEvacuation(PassengerAction),
+    Rescue(RescueAction),
     #[doc(hidden)]
     GrantStoredMiningLaser,
     #[doc(hidden)]
@@ -555,6 +560,7 @@ pub(super) struct State {
     history: history::History,
     salvage: salvage::State,
     outlook: outlook::State,
+    rescue_flight: rescue::RescueFlight,
 }
 pub struct PreparedModule<'a> {
     world: &'a mut World,
@@ -607,6 +613,7 @@ pub(super) struct Ledger {
     passage: cabins::Passage,
     outlook: cabins::Passage,
     evacuation: evacuation::Evacuation,
+    rescue: rescue::Rescue,
     auto_return: Option<u64>,
     salvage_return: Option<salvage::Exchange>,
     pending_mount_issue: Option<(DockContext, u64, u64)>,
@@ -617,8 +624,9 @@ impl Ledger {
         (
             self.passage.reward(PASSAGE_REWARD_TENTHS)
                 + self.outlook.reward(outlook::REWARD_TENTHS)
-                + self.evacuation.reward(),
-            self.passage.events + self.outlook.events + self.evacuation.events,
+                + self.evacuation.reward()
+                + self.rescue.reward(),
+            self.passage.events + self.outlook.events + self.evacuation.events + self.rescue.events,
         )
     }
     fn born(owner: u64) -> Result<Self, SaveError> {
@@ -962,6 +970,7 @@ impl Ledger {
                     if self.passage.occupied(item)
                         || self.outlook.occupied(item)
                         || self.evacuation.occupied(item)
+                        || self.rescue.reserved(item)
                     {
                         return Err(ModuleError::CabinOccupied);
                     }
@@ -1011,6 +1020,7 @@ impl Ledger {
                 | ModuleAction::PurchaseLaser { .. } => {
                     return Err(ModuleError::NotForSale);
                 }
+                ModuleAction::Rescue(action) => return self.apply_rescue(event, action),
                 ModuleAction::OrbitalEvacuation(action) => {
                     return self.apply_evacuation(event, action);
                 }
@@ -1140,6 +1150,16 @@ impl State {
                 }
             } else if let Some(paid) = paid {
                 super::AccountEffect::Debit(paid)
+            } else if let ModuleAction::Rescue(action) = e.action {
+                match action {
+                    RescueAction::Accept
+                    | RescueAction::RequestReplies
+                    | RescueAction::BoardBoth => super::AccountEffect::ObserveFuel(
+                        cabins::receipt_fuel(e.item).ok_or(INVALID)?,
+                    ),
+                    RescueAction::ReceiveAll => super::AccountEffect::Reward(rescue::REWARD),
+                    _ => super::AccountEffect::Debit(0),
+                }
             } else if let Some((action, family)) = e.action.passenger_action() {
                 match action {
                     PassengerAction::RequestReplies | PassengerAction::Board => {
@@ -1202,13 +1222,23 @@ impl State {
     }
 
     fn passenger_counts_at(&self, revision: u64) -> (usize, usize) {
-        let mut boarded = [false; 3];
-        let mut aboard = [false; 3];
+        let mut boarded = [false; 4];
+        let mut aboard = [false; 4];
         for event in self
             .events
             .iter()
             .take_while(|event| event.revision <= revision)
         {
+            if let ModuleAction::Rescue(action) = event.action {
+                match action {
+                    RescueAction::Accept => {
+                        boarded[3] = true;
+                        aboard[3] = true;
+                    }
+                    RescueAction::ReceiveAll | RescueAction::ReturnSafely => aboard[3] = false,
+                    _ => {}
+                }
+            }
             match event.action.passenger_action() {
                 Some((PassengerAction::Board, family)) => {
                     boarded[family as usize] = true;
@@ -1307,7 +1337,12 @@ impl State {
         let stock = crate::equipment::definition().map_err(|_| INVALID)?;
         for e in &self.events {
             let budget = stock.for_player(world.xyzzy.medusa_at(e.revision));
-            super::ammunition::validate_berth_event(
+            let validate = if matches!(e.action, ModuleAction::Rescue(_)) {
+                super::ammunition::validate_dock_event
+            } else {
+                super::ammunition::validate_berth_event
+            };
+            validate(
                 world,
                 account,
                 e.dock,
@@ -1421,6 +1456,18 @@ impl State {
                 transaction
             };
             transaction = validate_module_purchase(e, owner, transaction)?;
+            if let ModuleAction::Rescue(action) = e.action {
+                world
+                    .jump_journal
+                    .validate_passenger_berth(e.dock, e.tick)?;
+                if self.history.current_berth_at(e.tick) != Some(e.dock) {
+                    return Err(INVALID);
+                }
+                ledger
+                    .rescue
+                    .validate_context(world, *e, action)
+                    .map_err(|_| INVALID)?;
+            }
             if let Some((action, family)) = e.action.passenger_action() {
                 world
                     .jump_journal
@@ -1598,6 +1645,7 @@ impl State {
                 .map_err(|_| INVALID)?;
             add_cabin_mass(projection, ledger.cabin_tonnes()).map_err(|_| INVALID)?;
         }
+        ledger.rescue.validate_captures(world)?;
         Ok(ledger)
     }
     fn ledger_at(&self, owner: u64, tick: u64, visit: u64) -> Option<Ledger> {
@@ -1755,6 +1803,7 @@ impl State {
         w.u32(self.events.len() as u32 | flags);
         for e in &self.events {
             match e.action {
+                ModuleAction::Rescue(action) => w.u8(64 + action as u8),
                 ModuleAction::PurchaseLaser { kind, facing } => {
                     w.u8(21);
                     w.u8(kind.tag());
@@ -1843,6 +1892,13 @@ impl State {
         }
         if !self.outlook.is_empty() {
             self.outlook.encode(w);
+        }
+        if self
+            .events
+            .iter()
+            .any(|e| e.action == ModuleAction::Rescue(RescueAction::Accept))
+        {
+            self.rescue_flight.write(w);
         }
     }
     pub(super) fn decode(r: &mut Reader<'_>, version: u16) -> Result<Self, SaveError> {
@@ -1948,6 +2004,7 @@ impl State {
                 37 => ModuleAction::OrbitalEvacuation(PassengerAction::Board),
                 38 => ModuleAction::OrbitalEvacuation(PassengerAction::Receive),
                 39 => ModuleAction::OrbitalEvacuation(PassengerAction::Cancel),
+                64..=69 => ModuleAction::Rescue(RescueAction::ALL[usize::from(tag - 64)]),
                 32 => ModuleAction::OrbitalOutlook(PassengerAction::RequestReplies),
                 33 => ModuleAction::OrbitalOutlook(PassengerAction::Board),
                 34 => ModuleAction::OrbitalOutlook(PassengerAction::Receive),
@@ -1983,6 +2040,14 @@ impl State {
         } else {
             outlook::State::default()
         };
+        let rescue_flight = if events
+            .iter()
+            .any(|e| e.action == ModuleAction::Rescue(RescueAction::Accept))
+        {
+            rescue::RescueFlight::read(r)?
+        } else {
+            Default::default()
+        };
         if events
             .iter()
             .any(|event| history::requires_history(event.action))
@@ -1997,6 +2062,7 @@ impl State {
             history,
             salvage,
             outlook,
+            rescue_flight,
         })
     }
 }
@@ -2233,9 +2299,17 @@ impl World {
             .commander_account
             .as_ref()
             .ok_or(ModuleError::NoCommander)?;
-        let facts = self
-            .current_service_facts(tick)
-            .map_err(|_| ModuleError::BerthRequired)?;
+        let market = if matches!(action, ModuleAction::Rescue(_)) {
+            self.station_command_admission(tick)
+                .map_err(|_| ModuleError::BerthRequired)?;
+            None
+        } else {
+            Some(
+                self.current_service_facts(tick)
+                    .map_err(|_| ModuleError::BerthRequired)?
+                    .site,
+            )
+        };
         let dock = self
             .current_dock_context()
             .ok_or(ModuleError::BerthRequired)?;
@@ -2282,7 +2356,7 @@ impl World {
             }
             let technology = crate::equipment::definition()
                 .map_err(|_| ModuleError::BerthRequired)?
-                .offer(facts.site)
+                .offer(market.ok_or(ModuleError::BerthRequired)?)
                 .technology;
             validate_purchase(kind, technology, account.credits_tenths())?;
         }
@@ -2297,12 +2371,14 @@ impl World {
             let mut history = history::History::default();
             history.activate(self, account, dock)?;
         }
-        if matches!(action.passenger_action(), Some((PassengerAction::Board, _)))
+        if (matches!(action.passenger_action(), Some((PassengerAction::Board, _)))
+            || action == ModuleAction::Rescue(RescueAction::Accept))
             && !self.original_service_has_capacity()
         {
             return Err(ModuleError::Capacity);
         }
         let item = match action {
+            ModuleAction::Rescue(action) => rescue::receipt_data(self, action)?,
             ModuleAction::OrbitalEvacuation(action) => evacuation::receipt_data(self, action)?,
             ModuleAction::Passenger(action) | ModuleAction::OrbitalOutlook(action) => {
                 cabins::receipt_data(self, action)?
@@ -2332,6 +2408,9 @@ impl World {
         };
         if matches!(action, ModuleAction::OrbitalEvacuation(_)) {
             ledger.evacuation.validate_context(self, event)?;
+        }
+        if let ModuleAction::Rescue(rescue) = action {
+            ledger.rescue.validate_context(self, event, rescue)?;
         }
         ledger.apply(event, 0)?;
         if action == ModuleAction::OrbitalEvacuation(PassengerAction::RequestReplies)
@@ -2424,6 +2503,7 @@ impl World {
                 .ok_or(ModuleError::SequenceExhausted)?
         } else {
             match review.action {
+                ModuleAction::Rescue(action) => rescue::receipt_data(self, action)?,
                 ModuleAction::OrbitalEvacuation(action) => evacuation::receipt_data(self, action)?,
                 ModuleAction::Store { item }
                 | ModuleAction::Install { item, .. }
@@ -2474,7 +2554,13 @@ impl World {
             .fitted(ModuleSlot::Shield)
             .is_some_and(|item| item.id == owner + 3);
         let shield_grade = ledger.shield_grade().ok_or(ModuleError::ShieldRequired)?;
-        let account = if let Some((action, family)) = review.action.passenger_action() {
+        let account = if let ModuleAction::Rescue(action) = review.action {
+            current.prepare_passage_action(if action == RescueAction::ReceiveAll {
+                rescue::REWARD
+            } else {
+                0
+            })
+        } else if let Some((action, family)) = review.action.passenger_action() {
             current.prepare_passage_action(if action == PassengerAction::Receive {
                 family.reward()
             } else {
@@ -2517,7 +2603,9 @@ impl World {
             combat,
             bytes,
             // Passage changes have a receipt, not an issued physical equipment item.
-            item: if review.action.passenger_action().is_some() {
+            item: if review.action.passenger_action().is_some()
+                || matches!(review.action, ModuleAction::Rescue(_))
+            {
                 0
             } else {
                 item

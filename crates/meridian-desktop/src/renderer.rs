@@ -45,6 +45,7 @@ pub struct SceneEffects<'a> {
     pub missiles: &'a [meridian_core::ProjectileSnapshot],
     pub practice: Option<&'a [PracticeBeaconSnapshot; 3]>,
     pub outlook: &'a [meridian_core::OutlookMarker],
+    pub rescue: &'a [meridian_core::RescueActor],
     pub celestial: Option<&'a crate::celestial::Scene>,
     pub docked: Option<&'a crate::docked_screens::Frame>,
     pub docked_planet: Option<&'a crate::celestial::Scene>,
@@ -262,7 +263,7 @@ impl Renderer {
             + 3 * 32 * 6
             + mesh::PULSE_VERTEX_COUNT
             + mesh::PRACTICE_VERTEX_COUNT
-            + mesh::outlook_vertices()?.len() * 3
+            + mesh::outlook_vertices()?.len() * 6
             + mesh::MISSILE_VERTEX_COUNT
             + asteroid_render::VERTEX_COUNT
             + asteroid_render::ORE_VERTEX_COUNT
@@ -479,6 +480,7 @@ impl Renderer {
                         self.target_mule_mesh.as_deref().unwrap_or(&[])
                     }
                     meridian_core::TargetMode::Tracking => self.ship.as_slice(),
+                    meridian_core::TargetMode::Rescue => mesh::rescue_vertices()?,
                     meridian_core::TargetMode::Outlook => mesh::outlook_vertices()?,
                     meridian_core::TargetMode::Work(
                         meridian_core::equipment::WorkTargetRole::WreckTracking,
@@ -629,6 +631,7 @@ impl Renderer {
             missiles,
             practice,
             outlook,
+            rescue,
             celestial,
             ..
         } = effects;
@@ -714,7 +717,20 @@ impl Renderer {
             mesh::append_practice_beacons(snapshot, station, beacons, &mut self.frame)?;
         }
         if let Some(station) = station {
-            mesh::append_outlook_markers(snapshot, station, outlook, &mut self.frame)?;
+            mesh::append_newt_bodies(
+                mesh::outlook_vertices()?,
+                snapshot,
+                station,
+                outlook.iter().map(|m| m.pose),
+                &mut self.frame,
+            )?;
+            mesh::append_newt_bodies(
+                mesh::rescue_vertices()?,
+                snapshot,
+                station,
+                rescue.iter().map(|a| a.pose),
+                &mut self.frame,
+            )?;
             mesh::append_missiles(snapshot, station, missiles, &mut self.frame)?;
         }
         let beam_view = if self.player_hull == meridian_core::PlayerHullKind::Medusa {

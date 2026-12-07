@@ -282,7 +282,11 @@ impl Ledger {
                     .items
                     .iter()
                     .filter(|item| fitted_cabin(item).is_some_and(CabinGrade::supports_awake))
-                    .filter(|item| !other.occupied(item.id) && !self.evacuation.occupied(item.id))
+                    .filter(|item| {
+                        !other.occupied(item.id)
+                            && !self.evacuation.occupied(item.id)
+                            && !self.rescue.reserved(item.id)
+                    })
                     .map(|item| item.id);
                 let eligible = ids.next().zip(ids.next()).map(|(a, b)| [a, b]);
                 let eligible = eligible.filter(|_| {
@@ -393,6 +397,7 @@ impl State {
         u16::try_from(fitted.values().filter(|value| **value).count())
             .ok()
             .and_then(|count| count.checked_mul(CABIN_TONNES))
+            .and_then(|mass| mass.checked_add(u16::from(self.rescue_active())))
             .ok_or(services::Error::InvalidAccount)
     }
 }
@@ -455,6 +460,7 @@ pub(super) fn fitted_cabin(item: &OwnedModule) -> Option<CabinGrade> {
 impl Ledger {
     pub(in crate::flight) fn cabin_tonnes(&self) -> u16 {
         self.items.iter().filter_map(fitted_cabin).count() as u16 * CABIN_TONNES
+            + u16::from(self.rescue.active())
     }
 }
 
@@ -508,11 +514,18 @@ impl World {
                             .and_then(|ids| ids.iter().position(|id| *id == item.id))
                             .map(|index| outlook.people[index])
                     } else if working {
-                        ledger.evacuation.occupant(item.id)
+                        ledger
+                            .evacuation
+                            .occupant(item.id)
+                            .or_else(|| ledger.rescue.occupant(item.id))
                     } else {
                         None
                     };
-                    let available = if working && fitted && passenger.is_none() {
+                    let available = if working
+                        && fitted
+                        && passenger.is_none()
+                        && !ledger.rescue.reserved(item.id)
+                    {
                         grade.places()
                     } else {
                         0

@@ -82,6 +82,15 @@ impl World {
                         receipt.clue_id()?,
                     )
                 }),
+            self.custody_rescue()
+                .and_then(|snapshot| snapshot.clue)
+                .and_then(|receipt| {
+                    BaseClue::from_receipt(
+                        "l337.contract/custody-rescue",
+                        "custody-rescue-family-trace",
+                        receipt,
+                    )
+                }),
             self.outlook_passengers()
                 .and_then(|snapshot| snapshot.clue)
                 .filter(|receipt| receipt.owner == owner && receipt.hull == hull)

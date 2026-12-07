@@ -52,6 +52,10 @@ impl std::error::Error for FireError {}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PulseContact {
+    RescueBody {
+        body: super::RescueBody,
+        distance: f64,
+    },
     OutlookMarker {
         id: super::OutlookMarkerId,
         distance: f64,
@@ -421,6 +425,10 @@ impl World {
             .nearest_outlook_marker(pose, cap)
             .filter(|(_, d)| *d < cap && solid.is_none_or(|solid| *d < solid));
         let cap = outlook.map_or(cap, |(_, d)| d);
+        let rescue = self
+            .nearest_rescue_body(pose, cap)
+            .filter(|(_, d)| *d < cap && solid.is_none_or(|wall| *d < wall));
+        let cap = rescue.map_or(cap, |(_, d)| d);
         let mut practice = self.practice;
         let hit = practice.as_mut().and_then(|p| {
             p.contact_limited(
@@ -440,6 +448,16 @@ impl World {
                     distance,
                     first_hit,
                 },
+                distance,
+            ));
+        }
+        if let Some((body, distance)) = rescue {
+            if !self.orbital_surface_unobstructed(pose, distance) {
+                return Err(FireError::InvalidGeometry);
+            }
+            return Ok((
+                practice,
+                PulseContact::RescueBody { body, distance },
                 distance,
             ));
         }
@@ -666,10 +684,16 @@ impl World {
         if matches!(contact, PulseContact::OutlookMarker { .. }) && !self.outlook_hit_has_room() {
             return Err(FireError::SequenceExhausted);
         }
+        if matches!(contact, PulseContact::RescueBody { .. }) && !self.rescue_hit_has_room() {
+            return Err(FireError::SequenceExhausted);
+        }
         impact.commit(self)?;
         self.traffic = traffic;
         self.missiles = missiles;
         self.practice = practice;
+        if let PulseContact::RescueBody { body, .. } = contact {
+            self.record_rescue_hit(body, weapon, facing, emission);
+        }
         if let PulseContact::OutlookMarker { id, .. } = contact {
             self.record_outlook_laser_hit(id, weapon, facing, emission);
         }

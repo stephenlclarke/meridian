@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "g08-custody-rescue",
+  "undoBefore": [
+    "registered-orbital-evacuation"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/g08-custody-rescue/PROTECTED-CORE-INVERSE.json",
+  "sha256": "15a6f138bab2161360024505976523e37b6929269fcc9f17e6e25fb2b29beaff",
+  "base": "d84cacfb197e1d8000a673f19f570402a2a521f8",
+  "label": "Consented custody rescue"
+}

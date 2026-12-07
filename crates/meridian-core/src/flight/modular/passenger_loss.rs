@@ -11,6 +11,10 @@ pub(super) static ORBITAL_OUTLOOK: (&str, [(&str, &str); 2]) = (
     "avenor-orbital-outlook-01",
     [("lysa-renn", "Lysa Renn"), ("tovan-hale", "Tovan Hale")],
 );
+pub(super) static CUSTODY_RESCUE: (&str, [(&str, &str); 2]) = (
+    "cedamar-rescue-01",
+    [("neri-voss", "Neri Voss"), ("ilan-rook", "Ilan Rook")],
+);
 static ORBITAL_EVACUATION: (&str, [(&str, &str); 4]) = (
     "avenor-orbital-evacuation-01",
     [
@@ -59,6 +63,8 @@ impl World {
             CABIN_JOURNEY.1.as_slice()
         } else if batch == ORBITAL_OUTLOOK.0 {
             ORBITAL_OUTLOOK.1.as_slice()
+        } else if batch == CUSTODY_RESCUE.0 {
+            CUSTODY_RESCUE.1.as_slice()
         } else if batch == ORBITAL_EVACUATION.0 {
             ORBITAL_EVACUATION.1.as_slice()
         } else {

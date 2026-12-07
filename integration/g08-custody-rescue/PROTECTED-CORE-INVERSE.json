@@ -1,0 +1,273 @@
+{
+  "base": "d84cacfb197e1d8000a673f19f570402a2a521f8",
+  "files": {
+    "flight.rs": {
+      "afterSHA256": "57d691b0f84537024d5f1f482e7a85ec4cd647eb8bd210e847f2b3a10f946f3b",
+      "beforeSHA256": "594ff77b05b0e60c438841314b10e73946e5a018039632582567c47294d3c698",
+      "hunks": [
+        {
+          "after": "mod custody_rescue;\npub use custody_rescue::RescueBody;\n",
+          "before": "",
+          "offset": 391
+        },
+        {
+          "after": "    RescueAction, RescueActor, RescueReply, RescueSnapshot,\n",
+          "before": "",
+          "offset": 2721
+        },
+        {
+          "after": "    rescue_motion: Option<(u64, f64)>,\n",
+          "before": "",
+          "offset": 8922
+        },
+        {
+          "after": "            rescue_motion: None,\n",
+          "before": "",
+          "offset": 10908
+        },
+        {
+          "after": "        self.rescue_motion = None;\n",
+          "before": "",
+          "offset": 23459
+        },
+        {
+          "after": "        self.rescue_motion = match motion {\n            Some(solar::Motion::Active(input))\n                if next.motion_refusal.is_none()\n                    && self.state.mode == FlightMode::Flight\n                    && next.mode == FlightMode::Flight\n                    && completed_leg.is_none() =>\n            {\n                let (_, _, pitch, yaw, roll) = self.player_hull_kind().flight_rates();\n                Some((\n                    next.tick,\n                    f64::from(\n                        input.pitch.abs() * pitch + input.yaw.abs() * yaw + input.roll.abs() * roll,\n                    ),\n                ))\n            }\n            _ => None,\n        };\n",
+          "before": "",
+          "offset": 41537
+        }
+      ]
+    },
+    "flight/ammunition.rs": {
+      "afterSHA256": "42c752430918c2f0e796b19137e83864f4668571f47724f203bdedce49d08b1a",
+      "beforeSHA256": "6cb27ecbbb4c2436249f961dd957a870ee9ba4b1f680c39f7e44bd4fd98b1509",
+      "hunks": [
+        {
+          "after": "    if super::services::service_site(dock.system()).is_none() {\n        return Err(INVALID);\n    }\n    validate_dock_event(world, account, dock, tick, revision, previous)\n}\n\npub(super) fn validate_dock_event(\n    world: &World,\n    account: &CommanderAccount,\n    dock: DockContext,\n    tick: u64,\n    revision: u64,\n    previous: Option<(u64, u64, u64)>,\n) -> Result<(), SaveError> {\n",
+          "before": "",
+          "offset": 19359
+        },
+        {
+          "after": "",
+          "before": "        || super::services::service_site(dock.system()).is_none()\n",
+          "offset": 20185
+        }
+      ]
+    },
+    "flight/damage.rs": {
+      "afterSHA256": "22424412cc243fa3b2a62ecb12b47b66155101862e29628622dcd1890a9ea585",
+      "beforeSHA256": "502d6a1b28b8816de81586e2c43ab165bba2e9ebfeaf2985872675eeb7ffc83d",
+      "hunks": [
+        {
+          "after": "        .chain(world.rescue_laser_receipts())\n",
+          "before": "",
+          "offset": 20410
+        }
+      ]
+    },
+    "flight/emp/tests.rs": {
+      "afterSHA256": "79404413b29fa151014aedb3c7e5ed8bb4d4ce5e34553a768859942b29f1e227",
+      "beforeSHA256": "081890b337500920961fe60c48ed3c46c80b9cd0fab1c1e497fe62eec496a57e",
+      "hunks": [
+        {
+          "after": "        rescue_motion: w.rescue_motion,\n",
+          "before": "",
+          "offset": 25021
+        }
+      ]
+    },
+    "flight/modular.rs": {
+      "afterSHA256": "9d15f04d6226072ae24e41564793b80c928abc7aeefc0fbf5fec68ccf5a1ad12",
+      "beforeSHA256": "7e10b895fdb4c602ea09940effe846452a3505449d9975c185ee363fcc4426e2",
+      "hunks": [
+        {
+          "after": "#[cfg(test)]\npub(in crate::flight) use evacuation::tests::funded as funded_passenger_world;\nmod rescue;\npub use rescue::{RescueAction, RescueActor, RescueReply, RescueSnapshot};\n",
+          "before": "",
+          "offset": 400
+        },
+        {
+          "after": "    Rescue(RescueAction),\n",
+          "before": "",
+          "offset": 16797
+        },
+        {
+          "after": "    rescue_flight: rescue::RescueFlight,\n",
+          "before": "",
+          "offset": 20214
+        },
+        {
+          "after": "    rescue: rescue::Rescue,\n",
+          "before": "",
+          "offset": 21757
+        },
+        {
+          "after": "                + self.evacuation.reward()\n                + self.rescue.reward(),\n            self.passage.events + self.outlook.events + self.evacuation.events + self.rescue.events,\n",
+          "before": "                + self.evacuation.reward(),\n            self.passage.events + self.outlook.events + self.evacuation.events,\n",
+          "offset": 22148
+        },
+        {
+          "after": "                        || self.rescue.reserved(item)\n",
+          "before": "",
+          "offset": 35292
+        },
+        {
+          "after": "                ModuleAction::Rescue(action) => return self.apply_rescue(event, action),\n",
+          "before": "",
+          "offset": 37535
+        },
+        {
+          "after": "            } else if let ModuleAction::Rescue(action) = e.action {\n                match action {\n                    RescueAction::Accept\n                    | RescueAction::RequestReplies\n                    | RescueAction::BoardBoth => super::AccountEffect::ObserveFuel(\n                        cabins::receipt_fuel(e.item).ok_or(INVALID)?,\n                    ),\n                    RescueAction::ReceiveAll => super::AccountEffect::Reward(rescue::REWARD),\n                    _ => super::AccountEffect::Debit(0),\n                }\n",
+          "before": "",
+          "offset": 42169
+        },
+        {
+          "after": "        let mut boarded = [false; 4];\n        let mut aboard = [false; 4];\n",
+          "before": "        let mut boarded = [false; 3];\n        let mut aboard = [false; 3];\n",
+          "offset": 45107
+        },
+        {
+          "after": "            if let ModuleAction::Rescue(action) = event.action {\n                match action {\n                    RescueAction::Accept => {\n                        boarded[3] = true;\n                        aboard[3] = true;\n                    }\n                    RescueAction::ReceiveAll | RescueAction::ReturnSafely => aboard[3] = false,\n                    _ => {}\n                }\n            }\n",
+          "before": "",
+          "offset": 45318
+        },
+        {
+          "after": "            let validate = if matches!(e.action, ModuleAction::Rescue(_)) {\n                super::ammunition::validate_dock_event\n            } else {\n                super::ammunition::validate_berth_event\n            };\n            validate(\n",
+          "before": "            super::ammunition::validate_berth_event(\n",
+          "offset": 49181
+        },
+        {
+          "after": "            if let ModuleAction::Rescue(action) = e.action {\n                world\n                    .jump_journal\n                    .validate_passenger_berth(e.dock, e.tick)?;\n                if self.history.current_berth_at(e.tick) != Some(e.dock) {\n                    return Err(INVALID);\n                }\n                ledger\n                    .rescue\n                    .validate_context(world, *e, action)\n                    .map_err(|_| INVALID)?;\n            }\n",
+          "before": "",
+          "offset": 54489
+        },
+        {
+          "after": "        ledger.rescue.validate_captures(world)?;\n",
+          "before": "",
+          "offset": 62901
+        },
+        {
+          "after": "                ModuleAction::Rescue(action) => w.u8(64 + action as u8),\n",
+          "before": "",
+          "offset": 68799
+        },
+        {
+          "after": "        }\n        if self\n            .events\n            .iter()\n            .any(|e| e.action == ModuleAction::Rescue(RescueAction::Accept))\n        {\n            self.rescue_flight.write(w);\n",
+          "before": "",
+          "offset": 72343
+        },
+        {
+          "after": "                64..=69 => ModuleAction::Rescue(RescueAction::ALL[usize::from(tag - 64)]),\n",
+          "before": "",
+          "offset": 76889
+        },
+        {
+          "after": "        let rescue_flight = if events\n            .iter()\n            .any(|e| e.action == ModuleAction::Rescue(RescueAction::Accept))\n        {\n            rescue::RescueFlight::read(r)?\n        } else {\n            Default::default()\n        };\n",
+          "before": "",
+          "offset": 78208
+        },
+        {
+          "after": "            rescue_flight,\n",
+          "before": "",
+          "offset": 78826
+        },
+        {
+          "after": "        let market = if matches!(action, ModuleAction::Rescue(_)) {\n            self.station_command_admission(tick)\n                .map_err(|_| ModuleError::BerthRequired)?;\n            None\n        } else {\n            Some(\n                self.current_service_facts(tick)\n                    .map_err(|_| ModuleError::BerthRequired)?\n                    .site,\n            )\n        };\n",
+          "before": "        let facts = self\n            .current_service_facts(tick)\n            .map_err(|_| ModuleError::BerthRequired)?;\n",
+          "offset": 87975
+        },
+        {
+          "after": "                .offer(market.ok_or(ModuleError::BerthRequired)?)\n",
+          "before": "                .offer(facts.site)\n",
+          "offset": 90387
+        },
+        {
+          "after": "        if (matches!(action.passenger_action(), Some((PassengerAction::Board, _)))\n            || action == ModuleAction::Rescue(RescueAction::Accept))\n",
+          "before": "        if matches!(action.passenger_action(), Some((PassengerAction::Board, _)))\n",
+          "offset": 91039
+        },
+        {
+          "after": "            ModuleAction::Rescue(action) => rescue::receipt_data(self, action)?,\n",
+          "before": "",
+          "offset": 91345
+        },
+        {
+          "after": "        }\n        if let ModuleAction::Rescue(rescue) = action {\n            ledger.rescue.validate_context(self, event, rescue)?;\n",
+          "before": "",
+          "offset": 92494
+        },
+        {
+          "after": "                ModuleAction::Rescue(action) => rescue::receipt_data(self, action)?,\n",
+          "before": "",
+          "offset": 95935
+        },
+        {
+          "after": "        let account = if let ModuleAction::Rescue(action) = review.action {\n            current.prepare_passage_action(if action == RescueAction::ReceiveAll {\n                rescue::REWARD\n            } else {\n                0\n            })\n        } else if let Some((action, family)) = review.action.passenger_action() {\n",
+          "before": "        let account = if let Some((action, family)) = review.action.passenger_action() {\n",
+          "offset": 98045
+        },
+        {
+          "after": "            item: if review.action.passenger_action().is_some()\n                || matches!(review.action, ModuleAction::Rescue(_))\n            {\n",
+          "before": "            item: if review.action.passenger_action().is_some() {\n",
+          "offset": 99850
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "afterSHA256": "11bd0f0701601061897443745542ca0b9133d9a51d39ef10602ba43a57fa5e1c",
+      "beforeSHA256": "521b28633e810d5b00658c8da203a92edf2f33c6696ee293eb42580e80972d33",
+      "hunks": [
+        {
+          "after": "            rescue_motion: None,\n",
+          "before": "",
+          "offset": 23625
+        }
+      ]
+    },
+    "flight/weapons.rs": {
+      "afterSHA256": "4d89e1096327c182d0e8f6f19c9a98d0beb7af483ee03da714aee4f4d8e0d6a8",
+      "beforeSHA256": "c7903ccd6f10e622cc62106f2c145a1c7bf94cf680db8042e2c0b8f47a1b8d7f",
+      "hunks": [
+        {
+          "after": "    RescueBody {\n        body: super::RescueBody,\n        distance: f64,\n    },\n",
+          "before": "",
+          "offset": 2135
+        },
+        {
+          "after": "        let rescue = self\n            .nearest_rescue_body(pose, cap)\n            .filter(|(_, d)| *d < cap && solid.is_none_or(|wall| *d < wall));\n        let cap = rescue.map_or(cap, |(_, d)| d);\n",
+          "before": "",
+          "offset": 16279
+        },
+        {
+          "after": "                distance,\n            ));\n        }\n        if let Some((body, distance)) = rescue {\n            if !self.orbital_surface_unobstructed(pose, distance) {\n                return Err(FireError::InvalidGeometry);\n            }\n            return Ok((\n                practice,\n                PulseContact::RescueBody { body, distance },\n",
+          "before": "",
+          "offset": 17056
+        },
+        {
+          "after": "        if matches!(contact, PulseContact::RescueBody { .. }) && !self.rescue_hit_has_room() {\n            return Err(FireError::SequenceExhausted);\n        }\n",
+          "before": "",
+          "offset": 26016
+        },
+        {
+          "after": "        if let PulseContact::RescueBody { body, .. } = contact {\n            self.record_rescue_hit(body, weapon, facing, emission);\n        }\n",
+          "before": "",
+          "offset": 26305
+        }
+      ]
+    },
+    "lib.rs": {
+      "afterSHA256": "73d6b259cd36aeed9ebac93cb2afea9dd7bf7fa6b058b34c0d8b718fda2bbc25",
+      "beforeSHA256": "d7a95b3ad2c3b9f1f27c70b057ac17a51835d2e80c41df13e1146ea43db6f34b",
+      "hunks": [
+        {
+          "after": "pub use flight::RescueBody;\n",
+          "before": "",
+          "offset": 906
+        },
+        {
+          "after": "    RescueAction, RescueActor, RescueReply, RescueSnapshot,\n",
+          "before": "",
+          "offset": 6311
+        }
+      ]
+    }
+  }
+}

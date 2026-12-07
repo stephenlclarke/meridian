@@ -226,50 +226,66 @@ pub const PRACTICE_VERTEX_COUNT: usize = 3 * 6 * 6;
 
 pub fn outlook_vertices() -> Result<&'static [Vertex], String> {
     static GEOMETRY: std::sync::LazyLock<Result<Vec<Vertex>, String>> =
-        std::sync::LazyLock::new(|| {
-            let raw = include_bytes!("../../../integration/sh040-newt-escape-pod/NEWT-STUDIO.json");
-            let hull = meridian_core::hull_package::HullPackage::from_json(raw)
-                .map_err(|error| error.to_string())?;
-            if hull.id() != "SH040" || hull.detail.triangles.len() != hull.face_materials.len() {
-                return Err("Outlook marker geometry does not match SH040".into());
-            }
-            let mut vertices = Vec::with_capacity(hull.detail.triangles.len() * 3);
-            for (triangle, material) in hull.detail.triangles.iter().zip(hull.face_materials) {
-                let rgb = hull
-                    .materials
-                    .get(material)
-                    .ok_or("Missing Outlook marker material")?
-                    .rgb;
-                for index in triangle {
-                    let point = hull
-                        .detail
-                        .vertices
-                        .get(*index)
-                        .ok_or("Missing Outlook marker vertex")?;
-                    vertices.push(Vertex {
-                        position: point.map(|value| value as f32),
-                        color: rgb.map(|value| f32::from(value) / 255.0),
-                    });
-                }
-            }
-            Ok(vertices)
-        });
+        std::sync::LazyLock::new(|| newt_vertices(false));
     GEOMETRY.as_deref().map_err(Clone::clone)
 }
 
-pub fn append_outlook_markers(
+pub fn rescue_vertices() -> Result<&'static [Vertex], String> {
+    static GEOMETRY: std::sync::LazyLock<Result<Vec<Vertex>, String>> =
+        std::sync::LazyLock::new(|| newt_vertices(true));
+    GEOMETRY.as_deref().map_err(Clone::clone)
+}
+
+fn newt_vertices(calibrated: bool) -> Result<Vec<Vertex>, String> {
+    let raw = include_bytes!("../../../integration/sh040-newt-escape-pod/NEWT-STUDIO.json");
+    let hull = meridian_core::hull_package::HullPackage::from_json(raw)
+        .map_err(|error| error.to_string())?;
+    if hull.id() != "SH040" || hull.detail.triangles.len() != hull.face_materials.len() {
+        return Err("Outlook marker geometry does not match SH040".into());
+    }
+    let mut vertices = Vec::with_capacity(hull.detail.triangles.len() * 3);
+    for (triangle, material) in hull.detail.triangles.iter().zip(hull.face_materials) {
+        let rgb = hull
+            .materials
+            .get(material)
+            .ok_or("Missing Outlook marker material")?
+            .rgb;
+        for index in triangle {
+            let point = hull
+                .detail
+                .vertices
+                .get(*index)
+                .ok_or("Missing Outlook marker vertex")?;
+            vertices.push(Vertex {
+                position: point.map(|value| {
+                    (value
+                        * if calibrated {
+                            hull.metres_per_unit
+                        } else {
+                            1.0
+                        }) as f32
+                }),
+                color: rgb.map(|value| f32::from(value) / 255.0),
+            });
+        }
+    }
+    Ok(vertices)
+}
+
+pub fn append_newt_bodies(
+    vertices: &[Vertex],
     snapshot: &Snapshot,
     station: StationRender<'_>,
-    markers: &[meridian_core::OutlookMarker],
+    poses: impl Iterator<Item = meridian_core::docking::RigidPose>,
     output: &mut Vec<Vertex>,
 ) -> Result<(), String> {
-    if markers.is_empty() {
+    let mut poses = poses.peekable();
+    if poses.peek().is_none() {
         return Ok(());
     }
     let camera = camera_for(snapshot, station)?;
-    let vertices = outlook_vertices()?;
-    for marker in markers {
-        append_mesh(vertices, marker.pose, &camera, output)?;
+    for pose in poses {
+        append_mesh(vertices, pose, &camera, output)?;
     }
     Ok(())
 }
@@ -565,6 +581,19 @@ pub fn apply_flight_view(view: meridian_core::FlightView, vertices: &mut [Vertex
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn custody_rescue_renders_every_original_corner_in_metres() {
+        let optics = super::outlook_vertices().unwrap_or_else(|error| panic!("{error}"));
+        let rescue = super::rescue_vertices().unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(rescue.len(), 416 * 3);
+        assert_eq!(rescue.len(), optics.len());
+        for (visual, body) in optics.iter().zip(rescue) {
+            assert_eq!(visual.color, body.color);
+            for (raw, metres) in visual.position.into_iter().zip(body.position) {
+                assert!((metres - raw * 60.0 / 19.0).abs() < 2e-7);
+            }
+        }
+    }
     #[test]
     fn actual_missile_renders_original_mesh_then_removes_ended_body() {
         let mut world =
