@@ -45,6 +45,15 @@ pub(crate) fn marker_surface_distance_up_to(
     marker: RigidPose,
     limit: f64,
 ) -> Option<f64> {
+    mesh_ray_distance(ray, marker, limit, &MARKER_TRIANGLES)
+}
+
+pub(crate) fn mesh_ray_distance(
+    ray: RigidPose,
+    marker: RigidPose,
+    limit: f64,
+    triangles: &[[Vec3; 3]],
+) -> Option<f64> {
     if !ray.orientation.is_valid_rotation() || !marker.orientation.is_valid_rotation() {
         return None;
     }
@@ -58,7 +67,7 @@ pub(crate) fn marker_surface_distance_up_to(
         direction.y / length,
         direction.z / length,
     );
-    MARKER_TRIANGLES
+    triangles
         .iter()
         .filter_map(|&[a, b, c]| triangle_distance(origin, direction, a, b, c, limit))
         .min_by(f64::total_cmp)

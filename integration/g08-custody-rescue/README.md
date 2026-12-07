@@ -6,7 +6,9 @@ Launch and select the salvage target filter. Select Neri Voss’s capsule or Ila
 
 Return the recovered person to Cedamar and select **Receive capsule**. Recover the other capsule and return that person to care. Select **Request both survivors’ transport replies**, inspect their answers and then select **Board both consenting survivors**. The original emergency record lies 4 km above the station axis and 24 km forward. Recover it with the same fitted intake.
 
-Fly directly to Celalen, enter its main orbital and select **Receive both people and their record**. Reception pays 1,020 CR and records the custody-rescue clue once. At Cedamar, **Return safely and close** ends the contract without payment.
+Fly directly to Celalen, enter its main orbital and select **Receive both people and their record**. Reception pays 1,020 CR and adds the custody-rescue clue to the Unwritten Route journal. Both persist after Continue. At Cedamar, **Return safely and close** ends the contract without payment.
+
+The cockpit and target display show the detailed SH040 artwork at its original calibration of 60/19 metres per unit. Laser hits use the calibrated native shell. The intake checks clearance for that whole shell.
 
 The frozen definition names both people and fixes the source, receiver, three stationary SH040 actors and final payment. [Original source pins](SOURCE.json)
 

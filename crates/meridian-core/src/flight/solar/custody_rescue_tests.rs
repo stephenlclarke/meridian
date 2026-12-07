@@ -179,9 +179,23 @@ fn earned_custody_rescue_delivers_two_people_and_original_record_once() {
     }
     crate::flight::missiles::tests::dock(&mut w);
     checkpoint("celalen-before-reception", &w);
+    let rescue_clue = |clue: &crate::unwritten_route::BaseClue| {
+        clue.source_id == "l337.contract/custody-rescue"
+            && clue.clue_id == "custody-rescue-family-trace"
+    };
+    assert!(
+        w.unwritten_route_clue_progress()
+            .unwrap()
+            .missing
+            .iter()
+            .any(rescue_clue)
+    );
     rescue(&mut w, ReceiveAll);
     assert_eq!(w.service_snapshot().unwrap().used_tonnes, cabin_load);
     w = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();
+    let journal = w.unwritten_route_clue_progress().unwrap();
+    assert!(journal.earned.iter().any(rescue_clue));
+    assert!(!journal.missing.iter().any(rescue_clue));
     assert_eq!(w.credits_tenths(), Some(start + 10_200));
     assert_eq!(
         w.custody_rescue().unwrap().clue,

@@ -41,20 +41,40 @@ impl RescueBody {
 
 // The original intake tests a sphere enclosing the WHOLE calibrated collision shell.
 // G05 reads the unscaled detailed artwork for its different, optical observation.
-static SHELL_RADIUS: LazyLock<Option<f64>> = LazyLock::new(|| {
+struct RescueShell {
+    triangles: Vec<[Vec3; 3]>,
+    radius: f64,
+}
+
+static SHELL: LazyLock<Option<RescueShell>> = LazyLock::new(|| {
     let bytes = include_bytes!("../../../../../integration/sh040-newt-escape-pod/NEWT-STUDIO.json");
     let hull = HullPackage::from_json(bytes).ok()?;
-    Some(
-        hull.native
-            .vertices
-            .iter()
-            .map(|v| {
-                let [x, y, z] = v.map(|n| n * hull.metres_per_unit);
-                x.hypot(y).hypot(z)
-            })
-            .fold(0., f64::max),
-    )
+    let vertices: Vec<_> = hull
+        .native
+        .vertices
+        .iter()
+        .map(|v| {
+            let [x, y, z] = v.map(|n| n * hull.metres_per_unit);
+            Vec3::new(x, y, z)
+        })
+        .collect();
+    let radius = vertices.iter().map(|v| v.dot(*v).sqrt()).fold(0., f64::max);
+    let triangles = hull
+        .native
+        .triangles
+        .iter()
+        .map(|t| t.map(|i| vertices[i]))
+        .collect();
+    Some(RescueShell { radius, triangles })
 });
+
+pub(in crate::flight) fn rescue_surface_distance(
+    ray: RigidPose,
+    actor: RigidPose,
+    limit: f64,
+) -> Option<f64> {
+    crate::orbital_observation::mesh_ray_distance(ray, actor, limit, &SHELL.as_ref()?.triangles)
+}
 
 /// Original G08 post-motion aperture. All three authored targets have zero
 /// velocity and zero spin. The pilot's angular motion moves the intake arm.
@@ -63,7 +83,7 @@ pub(in crate::flight) fn inside_aperture(
     relative_speed: f64,
     pilot_angular_speed: f64,
 ) -> bool {
-    let Some(radius) = *SHELL_RADIUS else {
+    let Some(radius) = SHELL.as_ref().map(|s| s.radius) else {
         return false;
     };
     const INTAKE: Vec3 = Vec3::new(0., -45., 55.);
@@ -86,8 +106,27 @@ mod tests {
     use super::*;
 
     #[test]
+    fn custody_rescue_beam_hits_the_calibrated_native_shell_outside_the_optical_marker() {
+        let pose = |x, z| RigidPose {
+            position: Vec3::new(x, 0., z),
+            orientation: crate::docking::Basis3::IDENTITY,
+        };
+        let actor = pose(0., 100.);
+        let distance = rescue_surface_distance(pose(0., 0.), actor, 100.).expect("native shell");
+        assert!((distance - 98.8).abs() < 1e-8);
+        let off_axis = pose(0.30, 0.);
+        assert!(crate::orbital_observation::marker_surface_distance(off_axis, actor).is_none());
+        assert!(rescue_surface_distance(off_axis, actor, 101.).is_some());
+        assert!(rescue_surface_distance(off_axis, actor, 98.).is_none());
+    }
+
+    #[test]
     fn three_attained_cedamar_intakes_use_the_original_calibrated_shell() {
-        assert!(SHELL_RADIUS.is_some_and(|radius| (radius - 1.2937968346334285).abs() < 1e-12));
+        assert!(
+            SHELL
+                .as_ref()
+                .is_some_and(|shell| (shell.radius - 1.2937968346334285).abs() < 1e-12)
+        );
         for p in [
             Vec3::new(-0.25537372483135523, -44.99661254801714, 69.58007811586788),
             Vec3::new(0.25537372483135523, -44.99661254801714, 69.58007811586788),

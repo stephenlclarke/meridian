@@ -2,9 +2,9 @@
 use super::super::{laser_slots, outlook::Sample};
 use super::{INVALID, Rescue, RescueBody, World};
 use crate::docking::RigidPose;
+use crate::flight::custody_rescue::rescue_surface_distance;
 use crate::flight::{FlightView, OrdinaryWeapon};
 use crate::navigation::SystemId;
-use crate::orbital_observation::marker_surface_distance_up_to;
 use crate::save::{Reader, SaveError, Writer};
 
 const STARTING_ENERGY: u16 = 7_000;
@@ -95,7 +95,7 @@ impl Damage {
                 || h.pose
                     .ray()
                     .and_then(|ray| {
-                        marker_surface_distance_up_to(
+                        rescue_surface_distance(
                             h.facing.laser_ray(ray),
                             h.body.station_pose(station),
                             crate::PULSE_RANGE,
@@ -139,7 +139,7 @@ impl World {
         self.rescue_actors()
             .into_iter()
             .filter_map(|a| {
-                marker_surface_distance_up_to(ray, a.pose, limit).map(|distance| (a.body, distance))
+                rescue_surface_distance(ray, a.pose, limit).map(|distance| (a.body, distance))
             })
             .min_by(|a, b| a.1.total_cmp(&b.1))
     }

@@ -480,9 +480,8 @@ impl Renderer {
                         self.target_mule_mesh.as_deref().unwrap_or(&[])
                     }
                     meridian_core::TargetMode::Tracking => self.ship.as_slice(),
-                    meridian_core::TargetMode::Outlook | meridian_core::TargetMode::Rescue => {
-                        mesh::outlook_vertices()?
-                    }
+                    meridian_core::TargetMode::Rescue => mesh::rescue_vertices()?,
+                    meridian_core::TargetMode::Outlook => mesh::outlook_vertices()?,
                     meridian_core::TargetMode::Work(
                         meridian_core::equipment::WorkTargetRole::WreckTracking,
                     ) => self.ship.as_slice(),
@@ -719,12 +718,17 @@ impl Renderer {
         }
         if let Some(station) = station {
             mesh::append_newt_bodies(
+                mesh::outlook_vertices()?,
                 snapshot,
                 station,
-                outlook
-                    .iter()
-                    .map(|m| m.pose)
-                    .chain(rescue.iter().map(|a| a.pose)),
+                outlook.iter().map(|m| m.pose),
+                &mut self.frame,
+            )?;
+            mesh::append_newt_bodies(
+                mesh::rescue_vertices()?,
+                snapshot,
+                station,
+                rescue.iter().map(|a| a.pose),
                 &mut self.frame,
             )?;
             mesh::append_missiles(snapshot, station, missiles, &mut self.frame)?;
