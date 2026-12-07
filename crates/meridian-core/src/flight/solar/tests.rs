@@ -1861,6 +1861,17 @@ fn c08_same_physical_ark_accelerates_and_crosses_its_own_disk_before_fuel_debit(
     let review = carrier.review_wayfarer_induction().unwrap();
     assert_eq!(review.action(), crate::InductionAction::ReceiveArk);
     let before = carrier.save_bytes().unwrap();
+    // Optional native handoff. Export only this earned state into a new file.
+    if let Some(path) = std::env::var_os("MERIDIAN_C08_LARERIA_EXPORT") {
+        use std::io::Write;
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(path)
+            .unwrap();
+        file.write_all(&before).unwrap();
+        file.sync_all().unwrap();
+    }
     assert!(
         carrier
             .confirm_wayfarer_induction(&review, |_| Err::<(), _>("disk full".into()))

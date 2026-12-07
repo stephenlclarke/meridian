@@ -63,6 +63,17 @@
         }
       ]
     },
+    "flight/services.rs": {
+      "beforeSHA256": "3388c0d521e94499637ab93e8db11327576d1be753359791692ba4ead3ebfe26",
+      "afterSHA256": "86f5c5a34d773dde18fc2c3e2fe65d7c3dbbe005cbd7686332727b857ff85c1c",
+      "hunks": [
+        {
+          "offset": 1768,
+          "before": "",
+          "after": "            }\n            if self.wayfarer_ark_returned_escrow_tenths().is_some() {\n                return self.wayfarer_vault_key_state();\n            }\n            if station == SystemId::LARERIA && self.ark_ready_at_lareria() {\n                return Some(\n                    \"Lareria receiving: review the registered ark and original loaned key.\",\n                );\n"
+        }
+      ]
+    },
     "lib.rs": {
       "beforeSHA256": "76148f6a41f21e4e91902b108b4c554da16b77f8aaba4a5a75d9ff5853d15575",
       "afterSHA256": "19a297e3de5c8791314abe8ea656ca26d68e8e84548214612b57d9c5d2763004",
