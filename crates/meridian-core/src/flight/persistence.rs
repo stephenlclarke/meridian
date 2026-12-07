@@ -529,6 +529,10 @@ impl World {
                                                             self.c08
                                                                 .rescue_onward
                                                                 .encode(&mut w)?;
+                                                            w.option(
+                                                                self.c08.crew_received.as_ref(),
+                                                                |w, row| row.encode(w),
+                                                            );
                                                         }
                                                     }
                                                 }
