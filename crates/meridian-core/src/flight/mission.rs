@@ -144,7 +144,7 @@ impl World {
     pub fn logged_main_station_systems(&self) -> Option<Vec<SystemId>> {
         self.commander_account.as_ref()?;
         self.state.station?;
-        Some(self.jump_journal.visited_systems())
+        Some(self.jump_journal.visited_systems(self.state.tick))
     }
 
     pub fn mission_snapshot(&self) -> Option<MissionSnapshot> {

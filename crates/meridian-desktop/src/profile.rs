@@ -662,6 +662,36 @@ impl Profile {
         Ok(publication_message(published, message.into()).unwrap_or_else(|warning| warning))
     }
 
+    pub(crate) fn review_venn(&self) -> Result<meridian_core::GlassMeridianReview, String> {
+        self.require_profile()?;
+        if !self.playing || self.store.is_none() {
+            return Err("Choose a writable commander save first.".into());
+        }
+        self.world.review_glass_meridian().map_err(str::to_owned)
+    }
+
+    pub(crate) fn accept_venn(
+        &mut self,
+        review: &meridian_core::GlassMeridianReview,
+    ) -> Result<String, String> {
+        let store = self
+            .store
+            .as_ref()
+            .ok_or("Choose a writable commander save first.")?;
+        let published = self
+            .world
+            .prepare_glass_meridian(review)?
+            .publish_with(|bytes| store.save(bytes, MAX_SAVE_FILE_BYTES))
+            .map_err(|e| e.to_string())?;
+        self.has_save = true;
+        self.session.invalidate();
+        Ok(publication_message(
+            published,
+            "Venn commission accepted. Read both certified Renas clocks.".into(),
+        )
+        .unwrap_or_else(|warning| warning))
+    }
+
     pub(crate) fn identify_visible_ship(
         &mut self,
         actor: meridian_core::traffic::NpcSnapshot,

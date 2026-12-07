@@ -267,6 +267,7 @@ impl World {
         let practice_count = self.practice_history.len() + usize::from(self.practice.is_some());
         (
             records
+                + usize::from(self.glass_meridian.is_some())
                 + passenger_records
                 + t04_records
                 + practice_count
@@ -280,6 +281,9 @@ impl World {
                 + usize::from(self.active_freight_job().is_some())
                 + usize::from(self.practice.is_some_and(|p| !p.reception_is_terminal())),
         )
+    }
+    pub(super) fn original_mission_has_record_capacity(&self) -> bool {
+        self.original_service_occupancy().0 < MAX_RECORDS
     }
     pub(super) fn original_service_has_capacity(&self) -> bool {
         let (records, active) = self.original_service_occupancy();

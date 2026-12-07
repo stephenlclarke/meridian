@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "glass-meridian-commission",
+  "undoBefore": [
+    "glass-meridian-opening"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/glass-meridian-commission/PROTECTED-CORE-INVERSE.json",
+  "sha256": "47ac6b3cb188885193fc3c2ca9a1a3a634c8abd2cc4f6d3ff136684220b67c80",
+  "base": "f49b83e0b8d3e042de226f9d32c7553f27df599e",
+  "label": "Captain Venn commission"
+}

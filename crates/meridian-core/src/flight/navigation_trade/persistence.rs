@@ -25,7 +25,9 @@ impl State {
         t02: (usize, usize),
     ) -> Result<(), SaveError> {
         let (passenger_records, passenger_active) = commerce.modular.passenger_occupancy();
+        let glass = usize::from(world.glass_meridian.is_some());
         let records = self.attempts.len()
+            + glass
             + passenger_records
             + t01.0
             + t02.0

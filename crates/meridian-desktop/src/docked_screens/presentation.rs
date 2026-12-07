@@ -115,6 +115,7 @@ pub(crate) fn commander_frame(
     profile: &crate::profile::Profile,
     v: Viewport,
     notice: Option<&str>,
+    venn_review: bool,
 ) -> Frame {
     use meridian_core::{FlightMode, navigation::OriginalNavigation};
 
@@ -128,6 +129,32 @@ pub(crate) fn commander_frame(
         0,
     );
     let canvas = v.canvas();
+    if venn_review {
+        label(
+            &mut f,
+            "THE GLASS MERIDIAN",
+            16.0,
+            10.0,
+            Ink::Yellow,
+            canvas,
+        );
+        let lines = [
+            "Captain Elara Venn | Avenor main orbital",
+            "Three crews nearly died without either pilot making a navigation error. I need measurements, not a convenient suspect.",
+            "Read both certified Renas clock beacons. Keep the original recorder through the investigation.",
+            "The fee is 4,800 CR after Venn receives the complete evidence and the original recorder at Avenor.",
+            "Enter Confirm commission | B Back",
+        ];
+        let area = Rect::new(16.0, 56.0, v.width - 32.0, v.height - 64.0);
+        let mut y = area.y;
+        for line in lines {
+            for row in wrapped(line, (area.width / 7.5) as usize) {
+                label(&mut f, row, area.x, y, Ink::White, area);
+                y += 18.0;
+            }
+        }
+        return f;
+    }
     label(&mut f, "COMMANDER DETAILS", 16.0, 10.0, Ink::Yellow, canvas);
     f.lines.push(Line {
         from: [16.0, 45.0],
@@ -223,7 +250,13 @@ pub(crate) fn commander_frame(
                 Ink::Cyan,
                 canvas,
             );
-            "L Launch | Ctrl+S Save | Ctrl+R Reload"
+            if berth
+                .is_some_and(|dock| dock.system() == meridian_core::navigation::SystemId::AVENOR)
+            {
+                "V Captain Venn | L Launch | Ctrl+S Save | Ctrl+R Reload"
+            } else {
+                "L Launch | Ctrl+S Save | Ctrl+R Reload"
+            }
         } else {
             "Enter Resume flight | Ctrl+S Save | Ctrl+R Reload"
         }

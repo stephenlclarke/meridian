@@ -43,6 +43,13 @@ struct Observation {
 pub(in crate::flight) struct State(Vec<Observation>);
 
 impl State {
+    pub(in crate::flight) fn count_at(&self, tick: u64) -> usize {
+        self.0
+            .iter()
+            .filter(|observation| observation.scene.world_tick <= tick)
+            .count()
+    }
+
     pub(in crate::flight) fn is_empty(&self) -> bool {
         self.0.is_empty()
     }

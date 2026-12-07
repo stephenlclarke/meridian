@@ -2056,3 +2056,49 @@ fn shift_j_shows_the_actual_earned_cabin_journey_after_cold_profile_continue() {
     );
     assert_eq!(ok(app.game.world.save_bytes()), before);
 }
+
+#[test]
+fn glass_meridian_venn_commander_keys_review_back_confirm_and_continue() {
+    let directory = TestDirectory::new();
+    let slot = directory.0.join("commander.meridian");
+    let eligible =
+        include_bytes!("../../../meridian-core/tests/fixtures/glass-meridian-eligible-v17.bin");
+    ok(std::fs::write(&slot, eligible));
+    let mut profile = open(&directory.0);
+    ok(profile.continue_saved());
+    let mut app = App::with_profile(profile);
+    app.commander_open = true;
+    assert!(app.commander_key(KeyCode::KeyV));
+    let viewport = ui::Viewport::new(800.0, 600.0).unwrap_or_else(|| panic!("viewport"));
+    let terms = ui::commander_frame(&app.game, viewport, None, app.venn_review.is_some());
+    assert!(
+        terms
+            .labels
+            .iter()
+            .any(|line| line.text.contains("Captain Elara Venn"))
+    );
+    assert!(
+        terms
+            .labels
+            .iter()
+            .any(|line| line.text.contains("4,800 CR"))
+    );
+    assert!(app.commander_key(KeyCode::KeyB));
+    assert!(app.venn_review.is_none());
+    assert_eq!(ok(std::fs::read(&slot)), eligible);
+    assert!(app.commander_key(KeyCode::KeyV));
+    app.focused = false;
+    app.reset_input();
+    assert!(app.venn_review.is_none());
+    assert_eq!(ok(std::fs::read(&slot)), eligible);
+    app.focused = true;
+    assert!(app.commander_key(KeyCode::KeyV));
+    assert!(app.commander_key(KeyCode::Enter));
+    assert!(app.game.world.glass_meridian_accepted());
+    drop(app);
+    let mut reopened = open(&directory.0);
+    ok(reopened.continue_saved());
+    assert!(reopened.world.glass_meridian_accepted());
+    assert!(reopened.review_venn().is_err());
+    assert_eq!(reopened.world.credits_tenths(), Some(13_639));
+}

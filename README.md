@@ -24,7 +24,7 @@ In a normal Fleet commander slot, dock and press **Ctrl+Shift+X**. Choose **Acti
 
 ## Original Glass Meridian investigation
 
-The mission log records distinct main orbitals visited and ship types identified through fitted targeting. See the [original Glass Meridian campaign](docs/GLASS-MERIDIAN.md) for the nine stages and current port status.
+The mission log records distinct main orbitals visited and ship types identified through fitted targeting. At Avenor main orbital, open Commander Details and press **V** to review Captain Venn’s commission. See the [original Glass Meridian campaign](docs/GLASS-MERIDIAN.md) for the nine stages and current port status.
 
 ## Goshawk Explorer in the Ship Showroom
 

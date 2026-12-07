@@ -534,6 +534,9 @@ impl Session {
                     world.identified_ship_count()
                 ));
             }
+            if world.glass_meridian_accepted() {
+                lines.push("VENN COMMISSION | Read both certified clocks at Renas.".into());
+            }
             if let Some(ledger) = world.practice_ledger_snapshot() {
                 let count = |outcome| {
                     ledger

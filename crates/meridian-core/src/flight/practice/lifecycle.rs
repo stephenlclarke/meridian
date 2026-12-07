@@ -262,6 +262,7 @@ impl World {
             + usize::from(current.is_some_and(|p| !p.reception_is_terminal()));
         (
             records
+                + usize::from(self.glass_meridian.is_some())
                 + history.len()
                 + usize::from(current.is_some())
                 + t01_records

@@ -77,7 +77,9 @@ pub use combat::{
 pub use shield::ShieldGrade;
 mod equipment;
 pub use equipment::{EquipmentPreparationError, PreparedEquipment};
+mod glass_meridian;
 mod mission;
+pub use glass_meridian::GlassMeridianReview;
 mod persistence;
 mod practice;
 pub use practice::{
@@ -198,6 +200,7 @@ pub struct World {
     traffic: crate::traffic::State,
     targeting: targeting::State,
     discovery: targeting::discovery::State,
+    glass_meridian: Option<glass_meridian::Permission>,
     auto_docking: Option<auto_docking::Phase>,
     goshawk_validation: Option<goshawk_validation::Approach>,
     mule_validation: Option<crate::traffic::mule_validation::State>,
@@ -253,6 +256,7 @@ impl World {
             traffic: crate::traffic::State::default(),
             targeting: targeting::State::default(),
             discovery: Default::default(),
+            glass_meridian: None,
             auto_docking: None,
             goshawk_validation: None,
             mule_validation: None,
