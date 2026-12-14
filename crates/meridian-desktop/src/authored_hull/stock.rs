@@ -190,6 +190,12 @@ const DESCRIPTORS: &[StockDescriptor] = stock_registry! {
         fnv: 0xc92a_0036_3138_2c1b,
         export_fnv: Some(0x32b7_c3fd_2e9a_e7f3),
     },
+    stock_package!(
+        SH034,
+        "Frog Station",
+        "integration/sh034-frog-station/SH034-STUDIO.json",
+        0xa086_c50e_ae11_2a12
+    ),
     StockDescriptor {
         model: AvailableModel {
             object: "SH035",
@@ -554,6 +560,11 @@ const DESCRIPTORS: &[StockDescriptor] = stock_registry! {
         "Cavy Racer",
         "integration/sh101-cavy-racer/CAVY-RACER-STUDIO.json",
         0x1474_312d_3f6b_cd46
+    ),
+    SH102 => (
+        "Dhole Haven",
+        "integration/sh102-dhole-haven/SH102-STUDIO.json",
+        0x7ed9_725c_342c_3827
     ),
     SH103 => (
         "Redtail Mk III",
@@ -927,7 +938,7 @@ mod tests {
     #[test]
     fn every_stock_descriptor_authenticates_its_own_source_and_real_preview() {
         let catalogue = ok(crate::docked_screens::Catalogue::bundled());
-        assert_eq!(STOCK_MODELS.len(), 138);
+        assert_eq!(STOCK_MODELS.len(), 140);
         assert!(
             STOCK_MODELS
                 .windows(2)
@@ -935,8 +946,8 @@ mod tests {
             "stock models must retain catalogue identity order"
         );
         for held in [
-            "SH102", "SH112", "SH113", "SH114", "SH115", "SH116", "SH117", "SH118", "SH119",
-            "SH120", "SH121", "SH122", "SH123", "SH124", "SH125",
+            "SH112", "SH113", "SH114", "SH115", "SH116", "SH117", "SH118", "SH119", "SH120",
+            "SH121", "SH122", "SH123", "SH124", "SH125",
         ] {
             assert!(
                 !STOCK_MODELS.iter().any(|model| model.object == held),
