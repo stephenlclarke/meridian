@@ -969,6 +969,12 @@ impl App {
             KeyCode::Digit5 => ui::Screen::Equipment,
             _ => return false,
         };
+        if self.game.session.pending_flight.is_some() {
+            self.notice
+                .set("Confirm or cancel the flight lesson review first".into());
+            self.request_redraw();
+            return true;
+        }
         if self.docked.is_none() {
             match self.new_docked_menu() {
                 Ok(menu) => self.docked = Some(menu),

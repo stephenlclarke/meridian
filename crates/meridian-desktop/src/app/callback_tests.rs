@@ -1729,6 +1729,8 @@ fn cold_renas_commander_opens_mission_details_and_preserves_the_lesson_review() 
         for action in [Action::Contact, Action::ReviewAll, Action::Confirm] {
             ok(app.game.command(action));
         }
+        let tick = app.game.world.snapshot().tick;
+        ok(app.game.world.request_pause(true, tick));
         ok(app.game.prepare_quit());
     }
     let mut app = startup(&directory);
@@ -1747,8 +1749,32 @@ fn cold_renas_commander_opens_mission_details_and_preserves_the_lesson_review() 
         app.game
             .lines(true, None)
             .iter()
+            .any(|line| line.contains("P RESUMES"))
+    );
+    assert_eq!(ok(app.game.world.save_bytes()), before);
+    assert_eq!(ok(std::fs::read(&path)), disk);
+    app.paused = false;
+    app.reset_input();
+    assert!(
+        !ok(app
+            .game
+            .world
+            .mission_snapshot()
+            .ok_or("Missing mission state"))
+        .paused
+    );
+    let before = ok(app.game.world.save_bytes());
+    app.game_key(KeyCode::KeyI);
+    assert!(
+        app.game
+            .lines(true, None)
+            .iter()
             .any(|line| line.contains("R REVIEWS OPTIONAL FLIGHT PRACTICE"))
     );
+    app.game_key(KeyCode::KeyR);
+    assert_eq!(app.game.session.help_review(), Some("Flight lesson review"));
+    assert!(app.open_menu_key(KeyCode::Digit4));
+    assert!(!app.menu_active());
     app.game_key(KeyCode::KeyR);
     app.show_station_commander();
     assert!(!app.commander_open);

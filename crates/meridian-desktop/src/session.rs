@@ -4,9 +4,9 @@ use meridian_core::freight::g02::{Choice, Command, ContactDefinition, Event, Job
 use meridian_core::navigation::SystemId;
 use meridian_core::station_services::{self, CommodityId};
 use meridian_core::{
-    FlightMode, FlightReceptionAction, FlightReceptionReview, FlightView, NavigationTradeAction,
-    NavigationTradeReview, PRACTICE_QUIET_TICKS, PracticeClosureReview, PracticeOutcome,
-    PracticeReceptionReview, PracticeReview, PracticeStatus, World,
+    FlightMode, FlightReceptionAction, FlightReceptionError, FlightReceptionReview, FlightView,
+    NavigationTradeAction, NavigationTradeReview, PRACTICE_QUIET_TICKS, PracticeClosureReview,
+    PracticeOutcome, PracticeReceptionReview, PracticeReview, PracticeStatus, World,
 };
 
 #[derive(Clone, Copy)]
@@ -66,6 +66,7 @@ pub(crate) enum PracticeSelection {
 #[derive(Clone, Copy)]
 enum MissionDetails {
     Freight,
+    RenasTrainingPaused,
     RenasTraining(FlightReceptionReview),
 }
 
@@ -81,10 +82,14 @@ impl MissionDetails {
             && world
                 .flight_reception_snapshot()
                 .is_some_and(|lesson| lesson.trace.is_none())
-            && let Ok(review) =
-                world.review_flight_reception(FlightReceptionAction::Accept, world.snapshot().tick)
         {
-            Self::RenasTraining(review)
+            match world
+                .review_flight_reception(FlightReceptionAction::Accept, world.snapshot().tick)
+            {
+                Ok(review) => Self::RenasTraining(review),
+                Err(FlightReceptionError::Paused) => Self::RenasTrainingPaused,
+                Err(_) => Self::Freight,
+            }
         } else {
             Self::Freight
         }
@@ -413,6 +418,17 @@ impl Session {
                     npc.name()
                 ))
             }
+            Action::Review if self.pending_flight.is_some() => {
+                Ok("Flight lesson review. Enter confirms and saves. B goes back.".into())
+            }
+            Action::Review
+                if matches!(
+                    self.mission_details,
+                    Some(MissionDetails::RenasTrainingPaused)
+                ) =>
+            {
+                Ok("Press P to resume, then I to reopen mission details.".into())
+            }
             Action::Review
                 if let Some(MissionDetails::RenasTraining(review)) = self.mission_details =>
             {
@@ -627,6 +643,11 @@ impl Session {
                         .into()
                 }
             }
+        } else if matches!(
+            self.mission_details,
+            Some(MissionDetails::RenasTrainingPaused)
+        ) {
+            "RENAS TRAINING BERTH | P RESUMES | I REOPENS MISSION DETAILS".into()
         } else if matches!(self.mission_details, Some(MissionDetails::RenasTraining(_))) {
             "RENAS TRAINING BERTH | R REVIEWS OPTIONAL FLIGHT PRACTICE | FIRST SUCCESS EARNS A CLUE"
                 .into()
