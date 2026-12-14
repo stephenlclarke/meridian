@@ -726,7 +726,7 @@ impl App {
     }
 
     fn show_station_commander(&mut self) {
-        if self.game.session.help_review().is_some() {
+        if !self.menu_active() && self.game.session.help_review().is_some() {
             self.notice
                 .set("Confirm or cancel the current review first".into());
             return;
