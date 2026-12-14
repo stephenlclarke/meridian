@@ -23,7 +23,14 @@ jobs:
   rust:
     if: github.event_name != 'workflow_dispatch' || inputs.coverage_trial == 'normal'
     name: Rust (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    # This one-job runner is reserved for Renas #235. Keep the required check name.
+    runs-on: >-
+      ${{ matrix.os == 'macos-latest' &&
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.number == 235 &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.event.pull_request.head.ref == 'feat/post12-mission-progression' &&
+          'meridian-renas-235-6c4d2f' || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
@@ -35,6 +42,10 @@ jobs:
       - name: Install Linux window dependencies
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libx11-dev libwayland-dev libasound2-dev pkg-config
+      - name: Use Rust from the disposable macOS guest
+        if: runner.environment == 'self-hosted'
+        shell: bash
+        run: printf '%s\n' "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - name: Install pinned Rust toolchain
         shell: bash
         run: rustup toolchain install 1.99.0 --profile minimal --component rustfmt --component clippy
