@@ -132,6 +132,17 @@ pub(super) struct Hardware {
     pub(super) vertices: wgpu::Buffer,
 }
 
+pub(super) struct HardwareAssets {
+    solid: wgpu::RenderPipeline,
+    shimmer: wgpu::RenderPipeline,
+    vertices: wgpu::Buffer,
+    points: wgpu::Buffer,
+    texture_view: wgpu::TextureView,
+    sampler: wgpu::Sampler,
+    layout: wgpu::BindGroupLayout,
+    uniform_size: u64,
+}
+
 pub(super) struct Inputs<'a> {
     pub(super) shader: &'a str,
     pub(super) uniform_size: u64,
@@ -165,6 +176,17 @@ impl Hardware {
         format: wgpu::TextureFormat,
         inputs: Inputs<'_>,
     ) -> Result<Self, String> {
+        Ok(HardwareAssets::new(device, queue, format, inputs)?.bind(device))
+    }
+}
+
+impl HardwareAssets {
+    pub(super) fn new(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        format: wgpu::TextureFormat,
+        inputs: Inputs<'_>,
+    ) -> Result<Self, String> {
         let Inputs {
             shader: shader_source,
             uniform_size,
@@ -176,12 +198,6 @@ impl Hardware {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("Original hull material and source-rounded union"),
             source: wgpu::ShaderSource::Wgsl(shader_source.into()),
-        });
-        let uniform = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("Source hull view"),
-            size: uniform_size,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
         });
         let points = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Immutable hull contact support triangles"),
@@ -292,28 +308,6 @@ impl Hardware {
                 },
             ],
         });
-        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("Hull source binding"),
-            layout: &layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: uniform.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: points.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::TextureView(&texture_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: wgpu::BindingResource::Sampler(&sampler),
-                },
-            ],
-        });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("Hull presentation only"),
             bind_group_layouts: &[Some(&layout)],
@@ -393,10 +387,52 @@ impl Hardware {
         Ok(Self {
             solid,
             shimmer,
+            vertices,
+            points,
+            texture_view,
+            sampler,
+            layout,
+            uniform_size,
+        })
+    }
+
+    /// Allocate a pane's view buffer while sharing source geometry and pipelines.
+    pub(super) fn bind(&self, device: &wgpu::Device) -> Hardware {
+        let uniform = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("Source hull view"),
+            size: self.uniform_size,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("Hull source binding"),
+            layout: &self.layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: uniform.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: self.points.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(&self.texture_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::Sampler(&self.sampler),
+                },
+            ],
+        });
+        Hardware {
+            solid: self.solid.clone(),
+            shimmer: self.shimmer.clone(),
             uniform,
             group,
-            vertices,
-        })
+            vertices: self.vertices.clone(),
+        }
     }
 }
 

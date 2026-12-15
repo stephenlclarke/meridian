@@ -24,6 +24,8 @@ use meridian_core::{
         PEREGRINE_MK3_NATIVE_VERTICES, PEREGRINE_MK3_PIECES, PeregrineMk3HullSource,
     },
 };
+use std::sync::Arc;
+
 mod authored;
 pub(crate) use authored::{AuthoredFace, AuthoredPass, AuthoredVisual};
 
@@ -319,43 +321,17 @@ fn point([x, y, z]: [f32; 3]) -> Vec3 {
     Vec3::new(f64::from(x), f64::from(y), f64::from(z))
 }
 
-pub(crate) struct Pass {
-    hardware: gpu::Hardware,
+pub(crate) struct Assets {
+    hardware: gpu::HardwareAssets,
     view: View,
-    viewport: [f32; 4],
+    pieces: Vec<Piece>,
     shimmer: bool,
     hull: Hull,
     vertex_count: u32,
 }
 
-impl Pass {
+impl Assets {
     pub(crate) fn new(
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        format: wgpu::TextureFormat,
-    ) -> Result<Self, String> {
-        Self::construct(device, queue, format, Hull::Explorer)
-    }
-
-    pub(crate) fn for_hull(
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        format: wgpu::TextureFormat,
-        hull: Hull,
-    ) -> Result<Self, String> {
-        match hull {
-            Hull::Explorer => Self::new(device, queue, format),
-            Hull::Mk2 | Hull::Custom | Hull::Medusa | Hull::PeregrineMkI | Hull::PeregrineMkIII => {
-                Self::construct(device, queue, format, hull)
-            }
-        }
-    }
-
-    pub(crate) fn hull(&self) -> Hull {
-        self.hull
-    }
-
-    fn construct(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         format: wgpu::TextureFormat,
@@ -376,7 +352,7 @@ impl Pass {
                 )
             }
         };
-        let hardware = gpu::Hardware::new(
+        let hardware = gpu::HardwareAssets::new(
             device,
             queue,
             format,
@@ -389,21 +365,71 @@ impl Pass {
                 display_paint: true,
             },
         )?;
-        // The uniform header and all source-local support records are contiguous in WGSL.
-        // Support data is immutable for this pass, so write it only when constructing the asset.
-        queue.write_buffer(
-            &hardware.uniform,
-            size_of::<Uniforms>() as u64,
-            bytemuck::cast_slice(&pieces),
-        );
         Ok(Self {
             hardware,
             view: View::new(&vertices, &pieces),
-            viewport: [0.0; 4],
+            pieces,
             shimmer,
             hull,
             vertex_count,
         })
+    }
+}
+
+pub(crate) struct Pass {
+    hardware: gpu::Hardware,
+    assets: Arc<Assets>,
+    viewport: [f32; 4],
+}
+
+impl Pass {
+    #[cfg(all(test, target_os = "macos"))]
+    pub(crate) fn new(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        format: wgpu::TextureFormat,
+    ) -> Result<Self, String> {
+        Self::for_hull(device, queue, format, Hull::Explorer)
+    }
+
+    #[cfg(all(test, target_os = "macos"))]
+    pub(crate) fn for_hull(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        format: wgpu::TextureFormat,
+        hull: Hull,
+    ) -> Result<Self, String> {
+        let assets = Arc::new(Assets::new(device, queue, format, hull)?);
+        Ok(Self::from_assets(device, queue, assets))
+    }
+
+    pub(crate) fn from_assets(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        assets: Arc<Assets>,
+    ) -> Self {
+        let hardware = assets.hardware.bind(device);
+        // Every pane writes its own view header. The source-local support records
+        // follow it in the same buffer and need copying only once per pane.
+        queue.write_buffer(
+            &hardware.uniform,
+            size_of::<Uniforms>() as u64,
+            bytemuck::cast_slice(&assets.pieces),
+        );
+        Self {
+            hardware,
+            assets,
+            viewport: [0.0; 4],
+        }
+    }
+
+    pub(crate) fn hull(&self) -> Hull {
+        self.assets.hull
+    }
+
+    #[cfg(all(test, target_os = "macos"))]
+    pub(crate) fn view_buffer(&self) -> wgpu::Buffer {
+        self.hardware.uniform.clone()
     }
 
     pub(crate) fn prepare(
@@ -414,7 +440,7 @@ impl Pass {
         scale: [f64; 2],
         srgb: bool,
     ) -> Result<(), String> {
-        if hull(model) != Some(self.hull) {
+        if hull(model) != Some(self.hull()) {
             return Err("Showroom hull mismatch".into());
         }
         let [x, y, width, height] = [
@@ -433,6 +459,7 @@ impl Pass {
             return Err("Invalid Showroom viewport".into());
         }
         let data = self
+            .assets
             .view
             .uniforms(model.orientation, width / height, srgb)?;
         self.viewport = viewport;
@@ -455,11 +482,11 @@ impl Pass {
         render.set_pipeline(&self.hardware.solid);
         render.set_bind_group(0, &self.hardware.group, &[]);
         render.set_vertex_buffer(0, self.hardware.vertices.slice(..));
-        render.draw(0..self.vertex_count, 0..1);
+        render.draw(0..self.assets.vertex_count, 0..1);
     }
 
     fn draw_shimmer(&self, render: &mut wgpu::RenderPass<'_>) {
-        if self.shimmer {
+        if self.assets.shimmer {
             render.set_pipeline(&self.hardware.shimmer);
             render.set_bind_group(0, &self.hardware.group, &[]);
             render.draw(0..3, 0..1);

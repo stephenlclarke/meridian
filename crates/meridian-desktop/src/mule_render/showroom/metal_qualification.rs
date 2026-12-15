@@ -94,12 +94,13 @@ fn hull_local_direction(pass: &Pass, model: &ModelPreview) -> [f64; 3] {
     let width = model.bounds.width * SCALE[0];
     let height = model.bounds.height * SCALE[1];
     let data = ok(pass
+        .assets
         .view
         .uniforms(model.orientation, width / height, FORMAT.is_srgb()));
     let direction = [
-        f64::from(data.camera[0]) - pass.view.center.x,
-        f64::from(data.camera[1]) - pass.view.center.y,
-        f64::from(data.camera[2]) - pass.view.center.z,
+        f64::from(data.camera[0]) - pass.assets.view.center.x,
+        f64::from(data.camera[1]) - pass.assets.view.center.y,
+        f64::from(data.camera[2]) - pass.assets.view.center.z,
     ];
     let norm = direction
         .iter()
@@ -406,7 +407,7 @@ fn run_pose(
 ) -> [usize; 2] {
     ok(pass.prepare(&gpu.queue, model, model.bounds, SCALE, FORMAT.is_srgb()));
     assert!(
-        pass.shimmer,
+        pass.assets.shimmer,
         "{} rounded support certification failed",
         model.object
     );
@@ -698,7 +699,10 @@ fn metal_goshawk_gpu_cost() {
     let gpu = metal_gpu(true);
     let target = Target::new(&gpu.device, LOGICAL);
     let mut pass = ok(Pass::new(&gpu.device, &gpu.queue, FORMAT));
-    assert!(pass.shimmer, "SH008 rounded support certification failed");
+    assert!(
+        pass.assets.shimmer,
+        "SH008 rounded support certification failed"
+    );
     let models = showroom_models();
     let mut names = POSES.into_iter();
     let timings = models.each_ref().map(|model| {

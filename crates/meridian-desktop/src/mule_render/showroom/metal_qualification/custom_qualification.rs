@@ -18,6 +18,7 @@ pub(super) struct Capture<'a> {
     crop: Crop,
     output: &'a Path,
     docked: crate::docked_render::Pass,
+    isolated_docked: Option<crate::docked_render::Pass>,
     panes: String,
     measurements: String,
 }
@@ -43,6 +44,7 @@ impl<'a> Capture<'a> {
                 &gpu.queue,
                 FORMAT,
             )),
+            isolated_docked: None,
             panes: String::from("image\tship\tx\ty\twidth\theight\tpitch\troll\tyaw\n"),
             measurements: String::from(
                 "image\tship\tgeometry_key\tnonblack_pixels\tminimum_gutter_logical\n",
@@ -55,6 +57,10 @@ impl<'a> Capture<'a> {
     }
 
     fn frame(&mut self, name: &str, frame: &Frame) -> Vec<u8> {
+        self.frame_on(name, frame, false)
+    }
+
+    fn frame_on(&mut self, name: &str, frame: &Frame, isolated: bool) -> Vec<u8> {
         let image = format!("{name}.ppm");
         for model in &frame.models {
             let bounds = model.bounds;
@@ -73,7 +79,18 @@ impl<'a> Capture<'a> {
             ));
         }
         let size = self.size();
-        ok(self.docked.prepare(
+        let docked = if isolated {
+            self.isolated_docked.get_or_insert_with(|| {
+                ok(crate::docked_render::Pass::new(
+                    &self.gpu.device,
+                    &self.gpu.queue,
+                    FORMAT,
+                ))
+            })
+        } else {
+            &mut self.docked
+        };
+        ok(docked.prepare(
             &self.gpu.device,
             &self.gpu.queue,
             frame,
@@ -82,7 +99,7 @@ impl<'a> Capture<'a> {
             None,
         ));
         assert_eq!(
-            self.docked
+            docked
                 .retained_original_hulls()
                 .into_iter()
                 .flatten()
@@ -94,9 +111,9 @@ impl<'a> Capture<'a> {
                 .collect::<Vec<_>>(),
             "retain only the original passes for this visible capture"
         );
-        let rgb = self.crop.capture(self.gpu, self.target, |render| {
-            self.docked.draw_models(render)
-        });
+        let rgb = self
+            .crop
+            .capture(self.gpu, self.target, |render| docked.draw_models(render));
         self.crop.save(self.output.join(image), &rgb);
         rgb
     }
@@ -128,7 +145,7 @@ impl<'a> Capture<'a> {
             FORMAT.is_srgb(),
         ));
         assert!(
-            pass.shimmer,
+            pass.assets.shimmer,
             "{} support qualification failed",
             model.object
         );
@@ -210,7 +227,7 @@ impl<'a> Capture<'a> {
             } else {
                 format!("{name}-{}", model.object)
             };
-            let rgb = self.frame(&isolated_name, &isolated);
+            let rgb = self.frame_on(&isolated_name, &isolated, true);
             counts[index] = self.own_pixels(&isolated_name, model, &rgb);
             if let Some(reference) = reference {
                 ok(minimum_rgb::exact_original(
@@ -484,6 +501,7 @@ fn metal_goshawk_mk2_custom_cache_orders() {
     let first = capture.solo("mk2-before", &mk2[0].solo, &mut mk2_pass);
     let second = capture.solo("custom-before", &custom[0].solo, &mut custom_pass);
     assert!(first != second, "distinct originals produced identical RGB");
+    let mut first_order = None;
     for (name, a, b) in [
         ("mk2-custom", &mk2, &custom),
         ("custom-mk2", &custom, &mk2),
@@ -516,6 +534,19 @@ fn metal_goshawk_mk2_custom_cache_orders() {
             _ => panic!("unexpected source in Mk II/Custom comparison"),
         };
         capture.comparison_by_pane(name, &mixed, references);
+        let live = capture.docked.original_view_buffers();
+        assert!(live.iter().all(Option::is_some));
+        assert_ne!(live[0], live[1], "each pane needs its own view buffer");
+        match name {
+            "mk2-custom" => first_order = Some(live),
+            "custom-mk2" => {
+                let Some([mk2, custom]) = first_order.take() else {
+                    panic!("missing first mixed order");
+                };
+                assert_eq!(live, [custom, mk2], "swap must reuse both live GPU passes");
+            }
+            _ => {}
+        }
     }
     assert_eq!(
         first,

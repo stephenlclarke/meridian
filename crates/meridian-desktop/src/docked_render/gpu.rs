@@ -23,6 +23,41 @@ fn retain_visible<T>(
     })
 }
 
+/// Keep up to two immutable hull assets. A pane that is hidden may leave its
+/// asset in the cache, but an incoming hull never evicts a requested asset.
+fn original_asset<'a, T>(
+    cache: &'a mut [Option<(showroom::Hull, T)>; MAX_MODELS],
+    requested: &[Option<showroom::Hull>; MAX_MODELS],
+    hull: showroom::Hull,
+    create: impl FnOnce() -> Result<T, String>,
+) -> Result<&'a T, String> {
+    if let Some(index) = cache
+        .iter()
+        .position(|entry| entry.as_ref().is_some_and(|(cached, _)| *cached == hull))
+    {
+        return cache[index]
+            .as_ref()
+            .map(|(_, asset)| asset)
+            .ok_or_else(|| "Missing original Showroom asset".into());
+    }
+    let entry = cache
+        .iter()
+        .position(Option::is_none)
+        .or_else(|| {
+            cache.iter().position(|entry| {
+                entry
+                    .as_ref()
+                    .is_some_and(|(cached, _)| !requested.contains(&Some(*cached)))
+            })
+        })
+        .ok_or("Too many original Showroom assets")?;
+    cache[entry] = Some((hull, create()?));
+    cache[entry]
+        .as_ref()
+        .map(|(_, asset)| asset)
+        .ok_or_else(|| "Missing original Showroom asset".into())
+}
+
 pub struct Pass {
     shape_pipeline: wgpu::RenderPipeline,
     model_pipeline: wgpu::RenderPipeline,
@@ -37,6 +72,7 @@ pub struct Pass {
     srgb: bool,
     format: wgpu::TextureFormat,
     goshawk: [Option<showroom::Pass>; MAX_MODELS],
+    goshawk_assets: [Option<(showroom::Hull, Arc<showroom::Assets>)>; MAX_MODELS],
     authored_passes: Vec<showroom::AuthoredPass>,
     authored_count: usize,
 }
@@ -219,6 +255,7 @@ impl Pass {
             srgb: format.is_srgb(),
             format,
             goshawk: Default::default(),
+            goshawk_assets: Default::default(),
             authored_passes: Vec::new(),
             authored_count: 0,
         })
@@ -332,7 +369,14 @@ impl Pass {
                 continue;
             };
             if slot.is_none() {
-                *slot = Some(showroom::Pass::for_hull(device, queue, self.format, hull)?);
+                let assets = original_asset(&mut self.goshawk_assets, &requested, hull, || {
+                    showroom::Assets::new(device, queue, self.format, hull).map(Arc::new)
+                })?;
+                *slot = Some(showroom::Pass::from_assets(
+                    device,
+                    queue,
+                    Arc::clone(assets),
+                ));
             }
             let pass = slot.as_mut().ok_or("Missing original Showroom pane pass")?;
             pass.prepare(queue, preview, bounds, scale, self.srgb)?;
@@ -364,6 +408,13 @@ impl Pass {
     }
 
     #[cfg(all(test, target_os = "macos"))]
+    pub(crate) fn original_view_buffers(&self) -> [Option<wgpu::Buffer>; MAX_MODELS] {
+        self.goshawk
+            .each_ref()
+            .map(|slot| slot.as_ref().map(showroom::Pass::view_buffer))
+    }
+
+    #[cfg(all(test, target_os = "macos"))]
     pub(crate) fn retained_original_hulls(&self) -> [Option<showroom::Hull>; MAX_MODELS] {
         self.goshawk
             .each_ref()
@@ -373,7 +424,7 @@ impl Pass {
 
 #[cfg(test)]
 mod tests {
-    use super::{MAX_MODELS, retain_visible, showroom};
+    use super::{MAX_MODELS, original_asset, retain_visible, showroom};
     use showroom::Hull::{Custom, Explorer, Medusa, Mk2, PeregrineMkI, PeregrineMkIII};
     use std::{cell::Cell, rc::Rc};
 
@@ -387,6 +438,22 @@ mod tests {
         fn drop(&mut self) {
             self.live.set(self.live.get() - 1);
         }
+    }
+
+    #[test]
+    fn original_assets_survive_hidden_panes_without_evicting_a_requested_hull() {
+        let mut cache = Default::default();
+        let mut select = |requested, hull, build, expected| {
+            let actual = original_asset(&mut cache, &requested, hull, || Ok(build));
+            assert_eq!(actual, Ok(&expected));
+        };
+        select([Some(Mk2), None], Mk2, 1, 1);
+        select([Some(Mk2), Some(Custom)], Custom, 2, 2);
+        select([Some(Mk2), None], Mk2, 0, 1);
+        select([Some(Custom), Some(Mk2)], Custom, 0, 2);
+        select([Some(Explorer), Some(Mk2)], Explorer, 3, 3);
+        select([Some(Explorer), Some(Mk2)], Mk2, 0, 1);
+        assert_eq!(cache, [Some((Mk2, 1)), Some((Explorer, 3))]);
     }
 
     #[test]
