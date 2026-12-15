@@ -33,3 +33,18 @@ Pipeline, texture and geometry allocations are lazy and retained for this one su
 ## Validation
 
 The encoder tests check face order, material and UV encoding, original texture and notice identity, and rejection of a changed resource. Renderer tests cover source boundaries, tightness, camera views, opaque mips, shader parsing and uniform layout. A separate Metal test uses the production shader with a labelled cube to check overlap, alpha, occlusion and distance fade. The controlled World docking checks exercise the original Mule mesh and the actual station. Their timings measure CPU work. GPU frame rate remains unmeasured.
+
+## Station Showroom
+
+Select SH001 Mule in the station catalogue to inspect the original textured hull.
+The read-only package contains all 7,236 detailed and 1,772 archived native faces.
+It uses the flight model's 34-piece partition, 2 cm rounding and original scale of
+40000/3411 metres per source unit. The Showroom displays the detailed artwork.
+The original resource retains the native texture coordinates. Studio refuses
+flight export for this read-only package. Its native mesh also exceeds the
+512-face flight limit.
+
+Run `python3 tools/prepare_mule_studio.py --check` to reproduce the checked-in
+package from the registered source. The desktop test
+`stock_mule_preserves_the_original_flight_renderer_corners` compares every
+station preview corner with the original flight renderer's vertex records.

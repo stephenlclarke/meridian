@@ -98,6 +98,18 @@ points per group, counting both meshes, and 256 clearance routes. Rounding
 must be positive and at most 20 mm. The gap measured at concave surfaces can
 exceed that rounding distance wherever a convex group bridges a recess.
 
+## Harrier stock inspection
+
+Search for **Harrier** or **SH026** in the Showroom and select its blueprint
+fabrication row. Its stock model uses the original 8,884 detailed faces and
+512 bare native faces. The earlier 2,852-face export includes preview hardware.
+The source archive retains that export for comparison.
+
+The Studio definition preserves the orange-and-black palette, the three
+original maps and 180 rounded collision groups. Its four clearance probes
+run through the pod channels and the empty rails. The 25,545 kg dry mass
+appears only in the legacy profile.
+
 ## Archived mesh inspection
 
 Schema 2 accepts archived low-detail artwork for local inspection. Each mesh
@@ -108,6 +120,56 @@ engineering qualification.
 
 Build the archive in Studio, then choose **Open in Showroom** if you want to
 see it in the disposable game session. The Studio export command refuses
-schema 2. The standalone game accepts schema 2 only through
-`--inspect-hull-package`. Schema 1 retains the 512-face native limit and
-excludes archived inspection packages from the flight export.
+schema 2. To inspect an external schema-2 file in the standalone game, use
+`--inspect-hull-package`. The station Showroom can also display a bundled,
+authenticated archive for a stock catalogue entry. The [Vulture Mk II archive](../integration/sh038-vulture-mk-ii/ORIGINAL-INSPECTION.json)
+and [Vulture Mk III archive](../integration/sh039-vulture-mk-iii/ORIGINAL-INSPECTION.json)
+retain the original detailed and native artwork and both face-material tables.
+Schema 1 retains the 512-face native limit for flight export.
+
+To check either archive against a local clone of the original L337 sources, run
+the following commands from the Meridian checkout. The verifier also compares
+each vertex’s group with its pinned Meridian archive. In a shallow checkout,
+fetch the relevant archive commit first.
+The package argument must select one of these two bundled archive files, not an external file or redirected path. Select the root of a local L337 clone or a bare Git repository as the second argument. The verifier rejects metadata and interior directories, ignores inherited Git environment overrides, and reads fixed Git objects without replacement refs or changes to either repository.
+
+```sh
+git fetch origin 92cdee004accf6f8f1d6b27671391e3aa8391502
+python3 tools/verify_original_stock_inspection.py \
+  integration/sh038-vulture-mk-ii/ORIGINAL-INSPECTION.json /path/to/l337
+git fetch origin 3059eb7b9a4bb938ec999c4e6fd5df0b0a8b97db
+python3 tools/verify_original_stock_inspection.py \
+  integration/sh039-vulture-mk-iii/ORIGINAL-INSPECTION.json /path/to/l337
+```
+
+## Serval Fighter
+
+The [SH041 Serval Fighter](SERVAL-GAMEPLAY-ENVELOPE.md) opens in the stock Showroom with its 4,236-face detailed model. Its 224-face native model and detailed model share 23 rounded supports. The package keeps the original flight and engineering references for inspection.
+
+## Vulture Mk I
+
+The [SH037 Vulture Mk I](VULTURE-MK-I-GAMEPLAY-ENVELOPE.md) opens in the stock Showroom with all 8,272 original detailed faces. The Studio definition uses the 512-face proxy. The original 3,016-face native mesh remains in the source archive.
+
+## Newt Escape Pod
+
+The [Newt capsule](../integration/sh040-newt-escape-pod/README.md) can be selected by name or SH040 in the station Showroom. Its original native shell and internal detailed artwork form one rounded support. The capsule is permanently unavailable for purchase.
+
+## Zebu stock inspection
+
+Search for **SH036** or **Zebu** in the station Showroom. The stock entry opens the original long-haul trader with its detailed artwork, 192-face native mesh and three texture maps. The 64,051 kg engineering budget remains a source reference. The stock package supplies no active engineering mass. The [Zebu hull record](ZEBU-GAMEPLAY-ENVELOPE.md) gives the measured differences between the meshes and the station clearance.
+
+## Panther Scout stock inspection
+
+Search for **SH033** or **Panther Scout** in the station Showroom. The forest-ivory Scout retains its survey spine, paired sails and original 320-face native mesh. Its 35 rounded supports leave four passages open. The [Scout hull record](../integration/sh033-panther-scout/README.md) gives the source measurements and contact checks.
+
+## Panther Explorer stock inspection
+
+Search for **SH032** or **Panther Explorer** in the station Showroom. The forest-ivory Explorer has a panoramic cabin, glazed side windows and two low drive sleds. The original native mesh has 352 faces. The [Explorer geometry record](PANTHER-EXPLORER-GAMEPLAY-ENVELOPE.md) gives the arch and station clearance measurements.
+
+## Okapi stock inspection
+
+Search for **SH029** or **Okapi** in the station Showroom. The slate-and-orange trader retains its three pallets, raised top rails and original 120-face native mesh. Its [geometry record](OKAPI-GAMEPLAY-ENVELOPE.md) gives the measured clearances and the source of its empty-hull mass reference.
+
+## Ibex stock inspection
+
+Search for **SH027** or **Ibex** in the station Showroom. Its forest-and-ivory hull has two cargo keels, a cross bridge and a central trench. The [Ibex geometry record](IBEX-GAMEPLAY-ENVELOPE.md) gives the source meshes, channel clearances and station contact evidence.

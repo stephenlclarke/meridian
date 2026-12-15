@@ -1,7 +1,6 @@
 """Generate the Hull Studio schema 1 definition from the qualified SH031 source."""
 import argparse
 import json
-import math
 from pathlib import Path
 import tomllib
 
@@ -9,6 +8,7 @@ from prepare_kite_interceptor_geometry import (
     ASSETS, DETAIL, PINS, authenticate, prepare, require,
 )
 from verify_kite_interceptor_geometry import INTEGRATION, verify
+from hull_source_replay import clearance_probes, studio_definition
 
 
 OUTPUT = INTEGRATION / 'KITE-INTERCEPTOR-STUDIO.json'
@@ -23,49 +23,16 @@ def definition():
     groups = derived['source-piece-membership.bin']
     fit = verify()['clearanceMillimetres']
     routes = json.loads((INTEGRATION / 'FIXTURES.json').read_bytes())['routes']
-    probes = []
-    for route in routes:
-        name = route['name']
-        require(fit[name] > PROBE_RADIUS_METRES * 1000, 'no source clearance for ' + name)
-        start = [math.fsum(axis) / 3 for axis in zip(*route['triangle'], strict=True)]
-        end = [a - b for a, b in zip(start, route['travel'], strict=True)]
-        probes.append({'name': name, 'start': start, 'end': end, 'radiusMetres': PROBE_RADIUS_METRES})
+    probes = clearance_probes(routes, fit, PROBE_RADIUS_METRES)
 
     def mesh(original, membership):
         return {'vertices': original['vertices'], 'triangles': original['faces'],
                 'groups': list(membership)}
 
-    return {
-        'schema': 1,
-        'id': geometry['id'],
-        'name': geometry['name'],
-        'metresPerUnit': geometry['metresPerSourceUnit'],
-        'roundingMetres': rounding,
-        'detail': mesh(detail, groups[:DETAIL[0]]),
-        'native': mesh(native, groups[DETAIL[0]:]),
-        'materials': [
-            {'name': row['name'], 'rgb': [row['colour'] >> shift & 255 for shift in (24, 16, 8)],
-             'alpha': row['colour'] & 255, 'emissive': row['emissive']}
-            for row in detail['materials']
-        ],
-        'faceMaterials': detail['faceMaterials'],
-        'faceTextures': [
-            {'uv': row['uv'], 'texture': detail['textures'][row['texture']]['asset']
-             if row['texture'] >= 0 else None}
-            for row in detail['faceTextures']
-        ],
-        'engineering': None,
-        'flight': {'maxSpeed': tomllib.loads((ASSETS / 'resource.toml').read_text())['game']['speed']},
-        'clearances': probes,
-        'provenance': {
-            'sourceId': geometry['id'],
-            'revision': geometry['legacyRevision'],
-            'sourceHashes': PINS,
-            'derivedHashes': geometry['outputs'],
-            'license': (ASSETS / 'LICENSE').read_text(),
-            'originalMetresPerUnit': geometry['metresPerSourceUnit'],
-        },
-    }
+    return studio_definition(geometry, rounding, mesh(detail, groups[:DETAIL[0]]),
+                             mesh(native, groups[DETAIL[0]:]), detail,
+                             tomllib.loads((ASSETS / 'resource.toml').read_text())['game']['speed'],
+                             probes, PINS, (ASSETS / 'LICENSE').read_text())
 
 
 def main():

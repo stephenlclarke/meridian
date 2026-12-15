@@ -1,0 +1,17 @@
+{
+  "id": "SH102",
+  "name": "Dhole Haven",
+  "revision": "0d8cc9ebe0018bf74b0d9fa10ef23b70339dd6b0",
+  "resource": "Sources/L337Core/Resources/Ships/SH102.toml",
+  "resourceSHA256": "5fb83e357b6ea2b4134b77950f678d87aa4a5decf27689f5cf49f4e47db52bbe",
+  "originalGeometry": "replacement-hulls/SH102-design.toml",
+  "originalGeometrySHA256": "1af4b8817f6a2abc85c6445e4131f3571a135cde24f95125c61ce16be9d23723",
+  "contract": "docs/fleet-design-v2/ships/SH102.toml",
+  "contractSHA256": "71c01d62bbb79cc605c6be8ef8f3cbf3e48e788969ecd7b4b3b0ddcac02e2071",
+  "archivedNative": "Sources/L337Core/Resources/OriginalFleetShowroomModels/SH102.json",
+  "archivedNativeSHA256": "02a421114571bebc0e3547567c96361b02aaf05caf7ee5607970e52b9a970560",
+  "registeredNativeMatchesOriginalArchive": false,
+  "metresPerUnitExact": "1",
+  "nativeSource": "nativeDesign of the registered ship resource",
+  "license": "MIT"
+}

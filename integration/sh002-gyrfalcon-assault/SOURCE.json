@@ -1,0 +1,17 @@
+{
+  "id": "SH002",
+  "name": "Gyrfalcon Assault",
+  "revision": "0d8cc9ebe0018bf74b0d9fa10ef23b70339dd6b0",
+  "resource": "Sources/L337Core/Resources/Ships/SH002.toml",
+  "resourceSHA256": "042d9d9530341f4a7941fbecf483edc891700313d196d9dbbd763eae23889225",
+  "originalGeometry": "fleet-completion-20261019/batch-01-native-lod/SH002-design.toml",
+  "originalGeometrySHA256": "5e665c3443a3f1fb2341d418dc9d5cbde7bc1f11d2761c67289defeb26e3c51a",
+  "contract": "docs/fleet-design-v2/ships/SH002.toml",
+  "contractSHA256": "c2319489558505ed3d4eb6a437e8870e4f6f20055912e337792e324200d0230f",
+  "archivedNative": "Sources/L337Core/Resources/OriginalFleetShowroomModels/SH002.json",
+  "archivedNativeSHA256": "255ce15094e0121caf3708f8630ab6732eebe75ee053984a5560ace9a56f863c",
+  "registeredNativeMatchesOriginalArchive": true,
+  "metresPerUnitExact": "1",
+  "nativeSource": "nativeDesign of the registered ship resource",
+  "license": "MIT"
+}

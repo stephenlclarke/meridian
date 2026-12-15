@@ -1,0 +1,17 @@
+{
+  "id": "SH003",
+  "name": "Gyrfalcon Command",
+  "revision": "0d8cc9ebe0018bf74b0d9fa10ef23b70339dd6b0",
+  "resource": "Sources/L337Core/Resources/Ships/SH003.toml",
+  "resourceSHA256": "f2ac23aa3b7df524b0425f27e97e80277fbd501751fa4131be26bb86f70c8fb5",
+  "originalGeometry": "fleet-completion-20261019/batch-01-native-lod/SH003-design.toml",
+  "originalGeometrySHA256": "fb28b8fbf3ac54e12bd0513f70ab6ca9140e8c361086b42bc3bfe5e71b91a90a",
+  "contract": "docs/fleet-design-v2/ships/SH003.toml",
+  "contractSHA256": "e4470633a66738c674f5e6cb61e1b464a89fd83c2f9b1c4b8a77b4b022788e0b",
+  "archivedNative": "Sources/L337Core/Resources/OriginalFleetShowroomModels/SH003.json",
+  "archivedNativeSHA256": "c2ea3757c5e9a2bc226a21cea4f214ab62e586c48cfd3ec70035dbca1f68c90c",
+  "registeredNativeMatchesOriginalArchive": true,
+  "metresPerUnitExact": "1",
+  "nativeSource": "nativeDesign of the registered ship resource",
+  "license": "MIT"
+}

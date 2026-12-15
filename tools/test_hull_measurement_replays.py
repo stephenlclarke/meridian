@@ -49,6 +49,18 @@ RING_MODES = MODES + ((('--ring-options',), 'RING-OPTIONS.json'),)
 # fit and original-difference convention. Require the full committed profile
 # even if a criteria command, receipt, or source binding is removed.
 AUTHORED_MODES = {
+    'sh041-serval-fighter': (((), 'CERTIFIED-FIT.json'), (('--difference',), 'CERTIFIED-DIFFERENCE.json')),
+    'sh040-newt-escape-pod': (((), 'CERTIFIED-FIT.json'),),
+    'sh036-zebu': (((), 'CERTIFIED-FIT.json'), (('--difference',), 'CERTIFIED-DIFFERENCE.json')),
+    'sh033-panther-scout': (((), 'CERTIFIED-FIT.json'),),
+    'sh032-panther-explorer': (((), 'CERTIFIED-FIT.json'), (('--difference',), 'CERTIFIED-DIFFERENCE.json'),
+                              (('--unsplit',), 'CERTIFIED-UNSPLIT.json'), (('--contact',), 'CONTACT-RESULT.json')),
+    'sh029-okapi': (((), 'CERTIFIED-FIT.json'), (('--difference',), 'CERTIFIED-DIFFERENCE.json'),
+                    (('--contact',), 'CONTACT-RESULT.json')),
+    'sh027-ibex': (((), 'CERTIFIED-FIT.json'), (('--difference',), 'CERTIFIED-DIFFERENCE.json'),
+                    (('--contact',), 'CONTACT-RESULT.json')),
+    'sh026-harrier': (((), 'CERTIFIED-FIT.json'), (('--difference',), 'CERTIFIED-DIFFERENCE.json'),
+                    (('--contact',), 'CONTACT-RESULT.json')),
     'sh055-condor': COLLISION_MODES,
     'sh068-badger': COLLAR_MODES,
     'sh074-dzo': COLLAR_MODES,

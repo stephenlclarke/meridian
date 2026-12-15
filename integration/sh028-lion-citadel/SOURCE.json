@@ -1,0 +1,17 @@
+{
+  "id": "SH028",
+  "name": "Lion Citadel",
+  "revision": "0d8cc9ebe0018bf74b0d9fa10ef23b70339dd6b0",
+  "resource": "Sources/L337Core/Resources/Ships/SH028.toml",
+  "resourceSHA256": "65d68f37ca2ad8552d35a54550651afa86ff7f60625c401bb79c7250c4167ca9",
+  "originalGeometry": "replacement-hulls/SH028-design.toml",
+  "originalGeometrySHA256": "739d9bb076fcb0212ca48e7a00312e87f1f959d37d6ab1ff247b75ff2b39305a",
+  "contract": "docs/fleet-design-v2/ships/SH028.toml",
+  "contractSHA256": "b053d76b1912881af248045b29cf29d31cb2f77214b4f1697b8d69a78afa8768",
+  "archivedNative": "Sources/L337Core/Resources/OriginalFleetShowroomModels/SH028.json",
+  "archivedNativeSHA256": "fbccb6da07d8ffaab03ca0c41debe8cafd646c29d1b00d0b503661dc379cb9c3",
+  "registeredNativeMatchesOriginalArchive": false,
+  "metresPerUnitExact": "1",
+  "nativeSource": "nativeDesign of the registered ship resource",
+  "license": "MIT"
+}
