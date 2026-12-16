@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "freight-cargo-bay-history",
+  "undoBefore": [
+    "fleet-xyzzy-medusa",
+    "scanner-preview",
+    "sealed-dispatch"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/freight-cargo-bay-history/PROTECTED-CORE-INVERSE.json",
+  "base": "32b2c86601e8ed4aa8a0ecac2e0031bcb13eaf28",
+  "sha256": "1a10b2b2ffcdb9923c3e5c1a6347d03bbd42b3aed1c4cdda77f04e1484811320",
+  "label": "ordinary cargo bay chronology before first freight boards"
+}

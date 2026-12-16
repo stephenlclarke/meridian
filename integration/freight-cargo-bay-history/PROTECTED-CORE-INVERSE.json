@@ -1,0 +1,32 @@
+{
+  "base": "32b2c86601e8ed4aa8a0ecac2e0031bcb13eaf28",
+  "files": {
+    "flight/equipment.rs": {
+      "beforeSHA256": "f723c42e02d2cb90661c78d96e5ad09dcb9a20d58fb3c7c6dc052b6765278215",
+      "afterSHA256": "16c191f329dfdef4c0152cdc811b4d81ec239e1ee7bc68282160faf9894103e8",
+      "hunks": [
+        {
+          "offset": 3499,
+          "before": "        if self.modular.has_test_cargo_history() {\n",
+          "after": "        if matches!(event, Event::Purchased { .. }) || self.modular.has_test_cargo_history() {\n"
+        },
+        {
+          "offset": 6334,
+          "before": "        if modular.has_test_cargo_history() {\n",
+          "after": "        if matches!(event, Event::Purchased { .. }) || modular.has_test_cargo_history() {\n"
+        }
+      ]
+    },
+    "flight/equipment/tests.rs": {
+      "beforeSHA256": "1a26073a2d5c79b1c04473796a283dceb631bec72ab3fe4c451f42b2cc499067",
+      "afterSHA256": "532c7697185913fe74cfb8f82c538f42b5a696c6107be65feb6b58873fe08dba",
+      "hunks": [
+        {
+          "offset": 4993,
+          "before": "",
+          "after": "#[test]\nfn ordinary_cargo_refits_keep_first_freight_boards_available() {\n    use crate::ModuleAction;\n    use crate::flight::{BondedAction, DispatchAction};\n\n    for stored in [true, false] {\n        let mut world = earned_world(2101);\n        let item = purchase(&mut world);\n        assert_eq!(\n            equipment(&mut world, Command::UnfitCargoBay(item)),\n            Ok(Event::Stored { item })\n        );\n        if !stored {\n            assert_eq!(\n                equipment(&mut world, Command::FitCargoBay(item)),\n                Ok(Event::Fitted { item })\n            );\n        }\n        world = continued(&world);\n        world.request_refuel(world.snapshot().tick).unwrap();\n        for action in [\n            ModuleAction::Dispatch(DispatchAction::OpenBoard),\n            ModuleAction::Bonded(BondedAction::OpenBoard),\n        ] {\n            let tick = world.snapshot().tick;\n            let review = world.review_module(action, tick).unwrap();\n            world.prepare_module(review, tick).unwrap().commit();\n            world = continued(&world);\n        }\n        assert_eq!(\n            world.equipment_snapshot().unwrap().owned.unwrap().fitted,\n            !stored\n        );\n        assert!(!world.dispatch_offers().is_empty());\n        assert!(!world.bonded_offers().is_empty());\n    }\n}\n\n"
+        }
+      ]
+    }
+  }
+}

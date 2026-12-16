@@ -65,6 +65,9 @@ pub(crate) fn journey(p: &mut Profile) {
     action(p, Action::Launch);
     ok(p.world.step(FlightInput::default()));
     action(p, Action::Jump);
+    finish_journey(p);
+}
+pub(crate) fn finish_journey(p: &mut Profile) {
     for _ in 0..BASIC_SPOOL_TICKS {
         ok(p.world.step(FlightInput::default()));
     }

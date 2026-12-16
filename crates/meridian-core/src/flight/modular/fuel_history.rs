@@ -1,4 +1,4 @@
-//! Exact cargo and shared fitting chronology after the first explicit four-tank test fit.
+//! Exact cargo fitting chronology from a paid purchase or the original test-fit baseline.
 use super::{
     CommanderAccount, DockContext, INVALID, ModuleSlot, Reader, SaveError, State, World, Writer,
 };
@@ -50,8 +50,8 @@ impl State {
         !self.cargo_fit_history.is_empty()
     }
 
-    /// At the first explicit MAX this records the known fitted cargo baseline, not a second
-    /// purchase. Later entries correspond to real fit/store account transactions.
+    /// The paid purchase or original MAX establishes the first fitted cargo baseline.
+    /// Later entries correspond to real fit/store account transactions.
     pub(in crate::flight) fn record_test_cargo_fit(
         &mut self,
         account: &CommanderAccount,
@@ -141,17 +141,27 @@ impl State {
         lesson: &crate::flight::navigation_trade::State,
     ) -> Result<(), SaveError> {
         let intervals = world.xyzzy.max_tank_intervals().collect::<Vec<_>>();
-        let Some(&(_, first_end, first_dock, first_tick)) = intervals.first() else {
-            if self.cargo_fit_history.is_empty() {
-                return Ok(());
-            }
-            return Err(INVALID);
+        let Some(first) = self.cargo_fit_history.first() else {
+            return if intervals.is_empty() {
+                Ok(())
+            } else {
+                Err(INVALID)
+            };
         };
-        let first = self.cargo_fit_history.first().ok_or(INVALID)?;
-        if (first.account_revision, first.dock, first.tick) != (first_end, first_dock, first_tick)
-            || !first.fitted
-            || first.equipment_revision == 0
-        {
+        let equipment = account.equipment_state();
+        let paid_baseline = first.equipment_revision == 1
+            && equipment
+                .account_event()
+                .is_some_and(|event| event.revision == first.account_revision)
+            && equipment.owned().is_some_and(|item| {
+                !item.xyzzy
+                    && crate::flight::services::service_site(first.dock.system())
+                        == Some(item.purchase_site)
+            });
+        let test_baseline = intervals.first().is_some_and(|&(_, end, dock, tick)| {
+            (first.account_revision, first.dock, first.tick) == (end, dock, tick)
+        });
+        if !(paid_baseline || test_baseline) || !first.fitted || first.equipment_revision == 0 {
             return Err(INVALID);
         }
         let mut previous: Option<CargoFit> = None;
@@ -181,6 +191,9 @@ impl State {
         {
             return Err(INVALID);
         }
+        let Some(&(_, _, first_dock, first_tick)) = intervals.first() else {
+            return Ok(());
+        };
         let owner = world.combat_identity().ok_or(INVALID)?.owner;
         let freight = &world.freight_session.as_ref().ok_or(INVALID)?.state;
         if !freight.post_test_issues_have_markers(first_dock.sequence())

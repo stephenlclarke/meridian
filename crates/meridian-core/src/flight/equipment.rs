@@ -77,7 +77,7 @@ impl World {
         let (account, event) = account
             .prepare_equipment(&session.state, facts, command, reserved_capacity)
             .map_err(MissionError::Equipment)?;
-        if self.modular.has_test_cargo_history() {
+        if matches!(event, Event::Purchased { .. }) || self.modular.has_test_cargo_history() {
             let dock = self.current_dock_context().ok_or(MissionError::NotDocked)?;
             self.modular
                 .record_test_cargo_fit(&account, dock, expected_tick)
@@ -158,7 +158,7 @@ impl World {
         let dock = self
             .current_dock_context()
             .ok_or_else(|| command_error(MissionError::NotDocked))?;
-        if modular.has_test_cargo_history() {
+        if matches!(event, Event::Purchased { .. }) || modular.has_test_cargo_history() {
             modular
                 .record_test_cargo_fit(&account, dock, tick)
                 .map_err(EquipmentPreparationError::Save)?;

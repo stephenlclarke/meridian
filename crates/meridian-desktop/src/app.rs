@@ -1068,11 +1068,27 @@ impl App {
             KeyCode::Minus if self.modifiers.is_empty() => Action::ClearMissile,
             KeyCode::KeyL => Action::Launch,
             KeyCode::KeyJ => {
+                use meridian_core::navigation::RouteStatus;
+
                 if let Some(route) = self.game.world.active_route_progress() {
                     if let Some(next) = route.next_system {
                         Action::JumpTo(next)
+                    } else if route.status == RouteStatus::Complete
+                        && self
+                            .game
+                            .world
+                            .snapshot()
+                            .navigation
+                            .is_some_and(|navigation| {
+                                crate::trade_lesson::travel_target(
+                                    &self.game.world,
+                                    navigation.system,
+                                )
+                                .is_some()
+                            })
+                    {
+                        Action::Jump
                     } else {
-                        use meridian_core::navigation::RouteStatus;
                         let message = match route.status {
                             RouteStatus::RefuelRequired => {
                                 "Refuel at this stop before the next jump."

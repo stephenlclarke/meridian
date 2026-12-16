@@ -129,8 +129,8 @@ fn every_station_help_retains_its_screen_selection_and_all_navigation_bindings()
 
 #[test]
 fn chart_trade_lesson_flies_to_selected_lareria_and_returns_to_renas_after_continue() {
-    use crate::profile::trade_lesson_tests::journey;
-    use meridian_core::navigation::SystemId;
+    use crate::profile::trade_lesson_tests::{finish_journey, journey};
+    use meridian_core::navigation::{RouteStatus, SystemId};
 
     fn select_lareria(app: &mut App) {
         station(app, ui::Screen::Galaxy);
@@ -148,7 +148,19 @@ fn chart_trade_lesson_flies_to_selected_lareria_and_returns_to_renas_after_conti
     select_lareria(&mut app);
     assert!(app.menu_active());
     assert_eq!(ok(app.game.world.save_bytes()), before);
+    let route = ok(app.game.world.route_alternatives(SystemId::RENAS))[0]
+        .plan
+        .clone();
+    let tick = app.game.world.snapshot().tick;
+    ok(app.game.world.set_navigation_route(&route, tick));
     journey(&mut app.game);
+    assert_eq!(
+        app.game
+            .world
+            .active_route_progress()
+            .map(|route| route.status),
+        Some(RouteStatus::Complete)
+    );
     select_lareria(&mut app);
     assert!(!app.menu_active());
     assert!(
@@ -171,7 +183,26 @@ fn chart_trade_lesson_flies_to_selected_lareria_and_returns_to_renas_after_conti
     app.game_key(KeyCode::Enter);
     app.game_key(KeyCode::KeyG);
     ok(app.game.continue_saved());
-    journey(&mut app.game);
+    assert_eq!(
+        app.game
+            .world
+            .active_route_progress()
+            .map(|route| route.status),
+        Some(RouteStatus::Complete)
+    );
+    app.game_key(KeyCode::KeyL);
+    ok(app.game.world.step(meridian_core::FlightInput::default()));
+    app.game_key(KeyCode::KeyJ);
+    assert_eq!(
+        app.game
+            .world
+            .snapshot()
+            .navigation
+            .and_then(|navigation| navigation.travel)
+            .map(|travel| travel.destination),
+        Some(SystemId::LARERIA)
+    );
+    finish_journey(&mut app.game);
     assert_eq!(
         app.game.world.current_dock_context().map(|d| d.system()),
         Some(SystemId::LARERIA)
