@@ -20,12 +20,45 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Classify changed paths
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    outputs:
+      meridian_docs_only: ${{ steps.paths.outputs.meridian_docs_only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          sparse-checkout: .github
+      - name: Check the full change against the previous tree
+        id: paths
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        shell: bash
+        run: |
+          paths=$(mktemp)
+          git diff --no-renames --name-only -z "$BASE" "$GITHUB_SHA" -- > "$paths"
+          docs_only=false
+          while IFS= read -r -d '' path; do
+            case "$path" in
+              docs/meridian/*) docs_only=true ;;
+              *) docs_only=false; break ;;
+            esac
+          done < "$paths"
+          printf 'meridian_docs_only=%s\n' "$docs_only" >> "$GITHUB_OUTPUT"
+
   rust:
-    if: github.event_name != 'workflow_dispatch' || inputs.coverage_trial == 'normal'
+    needs: changes
+    if: >-
+      !cancelled() &&
+      (github.event_name != 'workflow_dispatch' || inputs.coverage_trial == 'normal')
     name: Rust (${{ matrix.os }})
     # This one-job runner is reserved for Renas #235. Keep the required check name.
     runs-on: >-
-      ${{ matrix.os == 'macos-latest' &&
+      ${{ needs.changes.outputs.meridian_docs_only == 'true' && 'ubuntu-latest' ||
+          matrix.os == 'macos-latest' &&
           github.event_name == 'pull_request' &&
           github.event.pull_request.number == 235 &&
           github.event.pull_request.head.repo.full_name == github.repository &&
@@ -36,31 +69,44 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
+      - name: Acknowledge the docs-only change
+        if: needs.changes.outputs.meridian_docs_only == 'true'
+        run: printf '%s\n' 'Only docs/meridian changed. Documentation checks still run.'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.changes.outputs.meridian_docs_only != 'true'
         with:
           persist-credentials: false
       - name: Install Linux window dependencies
-        if: runner.os == 'Linux'
+        if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libx11-dev libwayland-dev libasound2-dev pkg-config
       - name: Use Rust from the disposable macOS guest
-        if: runner.environment == 'self-hosted'
+        if: needs.changes.outputs.meridian_docs_only != 'true' && runner.environment == 'self-hosted'
         shell: bash
         run: printf '%s\n' "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - name: Install pinned Rust toolchain
+        if: needs.changes.outputs.meridian_docs_only != 'true'
         shell: bash
         run: rustup toolchain install 1.99.0 --profile minimal --component rustfmt --component clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        if: needs.changes.outputs.meridian_docs_only != 'true'
       - run: cargo fmt --all -- --check
+        if: needs.changes.outputs.meridian_docs_only != 'true'
       - run: cargo check --workspace --all-targets --locked
+        if: needs.changes.outputs.meridian_docs_only != 'true'
       - run: cargo test --workspace --locked
+        if: needs.changes.outputs.meridian_docs_only != 'true'
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        if: needs.changes.outputs.meridian_docs_only != 'true'
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: needs.changes.outputs.meridian_docs_only != 'true'
         with:
           python-version: '3.13'
       - name: Install pinned scientific test dependencies
+        if: needs.changes.outputs.meridian_docs_only != 'true'
         run: |
           python -m pip install --require-hashes --only-binary :all: -r .github/requirements-geometry-ci.txt
       - run: python -B -m unittest discover -s tools -p 'test_*.py' -v
+        if: needs.changes.outputs.meridian_docs_only != 'true'
 
   docs:
     if: github.event_name != 'workflow_dispatch' || inputs.coverage_trial == 'normal'
@@ -75,6 +121,8 @@ jobs:
       - run: /tmp/meridian-docs/node_modules/.bin/markdownlint-cli2 '**/*.md'
 
   coverage:
+    needs: changes
+    if: "!cancelled() && needs.changes.outputs.meridian_docs_only != 'true'"
     name: Coverage reports
     runs-on: ubuntu-latest
     steps:
@@ -114,7 +162,7 @@ jobs:
 
   sonar:
     name: SonarQube (main)
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.coverage.result == 'success'
     needs: [rust, docs, coverage]
     runs-on: ubuntu-latest
     steps:
