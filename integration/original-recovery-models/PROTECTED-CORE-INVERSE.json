@@ -1,0 +1,16 @@
+{
+  "base": "8e0da40ec4cb5947a6d9d7f7b0f71570aff21bdc",
+  "files": {
+    "station.rs": {
+      "beforeSHA256": "3d11e37faf7523d386a1cba86240b5de19403ed2a7d34f3ad5db2237041ad98a",
+      "afterSHA256": "a927e3f6c8bfa98efdc4b1ab4c1a53509bd4b613907a32871a0363ace6f88cd4",
+      "hunks": [
+        {
+          "offset": 388,
+          "before": "",
+          "after": "pub mod recovery;\n"
+        }
+      ]
+    }
+  }
+}
