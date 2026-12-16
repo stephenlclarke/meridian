@@ -530,6 +530,29 @@ mod tests {
         );
         journey(&mut world, SystemId::LARERIA);
         let mut world = cold(&world);
+        let receiver = world
+            .current_dock_context()
+            .unwrap_or_else(|| panic!("missing Lareria berth"));
+        let pending_revision = world
+            .commander_account
+            .as_ref()
+            .unwrap_or_else(|| panic!("missing account"))
+            .revision()
+            + 1;
+        assert!(world.jump_journal.flown_dispatch(
+            held[0].issuer,
+            receiver,
+            &held[0].offer.path,
+            held[0].issue_revision,
+            pending_revision,
+        ));
+        assert!(!world.jump_journal.flown_dispatch(
+            held[0].issuer,
+            receiver,
+            &held[0].offer.path,
+            held[0].issue_revision,
+            held[0].issue_revision + 1,
+        ));
         let tick = world.snapshot().tick;
         let review = world
             .review_module(ModuleAction::Dispatch(DispatchAction::Receive), tick)

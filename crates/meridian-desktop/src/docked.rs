@@ -413,7 +413,11 @@ impl Docked {
             self.screens.selected_system(),
             &models,
         );
+        let previous = self.screens.screen();
         let outcome = self.screens.handle(input, painted, &c);
+        if previous != ui::Screen::Equipment && self.screens.screen() == ui::Screen::Equipment {
+            Self::open_freight_board(profile, &self.slot)?;
+        }
         match outcome {
             ui::Outcome::Updated | ui::Outcome::Ignored => {}
             ui::Outcome::Refused(reason) => {
@@ -2257,10 +2261,13 @@ mod tests {
         board(&mut menu, &mut profile);
         assert_visible_feedback(&mut menu, &profile, "No TOREN offer available");
         assert_visible_feedback(&mut menu, &profile, "575 CR fee and 75 CR bond returned");
+        key(&mut menu, &mut profile, ui::Key::PreviousTab);
+        assert_ne!(menu.screen(), ui::Screen::Equipment);
         ok(profile.command(Action::StationService(
             station_services::Command::RefillFuel,
         )));
-        ok(menu.open_for_profile(&mut profile, ui::Screen::Equipment));
+        key(&mut menu, &mut profile, ui::Key::NextTab);
+        assert_eq!(menu.screen(), ui::Screen::Equipment);
         let offers = profile.world.bonded_offers();
         assert_eq!(
             offers.iter().map(|offer| offer.tier).collect::<Vec<_>>(),

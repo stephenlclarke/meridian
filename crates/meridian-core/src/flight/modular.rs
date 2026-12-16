@@ -1416,9 +1416,13 @@ impl State {
                     )
                     || (action.receiving()
                         && !active.is_some_and(|r| {
-                            world
-                                .jump_journal
-                                .flown_dispatch(r.issuer, e.dock, &r.offer.path)
+                            world.jump_journal.flown_dispatch(
+                                r.issuer,
+                                e.dock,
+                                &r.offer.path,
+                                r.issue_revision,
+                                e.revision,
+                            )
                         }))
                 {
                     return Err(INVALID);
@@ -1438,9 +1442,13 @@ impl State {
                 if !self.history.owns_berth(e.dock)
                     || (action == DispatchAction::Receive
                         && !ledger.dispatch.active().is_some_and(|r| {
-                            world
-                                .jump_journal
-                                .flown_dispatch(r.issuer, e.dock, &r.offer.path)
+                            world.jump_journal.flown_dispatch(
+                                r.issuer,
+                                e.dock,
+                                &r.offer.path,
+                                r.issue_revision,
+                                e.revision,
+                            )
                         }))
                 {
                     return Err(INVALID);
@@ -1507,20 +1515,29 @@ impl State {
                     }
                 }
             }
-            let allowance = if self.passenger_aboard_at(e.revision) {
+            let issuing_freight = matches!(
+                e.action,
+                ModuleAction::Dispatch(DispatchAction::Collect(_))
+                    | ModuleAction::Bonded(BondedAction::Accept(_))
+            );
+            let allowance = if issuing_freight || self.passenger_aboard_at(e.revision) {
                 0
             } else {
                 ledger.test_tank_count()
             };
-            if ledger.fitted(ModuleSlot::UtilitySalvageCutter).is_some() {
+            let has_cutter = ledger.fitted(ModuleSlot::UtilitySalvageCutter).is_some();
+            if issuing_freight || has_cutter {
                 let cargo = self.known_cargo_mounts_at(account, e.revision);
                 let mounts = u16::from(tanks)
                     + u16::from(ledger.fitted(ModuleSlot::UtilityFuelScoops).is_some())
                     + u16::from(ledger.fitted(ModuleSlot::UtilityEcm).is_some())
-                    + 1
+                    + u16::from(has_cutter)
                     + cargo
                     + world.emp.utility_mounts_at_revision(e.revision);
-                if mounts.saturating_sub(allowance) > budget.utility_mounts_capacity {
+                if mounts.saturating_sub(allowance) > budget.utility_mounts_capacity
+                    || (issuing_freight
+                        && ledger.fitted_units() + cargo > budget.equipment_units_capacity)
+                {
                     return Err(INVALID);
                 }
             }
@@ -2355,9 +2372,16 @@ impl World {
                     .active()
                     .ok_or(ModuleError::BondedUnavailable)?;
                 if action.receiving()
-                    && !self
-                        .jump_journal
-                        .flown_dispatch(record.issuer, dock, &record.offer.path)
+                    && !self.jump_journal.flown_dispatch(
+                        record.issuer,
+                        dock,
+                        &record.offer.path,
+                        record.issue_revision,
+                        account
+                            .revision()
+                            .checked_add(1)
+                            .ok_or(ModuleError::SequenceExhausted)?,
+                    )
                 {
                     return Err(ModuleError::BerthRequired);
                 }
@@ -2381,9 +2405,16 @@ impl World {
                     .active()
                     .ok_or(ModuleError::DispatchUnavailable)?;
                 if action == DispatchAction::Receive
-                    && !self
-                        .jump_journal
-                        .flown_dispatch(record.issuer, dock, &record.offer.path)
+                    && !self.jump_journal.flown_dispatch(
+                        record.issuer,
+                        dock,
+                        &record.offer.path,
+                        record.issue_revision,
+                        account
+                            .revision()
+                            .checked_add(1)
+                            .ok_or(ModuleError::SequenceExhausted)?,
+                    )
                 {
                     return Err(ModuleError::BerthRequired);
                 }

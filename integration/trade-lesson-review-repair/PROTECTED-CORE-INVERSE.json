@@ -3,10 +3,50 @@
   "files": {
     "flight/modular.rs": {
       "beforeSHA256": "4c3c27ba096e90b5ea6f5dacc789bced6baa0c460aee4325f4edc8d36724091b",
-      "afterSHA256": "02c746f7ba4b3e8cd7c1450c3aca2017a97ce75b06f962eaf0f5ac49c9602bbf",
+      "afterSHA256": "d0e7f7d079b1e7dee3a72ec0c53fcaa68938baf8d068d86c1ef48ed57d084afc",
       "hunks": [
         {
-          "offset": 101631,
+          "offset": 53583,
+          "before": "                            world\n                                .jump_journal\n                                .flown_dispatch(r.issuer, e.dock, &r.offer.path)\n",
+          "after": "                            world.jump_journal.flown_dispatch(\n                                r.issuer,\n                                e.dock,\n                                &r.offer.path,\n                                r.issue_revision,\n                                e.revision,\n                            )\n"
+        },
+        {
+          "offset": 54688,
+          "before": "                            world\n                                .jump_journal\n                                .flown_dispatch(r.issuer, e.dock, &r.offer.path)\n",
+          "after": "                            world.jump_journal.flown_dispatch(\n                                r.issuer,\n                                e.dock,\n                                &r.offer.path,\n                                r.issue_revision,\n                                e.revision,\n                            )\n"
+        },
+        {
+          "offset": 58171,
+          "before": "            let allowance = if self.passenger_aboard_at(e.revision) {\n",
+          "after": "            let issuing_freight = matches!(\n                e.action,\n                ModuleAction::Dispatch(DispatchAction::Collect(_))\n                    | ModuleAction::Bonded(BondedAction::Accept(_))\n            );\n            let allowance = if issuing_freight || self.passenger_aboard_at(e.revision) {\n"
+        },
+        {
+          "offset": 58575,
+          "before": "            if ledger.fitted(ModuleSlot::UtilitySalvageCutter).is_some() {\n",
+          "after": "            let has_cutter = ledger.fitted(ModuleSlot::UtilitySalvageCutter).is_some();\n            if issuing_freight || has_cutter {\n"
+        },
+        {
+          "offset": 59002,
+          "before": "                    + 1\n",
+          "after": "                    + u16::from(has_cutter)\n"
+        },
+        {
+          "offset": 59146,
+          "before": "                if mounts.saturating_sub(allowance) > budget.utility_mounts_capacity {\n",
+          "after": "                if mounts.saturating_sub(allowance) > budget.utility_mounts_capacity\n                    || (issuing_freight\n                        && ledger.fitted_units() + cargo > budget.equipment_units_capacity)\n                {\n"
+        },
+        {
+          "offset": 92056,
+          "before": "                    && !self\n                        .jump_journal\n                        .flown_dispatch(record.issuer, dock, &record.offer.path)\n",
+          "after": "                    && !self.jump_journal.flown_dispatch(\n                        record.issuer,\n                        dock,\n                        &record.offer.path,\n                        record.issue_revision,\n                        account\n                            .revision()\n                            .checked_add(1)\n                            .ok_or(ModuleError::SequenceExhausted)?,\n                    )\n"
+        },
+        {
+          "offset": 93403,
+          "before": "                    && !self\n                        .jump_journal\n                        .flown_dispatch(record.issuer, dock, &record.offer.path)\n",
+          "after": "                    && !self.jump_journal.flown_dispatch(\n                        record.issuer,\n                        dock,\n                        &record.offer.path,\n                        record.issue_revision,\n                        account\n                            .revision()\n                            .checked_add(1)\n                            .ok_or(ModuleError::SequenceExhausted)?,\n                    )\n"
+        },
+        {
+          "offset": 102962,
           "before": "            // Passage changes have a receipt, not an issued physical equipment item.\n            item: if matches!(review.action, ModuleAction::Passenger(_)) {\n                0\n            } else {\n                item\n",
           "after": "            item: match review.action {\n                ModuleAction::Passenger(_)\n                | ModuleAction::Dispatch(_)\n                | ModuleAction::Bonded(_) => 0,\n                _ => item,\n"
         }
@@ -84,6 +124,22 @@
           "offset": 36022,
           "before": "            navigation.pending_timing(\n                self.state.tick,\n                self.combat.physical_tick(),\n                fitted_drive.1,\n            )?,\n",
           "after": "            pending_jump,\n"
+        }
+      ]
+    },
+    "navigation/journal.rs": {
+      "beforeSHA256": "0536f8641a391c98ea3b888d140ead238a9ae49637edc6a96e47eb368863bf3d",
+      "afterSHA256": "18018d0ec5c3f011da559b972740036ca71b71e1b008a24302217b8a999b7cc8",
+      "hunks": [
+        {
+          "offset": 10439,
+          "before": "",
+          "after": "        issue_revision: u64,\n        receipt_revision: u64,\n"
+        },
+        {
+          "offset": 10887,
+          "before": "            if edges\n                .peek()\n                .is_some_and(|edge| edge[0] == leg.source && edge[1] == leg.destination)\n            {\n",
+          "after": "            if edges.peek().is_some_and(|edge| {\n                edge[0] == leg.source\n                    && edge[1] == leg.destination\n                    && issue_revision < leg.account_revision\n                    && leg.account_revision < receipt_revision\n            }) {\n"
         }
       ]
     }
