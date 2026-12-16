@@ -742,3 +742,7 @@ assets/fleet/sh034/archived-native.json -text
 
 assets/fleet/sh102/resource.toml -text
 assets/fleet/sh102/archived-native.json -text
+
+# Goshawk Mk II qualification compares exact receipt and driver bytes.
+integration/sh009-goshawk-mk2/*.json text eol=lf
+tools/measure_sh009_air.py text eol=lf
