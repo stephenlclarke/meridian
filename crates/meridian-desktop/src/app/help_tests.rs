@@ -230,8 +230,21 @@ fn market_trade_lesson_keeps_the_selected_goods_through_review_and_continue() {
     assert_eq!(ok(app.game.world.save_bytes()), before);
     assert_eq!(press(&mut app, KeyCode::Digit7, Some("7")), None);
     assert!(!app.menu_active());
+    app.game_key(KeyCode::KeyT);
+    app.game_key(KeyCode::Digit7);
     app.game_key(KeyCode::KeyR);
+    let first_review = app.game.session.pending_trade;
+    assert!(first_review.is_some());
+    app.game_key(KeyCode::KeyR);
+    assert_eq!(app.game.session.pending_trade, first_review);
     app.game_key(KeyCode::Enter);
+    assert_eq!(
+        app.game
+            .world
+            .mission_snapshot()
+            .map(|mission| mission.freight.held_tonnes),
+        Some(0)
+    );
     app.game_key(KeyCode::Digit7);
     app.game_key(KeyCode::KeyR);
     let plan = app

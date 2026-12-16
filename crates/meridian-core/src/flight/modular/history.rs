@@ -70,11 +70,10 @@ impl History {
             .as_ref()
             .ok_or(ModuleError::NoCommander)?
             .state;
-        // Legacy issue and cancellation receipts contain no account revision. Only a completed
-        // exact transfer proves all preceding old custody operations finished before this anchor.
+        // An exact issue, transfer or closure binds the earlier freight prefix to this account.
+        // Legacy records without that revision cannot anchor a new capacity timeline.
         let events = freight.cargo_mass_events();
-        if freight.snapshot().held_tonnes != 0
-            || events.last().is_some_and(|event| event.revision.is_none())
+        if events.last().is_some_and(|event| event.revision.is_none())
             || !world
                 .modular
                 .cargo_anchor_is_proven(account.revision(), account.equipment_state().revision())
@@ -451,9 +450,10 @@ impl State {
                 changes.push((revision, Change::Freight(delta)));
             }
         }
-        if old_freight != 0 || !last_exact {
+        if old_freight < 0 || !last_exact {
             return Err(INVALID);
         }
+        cargo = cargo.checked_add(old_freight).ok_or(INVALID)?;
         let mut ledger = self.born_ledger(first.dock.owner().seed())?;
         let mut counters = [0; 2];
         let mut fitted_units = 0;
@@ -522,7 +522,7 @@ impl State {
             &intervals,
         )?;
         let mut bonded_active = false;
-        let mut freight_mass = 0_i16;
+        let mut freight_mass = old_freight;
         for (revision, change) in timeline {
             if revision <= previous || revision > account.revision() {
                 return Err(INVALID);

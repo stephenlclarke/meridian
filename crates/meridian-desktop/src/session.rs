@@ -345,6 +345,9 @@ impl Session {
     }
 
     pub fn command(&mut self, world: &mut World, action: Action) -> Result<String, String> {
+        if matches!(action, Action::Review) && self.pending_trade.is_some() {
+            return Ok("Trade lesson review. Enter confirms and saves. B goes back.".into());
+        }
         if matches!(action, Action::Review) && self.pending_flight.is_some() {
             return Ok("Flight lesson review. Enter confirms and saves. B goes back.".into());
         }

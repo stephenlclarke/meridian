@@ -697,6 +697,50 @@ mod tests {
     }
 
     #[test]
+    fn sealed_dispatch_first_open_preserves_earlier_g02_custody() {
+        use crate::freight::g02::{Choice, Command, Event};
+
+        let mut world = World::new_commander(41010).unwrap_or_else(|error| panic!("{error:?}"));
+        let arlen = world.station_contacts()[0];
+        let tick = world.snapshot().tick;
+        assert_eq!(world.request_contact(arlen, tick), Ok(()));
+        let Ok(Event::Reviewed(review)) = world.request_freight(
+            Command::ReviewOffer {
+                actor: arlen.actor(),
+            },
+            tick,
+        ) else {
+            panic!("missing G02 offer");
+        };
+        assert!(matches!(
+            world.request_freight(
+                Command::Confirm {
+                    review,
+                    choice: Choice::Accept
+                },
+                tick
+            ),
+            Ok(Event::Accepted { .. })
+        ));
+        assert!(world.dispatch_board_needs_opening());
+        let offers = world.dispatch_offers();
+        assert!(!offers.is_empty());
+        confirm(&mut world, DispatchAction::OpenBoard);
+        let mut continued = cold(&world);
+        assert_eq!(continued.dispatch_offers(), offers);
+        assert!(!continued.dispatch_board_needs_opening());
+        confirm(&mut continued, DispatchAction::Collect(offers[0].row));
+        let continued = cold(&continued);
+        assert_eq!(
+            continued
+                .mission_snapshot()
+                .map(|state| state.freight.held_tonnes),
+            Some(8)
+        );
+        assert_eq!(continued.dispatch_records().len(), 1);
+    }
+
+    #[test]
     fn sealed_dispatch_empty_first_open_can_generate_after_paid_refuel() {
         let mut world = World::new_commander(41009).unwrap_or_else(|error| panic!("{error:?}"));
         for destination in [SystemId::RENAS, SystemId::AVENOR, SystemId::RENAS] {
