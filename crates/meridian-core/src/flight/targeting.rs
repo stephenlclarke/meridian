@@ -147,6 +147,7 @@ pub(super) struct State {
     membership: Vec<TargetIdentity>,
     remaining: Vec<TargetIdentity>,
     visited: Vec<TargetIdentity>,
+    mining_visited: Vec<TargetIdentity>,
 }
 
 impl State {
@@ -315,6 +316,24 @@ impl World {
         expected_tick: u64,
         size: [u32; 2],
     ) -> Result<bool, StepError> {
+        self.cycle_scanner_contacts(expected_tick, size, TargetFilter::All)
+    }
+
+    /// Select a live rock or released ore fragment using the fitted mining computer.
+    pub fn cycle_mining_contact(
+        &mut self,
+        expected_tick: u64,
+        size: [u32; 2],
+    ) -> Result<bool, StepError> {
+        self.cycle_scanner_contacts(expected_tick, size, TargetFilter::Mining)
+    }
+
+    fn cycle_scanner_contacts(
+        &mut self,
+        expected_tick: u64,
+        size: [u32; 2],
+        filter: TargetFilter,
+    ) -> Result<bool, StepError> {
         if expected_tick != self.state.tick {
             return Err(StepError::StaleCommand);
         }
@@ -325,26 +344,62 @@ impl World {
             return Err(StepError::InvalidMode);
         }
         let origin = self.targeting_origin().ok_or(StepError::InvalidMode)?;
-        let ordered = self.scanner_targets();
+        if filter == TargetFilter::Mining && !self.work_targeting_fit().mining {
+            return Ok(false);
+        }
+        let mut ordered = self.scanner_targets();
+        let is_mining = |id: &TargetIdentity| {
+            matches!(
+                id,
+                TargetIdentity::Work(WorkTargetId::Asteroid(_) | WorkTargetId::Ore(_))
+            )
+        };
+        let eligible = |id: &TargetIdentity| filter == TargetFilter::All || is_mining(id);
+        if filter == TargetFilter::Mining && !ordered.iter().any(|(id, _)| eligible(id)) {
+            return Ok(false);
+        }
         if self.targeting.origin != Some(origin) || !self.targeting.scanner {
             self.targeting.visited.clear();
+            self.targeting.mining_visited.clear();
         }
-        let visited = &mut self.targeting.visited;
-        visited.retain(|id| ordered.iter().any(|(other, _)| id == other));
-        if visited.len() == ordered.len() {
+        self.targeting
+            .visited
+            .retain(|id| ordered.iter().any(|(other, _)| id == other));
+        self.targeting
+            .mining_visited
+            .retain(|id| ordered.iter().any(|(other, _)| id == other));
+        let visited = if filter == TargetFilter::Mining {
+            &mut self.targeting.mining_visited
+        } else {
+            &mut self.targeting.visited
+        };
+        ordered.retain(|(id, _)| eligible(id));
+        let skip_on_wrap = if ordered.iter().all(|(id, _)| visited.contains(id)) {
             visited.clear();
-        }
+            if ordered.len() > 1 {
+                self.targeting.selected
+            } else {
+                None
+            }
+        } else {
+            None
+        };
         let next = ordered
             .into_iter()
             .map(|(id, _)| id)
-            .find(|id| !visited.contains(id));
+            .find(|id| Some(*id) != skip_on_wrap && !visited.contains(id));
         if let Some(id) = next {
-            visited.push(id);
+            if !self.targeting.visited.contains(&id) {
+                self.targeting.visited.push(id);
+            }
+            if is_mining(&id) && !self.targeting.mining_visited.contains(&id) {
+                self.targeting.mining_visited.push(id);
+            }
         }
         self.auto_docking = None;
         self.targeting.scanner = true;
         self.targeting.pilot_override = false;
-        self.targeting.filter = TargetFilter::All;
+        self.targeting.filter = filter;
         self.targeting.origin = Some(origin);
         self.targeting.selected = next;
         self.targeting.size = size;
@@ -391,7 +446,14 @@ impl World {
             .is_some_and(|rock| rock.id == id && rock.remaining_energy <= 0.0)
             && let Some(fragment) = self.mining_collection_target(id)
         {
-            self.targeting.selected = Some(TargetIdentity::Work(WorkTargetId::Ore(fragment.id)));
+            let fragment = TargetIdentity::Work(WorkTargetId::Ore(fragment.id));
+            self.targeting.selected = Some(fragment);
+            if !self.targeting.visited.contains(&fragment) {
+                self.targeting.visited.push(fragment);
+            }
+            if !self.targeting.mining_visited.contains(&fragment) {
+                self.targeting.mining_visited.push(fragment);
+            }
         }
     }
 
@@ -1465,6 +1527,83 @@ mod tests {
             .unwrap();
         assert!(world.automatic_work_status().is_none());
         assert!(world.selected_work_target().is_none());
+    }
+
+    #[test]
+    fn scanner_wrap_advances_from_nearest_mining_selection_with_other_contacts() {
+        let mut world = fitted(TargetingTier::Military);
+        launch(&mut world);
+        let rock = world.work_targets()[0];
+        world.state.position = [
+            rock.position.x as f32,
+            rock.position.y as f32,
+            rock.position.z as f32 - 300.0,
+        ];
+        let tick = world.snapshot().tick;
+        let size = [1280, 720];
+        assert!(world.cycle_mining_contact(tick, size).unwrap());
+        let contacts = world.scanner_targets();
+        assert!(contacts.len() > 1);
+        let nearest = contacts[0].0;
+        assert_eq!(world.targeting.selected, Some(nearest));
+        assert!(
+            contacts
+                .iter()
+                .any(|(id, _)| !matches!(id, TargetIdentity::Work(_)))
+        );
+        // Model a mixed scan whose history was exhausted before the selection changed.
+        world.targeting.visited = contacts.iter().map(|(id, _)| *id).collect();
+        assert!(world.cycle_scanner_target(tick, size).unwrap());
+        assert_eq!(world.targeting.selected, Some(contacts[1].0));
+        let mut new_pass = vec![contacts[1].0];
+        let closer = contacts[1].1;
+        world.state.position = [closer.x as f32, closer.y as f32, closer.z as f32];
+        assert_eq!(world.scanner_targets()[0].0, contacts[1].0);
+        for _ in 1..contacts.len() {
+            assert!(world.cycle_scanner_target(tick, size).unwrap());
+            let selected = world.targeting.selected.unwrap();
+            assert!(!new_pass.contains(&selected));
+            new_pass.push(selected);
+        }
+        assert!(new_pass.contains(&nearest));
+    }
+
+    #[test]
+    fn mining_wrap_preserves_unseen_contacts_in_the_tab_scan() {
+        let mut world = fitted(TargetingTier::Military);
+        launch(&mut world);
+        let rock = world.work_targets()[0];
+        world.state.position = [
+            rock.position.x as f32,
+            rock.position.y as f32,
+            rock.position.z as f32 - 300.0,
+        ];
+        let tick = world.snapshot().tick;
+        let size = [1280, 720];
+        let contacts = world.scanner_targets();
+        let is_mining = |id: TargetIdentity| {
+            matches!(
+                id,
+                TargetIdentity::Work(WorkTargetId::Asteroid(_) | WorkTargetId::Ore(_))
+            )
+        };
+        let rocks: Vec<_> = contacts
+            .iter()
+            .map(|(id, _)| *id)
+            .filter(|id| is_mining(*id))
+            .collect();
+        assert!(rocks.len() > 1);
+        assert_eq!(contacts[0].0, rocks[0]);
+        let (next_non_mining, _) = contacts.iter().find(|(id, _)| !is_mining(*id)).unwrap();
+
+        assert!(world.cycle_scanner_target(tick, size).unwrap());
+        assert_eq!(world.targeting.selected, Some(rocks[0]));
+        for id in rocks.iter().skip(1).chain(rocks.first()) {
+            assert!(world.cycle_mining_contact(tick, size).unwrap());
+            assert_eq!(world.targeting.selected, Some(*id));
+        }
+        assert!(world.cycle_scanner_target(tick, size).unwrap());
+        assert_eq!(world.targeting.selected, Some(*next_non_mining));
     }
 
     #[test]
