@@ -43,6 +43,17 @@
           "after": "            if state.needs_legacy_cargo_anchor(current) {\n                state\n                    .record_test_cargo_fit(current, review.dock, tick)\n                    .map_err(ModuleError::Save)?;\n            }\n"
         }
       ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "172f5e0ff085e1e5b7990b66e131b3c5740e9c8f189270deeff7ea2ed8c9e993",
+      "afterSHA256": "0d63e9fc0356fa8d47fc9601b6c31744196cb2f92fa32d6538544ff85d17b5cb",
+      "hunks": [
+        {
+          "offset": 35792,
+          "before": "",
+          "after": "            navigation.pending_timing(\n                self.state.tick,\n                self.combat.physical_tick(),\n                fitted_drive.1,\n            )?,\n"
+        }
+      ]
     }
   }
 }

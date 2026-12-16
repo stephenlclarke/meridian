@@ -3,6 +3,7 @@ use super::{
     CommanderAccount, DockContext, INVALID, ModuleSlot, Reader, SaveError, State, World, Writer,
 };
 use crate::flight::{AccountEffect, AccountEvent, emp};
+use crate::navigation::JumpTiming;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct CargoFit {
@@ -16,9 +17,7 @@ pub(super) struct CargoFit {
 impl State {
     pub(super) fn needs_legacy_cargo_anchor(&self, account: &CommanderAccount) -> bool {
         let equipment = account.equipment_state();
-        self.cargo_fit_history.is_empty()
-            && equipment.revision() > 1
-            && equipment.owned().is_some_and(|item| !item.xyzzy)
+        self.cargo_fit_history.is_empty() && equipment.revision() > 1 && equipment.owned().is_some()
     }
 
     pub(super) fn cargo_anchor_is_proven(&self, revision: u64, equipment_revision: u64) -> bool {
@@ -146,6 +145,7 @@ impl State {
         account: &CommanderAccount,
         emp: &emp::State,
         lesson: &crate::flight::navigation_trade::State,
+        pending: Option<JumpTiming>,
     ) -> Result<(), SaveError> {
         let intervals = world.xyzzy.max_tank_intervals().collect::<Vec<_>>();
         let Some(first) = self.cargo_fit_history.first() else {
@@ -171,7 +171,7 @@ impl State {
         // A legacy save retains the current equipment revision but may omit its earlier
         // refits. The first capacity-tracked event supplies the exact observation boundary.
         let legacy_baseline = first.equipment_revision > 1
-            && equipment.owned().is_some_and(|item| !item.xyzzy)
+            && equipment.owned().is_some()
             && equipment
                 .account_event()
                 .is_some_and(|event| event.revision < first.account_revision)
@@ -205,6 +205,11 @@ impl State {
                 .jump_journal
                 .validate_passenger_berth(event.dock, event.tick)
                 .map_err(|_| INVALID)?;
+            if pending.is_some_and(|jump| {
+                event.dock.visit() >= jump.visit || event.tick > jump.departure_tick
+            }) {
+                return Err(INVALID);
+            }
             if previous.is_some_and(|prior| {
                 prior.equipment_revision.checked_add(1) != Some(event.equipment_revision)
                     || prior.fitted == event.fitted
@@ -275,9 +280,10 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::FlightInput;
     use crate::equipment::{Command, Event};
     use crate::flight::equipment::tests::{earned_from, journey};
-    use crate::flight::{BondedAction, DispatchAction, ModuleAction};
+    use crate::flight::{BondedAction, DispatchAction, ModuleAction, XyzzyAction};
     use crate::navigation::SystemId;
 
     fn accept<T, E: std::fmt::Debug>(result: Result<T, E>) -> T {
@@ -318,6 +324,47 @@ mod tests {
     }
 
     #[test]
+    fn stored_and_refitted_granted_bay_opens_first_boards_without_unlimited_fuel() {
+        let mut world = accept(World::new_commander(2102));
+        for action in [XyzzyAction::Enter, XyzzyAction::ToggleUnlimitedFuel] {
+            let tick = world.snapshot().tick;
+            let review = accept(world.review_xyzzy(action, tick));
+            accept(world.prepare_xyzzy(review, tick)).commit();
+        }
+        let equipment = accept(
+            world
+                .equipment_snapshot()
+                .ok_or("missing equipment snapshot"),
+        );
+        let item = accept(equipment.owned.ok_or("missing granted bay"));
+        assert!(item.xyzzy);
+        assert!(!accept(world.xyzzy_snapshot().ok_or("missing secret state")).unlimited_fuel);
+        let credits = world.credits_tenths();
+        let mut stored = world;
+        accept(stored.request_equipment(Command::UnfitCargoBay(item.id), stored.snapshot().tick));
+        assert!(stored.modular.cargo_fit_history.is_empty());
+        let saved = accept(stored.save_bytes());
+        for (refit, action) in [
+            (false, ModuleAction::Dispatch(DispatchAction::OpenBoard)),
+            (true, ModuleAction::Bonded(BondedAction::OpenBoard)),
+        ] {
+            let mut loaded = accept(World::from_save_bytes(&saved));
+            if refit {
+                accept(
+                    loaded.request_equipment(Command::FitCargoBay(item.id), loaded.snapshot().tick),
+                );
+            }
+            let tick = loaded.snapshot().tick;
+            let review = accept(loaded.review_module(action, tick));
+            accept(loaded.prepare_module(review, tick)).commit();
+            let cold = accept(World::from_save_bytes(&accept(loaded.save_bytes())));
+            assert_eq!(cold.modular.cargo_fit_history.len(), 1);
+            assert_eq!(cold.modular.cargo_fit_history[0].fitted, refit);
+            assert_eq!(cold.credits_tenths(), credits);
+        }
+    }
+
+    #[test]
     fn cold_cargo_fit_refuses_a_tick_after_the_recorded_departure() {
         let mut world = earned_from(accept(World::new_commander(2101)));
         let Event::Purchased { item, .. } =
@@ -327,7 +374,25 @@ mod tests {
         };
         accept(world.request_equipment(Command::UnfitCargoBay(item), world.snapshot().tick));
         accept(world.request_refuel(world.snapshot().tick));
+        let docked = accept(world.save_bytes());
+        accept(world.request_launch(world.snapshot().tick));
+        accept(world.step(FlightInput::default()));
+        accept(world.request_jump(SystemId::AVENOR, world.snapshot().tick));
+        accept(world.step(FlightInput::default()));
+        assert!(
+            world
+                .snapshot()
+                .navigation
+                .is_some_and(|nav| nav.travel.is_some())
+        );
+        assert_forged_fit_tick_fails(&world);
+
+        world = accept(World::from_save_bytes(&docked));
         journey(&mut world, SystemId::AVENOR);
+        assert_forged_fit_tick_fails(&world);
+    }
+
+    fn assert_forged_fit_tick_fails(world: &World) {
         let valid = accept(world.save_bytes());
         let mut forged = accept(World::from_save_bytes(&valid));
         let last = forged

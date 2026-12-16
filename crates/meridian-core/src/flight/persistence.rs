@@ -898,6 +898,11 @@ impl World {
             account,
             commerce.emp,
             commerce.lesson,
+            navigation.pending_timing(
+                self.state.tick,
+                self.combat.physical_tick(),
+                fitted_drive.1,
+            )?,
         )?;
         validate_accounting(
             domain,
