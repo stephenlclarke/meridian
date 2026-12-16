@@ -16,7 +16,6 @@ pub struct Profile {
     store: Option<Store>,
     playing: bool,
     has_save: bool,
-    replacing_saved_commander: bool,
     new_armed: bool,
 }
 
@@ -36,7 +35,6 @@ impl Profile {
             store: Some(store),
             playing: true,
             has_save: saved.is_some(),
-            replacing_saved_commander: false,
             new_armed: false,
         })
     }
@@ -68,7 +66,7 @@ impl Profile {
             .save(&bytes, MAX_SAVE_FILE_BYTES)
             .map_err(|error| error.to_string())?;
         self.world = candidate;
-        self.record_save();
+        self.has_save = true;
         publication_message(
             published,
             "Medusa preview fit saved; no ordinary equipment granted.".into(),
@@ -88,7 +86,6 @@ impl Profile {
             store: Some(store),
             playing: false,
             has_save,
-            replacing_saved_commander: false,
             new_armed: false,
         })
     }
@@ -130,7 +127,6 @@ impl Profile {
             store: None,
             playing: true,
             has_save: false,
-            replacing_saved_commander: false,
             new_armed: false,
         })
     }
@@ -146,11 +142,6 @@ impl Profile {
         }
         Ok(())
     }
-    fn record_save(&mut self) {
-        self.has_save = true;
-        self.replacing_saved_commander = false;
-    }
-
     pub fn playing(&self) -> bool {
         self.playing
     }
@@ -177,7 +168,7 @@ impl Profile {
             .save(prepared.bytes(), MAX_SAVE_FILE_BYTES)
             .map_err(|e| format!("XYZZY change could not be saved: {e}"))?;
         prepared.commit();
-        self.record_save();
+        self.has_save = true;
         self.session = Session::from_world(&self.world);
         // A directory-sync warning follows publication, so the host must refresh its authorities.
         Ok(publication_message(
@@ -227,7 +218,7 @@ impl Profile {
             .save(prepared.bytes(), MAX_SAVE_FILE_BYTES)
             .map_err(|e| format!("EMP change could not be saved: {e}"))?;
         prepared.commit();
-        self.record_save();
+        self.has_save = true;
         self.session.invalidate();
         publication_message(
             published,
@@ -253,7 +244,9 @@ impl Profile {
             return Ok(false);
         }
         let world = World::new_commander(seed).map_err(|e| e.to_string())?;
-        self.replacing_saved_commander = self.has_save;
+        if let Some(store) = &self.store {
+            store.set_preserving_previous_save(self.has_save);
+        }
         self.world = world;
         self.session = Session::default();
         self.playing = true;
@@ -289,8 +282,11 @@ impl Profile {
         }
         self.session = Session::from_world(&self.world);
         self.playing = true;
-        self.record_save();
+        self.has_save = true;
         self.new_armed = false;
+        if let Some(store) = &self.store {
+            store.set_preserving_previous_save(false);
+        }
         Ok(())
     }
 
@@ -321,7 +317,7 @@ impl Profile {
                 .save(prepared.bytes(), MAX_SAVE_FILE_BYTES)
                 .map_err(|error| format!("E.C.M. activation could not be saved: {error}"))?;
             prepared.commit();
-            self.record_save();
+            self.has_save = true;
             self.session.invalidate();
             return publication_message(
                 published,
@@ -413,7 +409,10 @@ impl Profile {
                     }
                 },
             };
-            if self.replacing_saved_commander
+            if self
+                .store
+                .as_ref()
+                .is_some_and(Store::preserving_previous_save)
                 && matches!(
                     command,
                     meridian_core::ModuleAction::Dispatch(
@@ -438,7 +437,7 @@ impl Profile {
                 .save(prepared.bytes(), MAX_SAVE_FILE_BYTES)
                 .map_err(|e| format!("Module change could not be saved: {e}"))?;
             prepared.commit();
-            self.record_save();
+            self.has_save = true;
             self.session.invalidate();
             return if matches!(
                 command,
@@ -483,7 +482,7 @@ impl Profile {
                 .save(prepared.bytes(), MAX_SAVE_FILE_BYTES)
                 .map_err(|e| format!("Cargo equipment change could not be saved: {e}"))?;
             prepared.commit();
-            self.record_save();
+            self.has_save = true;
             self.session.invalidate();
             return publication_message(
                 published,
@@ -516,7 +515,7 @@ impl Profile {
                 .save(prepared.bytes(), MAX_SAVE_FILE_BYTES)
                 .map_err(|e| format!("Market change could not be saved: {e}"))?;
             prepared.commit();
-            self.record_save();
+            self.has_save = true;
             self.session.invalidate();
             return publication_message(published, message);
         }
@@ -534,7 +533,7 @@ impl Profile {
                 .save(prepared.bytes(), MAX_SAVE_FILE_BYTES)
                 .map_err(|e| format!("Market change could not be saved: {e}"))?;
             prepared.commit();
-            self.record_save();
+            self.has_save = true;
             self.session.invalidate();
             return publication_message(published, message);
         }
@@ -560,7 +559,7 @@ impl Profile {
                 .save(prepared.bytes(), MAX_SAVE_FILE_BYTES)
                 .map_err(|e| format!("Missile equipment change could not be saved: {e}"))?;
             prepared.commit();
-            self.record_save();
+            self.has_save = true;
             self.session.invalidate();
             return publication_message(published, format!("{message} Change saved."));
         }
@@ -578,7 +577,7 @@ impl Profile {
                 .save(prepared.bytes(), MAX_SAVE_FILE_BYTES)
                 .map_err(|e| format!("Market transaction could not be saved: {e}"))?;
             prepared.commit();
-            self.record_save();
+            self.has_save = true;
             return publication_message(published, message);
         }
         if matches!(action, Action::Confirm)
@@ -596,7 +595,7 @@ impl Profile {
                 .save(prepared.bytes(), MAX_SAVE_FILE_BYTES)
                 .map_err(|e| format!("Trade lesson confirmation could not be saved: {e}"))?;
             prepared.commit();
-            self.record_save();
+            self.has_save = true;
             return publication_message(
                 published,
                 "Trade lesson confirmed and saved. 7 shows its state.".into(),
@@ -616,7 +615,7 @@ impl Profile {
                 .save(prepared.bytes(), MAX_SAVE_FILE_BYTES)
                 .map_err(|e| format!("Flight lesson confirmation could not be saved: {e}"))?;
             prepared.commit();
-            self.record_save();
+            self.has_save = true;
             return match published {
                 SaveCommit::Published {
                     directory_sync_error: Some(error),
@@ -652,7 +651,7 @@ impl Profile {
                 .save(prepared.bytes(), MAX_SAVE_FILE_BYTES)
                 .map_err(|error| format!("Practice confirmation could not be saved: {error}"))?;
             prepared.commit();
-            self.record_save();
+            self.has_save = true;
             return match published {
                 SaveCommit::Published {
                     directory_sync_error: Some(error),
@@ -684,7 +683,7 @@ impl Profile {
             .save(prepared.bytes(), MAX_SAVE_FILE_BYTES)
             .map_err(|error| format!("Occupied contact could not be saved: {error}"))?;
         let contact = prepared.commit();
-        self.record_save();
+        self.has_save = true;
         self.session.invalidate();
         publication_message(
             published,
@@ -716,7 +715,7 @@ impl Profile {
             .save(prepared.bytes(), MAX_SAVE_FILE_BYTES)
             .map_err(|error| format!("Navigation change could not be saved: {error}"))?;
         prepared.commit();
-        self.record_save();
+        self.has_save = true;
         self.session.invalidate();
         let message = if plan.is_some() {
             "Route saved. Check the next leg before launching."
@@ -758,7 +757,7 @@ impl Profile {
             .ok_or("Internal validation has no profile storage")?
             .save(&bytes, file_limit)
             .map_err(|e| format!("Save failed; previous file retained: {e}"))?;
-        self.record_save();
+        self.has_save = true;
         let saved_message = if self.is_medusa_preview() {
             "Medusa preview saved"
         } else {

@@ -5,6 +5,7 @@ use std::{
     hash::{BuildHasher, Hasher},
     io::{self, Read, Write},
     path::{Path, PathBuf},
+    sync::atomic::{AtomicBool, Ordering},
 };
 
 const SAVE_NAME: &str = "commander.meridian";
@@ -22,6 +23,7 @@ pub enum SaveCommit {
 pub struct Store {
     directory: PathBuf,
     save_name: &'static str,
+    preserve_previous_save: AtomicBool,
     // An OS lease survives for this Store's lifetime and releases on process exit, including crashes.
     lease: File,
 }
@@ -80,8 +82,19 @@ impl Store {
         Ok(Self {
             directory,
             save_name,
+            preserve_previous_save: AtomicBool::new(false),
             lease,
         })
+    }
+
+    /// A new commander may browse without replacing the old save.
+    pub(crate) fn set_preserving_previous_save(&self, preserve: bool) {
+        self.preserve_previous_save
+            .store(preserve, Ordering::Relaxed);
+    }
+
+    pub(crate) fn preserving_previous_save(&self) -> bool {
+        self.preserve_previous_save.load(Ordering::Relaxed)
     }
 
     pub fn load(&self, max_bytes: usize) -> io::Result<Option<Vec<u8>>> {
@@ -132,6 +145,7 @@ impl Store {
         drop(file);
         staged?;
         fs::rename(&pending.0, self.directory.join(self.save_name))?;
+        self.set_preserving_previous_save(false);
         // The staging pathname no longer exists. Drop cannot touch the published destination.
         drop(pending);
         Ok(sync_directory(&self.directory))
