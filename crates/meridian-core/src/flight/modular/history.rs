@@ -57,6 +57,7 @@ impl History {
         world: &World,
         account: &CommanderAccount,
         dock: DockContext,
+        action: ModuleAction,
     ) -> Result<(), ModuleError> {
         if self.active() {
             return Ok(());
@@ -77,7 +78,9 @@ impl History {
             || !(world
                 .modular
                 .cargo_anchor_is_proven(account.revision(), account.equipment_state().revision())
-                || world.modular.needs_legacy_cargo_anchor(account))
+                || world
+                    .modular
+                    .can_migrate_legacy_cargo_anchor(account, action))
         {
             return Err(ModuleError::PassageHistory);
         }

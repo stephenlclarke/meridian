@@ -1,0 +1,21 @@
+{
+  "base": "1f3248dd303a0e69bd35040de7c7c60178549bfa",
+  "files": {
+    "flight/modular.rs": {
+      "beforeSHA256": "191929a9d3bd28aaa0d817943c8136ab1a35e99506d2fab6840db58b00844fce",
+      "afterSHA256": "4c3c27ba096e90b5ea6f5dacc789bced6baa0c460aee4325f4edc8d36724091b",
+      "hunks": [
+        {
+          "offset": 89821,
+          "before": "            history.activate(self, account, dock)?;\n",
+          "after": "            history.activate(self, account, dock, action)?;\n"
+        },
+        {
+          "offset": 100635,
+          "before": "            state.history.activate(self, current, review.dock)?;\n            if state.needs_legacy_cargo_anchor(current) {\n",
+          "after": "            state\n                .history\n                .activate(self, current, review.dock, review.action)?;\n            if state.can_migrate_legacy_cargo_anchor(current, review.action) {\n"
+        }
+      ]
+    }
+  }
+}

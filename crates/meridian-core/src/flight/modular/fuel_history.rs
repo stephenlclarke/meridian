@@ -1,6 +1,7 @@
 //! Exact cargo fitting chronology from a paid purchase or the original test-fit baseline.
 use super::{
-    CommanderAccount, DockContext, INVALID, ModuleSlot, Reader, SaveError, State, World, Writer,
+    BondedAction, CommanderAccount, DispatchAction, DockContext, INVALID, ModuleAction, ModuleSlot,
+    Reader, SaveError, State, World, Writer,
 };
 use crate::flight::{AccountEffect, AccountEvent, emp};
 use crate::navigation::JumpTiming;
@@ -14,10 +15,25 @@ pub(super) struct CargoFit {
     fitted: bool,
 }
 
+fn is_legacy_cargo_board(action: ModuleAction) -> bool {
+    matches!(
+        action,
+        ModuleAction::Dispatch(DispatchAction::OpenBoard)
+            | ModuleAction::Bonded(BondedAction::OpenBoard)
+    )
+}
+
 impl State {
-    pub(super) fn needs_legacy_cargo_anchor(&self, account: &CommanderAccount) -> bool {
+    pub(super) fn can_migrate_legacy_cargo_anchor(
+        &self,
+        account: &CommanderAccount,
+        action: ModuleAction,
+    ) -> bool {
         let equipment = account.equipment_state();
-        self.cargo_fit_history.is_empty() && equipment.revision() > 1 && equipment.owned().is_some()
+        is_legacy_cargo_board(action)
+            && self.cargo_fit_history.is_empty()
+            && equipment.revision() > 1
+            && equipment.owned().is_some()
     }
 
     pub(super) fn cargo_anchor_is_proven(&self, revision: u64, equipment_revision: u64) -> bool {
@@ -169,7 +185,8 @@ impl State {
             (first.account_revision, first.dock, first.tick) == (end, dock, tick)
         });
         // A legacy save retains the current equipment revision but may omit its earlier
-        // refits. The first capacity-tracked event supplies the exact observation boundary.
+        // refits. A board opening must be the first capacity-tracked event and supplies
+        // the exact observation boundary.
         let legacy_baseline = first.equipment_revision > 1
             && equipment.owned().is_some()
             && equipment
@@ -180,7 +197,8 @@ impl State {
                 .iter()
                 .find(|event| super::history::requires_history(event.action))
                 .is_some_and(|event| {
-                    event.revision.checked_sub(1) == Some(first.account_revision)
+                    is_legacy_cargo_board(event.action)
+                        && event.revision.checked_sub(1) == Some(first.account_revision)
                         && event.dock == first.dock
                         && event.tick == first.tick
                 });
@@ -321,6 +339,49 @@ mod tests {
             assert_eq!(world.modular.cargo_fit_history.len(), 1);
             assert_eq!(world.modular.cargo_fit_history[0].fitted, refit);
         }
+    }
+
+    #[test]
+    fn a_non_board_capacity_event_cannot_authorize_a_legacy_anchor_on_continue() {
+        let mut world = earned_from(accept(World::new_commander(2101)));
+        let Event::Purchased { item, .. } =
+            accept(world.request_equipment(Command::PurchaseCargoBay, world.snapshot().tick))
+        else {
+            panic!("missing paid cargo bay");
+        };
+        accept(world.request_equipment(Command::UnfitCargoBay(item), world.snapshot().tick));
+        accept(world.request_refuel(world.snapshot().tick));
+        world.modular.cargo_fit_history.clear();
+        let tick = world.snapshot().tick;
+        let review =
+            accept(world.review_module(ModuleAction::Dispatch(DispatchAction::OpenBoard), tick));
+        accept(world.prepare_module(review, tick)).commit();
+        assert!(World::from_save_bytes(&accept(world.save_bytes())).is_ok());
+
+        let first = world
+            .modular
+            .events
+            .iter_mut()
+            .find(|event| super::super::history::requires_history(event.action))
+            .unwrap_or_else(|| panic!("missing first capacity event"));
+        first.action = ModuleAction::Purchase {
+            kind: super::super::ModuleKind::Cabin(super::super::CabinGrade::PackedStasis),
+        };
+        let account = world
+            .commander_account
+            .as_ref()
+            .unwrap_or_else(|| panic!("missing commander"));
+        assert_eq!(
+            world.modular.validate_test_custody_history(
+                &world,
+                account,
+                &world.emp,
+                &world.navigation_trade,
+                None
+            ),
+            Err(INVALID),
+        );
+        assert!(World::from_save_bytes(&accept(world.unchecked_test_save())).is_err());
     }
 
     #[test]

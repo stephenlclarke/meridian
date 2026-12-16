@@ -2321,7 +2321,7 @@ impl World {
             .is_err();
         if history::requires_history(action) && !self.modular.history.active() {
             let mut history = history::History::default();
-            history.activate(self, account, dock)?;
+            history.activate(self, account, dock, action)?;
         }
         if matches!(
             action,
@@ -2601,8 +2601,10 @@ impl World {
         .map_err(|_| ModuleError::SequenceExhausted)?;
         let mut state = self.modular.clone();
         if history::requires_history(review.action) && !state.history.active() {
-            state.history.activate(self, current, review.dock)?;
-            if state.needs_legacy_cargo_anchor(current) {
+            state
+                .history
+                .activate(self, current, review.dock, review.action)?;
+            if state.can_migrate_legacy_cargo_anchor(current, review.action) {
                 state
                     .record_test_cargo_fit(current, review.dock, tick)
                     .map_err(ModuleError::Save)?;
