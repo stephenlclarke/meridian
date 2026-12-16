@@ -105,7 +105,7 @@ impl Panel {
         if has_berth {
             panel.lines.insert(
                 0,
-                "L Launch | I Mission details | 0 Commander details".into(),
+                "L Launch | I Mission details | 7 Trade goal | 0 Commander details".into(),
             );
             panel.lines.push(
                 "Shift+1/2 Lesson review/cancel | Shift+3/4/5 Gunnery review/receive/close".into(),
@@ -178,7 +178,7 @@ impl Panel {
                 "Basic aligns | Advanced approaches | Docking+nav docks | Specialists auto-work",
                 "I Mission details | Shift+I Target details | Occupied: Enter/Escape",
                 "Hold U 10 seconds: EMP | Release U cancels unfinished charge",
-                "Shift+3 Gunnery review | 4 Trade review | 5 Plan | 6 Cancel | 7 Details",
+                "Shift+3 Gunnery review | 7 Trade goal | At berth: R from goal to review",
                 "Ctrl+S Save | Ctrl+R Reload | Ctrl+Enter Fullscreen | Escape Save/Quit",
             ],
         );
@@ -216,7 +216,7 @@ impl Panel {
                 "Enter Confirm review | B Cancel review",
                 "Shift+1 Flight lesson | Shift+2 Cancel | C Lesson details",
                 "Shift+5 Close practice | Shift+4 Reception | Shift+3 Practice review",
-                "6 Cancel trade lesson | 7 Trade lesson details",
+                "7 Trade goal | R from goal to review | 6 Review cancellation",
                 "Ctrl+S Save | Ctrl+R Reload | Ctrl+Enter Fullscreen | Escape Save/Quit",
             ],
         );
@@ -233,7 +233,7 @@ impl Panel {
                     "Up / Down Select world | Page Up / Down Scroll",
                     "/ Search | Type a name | Enter Select result",
                     "H types into an active search; ? opens help",
-                    "R Review route | L Local chart | Home Current location",
+                    "R Review route | 7 Trade destination | L Local chart | Home Current location",
                     "P Toggle best-profit scan | Route D trade details",
                     "[ / ] Previous / next galaxy | Drag Pan | Wheel Zoom",
                 ],
@@ -265,6 +265,7 @@ impl Panel {
                     "G Buy | Shift+G Sell | Enter Review current trade mode",
                     "Left / Right Quantity -/+1 | Shift+Left / Right -/+10",
                     "F Refuel actual tank at the displayed price",
+                    "7 Trade lesson for selected goods | R from goal to review",
                     "Trade confirmation uses the current price and native unit",
                 ],
             ),
@@ -276,7 +277,8 @@ impl Panel {
                     "D Details | O Options",
                     "EMP slot: G reviews base/grade; Y fits; U stores; no free charge",
                     "E.C.M. utility: G buy; Y fit; U store; K activates in flight",
-                    "An unavailable offer explains its current refusal",
+                    "G01 sealed dispatch board: review a package, handoff or return",
+                    "G03 TOREN bonded freight: accept, receive original tonnes or abandon",
                 ],
             ),
         };

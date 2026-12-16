@@ -1,0 +1,177 @@
+{
+  "base": "9ede132ba110ec92aec7f76e960365bbcfd9798b",
+  "files": {
+    "flight/modular.rs": {
+      "beforeSHA256": "4c3c27ba096e90b5ea6f5dacc789bced6baa0c460aee4325f4edc8d36724091b",
+      "afterSHA256": "d0e7f7d079b1e7dee3a72ec0c53fcaa68938baf8d068d86c1ef48ed57d084afc",
+      "hunks": [
+        {
+          "offset": 53583,
+          "before": "                            world\n                                .jump_journal\n                                .flown_dispatch(r.issuer, e.dock, &r.offer.path)\n",
+          "after": "                            world.jump_journal.flown_dispatch(\n                                r.issuer,\n                                e.dock,\n                                &r.offer.path,\n                                r.issue_revision,\n                                e.revision,\n                            )\n"
+        },
+        {
+          "offset": 54688,
+          "before": "                            world\n                                .jump_journal\n                                .flown_dispatch(r.issuer, e.dock, &r.offer.path)\n",
+          "after": "                            world.jump_journal.flown_dispatch(\n                                r.issuer,\n                                e.dock,\n                                &r.offer.path,\n                                r.issue_revision,\n                                e.revision,\n                            )\n"
+        },
+        {
+          "offset": 58171,
+          "before": "            let allowance = if self.passenger_aboard_at(e.revision) {\n",
+          "after": "            let issuing_freight = matches!(\n                e.action,\n                ModuleAction::Dispatch(DispatchAction::Collect(_))\n                    | ModuleAction::Bonded(BondedAction::Accept(_))\n            );\n            let allowance = if issuing_freight || self.passenger_aboard_at(e.revision) {\n"
+        },
+        {
+          "offset": 58575,
+          "before": "            if ledger.fitted(ModuleSlot::UtilitySalvageCutter).is_some() {\n",
+          "after": "            let has_cutter = ledger.fitted(ModuleSlot::UtilitySalvageCutter).is_some();\n            if issuing_freight || has_cutter {\n"
+        },
+        {
+          "offset": 59002,
+          "before": "                    + 1\n",
+          "after": "                    + u16::from(has_cutter)\n"
+        },
+        {
+          "offset": 59146,
+          "before": "                if mounts.saturating_sub(allowance) > budget.utility_mounts_capacity {\n",
+          "after": "                if mounts.saturating_sub(allowance) > budget.utility_mounts_capacity\n                    || (issuing_freight\n                        && ledger.fitted_units() + cargo > budget.equipment_units_capacity)\n                {\n"
+        },
+        {
+          "offset": 92056,
+          "before": "                    && !self\n                        .jump_journal\n                        .flown_dispatch(record.issuer, dock, &record.offer.path)\n",
+          "after": "                    && !self.jump_journal.flown_dispatch(\n                        record.issuer,\n                        dock,\n                        &record.offer.path,\n                        record.issue_revision,\n                        account\n                            .revision()\n                            .checked_add(1)\n                            .ok_or(ModuleError::SequenceExhausted)?,\n                    )\n"
+        },
+        {
+          "offset": 93403,
+          "before": "                    && !self\n                        .jump_journal\n                        .flown_dispatch(record.issuer, dock, &record.offer.path)\n",
+          "after": "                    && !self.jump_journal.flown_dispatch(\n                        record.issuer,\n                        dock,\n                        &record.offer.path,\n                        record.issue_revision,\n                        account\n                            .revision()\n                            .checked_add(1)\n                            .ok_or(ModuleError::SequenceExhausted)?,\n                    )\n"
+        },
+        {
+          "offset": 102962,
+          "before": "            // Passage changes have a receipt, not an issued physical equipment item.\n            item: if matches!(review.action, ModuleAction::Passenger(_)) {\n                0\n            } else {\n                item\n",
+          "after": "            item: match review.action {\n                ModuleAction::Passenger(_)\n                | ModuleAction::Dispatch(_)\n                | ModuleAction::Bonded(_) => 0,\n                _ => item,\n"
+        }
+      ]
+    },
+    "flight/navigation_trade.rs": {
+      "beforeSHA256": "26ec5917144022a5d796ec7bcb483a64694582166a131c2540f3d3a408d5de77",
+      "afterSHA256": "a68bad2c619e787c40a7e93d3cfa5326a5cd0a280d2528932b483d7b2a42f19d",
+      "hunks": [
+        {
+          "offset": 4187,
+          "before": "",
+          "after": "    pub outbound_leg_recorded: bool,\n"
+        },
+        {
+          "offset": 4647,
+          "before": "",
+          "after": "    pub sale_arrival_current: bool,\n    pub return_arrival_current: bool,\n    pub sale_berth_ready: bool,\n"
+        },
+        {
+          "offset": 13368,
+          "before": "",
+          "after": "    fn sale_arrival_current(&self, system: SystemId, visit: u64) -> bool {\n        self.held()\n            && self.plan.is_some_and(|plan| {\n                system == plan.destination\n                    && self.selected_journey().is_some()\n                    && self.journeys.last().is_some_and(|journey| {\n                        journey.destination == system && journey.arrival_visit == visit\n                    })\n            })\n    }\n    fn sale_berth_ready(&self, dock: DockContext) -> bool {\n        self.sale_arrival_current(dock.system(), dock.visit())\n    }\n"
+        },
+        {
+          "offset": 14060,
+          "before": "",
+          "after": "    fn return_arrival_current(&self, system: SystemId, visit: u64) -> bool {\n        self.sale\n            .zip(self.journeys.last())\n            .is_some_and(|(sale, last)| {\n                system == self.dock.system()\n                    && last.destination == system\n                    && last.tick > sale.tick\n                    && last.arrival_visit == visit\n            })\n    }\n"
+        },
+        {
+          "offset": 14512,
+          "before": "        let Some(sale) = self.sale else {\n            return false;\n        };\n        let Some(last) = self.journeys.last() else {\n            return false;\n        };\n        same_carrier(self.dock, dock)\n            && dock.system() == self.dock.system()\n",
+          "after": "        self.return_arrival_current(dock.system(), dock.visit())\n            && same_carrier(self.dock, dock)\n"
+        },
+        {
+          "offset": 14753,
+          "before": "            && last.destination == self.dock.system()\n            && last.tick > sale.tick\n            && last.arrival_visit == dock.visit()\n            && dock.tick() >= last.tick\n",
+          "after": "            && self\n                .journeys\n                .last()\n                .is_some_and(|last| dock.tick() >= last.tick)\n"
+        }
+      ]
+    },
+    "flight/navigation_trade/actions.rs": {
+      "beforeSHA256": "c6f5dfca50417741e9c594a656c24b4504180a78fdae5bb1186c3ca57a6e81c9",
+      "afterSHA256": "5bd261fa7d74442563ef0a268a20d9e735191ba4113fed5ed75c0f380b4ae601",
+      "hunks": [
+        {
+          "offset": 9736,
+          "before": "",
+          "after": "        let current = self.snapshot().navigation;\n"
+        },
+        {
+          "offset": 10427,
+          "before": "",
+          "after": "                    outbound_leg_recorded: a.selected_journey().is_some(),\n"
+        },
+        {
+          "offset": 11270,
+          "before": "",
+          "after": "            sale_arrival_current: state\n                .active()\n                .zip(current)\n                .is_some_and(|(a, n)| a.sale_arrival_current(n.system, n.visit)),\n            return_arrival_current: state\n                .active()\n                .zip(current)\n                .is_some_and(|(a, n)| a.return_arrival_current(n.system, n.visit)),\n            sale_berth_ready: state\n                .active()\n                .zip(self.current_dock_context())\n                .is_some_and(|(a, d)| a.sale_berth_ready(d)),\n"
+        }
+      ]
+    },
+    "flight/navigation_trade/market.rs": {
+      "beforeSHA256": "4c6a12258bd1710642e7a53d6a9211701df4c049b96f9e12a05439c1366431f9",
+      "afterSHA256": "a63447f650db48d7738b85d58e94b79cf27b623327d00c3a776afe72e613a585",
+      "hunks": [
+        {
+          "offset": 2660,
+          "before": "            let qualified = a.selected_journey().is_some()\n                && dock.system() == plan.destination\n                && a.journeys.last().is_some_and(|j| {\n                    j.destination == plan.destination && j.arrival_visit == dock.visit()\n                });\n            if qualified {\n",
+          "after": "            if a.sale_berth_ready(dock) {\n"
+        }
+      ]
+    },
+    "flight/navigation_trade/tests.rs": {
+      "beforeSHA256": "0126c3edabbf79d8b69028f3677130f0c16cd433556ff504581d4b1e39f94dc0",
+      "afterSHA256": "7278b31a89d248df366fbb07b3fd682dc263cb2be9872f854a17697a6d4a15be",
+      "hunks": [
+        {
+          "offset": 2993,
+          "before": "",
+          "after": "    let mut detour = cold(&w);\n    journey(&mut detour, SystemId::RENAS);\n    journey(&mut detour, SystemId::LARERIA);\n    assert!(!snap(&detour).sale_berth_ready);\n    assert!(!snap(&detour).sale_arrival_current);\n    assert!(!snap(&detour).attempts[0].outbound_leg_recorded);\n    let detour_before = ok(detour.save_bytes());\n    assert_eq!(\n        detour.request_station_service(Command::SellCommodity(Id::Food), detour.snapshot().tick),\n        Err(MissionError::Service(ServiceError::NoSellableCargo))\n    );\n    assert_eq!(ok(detour.save_bytes()), detour_before);\n"
+        },
+        {
+          "offset": 3629,
+          "before": "",
+          "after": "    assert!(snap(&w).sale_berth_ready);\n    assert!(snap(&w).attempts[0].outbound_leg_recorded);\n    assert!(snap(&w).sale_arrival_current);\n    let mut relaunched = cold(&w);\n    crate::flight::practice::tests::launch(&mut relaunched);\n    assert!(snap(&relaunched).attempts[0].outbound_leg_recorded);\n    assert!(!snap(&relaunched).sale_arrival_current);\n"
+        },
+        {
+          "offset": 4041,
+          "before": "",
+          "after": "    assert!(!snap(&w).sale_berth_ready);\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "0d63e9fc0356fa8d47fc9601b6c31744196cb2f92fa32d6538544ff85d17b5cb",
+      "afterSHA256": "b0cc1492e721b86328a45fb9d9d5282f89779596700fb47363161b1cdab0810d",
+      "hunks": [
+        {
+          "offset": 35642,
+          "before": "",
+          "after": "        let pending_jump = navigation.pending_timing(\n            self.state.tick,\n            self.combat.physical_tick(),\n            fitted_drive.1,\n        )?;\n        commerce.modular.validate_pending_freight(pending_jump)?;\n"
+        },
+        {
+          "offset": 36022,
+          "before": "            navigation.pending_timing(\n                self.state.tick,\n                self.combat.physical_tick(),\n                fitted_drive.1,\n            )?,\n",
+          "after": "            pending_jump,\n"
+        }
+      ]
+    },
+    "navigation/journal.rs": {
+      "beforeSHA256": "0536f8641a391c98ea3b888d140ead238a9ae49637edc6a96e47eb368863bf3d",
+      "afterSHA256": "18018d0ec5c3f011da559b972740036ca71b71e1b008a24302217b8a999b7cc8",
+      "hunks": [
+        {
+          "offset": 10439,
+          "before": "",
+          "after": "        issue_revision: u64,\n        receipt_revision: u64,\n"
+        },
+        {
+          "offset": 10887,
+          "before": "            if edges\n                .peek()\n                .is_some_and(|edge| edge[0] == leg.source && edge[1] == leg.destination)\n            {\n",
+          "after": "            if edges.peek().is_some_and(|edge| {\n                edge[0] == leg.source\n                    && edge[1] == leg.destination\n                    && issue_revision < leg.account_revision\n                    && leg.account_revision < receipt_revision\n            }) {\n"
+        }
+      ]
+    }
+  }
+}

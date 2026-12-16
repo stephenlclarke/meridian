@@ -10,6 +10,7 @@ use std::{
     fs,
     path::PathBuf,
     process::Command,
+    sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -22,9 +23,13 @@ fn some<T>(value: Option<T>) -> T {
 struct Directory(PathBuf);
 impl Directory {
     fn new() -> Self {
+        static NEXT_DIRECTORY: AtomicU64 = AtomicU64::new(0);
         let nonce = ok(SystemTime::now().duration_since(UNIX_EPOCH)).as_nanos();
-        let path =
-            std::env::temp_dir().join(format!("meridian-trade-{}-{nonce}", std::process::id()));
+        let sequence = NEXT_DIRECTORY.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!(
+            "meridian-trade-{}-{nonce}-{sequence}",
+            std::process::id()
+        ));
         ok(fs::create_dir(&path));
         Self(path)
     }
@@ -39,6 +44,19 @@ impl Drop for Directory {
         let _ = fs::remove_dir_all(&self.0);
     }
 }
+fn store_basic_navigation(p: &mut Profile) {
+    use meridian_core::{ModuleAction, ModuleKind, navigation::NavigationGrade};
+
+    let computer = some(
+        some(p.world.modular_equipment_snapshot())
+            .items
+            .into_iter()
+            .find(|item| item.kind == ModuleKind::BasicNavigation && item.slot.is_some()),
+    );
+    action(p, Action::Module(ModuleAction::Store { item: computer.id }));
+    assert_eq!(p.world.navigation_computer_grade(), NavigationGrade::Empty);
+}
+
 fn action(p: &mut Profile, a: Action) {
     ok(p.command(a));
 }
@@ -56,10 +74,13 @@ fn planned(p: &mut Profile) {
     review(p, Action::ReviewTradeLesson);
     review(p, Action::PlanTradeLesson);
 }
-fn journey(p: &mut Profile) {
+pub(crate) fn journey(p: &mut Profile) {
     action(p, Action::Launch);
     ok(p.world.step(FlightInput::default()));
     action(p, Action::Jump);
+    finish_journey(p);
+}
+pub(crate) fn finish_journey(p: &mut Profile) {
     for _ in 0..BASIC_SPOOL_TICKS {
         ok(p.world.step(FlightInput::default()));
     }
@@ -201,25 +222,108 @@ fn actual_food_trip_cold_held_sold_complete_and_reception_error_keep_one_trace_w
     let d = Directory::new();
     let mut p = d.profile();
     let initial = some(p.world.credits_tenths());
-    planned(&mut p);
+    let goal = |p: &mut Profile, text: &str| {
+        action(p, Action::TradeLessonDetails);
+        assert!(p.lines(true, None).join(" ").contains(text));
+    };
+    goal(&mut p, "press R to review trade practice");
+    goal(&mut p, "SELECTED Food");
+    action(&mut p, Action::NextCommodity);
+    let changed = p.lines(true, None).join(" ");
+    assert!(changed.contains("SELECTED ") && !changed.contains("SELECTED Food"));
+    action(&mut p, Action::PreviousCommodity);
+    review(&mut p, Action::Review);
+    goal(&mut p, "R reviews the plan for Food");
+    review(&mut p, Action::Review);
+    goal(&mut p, "buy one tonne");
     action(&mut p, Action::BuySelected);
     p = cold(p, &d);
     let held = some(p.world.navigation_trade_snapshot()).attempts[0].held_tonne;
-    assert!(p.command(Action::ReviewTradeLesson).is_err());
+    goal(&mut p, "Deliver the original tonne of Food to RENAS");
+    assert!(p.command(Action::Review).is_err());
     journey(&mut p);
     action(&mut p, Action::Refuel);
+    goal(&mut p, "sell the original tonne of Food here");
+    {
+        use meridian_core::navigation::SystemId;
+        let recovery_directory = Directory::new();
+        let mut recovery = recovery_directory.profile();
+        recovery.world = ok(World::from_save_bytes(&bytes(&p)));
+        store_basic_navigation(&mut recovery);
+        action(&mut recovery, Action::Launch);
+        ok(recovery.world.step(FlightInput::default()));
+        goal(
+            &mut recovery,
+            "Jump to another system, then return and dock at RENAS",
+        );
+        action(&mut recovery, Action::Jump);
+        finish_journey(&mut recovery);
+        assert_eq!(
+            some(recovery.world.current_dock_context()).system(),
+            SystemId::AVENOR
+        );
+        journey(&mut recovery);
+        assert_eq!(
+            some(recovery.world.current_dock_context()).system(),
+            SystemId::RENAS
+        );
+        goal(&mut recovery, "sell the original tonne of Food here");
+    }
     action(&mut p, Action::SellSelected);
     p = cold(p, &d);
+    goal(&mut p, "Return to AVENOR main orbital");
+    {
+        use meridian_core::navigation::SystemId;
+        let detour_directory = Directory::new();
+        let mut detour = detour_directory.profile();
+        detour.world = ok(World::from_save_bytes(&bytes(&p)));
+        action(&mut detour, Action::Launch);
+        ok(detour.world.step(FlightInput::default()));
+        action(&mut detour, Action::JumpTo(SystemId::LARERIA));
+        finish_journey(&mut detour);
+        action(&mut detour, Action::Refuel);
+        store_basic_navigation(&mut detour);
+        let mut detour = cold(detour, &detour_directory);
+        goal(&mut detour, "Return to AVENOR main orbital");
+        journey(&mut detour);
+        assert_eq!(
+            some(detour.world.current_dock_context()).system(),
+            SystemId::RENAS
+        );
+        journey(&mut detour);
+        assert_eq!(
+            some(detour.world.current_dock_context()).system(),
+            SystemId::AVENOR
+        );
+        goal(&mut detour, "Press R for the debrief");
+        action(&mut detour, Action::Refuel);
+        action(&mut detour, Action::Launch);
+        ok(detour.world.step(FlightInput::default()));
+        goal(
+            &mut detour,
+            "Jump to another system, then return and dock at AVENOR",
+        );
+        action(&mut detour, Action::Jump);
+        finish_journey(&mut detour);
+        assert_eq!(
+            some(detour.world.current_dock_context()).system(),
+            SystemId::RENAS
+        );
+        journey(&mut detour);
+        goal(&mut detour, "Press R for the debrief");
+    }
     assert_eq!(
         some(some(p.world.navigation_trade_snapshot()).attempts[0].sale).tonne,
         some(held)
     );
     journey(&mut p);
     let cash = p.world.credits_tenths();
-    action(&mut p, Action::ReviewTradeLesson);
+    goal(&mut p, "Press R for the debrief");
+    action(&mut p, Action::Review);
     failed_write(&mut p, &d, Action::Confirm);
     assert_eq!(some(p.world.navigation_trade_snapshot()).trace, None);
-    review(&mut p, Action::ReviewTradeLesson);
+    goal(&mut p, "Press R for the debrief");
+    review(&mut p, Action::Review);
     assert_eq!(p.world.credits_tenths(), cash);
     let complete = some(p.world.navigation_trade_snapshot());
     let trace = some(complete.trace);
@@ -268,10 +372,26 @@ fn selected_commodity_plan_and_stale_reviews_are_visible_and_never_silently_repa
         .command(Action::Confirm)
         .err()
         .unwrap_or_else(|| panic!("invalidated plan committed"));
-    assert!(error.contains("trade: 4/5/6"));
+    assert!(error.contains("trade: 7 then R"));
     assert!(error.contains("freight: R"));
     assert_eq!(bytes(&p), before);
     assert_eq!(ok(fs::read(d.0.join("commander.meridian"))), saved);
+
+    review(&mut p, Action::PlanTradeLesson);
+    action(&mut p, Action::ToggleMarket);
+    action(&mut p, Action::NextCommodity);
+    action(&mut p, Action::CancelTradeLesson);
+    let before_review = p.session.pending_trade;
+    assert!(before_review.is_some());
+    let before_lines = p.lines(true, None);
+    assert!(
+        p.command(Action::ChartTradeLesson(
+            meridian_core::navigation::SystemId::LARERIA
+        ))
+        .is_err()
+    );
+    assert_eq!(p.session.pending_trade, before_review);
+    assert_eq!(p.lines(true, None), before_lines);
 }
 #[test]
 fn trade_reviews_and_details_fit_existing_hud_budget_with_selected_terms_and_costs() {

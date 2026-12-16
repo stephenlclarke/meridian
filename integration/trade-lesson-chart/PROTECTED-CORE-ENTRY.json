@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "trade-lesson-chart",
+  "undoBefore": [
+    "bonded-freight",
+    "player-laser-fittings"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/trade-lesson-chart/PROTECTED-CORE-INVERSE.json",
+  "sha256": "4e32d6ff2ccc7fb6cead03fee1b505a9f7845653948a68dfe77117f7798458c9",
+  "base": "015ad680dcf2b45f167d57719fbfc2f2a64c6313",
+  "label": "Trade lesson chart destination and fitted range"
+}

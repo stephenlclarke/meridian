@@ -5,8 +5,7 @@ use super::{
 };
 use crate::flight::persistence::Commerce;
 use crate::navigation::{
-    DockContext, DockOrigin, STOCK_JUMP_REACH_LY, SavedNavigationSummary, SystemId,
-    stock_jump_fuel_cost,
+    DockContext, DockOrigin, SavedNavigationSummary, SystemId, stock_jump_fuel_cost,
 };
 use crate::station_services::{CommodityId, MAX_MARKET_QUANTITY, StationMarkets};
 
@@ -24,9 +23,11 @@ impl State {
         t01: (usize, usize),
         t02: (usize, usize),
     ) -> Result<(), SaveError> {
-        let (passenger_records, passenger_active) = commerce.modular.passenger_occupancy();
+        let (contract_records, contract_active) = commerce
+            .modular
+            .contract_occupancy(world.dispatch_carrier_destroyed());
         let records = self.attempts.len()
-            + passenger_records
+            + contract_records
             + t01.0
             + t02.0
             + world
@@ -34,7 +35,7 @@ impl State {
                 .as_ref()
                 .map_or(0, |s| s.state.retained_mission_records());
         let active = usize::from(self.active().is_some())
-            + passenger_active
+            + contract_active
             + t01.1
             + t02.1
             + usize::from(world.active_freight_job().is_some());
@@ -50,8 +51,11 @@ impl State {
         let projection = account
             .service_projection(&world.freight_session.as_ref().ok_or(INVALID)?.state)
             .map_err(|_| INVALID)?;
-        let cabin_tonnes = commerce.modular.cabin_tonnes().map_err(|_| INVALID)?;
-        let projection = crate::flight::modular::add_cabin_mass(projection, cabin_tonnes)
+        let cabin_tonnes = commerce
+            .modular
+            .contract_hold_tonnes(world.dispatch_carrier_destroyed())
+            .map_err(|_| INVALID)?;
+        let projection = crate::flight::modular::add_contract_hold_mass(projection, cabin_tonnes)
             .map_err(|_| INVALID)?;
         self.reservations().apply(projection).map_err(|_| INVALID)?;
         if self
@@ -609,7 +613,10 @@ impl Plan {
             || self.credits_at_plan < self.price
             || self.distance != distance
             || distance <= 0.0
-            || distance > STOCK_JUMP_REACH_LY
+            || distance
+                > c.commerce
+                    .modular
+                    .jump_reach_at_revision(c.nav.owner, self.account_revision)?
             || distance > f64::from(self.fuel_at_plan) / 10.0
             || self.fuel_at_plan
                 > c.commerce
@@ -870,7 +877,10 @@ impl Journey {
         if self.account_revision <= buy.account_revision
             || self.account_revision > account_revision
             || self.origin == self.destination
-            || distance > STOCK_JUMP_REACH_LY
+            || distance
+                > c.commerce
+                    .modular
+                    .jump_reach_at_revision(c.nav.owner, self.account_revision)?
             || distance > f64::from(self.fuel_before) / 10.0
             || self.tick <= buy.tick
             || self.tick > c.world.state.tick

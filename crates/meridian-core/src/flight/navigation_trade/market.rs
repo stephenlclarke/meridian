@@ -21,7 +21,7 @@ impl World {
         &self,
         command: Command,
     ) -> Result<(Reservations, Purpose), Error> {
-        let cabin_capacity = self.cabin_tonnes().map_err(Error::Service)?;
+        let cabin_capacity = self.contract_hold_tonnes().map_err(Error::Service)?;
         let mut reservations = self.navigation_trade.reservations();
         reservations.capacity += cabin_capacity;
         let cabin_only = Reservations {
@@ -62,12 +62,7 @@ impl World {
         }
         if !buying && a.held() {
             let dock = self.current_dock_context().ok_or(Error::BerthRequired)?;
-            let qualified = a.selected_journey().is_some()
-                && dock.system() == plan.destination
-                && a.journeys.last().is_some_and(|j| {
-                    j.destination == plan.destination && j.arrival_visit == dock.visit()
-                });
-            if qualified {
+            if a.sale_berth_ready(dock) {
                 let quote = self.commodity_quote(id).ok_or(Error::BerthRequired)?;
                 if self
                     .credits_tenths()
@@ -95,7 +90,7 @@ impl World {
                     .ok_or(services::Error::InvalidAccount)?
                     .state,
             )?;
-        crate::flight::modular::add_cabin_mass(projection, self.cabin_tonnes()?)
+        crate::flight::modular::add_contract_hold_mass(projection, self.contract_hold_tonnes()?)
     }
     pub(in crate::flight) fn reserved_service_projection(
         &self,
@@ -222,9 +217,9 @@ impl State {
                     .state,
             )
             .map_err(Error::Service)?;
-        let after = crate::flight::modular::add_cabin_mass(
+        let after = crate::flight::modular::add_contract_hold_mass(
             after,
-            world.cabin_tonnes().map_err(Error::Service)?,
+            world.contract_hold_tonnes().map_err(Error::Service)?,
         )
         .map_err(Error::Service)?;
         let transaction = markets.transaction_revision();

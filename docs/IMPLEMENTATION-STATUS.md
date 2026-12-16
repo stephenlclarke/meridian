@@ -46,7 +46,21 @@ The [solar fuel source candidate](SOLAR-FUEL-SCOOPS.md) adds the original near-s
 
 The post-Preview-12 candidate adds an optional [Renas flight lesson](FLIGHT-RECEPTION.md) to completed G02 mission details. At `f432db49` all seven desktop flight lesson tests passed on native Windows. The new case completed seven partial handoffs and the eighth freight settlement, reopened the saved profile, accepted the Renas lesson, flew a measured local return and reopened the save for debrief. A final Continue retained both distinct clues and the same 1,450 CR balance. Interactive acceptance of this sequence remains open.
 
-The [ordinary clue journal](../integration/unwritten-route/README.md) reads the existing first receipts for five playable source families against the original 64-clue catalogue. Shift+J opens the journal. Later trail instructions and the paid Medusa path follow the original quest prerequisites.
+The [ordinary clue journal](../integration/unwritten-route/README.md) reads the existing first receipts for the implemented source families against the original 64-clue catalogue. Shift+J opens the journal. Later trail instructions and the paid Medusa path follow the original quest prerequisites.
+
+## G03 Bonded Freight candidate
+
+TOREN's board issues three original Machinery tonnes against a 75 CR bond. The workshop can receive one or all remaining tonnes. Each receipt persists. Only the final receipt pays the quoted fee, returns the bond and grants the family's first clue. The candidate covers Avenor, Renas and Lareria. Native cold acceptance and Windows validation are pending. [Player controls and source coverage](BONDED-FREIGHT.md)
+
+## G01 sealed dispatch candidate
+
+The [contract board](SEALED-DISPATCH.md) issues a one-tonne original at Avenor, Renas or Lareria. The destination officer checks the actual flown legs and current berth. The first successful delivery earns a journal clue. Issuance, delivery and abandonment each use the existing save-before-commit station transaction.
+
+On Mac, the signed desktop at `d9ee5fa6` issued package 3 from a fresh Avenor profile. A new process restored the same held record. The stock ship spent 34 fuel units to Renas, where the receiving officer refused delivery, then 73 to Lareria. The Lareria handoff paid 500 CR once. A second cold restart showed 1,220 CR, an empty hold and one Sealed Dispatch Family Trace. On that source, Mac and Windows each passed five core cases, two desktop cases and strict workspace Clippy. The loss and abandonment cases were core tests.
+
+The board initially kept row three selected when collection replaced the three offers with two contacts. At `72e8ba85`, the Windows regression selected package 3 and verified that the next frame highlighted the receiving officer and displayed the original record. The full three-case Windows desktop dispatch suite also passed on that revision. Both real cold subprocesses ran within the board journey test.
+
+The signed Mac rehearsal at `d22632f2` passed five core and three desktop Dispatch tests and completed the ordinary journey from an empty test profile. A cold restart before travel retained the same original. The Renas receiver refused after physical entry and the wallet stayed at 720 CR. Physical entry at Lareria led to one 500 CR payment, one released tonne and one family trace. A third process confirmed the 1,220 CR balance and the single receipt after reopening the board. The signed executable ran directly within its staged app after LaunchServices refused the rehearsal launch. The combined Renas and Dispatch candidate still requires its own validation.
 
 ## Passenger cabins and G04 source candidate
 
@@ -690,6 +704,12 @@ The first requested Rear frame remained Front because the World was paused; it i
 Version 10 retains measured endpoint, permission, fit, terminal and first-trace chronology with explicit v4-v9 readers. These results remain bound to compiled source `152ac26`; subsequent documentation-only changes do not become new native runs. Protected integration at `a583b61`, authoritative exact-main CI/Sonar, separate v10 installation and GitHub publication have passed as recorded above. Full missions, fleet, genuine live player hit, memory, performance, commercial and notarization acceptance remain open.
 
 ## Qualified source: original navigation and trade
+
+The station [Navigation and Trade lesson](NAVIGATION-TRADE.md) connects the selected goods to T04 consent, purchase, sale and the return to the issuer. The chart destination candidate adds selection among the three live markets, checks current fuel and fitted reach before confirming, and verifies historical reach when loading a saved plan or journey.
+
+On native Windows, `90ba23e8` passed both new chart scenarios, all 22 core navigation trade tests, all six desktop trade lesson tests, the 11 desktop `help_tests` cases and strict workspace Clippy. The core case bought the 14 LY navigation upgrade, flew Avenor–Lareria both ways, paid 19.8 CR for fuel and loaded the completed record after storing the upgrade. The desktop case selected Lareria from the Renas chart, continued with the original tonne, paid 21.4 CR to refill and returned to Renas for the zero-cash debrief. The focused cases are included in the suite counts.
+
+On native Windows, `991b7ebf` passed all six trade lesson tests and strict workspace Clippy. The Food round trip kept the original tonne, charged a net loss of 9.8 CR and awarded one clue after the debrief. The new market callback initially failed because it tried to cancel an unpainted review. At `458c0b7c`, the corrected test checked the refusal, presented the review, cancelled it and continued the selected Furs plan from disk. All 24 Help tests passed on that revision, including the market callback.
 
 The [T04 slice](NAVIGATION-TRADE.md) on compiled source `bb5862ba071959aa2e86d71d92f02e22320ea195`, tree `1e3863468da1ebb00fe8369cb44f94df3772001a`, adds separate consent and selected route/stock/current-fit confirmation at the existing Avenor/Renas main berths. It reserves capacity without buying, binds an identified ordinary tonne to its actual purchase, fuel-debited journeys, same-tonne destination sale and physical return, then prepares separate zero-cash reception and a once-only family trace. Profile publishes ordinary purchase/sale/refill and lesson candidates before committing live state. Actual G02/T02/T01/T04 owners share the original three-active/128-record bounds.
 

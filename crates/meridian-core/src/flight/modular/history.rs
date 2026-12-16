@@ -57,6 +57,7 @@ impl History {
         world: &World,
         account: &CommanderAccount,
         dock: DockContext,
+        action: ModuleAction,
     ) -> Result<(), ModuleError> {
         if self.active() {
             return Ok(());
@@ -70,14 +71,16 @@ impl History {
             .as_ref()
             .ok_or(ModuleError::NoCommander)?
             .state;
-        // Legacy issue and cancellation receipts contain no account revision. Only a completed
-        // exact transfer proves all preceding old custody operations finished before this anchor.
+        // An exact issue, transfer or closure binds the earlier freight prefix to this account.
+        // Legacy records without that revision cannot anchor a new capacity timeline.
         let events = freight.cargo_mass_events();
-        if freight.snapshot().held_tonnes != 0
-            || events.last().is_some_and(|event| event.revision.is_none())
-            || !world
+        if events.last().is_some_and(|event| event.revision.is_none())
+            || !(world
                 .modular
                 .cargo_anchor_is_proven(account.revision(), account.equipment_state().revision())
+                || world
+                    .modular
+                    .can_migrate_legacy_cargo_anchor(account, action))
         {
             return Err(ModuleError::PassageHistory);
         }
@@ -276,8 +279,9 @@ fn berth_offset(
 #[derive(Clone, Copy)]
 enum Change {
     Cargo(i16),
+    Freight(i16),
     Bay(u64),
-    Fit(u16, u16),
+    Fit(u16, u16, bool),
 }
 
 impl State {
@@ -447,12 +451,13 @@ impl State {
                 {
                     return Err(INVALID);
                 }
-                changes.push((revision, Change::Cargo(delta)));
+                changes.push((revision, Change::Freight(delta)));
             }
         }
-        if old_freight != 0 || !last_exact {
+        if old_freight < 0 || !last_exact {
             return Err(INVALID);
         }
+        cargo = cargo.checked_add(old_freight).ok_or(INVALID)?;
         let mut ledger = self.born_ledger(first.dock.owner().seed())?;
         let mut counters = [0; 2];
         let mut fitted_units = 0;
@@ -477,14 +482,21 @@ impl State {
                     });
             if event.revision <= anchor.revision {
                 fitted_units = units;
-                cabin_mass = ledger.cabin_tonnes();
+                cabin_mass = ledger.contract_hold_tonnes();
             } else {
                 if !matches!(event.action, ModuleAction::FlightLaserExchange { .. })
                     && !self.history.owns_berth(event.dock)
                 {
                     return Err(INVALID);
                 }
-                changes.push((event.revision, Change::Fit(units, ledger.cabin_tonnes())));
+                changes.push((
+                    event.revision,
+                    Change::Fit(
+                        units,
+                        ledger.contract_hold_tonnes(),
+                        ledger.bonded.active().is_some(),
+                    ),
+                ));
             }
         }
         // A plan changes reserved mass without changing the account revision. Join its
@@ -513,6 +525,8 @@ impl State {
             stock.for_player(world.xyzzy.medusa_at(anchor.revision)),
             &intervals,
         )?;
+        let mut bonded_active = false;
+        let mut freight_mass = old_freight;
         for (revision, change) in timeline {
             if revision <= previous || revision > account.revision() {
                 return Err(INVALID);
@@ -521,11 +535,19 @@ impl State {
             match change {
                 Some(Change::Cargo(delta)) => cargo = cargo.checked_add(delta).ok_or(INVALID)?,
                 Some(Change::Bay(sequence)) => bay_sequence = sequence,
-                Some(Change::Fit(units, mass)) => {
+                Some(Change::Freight(delta)) => {
+                    cargo = cargo.checked_add(delta).ok_or(INVALID)?;
+                    freight_mass = freight_mass.checked_add(delta).ok_or(INVALID)?;
+                }
+                Some(Change::Fit(units, mass, bonded)) => {
+                    bonded_active = bonded;
                     fitted_units = units;
                     cabin_mass = mass;
                 }
                 None => {}
+            }
+            if bonded_active && freight_mass != 0 {
+                return Err(INVALID);
             }
             check_prefix(
                 revision,
@@ -644,6 +666,8 @@ pub(super) fn requires_history(action: ModuleAction) -> bool {
         ModuleAction::Purchase {
             kind: ModuleKind::Cabin(_)
         } | ModuleAction::Passenger(_)
+            | ModuleAction::Dispatch(_)
+            | ModuleAction::Bonded(_)
     )
 }
 

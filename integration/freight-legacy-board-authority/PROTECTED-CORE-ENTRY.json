@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "freight-legacy-board-authority",
+  "undoBefore": [
+    "bonded-freight",
+    "fleet-xyzzy-medusa",
+    "freight-cargo-bay-history",
+    "player-laser-fittings",
+    "scanner-preview",
+    "sealed-dispatch",
+    "sealed-dispatch-custody",
+    "sealed-dispatch-first-board",
+    "trade-lesson-chart"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/freight-legacy-board-authority/PROTECTED-CORE-INVERSE.json",
+  "base": "1f3248dd303a0e69bd35040de7c7c60178549bfa",
+  "sha256": "2133b83a2aa836fd59b79a16a24e7dc2292e308621225d8668dd8a505af60f57",
+  "label": "ordinary cargo bay chronology before first freight boards"
+}

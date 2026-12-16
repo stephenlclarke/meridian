@@ -22,6 +22,8 @@ pub enum Action {
     PlanTradeLesson,
     CancelTradeLesson,
     TradeLessonDetails,
+    MarketTradeLesson(CommodityId),
+    ChartTradeLesson(SystemId),
     ReviewFlightLesson,
     CancelFlightLesson,
     FlightLessonDetails,
@@ -108,6 +110,7 @@ pub struct Session {
     market_open: bool,
     equipment_open: bool,
     selected_commodity: CommodityId,
+    trade_destination: Option<(SystemId, SystemId)>,
 }
 
 impl Default for Session {
@@ -124,6 +127,7 @@ impl Default for Session {
             market_open: false,
             equipment_open: false,
             selected_commodity: CommodityId::Food,
+            trade_destination: None,
         }
     }
 }
@@ -132,7 +136,8 @@ impl Session {
     pub fn from_world(world: &World) -> Self {
         Self {
             job: world.active_freight_job(),
-            pending: None,
+            selected_commodity: crate::trade_lesson::confirmed_commodity(world)
+                .unwrap_or(CommodityId::Food),
             ..Self::default()
         }
     }
@@ -193,6 +198,23 @@ impl Session {
     }
 
     fn review_command(&mut self, world: &mut World, action: Action) -> Result<String, String> {
+        if self.show_trade_lesson && matches!(action, Action::Review) {
+            let needs_plan = world.navigation_trade_snapshot().is_some_and(|state| {
+                state.attempts.last().is_some_and(|attempt| {
+                    Some(attempt.id) == state.active && attempt.plan.is_none()
+                })
+            });
+            let result = self.review_trade_lesson(
+                world,
+                if needs_plan {
+                    Action::PlanTradeLesson
+                } else {
+                    Action::ReviewTradeLesson
+                },
+            );
+            self.show_trade_lesson = result.is_err();
+            return result;
+        }
         self.invalidate();
         let npc = world
             .mission_snapshot()
@@ -273,11 +295,7 @@ impl Session {
                     .navigation
                     .ok_or("No current navigation")?
                     .system;
-                let destination = if current == SystemId::AVENOR {
-                    SystemId::RENAS
-                } else {
-                    SystemId::AVENOR
-                };
+                let destination = self.trade_destination_for(current);
                 NavigationTradeAction::Plan {
                     destination,
                     commodity: self.selected_commodity,
@@ -296,7 +314,7 @@ impl Session {
                 .review_navigation_trade(kind, world.snapshot().tick)
                 .map_err(|e| e.to_string())?,
         );
-        Ok("Trade lesson review. Enter confirms and saves; B cancels. 5 reviews the selected commodity plan.".into())
+        Ok("Trade lesson review. Enter confirms and saves. B goes back.".into())
     }
 
     // Profile publishes these ordinary transactions before committing World. Session-only
@@ -319,6 +337,29 @@ impl Session {
     }
 
     pub fn command(&mut self, world: &mut World, action: Action) -> Result<String, String> {
+        let chart_selection = if let Action::ChartTradeLesson(target) = action {
+            let berth = world
+                .current_dock_context()
+                .ok_or("Choose a destination at a main orbital")?;
+            if let Some(state) = world.navigation_trade_snapshot()
+                && let Some(attempt) = state.attempts.last().filter(|a| Some(a.id) == state.active)
+            {
+                if attempt.plan.is_some() {
+                    return Err(
+                        "The current trade lesson already has a confirmed destination.".into(),
+                    );
+                }
+                if attempt.issuing_dock.system() != berth.system() {
+                    return Err("Choose the trade destination at the issuing berth.".into());
+                }
+            }
+            Some((berth.system(), target))
+        } else {
+            None
+        };
+        if matches!(action, Action::Review) && self.pending_trade.is_some() {
+            return Ok("Trade lesson review. Enter confirms and saves. B goes back.".into());
+        }
         if matches!(action, Action::Review) && self.pending_flight.is_some() {
             return Ok("Flight lesson review. Enter confirms and saves. B goes back.".into());
         }
@@ -343,10 +384,20 @@ impl Session {
             Action::ReviewTradeLesson | Action::PlanTradeLesson | Action::CancelTradeLesson => {
                 self.review_trade_lesson(world, action)
             }
-            Action::TradeLessonDetails => {
+            Action::TradeLessonDetails
+            | Action::MarketTradeLesson(_)
+            | Action::ChartTradeLesson(_) => {
                 self.invalidate();
+                if let Some(commodity) = crate::trade_lesson::confirmed_commodity(world) {
+                    self.selected_commodity = commodity;
+                } else if let Action::MarketTradeLesson(id) = action {
+                    self.selected_commodity = id;
+                }
+                if let Some(selection) = chart_selection {
+                    self.trade_destination = Some(selection);
+                }
                 self.show_trade_lesson = true;
-                Ok("Trade lesson details. 4 consent/reception; 5 plan; 6 cancel.".into())
+                Ok("Navigation and trade lesson. R reviews the next station action.".into())
             }
             Action::ReviewFlightLesson | Action::CancelFlightLesson => {
                 self.review_flight_lesson(world, action)
@@ -443,7 +494,7 @@ impl Session {
                 let (review, choice) = self
                     .pending
                     .take()
-                    .ok_or("Open a fresh review (trade: 4/5/6; freight: R; other lessons: their review key)")?;
+                    .ok_or("Open a fresh review (trade: 7 then R; freight: R; other lessons: their review key)")?;
                 self.freight(world, Command::Confirm { review, choice })
             }
             Action::Back => {
@@ -480,6 +531,11 @@ impl Session {
                 .into())
             }
             Action::PreviousCommodity | Action::NextCommodity => {
+                let lesson = self.show_trade_lesson;
+                if lesson && let Some(commodity) = crate::trade_lesson::confirmed_commodity(world) {
+                    self.selected_commodity = commodity;
+                    return Ok("The confirmed lesson keeps its planned commodity.".into());
+                }
                 self.invalidate();
                 let order = CommodityId::display_order().map_err(crate::market::content_error)?;
                 let index = order
@@ -492,7 +548,8 @@ impl Session {
                     order.len() - 1
                 };
                 self.selected_commodity = order[(index + offset) % order.len()];
-                self.market_open = true;
+                self.show_trade_lesson = lesson;
+                self.market_open = !lesson;
                 Ok(
                     "Commodity selected; G buys one native unit, Shift+G sells one native unit."
                         .into(),
@@ -523,7 +580,7 @@ impl Session {
                 self.invalidate();
                 world
                     .request_jump(target, world.snapshot().tick)
-                    .map(|_| "Jump committed; fuel consumed at departure".into())
+                    .map(|_| "Jump spooling. Fuel debits on arrival.".into())
                     .map_err(|e| e.to_string())
             }
             Action::Jump => {
@@ -532,11 +589,9 @@ impl Session {
                     .snapshot()
                     .navigation
                     .ok_or("No commander navigation")?;
-                let target = if navigation.system == SystemId::RENAS {
-                    SystemId::AVENOR
-                } else {
-                    SystemId::RENAS
-                };
+                let target = crate::trade_lesson::travel_next_jump(world, navigation.system)
+                    .map_err(|e| format!("Trade route: {e}. Check the chart and current fuel."))?
+                    .unwrap_or_else(|| default_trade_destination(navigation.system));
                 world
                     .request_jump(target, world.snapshot().tick)
                     .map(|_| "Jump spooling. Fuel debits on arrival.".into())
@@ -603,6 +658,11 @@ impl Session {
         }
         false
     }
+    fn trade_destination_for(&self, origin: SystemId) -> SystemId {
+        self.trade_destination
+            .filter(|(from, _)| *from == origin)
+            .map_or_else(|| default_trade_destination(origin), |(_, target)| target)
+    }
 
     fn review_line(&self) -> String {
         if let Some(review) = self.pending_trade {
@@ -660,7 +720,7 @@ impl Session {
         if self.equipment_open {
             "K BUY AND FIT | U STORE OWNED BAY | Y REFIT OWNED BAY | O CLOSE | 7 TRADE LESSON"
         } else if self.market_open {
-            "[ PREVIOUS | ] NEXT | G BUY 1 UNIT | SHIFT+G SELL 1 UNIT | M CLOSE MARKET | F REFUEL | 5 PLAN"
+            "[ PREVIOUS | ] NEXT | G BUY 1 UNIT | SHIFT+G SELL 1 UNIT | F REFUEL | 7 TRADE LESSON"
         } else {
             "L LAUNCH | J JUMP | T CONTACT | R REVIEW | V RECEIVE ALL | X ABANDON | ENTER CONFIRM | 7 TRADE"
         }
@@ -869,7 +929,15 @@ impl Session {
             return lines;
         }
         if self.show_trade_lesson {
-            crate::trade_lesson::append_details(world, &mut lines);
+            let selected = snapshot
+                .navigation
+                .map(|nav| self.trade_destination_for(nav.system));
+            crate::trade_lesson::append_details(
+                world,
+                self.selected_commodity,
+                selected,
+                &mut lines,
+            );
             return lines;
         }
         if self.append_flight_lesson_panel(world, &mut lines) {
@@ -1019,6 +1087,14 @@ fn practice_line(world: &World) -> Option<String> {
         format!("{state}{close}")
     };
     Some(line)
+}
+
+fn default_trade_destination(origin: SystemId) -> SystemId {
+    if origin == SystemId::RENAS {
+        SystemId::AVENOR
+    } else {
+        SystemId::RENAS
+    }
 }
 
 /// Original fixed dialogue is word-wrapped before the renderer's column bound.

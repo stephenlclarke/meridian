@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "trade-lesson-review-repair",
+  "undoBefore": [
+    "bonded-freight",
+    "equipment-fuel-storage",
+    "followup-bulk-market",
+    "freight-legacy-board-authority",
+    "scanner-preview",
+    "sealed-dispatch",
+    "trade-lesson-chart"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/trade-lesson-review-repair/PROTECTED-CORE-INVERSE.json",
+  "base": "9ede132ba110ec92aec7f76e960365bbcfd9798b",
+  "sha256": "5634b748e7521ce8c76d262b18ab39966bd0ed327d7df70135943c49a86402ec",
+  "label": "trade lesson sale eligibility and direct-route regression"
+}

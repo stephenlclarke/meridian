@@ -223,7 +223,7 @@ pub(crate) fn commander_frame(
                 Ink::Cyan,
                 canvas,
             );
-            "L Launch | I Mission details | Ctrl+S Save | Ctrl+R Reload"
+            "L Launch | I Mission details | 7 Trade goal | Ctrl+S Save | Ctrl+R Reload"
         } else {
             "Enter Resume flight | Ctrl+S Save | Ctrl+R Reload"
         }
@@ -1316,7 +1316,10 @@ fn equipment(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
         );
         return;
     };
-    let passage_service = panel.selected_slot == "passenger-service";
+    let contract_service = matches!(
+        panel.selected_slot.as_str(),
+        "passenger-service" | "sealed-dispatch" | "bonded-freight"
+    );
     let mut lines = vec![
         row.group.clone(),
         row.name.clone(),
@@ -1339,8 +1342,8 @@ fn equipment(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
             _ => "Crew information unavailable".into(),
         },
     ];
-    if passage_service {
-        // Passage is a separate confirmed action, never a purchase or a free item grant.
+    if contract_service {
+        // Service rows show the contract terms and use the review button.
         lines.remove(3);
         lines.remove(2);
     }
@@ -1411,7 +1414,7 @@ fn equipment(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
         (
             if s.options {
                 "Review option"
-            } else if passage_service {
+            } else if contract_service {
                 "Review"
             } else {
                 "Buy"

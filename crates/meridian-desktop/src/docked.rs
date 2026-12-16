@@ -1,4 +1,6 @@
 //! Host menu state is ephemeral. Only Profile's prepared commands can change the game.
+mod bonded;
+mod dispatch;
 use crate::{
     authored_hull::AuthoredHulls, docked_screens as ui, profile::Profile, session::Action,
 };
@@ -95,6 +97,24 @@ fn hull(world: &World) -> Result<&'static str, String> {
         .map(|s| s.definition.hull)
         .ok_or_else(|| "No owned hull".into())
 }
+pub(crate) fn direct_leg(world: &World, target: SystemId) -> Result<(f64, u16), String> {
+    let current = world.snapshot().navigation.ok_or("No navigation")?;
+    if !ROUTE_SYSTEMS.contains(&target) || target == current.system {
+        return Err("This destination is not available for travel".into());
+    }
+    let catalogue =
+        meridian_core::navigation::OriginalNavigation::bundled().map_err(|e| e.to_string())?;
+    let distance = catalogue
+        .distance_ly(current.system, target)
+        .map_err(|e| e.to_string())?;
+    let fuel =
+        meridian_core::navigation::stock_jump_fuel_cost(distance).map_err(|e| e.to_string())?;
+    let reach = world.jump_reach_ly().ok_or("No fitted drive")?;
+    if distance > reach.min(f64::from(current.fuel_units) / 10.0) || paused(world) {
+        return Err("Destination exceeds available range or game is paused".into());
+    }
+    Ok((distance, fuel))
+}
 fn context<'a>(
     world: &'a World,
     catalogue: &'a ui::Catalogue,
@@ -141,6 +161,8 @@ struct Anchor {
     equipment: Option<equipment::Snapshot>,
     ammunition: Option<meridian_core::AmmunitionSnapshot>,
     modules: Option<meridian_core::ModularEquipmentSnapshot>,
+    bonded: Option<meridian_core::freight::BondedRecord>,
+    dispatch: Option<meridian_core::freight::DispatchRecord>,
     passage: Option<meridian_core::PassengerJourneySnapshot>,
     emp: Option<meridian_core::EmpSnapshot>,
     services: Option<meridian_core::ServiceSnapshot>,
@@ -156,6 +178,8 @@ impl Anchor {
             equipment: world.equipment_snapshot(),
             ammunition: world.ammunition_snapshot(),
             modules: world.modular_equipment_snapshot(),
+            bonded: world.bonded_records().pop(),
+            dispatch: world.dispatch_records().pop(),
             passage: world.passenger_journey_snapshot(),
             emp: world.emp_snapshot(),
             services: world.service_snapshot(),
@@ -184,6 +208,7 @@ pub struct Docked {
     screens: ui::DockedScreens,
     pub open: bool,
     slot: String,
+    freight_berth: Option<DockContext>,
     feedback: String,
     pending: Option<Pending>,
     painted: Option<ui::Frame>,
@@ -214,6 +239,7 @@ impl Docked {
             screens: ui::DockedScreens::new(current, hull(world)?),
             open: false,
             slot: "front-laser".into(),
+            freight_berth: None,
             feedback: String::new(),
             pending: None,
             painted: None,
@@ -235,6 +261,65 @@ impl Docked {
         self.open = true;
         Ok(())
     }
+    pub(crate) fn open_for_profile(
+        &mut self,
+        profile: &mut Profile,
+        screen: ui::Screen,
+    ) -> Result<(), String> {
+        self.open(&profile.world, screen)?;
+        if screen == ui::Screen::Equipment {
+            self.open_freight_board(profile, false)?;
+        }
+        Ok(())
+    }
+    pub(crate) fn refresh_freight_berth(&mut self, profile: &mut Profile) -> Result<(), String> {
+        if self.active(&profile.world)
+            && self.screen() == ui::Screen::Equipment
+            && profile.world.current_dock_context() != self.freight_berth
+            && !paused(&profile.world)
+        {
+            self.pending = None;
+            self.painted = None;
+            self.open_freight_board(profile, false)?;
+        }
+        Ok(())
+    }
+    fn open_freight_board(
+        &mut self,
+        profile: &mut Profile,
+        preserve_feedback: bool,
+    ) -> Result<(), String> {
+        if paused(&profile.world) {
+            // Resume at this berth still needs to initialise the selected board.
+            self.freight_berth = None;
+            return Ok(());
+        }
+        let berth = profile.world.current_dock_context();
+        if matches!(self.slot.as_str(), dispatch::BOARD | bonded::BOARD) {
+            self.screens.reset_equipment_selection();
+        }
+        self.freight_berth = berth;
+        let action = if self.slot == dispatch::BOARD && profile.world.dispatch_board_needs_opening()
+        {
+            ModuleAction::Dispatch(meridian_core::freight::DispatchAction::OpenBoard)
+        } else if self.slot == bonded::BOARD && profile.world.bonded_board_needs_opening() {
+            ModuleAction::Bonded(meridian_core::freight::BondedAction::OpenBoard)
+        } else {
+            return Ok(());
+        };
+        let message = profile.command(Action::Module(action))?;
+        if preserve_feedback && !self.feedback.is_empty() {
+            if message.starts_with(crate::profile::FREIGHT_SAVE_WARNING) {
+                self.feedback = format!("{message} | {}", self.feedback);
+            } else {
+                self.feedback.push_str(" | ");
+                self.feedback.push_str(&message);
+            }
+        } else {
+            self.feedback = message;
+        }
+        Ok(())
+    }
     pub(crate) fn open_authored_showroom(&mut self, world: &World) -> Result<(), String> {
         let id = self
             .authored
@@ -251,6 +336,37 @@ impl Docked {
     }
     pub(crate) fn review_pending(&self) -> bool {
         self.pending.is_some()
+    }
+    pub(crate) fn open_trade_lesson(&mut self, profile: &mut Profile) -> Result<String, String> {
+        if self.review_pending() {
+            return Err("Confirm or cancel the current station review first.".into());
+        }
+        let painted = self
+            .painted
+            .as_ref()
+            .ok_or("Wait for the current screen to draw")?;
+        let stamp = ui::Stamp {
+            session: 1,
+            revision: self.serial,
+        };
+        if !self.screens.matches_presented_frame(painted, stamp) {
+            return Err("Screen changed; review the current values again".into());
+        }
+        let action = match self.screen() {
+            ui::Screen::Galaxy => {
+                if self.screens.route_chooser_open() {
+                    return Err("Close the route chooser to select the trade destination.".into());
+                }
+                let target = self.screens.selected_system();
+                direct_leg(&profile.world, target)?;
+                Action::ChartTradeLesson(target)
+            }
+            ui::Screen::Trading => Action::MarketTradeLesson(self.screens.selected_commodity()),
+            _ => return Err("Open the galaxy chart or market to select a trade lesson.".into()),
+        };
+        let message = profile.command(action)?;
+        self.close();
+        Ok(message)
     }
     pub fn close(&mut self) {
         self.open = false;
@@ -346,7 +462,11 @@ impl Docked {
             self.screens.selected_system(),
             &models,
         );
+        let previous = self.screens.screen();
         let outcome = self.screens.handle(input, painted, &c);
+        if previous != ui::Screen::Equipment && self.screens.screen() == ui::Screen::Equipment {
+            self.open_freight_board(profile, false)?;
+        }
         match outcome {
             ui::Outcome::Updated | ui::Outcome::Ignored => {}
             ui::Outcome::Refused(reason) => {
@@ -381,7 +501,19 @@ impl Docked {
                         self.route = Some(target);
                         self.feedback = "Destination selected; launch and press J to jump".into();
                     }
-                    Intent::Change(action) => self.feedback = profile.command(action)?,
+                    Intent::Change(action) => {
+                        self.feedback = profile.command(action)?;
+                        if matches!(
+                            action,
+                            Action::Module(ModuleAction::Dispatch(_) | ModuleAction::Bonded(_))
+                        ) {
+                            // Publishing a dispatch replaces the offers with contacts, or vice versa.
+                            self.screens.reset_equipment_selection();
+                            if let Err(error) = self.open_freight_board(profile, true) {
+                                self.feedback.push_str(&format!(" | {error}"));
+                            }
+                        }
+                    }
                 }
             }
             ui::Request::SetNavigationRoute(plan) => {
@@ -414,23 +546,7 @@ impl Docked {
                 ))?;
             }
             ui::Request::ReviewRoute(target) => {
-                if !ROUTE_SYSTEMS.contains(&target)
-                    || Some(target) == world.snapshot().navigation.map(|n| n.system)
-                {
-                    return Err("This destination is not available for travel".into());
-                }
-                let current = world.snapshot().navigation.ok_or("No navigation")?;
-                let catalogue = meridian_core::navigation::OriginalNavigation::bundled()
-                    .map_err(|e| e.to_string())?;
-                let distance = catalogue
-                    .distance_ly(current.system, target)
-                    .map_err(|e| e.to_string())?;
-                let fuel = meridian_core::navigation::stock_jump_fuel_cost(distance)
-                    .map_err(|e| e.to_string())?;
-                let reach = world.jump_reach_ly().ok_or("No fitted drive")?;
-                if distance > reach.min(f64::from(current.fuel_units) / 10.0) || paused(world) {
-                    return Err("Destination exceeds available range or game is paused".into());
-                }
+                let (distance, fuel) = direct_leg(world, target)?;
                 self.review(
                     world,
                     Intent::Route(target),
@@ -514,6 +630,7 @@ impl Docked {
                 self.slot = slot;
                 self.screens.reset_equipment_selection();
                 self.pending = None;
+                self.open_freight_board(profile, false)?;
             }
             ui::Request::ReviewEquipment {
                 node,
@@ -574,7 +691,11 @@ impl Docked {
                 .unwrap_or_else(|| "This fitting action is unavailable".into()));
         }
         let action = equipment_action(world, &node, instance, &slot, operation)?;
-        let details = if slot == "passenger-service" {
+        let details = if slot == dispatch::BOARD || slot == bonded::BOARD {
+            let mut details = vec![row.name.clone()];
+            details.extend(row.readout.clone());
+            details
+        } else if slot == "passenger-service" {
             let mut details = vec![row.name.clone()];
             details.extend(row.readout.clone());
             details.push("Confirm publishes the complete passage action".into());
@@ -596,7 +717,11 @@ impl Docked {
         self.review(
             world,
             Intent::Change(action),
-            if slot == "passenger-service" {
+            if slot == bonded::BOARD {
+                bonded::TITLE
+            } else if slot == dispatch::BOARD {
+                dispatch::TITLE
+            } else if slot == "passenger-service" {
                 "Passenger service review"
             } else {
                 "Equipment review"
@@ -675,6 +800,22 @@ fn equipment_action(
     operation: ui::EquipmentOperation,
 ) -> Result<Action, String> {
     use ui::EquipmentOperation::{Buy, Fit, Store};
+    if slot == bonded::BOARD {
+        if operation != Buy || instance.is_some() {
+            return Err("Select a TOREN board action".into());
+        }
+        return bonded::action(node)
+            .map(|action| Action::Module(ModuleAction::Bonded(action)))
+            .ok_or_else(|| "Unknown TOREN action".into());
+    }
+    if slot == dispatch::BOARD {
+        if operation != Buy || instance.is_some() {
+            return Err("Select a dispatch board action".into());
+        }
+        return dispatch::action(node)
+            .map(|action| Action::Module(ModuleAction::Dispatch(action)))
+            .ok_or_else(|| "Unknown dispatch action".into());
+    }
     if slot == "passenger-service" {
         if operation != Buy || instance.is_some() {
             return Err("Select a passenger service action".into());
@@ -1340,6 +1481,34 @@ fn equipment_panel(
             }),
         available: true,
     });
+    slots.push(ui::EquipmentSlot {
+        id: dispatch::BOARD.into(),
+        label: dispatch::TITLE.into(),
+        fitted: if world
+            .dispatch_records()
+            .last()
+            .is_some_and(|record| record.terminal.is_none())
+        {
+            "Record aboard"
+        } else {
+            "Contract board"
+        }
+        .into(),
+        available: true,
+    });
+    slots.push(ui::EquipmentSlot {
+        id: bonded::BOARD.into(),
+        label: bonded::TITLE.into(),
+        available: true,
+        fitted: world
+            .bonded_records()
+            .last()
+            .filter(|r| r.remaining() > 0)
+            .map_or_else(
+                || "Contract board".into(),
+                |r| format!("{} t aboard", r.remaining()),
+            ),
+    });
     append_pylon_slots(&mut slots, &ammo);
     for (id, label, slot) in [
         ("targeting", "Targeting computer", ModuleSlot::Targeting),
@@ -1426,6 +1595,10 @@ fn equipment_panel(
         if slot == ModuleSlot::Shield {
             rows.extend(shield_acquisition_rows());
         }
+    } else if selected == bonded::BOARD {
+        rows = bonded::rows(world);
+    } else if selected == dispatch::BOARD {
+        rows = dispatch::rows(world);
     } else if selected == "passenger-service" {
         rows = passenger_service_rows(world)?;
     } else if selected == ui::emp::SLOT {
@@ -2026,6 +2199,466 @@ mod tests {
     }
 
     #[test]
+    fn reopened_freight_details_show_the_current_restriction() {
+        let (_dir, mut profile, mut menu) = start();
+        ok(menu.open_for_profile(&mut profile, ui::Screen::Equipment));
+        ok(menu.request(
+            &mut profile,
+            ui::Request::InspectEquipmentSlot(bonded::BOARD.into()),
+        ));
+        assert!(
+            ok(equipment_panel(&profile.world, bonded::BOARD, ""))
+                .rows
+                .len()
+                > 1
+        );
+        present(&mut menu, &profile);
+        ok(menu.input(&mut profile, ui::Input::Key(ui::Key::Next)));
+        menu.close();
+
+        for action in [Action::Contact, Action::Review, Action::Confirm] {
+            ok(profile.command(action));
+        }
+        let panel = ok(equipment_panel(&profile.world, bonded::BOARD, ""));
+        assert_eq!(panel.rows.len(), 1);
+        assert_eq!(panel.rows[0].node, "g03-unavailable");
+        ok(menu.open_for_profile(&mut profile, ui::Screen::Equipment));
+        present(&mut menu, &profile);
+        ok(menu.input(&mut profile, ui::Input::Key(ui::Key::Details)));
+        assert_visible_feedback(&mut menu, &profile, "Check the active freight consignment");
+    }
+
+    #[test]
+    fn browsing_both_freight_boards_preserves_the_previous_commander() {
+        let (dir, mut original, _) = start();
+        ok(original.save());
+        let path = dir.0.join("commander.meridian");
+        let previous = ok(std::fs::read(&path));
+        let original_id = original.world.commander_id();
+        drop(original);
+
+        let mut replacement = open(&dir.0);
+        assert!(!ok(replacement.new_commander(92524)));
+        assert!(ok(replacement.new_commander(92524)));
+        assert_ne!(replacement.world.commander_id(), original_id);
+        let mut menu = ok(Docked::new(&replacement.world));
+        ok(menu.open_for_profile(&mut replacement, ui::Screen::Equipment));
+        for board in [dispatch::BOARD, bonded::BOARD] {
+            ok(menu.request(
+                &mut replacement,
+                ui::Request::InspectEquipmentSlot(board.into()),
+            ));
+            assert_eq!(ok(std::fs::read(&path)), previous);
+        }
+        assert!(!replacement.world.dispatch_board_needs_opening());
+        assert!(!replacement.world.bonded_board_needs_opening());
+        let replacement_id = replacement.world.commander_id();
+        ok(replacement.save());
+        drop(replacement);
+
+        let mut cold = open(&dir.0);
+        ok(cold.continue_saved());
+        assert_eq!(cold.world.commander_id(), replacement_id);
+        assert!(!cold.world.dispatch_board_needs_opening());
+        assert!(!cold.world.bonded_board_needs_opening());
+    }
+
+    #[test]
+    fn bonded_freight_cold_child() {
+        let Some(path) = std::env::var_os("MERIDIAN_G03_TEST_SLOT") else {
+            return;
+        };
+        let remaining: u16 = ok(ok(std::env::var("MERIDIAN_G03_EXPECTED")).parse());
+        let mut profile = open(std::path::Path::new(&path));
+        ok(profile.continue_saved());
+        let record = profile.world.bonded_records().remove(0);
+        assert_eq!(record.remaining(), remaining);
+        assert_eq!(record.offer.fee_tenths, 5750);
+        assert_eq!(
+            profile.world.credits_tenths(),
+            Some(if remaining == 0 { 12950 } else { 6450 })
+        );
+        assert_eq!(
+            profile.world.service_snapshot().map(|s| s.used_tonnes),
+            Some(remaining)
+        );
+        assert_eq!(
+            profile
+                .world
+                .unwritten_route_clue_progress()
+                .map(|p| p.earned.len()),
+            Some(usize::from(remaining == 0))
+        );
+    }
+
+    #[test]
+    fn bonded_freight_board_cold_partial_writer_refusal_and_final_settlement() {
+        fn key(menu: &mut Docked, profile: &mut Profile, key: ui::Key) {
+            present(menu, profile);
+            ok(menu.input(profile, ui::Input::Key(key)));
+        }
+        fn board(menu: &mut Docked, profile: &mut Profile) {
+            ok(menu.open(&profile.world, ui::Screen::Equipment));
+            ok(menu.request(
+                profile,
+                ui::Request::InspectEquipmentSlot(bonded::BOARD.into()),
+            ));
+        }
+        fn reopen(profile: Profile, dir: &TestDirectory, n: u16) -> Profile {
+            let expected = profile.world.bonded_records();
+            drop(profile);
+            let child = ok(std::process::Command::new(ok(std::env::current_exe()))
+                .args(["--exact", "docked::tests::bonded_freight_cold_child"])
+                .env("MERIDIAN_G03_TEST_SLOT", &dir.0)
+                .env("MERIDIAN_G03_EXPECTED", n.to_string())
+                .status());
+            assert!(child.success());
+            let mut profile = open(&dir.0);
+            ok(profile.continue_saved());
+            assert_eq!(profile.world.bonded_records(), expected);
+            profile
+        }
+        let (dir, mut profile, mut menu) = start();
+        // Two paid jumps leave enough fuel to issue and deliver H0, but not to book a new route at Renas.
+        crate::profile::tests::travel(&mut profile);
+        crate::profile::tests::travel_default(&mut profile, SystemId::AVENOR);
+        board(&mut menu, &mut profile);
+        let before = ok(profile.world.save_bytes());
+        key(&mut menu, &mut profile, ui::Key::Confirm);
+        assert!(
+            menu.pending.as_ref().is_some_and(|p| p
+                .view
+                .details
+                .iter()
+                .any(|s| s.contains("575 CR + 75 CR")))
+        );
+        key(&mut menu, &mut profile, ui::Key::Back);
+        assert_eq!(ok(profile.world.save_bytes()), before);
+        for _ in 0..2 {
+            key(&mut menu, &mut profile, ui::Key::Confirm);
+        }
+        let mut profile = reopen(profile, &dir, 3);
+        crate::profile::tests::travel(&mut profile);
+        let mut menu = ok(Docked::new(&profile.world));
+        board(&mut menu, &mut profile);
+        for _ in 0..2 {
+            key(&mut menu, &mut profile, ui::Key::Confirm);
+        }
+        let mut profile = reopen(profile, &dir, 2);
+        let mut menu = ok(Docked::new(&profile.world));
+        board(&mut menu, &mut profile);
+        key(&mut menu, &mut profile, ui::Key::Next);
+        key(&mut menu, &mut profile, ui::Key::Confirm);
+        let before = ok(profile.world.save_bytes());
+        let slot = dir.0.join("commander.meridian");
+        let before_disk = ok(std::fs::read(&slot));
+        let backup = dir.0.join("bonded-writer-backup");
+        ok(std::fs::rename(&slot, &backup));
+        ok(std::fs::create_dir(&slot));
+        present(&mut menu, &profile);
+        assert!(
+            menu.input(&mut profile, ui::Input::Key(ui::Key::Confirm))
+                .is_err()
+        );
+        assert_eq!(ok(std::fs::read(&backup)), before_disk);
+        assert_eq!(ok(profile.world.save_bytes()), before);
+        ok(std::fs::remove_dir(&slot));
+        ok(std::fs::rename(&backup, &slot));
+        for _ in 0..2 {
+            key(&mut menu, &mut profile, ui::Key::Confirm);
+        }
+        let mut profile = reopen(profile, &dir, 0);
+        assert!(profile.world.bonded_offers().is_empty());
+        assert!(profile.world.bonded_records()[0].complete());
+        let mut menu = ok(Docked::new(&profile.world));
+        board(&mut menu, &mut profile);
+        assert_visible_feedback(&mut menu, &profile, "No TOREN offer available");
+        assert_visible_feedback(&mut menu, &profile, "575 CR fee and 75 CR bond returned");
+        key(&mut menu, &mut profile, ui::Key::PreviousTab);
+        assert_ne!(menu.screen(), ui::Screen::Equipment);
+        ok(profile.command(Action::StationService(
+            station_services::Command::RefillFuel,
+        )));
+        key(&mut menu, &mut profile, ui::Key::NextTab);
+        assert_eq!(menu.screen(), ui::Screen::Equipment);
+        let offers = profile.world.bonded_offers();
+        assert_eq!(
+            offers.iter().map(|offer| offer.tier).collect::<Vec<_>>(),
+            [0, 1, 2]
+        );
+        assert!(offers.iter().all(|offer| offer.board_revision == 0));
+        assert!(profile.world.bonded_records()[0].complete());
+        assert_visible_feedback(&mut menu, &profile, "Bonded machinery / premium H0");
+        assert_visible_feedback(&mut menu, &profile, "575 CR fee and 75 CR bond returned");
+    }
+
+    #[test]
+    fn sealed_dispatch_open_screen_refreshes_at_the_next_earned_berth() {
+        let (_directory, mut profile, mut menu) = start();
+        ok(menu.open_for_profile(&mut profile, ui::Screen::Equipment));
+        ok(menu.request(
+            &mut profile,
+            ui::Request::InspectEquipmentSlot(dispatch::BOARD.into()),
+        ));
+        ok(menu.refresh_freight_berth(&mut profile));
+        let origin = menu.freight_berth;
+        present(&mut menu, &profile);
+        ok(menu.input(&mut profile, ui::Input::Key(ui::Key::Next)));
+        crate::profile::tests::travel(&mut profile);
+        assert!(menu.active(&profile.world));
+        assert!(profile.world.dispatch_board_needs_opening());
+        let tick = profile.world.snapshot().tick;
+        ok(profile.world.request_pause(true, tick));
+        ok(menu.refresh_freight_berth(&mut profile));
+        assert_eq!(menu.freight_berth, origin);
+        assert!(profile.world.dispatch_board_needs_opening());
+        ok(profile.world.request_pause(false, tick));
+        ok(menu.refresh_freight_berth(&mut profile));
+        assert_ne!(menu.freight_berth, origin);
+        assert!(!profile.world.dispatch_board_needs_opening());
+        assert!(!profile.world.dispatch_offers().is_empty());
+        let saved = ok(profile.world.save_bytes());
+        ok(menu.refresh_freight_berth(&mut profile));
+        assert_eq!(ok(profile.world.save_bytes()), saved);
+    }
+
+    #[test]
+    fn freight_save_warning_fits_the_minimum_station_footer() {
+        let (_directory, profile, mut menu) = start();
+        ok(menu.open(&profile.world, ui::Screen::Equipment));
+        let message = crate::profile::freight_publication_message(
+            crate::storage::SaveCommit::Published {
+                directory_sync_error: Some(std::io::Error::other("test directory sync")),
+            },
+            "Three original Machinery tonnes aboard. TOREN holds the 75 CR bond.",
+        );
+        menu.feedback(message);
+        let viewport = ui::Viewport::new(640.0, 360.0).unwrap_or_else(|| panic!("viewport"));
+        let frame = ok(menu.build_frame(&profile.world, viewport, 0.0));
+        assert!(
+            frame
+                .labels
+                .iter()
+                .any(|label| label.text.contains(crate::profile::FREIGHT_SAVE_WARNING))
+        );
+    }
+
+    #[test]
+    fn sealed_dispatch_third_offer_selects_the_receiving_officer_after_collection() {
+        let (_directory, mut profile, mut menu) = start();
+        ok(menu.open(&profile.world, ui::Screen::Equipment));
+        ok(menu.request(
+            &mut profile,
+            ui::Request::InspectEquipmentSlot(dispatch::BOARD.into()),
+        ));
+        for key in [ui::Key::Next, ui::Key::Next, ui::Key::Confirm] {
+            present(&mut menu, &profile);
+            ok(menu.input(&mut profile, ui::Input::Key(key)));
+        }
+        let pending = menu
+            .pending
+            .as_ref()
+            .unwrap_or_else(|| panic!("missing package review"));
+        assert!(
+            pending
+                .view
+                .details
+                .iter()
+                .any(|line| line == "Collect sealed package 3")
+        );
+        assert!(
+            pending
+                .view
+                .details
+                .iter()
+                .any(|line| line.contains("Renas > Lareria") && line.contains("500 CR"))
+        );
+        present(&mut menu, &profile);
+        ok(menu.input(&mut profile, ui::Input::Key(ui::Key::Confirm)));
+        present(&mut menu, &profile);
+        let labels = &menu
+            .painted
+            .as_ref()
+            .unwrap_or_else(|| panic!("missing contract board frame"))
+            .labels;
+        assert!(
+            labels
+                .iter()
+                .any(|l| l.text.starts_with("> Receiving officer"))
+        );
+        assert!(labels.iter().any(|l| l.text.contains("Original record")));
+        assert!(
+            !labels
+                .iter()
+                .any(|l| l.text.contains("No equipment offered"))
+        );
+        assert_eq!(profile.world.dispatch_records().len(), 1);
+        present(&mut menu, &profile);
+        ok(menu.input(&mut profile, ui::Input::Key(ui::Key::Next)));
+        present(&mut menu, &profile);
+        ok(menu.input(&mut profile, ui::Input::Key(ui::Key::Confirm)));
+        assert!(menu.pending.as_ref().is_some_and(|p| {
+            p.view
+                .details
+                .iter()
+                .any(|s| s.contains("abandon for zero fee"))
+        }));
+        present(&mut menu, &profile);
+        ok(menu.input(&mut profile, ui::Input::Key(ui::Key::Back)));
+        assert!(profile.world.dispatch_records()[0].terminal.is_none());
+    }
+
+    #[test]
+    fn sealed_dispatch_cold_child() {
+        let Some(path) = std::env::var_os("MERIDIAN_G01_TEST_SLOT") else {
+            return;
+        };
+        let mut profile = open(std::path::Path::new(&path));
+        ok(profile.continue_saved());
+        let records = profile.world.dispatch_records();
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0].offer.fee_tenths, 4100);
+        let received = records[0].terminal.is_some();
+        assert_eq!(
+            profile.world.credits_tenths(),
+            Some(if received { 11300 } else { 7200 })
+        );
+        assert_eq!(
+            profile
+                .world
+                .service_snapshot()
+                .unwrap_or_else(|| panic!("missing dispatch state"))
+                .used_tonnes,
+            u16::from(!received)
+        );
+        assert_eq!(
+            profile
+                .world
+                .unwritten_route_clue_progress()
+                .unwrap_or_else(|| panic!("missing dispatch state"))
+                .earned
+                .len(),
+            usize::from(received)
+        );
+    }
+
+    #[test]
+    fn sealed_dispatch_board_write_refusal_leaves_later_slots_reachable() {
+        let (directory, mut profile, mut menu) = start();
+        ok(menu.open(&profile.world, ui::Screen::Equipment));
+        ok(profile.save());
+        let before = ok(profile.world.save_bytes());
+        let slot = directory.0.join("commander.meridian");
+        let backup = directory.0.join("dispatch-board-writer-backup");
+        ok(std::fs::rename(&slot, &backup));
+        ok(std::fs::create_dir(&slot));
+
+        let count = ok(equipment_panel(&profile.world, &menu.slot, ""))
+            .slots
+            .len();
+        for _ in 0..count {
+            present(&mut menu, &profile);
+            let advance = menu.input(&mut profile, ui::Input::Key(ui::Key::NextSlot));
+            if menu.slot == dispatch::BOARD {
+                assert!(advance.is_err());
+                break;
+            }
+        }
+        assert_eq!(menu.slot, dispatch::BOARD);
+        present(&mut menu, &profile);
+        let _ = menu.input(&mut profile, ui::Input::Key(ui::Key::NextSlot));
+        assert_ne!(menu.slot, dispatch::BOARD);
+        assert_eq!(ok(profile.world.save_bytes()), before);
+        assert_eq!(ok(std::fs::read(&backup)), before);
+    }
+
+    #[test]
+    fn sealed_dispatch_board_flies_ordinary_route_and_cold_continues_original_record() {
+        fn board(menu: &mut Docked, profile: &mut Profile) {
+            ok(menu.open(&profile.world, ui::Screen::Equipment));
+            let count = ok(equipment_panel(&profile.world, &menu.slot, ""))
+                .slots
+                .len();
+            for _ in 0..count {
+                if menu.slot == dispatch::BOARD {
+                    return;
+                }
+                present(menu, profile);
+                ok(menu.input(profile, ui::Input::Key(ui::Key::NextSlot)));
+            }
+            panic!("dispatch board not reachable");
+        }
+        fn enter(menu: &mut Docked, profile: &mut Profile) {
+            present(menu, profile);
+            ok(menu.input(profile, ui::Input::Key(ui::Key::Confirm)));
+        }
+        fn reopen(profile: Profile, directory: &TestDirectory) -> Profile {
+            let expected = profile.world.dispatch_records();
+            drop(profile);
+            let status = ok(std::process::Command::new(ok(std::env::current_exe()))
+                .args(["--exact", "docked::tests::sealed_dispatch_cold_child"])
+                .env("MERIDIAN_G01_TEST_SLOT", &directory.0)
+                .status());
+            assert!(status.success());
+            let mut continued = open(&directory.0);
+            ok(continued.continue_saved());
+            assert_eq!(continued.world.dispatch_records(), expected);
+            continued
+        }
+        let (directory, mut profile, mut menu) = start();
+        board(&mut menu, &mut profile);
+        let before = ok(profile.world.save_bytes());
+        enter(&mut menu, &mut profile);
+        assert!(
+            menu.pending
+                .as_ref()
+                .unwrap_or_else(|| panic!("missing dispatch state"))
+                .view
+                .details
+                .iter()
+                .any(|d| d.contains("Avenor > Renas") && d.contains("410 CR"))
+        );
+        present(&mut menu, &profile);
+        ok(menu.input(&mut profile, ui::Input::Key(ui::Key::Back)));
+        assert_eq!(ok(profile.world.save_bytes()), before);
+        enter(&mut menu, &mut profile);
+        enter(&mut menu, &mut profile);
+        let mut profile = reopen(profile, &directory);
+        crate::profile::tests::travel(&mut profile);
+        let mut menu = ok(Docked::new(&profile.world));
+        board(&mut menu, &mut profile);
+        enter(&mut menu, &mut profile);
+        assert!(
+            menu.pending
+                .as_ref()
+                .unwrap_or_else(|| panic!("missing dispatch state"))
+                .view
+                .details
+                .iter()
+                .any(|line| line.contains("hand over original"))
+        );
+        ok(profile.save());
+        let before = ok(profile.world.save_bytes());
+        let slot = directory.0.join("commander.meridian");
+        let backup = directory.0.join("dispatch-writer-backup");
+        ok(std::fs::rename(&slot, &backup));
+        ok(std::fs::create_dir(&slot));
+        present(&mut menu, &profile);
+        assert!(
+            menu.input(&mut profile, ui::Input::Key(ui::Key::Confirm))
+                .is_err()
+        );
+        assert_eq!(ok(std::fs::read(&backup)), before);
+        assert_eq!(ok(profile.world.save_bytes()), before);
+        ok(std::fs::remove_dir(&slot));
+        ok(std::fs::rename(&backup, &slot));
+        enter(&mut menu, &mut profile);
+        enter(&mut menu, &mut profile);
+        let profile = reopen(profile, &directory);
+        assert_eq!(profile.world.credits_tenths(), Some(11300));
+    }
+
+    #[test]
     fn cabin_offers_and_separate_g04_review_use_real_demands_and_persist_refusal() {
         let (directory, mut profile, mut menu) = start();
         let panel = ok(equipment_panel(&profile.world, "passenger-cabins", ""));
@@ -2344,7 +2977,6 @@ mod tests {
     fn front_module_rows_and_pylon_slots_use_real_owned_instances_and_admission() {
         let (_directory, profile, _menu) = start();
         let panel = ok(equipment_panel(&profile.world, "front-laser", ""));
-        assert_eq!(panel.slots.len(), 25);
         let actual: Vec<_> = panel.slots.iter().map(|slot| slot.id.as_str()).collect();
         assert_eq!(
             actual,
@@ -2359,6 +2991,8 @@ mod tests {
                 ui::emp::SLOT,
                 "passenger-cabins",
                 "passenger-service",
+                "sealed-dispatch",
+                "bonded-freight",
                 "pylon-0",
                 "pylon-1",
                 "pylon-2",

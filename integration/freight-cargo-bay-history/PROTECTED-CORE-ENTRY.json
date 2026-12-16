@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "id": "freight-cargo-bay-history",
+  "undoBefore": [
+    "bonded-freight",
+    "equipment-flight-computer",
+    "equipment-fuel-storage",
+    "equipment-hyperspace-drive",
+    "equipment-solar-scoops",
+    "equipment-stock-ecm",
+    "equipment-stock-ecm-field",
+    "equipment-stock-shield",
+    "fleet-xyzzy-medusa",
+    "player-laser-fittings",
+    "scanner-preview",
+    "sealed-dispatch",
+    "sealed-dispatch-custody",
+    "sealed-dispatch-first-board",
+    "sh171-medusa-preview",
+    "trade-lesson-chart"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/freight-cargo-bay-history/PROTECTED-CORE-INVERSE.json",
+  "base": "32b2c86601e8ed4aa8a0ecac2e0031bcb13eaf28",
+  "sha256": "960f7585eb8214b2edcf5eacd5f02fd3617d4856e72dc3bf34c24d40d0cfe3e6",
+  "label": "ordinary cargo bay chronology before first freight boards"
+}

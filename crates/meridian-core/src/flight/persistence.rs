@@ -893,11 +893,18 @@ impl World {
             .modular
             .validate_capacity_history(self, account, markets, commerce.lesson)?;
         let secret = self.xyzzy.validate(self, account, commerce)?;
+        let pending_jump = navigation.pending_timing(
+            self.state.tick,
+            self.combat.physical_tick(),
+            fitted_drive.1,
+        )?;
+        commerce.modular.validate_pending_freight(pending_jump)?;
         commerce.modular.validate_test_custody_history(
             self,
             account,
             commerce.emp,
             commerce.lesson,
+            pending_jump,
         )?;
         validate_accounting(
             domain,
@@ -909,15 +916,16 @@ impl World {
                 ammunition
                     .paid
                     .checked_add(modular.paid)
+                    .and_then(|paid| paid.checked_add(modular.bonds_paid()))
                     .and_then(|paid| paid.checked_add(emp.0))
                     .ok_or(SaveError::InvalidState("paid equipment overflow"))?,
                 ammunition
                     .extra_revisions
                     .checked_add(modular.revision)
-                    .and_then(|revisions| revisions.checked_add(modular.passenger_totals().1))
+                    .and_then(|revisions| revisions.checked_add(modular.contract_totals().1))
                     .and_then(|revisions| revisions.checked_add(emp.1))
                     .ok_or(SaveError::SequenceExhausted)?,
-                modular.passenger_totals().0,
+                modular.contract_totals().0,
             ),
             (
                 secret,
@@ -963,18 +971,18 @@ fn validate_accounting(
     nav: crate::navigation::SavedNavigationSummary,
     penalties: u8,
     intake_revisions: u64,
-    equipment_and_passage: (u32, u64, u32),
+    equipment_and_contracts: (u32, u64, u32),
     (secret, solar): (super::xyzzy::Terms, (u64, u64)),
 ) -> Result<(), SaveError> {
-    let (ammunition_paid, ammunition_revisions, passenger_reward) = equipment_and_passage;
+    let (ammunition_paid, ammunition_revisions, station_contract_reward) = equipment_and_contracts;
     let income = 7200_u128
-        + u128::from(passenger_reward)
+        + u128::from(station_contract_reward)
         + u128::from(d.completed) * u128::from(crate::freight::REWARD_TENTHS)
         + u128::from(s.credited);
     let income = adjust_secret_cash(income, secret.cash_adjustment)?;
     let fuel = 130_u128 + u128::from(s.refilled_units) + secret.fuel_supplied + u128::from(solar.0);
     let available_gross = 7200_u128
-        + u128::from(passenger_reward)
+        + u128::from(station_contract_reward)
         + u128::from(d.completed) * u128::from(crate::freight::REWARD_TENTHS)
         + s.gross_credit;
     let available_gross = adjust_secret_cash(available_gross, secret.cash_adjustment)?;

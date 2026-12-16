@@ -9,6 +9,7 @@ use meridian_core::{
 };
 use std::{io, path::PathBuf};
 
+pub(crate) const FREIGHT_SAVE_WARNING: &str = "Save sync failed. Check save.";
 pub struct Profile {
     pub world: World,
     pub session: Session,
@@ -243,6 +244,9 @@ impl Profile {
             return Ok(false);
         }
         let world = World::new_commander(seed).map_err(|e| e.to_string())?;
+        if let Some(store) = &self.store {
+            store.set_preserving_previous_save(self.has_save);
+        }
         self.world = world;
         self.session = Session::default();
         self.playing = true;
@@ -280,6 +284,9 @@ impl Profile {
         self.playing = true;
         self.has_save = true;
         self.new_armed = false;
+        if let Some(store) = &self.store {
+            store.set_preserving_previous_save(false);
+        }
         Ok(())
     }
 
@@ -360,6 +367,33 @@ impl Profile {
                     "Owned laser fitted to the selected mount."
                 }
                 meridian_core::ModuleAction::Install { .. } => "Owned module fitted.",
+                meridian_core::ModuleAction::Bonded(action) => match action {
+                    meridian_core::freight::BondedAction::OpenBoard => "Bonded offers recorded.",
+                    meridian_core::freight::BondedAction::Accept(_) => {
+                        "Three original Machinery tonnes aboard. TOREN holds the 75 CR bond."
+                    }
+                    meridian_core::freight::BondedAction::ReceiveOne
+                    | meridian_core::freight::BondedAction::ReceiveAll => {
+                        "TOREN workshop receipt saved."
+                    }
+                    meridian_core::freight::BondedAction::Abandon => {
+                        "Remaining original tonnes returned. The 75 CR bond is forfeited."
+                    }
+                },
+                meridian_core::ModuleAction::Dispatch(action) => match action {
+                    meridian_core::freight::DispatchAction::OpenBoard => {
+                        "Dispatch offers recorded."
+                    }
+                    meridian_core::freight::DispatchAction::Collect(_) => {
+                        "Original sealed record aboard. Fly the quoted route."
+                    }
+                    meridian_core::freight::DispatchAction::Receive => {
+                        "Original record delivered. Quoted fee paid."
+                    }
+                    meridian_core::freight::DispatchAction::Abandon => {
+                        "Original record returned to the sender. No payment."
+                    }
+                },
                 meridian_core::ModuleAction::Passenger(action) => match action {
                     meridian_core::PassengerAction::RequestReplies => {
                         "Mira Talen and Oren Vey have replied. Review their current passage status."
@@ -375,6 +409,27 @@ impl Profile {
                     }
                 },
             };
+            if self
+                .store
+                .as_ref()
+                .is_some_and(Store::preserving_previous_save)
+                && matches!(
+                    command,
+                    meridian_core::ModuleAction::Dispatch(
+                        meridian_core::freight::DispatchAction::OpenBoard
+                    ) | meridian_core::ModuleAction::Bonded(
+                        meridian_core::freight::BondedAction::OpenBoard
+                    )
+                )
+            {
+                // A board can open while browsing. Save or confirmed freight action
+                // publishes these live terms together with the replacement commander.
+                prepared.commit();
+                self.session.invalidate();
+                return Ok(
+                    "Offers set. Previous save kept until you save or confirm an action.".into(),
+                );
+            }
             let published = self
                 .store
                 .as_ref()
@@ -384,7 +439,16 @@ impl Profile {
             prepared.commit();
             self.has_save = true;
             self.session.invalidate();
-            return publication_message(published, format!("{message} Change saved."));
+            return if matches!(
+                command,
+                meridian_core::ModuleAction::Dispatch(_) | meridian_core::ModuleAction::Bonded(_)
+            ) {
+                // Publication precedes the directory-sync warning. Let the freight
+                // board refresh for the committed record while showing that warning.
+                Ok(freight_publication_message(published, message))
+            } else {
+                publication_message(published, format!("{message} Change saved."))
+            };
         }
         let cargo = match action {
             Action::CargoEquipment(command) => Some(command),
@@ -1098,6 +1162,9 @@ pub(crate) mod tests {
         assert_eq!(reopened.world.solar_snapshot(), restored.solar_snapshot());
     }
     pub(crate) fn travel(profile: &mut Profile) {
+        travel_default(profile, SystemId::RENAS);
+    }
+    pub(crate) fn travel_default(profile: &mut Profile, expected: SystemId) {
         action(profile, Action::Launch);
         profile
             .world
@@ -1134,7 +1201,7 @@ pub(crate) mod tests {
         );
         assert_eq!(
             profile.world.snapshot().navigation.map(|n| n.system),
-            Some(SystemId::RENAS)
+            Some(expected)
         );
     }
     #[test]
@@ -1755,6 +1822,13 @@ pub(crate) mod tests {
 #[cfg(test)]
 mod flight_lesson_tests;
 
+pub(crate) fn freight_publication_message(published: SaveCommit, message: &str) -> String {
+    match publication_message(published, format!("{message} Change saved.")) {
+        Ok(saved) => saved,
+        Err(warning) => format!("{FREIGHT_SAVE_WARNING} {warning} {message}"),
+    }
+}
+
 fn publication_message(published: SaveCommit, message: String) -> Result<String, String> {
     match published {
         SaveCommit::Published {
@@ -1767,7 +1841,7 @@ fn publication_message(published: SaveCommit, message: String) -> Result<String,
 }
 
 #[cfg(test)]
-mod trade_lesson_tests;
+pub(crate) mod trade_lesson_tests;
 
 #[cfg(test)]
 #[path = "profile/ammunition_tests.rs"]

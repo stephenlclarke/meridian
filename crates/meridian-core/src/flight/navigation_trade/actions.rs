@@ -4,7 +4,7 @@ use super::{
     NavigationTradeOutcome as Outcome, NavigationTradeReview, NavigationTradeSnapshot, Plan,
     PreparedNavigationTrade, Terminal, World, legal_tonne, quantity, same_carrier, site,
 };
-use crate::navigation::{DockContext, STOCK_JUMP_REACH_LY, SystemId, stock_jump_fuel_cost};
+use crate::navigation::{DockContext, SystemId, stock_jump_fuel_cost};
 use crate::station_services::CommodityId;
 
 impl World {
@@ -145,7 +145,7 @@ impl World {
             .distance_ly(dock.system(), destination)
             .map_err(|_| Error::UnsupportedRoute)?;
         let fuel = stock_jump_fuel_cost(distance).map_err(|_| Error::UnsupportedRoute)?;
-        if distance <= 0.0 || distance > STOCK_JUMP_REACH_LY {
+        if distance <= 0.0 || distance > self.jump_reach_ly().ok_or(Error::UnsupportedRoute)? {
             return Err(Error::UnsupportedRoute);
         }
         if distance > f64::from(p.fuel_tenths) / 10.0 || fuel > p.fuel_tenths {
@@ -259,6 +259,7 @@ impl World {
         self.commander_account.as_ref()?;
         let state = &self.navigation_trade;
         let (records, active) = self.original_service_occupancy();
+        let current = self.snapshot().navigation;
         Some(NavigationTradeSnapshot {
             attempts: state
                 .attempts
@@ -273,6 +274,7 @@ impl World {
                     held_tonne: a.buy.filter(|_| a.held()).map(|b| b.tonne),
                     sale: a.sale.map(super::Trade::snapshot),
                     journeys: a.journeys.len(),
+                    outbound_leg_recorded: a.selected_journey().is_some(),
                     fuel_units_used: a.fuel_used(),
                     fuel_paid_tenths: a.fuel_paid(),
                     cash_difference_tenths: a.sale.zip(a.buy).map(|(s, b)| {
@@ -288,6 +290,18 @@ impl World {
                 .active()
                 .zip(self.current_dock_context())
                 .is_some_and(|(a, d)| a.ready(d)),
+            sale_arrival_current: state
+                .active()
+                .zip(current)
+                .is_some_and(|(a, n)| a.sale_arrival_current(n.system, n.visit)),
+            return_arrival_current: state
+                .active()
+                .zip(current)
+                .is_some_and(|(a, n)| a.return_arrival_current(n.system, n.visit)),
+            sale_berth_ready: state
+                .active()
+                .zip(self.current_dock_context())
+                .is_some_and(|(a, d)| a.sale_berth_ready(d)),
             trace: state.trace_snapshot(),
             active_services: active,
             retained_mission_records: records,

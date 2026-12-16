@@ -166,9 +166,15 @@ The table describes the current source. Use the number row for views, training a
 
 The [station trade estimate details](integration/followup-trade-detail/README.md) show the current finite commodity allocation behind the chart scan and route estimates. They do not purchase, sell or install a route.
 
+At Avenor, Renas or Lareria, open the galaxy chart with **1**, highlight a reachable market and press **7** to choose the [Navigation and Trade lesson](docs/NAVIGATION-TRADE.md) destination. In the market, **7** selects the goods. **R** from the lesson reviews consent, then the one-tonne plan. Sell the original tonne at the chosen berth and return to the issuer for the debrief. A trading loss still qualifies for the first clue.
+
 The [atomic market quantity controls](integration/followup-bulk-market/README.md) review and settle all requested native units together or refuse the entire purchase or sale. They retain the existing per-unit receipts and save format.
 
 The freight journey requires eight identified one-tonne deliveries and awards 730 CR plus the trusted clue once. Markets use finite stock and the same account as mission and equipment transactions. Invalid saves refuse without migration, repair or fallback.
+
+At a main orbital, press **5** and select **G01 sealed dispatch board** to collect a one-tonne record. Fly the quoted route and hand it to the destination receiving officer for the displayed fee and the first dispatch clue. [Sealed Dispatch controls](docs/SEALED-DISPATCH.md)
+
+Press **5** for the **G03 TOREN bonded freight** board. Carry three original Machinery tonnes to the quoted workshop. The third receipt pays the fee and returns the 75 CR bond. [Bonded Freight controls](docs/BONDED-FREIGHT.md)
 
 ## Build and contribute
 

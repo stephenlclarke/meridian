@@ -771,7 +771,7 @@ impl App {
                     self.leave_commander();
                 }
             }
-            KeyCode::KeyI
+            KeyCode::Digit7 | KeyCode::KeyI
                 if self.has_berth() && !self.quit_failed && !player_destroyed(&self.game.world) =>
             {
                 if let Some(menu) = &mut self.docked {
@@ -989,7 +989,7 @@ impl App {
         self.mining = None;
         self.wheel = 0.0;
         if let Some(menu) = &mut self.docked
-            && let Err(error) = menu.open(&self.game.world, screen)
+            && let Err(error) = menu.open_for_profile(&mut self.game, screen)
         {
             menu.feedback(error);
         }
@@ -1068,11 +1068,26 @@ impl App {
             KeyCode::Minus if self.modifiers.is_empty() => Action::ClearMissile,
             KeyCode::KeyL => Action::Launch,
             KeyCode::KeyJ => {
+                use meridian_core::navigation::RouteStatus;
+
                 if let Some(route) = self.game.world.active_route_progress() {
                     if let Some(next) = route.next_system {
                         Action::JumpTo(next)
+                    } else if route.status == RouteStatus::Complete
+                        && self
+                            .game
+                            .world
+                            .snapshot()
+                            .navigation
+                            .is_some_and(|navigation| {
+                                crate::trade_lesson::has_travel_goal(
+                                    &self.game.world,
+                                    navigation.system,
+                                )
+                            })
+                    {
+                        Action::Jump
                     } else {
-                        use meridian_core::navigation::RouteStatus;
                         let message = match route.status {
                             RouteStatus::RefuelRequired => {
                                 "Refuel at this stop before the next jump."
@@ -1090,10 +1105,28 @@ impl App {
                         return;
                     }
                 } else {
-                    self.docked
-                        .as_ref()
-                        .and_then(|menu| menu.route)
-                        .map_or(Action::Jump, Action::JumpTo)
+                    match self.docked.as_mut() {
+                        Some(menu)
+                            if menu.route.is_some_and(|target| {
+                                self.game
+                                    .world
+                                    .snapshot()
+                                    .navigation
+                                    .is_some_and(|navigation| {
+                                        navigation.system == target
+                                            && crate::trade_lesson::has_travel_goal(
+                                                &self.game.world,
+                                                target,
+                                            )
+                                    })
+                            }) =>
+                        {
+                            menu.route = None;
+                            Action::Jump
+                        }
+                        Some(menu) => menu.route.map_or(Action::Jump, Action::JumpTo),
+                        None => Action::Jump,
+                    }
                 }
             }
             KeyCode::KeyT => Action::Contact,
@@ -1388,6 +1421,22 @@ impl App {
         if self.commander_open {
             return (!repeat).then_some(code);
         }
+        if code == KeyCode::Digit7
+            && self.menu_active()
+            && let Some(menu) = self
+                .docked
+                .as_mut()
+                .filter(|menu| matches!(menu.screen(), ui::Screen::Trading | ui::Screen::Galaxy))
+        {
+            if !repeat {
+                match menu.open_trade_lesson(&mut self.game) {
+                    Ok(message) => self.notice.set(message),
+                    Err(error) => menu.feedback(error),
+                }
+                self.request_redraw();
+            }
+            return None;
+        }
         if code == KeyCode::KeyP
             && self.menu_active()
             && self
@@ -1460,6 +1509,11 @@ impl App {
                 .map(|viewport| {
                     ui::commander_frame(&self.game, viewport, self.notice.text.as_deref())
                 }));
+        }
+        if let Some(menu) = &mut self.docked
+            && let Err(error) = menu.refresh_freight_berth(&mut self.game)
+        {
+            menu.feedback(error);
         }
         Self::build_docked_frame(
             self.menu_active(),

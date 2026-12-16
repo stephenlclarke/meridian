@@ -128,6 +128,279 @@ fn every_station_help_retains_its_screen_selection_and_all_navigation_bindings()
 }
 
 #[test]
+fn chart_trade_lesson_flies_to_selected_lareria_and_returns_to_renas_after_continue() {
+    use crate::profile::trade_lesson_tests::{finish_journey, journey};
+    use meridian_core::navigation::{RouteStatus, SystemId};
+
+    fn select_lareria(app: &mut App) {
+        station(app, ui::Screen::Galaxy);
+        app.menu_input(ui::Input::Key(ui::Key::Search));
+        paint(app);
+        app.menu_input(ui::Input::Text("Lareria".into()));
+        paint(app);
+        app.menu_input(ui::Input::Key(ui::Key::Confirm));
+        paint(app);
+        assert_eq!(press(app, KeyCode::Digit7, Some("7")), None);
+    }
+    let directory = TestDirectory::new();
+    let mut app = app(&directory);
+    let before = ok(app.game.world.save_bytes());
+    select_lareria(&mut app);
+    assert!(app.menu_active());
+    assert_eq!(ok(app.game.world.save_bytes()), before);
+    let route = ok(app.game.world.route_alternatives(SystemId::RENAS))[0]
+        .plan
+        .clone();
+    let tick = app.game.world.snapshot().tick;
+    ok(app.game.world.set_navigation_route(&route, tick));
+    journey(&mut app.game);
+    assert_eq!(
+        app.game
+            .world
+            .active_route_progress()
+            .map(|route| route.status),
+        Some(RouteStatus::Complete)
+    );
+    select_lareria(&mut app);
+    assert!(!app.menu_active());
+    assert!(
+        app.game
+            .lines(true, None)
+            .join(" ")
+            .contains("DESTINATION LARERIA")
+    );
+    app.game_key(KeyCode::KeyR);
+    app.game_key(KeyCode::Enter);
+    app.game_key(KeyCode::Digit7);
+    app.game_key(KeyCode::KeyR);
+    let plan = app
+        .game
+        .session
+        .pending_trade
+        .and_then(|r| r.plan())
+        .unwrap_or_else(|| panic!("missing chart plan"));
+    assert_eq!((plan.destination, plan.fuel_debit), (SystemId::LARERIA, 73));
+    app.game_key(KeyCode::Enter);
+    app.game_key(KeyCode::KeyG);
+    app.show_station_commander();
+    app.load_profile();
+    assert!(app.commander_open);
+    let before_details = ok(app.game.world.save_bytes());
+    let code = press(&mut app, KeyCode::Digit7, Some("7"));
+    assert_eq!(code, Some(KeyCode::Digit7));
+    assert!(app.commander_key(KeyCode::Digit7));
+    assert!(!app.commander_open);
+    assert_eq!(ok(app.game.world.save_bytes()), before_details);
+    let goal = app.game.lines(true, None).join(" ");
+    assert!(goal.contains("Deliver the original tonne of Food to LARERIA"));
+    assert_eq!(
+        app.game
+            .world
+            .active_route_progress()
+            .map(|route| route.status),
+        Some(RouteStatus::Complete)
+    );
+    app.game_key(KeyCode::KeyL);
+    ok(app.game.world.step(meridian_core::FlightInput::default()));
+    app.game_key(KeyCode::KeyJ);
+    assert_eq!(
+        app.game
+            .world
+            .snapshot()
+            .navigation
+            .and_then(|navigation| navigation.travel)
+            .map(|travel| travel.destination),
+        Some(SystemId::LARERIA)
+    );
+    finish_journey(&mut app.game);
+    assert_eq!(
+        app.game.world.current_dock_context().map(|d| d.system()),
+        Some(SystemId::LARERIA)
+    );
+    let cash = app
+        .game
+        .world
+        .credits_tenths()
+        .unwrap_or_else(|| panic!("missing account"));
+    app.game_key(KeyCode::KeyF);
+    assert_eq!(app.game.world.credits_tenths(), Some(cash - 214));
+    ok(app.game.command(Action::SellSelected));
+    ok(app.game.continue_saved());
+    journey(&mut app.game);
+    assert_eq!(
+        app.game.world.current_dock_context().map(|d| d.system()),
+        Some(SystemId::RENAS)
+    );
+    app.game_key(KeyCode::Digit7);
+    app.game_key(KeyCode::KeyR);
+    let before = app.game.world.credits_tenths();
+    app.game_key(KeyCode::Enter);
+    ok(app.game.continue_saved());
+    let state = app
+        .game
+        .world
+        .navigation_trade_snapshot()
+        .unwrap_or_else(|| panic!("missing trade"));
+    assert_eq!(state.attempts[0].fuel_units_used, 146);
+    assert_eq!(
+        state.attempts[0].buy.map(|buy| buy.tonne),
+        state.attempts[0].sale.map(|sale| sale.tonne)
+    );
+    assert!(state.trace.is_some());
+    assert_eq!(app.game.world.credits_tenths(), before);
+}
+
+#[test]
+fn completed_direct_chart_course_yields_to_the_confirmed_trade_lesson() {
+    use crate::profile::trade_lesson_tests::finish_journey;
+    use meridian_core::{ModuleAction, ModuleKind, navigation::SystemId};
+
+    let directory = TestDirectory::new();
+    let mut app = app(&directory);
+    let modules = app
+        .game
+        .world
+        .modular_equipment_snapshot()
+        .unwrap_or_else(|| panic!("commander modules"));
+    let computer = modules
+        .items
+        .iter()
+        .find(|item| item.kind == ModuleKind::BasicNavigation && item.slot.is_some())
+        .unwrap_or_else(|| panic!("fitted basic computer"));
+    ok(app
+        .game
+        .command(Action::Module(ModuleAction::Store { item: computer.id })));
+    station(&mut app, ui::Screen::Galaxy);
+    let menu = app.docked.as_mut().unwrap_or_else(|| panic!("chart"));
+    menu.route = Some(SystemId::AVENOR);
+    menu.close();
+    app.game_key(KeyCode::KeyL);
+    ok(app.game.world.step(meridian_core::FlightInput::default()));
+    app.game_key(KeyCode::KeyJ);
+    assert!(
+        app.game
+            .world
+            .snapshot()
+            .navigation
+            .is_some_and(|navigation| navigation.travel.is_none())
+    );
+    app.docked.as_mut().unwrap_or_else(|| panic!("chart")).route = Some(SystemId::RENAS);
+    app.game_key(KeyCode::KeyJ);
+    finish_journey(&mut app.game);
+    assert_eq!(
+        app.game
+            .world
+            .current_dock_context()
+            .map(|dock| dock.system()),
+        Some(SystemId::RENAS)
+    );
+    assert!(app.game.world.active_route_progress().is_none());
+
+    let menu = app.docked.as_mut().unwrap_or_else(|| panic!("chart"));
+    ok(menu.open(&app.game.world, ui::Screen::Galaxy));
+    paint(&mut app);
+    app.menu_input(ui::Input::Key(ui::Key::Search));
+    paint(&mut app);
+    app.menu_input(ui::Input::Text("Lareria".into()));
+    paint(&mut app);
+    app.menu_input(ui::Input::Key(ui::Key::Confirm));
+    paint(&mut app);
+    assert_eq!(press(&mut app, KeyCode::Digit7, Some("7")), None);
+    assert_eq!(
+        app.docked.as_ref().and_then(|menu| menu.route),
+        Some(SystemId::RENAS)
+    );
+    app.game_key(KeyCode::KeyR);
+    app.game_key(KeyCode::Enter);
+    app.game_key(KeyCode::Digit7);
+    app.game_key(KeyCode::KeyR);
+    app.game_key(KeyCode::Enter);
+    app.game_key(KeyCode::KeyG);
+    app.game_key(KeyCode::KeyL);
+    ok(app.game.world.step(meridian_core::FlightInput::default()));
+    app.game_key(KeyCode::KeyJ);
+    assert_eq!(
+        app.game
+            .world
+            .snapshot()
+            .navigation
+            .and_then(|nav| nav.travel)
+            .map(|spool| spool.destination),
+        Some(SystemId::LARERIA)
+    );
+    assert!(app.docked.as_ref().is_none_or(|menu| menu.route.is_none()));
+}
+
+#[test]
+fn market_trade_lesson_keeps_the_selected_goods_through_review_and_continue() {
+    let directory = TestDirectory::new();
+    let mut app = app(&directory);
+    station(&mut app, ui::Screen::Trading);
+    app.menu_input(ui::Input::Key(ui::Key::Next));
+    assert_eq!(press(&mut app, KeyCode::Digit7, Some("7")), None);
+    assert!(
+        app.menu_active(),
+        "an unpresented commodity cannot start a lesson"
+    );
+    paint(&mut app);
+    app.menu_input(ui::Input::Key(ui::Key::Buy));
+    let before = ok(app.game.world.save_bytes());
+    assert_eq!(press(&mut app, KeyCode::Digit7, Some("7")), None);
+    assert!(app.docked.as_ref().is_some_and(Docked::review_pending));
+    assert_eq!(ok(app.game.world.save_bytes()), before);
+    // The old market frame cannot cancel a review it has never displayed.
+    app.menu_input(ui::Input::Key(ui::Key::Back));
+    assert!(app.docked.as_ref().is_some_and(Docked::review_pending));
+    paint(&mut app);
+    app.menu_input(ui::Input::Key(ui::Key::Back));
+    assert!(!app.docked.as_ref().is_some_and(Docked::review_pending));
+    assert_eq!(ok(app.game.world.save_bytes()), before);
+    paint(&mut app);
+    assert_eq!(press(&mut app, KeyCode::Digit7, Some("7")), None);
+    assert!(!app.menu_active());
+    app.game_key(KeyCode::KeyT);
+    app.game_key(KeyCode::Digit7);
+    app.game_key(KeyCode::KeyR);
+    let first_review = app.game.session.pending_trade;
+    assert!(first_review.is_some());
+    app.game_key(KeyCode::KeyR);
+    assert_eq!(app.game.session.pending_trade, first_review);
+    app.game_key(KeyCode::Enter);
+    assert_eq!(
+        app.game
+            .world
+            .mission_snapshot()
+            .map(|mission| mission.freight.held_tonnes),
+        Some(0)
+    );
+    app.game_key(KeyCode::Digit7);
+    app.game_key(KeyCode::KeyR);
+    let plan = app
+        .game
+        .session
+        .pending_trade
+        .and_then(|review| review.plan())
+        .unwrap_or_else(|| panic!("missing selected trade plan"));
+    assert_eq!(
+        plan.commodity,
+        meridian_core::station_services::CommodityId::Furs
+    );
+    app.game_key(KeyCode::Enter);
+    ok(app.game.continue_saved());
+    station(&mut app, ui::Screen::Trading);
+    assert_eq!(press(&mut app, KeyCode::Digit7, Some("7")), None);
+    app.game_key(KeyCode::BracketLeft);
+    app.game_key(KeyCode::KeyG);
+    let state = app
+        .game
+        .world
+        .navigation_trade_snapshot()
+        .unwrap_or_else(|| panic!("missing trade lesson"));
+    assert!(state.attempts[0].held_tonne.is_some());
+    assert_eq!(app.game.world.commodity_quantity(plan.commodity), Some(1));
+}
+
+#[test]
 fn help_above_a_real_purchase_review_cannot_confirm_cancel_save_or_spend() {
     let directory = TestDirectory::new();
     let mut app = app(&directory);

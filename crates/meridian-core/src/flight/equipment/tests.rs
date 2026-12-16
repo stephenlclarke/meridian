@@ -126,6 +126,44 @@ fn purchase(world: &mut World) -> ItemId {
     }
 }
 #[test]
+fn ordinary_cargo_refits_keep_first_freight_boards_available() {
+    use crate::ModuleAction;
+    use crate::flight::{BondedAction, DispatchAction};
+
+    for stored in [true, false] {
+        let mut world = earned_world(2101);
+        let item = purchase(&mut world);
+        assert_eq!(
+            equipment(&mut world, Command::UnfitCargoBay(item)),
+            Ok(Event::Stored { item })
+        );
+        if !stored {
+            assert_eq!(
+                equipment(&mut world, Command::FitCargoBay(item)),
+                Ok(Event::Fitted { item })
+            );
+        }
+        world = continued(&world);
+        world.request_refuel(world.snapshot().tick).unwrap();
+        for action in [
+            ModuleAction::Dispatch(DispatchAction::OpenBoard),
+            ModuleAction::Bonded(BondedAction::OpenBoard),
+        ] {
+            let tick = world.snapshot().tick;
+            let review = world.review_module(action, tick).unwrap();
+            world.prepare_module(review, tick).unwrap().commit();
+            world = continued(&world);
+        }
+        assert_eq!(
+            world.equipment_snapshot().unwrap().owned.unwrap().fitted,
+            !stored
+        );
+        assert!(!world.dispatch_offers().is_empty());
+        assert!(!world.bonded_offers().is_empty());
+    }
+}
+
+#[test]
 fn public_paid_identity_fit_capacity_native_units_and_continue_stay_one_transaction() {
     let mut world = earned_world(2101);
     let before = world.equipment_snapshot().unwrap();

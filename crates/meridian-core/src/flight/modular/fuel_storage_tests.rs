@@ -496,7 +496,8 @@ fn a_closed_freight_issue_cannot_be_relabelled_into_an_earlier_hidden_test_overf
                 &invalid,
                 invalid.commander_account.as_ref().unwrap(),
                 &invalid.emp,
-                &invalid.navigation_trade
+                &invalid.navigation_trade,
+                None,
             )
             .is_err()
     );
@@ -521,7 +522,8 @@ fn a_closed_freight_issue_cannot_be_relabelled_into_an_earlier_hidden_test_overf
                 &erased,
                 erased.commander_account.as_ref().unwrap(),
                 &erased.emp,
-                &erased.navigation_trade
+                &erased.navigation_trade,
+                None,
             )
             .is_err()
     );
@@ -556,7 +558,8 @@ fn a_closed_freight_issue_cannot_be_relabelled_into_an_earlier_hidden_test_overf
                 &erased,
                 erased.commander_account.as_ref().unwrap(),
                 &erased.emp,
-                &erased.navigation_trade
+                &erased.navigation_trade,
+                None,
             )
             .is_err()
     );
