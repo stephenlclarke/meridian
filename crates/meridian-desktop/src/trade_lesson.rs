@@ -108,7 +108,7 @@ fn objective(
     }
     if state.sale_berth_ready {
         format!("Use Shift+G to sell the original tonne of {goods} here.")
-    } else if berth == Some(plan.destination) {
+    } else if berth.is_some_and(|current| current != issuer) {
         format!(
             "The original tonne needs the planned direct trip. Return to {home}, then fly directly to {}.",
             system_name(plan.destination)

@@ -268,34 +268,48 @@ impl Docked {
     ) -> Result<(), String> {
         self.open(&profile.world, screen)?;
         if screen == ui::Screen::Equipment {
-            self.freight_berth = profile.world.current_dock_context();
-            Self::open_freight_board(profile, &self.slot)?;
+            self.open_freight_board(profile, false)?;
         }
         Ok(())
     }
     pub(crate) fn refresh_freight_berth(&mut self, profile: &mut Profile) -> Result<(), String> {
-        let berth = profile.world.current_dock_context();
         if self.active(&profile.world)
             && self.screen() == ui::Screen::Equipment
-            && berth != self.freight_berth
+            && profile.world.current_dock_context() != self.freight_berth
+            && !paused(&profile.world)
         {
-            self.freight_berth = berth;
             self.screens.reset_equipment_selection();
             self.pending = None;
             self.painted = None;
-            Self::open_freight_board(profile, &self.slot)?;
+            self.open_freight_board(profile, false)?;
         }
         Ok(())
     }
-    fn open_freight_board(profile: &mut Profile, slot: &str) -> Result<(), String> {
-        if slot == dispatch::BOARD && profile.world.dispatch_board_needs_opening() {
-            profile.command(Action::Module(ModuleAction::Dispatch(
-                meridian_core::freight::DispatchAction::OpenBoard,
-            )))?;
-        } else if slot == bonded::BOARD && profile.world.bonded_board_needs_opening() {
-            profile.command(Action::Module(ModuleAction::Bonded(
-                meridian_core::freight::BondedAction::OpenBoard,
-            )))?;
+    fn open_freight_board(
+        &mut self,
+        profile: &mut Profile,
+        preserve_feedback: bool,
+    ) -> Result<(), String> {
+        if paused(&profile.world) {
+            // Resume at this berth still needs to initialise the selected board.
+            self.freight_berth = None;
+            return Ok(());
+        }
+        self.freight_berth = profile.world.current_dock_context();
+        let action = if self.slot == dispatch::BOARD && profile.world.dispatch_board_needs_opening()
+        {
+            ModuleAction::Dispatch(meridian_core::freight::DispatchAction::OpenBoard)
+        } else if self.slot == bonded::BOARD && profile.world.bonded_board_needs_opening() {
+            ModuleAction::Bonded(meridian_core::freight::BondedAction::OpenBoard)
+        } else {
+            return Ok(());
+        };
+        let message = profile.command(Action::Module(action))?;
+        if preserve_feedback && !self.feedback.is_empty() {
+            self.feedback.push_str(" | ");
+            self.feedback.push_str(&message);
+        } else {
+            self.feedback = message;
         }
         Ok(())
     }
@@ -433,8 +447,7 @@ impl Docked {
         let previous = self.screens.screen();
         let outcome = self.screens.handle(input, painted, &c);
         if previous != ui::Screen::Equipment && self.screens.screen() == ui::Screen::Equipment {
-            self.freight_berth = profile.world.current_dock_context();
-            Self::open_freight_board(profile, &self.slot)?;
+            self.open_freight_board(profile, false)?;
         }
         match outcome {
             ui::Outcome::Updated | ui::Outcome::Ignored => {}
@@ -478,7 +491,7 @@ impl Docked {
                         ) {
                             // Publishing a dispatch replaces the offers with contacts, or vice versa.
                             self.screens.reset_equipment_selection();
-                            if let Err(error) = Self::open_freight_board(profile, &self.slot) {
+                            if let Err(error) = self.open_freight_board(profile, true) {
                                 self.feedback.push_str(&format!(" | {error}"));
                             }
                         }
@@ -596,11 +609,10 @@ impl Docked {
                 if !panel.slots.iter().any(|s| s.id == slot && s.available) {
                     return Err("Slot not available".into());
                 }
-                let opened = Self::open_freight_board(profile, &slot);
                 self.slot = slot;
                 self.screens.reset_equipment_selection();
                 self.pending = None;
-                opened?;
+                self.open_freight_board(profile, false)?;
             }
             ui::Request::ReviewEquipment {
                 node,
@@ -2312,6 +2324,12 @@ mod tests {
         crate::profile::tests::travel(&mut profile);
         assert!(menu.active(&profile.world));
         assert!(profile.world.dispatch_board_needs_opening());
+        let tick = profile.world.snapshot().tick;
+        ok(profile.world.request_pause(true, tick));
+        ok(menu.refresh_freight_berth(&mut profile));
+        assert_eq!(menu.freight_berth, origin);
+        assert!(profile.world.dispatch_board_needs_opening());
+        ok(profile.world.request_pause(false, tick));
         ok(menu.refresh_freight_berth(&mut profile));
         assert_ne!(menu.freight_berth, origin);
         assert!(!profile.world.dispatch_board_needs_opening());
