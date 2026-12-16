@@ -1106,17 +1106,24 @@ impl App {
                         return;
                     }
                 } else {
-                    self.docked
-                        .as_ref()
-                        .and_then(|menu| menu.route)
-                        .filter(|&target| {
-                            self.game
-                                .world
-                                .snapshot()
-                                .navigation
-                                .is_some_and(|navigation| navigation.system != target)
-                        })
-                        .map_or(Action::Jump, Action::JumpTo)
+                    match self.docked.as_ref().and_then(|menu| menu.route) {
+                        Some(target)
+                            if self.game.world.snapshot().navigation.is_some_and(
+                                |navigation| {
+                                    navigation.system == target
+                                        && crate::trade_lesson::travel_target(
+                                            &self.game.world,
+                                            target,
+                                        )
+                                        .is_some()
+                                },
+                            ) =>
+                        {
+                            Action::Jump
+                        }
+                        Some(target) => Action::JumpTo(target),
+                        None => Action::Jump,
+                    }
                 }
             }
             KeyCode::KeyT => Action::Contact,

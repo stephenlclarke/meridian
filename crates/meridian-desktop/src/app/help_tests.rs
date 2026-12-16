@@ -262,10 +262,19 @@ fn completed_direct_chart_course_yields_to_the_confirmed_trade_lesson() {
         .command(Action::Module(ModuleAction::Store { item: computer.id })));
     station(&mut app, ui::Screen::Galaxy);
     let menu = app.docked.as_mut().unwrap_or_else(|| panic!("chart"));
-    menu.route = Some(SystemId::RENAS);
+    menu.route = Some(SystemId::AVENOR);
     menu.close();
     app.game_key(KeyCode::KeyL);
     ok(app.game.world.step(meridian_core::FlightInput::default()));
+    app.game_key(KeyCode::KeyJ);
+    assert!(
+        app.game
+            .world
+            .snapshot()
+            .navigation
+            .is_some_and(|navigation| navigation.travel.is_none())
+    );
+    app.docked.as_mut().unwrap_or_else(|| panic!("chart")).route = Some(SystemId::RENAS);
     app.game_key(KeyCode::KeyJ);
     finish_journey(&mut app.game);
     assert_eq!(

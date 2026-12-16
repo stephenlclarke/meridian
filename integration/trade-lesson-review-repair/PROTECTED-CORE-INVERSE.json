@@ -1,6 +1,17 @@
 {
   "base": "9ede132ba110ec92aec7f76e960365bbcfd9798b",
   "files": {
+    "flight/modular.rs": {
+      "beforeSHA256": "4c3c27ba096e90b5ea6f5dacc789bced6baa0c460aee4325f4edc8d36724091b",
+      "afterSHA256": "02c746f7ba4b3e8cd7c1450c3aca2017a97ce75b06f962eaf0f5ac49c9602bbf",
+      "hunks": [
+        {
+          "offset": 101631,
+          "before": "            // Passage changes have a receipt, not an issued physical equipment item.\n            item: if matches!(review.action, ModuleAction::Passenger(_)) {\n                0\n            } else {\n                item\n",
+          "after": "            item: match review.action {\n                ModuleAction::Passenger(_)\n                | ModuleAction::Dispatch(_)\n                | ModuleAction::Bonded(_) => 0,\n                _ => item,\n"
+        }
+      ]
+    },
     "flight/navigation_trade.rs": {
       "beforeSHA256": "26ec5917144022a5d796ec7bcb483a64694582166a131c2540f3d3a408d5de77",
       "afterSHA256": "635ea2d67227850ad1897dc0612b9b0f89df4c329279859c8d68de1de8895bab",

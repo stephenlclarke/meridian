@@ -2628,11 +2628,11 @@ impl World {
             account,
             combat,
             bytes,
-            // Passage changes have a receipt, not an issued physical equipment item.
-            item: if matches!(review.action, ModuleAction::Passenger(_)) {
-                0
-            } else {
-                item
+            item: match review.action {
+                ModuleAction::Passenger(_)
+                | ModuleAction::Dispatch(_)
+                | ModuleAction::Bonded(_) => 0,
+                _ => item,
             },
         })
     }

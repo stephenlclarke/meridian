@@ -225,7 +225,7 @@ fn actual_food_trip_cold_held_sold_complete_and_reception_error_keep_one_trace_w
     assert!(p.command(Action::Review).is_err());
     journey(&mut p);
     action(&mut p, Action::Refuel);
-    goal(&mut p, "sell the original tonne here");
+    goal(&mut p, "sell the original tonne of Food here");
     action(&mut p, Action::SellSelected);
     p = cold(p, &d);
     goal(&mut p, "Return to AVENOR main orbital");
