@@ -1,7 +1,7 @@
 //! Presentation of opaque T04 reviews and immutable World snapshots.
 use meridian_core::{
     NavigationTradeAction, NavigationTradeReview, NavigationTradeSnapshot, World,
-    navigation::{ROUTE_SYSTEMS, RouteError, SystemId},
+    navigation::{OriginalNavigation, ROUTE_SYSTEMS, RouteError, SystemId, stock_jump_fuel_cost},
     station_services::CommodityId,
 };
 
@@ -211,6 +211,34 @@ pub fn has_travel_goal(world: &World, current: SystemId) -> bool {
     travel_goal(world, current).is_some()
 }
 
+fn manual_route_jump(
+    world: &World,
+    current: SystemId,
+    target: SystemId,
+) -> Result<SystemId, RouteError> {
+    if crate::docked::direct_leg(world, target).is_ok() {
+        return Ok(target);
+    }
+    let navigation = world
+        .snapshot()
+        .navigation
+        .ok_or(RouteError::NoFeasibleRoute)?;
+    let reach = world.jump_reach_ly().ok_or(RouteError::NoFeasibleRoute)?;
+    let catalogue = OriginalNavigation::bundled().map_err(|_| RouteError::UnsupportedSystem)?;
+    ROUTE_SYSTEMS
+        .into_iter()
+        .filter(|&stop| stop != current && stop != target)
+        .find(|&stop| {
+            crate::docked::direct_leg(world, stop).is_ok()
+                && catalogue.distance_ly(stop, target).is_ok_and(|distance| {
+                    distance <= reach.min(f64::from(navigation.fuel_capacity_units) / 10.0)
+                        && stock_jump_fuel_cost(distance)
+                            .is_ok_and(|fuel| fuel <= navigation.fuel_capacity_units)
+                })
+        })
+        .ok_or(RouteError::NoFeasibleRoute)
+}
+
 pub fn travel_next_jump(world: &World, current: SystemId) -> Result<Option<SystemId>, RouteError> {
     match travel_goal(world, current) {
         None => Ok(None),
@@ -222,7 +250,9 @@ pub fn travel_next_jump(world: &World, current: SystemId) -> Result<Option<Syste
                 .copied()
                 .map(Some)
                 .ok_or(RouteError::NoFeasibleRoute),
-            Err(RouteError::ComputerRequired) => Ok(Some(target)),
+            Err(RouteError::ComputerRequired) => {
+                manual_route_jump(world, current, target).map(Some)
+            }
             Err(error) => Err(error),
         },
         Some(LessonJump::Recovery(preferred)) => std::iter::once(preferred)

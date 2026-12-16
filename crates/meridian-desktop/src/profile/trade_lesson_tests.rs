@@ -44,6 +44,19 @@ impl Drop for Directory {
         let _ = fs::remove_dir_all(&self.0);
     }
 }
+fn store_basic_navigation(p: &mut Profile) {
+    use meridian_core::{ModuleAction, ModuleKind, navigation::NavigationGrade};
+
+    let computer = some(
+        some(p.world.modular_equipment_snapshot())
+            .items
+            .into_iter()
+            .find(|item| item.kind == ModuleKind::BasicNavigation && item.slot.is_some()),
+    );
+    action(p, Action::Module(ModuleAction::Store { item: computer.id }));
+    assert_eq!(p.world.navigation_computer_grade(), NavigationGrade::Empty);
+}
+
 fn action(p: &mut Profile, a: Action) {
     ok(p.command(a));
 }
@@ -232,27 +245,11 @@ fn actual_food_trip_cold_held_sold_complete_and_reception_error_keep_one_trace_w
     action(&mut p, Action::Refuel);
     goal(&mut p, "sell the original tonne of Food here");
     {
-        use meridian_core::{
-            ModuleAction, ModuleKind,
-            navigation::{NavigationGrade, SystemId},
-        };
+        use meridian_core::navigation::SystemId;
         let recovery_directory = Directory::new();
         let mut recovery = recovery_directory.profile();
         recovery.world = ok(World::from_save_bytes(&bytes(&p)));
-        let computer = some(
-            some(recovery.world.modular_equipment_snapshot())
-                .items
-                .into_iter()
-                .find(|item| item.kind == ModuleKind::BasicNavigation && item.slot.is_some()),
-        );
-        action(
-            &mut recovery,
-            Action::Module(ModuleAction::Store { item: computer.id }),
-        );
-        assert_eq!(
-            recovery.world.navigation_computer_grade(),
-            NavigationGrade::Empty
-        );
+        store_basic_navigation(&mut recovery);
         action(&mut recovery, Action::Launch);
         ok(recovery.world.step(FlightInput::default()));
         goal(
@@ -285,6 +282,8 @@ fn actual_food_trip_cold_held_sold_complete_and_reception_error_keep_one_trace_w
         action(&mut detour, Action::JumpTo(SystemId::LARERIA));
         finish_journey(&mut detour);
         action(&mut detour, Action::Refuel);
+        store_basic_navigation(&mut detour);
+        let mut detour = cold(detour, &detour_directory);
         goal(&mut detour, "Return to AVENOR main orbital");
         journey(&mut detour);
         assert_eq!(

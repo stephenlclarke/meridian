@@ -295,9 +295,7 @@ impl Docked {
             return Ok(());
         }
         let berth = profile.world.current_dock_context();
-        if berth != self.freight_berth
-            && matches!(self.slot.as_str(), dispatch::BOARD | bonded::BOARD)
-        {
+        if matches!(self.slot.as_str(), dispatch::BOARD | bonded::BOARD) {
             self.screens.reset_equipment_selection();
         }
         self.freight_berth = berth;
@@ -2198,6 +2196,36 @@ mod tests {
                     .any(|row| row.node == node && row.fitted == 1)
             );
         }
+    }
+
+    #[test]
+    fn reopened_freight_details_show_the_current_restriction() {
+        let (_dir, mut profile, mut menu) = start();
+        ok(menu.open_for_profile(&mut profile, ui::Screen::Equipment));
+        ok(menu.request(
+            &mut profile,
+            ui::Request::InspectEquipmentSlot(bonded::BOARD.into()),
+        ));
+        assert!(
+            ok(equipment_panel(&profile.world, bonded::BOARD, ""))
+                .rows
+                .len()
+                > 1
+        );
+        present(&mut menu, &profile);
+        ok(menu.input(&mut profile, ui::Input::Key(ui::Key::Next)));
+        menu.close();
+
+        for action in [Action::Contact, Action::Review, Action::Confirm] {
+            ok(profile.command(action));
+        }
+        let panel = ok(equipment_panel(&profile.world, bonded::BOARD, ""));
+        assert_eq!(panel.rows.len(), 1);
+        assert_eq!(panel.rows[0].node, "g03-unavailable");
+        ok(menu.open_for_profile(&mut profile, ui::Screen::Equipment));
+        present(&mut menu, &profile);
+        ok(menu.input(&mut profile, ui::Input::Key(ui::Key::Details)));
+        assert_visible_feedback(&mut menu, &profile, "Check the active freight consignment");
     }
 
     #[test]
