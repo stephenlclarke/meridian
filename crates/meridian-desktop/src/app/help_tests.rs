@@ -327,6 +327,11 @@ fn market_trade_lesson_keeps_the_selected_goods_through_review_and_continue() {
     let mut app = app(&directory);
     station(&mut app, ui::Screen::Trading);
     app.menu_input(ui::Input::Key(ui::Key::Next));
+    assert_eq!(press(&mut app, KeyCode::Digit7, Some("7")), None);
+    assert!(
+        app.menu_active(),
+        "an unpresented commodity cannot start a lesson"
+    );
     paint(&mut app);
     app.menu_input(ui::Input::Key(ui::Key::Buy));
     let before = ok(app.game.world.save_bytes());
@@ -340,6 +345,7 @@ fn market_trade_lesson_keeps_the_selected_goods_through_review_and_continue() {
     app.menu_input(ui::Input::Key(ui::Key::Back));
     assert!(!app.docked.as_ref().is_some_and(Docked::review_pending));
     assert_eq!(ok(app.game.world.save_bytes()), before);
+    paint(&mut app);
     assert_eq!(press(&mut app, KeyCode::Digit7, Some("7")), None);
     assert!(!app.menu_active());
     app.game_key(KeyCode::KeyT);

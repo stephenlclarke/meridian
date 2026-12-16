@@ -78,20 +78,6 @@ pub(super) fn rows(world: &World) -> Vec<ui::EquipmentRow> {
                 name(record.issuer.system())
             ));
         }
-        if let Some(previous) = records.iter().rev().find(|r| r.terminal.is_some()) {
-            let paid = if previous
-                .terminal
-                .is_some_and(|terminal| matches!(terminal, DispatchTerminal::Received(_)))
-            {
-                previous.offer.fee_tenths / 10
-            } else {
-                0
-            };
-            row.readout.push(format!(
-                "Last record {} closed | {} CR paid",
-                previous.issue_revision, paid
-            ));
-        }
         let review = world.review_module(ModuleAction::Dispatch(action), world.snapshot().tick);
         row.can_buy = review.is_ok();
         row.refusal = review.err().map(|e| e.to_string());
@@ -101,6 +87,24 @@ pub(super) fn rows(world: &World) -> Vec<ui::EquipmentRow> {
         let mut row = base_row("g01-unavailable", "No reachable dispatch route", TITLE);
         row.refusal = Some("Check the fitted navigation range and available fuel.".into());
         rows.push(row);
+    }
+    if let Some(previous) = records
+        .iter()
+        .rev()
+        .find(|record| record.terminal.is_some())
+    {
+        let paid = if matches!(previous.terminal, Some(DispatchTerminal::Received(_))) {
+            previous.offer.fee_tenths / 10
+        } else {
+            0
+        };
+        let settlement = format!(
+            "Last record {} closed | {paid} CR paid",
+            previous.issue_revision
+        );
+        for row in &mut rows {
+            row.readout.push(settlement.clone());
+        }
     }
     rows
 }

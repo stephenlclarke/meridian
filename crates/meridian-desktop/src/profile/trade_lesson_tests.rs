@@ -230,6 +230,10 @@ fn actual_food_trip_cold_held_sold_complete_and_reception_error_keep_one_trace_w
     p = cold(p, &d);
     goal(&mut p, "Return to AVENOR main orbital");
     assert_eq!(
+        crate::trade_lesson::travel_target(&p.world, meridian_core::navigation::SystemId::LARERIA),
+        Some(meridian_core::navigation::SystemId::AVENOR)
+    );
+    assert_eq!(
         some(some(p.world.navigation_trade_snapshot()).attempts[0].sale).tonne,
         some(held)
     );
@@ -293,6 +297,22 @@ fn selected_commodity_plan_and_stale_reviews_are_visible_and_never_silently_repa
     assert!(error.contains("freight: R"));
     assert_eq!(bytes(&p), before);
     assert_eq!(ok(fs::read(d.0.join("commander.meridian"))), saved);
+
+    review(&mut p, Action::PlanTradeLesson);
+    action(&mut p, Action::ToggleMarket);
+    action(&mut p, Action::NextCommodity);
+    action(&mut p, Action::CancelTradeLesson);
+    let before_review = p.session.pending_trade;
+    assert!(before_review.is_some());
+    let before_lines = p.lines(true, None);
+    assert!(
+        p.command(Action::ChartTradeLesson(
+            meridian_core::navigation::SystemId::LARERIA
+        ))
+        .is_err()
+    );
+    assert_eq!(p.session.pending_trade, before_review);
+    assert_eq!(p.lines(true, None), before_lines);
 }
 #[test]
 fn trade_reviews_and_details_fit_existing_hud_budget_with_selected_terms_and_costs() {

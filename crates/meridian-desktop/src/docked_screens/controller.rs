@@ -1,7 +1,7 @@
 use super::route::RouteChooser;
 use super::{
     ChartLayout, Context, Control, EquipmentOperation, Frame, Input, Key, Marker, NavigationBodyId,
-    Orientation, Outcome, Rect, Request, Screen, Viewport, moved, presentation,
+    Orientation, Outcome, Rect, Request, Screen, Stamp, Viewport, moved, presentation,
 };
 use meridian_core::{
     navigation::{NavigationGrade, SystemId},
@@ -99,6 +99,8 @@ impl DockedScreens {
         self.equipment_index = 0;
         self.option_index = 0;
         self.scroll = 0;
+        self.detail = false;
+        self.options = false;
         self.bump();
     }
     pub fn selected_ship(&self) -> &str {
@@ -152,6 +154,11 @@ impl DockedScreens {
             self.scroll = 0;
         }
     }
+    pub(crate) fn matches_presented_frame(&self, painted: &Frame, stamp: Stamp) -> bool {
+        painted.stamp == stamp
+            && painted.ui_revision == self.ui_revision
+            && painted.screen == Some(self.screen)
+    }
     pub fn handle(&mut self, input: Input, painted: &Frame, context: &Context<'_>) -> Outcome {
         if matches!(input, Input::FocusLost) {
             self.searching = false;
@@ -159,10 +166,7 @@ impl DockedScreens {
             self.bump();
             return Outcome::Updated;
         }
-        if context.stamp != painted.stamp
-            || painted.ui_revision != self.ui_revision
-            || painted.screen != Some(self.screen)
-        {
+        if !self.matches_presented_frame(painted, context.stamp) {
             return Outcome::Refused("Screen changed; review the current values again".into());
         }
         if context.world.current_dock_context().is_none() {

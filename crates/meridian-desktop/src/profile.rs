@@ -9,6 +9,7 @@ use meridian_core::{
 };
 use std::{io, path::PathBuf};
 
+pub(crate) const FREIGHT_SAVE_WARNING: &str = "Save sync failed. Check save.";
 pub struct Profile {
     pub world: World,
     pub session: Session,
@@ -411,16 +412,15 @@ impl Profile {
             prepared.commit();
             self.has_save = true;
             self.session.invalidate();
-            let status = publication_message(published, format!("{message} Change saved."));
             return if matches!(
                 command,
                 meridian_core::ModuleAction::Dispatch(_) | meridian_core::ModuleAction::Bonded(_)
             ) {
                 // Publication precedes the directory-sync warning. Let the freight
                 // board refresh for the committed record while showing that warning.
-                Ok(status.unwrap_or_else(|warning| format!("{message} {warning}")))
+                Ok(freight_publication_message(published, message))
             } else {
-                status
+                publication_message(published, format!("{message} Change saved."))
             };
         }
         let cargo = match action {
@@ -1794,6 +1794,13 @@ pub(crate) mod tests {
 
 #[cfg(test)]
 mod flight_lesson_tests;
+
+pub(crate) fn freight_publication_message(published: SaveCommit, message: &str) -> String {
+    match publication_message(published, format!("{message} Change saved.")) {
+        Ok(saved) => saved,
+        Err(warning) => format!("{FREIGHT_SAVE_WARNING} {warning} {message}"),
+    }
+}
 
 fn publication_message(published: SaveCommit, message: String) -> Result<String, String> {
     match published {

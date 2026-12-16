@@ -337,6 +337,26 @@ impl Session {
     }
 
     pub fn command(&mut self, world: &mut World, action: Action) -> Result<String, String> {
+        let chart_selection = if let Action::ChartTradeLesson(target) = action {
+            let berth = world
+                .current_dock_context()
+                .ok_or("Choose a destination at a main orbital")?;
+            if let Some(state) = world.navigation_trade_snapshot()
+                && let Some(attempt) = state.attempts.last().filter(|a| Some(a.id) == state.active)
+            {
+                if attempt.plan.is_some() {
+                    return Err(
+                        "The current trade lesson already has a confirmed destination.".into(),
+                    );
+                }
+                if attempt.issuing_dock.system() != berth.system() {
+                    return Err("Choose the trade destination at the issuing berth.".into());
+                }
+            }
+            Some((berth.system(), target))
+        } else {
+            None
+        };
         if matches!(action, Action::Review) && self.pending_trade.is_some() {
             return Ok("Trade lesson review. Enter confirms and saves. B goes back.".into());
         }
@@ -373,25 +393,8 @@ impl Session {
                 } else if let Action::MarketTradeLesson(id) = action {
                     self.selected_commodity = id;
                 }
-                if let Action::ChartTradeLesson(target) = action {
-                    let berth = world
-                        .current_dock_context()
-                        .ok_or("Choose a destination at a main orbital")?;
-                    if let Some(state) = world.navigation_trade_snapshot()
-                        && let Some(attempt) =
-                            state.attempts.last().filter(|a| Some(a.id) == state.active)
-                    {
-                        if attempt.plan.is_some() {
-                            return Err(
-                                "The current trade lesson already has a confirmed destination."
-                                    .into(),
-                            );
-                        }
-                        if attempt.issuing_dock.system() != berth.system() {
-                            return Err("Choose the trade destination at the issuing berth.".into());
-                        }
-                    }
-                    self.trade_destination = Some((berth.system(), target));
+                if let Some(selection) = chart_selection {
+                    self.trade_destination = Some(selection);
                 }
                 self.show_trade_lesson = true;
                 Ok("Navigation and trade lesson. R reviews the next station action.".into())

@@ -311,8 +311,12 @@ impl Docked {
         };
         let message = profile.command(Action::Module(action))?;
         if preserve_feedback && !self.feedback.is_empty() {
-            self.feedback.push_str(" | ");
-            self.feedback.push_str(&message);
+            if message.starts_with(crate::profile::FREIGHT_SAVE_WARNING) {
+                self.feedback = format!("{message} | {}", self.feedback);
+            } else {
+                self.feedback.push_str(" | ");
+                self.feedback.push_str(&message);
+            }
         } else {
             self.feedback = message;
         }
@@ -338,6 +342,17 @@ impl Docked {
     pub(crate) fn open_trade_lesson(&mut self, profile: &mut Profile) -> Result<String, String> {
         if self.review_pending() {
             return Err("Confirm or cancel the current station review first.".into());
+        }
+        let painted = self
+            .painted
+            .as_ref()
+            .ok_or("Wait for the current screen to draw")?;
+        let stamp = ui::Stamp {
+            session: 1,
+            revision: self.serial,
+        };
+        if !self.screens.matches_presented_frame(painted, stamp) {
+            return Err("Screen changed; review the current values again".into());
         }
         let action = match self.screen() {
             ui::Screen::Galaxy => {
@@ -2342,6 +2357,27 @@ mod tests {
         let saved = ok(profile.world.save_bytes());
         ok(menu.refresh_freight_berth(&mut profile));
         assert_eq!(ok(profile.world.save_bytes()), saved);
+    }
+
+    #[test]
+    fn freight_save_warning_fits_the_minimum_station_footer() {
+        let (_directory, profile, mut menu) = start();
+        ok(menu.open(&profile.world, ui::Screen::Equipment));
+        let message = crate::profile::freight_publication_message(
+            crate::storage::SaveCommit::Published {
+                directory_sync_error: Some(std::io::Error::other("test directory sync")),
+            },
+            "Three original Machinery tonnes aboard. TOREN holds the 75 CR bond.",
+        );
+        menu.feedback(message);
+        let viewport = ui::Viewport::new(640.0, 360.0).unwrap_or_else(|| panic!("viewport"));
+        let frame = ok(menu.build_frame(&profile.world, viewport, 0.0));
+        assert!(
+            frame
+                .labels
+                .iter()
+                .any(|label| label.text.contains(crate::profile::FREIGHT_SAVE_WARNING))
+        );
     }
 
     #[test]

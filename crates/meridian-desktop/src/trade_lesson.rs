@@ -74,12 +74,25 @@ fn objective(
         .last()
         .filter(|attempt| Some(attempt.id) == state.active)
     else {
-        return "At Avenor, Renas or Lareria main orbital, press R to review trade practice."
-            .into();
+        return if berth.is_some() {
+            "At Avenor, Renas or Lareria main orbital, press R to review trade practice."
+        } else {
+            "Dock at Avenor, Renas or Lareria main orbital for trade practice."
+        }
+        .into();
     };
     let issuer = attempt.issuing_dock.system();
     let home = system_name(issuer);
     let name = |id: CommodityId| id.definition().map_or("UNAVAILABLE", |d| d.name);
+    if berth.is_none() {
+        return match attempt.plan {
+            Some(plan) if attempt.held_tonne.is_some() => format!(
+                "Fly the planned leg to {} and dock at its main orbital.",
+                system_name(plan.destination)
+            ),
+            _ => format!("Dock at {home} main orbital to continue the trade lesson."),
+        };
+    }
     if state.ready {
         return "Press R for the debrief. Enter confirms the trade and saves.".into();
     }
@@ -140,7 +153,7 @@ pub fn travel_target(world: &World, current: SystemId) -> Option<SystemId> {
     let issuer = attempt.issuing_dock.system();
     if attempt.held_tonne.is_some() && current == issuer {
         Some(plan.destination)
-    } else if attempt.sale.is_some() && current == plan.destination {
+    } else if attempt.sale.is_some() && current != issuer {
         Some(issuer)
     } else {
         None
@@ -158,7 +171,8 @@ pub fn append_details(
     };
     let berth = world.current_dock_context().map(|dock| dock.system());
     crate::session::append_paragraph(lines, &objective(&state, berth, selected, destination));
-    if state.active.is_none()
+    if berth.is_some()
+        && state.active.is_none()
         && let Some(target) = destination
     {
         lines.push(format!(
@@ -166,7 +180,14 @@ pub fn append_details(
             system_name(target)
         ));
     }
-    lines.push("7 TRADE GOAL | R REVIEW | 6 REVIEW CANCELLATION | F REFUEL".into());
+    lines.push(
+        if berth.is_some() {
+            "7 TRADE GOAL | R REVIEW | 6 REVIEW CANCELLATION | F REFUEL"
+        } else {
+            "7 TRADE GOAL | J JUMP | N AUTO-DOCK"
+        }
+        .into(),
+    );
     lines.push(format!(
         "RECORDS {} | ACTIVE SERVICES {} | RESERVED HOLD {}T",
         state.retained_mission_records, state.active_services, state.reserved_capacity_tonnes
