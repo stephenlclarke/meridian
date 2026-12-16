@@ -2600,8 +2600,13 @@ impl World {
         }
         .map_err(|_| ModuleError::SequenceExhausted)?;
         let mut state = self.modular.clone();
-        if history::requires_history(review.action) {
+        if history::requires_history(review.action) && !state.history.active() {
             state.history.activate(self, current, review.dock)?;
+            if state.needs_legacy_cargo_anchor(current) {
+                state
+                    .record_test_cargo_fit(current, review.dock, tick)
+                    .map_err(ModuleError::Save)?;
+            }
         }
         state.events.push(event);
         let mut combat = self.combat;

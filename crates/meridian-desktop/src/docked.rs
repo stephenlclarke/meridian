@@ -574,10 +574,11 @@ impl Docked {
                 if !panel.slots.iter().any(|s| s.id == slot && s.available) {
                     return Err("Slot not available".into());
                 }
-                Self::open_freight_board(profile, &slot)?;
+                let opened = Self::open_freight_board(profile, &slot);
                 self.slot = slot;
                 self.screens.reset_equipment_selection();
                 self.pending = None;
+                opened?;
             }
             ui::Request::ReviewEquipment {
                 node,
@@ -2368,6 +2369,36 @@ mod tests {
                 .len(),
             usize::from(received)
         );
+    }
+
+    #[test]
+    fn sealed_dispatch_board_write_refusal_leaves_later_slots_reachable() {
+        let (directory, mut profile, mut menu) = start();
+        ok(menu.open(&profile.world, ui::Screen::Equipment));
+        ok(profile.save());
+        let before = ok(profile.world.save_bytes());
+        let slot = directory.0.join("commander.meridian");
+        let backup = directory.0.join("dispatch-board-writer-backup");
+        ok(std::fs::rename(&slot, &backup));
+        ok(std::fs::create_dir(&slot));
+
+        let count = ok(equipment_panel(&profile.world, &menu.slot, ""))
+            .slots
+            .len();
+        for _ in 0..count {
+            present(&mut menu, &profile);
+            let advance = menu.input(&mut profile, ui::Input::Key(ui::Key::NextSlot));
+            if menu.slot == dispatch::BOARD {
+                assert!(advance.is_err());
+                break;
+            }
+        }
+        assert_eq!(menu.slot, dispatch::BOARD);
+        present(&mut menu, &profile);
+        let _ = menu.input(&mut profile, ui::Input::Key(ui::Key::NextSlot));
+        assert_ne!(menu.slot, dispatch::BOARD);
+        assert_eq!(ok(profile.world.save_bytes()), before);
+        assert_eq!(ok(std::fs::read(&backup)), before);
     }
 
     #[test]

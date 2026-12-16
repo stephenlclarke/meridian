@@ -27,6 +27,22 @@
           "after": "#[test]\nfn ordinary_cargo_refits_keep_first_freight_boards_available() {\n    use crate::ModuleAction;\n    use crate::flight::{BondedAction, DispatchAction};\n\n    for stored in [true, false] {\n        let mut world = earned_world(2101);\n        let item = purchase(&mut world);\n        assert_eq!(\n            equipment(&mut world, Command::UnfitCargoBay(item)),\n            Ok(Event::Stored { item })\n        );\n        if !stored {\n            assert_eq!(\n                equipment(&mut world, Command::FitCargoBay(item)),\n                Ok(Event::Fitted { item })\n            );\n        }\n        world = continued(&world);\n        world.request_refuel(world.snapshot().tick).unwrap();\n        for action in [\n            ModuleAction::Dispatch(DispatchAction::OpenBoard),\n            ModuleAction::Bonded(BondedAction::OpenBoard),\n        ] {\n            let tick = world.snapshot().tick;\n            let review = world.review_module(action, tick).unwrap();\n            world.prepare_module(review, tick).unwrap().commit();\n            world = continued(&world);\n        }\n        assert_eq!(\n            world.equipment_snapshot().unwrap().owned.unwrap().fitted,\n            !stored\n        );\n        assert!(!world.dispatch_offers().is_empty());\n        assert!(!world.bonded_offers().is_empty());\n    }\n}\n\n"
         }
       ]
+    },
+    "flight/modular.rs": {
+      "beforeSHA256": "c88d4069c2ad6b0cbd4fc364dbaecc1c5ffdc1827b33c7beafe0e19edf1b0c7f",
+      "afterSHA256": "191929a9d3bd28aaa0d817943c8136ab1a35e99506d2fab6840db58b00844fce",
+      "hunks": [
+        {
+          "offset": 100546,
+          "before": "        if history::requires_history(review.action) {\n",
+          "after": "        if history::requires_history(review.action) && !state.history.active() {\n"
+        },
+        {
+          "offset": 100692,
+          "before": "",
+          "after": "            if state.needs_legacy_cargo_anchor(current) {\n                state\n                    .record_test_cargo_fit(current, review.dock, tick)\n                    .map_err(ModuleError::Save)?;\n            }\n"
+        }
+      ]
     }
   }
 }

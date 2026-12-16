@@ -14,6 +14,13 @@ pub(super) struct CargoFit {
 }
 
 impl State {
+    pub(super) fn needs_legacy_cargo_anchor(&self, account: &CommanderAccount) -> bool {
+        let equipment = account.equipment_state();
+        self.cargo_fit_history.is_empty()
+            && equipment.revision() > 1
+            && equipment.owned().is_some_and(|item| !item.xyzzy)
+    }
+
     pub(super) fn cargo_anchor_is_proven(&self, revision: u64, equipment_revision: u64) -> bool {
         equipment_revision <= 1
             || self.cargo_fit_at(revision).is_some_and(|receipt| {
@@ -161,7 +168,27 @@ impl State {
         let test_baseline = intervals.first().is_some_and(|&(_, end, dock, tick)| {
             (first.account_revision, first.dock, first.tick) == (end, dock, tick)
         });
-        if !(paid_baseline || test_baseline) || !first.fitted || first.equipment_revision == 0 {
+        // A legacy save retains the current equipment revision but may omit its earlier
+        // refits. The first capacity-tracked event supplies the exact observation boundary.
+        let legacy_baseline = first.equipment_revision > 1
+            && equipment.owned().is_some_and(|item| !item.xyzzy)
+            && equipment
+                .account_event()
+                .is_some_and(|event| event.revision < first.account_revision)
+            && self
+                .events
+                .iter()
+                .find(|event| super::history::requires_history(event.action))
+                .is_some_and(|event| {
+                    event.revision.checked_sub(1) == Some(first.account_revision)
+                        && event.dock == first.dock
+                        && event.tick == first.tick
+                });
+        if !(paid_baseline || test_baseline || legacy_baseline)
+            || first.equipment_revision == 0
+            || first.fitted != (first.equipment_revision % 2 == 1)
+            || (test_baseline && !first.fitted)
+        {
             return Err(INVALID);
         }
         let mut previous: Option<CargoFit> = None;
@@ -174,6 +201,10 @@ impl State {
                 event.account_revision,
                 previous.map(|prior| (prior.dock.sequence(), prior.tick, prior.account_revision)),
             )?;
+            world
+                .jump_journal
+                .validate_passenger_berth(event.dock, event.tick)
+                .map_err(|_| INVALID)?;
             if previous.is_some_and(|prior| {
                 prior.equipment_revision.checked_add(1) != Some(event.equipment_revision)
                     || prior.fitted == event.fitted
@@ -238,5 +269,74 @@ impl State {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::equipment::{Command, Event};
+    use crate::flight::equipment::tests::{earned_from, journey};
+    use crate::flight::{BondedAction, DispatchAction, ModuleAction};
+    use crate::navigation::SystemId;
+
+    fn accept<T, E: std::fmt::Debug>(result: Result<T, E>) -> T {
+        result.unwrap_or_else(|error| panic!("unexpected refusal: {error:?}"))
+    }
+
+    #[test]
+    fn earlier_stored_and_refitted_cargo_saves_gain_a_bound_first_board_anchor() {
+        let mut legacy = earned_from(accept(World::new_commander(2101)));
+        let Event::Purchased { item, .. } =
+            accept(legacy.request_equipment(Command::PurchaseCargoBay, legacy.snapshot().tick))
+        else {
+            panic!("missing paid cargo bay");
+        };
+        accept(legacy.request_equipment(Command::UnfitCargoBay(item), legacy.snapshot().tick));
+        accept(legacy.request_refuel(legacy.snapshot().tick));
+        legacy.modular.cargo_fit_history.clear();
+        let archived = accept(legacy.save_bytes());
+
+        for refit in [false, true] {
+            let mut world = accept(World::from_save_bytes(&archived));
+            if refit {
+                accept(world.request_equipment(Command::FitCargoBay(item), world.snapshot().tick));
+            }
+            assert!(world.modular.cargo_fit_history.is_empty());
+            for action in [
+                ModuleAction::Dispatch(DispatchAction::OpenBoard),
+                ModuleAction::Bonded(BondedAction::OpenBoard),
+            ] {
+                let tick = world.snapshot().tick;
+                let review = accept(world.review_module(action, tick));
+                accept(world.prepare_module(review, tick)).commit();
+                world = accept(World::from_save_bytes(&accept(world.save_bytes())));
+            }
+            assert_eq!(world.modular.cargo_fit_history.len(), 1);
+            assert_eq!(world.modular.cargo_fit_history[0].fitted, refit);
+        }
+    }
+
+    #[test]
+    fn cold_cargo_fit_refuses_a_tick_after_the_recorded_departure() {
+        let mut world = earned_from(accept(World::new_commander(2101)));
+        let Event::Purchased { item, .. } =
+            accept(world.request_equipment(Command::PurchaseCargoBay, world.snapshot().tick))
+        else {
+            panic!("missing paid cargo bay");
+        };
+        accept(world.request_equipment(Command::UnfitCargoBay(item), world.snapshot().tick));
+        accept(world.request_refuel(world.snapshot().tick));
+        journey(&mut world, SystemId::AVENOR);
+        let valid = accept(world.save_bytes());
+        let mut forged = accept(World::from_save_bytes(&valid));
+        let last = forged
+            .modular
+            .cargo_fit_history
+            .last_mut()
+            .unwrap_or_else(|| panic!("missing stored fit receipt"));
+        last.tick = forged.state.tick;
+        let malformed = accept(forged.unchecked_test_save());
+        assert!(World::from_save_bytes(&malformed).is_err());
     }
 }

@@ -74,9 +74,10 @@ impl History {
         // Legacy records without that revision cannot anchor a new capacity timeline.
         let events = freight.cargo_mass_events();
         if events.last().is_some_and(|event| event.revision.is_none())
-            || !world
+            || !(world
                 .modular
                 .cargo_anchor_is_proven(account.revision(), account.equipment_state().revision())
+                || world.modular.needs_legacy_cargo_anchor(account))
         {
             return Err(ModuleError::PassageHistory);
         }

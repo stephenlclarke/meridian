@@ -2,14 +2,19 @@
   "schema": 1,
   "id": "freight-cargo-bay-history",
   "undoBefore": [
+    "bonded-freight",
     "fleet-xyzzy-medusa",
+    "player-laser-fittings",
     "scanner-preview",
-    "sealed-dispatch"
+    "sealed-dispatch",
+    "sealed-dispatch-custody",
+    "sealed-dispatch-first-board",
+    "trade-lesson-chart"
   ],
   "undoAfter": [],
   "kind": "inverse",
   "manifest": "integration/freight-cargo-bay-history/PROTECTED-CORE-INVERSE.json",
   "base": "32b2c86601e8ed4aa8a0ecac2e0031bcb13eaf28",
-  "sha256": "1a10b2b2ffcdb9923c3e5c1a6347d03bbd42b3aed1c4cdda77f04e1484811320",
+  "sha256": "1a60d144ad82fb0d6c654310f0cfb6b94eea15d7bb8e3360118a14602cb88db8",
   "label": "ordinary cargo bay chronology before first freight boards"
 }
