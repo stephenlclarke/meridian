@@ -589,7 +589,8 @@ impl Session {
                     .snapshot()
                     .navigation
                     .ok_or("No commander navigation")?;
-                let target = crate::trade_lesson::travel_target(world, navigation.system)
+                let target = crate::trade_lesson::travel_next_jump(world, navigation.system)
+                    .map_err(|e| format!("Trade route: {e}. Check the chart and current fuel."))?
                     .unwrap_or_else(|| default_trade_destination(navigation.system));
                 world
                     .request_jump(target, world.snapshot().tick)

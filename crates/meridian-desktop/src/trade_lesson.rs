@@ -1,7 +1,8 @@
 //! Presentation of opaque T04 reviews and immutable World snapshots.
 use meridian_core::{
     NavigationTradeAction, NavigationTradeReview, NavigationTradeSnapshot, World,
-    navigation::SystemId, station_services::CommodityId,
+    navigation::{RouteError, SystemId},
+    station_services::CommodityId,
 };
 
 fn system_name(id: SystemId) -> &'static str {
@@ -188,6 +189,32 @@ pub fn travel_target(world: &World, current: SystemId) -> Option<SystemId> {
         Some(issuer)
     } else {
         None
+    }
+}
+
+pub fn travel_next_jump(world: &World, current: SystemId) -> Result<Option<SystemId>, RouteError> {
+    let Some(goal) = travel_target(world, current) else {
+        return Ok(None);
+    };
+    let direct_lesson_leg = world.navigation_trade_snapshot().is_some_and(|state| {
+        state.attempts.last().is_some_and(|attempt| {
+            attempt.issuing_dock.system() == current
+                && attempt.held_tonne.is_some()
+                && !attempt.outbound_leg_recorded
+        })
+    });
+    if direct_lesson_leg {
+        return Ok(Some(goal));
+    }
+    match world.route_alternatives(goal) {
+        Ok(routes) => routes
+            .first()
+            .and_then(|route| route.plan.systems().get(1))
+            .copied()
+            .map(Some)
+            .ok_or(RouteError::NoFeasibleRoute),
+        Err(RouteError::ComputerRequired) => Ok(Some(goal)),
+        Err(error) => Err(error),
     }
 }
 

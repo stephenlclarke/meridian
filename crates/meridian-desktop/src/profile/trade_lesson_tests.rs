@@ -229,10 +229,29 @@ fn actual_food_trip_cold_held_sold_complete_and_reception_error_keep_one_trace_w
     action(&mut p, Action::SellSelected);
     p = cold(p, &d);
     goal(&mut p, "Return to AVENOR main orbital");
-    assert_eq!(
-        crate::trade_lesson::travel_target(&p.world, meridian_core::navigation::SystemId::LARERIA),
-        Some(meridian_core::navigation::SystemId::AVENOR)
-    );
+    {
+        use meridian_core::navigation::SystemId;
+        let detour_directory = Directory::new();
+        let mut detour = detour_directory.profile();
+        detour.world = ok(World::from_save_bytes(&bytes(&p)));
+        action(&mut detour, Action::Launch);
+        ok(detour.world.step(FlightInput::default()));
+        action(&mut detour, Action::JumpTo(SystemId::LARERIA));
+        finish_journey(&mut detour);
+        action(&mut detour, Action::Refuel);
+        goal(&mut detour, "Return to AVENOR main orbital");
+        journey(&mut detour);
+        assert_eq!(
+            some(detour.world.current_dock_context()).system(),
+            SystemId::RENAS
+        );
+        journey(&mut detour);
+        assert_eq!(
+            some(detour.world.current_dock_context()).system(),
+            SystemId::AVENOR
+        );
+        goal(&mut detour, "Press R for the debrief");
+    }
     assert_eq!(
         some(some(p.world.navigation_trade_snapshot()).attempts[0].sale).tonne,
         some(held)
