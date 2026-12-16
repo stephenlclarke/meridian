@@ -92,6 +92,7 @@ fn lareria_trade_uses_paid_navigation_reach_and_replays_its_historical_fit() {
     journey(&mut detour, SystemId::RENAS);
     journey(&mut detour, SystemId::LARERIA);
     assert!(!snap(&detour).sale_berth_ready);
+    assert!(!snap(&detour).sale_arrival_current);
     assert!(!snap(&detour).attempts[0].outbound_leg_recorded);
     let detour_before = ok(detour.save_bytes());
     assert_eq!(
@@ -103,6 +104,11 @@ fn lareria_trade_uses_paid_navigation_reach_and_replays_its_historical_fit() {
     let mut w = cold(&w);
     assert!(snap(&w).sale_berth_ready);
     assert!(snap(&w).attempts[0].outbound_leg_recorded);
+    assert!(snap(&w).sale_arrival_current);
+    let mut relaunched = cold(&w);
+    crate::flight::practice::tests::launch(&mut relaunched);
+    assert!(snap(&relaunched).attempts[0].outbound_leg_recorded);
+    assert!(!snap(&relaunched).sale_arrival_current);
     service(&mut w, Command::SellCommodity(Id::Food));
     assert!(!snap(&w).sale_berth_ready);
     service(&mut w, Command::RefillFuel);

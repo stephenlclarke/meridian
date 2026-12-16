@@ -54,7 +54,7 @@
     },
     "flight/navigation_trade.rs": {
       "beforeSHA256": "26ec5917144022a5d796ec7bcb483a64694582166a131c2540f3d3a408d5de77",
-      "afterSHA256": "f9714a38427fac79e4b1d99eba16ce7d79abf321a8042f5f806e2759d6aef0cd",
+      "afterSHA256": "63a7bedf8a07fa6ea85aaa8f2b33746d1828ef8b50ceea85ce38f9776b9878f8",
       "hunks": [
         {
           "offset": 4187,
@@ -64,18 +64,18 @@
         {
           "offset": 4647,
           "before": "",
-          "after": "    pub sale_berth_ready: bool,\n"
+          "after": "    pub sale_arrival_current: bool,\n    pub sale_berth_ready: bool,\n"
         },
         {
-          "offset": 13294,
+          "offset": 13330,
           "before": "",
-          "after": "    fn sale_berth_ready(&self, dock: DockContext) -> bool {\n        self.held()\n            && self.plan.is_some_and(|plan| {\n                dock.system() == plan.destination\n                    && self.selected_journey().is_some()\n                    && self.journeys.last().is_some_and(|journey| {\n                        journey.destination == plan.destination\n                            && journey.arrival_visit == dock.visit()\n                    })\n            })\n    }\n"
+          "after": "    fn sale_arrival_current(&self, system: SystemId, visit: u64) -> bool {\n        self.held()\n            && self.plan.is_some_and(|plan| {\n                system == plan.destination\n                    && self.selected_journey().is_some()\n                    && self.journeys.last().is_some_and(|journey| {\n                        journey.destination == system && journey.arrival_visit == visit\n                    })\n            })\n    }\n    fn sale_berth_ready(&self, dock: DockContext) -> bool {\n        self.sale_arrival_current(dock.system(), dock.visit())\n    }\n"
         }
       ]
     },
     "flight/navigation_trade/actions.rs": {
       "beforeSHA256": "c6f5dfca50417741e9c594a656c24b4504180a78fdae5bb1186c3ca57a6e81c9",
-      "afterSHA256": "828a676e799626453649015a83ab37e2b2f3640007aef5619b0d9630db84d75c",
+      "afterSHA256": "35028704a24393cfa367b07a9a5933e17b7de2e89d9deb4644435e168897263e",
       "hunks": [
         {
           "offset": 10377,
@@ -85,7 +85,7 @@
         {
           "offset": 11220,
           "before": "",
-          "after": "            sale_berth_ready: state\n                .active()\n                .zip(self.current_dock_context())\n                .is_some_and(|(a, d)| a.sale_berth_ready(d)),\n"
+          "after": "            sale_arrival_current: state\n                .active()\n                .zip(self.snapshot().navigation)\n                .is_some_and(|(a, n)| a.sale_arrival_current(n.system, n.visit)),\n            sale_berth_ready: state\n                .active()\n                .zip(self.current_dock_context())\n                .is_some_and(|(a, d)| a.sale_berth_ready(d)),\n"
         }
       ]
     },
@@ -102,20 +102,20 @@
     },
     "flight/navigation_trade/tests.rs": {
       "beforeSHA256": "0126c3edabbf79d8b69028f3677130f0c16cd433556ff504581d4b1e39f94dc0",
-      "afterSHA256": "dfcb484ea42c46d866ba983e76f5f03494ceb6efb4abe9a3998d5acf6f5624a6",
+      "afterSHA256": "7278b31a89d248df366fbb07b3fd682dc263cb2be9872f854a17697a6d4a15be",
       "hunks": [
         {
           "offset": 2993,
           "before": "",
-          "after": "    let mut detour = cold(&w);\n    journey(&mut detour, SystemId::RENAS);\n    journey(&mut detour, SystemId::LARERIA);\n    assert!(!snap(&detour).sale_berth_ready);\n    assert!(!snap(&detour).attempts[0].outbound_leg_recorded);\n    let detour_before = ok(detour.save_bytes());\n    assert_eq!(\n        detour.request_station_service(Command::SellCommodity(Id::Food), detour.snapshot().tick),\n        Err(MissionError::Service(ServiceError::NoSellableCargo))\n    );\n    assert_eq!(ok(detour.save_bytes()), detour_before);\n"
+          "after": "    let mut detour = cold(&w);\n    journey(&mut detour, SystemId::RENAS);\n    journey(&mut detour, SystemId::LARERIA);\n    assert!(!snap(&detour).sale_berth_ready);\n    assert!(!snap(&detour).sale_arrival_current);\n    assert!(!snap(&detour).attempts[0].outbound_leg_recorded);\n    let detour_before = ok(detour.save_bytes());\n    assert_eq!(\n        detour.request_station_service(Command::SellCommodity(Id::Food), detour.snapshot().tick),\n        Err(MissionError::Service(ServiceError::NoSellableCargo))\n    );\n    assert_eq!(ok(detour.save_bytes()), detour_before);\n"
         },
         {
-          "offset": 3579,
+          "offset": 3629,
           "before": "",
-          "after": "    assert!(snap(&w).sale_berth_ready);\n    assert!(snap(&w).attempts[0].outbound_leg_recorded);\n"
+          "after": "    assert!(snap(&w).sale_berth_ready);\n    assert!(snap(&w).attempts[0].outbound_leg_recorded);\n    assert!(snap(&w).sale_arrival_current);\n    let mut relaunched = cold(&w);\n    crate::flight::practice::tests::launch(&mut relaunched);\n    assert!(snap(&relaunched).attempts[0].outbound_leg_recorded);\n    assert!(!snap(&relaunched).sale_arrival_current);\n"
         },
         {
-          "offset": 3731,
+          "offset": 4041,
           "before": "",
           "after": "    assert!(!snap(&w).sale_berth_ready);\n"
         }

@@ -289,6 +289,10 @@ impl World {
                 .active()
                 .zip(self.current_dock_context())
                 .is_some_and(|(a, d)| a.ready(d)),
+            sale_arrival_current: state
+                .active()
+                .zip(self.snapshot().navigation)
+                .is_some_and(|(a, n)| a.sale_arrival_current(n.system, n.visit)),
             sale_berth_ready: state
                 .active()
                 .zip(self.current_dock_context())

@@ -89,8 +89,14 @@ fn objective(
         return match attempt.plan {
             Some(plan) if attempt.held_tonne.is_some() => {
                 let destination = system_name(plan.destination);
-                if attempt.outbound_leg_recorded {
+                if state.sale_arrival_current {
                     format!("Dock at {destination} main orbital with the original tonne.")
+                } else if attempt.outbound_leg_recorded && current == Some(plan.destination) {
+                    format!(
+                        "Jump to another system, then return and dock at {destination} to sell."
+                    )
+                } else if attempt.outbound_leg_recorded {
+                    format!("Return to {destination} and dock there with the original tonne.")
                 } else if current == Some(issuer) {
                     format!("Fly directly to {destination} and dock at its main orbital.")
                 } else {
@@ -130,6 +136,12 @@ fn objective(
     }
     if state.sale_berth_ready {
         format!("Use Shift+G to sell the original tonne of {goods} here.")
+    } else if attempt.outbound_leg_recorded && berth == Some(plan.destination) {
+        let target = system_name(plan.destination);
+        format!("Jump to another system, then return and dock at {target} to sell.")
+    } else if attempt.outbound_leg_recorded {
+        let target = system_name(plan.destination);
+        format!("Return to {target} and dock there with the original tonne.")
     } else if berth.is_some_and(|current| current != issuer) {
         format!(
             "The original tonne needs the planned direct trip. Return to {home}, then fly directly to {}.",
@@ -161,7 +173,11 @@ pub fn travel_target(world: &World, current: SystemId) -> Option<SystemId> {
     let plan = attempt.plan?;
     let issuer = attempt.issuing_dock.system();
     if attempt.held_tonne.is_some() {
-        if current == issuer || (attempt.outbound_leg_recorded && current != plan.destination) {
+        if current == plan.destination && !state.sale_arrival_current {
+            Some(issuer)
+        } else if current != plan.destination
+            && (current == issuer || attempt.outbound_leg_recorded)
+        {
             Some(plan.destination)
         } else if !attempt.outbound_leg_recorded {
             Some(issuer)

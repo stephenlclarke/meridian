@@ -14,6 +14,6 @@
   "kind": "inverse",
   "manifest": "integration/trade-lesson-review-repair/PROTECTED-CORE-INVERSE.json",
   "base": "9ede132ba110ec92aec7f76e960365bbcfd9798b",
-  "sha256": "c1924352b988f7476ec19cc55339cdb78a1291a588238e81d8da87114b3b45eb",
+  "sha256": "4dfdd78970efa19aadea26dcf7b2e9e18c7f509f56bf4b540b9040d814f88210",
   "label": "trade lesson sale eligibility and direct-route regression"
 }
