@@ -86,6 +86,11 @@ after each protected merge. Independent changes can proceed in parallel.
 Record the tested commit when reusing earlier results for unchanged code.
 
 CI cancels superseded runs for the same PR. Each main push has its own run.
+
+Changes confined to `docs/meridian/` run documentation checks and acknowledge
+the required Rust checks without building. Coverage and main SonarQube wait for
+the next change that requires a build. Mixed changes and manually dispatched
+coverage runs retain their normal checks.
 For a coverage timing trial, dispatch CI twice on the same commit with
 `coverage_trial=serial` and `coverage_trial=parallel`. Each trial runs only
 the Coverage reports job. The parallel schedule uses one runner and a second
