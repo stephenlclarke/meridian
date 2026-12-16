@@ -51,12 +51,12 @@ pub use flight_reception::{
 };
 mod modular;
 pub use modular::{
-    CABIN_TONNES, CabinGrade, CabinStatus, DispatchAction, DispatchOffer, DispatchRecord,
-    DispatchTerminal, FittedFuelScoops, FittedMiningTool, FuelScoopsSnapshot,
-    ModularEquipmentSnapshot, ModuleAction, ModuleError, ModuleKind, ModuleOffer, ModuleProvenance,
-    ModuleReview, ModuleSlot, OwnedModule, PASSAGE_CLUE_ID, PASSAGE_REWARD_TENTHS, PassageStatus,
-    PassageTerminalReceipt, PassengerAction, PassengerIdentity, PassengerJourneySnapshot,
-    PreparedModule,
+    BondedAction, BondedOffer, BondedRecord, BondedUnit, CABIN_TONNES, CabinGrade, CabinStatus,
+    DispatchAction, DispatchOffer, DispatchRecord, DispatchTerminal, FittedFuelScoops,
+    FittedMiningTool, FuelScoopsSnapshot, ModularEquipmentSnapshot, ModuleAction, ModuleError,
+    ModuleKind, ModuleOffer, ModuleProvenance, ModuleReview, ModuleSlot, OwnedModule,
+    PASSAGE_CLUE_ID, PASSAGE_REWARD_TENTHS, PassageStatus, PassageTerminalReceipt, PassengerAction,
+    PassengerIdentity, PassengerJourneySnapshot, PreparedModule,
 };
 mod ammunition;
 mod missiles;
