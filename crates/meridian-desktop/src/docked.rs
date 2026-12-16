@@ -278,7 +278,6 @@ impl Docked {
             && profile.world.current_dock_context() != self.freight_berth
             && !paused(&profile.world)
         {
-            self.screens.reset_equipment_selection();
             self.pending = None;
             self.painted = None;
             self.open_freight_board(profile, false)?;
@@ -295,7 +294,13 @@ impl Docked {
             self.freight_berth = None;
             return Ok(());
         }
-        self.freight_berth = profile.world.current_dock_context();
+        let berth = profile.world.current_dock_context();
+        if berth != self.freight_berth
+            && matches!(self.slot.as_str(), dispatch::BOARD | bonded::BOARD)
+        {
+            self.screens.reset_equipment_selection();
+        }
+        self.freight_berth = berth;
         let action = if self.slot == dispatch::BOARD && profile.world.dispatch_board_needs_opening()
         {
             ModuleAction::Dispatch(meridian_core::freight::DispatchAction::OpenBoard)
