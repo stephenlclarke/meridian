@@ -1,7 +1,7 @@
 //! Presentation of opaque T04 reviews and immutable World snapshots.
 use meridian_core::{
     NavigationTradeAction, NavigationTradeReview, NavigationTradeSnapshot, World,
-    navigation::{RouteError, SystemId},
+    navigation::{ROUTE_SYSTEMS, RouteError, SystemId},
     station_services::CommodityId,
 };
 
@@ -87,6 +87,11 @@ fn objective(
     let home = system_name(issuer);
     let name = |id: CommodityId| id.definition().map_or("UNAVAILABLE", |d| d.name);
     if berth.is_none() {
+        if attempt.sale.is_some() && current == Some(issuer) && !state.return_arrival_current {
+            return format!(
+                "Jump to another system, then return and dock at {home} for the debrief."
+            );
+        }
         return match attempt.plan {
             Some(plan) if attempt.held_tonne.is_some() => {
                 let destination = system_name(plan.destination);
@@ -165,7 +170,13 @@ pub fn confirmed_commodity(world: &World) -> Option<CommodityId> {
     attempt.plan.map(|plan| plan.commodity)
 }
 
-pub fn travel_target(world: &World, current: SystemId) -> Option<SystemId> {
+enum LessonJump {
+    Direct(SystemId),
+    Route(SystemId),
+    Recovery(SystemId),
+}
+
+fn travel_goal(world: &World, current: SystemId) -> Option<LessonJump> {
     let state = world.navigation_trade_snapshot()?;
     let attempt = state
         .attempts
@@ -174,47 +185,61 @@ pub fn travel_target(world: &World, current: SystemId) -> Option<SystemId> {
     let plan = attempt.plan?;
     let issuer = attempt.issuing_dock.system();
     if attempt.held_tonne.is_some() {
-        if current == plan.destination && !state.sale_arrival_current {
-            Some(issuer)
-        } else if current != plan.destination
-            && (current == issuer || attempt.outbound_leg_recorded)
-        {
-            Some(plan.destination)
+        if current == issuer && !attempt.outbound_leg_recorded {
+            Some(LessonJump::Direct(plan.destination))
         } else if !attempt.outbound_leg_recorded {
-            Some(issuer)
+            Some(LessonJump::Route(issuer))
+        } else if current != plan.destination {
+            Some(LessonJump::Route(plan.destination))
+        } else if !state.sale_arrival_current {
+            Some(LessonJump::Recovery(issuer))
         } else {
             None
         }
-    } else if attempt.sale.is_some() && current != issuer {
-        Some(issuer)
+    } else if attempt.sale.is_none() {
+        None
+    } else if current != issuer {
+        Some(LessonJump::Route(issuer))
+    } else if !state.return_arrival_current {
+        Some(LessonJump::Recovery(plan.destination))
     } else {
         None
     }
 }
 
+pub fn has_travel_goal(world: &World, current: SystemId) -> bool {
+    travel_goal(world, current).is_some()
+}
+
 pub fn travel_next_jump(world: &World, current: SystemId) -> Result<Option<SystemId>, RouteError> {
-    let Some(goal) = travel_target(world, current) else {
-        return Ok(None);
-    };
-    let direct_lesson_leg = world.navigation_trade_snapshot().is_some_and(|state| {
-        state.attempts.last().is_some_and(|attempt| {
-            attempt.issuing_dock.system() == current
-                && attempt.held_tonne.is_some()
-                && !attempt.outbound_leg_recorded
-        })
-    });
-    if direct_lesson_leg {
-        return Ok(Some(goal));
-    }
-    match world.route_alternatives(goal) {
-        Ok(routes) => routes
-            .first()
-            .and_then(|route| route.plan.systems().get(1))
-            .copied()
+    match travel_goal(world, current) {
+        None => Ok(None),
+        Some(LessonJump::Direct(target)) => Ok(Some(target)),
+        Some(LessonJump::Route(target)) => match world.route_alternatives(target) {
+            Ok(routes) => routes
+                .first()
+                .and_then(|route| route.plan.systems().get(1))
+                .copied()
+                .map(Some)
+                .ok_or(RouteError::NoFeasibleRoute),
+            Err(RouteError::ComputerRequired) => Ok(Some(target)),
+            Err(error) => Err(error),
+        },
+        Some(LessonJump::Recovery(preferred)) => std::iter::once(preferred)
+            .chain(
+                ROUTE_SYSTEMS
+                    .into_iter()
+                    .filter(|&system| system != current && system != preferred),
+            )
+            .find(|&target| {
+                world.route_alternatives(target).is_ok_and(|routes| {
+                    routes
+                        .iter()
+                        .any(|route| route.plan.systems() == [current, target])
+                })
+            })
             .map(Some)
             .ok_or(RouteError::NoFeasibleRoute),
-        Err(RouteError::ComputerRequired) => Ok(Some(goal)),
-        Err(error) => Err(error),
     }
 }
 
@@ -236,14 +261,19 @@ pub fn append_details(
         lines,
         &objective(&state, berth, current, selected, destination),
     );
-    if berth.is_some()
-        && state.active.is_none()
-        && let Some(target) = destination
-    {
-        lines.push(format!(
-            "DESTINATION {} | GALAXY CHART: 7 CHOOSES ANOTHER",
-            system_name(target)
-        ));
+    if berth.is_some() && state.active.is_none() {
+        let goods = selected.definition().map_or("UNAVAILABLE", |d| d.name);
+        if let Some(target) = destination {
+            crate::session::append_paragraph(
+                lines,
+                &format!(
+                    "SELECTED {goods} | DESTINATION {} | GALAXY CHART: 7 CHOOSES ANOTHER",
+                    system_name(target)
+                ),
+            );
+        } else {
+            lines.push(format!("SELECTED {goods}"));
+        }
     }
     lines.push(
         if berth.is_some() {

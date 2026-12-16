@@ -2201,6 +2201,41 @@ mod tests {
     }
 
     #[test]
+    fn browsing_both_freight_boards_preserves_the_previous_commander() {
+        let (dir, mut original, _) = start();
+        ok(original.save());
+        let path = dir.0.join("commander.meridian");
+        let previous = ok(std::fs::read(&path));
+        let original_id = original.world.commander_id();
+        drop(original);
+
+        let mut replacement = open(&dir.0);
+        assert!(!ok(replacement.new_commander(92524)));
+        assert!(ok(replacement.new_commander(92524)));
+        assert_ne!(replacement.world.commander_id(), original_id);
+        let mut menu = ok(Docked::new(&replacement.world));
+        ok(menu.open_for_profile(&mut replacement, ui::Screen::Equipment));
+        for board in [dispatch::BOARD, bonded::BOARD] {
+            ok(menu.request(
+                &mut replacement,
+                ui::Request::InspectEquipmentSlot(board.into()),
+            ));
+            assert_eq!(ok(std::fs::read(&path)), previous);
+        }
+        assert!(!replacement.world.dispatch_board_needs_opening());
+        assert!(!replacement.world.bonded_board_needs_opening());
+        let replacement_id = replacement.world.commander_id();
+        ok(replacement.save());
+        drop(replacement);
+
+        let mut cold = open(&dir.0);
+        ok(cold.continue_saved());
+        assert_eq!(cold.world.commander_id(), replacement_id);
+        assert!(!cold.world.dispatch_board_needs_opening());
+        assert!(!cold.world.bonded_board_needs_opening());
+    }
+
+    #[test]
     fn bonded_freight_cold_child() {
         let Some(path) = std::env::var_os("MERIDIAN_G03_TEST_SLOT") else {
             return;

@@ -56,6 +56,7 @@ impl World {
                     return Err(Error::Fuel);
                 }
                 let (records, active) = self.original_service_occupancy();
+                let current = self.snapshot().navigation;
                 if self.navigation_trade.active().is_some() {
                     return Err(Error::AlreadyActive);
                 }
@@ -259,6 +260,7 @@ impl World {
         self.commander_account.as_ref()?;
         let state = &self.navigation_trade;
         let (records, active) = self.original_service_occupancy();
+        let current = self.snapshot().navigation;
         Some(NavigationTradeSnapshot {
             attempts: state
                 .attempts
@@ -291,8 +293,12 @@ impl World {
                 .is_some_and(|(a, d)| a.ready(d)),
             sale_arrival_current: state
                 .active()
-                .zip(self.snapshot().navigation)
+                .zip(current)
                 .is_some_and(|(a, n)| a.sale_arrival_current(n.system, n.visit)),
+            return_arrival_current: state
+                .active()
+                .zip(current)
+                .is_some_and(|(a, n)| a.return_arrival_current(n.system, n.visit)),
             sale_berth_ready: state
                 .active()
                 .zip(self.current_dock_context())

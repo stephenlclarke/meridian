@@ -170,6 +170,7 @@ pub struct NavigationTradeSnapshot {
     pub reserved_capacity_tonnes: u16,
     pub ready: bool,
     pub sale_arrival_current: bool,
+    pub return_arrival_current: bool,
     pub sale_berth_ready: bool,
     pub trace: Option<NavigationTradeTrace>,
     pub active_services: usize,
@@ -455,21 +456,25 @@ impl Attempt {
     fn ready(&self, dock: DockContext) -> bool {
         self.terminal.is_none() && self.return_receipt_ready(dock)
     }
+    fn return_arrival_current(&self, system: SystemId, visit: u64) -> bool {
+        self.sale
+            .zip(self.journeys.last())
+            .is_some_and(|(sale, last)| {
+                system == self.dock.system()
+                    && last.destination == system
+                    && last.tick > sale.tick
+                    && last.arrival_visit == visit
+            })
+    }
     fn return_receipt_ready(&self, dock: DockContext) -> bool {
-        let Some(sale) = self.sale else {
-            return false;
-        };
-        let Some(last) = self.journeys.last() else {
-            return false;
-        };
-        same_carrier(self.dock, dock)
-            && dock.system() == self.dock.system()
+        self.return_arrival_current(dock.system(), dock.visit())
+            && same_carrier(self.dock, dock)
             && dock.origin() == crate::navigation::DockOrigin::PhysicalEntry
             && dock.sequence() > self.dock.sequence()
-            && last.destination == self.dock.system()
-            && last.tick > sale.tick
-            && last.arrival_visit == dock.visit()
-            && dock.tick() >= last.tick
+            && self
+                .journeys
+                .last()
+                .is_some_and(|last| dock.tick() >= last.tick)
     }
     fn fuel_paid(&self) -> u32 {
         self.fuel.iter().map(|f| f.paid).sum()

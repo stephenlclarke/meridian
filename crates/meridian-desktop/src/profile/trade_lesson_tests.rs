@@ -214,6 +214,11 @@ fn actual_food_trip_cold_held_sold_complete_and_reception_error_keep_one_trace_w
         assert!(p.lines(true, None).join(" ").contains(text));
     };
     goal(&mut p, "press R to review trade practice");
+    goal(&mut p, "SELECTED Food");
+    action(&mut p, Action::NextCommodity);
+    let changed = p.lines(true, None).join(" ");
+    assert!(changed.contains("SELECTED ") && !changed.contains("SELECTED Food"));
+    action(&mut p, Action::PreviousCommodity);
     review(&mut p, Action::Review);
     goal(&mut p, "R reviews the plan for Food");
     review(&mut p, Action::Review);
@@ -250,6 +255,21 @@ fn actual_food_trip_cold_held_sold_complete_and_reception_error_keep_one_trace_w
             some(detour.world.current_dock_context()).system(),
             SystemId::AVENOR
         );
+        goal(&mut detour, "Press R for the debrief");
+        action(&mut detour, Action::Refuel);
+        action(&mut detour, Action::Launch);
+        ok(detour.world.step(FlightInput::default()));
+        goal(
+            &mut detour,
+            "Jump to another system, then return and dock at AVENOR",
+        );
+        action(&mut detour, Action::Jump);
+        finish_journey(&mut detour);
+        assert_eq!(
+            some(detour.world.current_dock_context()).system(),
+            SystemId::RENAS
+        );
+        journey(&mut detour);
         goal(&mut detour, "Press R for the debrief");
     }
     assert_eq!(

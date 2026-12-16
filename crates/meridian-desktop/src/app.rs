@@ -1080,11 +1080,10 @@ impl App {
                             .snapshot()
                             .navigation
                             .is_some_and(|navigation| {
-                                crate::trade_lesson::travel_target(
+                                crate::trade_lesson::has_travel_goal(
                                     &self.game.world,
                                     navigation.system,
                                 )
-                                .is_some()
                             })
                     {
                         Action::Jump
@@ -1115,11 +1114,10 @@ impl App {
                                     .navigation
                                     .is_some_and(|navigation| {
                                         navigation.system == target
-                                            && crate::trade_lesson::travel_target(
+                                            && crate::trade_lesson::has_travel_goal(
                                                 &self.game.world,
                                                 target,
                                             )
-                                            .is_some()
                                     })
                             }) =>
                         {
