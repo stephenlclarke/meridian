@@ -231,6 +231,47 @@ fn actual_food_trip_cold_held_sold_complete_and_reception_error_keep_one_trace_w
     journey(&mut p);
     action(&mut p, Action::Refuel);
     goal(&mut p, "sell the original tonne of Food here");
+    {
+        use meridian_core::{
+            ModuleAction, ModuleKind,
+            navigation::{NavigationGrade, SystemId},
+        };
+        let recovery_directory = Directory::new();
+        let mut recovery = recovery_directory.profile();
+        recovery.world = ok(World::from_save_bytes(&bytes(&p)));
+        let computer = some(
+            some(recovery.world.modular_equipment_snapshot())
+                .items
+                .into_iter()
+                .find(|item| item.kind == ModuleKind::BasicNavigation && item.slot.is_some()),
+        );
+        action(
+            &mut recovery,
+            Action::Module(ModuleAction::Store { item: computer.id }),
+        );
+        assert_eq!(
+            recovery.world.navigation_computer_grade(),
+            NavigationGrade::Empty
+        );
+        action(&mut recovery, Action::Launch);
+        ok(recovery.world.step(FlightInput::default()));
+        goal(
+            &mut recovery,
+            "Jump to another system, then return and dock at RENAS",
+        );
+        action(&mut recovery, Action::Jump);
+        finish_journey(&mut recovery);
+        assert_eq!(
+            some(recovery.world.current_dock_context()).system(),
+            SystemId::AVENOR
+        );
+        journey(&mut recovery);
+        assert_eq!(
+            some(recovery.world.current_dock_context()).system(),
+            SystemId::RENAS
+        );
+        goal(&mut recovery, "sell the original tonne of Food here");
+    }
     action(&mut p, Action::SellSelected);
     p = cold(p, &d);
     goal(&mut p, "Return to AVENOR main orbital");

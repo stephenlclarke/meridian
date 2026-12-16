@@ -231,13 +231,7 @@ pub fn travel_next_jump(world: &World, current: SystemId) -> Result<Option<Syste
                     .into_iter()
                     .filter(|&system| system != current && system != preferred),
             )
-            .find(|&target| {
-                world.route_alternatives(target).is_ok_and(|routes| {
-                    routes
-                        .iter()
-                        .any(|route| route.plan.systems() == [current, target])
-                })
-            })
+            .find(|&target| crate::docked::direct_leg(world, target).is_ok())
             .map(Some)
             .ok_or(RouteError::NoFeasibleRoute),
     }

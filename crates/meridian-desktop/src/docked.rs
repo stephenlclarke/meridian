@@ -97,7 +97,7 @@ fn hull(world: &World) -> Result<&'static str, String> {
         .map(|s| s.definition.hull)
         .ok_or_else(|| "No owned hull".into())
 }
-fn direct_leg(world: &World, target: SystemId) -> Result<(f64, u16), String> {
+pub(crate) fn direct_leg(world: &World, target: SystemId) -> Result<(f64, u16), String> {
     let current = world.snapshot().navigation.ok_or("No navigation")?;
     if !ROUTE_SYSTEMS.contains(&target) || target == current.system {
         return Err("This destination is not available for travel".into());

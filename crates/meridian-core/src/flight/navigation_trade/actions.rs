@@ -56,7 +56,6 @@ impl World {
                     return Err(Error::Fuel);
                 }
                 let (records, active) = self.original_service_occupancy();
-                let current = self.snapshot().navigation;
                 if self.navigation_trade.active().is_some() {
                     return Err(Error::AlreadyActive);
                 }
