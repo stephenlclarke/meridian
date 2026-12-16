@@ -74,7 +74,9 @@ def lip_contact(station, indices, local, x, z_pair):
 def verify(root=ROOT):
     data = json.loads((root / FIXTURES).read_bytes())
     require(data['hull'] == 'SH009' and data['station'] == 'SH028', 'wrong hull or station')
-    require(data['paddingForProofMetres'] == .021, 'wrong guarded padding')
+    padding = data['paddingForProofMetres']
+    require(isinstance(padding, float) and struct.pack('<d', padding) == struct.pack('<d', PADDING_MM / 1000),
+            'wrong guarded padding')
     blobs = {}
     for name in (VERTICES, MEMBERSHIP, STATION):
         raw = (root / name).read_bytes()

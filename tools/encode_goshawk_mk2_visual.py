@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter
 from dataclasses import dataclass
+import hashlib
 import json
 from pathlib import Path
 import tomllib
@@ -61,11 +62,15 @@ def texture_provenance(folder):
         row = rows[name]
         filename = row["rgbaFile"]
         data = (folder / filename).read_bytes()
-        expected = {"bytes": row["width"] * row["height"] * 4, "sha256": row["rgbaSHA256"]}
-        if pin(data) != expected or row["license"] != "MIT":
+        expected_length = row["width"] * row["height"] * 4
+        expected_digest = row["rgbaSHA256"]
+        if (len(data) != expected_length
+                or hashlib.sha256(data).hexdigest() != expected_digest
+                or row["license"] != "MIT"):
             raise ValueError(f"Changed original shared texture: {filename}")
         result[f"assets/fleet/sh001/{filename}"] = {
-            **expected, "source": f"Sources/L337Core/Resources/OriginalShipTextures/{filename}",
+            "bytes": expected_length, "sha256": expected_digest,
+            "source": f"Sources/L337Core/Resources/OriginalShipTextures/{filename}",
             "license": row["license"], "width": row["width"], "height": row["height"],
             "authorship": row["authorship"],
         }

@@ -56,9 +56,10 @@ def main():
     source = (INTEGRATION / 'ZEBU-STUDIO.json').read_bytes()
     witnesses = json.loads((INTEGRATION / 'CONTACT-WITNESSES.json').read_bytes())
     if not args.check:
-        if args.studio is None or args.validator is None:
+        if args.studio is not None and args.validator is not None:
+            execute(args.studio.resolve(), args.validator.resolve(), args.output.resolve(), source, witnesses)
+        else:
             parser.error('--studio and --validator are required to execute evidence')
-        execute(args.studio.resolve(), args.validator.resolve(), args.output.resolve(), source, witnesses)
     print(json.dumps(compare_reports(args.output, source, witnesses), indent=2))
 
 
