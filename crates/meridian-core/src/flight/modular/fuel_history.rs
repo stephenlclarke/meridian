@@ -155,6 +155,23 @@ impl State {
         )
     }
 
+    pub(in crate::flight) fn validate_pending_freight(
+        &self,
+        pending: Option<JumpTiming>,
+    ) -> Result<(), SaveError> {
+        if pending.is_some_and(|jump| {
+            self.events.iter().any(|event| {
+                matches!(
+                    event.action,
+                    ModuleAction::Dispatch(_) | ModuleAction::Bonded(_)
+                ) && (event.dock.visit() >= jump.visit || event.tick > jump.departure_tick)
+            })
+        }) {
+            return Err(INVALID);
+        }
+        Ok(())
+    }
+
     pub(in crate::flight) fn validate_test_custody_history(
         &self,
         world: &World,
@@ -451,6 +468,33 @@ mod tests {
         world = accept(World::from_save_bytes(&docked));
         journey(&mut world, SystemId::AVENOR);
         assert_forged_fit_tick_fails(&world);
+    }
+
+    #[test]
+    fn cold_freight_boards_refuse_a_tick_after_pending_departure() {
+        for action in [
+            ModuleAction::Dispatch(DispatchAction::OpenBoard),
+            ModuleAction::Bonded(BondedAction::OpenBoard),
+        ] {
+            let mut world = accept(World::new_commander(2101));
+            let tick = world.snapshot().tick;
+            let review = accept(world.review_module(action, tick));
+            assert_eq!(accept(world.prepare_module(review, tick)).commit(), 0);
+            accept(world.request_launch(world.snapshot().tick));
+            accept(world.step(FlightInput::default()));
+            accept(world.request_jump(SystemId::RENAS, world.snapshot().tick));
+            accept(world.step(FlightInput::default()));
+            let valid = accept(world.save_bytes());
+            let mut forged = accept(World::from_save_bytes(&valid));
+            let event = forged
+                .modular
+                .events
+                .last_mut()
+                .unwrap_or_else(|| panic!("missing freight board receipt"));
+            event.tick = forged.state.tick;
+            let malformed = accept(forged.unchecked_test_save());
+            assert!(World::from_save_bytes(&malformed).is_err());
+        }
     }
 
     fn assert_forged_fit_tick_fails(world: &World) {

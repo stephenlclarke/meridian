@@ -318,6 +318,7 @@ fn completed_direct_chart_course_yields_to_the_confirmed_trade_lesson() {
             .map(|spool| spool.destination),
         Some(SystemId::LARERIA)
     );
+    assert!(app.docked.as_ref().is_none_or(|menu| menu.route.is_none()));
 }
 
 #[test]

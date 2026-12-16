@@ -70,6 +70,22 @@
           "after": "    assert!(!snap(&w).sale_berth_ready);\n"
         }
       ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "0d63e9fc0356fa8d47fc9601b6c31744196cb2f92fa32d6538544ff85d17b5cb",
+      "afterSHA256": "b0cc1492e721b86328a45fb9d9d5282f89779596700fb47363161b1cdab0810d",
+      "hunks": [
+        {
+          "offset": 35642,
+          "before": "",
+          "after": "        let pending_jump = navigation.pending_timing(\n            self.state.tick,\n            self.combat.physical_tick(),\n            fitted_drive.1,\n        )?;\n        commerce.modular.validate_pending_freight(pending_jump)?;\n"
+        },
+        {
+          "offset": 36022,
+          "before": "            navigation.pending_timing(\n                self.state.tick,\n                self.combat.physical_tick(),\n                fitted_drive.1,\n            )?,\n",
+          "after": "            pending_jump,\n"
+        }
+      ]
     }
   }
 }
