@@ -62,12 +62,7 @@ impl World {
         }
         if !buying && a.held() {
             let dock = self.current_dock_context().ok_or(Error::BerthRequired)?;
-            let qualified = a.selected_journey().is_some()
-                && dock.system() == plan.destination
-                && a.journeys.last().is_some_and(|j| {
-                    j.destination == plan.destination && j.arrival_visit == dock.visit()
-                });
-            if qualified {
+            if a.sale_berth_ready(dock) {
                 let quote = self.commodity_quote(id).ok_or(Error::BerthRequired)?;
                 if self
                     .credits_tenths()

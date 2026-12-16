@@ -88,9 +88,21 @@ fn lareria_trade_uses_paid_navigation_reach_and_replays_its_historical_fit() {
     assert_eq!(w.jump_reach_ly(), Some(14.0));
     confirm(&mut w, leg);
     service(&mut w, Command::BuyCommodity(Id::Food));
+    let mut detour = cold(&w);
+    journey(&mut detour, SystemId::RENAS);
+    journey(&mut detour, SystemId::LARERIA);
+    assert!(!snap(&detour).sale_berth_ready);
+    let detour_before = ok(detour.save_bytes());
+    assert_eq!(
+        detour.request_station_service(Command::SellCommodity(Id::Food), detour.snapshot().tick),
+        Err(MissionError::Service(ServiceError::NoSellableCargo))
+    );
+    assert_eq!(ok(detour.save_bytes()), detour_before);
     journey(&mut w, SystemId::LARERIA);
     let mut w = cold(&w);
+    assert!(snap(&w).sale_berth_ready);
     service(&mut w, Command::SellCommodity(Id::Food));
+    assert!(!snap(&w).sale_berth_ready);
     service(&mut w, Command::RefillFuel);
     journey(&mut w, SystemId::AVENOR);
     confirm(&mut w, Action::Receive);

@@ -288,6 +288,10 @@ impl World {
                 .active()
                 .zip(self.current_dock_context())
                 .is_some_and(|(a, d)| a.ready(d)),
+            sale_berth_ready: state
+                .active()
+                .zip(self.current_dock_context())
+                .is_some_and(|(a, d)| a.sale_berth_ready(d)),
             trace: state.trace_snapshot(),
             active_services: active,
             retained_mission_records: records,

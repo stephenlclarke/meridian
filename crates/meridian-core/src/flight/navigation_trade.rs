@@ -168,6 +168,7 @@ pub struct NavigationTradeSnapshot {
     pub active: Option<NavigationTradeId>,
     pub reserved_capacity_tonnes: u16,
     pub ready: bool,
+    pub sale_berth_ready: bool,
     pub trace: Option<NavigationTradeTrace>,
     pub active_services: usize,
     pub retained_mission_records: usize,
@@ -435,6 +436,17 @@ impl Attempt {
                 && j.debit == plan.fuel_debit
                 && j.tick > buy.tick
         })
+    }
+    fn sale_berth_ready(&self, dock: DockContext) -> bool {
+        self.held()
+            && self.plan.is_some_and(|plan| {
+                dock.system() == plan.destination
+                    && self.selected_journey().is_some()
+                    && self.journeys.last().is_some_and(|journey| {
+                        journey.destination == plan.destination
+                            && journey.arrival_visit == dock.visit()
+                    })
+            })
     }
     fn ready(&self, dock: DockContext) -> bool {
         self.terminal.is_none() && self.return_receipt_ready(dock)

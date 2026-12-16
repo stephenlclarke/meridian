@@ -100,14 +100,28 @@ fn objective(
     if attempt.sale.is_some() {
         return format!("Return to {home} main orbital for the trade debrief.");
     }
-    if berth == Some(plan.destination) {
-        format!("Select {goods} and use Shift+G to sell the original tonne here.")
+    if state.sale_berth_ready {
+        format!("Use Shift+G to sell the original tonne of {goods} here.")
+    } else if berth == Some(plan.destination) {
+        format!(
+            "The original tonne needs the planned direct trip. Return to {home}, then fly directly to {}.",
+            system_name(plan.destination)
+        )
     } else {
         format!(
             "Deliver the original tonne of {goods} to {} main orbital.",
             system_name(plan.destination)
         )
     }
+}
+
+pub fn confirmed_commodity(world: &World) -> Option<CommodityId> {
+    let state = world.navigation_trade_snapshot()?;
+    let attempt = state
+        .attempts
+        .last()
+        .filter(|a| Some(a.id) == state.active)?;
+    attempt.plan.map(|plan| plan.commodity)
 }
 
 pub fn travel_target(world: &World, current: SystemId) -> Option<SystemId> {

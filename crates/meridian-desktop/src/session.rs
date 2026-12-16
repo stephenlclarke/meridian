@@ -136,16 +136,8 @@ impl Session {
     pub fn from_world(world: &World) -> Self {
         Self {
             job: world.active_freight_job(),
-            selected_commodity: world
-                .navigation_trade_snapshot()
-                .and_then(|state| {
-                    state
-                        .attempts
-                        .last()
-                        .filter(|a| Some(a.id) == state.active)?
-                        .plan
-                })
-                .map_or(CommodityId::Food, |plan| plan.commodity),
+            selected_commodity: crate::trade_lesson::confirmed_commodity(world)
+                .unwrap_or(CommodityId::Food),
             ..Self::default()
         }
     }
@@ -376,7 +368,9 @@ impl Session {
             | Action::MarketTradeLesson(_)
             | Action::ChartTradeLesson(_) => {
                 self.invalidate();
-                if let Action::MarketTradeLesson(id) = action {
+                if let Some(commodity) = crate::trade_lesson::confirmed_commodity(world) {
+                    self.selected_commodity = commodity;
+                } else if let Action::MarketTradeLesson(id) = action {
                     self.selected_commodity = id;
                 }
                 if let Action::ChartTradeLesson(target) = action {
@@ -535,6 +529,10 @@ impl Session {
             }
             Action::PreviousCommodity | Action::NextCommodity => {
                 let lesson = self.show_trade_lesson;
+                if lesson && let Some(commodity) = crate::trade_lesson::confirmed_commodity(world) {
+                    self.selected_commodity = commodity;
+                    return Ok("The confirmed lesson keeps its planned commodity.".into());
+                }
                 self.invalidate();
                 let order = CommodityId::display_order().map_err(crate::market::content_error)?;
                 let index = order

@@ -241,6 +241,77 @@ fn chart_trade_lesson_flies_to_selected_lareria_and_returns_to_renas_after_conti
 }
 
 #[test]
+fn completed_direct_chart_course_yields_to_the_confirmed_trade_lesson() {
+    use crate::profile::trade_lesson_tests::finish_journey;
+    use meridian_core::{ModuleAction, ModuleKind, navigation::SystemId};
+
+    let directory = TestDirectory::new();
+    let mut app = app(&directory);
+    let modules = app
+        .game
+        .world
+        .modular_equipment_snapshot()
+        .unwrap_or_else(|| panic!("commander modules"));
+    let computer = modules
+        .items
+        .iter()
+        .find(|item| item.kind == ModuleKind::BasicNavigation && item.slot.is_some())
+        .unwrap_or_else(|| panic!("fitted basic computer"));
+    ok(app
+        .game
+        .command(Action::Module(ModuleAction::Store { item: computer.id })));
+    station(&mut app, ui::Screen::Galaxy);
+    let menu = app.docked.as_mut().unwrap_or_else(|| panic!("chart"));
+    menu.route = Some(SystemId::RENAS);
+    menu.close();
+    app.game_key(KeyCode::KeyL);
+    ok(app.game.world.step(meridian_core::FlightInput::default()));
+    app.game_key(KeyCode::KeyJ);
+    finish_journey(&mut app.game);
+    assert_eq!(
+        app.game
+            .world
+            .current_dock_context()
+            .map(|dock| dock.system()),
+        Some(SystemId::RENAS)
+    );
+    assert!(app.game.world.active_route_progress().is_none());
+
+    let menu = app.docked.as_mut().unwrap_or_else(|| panic!("chart"));
+    ok(menu.open(&app.game.world, ui::Screen::Galaxy));
+    paint(&mut app);
+    app.menu_input(ui::Input::Key(ui::Key::Search));
+    paint(&mut app);
+    app.menu_input(ui::Input::Text("Lareria".into()));
+    paint(&mut app);
+    app.menu_input(ui::Input::Key(ui::Key::Confirm));
+    paint(&mut app);
+    assert_eq!(press(&mut app, KeyCode::Digit7, Some("7")), None);
+    assert_eq!(
+        app.docked.as_ref().and_then(|menu| menu.route),
+        Some(SystemId::RENAS)
+    );
+    app.game_key(KeyCode::KeyR);
+    app.game_key(KeyCode::Enter);
+    app.game_key(KeyCode::Digit7);
+    app.game_key(KeyCode::KeyR);
+    app.game_key(KeyCode::Enter);
+    app.game_key(KeyCode::KeyG);
+    app.game_key(KeyCode::KeyL);
+    ok(app.game.world.step(meridian_core::FlightInput::default()));
+    app.game_key(KeyCode::KeyJ);
+    assert_eq!(
+        app.game
+            .world
+            .snapshot()
+            .navigation
+            .and_then(|nav| nav.travel)
+            .map(|spool| spool.destination),
+        Some(SystemId::LARERIA)
+    );
+}
+
+#[test]
 fn market_trade_lesson_keeps_the_selected_goods_through_review_and_continue() {
     let directory = TestDirectory::new();
     let mut app = app(&directory);
@@ -290,6 +361,9 @@ fn market_trade_lesson_keeps_the_selected_goods_through_review_and_continue() {
     );
     app.game_key(KeyCode::Enter);
     ok(app.game.continue_saved());
+    station(&mut app, ui::Screen::Trading);
+    assert_eq!(press(&mut app, KeyCode::Digit7, Some("7")), None);
+    app.game_key(KeyCode::BracketLeft);
     app.game_key(KeyCode::KeyG);
     let state = app
         .game

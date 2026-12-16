@@ -1109,6 +1109,13 @@ impl App {
                     self.docked
                         .as_ref()
                         .and_then(|menu| menu.route)
+                        .filter(|&target| {
+                            self.game
+                                .world
+                                .snapshot()
+                                .navigation
+                                .is_some_and(|navigation| navigation.system != target)
+                        })
                         .map_or(Action::Jump, Action::JumpTo)
                 }
             }

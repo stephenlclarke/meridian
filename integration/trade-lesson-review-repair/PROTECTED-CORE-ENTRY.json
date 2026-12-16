@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "id": "trade-lesson-review-repair",
+  "undoBefore": [
+    "equipment-fuel-storage",
+    "followup-bulk-market",
+    "scanner-preview",
+    "sealed-dispatch",
+    "trade-lesson-chart"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/trade-lesson-review-repair/PROTECTED-CORE-INVERSE.json",
+  "base": "9ede132ba110ec92aec7f76e960365bbcfd9798b",
+  "sha256": "1b2712852c61704d846a1782395bc062efaba08a77fb85677e36aa79aaa24b14",
+  "label": "trade lesson sale eligibility and direct-route regression"
+}
