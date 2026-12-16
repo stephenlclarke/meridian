@@ -98,7 +98,13 @@ fn objective(
         return format!("At {home}, select {goods} and buy one tonne with G.");
     }
     if attempt.sale.is_some() {
-        return format!("Return to {home} main orbital for the trade debrief.");
+        return if berth == Some(issuer) {
+            format!(
+                "Fly to another system and return to {home} main orbital for the trade debrief."
+            )
+        } else {
+            format!("Return to {home} main orbital for the trade debrief.")
+        };
     }
     if state.sale_berth_ready {
         format!("Use Shift+G to sell the original tonne of {goods} here.")

@@ -411,7 +411,17 @@ impl Profile {
             prepared.commit();
             self.has_save = true;
             self.session.invalidate();
-            return publication_message(published, format!("{message} Change saved."));
+            let status = publication_message(published, format!("{message} Change saved."));
+            return if matches!(
+                command,
+                meridian_core::ModuleAction::Dispatch(_) | meridian_core::ModuleAction::Bonded(_)
+            ) {
+                // Publication precedes the directory-sync warning. Let the freight
+                // board refresh for the committed record while showing that warning.
+                Ok(status.unwrap_or_else(|warning| format!("{message} {warning}")))
+            } else {
+                status
+            };
         }
         let cargo = match action {
             Action::CargoEquipment(command) => Some(command),

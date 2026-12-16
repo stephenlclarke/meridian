@@ -1512,6 +1512,11 @@ impl App {
                     ui::commander_frame(&self.game, viewport, self.notice.text.as_deref())
                 }));
         }
+        if let Some(menu) = &mut self.docked
+            && let Err(error) = menu.refresh_freight_berth(&mut self.game)
+        {
+            menu.feedback(error);
+        }
         Self::build_docked_frame(
             self.menu_active(),
             || viewport(renderer),

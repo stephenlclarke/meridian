@@ -208,6 +208,7 @@ pub struct Docked {
     screens: ui::DockedScreens,
     pub open: bool,
     slot: String,
+    freight_berth: Option<DockContext>,
     feedback: String,
     pending: Option<Pending>,
     painted: Option<ui::Frame>,
@@ -238,6 +239,7 @@ impl Docked {
             screens: ui::DockedScreens::new(current, hull(world)?),
             open: false,
             slot: "front-laser".into(),
+            freight_berth: None,
             feedback: String::new(),
             pending: None,
             painted: None,
@@ -266,6 +268,21 @@ impl Docked {
     ) -> Result<(), String> {
         self.open(&profile.world, screen)?;
         if screen == ui::Screen::Equipment {
+            self.freight_berth = profile.world.current_dock_context();
+            Self::open_freight_board(profile, &self.slot)?;
+        }
+        Ok(())
+    }
+    pub(crate) fn refresh_freight_berth(&mut self, profile: &mut Profile) -> Result<(), String> {
+        let berth = profile.world.current_dock_context();
+        if self.active(&profile.world)
+            && self.screen() == ui::Screen::Equipment
+            && berth != self.freight_berth
+        {
+            self.freight_berth = berth;
+            self.screens.reset_equipment_selection();
+            self.pending = None;
+            self.painted = None;
             Self::open_freight_board(profile, &self.slot)?;
         }
         Ok(())
@@ -416,6 +433,7 @@ impl Docked {
         let previous = self.screens.screen();
         let outcome = self.screens.handle(input, painted, &c);
         if previous != ui::Screen::Equipment && self.screens.screen() == ui::Screen::Equipment {
+            self.freight_berth = profile.world.current_dock_context();
             Self::open_freight_board(profile, &self.slot)?;
         }
         match outcome {
@@ -2277,6 +2295,29 @@ mod tests {
         assert!(profile.world.bonded_records()[0].complete());
         assert_visible_feedback(&mut menu, &profile, "Bonded machinery / premium H0");
         assert_visible_feedback(&mut menu, &profile, "575 CR fee and 75 CR bond returned");
+    }
+
+    #[test]
+    fn sealed_dispatch_open_screen_refreshes_at_the_next_earned_berth() {
+        let (_directory, mut profile, mut menu) = start();
+        ok(menu.open_for_profile(&mut profile, ui::Screen::Equipment));
+        ok(menu.request(
+            &mut profile,
+            ui::Request::InspectEquipmentSlot(dispatch::BOARD.into()),
+        ));
+        ok(menu.refresh_freight_berth(&mut profile));
+        let origin = menu.freight_berth;
+        key(&mut menu, &mut profile, ui::Key::Next);
+        crate::profile::tests::travel(&mut profile);
+        assert!(menu.active(&profile.world));
+        assert!(profile.world.dispatch_board_needs_opening());
+        ok(menu.refresh_freight_berth(&mut profile));
+        assert_ne!(menu.freight_berth, origin);
+        assert!(!profile.world.dispatch_board_needs_opening());
+        assert!(!profile.world.dispatch_offers().is_empty());
+        let saved = ok(profile.world.save_bytes());
+        ok(menu.refresh_freight_berth(&mut profile));
+        assert_eq!(ok(profile.world.save_bytes()), saved);
     }
 
     #[test]
