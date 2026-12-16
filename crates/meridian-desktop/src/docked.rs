@@ -2307,7 +2307,8 @@ mod tests {
         ));
         ok(menu.refresh_freight_berth(&mut profile));
         let origin = menu.freight_berth;
-        key(&mut menu, &mut profile, ui::Key::Next);
+        present(&mut menu, &profile);
+        ok(menu.input(&mut profile, ui::Input::Key(ui::Key::Next)));
         crate::profile::tests::travel(&mut profile);
         assert!(menu.active(&profile.world));
         assert!(profile.world.dispatch_board_needs_opening());
