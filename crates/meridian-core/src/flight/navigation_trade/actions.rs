@@ -273,6 +273,7 @@ impl World {
                     held_tonne: a.buy.filter(|_| a.held()).map(|b| b.tonne),
                     sale: a.sale.map(super::Trade::snapshot),
                     journeys: a.journeys.len(),
+                    outbound_leg_recorded: a.selected_journey().is_some(),
                     fuel_units_used: a.fuel_used(),
                     fuel_paid_tenths: a.fuel_paid(),
                     cash_difference_tenths: a.sale.zip(a.buy).map(|(s, b)| {

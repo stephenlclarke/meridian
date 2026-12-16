@@ -223,7 +223,7 @@ pub(crate) fn commander_frame(
                 Ink::Cyan,
                 canvas,
             );
-            "L Launch | I Mission details | Ctrl+S Save | Ctrl+R Reload"
+            "L Launch | I Missions | 7 Trade goal | Ctrl+S Save | Ctrl+R Reload"
         } else {
             "Enter Resume flight | Ctrl+S Save | Ctrl+R Reload"
         }

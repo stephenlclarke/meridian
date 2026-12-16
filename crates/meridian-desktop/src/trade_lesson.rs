@@ -66,6 +66,7 @@ pub fn append_review(review: NavigationTradeReview, lines: &mut Vec<String>) {
 fn objective(
     state: &NavigationTradeSnapshot,
     berth: Option<SystemId>,
+    current: Option<SystemId>,
     selected: CommodityId,
     destination: Option<SystemId>,
 ) -> String {
@@ -86,10 +87,18 @@ fn objective(
     let name = |id: CommodityId| id.definition().map_or("UNAVAILABLE", |d| d.name);
     if berth.is_none() {
         return match attempt.plan {
-            Some(plan) if attempt.held_tonne.is_some() => format!(
-                "Fly the planned leg to {} and dock at its main orbital.",
-                system_name(plan.destination)
-            ),
+            Some(plan) if attempt.held_tonne.is_some() => {
+                let destination = system_name(plan.destination);
+                if attempt.outbound_leg_recorded {
+                    format!("Dock at {destination} main orbital with the original tonne.")
+                } else if current == Some(issuer) {
+                    format!("Fly directly to {destination} and dock at its main orbital.")
+                } else {
+                    format!(
+                        "Return to {home}, then fly directly to {destination} with the original tonne."
+                    )
+                }
+            }
             _ => format!("Dock at {home} main orbital to continue the trade lesson."),
         };
     }
@@ -151,8 +160,14 @@ pub fn travel_target(world: &World, current: SystemId) -> Option<SystemId> {
         .filter(|a| Some(a.id) == state.active)?;
     let plan = attempt.plan?;
     let issuer = attempt.issuing_dock.system();
-    if attempt.held_tonne.is_some() && current == issuer {
-        Some(plan.destination)
+    if attempt.held_tonne.is_some() {
+        if current == issuer || (attempt.outbound_leg_recorded && current != plan.destination) {
+            Some(plan.destination)
+        } else if !attempt.outbound_leg_recorded {
+            Some(issuer)
+        } else {
+            None
+        }
     } else if attempt.sale.is_some() && current != issuer {
         Some(issuer)
     } else {
@@ -170,7 +185,14 @@ pub fn append_details(
         return;
     };
     let berth = world.current_dock_context().map(|dock| dock.system());
-    crate::session::append_paragraph(lines, &objective(&state, berth, selected, destination));
+    let current = world
+        .snapshot()
+        .navigation
+        .map(|navigation| navigation.system);
+    crate::session::append_paragraph(
+        lines,
+        &objective(&state, berth, current, selected, destination),
+    );
     if berth.is_some()
         && state.active.is_none()
         && let Some(target) = destination

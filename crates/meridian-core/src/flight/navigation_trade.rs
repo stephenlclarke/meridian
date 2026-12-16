@@ -156,6 +156,7 @@ pub struct NavigationTradeAttemptSnapshot {
     pub held_tonne: Option<NavigationTonneId>,
     pub sale: Option<NavigationTradeMarketSnapshot>,
     pub journeys: usize,
+    pub outbound_leg_recorded: bool,
     pub fuel_units_used: u32,
     pub fuel_paid_tenths: u32,
     pub cash_difference_tenths: Option<i64>,

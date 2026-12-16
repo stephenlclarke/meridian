@@ -182,7 +182,17 @@ fn chart_trade_lesson_flies_to_selected_lareria_and_returns_to_renas_after_conti
     assert_eq!((plan.destination, plan.fuel_debit), (SystemId::LARERIA, 73));
     app.game_key(KeyCode::Enter);
     app.game_key(KeyCode::KeyG);
-    ok(app.game.continue_saved());
+    app.show_station_commander();
+    app.load_profile();
+    assert!(app.commander_open);
+    let before_details = ok(app.game.world.save_bytes());
+    let code = press(&mut app, KeyCode::Digit7, Some("7"));
+    assert_eq!(code, Some(KeyCode::Digit7));
+    assert!(app.commander_key(KeyCode::Digit7));
+    assert!(!app.commander_open);
+    assert_eq!(ok(app.game.world.save_bytes()), before_details);
+    let goal = app.game.lines(true, None).join(" ");
+    assert!(goal.contains("Deliver the original tonne of Food to LARERIA"));
     assert_eq!(
         app.game
             .world

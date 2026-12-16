@@ -771,7 +771,7 @@ impl App {
                     self.leave_commander();
                 }
             }
-            KeyCode::KeyI
+            KeyCode::Digit7 | KeyCode::KeyI
                 if self.has_berth() && !self.quit_failed && !player_destroyed(&self.game.world) =>
             {
                 if let Some(menu) = &mut self.docked {
