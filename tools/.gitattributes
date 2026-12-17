@@ -15,3 +15,10 @@ verify_peregrine_mk3_geometry.py text eol=lf
 measure_crow_prototype_air.py text eol=lf
 prepare_crow_prototype_geometry.py text eol=lf
 verify_crow_prototype_geometry.py text eol=lf
+
+# Archived hull fit programs are pinned as Git blob bytes.
+archived_hull_geometry.py text eol=lf
+buffalo_fit_replay.py text eol=lf
+buffalo_source_geometry.py text eol=lf
+compare_buffalo_originals.py text eol=lf
+measure_buffalo_air.py text eol=lf

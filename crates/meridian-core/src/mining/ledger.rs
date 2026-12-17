@@ -113,6 +113,28 @@ impl State {
         Arc::make_mut(&mut candidate.strokes).push(stroke);
         Ok((candidate, released))
     }
+    fn expiring_asteroids(
+        &self,
+        source: SystemId,
+        destination: SystemId,
+    ) -> impl Iterator<Item = usize> + '_ {
+        (self.enabled
+            && !self.strokes.is_empty()
+            && source == SystemId::AVENOR
+            && destination != source)
+            .then(|| self.bodies())
+            .into_iter()
+            .flatten()
+            .filter_map(|body| {
+                let slot = usize::from(body.id.ordinal);
+                (body.remaining_energy == 0.0 && self.expired[slot].is_none()).then_some(slot)
+            })
+    }
+
+    pub(crate) fn departure_save_growth(&self, source: SystemId, destination: SystemId) -> usize {
+        self.expiring_asteroids(source, destination).count() * 2 * size_of::<u64>()
+    }
+
     pub(crate) fn prepare_departure(
         &self,
         source: crate::CombatIdentity,
@@ -120,17 +142,8 @@ impl State {
         tick: u64,
     ) -> Self {
         let mut next = self.clone();
-        if self.enabled && source.system == SystemId::AVENOR && destination != source.system {
-            for body in self
-                .bodies()
-                .into_iter()
-                .filter(|b| b.remaining_energy == 0.0)
-            {
-                let slot = usize::from(body.id.ordinal);
-                if next.expired[slot].is_none() {
-                    next.expired[slot] = Some((tick, source.visit));
-                }
-            }
+        for slot in self.expiring_asteroids(source.system, destination) {
+            next.expired[slot] = Some((tick, source.visit));
         }
         next
     }

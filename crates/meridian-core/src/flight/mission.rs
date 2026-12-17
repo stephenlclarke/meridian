@@ -119,22 +119,32 @@ impl FreightSession {
     pub(super) fn rebind_dock(&mut self, dock: Option<DockContext>, epoch: u64) {
         self.epoch = epoch;
         self.contact = None;
-        self.roster = dock.and_then(|dock| {
-            let (entity, definition) = match dock.system() {
-                SystemId::AVENOR => (2, ContactDefinition::Arlen),
-                SystemId::RENAS => (3, ContactDefinition::RenasUtilityCrew),
-                _ => return None,
-            };
-            Some(StationNpc {
-                dock,
-                actor: ActorId {
-                    entity,
-                    generation: epoch,
-                },
-                definition,
-                roster_revision: epoch,
-            })
-        });
+        self.roster = dock.and_then(|dock| Self::station_npc(dock, epoch));
+    }
+
+    fn station_npc(dock: DockContext, epoch: u64) -> Option<StationNpc> {
+        let (entity, definition) = match dock.system() {
+            SystemId::AVENOR => (2, ContactDefinition::Arlen),
+            SystemId::RENAS => (3, ContactDefinition::RenasUtilityCrew),
+            _ => return None,
+        };
+        Some(StationNpc {
+            dock,
+            actor: ActorId {
+                entity,
+                generation: epoch,
+            },
+            definition,
+            roster_revision: epoch,
+        })
+    }
+
+    pub(super) fn dock_roster_growth(dock: DockContext) -> usize {
+        let mut writer = crate::save::Writer::new();
+        if let Some(npc) = Self::station_npc(dock, 0) {
+            npc.encode(&mut writer);
+        }
+        writer.bytes.len()
     }
 }
 

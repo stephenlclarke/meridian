@@ -56,6 +56,7 @@
     "player-laser-fittings",
     "rapid-laser-replay-regressions",
     "rapid-resource-replay",
+    "retained-interception-clock",
     "retained-mining-controls",
     "scanner-preview",
     "sealed-dispatch",
@@ -74,7 +75,7 @@
   "undoAfter": [],
   "kind": "inverse",
   "manifest": "integration/mission-save-publication/PROTECTED-CORE-INVERSE.json",
-  "sha256": "efb79fd4042c9cdcc69574179b4234073ba8b32870a772d62eecbef3375bbdb8",
+  "sha256": "7181bc167df1c4aab3ab1cb4e566ba4b22010b202e4d1b376b69c082ea2add61",
   "base": "d473defe70ae00cb71d40f282412c1ff8e4a7031",
   "label": "Mission save publication and per-tick capacity checks"
 }

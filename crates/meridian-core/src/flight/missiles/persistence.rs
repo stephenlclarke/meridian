@@ -236,6 +236,16 @@ fn read_projectile(r: &mut Reader<'_>, version: u16) -> Result<ProjectileSnapsho
     })
 }
 impl State {
+    fn encode_lock(w: &mut Writer, lock: Option<MissileTarget>, version: u16) {
+        w.option(lock.as_ref(), |w, target| write_target(w, *target, version));
+    }
+
+    pub(super) fn lock_save_size(lock: Option<MissileTarget>) -> usize {
+        let mut writer = Writer::new();
+        Self::encode_lock(&mut writer, lock, 15);
+        writer.bytes.len()
+    }
+
     /// A frozen historical scene is bound to real launch/end custody. It is not a
     /// reconstruction of every intervening homing trajectory.
     pub(in crate::flight) fn validate_npc_beam_scene(
@@ -332,7 +342,7 @@ impl State {
             w.u16(self.projectiles.len() as u16);
         }
         w.bool(self.armed);
-        w.option(self.lock.as_ref(), |w, id| write_target(w, *id, version));
+        Self::encode_lock(w, self.lock, version);
         w.u8(self.cooldown);
         for i in 0..self.projectiles.len() {
             w.option(self.projectiles[i].as_ref(), |w, p| {

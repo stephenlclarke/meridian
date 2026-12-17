@@ -160,16 +160,22 @@ impl World {
             .ok_or(SaveError::TooLarge)?;
         total = total
             .checked_sub(self.pending_arrival_reserve(self.navigation, &self.ecm))
-            .and_then(|n| n.checked_add(self.pending_arrival_reserve(navigation, ecm)))
+            .and_then(|n| {
+                n.checked_add(self.pending_arrival_reserve_for_mining(navigation, ecm, mining))
+            })
             .and_then(|n| n.checked_add(feeder_growth))
             .and_then(|n| n.checked_add(warrant_growth))
             .ok_or(SaveError::TooLarge)?;
         // A physical entry adds the actual supported main-station roster. The existing
         // airborne roster is absent. Rebinding changes no freight state or variable ID size.
         if physical_entry && let Some(dock) = navigation.and_then(NavigationState::dock) {
-            total = total
-                .checked_add(size(|w| dock.encode_save(w)) + 8 + 8 + 1 + 8)
-                .ok_or(SaveError::TooLarge)?;
+            if self.freight_session.is_some() {
+                total = total
+                    .checked_add(crate::flight::mission::FreightSession::dock_roster_growth(
+                        dock,
+                    ))
+                    .ok_or(SaveError::TooLarge)?;
+            }
             if self.modular.history_active() {
                 total = total
                     .checked_add(size(|w| dock.encode_save(w)))

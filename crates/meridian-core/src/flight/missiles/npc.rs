@@ -102,8 +102,7 @@ impl World {
         }) {
             return Err(MissileError::NoLiveLock);
         }
-        self.missiles.lock = target.map(MissileTarget::Npc);
-        Ok(())
+        self.set_missile_lock(target.map(MissileTarget::Npc))
     }
     pub(in crate::flight) fn validate_npc_missile_receipts(&self) -> Result<(), SaveError> {
         for p in self.missiles.projectiles.iter().flatten() {

@@ -844,14 +844,18 @@ fn paid_store_refit_invalidates_capability_but_never_resets_retained_work_or_sha
     assert_eq!(work(&mut w).extracted_units, 1);
     let _continued = cold(&w);
 }
+pub(in crate::flight) fn with_depleted_asteroid() -> World {
+    let (mut world, _) = paid(12005);
+    approach(&mut world);
+    work(&mut world);
+    steps(&mut world, 18);
+    work(&mut world);
+    cold(&world)
+}
+
 #[test]
 fn actual_jump_expires_uncollected_ore_and_cold_return_never_releases_the_same_body_twice() {
-    let (mut w, _) = paid(12005);
-    approach(&mut w);
-    work(&mut w);
-    steps(&mut w, 18);
-    work(&mut w);
-    let mut w = cold(&w);
+    let mut w = with_depleted_asteroid();
     assert_eq!(some(w.mining_belt_snapshot()).pending_ore.len(), 1);
     let tick = w.snapshot().tick;
     ok(w.request_jump(SystemId::RENAS, tick));

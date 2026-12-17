@@ -512,6 +512,111 @@ fn near_capacity_off_route_jump_preserves_the_route_if_the_arrival_receipt_canno
 }
 
 #[test]
+fn near_capacity_jump_accounts_for_mining_expiry_and_practice_retirement() {
+    use crate::flight::practice::tests::{consent, launch};
+    use crate::navigation::{BASIC_SPOOL_TICKS, CompletedJump, NavigationError, SystemId};
+
+    let mut practice = ok(World::new_commander(611));
+    consent(&mut practice);
+    launch(&mut practice);
+    assert!(
+        practice
+            .practice
+            .is_some_and(|range| range.has_live_beacons())
+    );
+    let mining = crate::flight::mining::tests::with_depleted_asteroid();
+    for mut world in [practice, mining] {
+        let growth = CompletedJump::ENCODED_SIZE + 2 * size_of::<u64>();
+        let size = ok(world.encoded_current_size());
+        let original = Arc::clone(&world.damage.events);
+        let count = (MAX_SAVE_BYTES - size - growth) / 9 + 1;
+        Arc::make_mut(&mut world.damage.events).extend(std::iter::repeat_n(
+            Event {
+                clock: 1,
+                kind: Kind::Pulse,
+            },
+            count,
+        ));
+        let tick = world.snapshot().tick;
+        let before = ok(world.unchecked_test_save());
+        assert_eq!(
+            world.request_jump(SystemId::RENAS, tick),
+            Err(NavigationError::SequenceExhausted)
+        );
+        assert_eq!(ok(world.unchecked_test_save()), before);
+
+        // Give this same boundary fixture room for the mandatory receipt. Its
+        // synthetic padding is removed before checking the actual recorded arrival.
+        Arc::make_mut(&mut world.damage.events).pop();
+        ok(world.request_jump(SystemId::RENAS, tick));
+        for _ in 0..BASIC_SPOOL_TICKS {
+            ok(world.step(crate::FlightInput::default()));
+        }
+        assert!(ok(world.encoded_current_size()) <= MAX_SAVE_BYTES);
+        world.damage.events = original;
+        assert!(
+            world.mining.expiry_receipts().next().is_some()
+                || world
+                    .practice
+                    .is_some_and(|range| range.missile_retired_at(world.snapshot().tick))
+        );
+        ok(world.save_bytes());
+    }
+}
+
+#[test]
+fn near_capacity_jump_refuses_a_new_npc_lock_without_spending_the_arrival_reserve() {
+    use crate::flight::practice::tests::launch;
+    use crate::navigation::{BASIC_SPOOL_TICKS, SystemId};
+
+    let mut world = ok(World::new_commander(12005));
+    launch(&mut world);
+    crate::flight::missiles::tests::stop(&mut world);
+    crate::flight::missiles::tests::fly_axis(&mut world, 0, -600.0, 10.0);
+    let trader = loop {
+        if let Some(trader) = world.traffic_snapshot().and_then(|traffic| {
+            traffic
+                .actors
+                .into_iter()
+                .find(|actor| actor.population == crate::traffic::Population::Trader)
+        }) {
+            break trader.id;
+        }
+        assert!(world.snapshot().tick < 3000, "trader should launch");
+        ok(world.step(crate::FlightInput::default()));
+    };
+    let tick = world.snapshot().tick;
+    ok(world.request_jump(SystemId::RENAS, tick));
+    let count = (MAX_SAVE_BYTES - ok(world.encoded_current_size())) / 9;
+    let original = Arc::clone(&world.damage.events);
+    Arc::make_mut(&mut world.damage.events).extend(std::iter::repeat_n(
+        Event {
+            clock: 1,
+            kind: Kind::Pulse,
+        },
+        count,
+    ));
+    let before = ok(world.unchecked_test_save());
+    assert_eq!(
+        world.request_npc_missile_lock(Some(trader), tick),
+        Err(crate::MissileError::SequenceExhausted)
+    );
+    assert_eq!(ok(world.unchecked_test_save()), before);
+    for _ in 0..BASIC_SPOOL_TICKS {
+        ok(world.step(crate::FlightInput::default()));
+    }
+    world.damage.events = original;
+    assert_eq!(
+        world
+            .snapshot()
+            .navigation
+            .map(|navigation| navigation.system),
+        Some(SystemId::RENAS)
+    );
+    ok(world.save_bytes());
+}
+
+#[test]
 fn byte_capacity_failed_native_npc_step_keeps_player_attacker_market_tick_and_receipts() {
     let mut world = ok(World::new_commander(12001));
     ok(world.request_station_service(crate::station_services::Command::BuyFood, 0));

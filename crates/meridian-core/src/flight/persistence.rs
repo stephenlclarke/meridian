@@ -323,6 +323,15 @@ impl World {
         navigation: Option<NavigationState>,
         ecm: &super::ecm::State,
     ) -> usize {
+        self.pending_arrival_reserve_for_mining(navigation, ecm, &self.mining)
+    }
+
+    pub(super) fn pending_arrival_reserve_for_mining(
+        &self,
+        navigation: Option<NavigationState>,
+        ecm: &super::ecm::State,
+        mining: &crate::mining::State,
+    ) -> usize {
         let Some(nav) = navigation.map(|n| n.snapshot(0)) else {
             return 0;
         };
@@ -334,6 +343,10 @@ impl World {
         let receipts = crate::navigation::CompletedJump::ENCODED_SIZE
             + self.navigation_trade.next_journey_save_bytes()
             + ecm.jump_arrival_save_bytes(nav.visit)
+            + mining.departure_save_growth(nav.system, travel.destination)
+            + self
+                .practice
+                .map_or(0, practice::Practice::arrival_save_growth)
             + utility;
         receipts.saturating_sub(NavigationState::PENDING_PAYLOAD_BYTES)
     }

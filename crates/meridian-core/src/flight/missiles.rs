@@ -483,9 +483,19 @@ impl World {
         {
             return Err(MissileError::NoLiveLock);
         }
-        self.missiles.lock = target.map(MissileTarget::Practice);
+        self.set_missile_lock(target.map(MissileTarget::Practice))
+    }
+
+    fn set_missile_lock(&mut self, lock: Option<MissileTarget>) -> Result<(), MissileError> {
+        let growth =
+            State::lock_save_size(lock).saturating_sub(State::lock_save_size(self.missiles.lock));
+        if growth > 0 && !self.ordinary_save_has_room(growth) {
+            return Err(MissileError::SequenceExhausted);
+        }
+        self.missiles.lock = lock;
         Ok(())
     }
+
     pub fn request_missile_arm(&mut self, armed: bool, tick: u64) -> Result<(), MissileError> {
         self.missile_command(tick)?;
         if armed

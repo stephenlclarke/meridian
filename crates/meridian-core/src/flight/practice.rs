@@ -217,6 +217,15 @@ impl Practice {
             .then_some(self.range)
             .flatten()
     }
+    fn can_retire(self) -> bool {
+        !self.reception_is_terminal() && self.retired.is_none()
+    }
+
+    pub(super) fn arrival_save_growth(self) -> usize {
+        // A retirement fills the existing option with its tick and visit.
+        usize::from(self.can_retire()) * 2 * size_of::<u64>()
+    }
+
     pub(super) fn after_step(
         &mut self,
         opening: FlightMode,
@@ -225,7 +234,7 @@ impl Practice {
         data: &OriginalStationData,
         range_available: bool,
     ) {
-        if self.reception_is_terminal() || self.retired.is_some() || opening == FlightMode::Docked {
+        if !self.can_retire() || opening == FlightMode::Docked {
             return;
         }
         let nav = nav.snapshot(0);
