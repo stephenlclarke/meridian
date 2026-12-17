@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "id": "orbital-fuel-services",
+  "undoBefore": [
+    "equipment-flight-computer",
+    "equipment-fuel-storage",
+    "equipment-hyperspace-drive",
+    "equipment-solar-scoops",
+    "equipment-stock-ecm",
+    "equipment-stock-ecm-field",
+    "equipment-stock-shield",
+    "fleet-xyzzy-medusa",
+    "followup-bulk-market",
+    "freight-cargo-bay-history",
+    "galaxy-two-catalogue",
+    "player-laser-fittings",
+    "scanner-preview",
+    "sh171-medusa-preview",
+    "trade-lesson-review-repair"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/orbital-fuel-services/PROTECTED-CORE-INVERSE.json",
+  "sha256": "297a75ded5a4884ddc4182f01d3b635dcdcce6a19a72fc91ab14d306110a19e2",
+  "base": "e212736838809b49a96c80aa9f6db8c9c8660423",
+  "label": "Paid original orbital fuel service"
+}

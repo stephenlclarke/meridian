@@ -1,0 +1,197 @@
+{
+  "meridianBase": "a583b61e4e4536003414ee9f5448131744f62eb2",
+  "immutableSwiftSnapshot": "/Volumes/SSD/offload/l337-g1-pr335-equipment-compose.UtqLRJ/required-cold-runtime.a11fe169/elite",
+  "sealedGeometryHead": "0c2677b5da76d00155e69ad0495a0413dbf38e48",
+  "sealedGeometrySourceSHA256": "d2d6b741f5f022a714da83640132b3ecf3b429ca82dfa74146e682ac0b5667ee",
+  "referenceFiles": [
+    {
+      "path": "CASES.json",
+      "bytes": 9177,
+      "sha256": "bfba51b92d0a08c3ec31de41643ca6d8976409dcd6ac5392ddc803443bedbc88"
+    },
+    {
+      "path": "LICENSE",
+      "bytes": 1071,
+      "sha256": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766"
+    },
+    {
+      "path": "OriginalCamelRescuePhysicalSource.swift",
+      "bytes": 6757,
+      "sha256": "1a85d443679c0d2243c8ea99b3b68bd2c4a6cd928bd8336b9af52675560c16ee"
+    },
+    {
+      "path": "OriginalFleetCurrentHullSource.swift",
+      "bytes": 3209,
+      "sha256": "ab952998810a3f514679acc60460bcc0d5a9a2fa041450d1eff43813578cec62"
+    },
+    {
+      "path": "OriginalFleetShowroomModels.swift",
+      "bytes": 5661,
+      "sha256": "eef47b8e21bdd3bd8ea7019c02d1ccb4a3fac2b8117f5727530bf76378f070cc"
+    },
+    {
+      "path": "exact-source-arrangement.py",
+      "bytes": 79474,
+      "sha256": "aa400698c0094b0f4dd16aa7094c68879072f85a35858ac3501d8fda60488a80"
+    },
+    {
+      "path": "independent_planar_reference.py",
+      "bytes": 1633,
+      "sha256": "b3191dc38fbabc2d1d23dd91bd19401679e1a53ec850fb3394fb2a5ce7490e0d"
+    },
+    {
+      "path": "planar-cases.json",
+      "bytes": 5982,
+      "sha256": "6803cccb5180c85107c5bd8791b26fdd677fa7267f8b6c29182967d9484bb052"
+    },
+    {
+      "path": "test_source_arrangement_corridor_walk.py",
+      "bytes": 5699,
+      "sha256": "daf8387e70722d42b10fa906975c4a285783144e8dea05e45a1a23f6822500bc"
+    },
+    {
+      "path": "test_source_arrangement_incidence.py",
+      "bytes": 13891,
+      "sha256": "865e444c24c873501d1e85e14eef3cbceaa644886e3a565290a5afe023fce400"
+    },
+    {
+      "path": "test_source_arrangement_pruning.py",
+      "bytes": 8603,
+      "sha256": "6123a1d319715626172cd15cdd5c43b7ad3e9df3ee7615d80e134b24d56f20f9"
+    },
+    {
+      "path": "test_source_arrangement_recovery.py",
+      "bytes": 14562,
+      "sha256": "e8271802471ae8a60650472ce2875167c547d2b38c51e2e370193af9e5af00c2"
+    },
+    {
+      "path": "test_source_arrangement_regions.py",
+      "bytes": 17033,
+      "sha256": "b5970cf837e6f2e3235f6b7792e3d3fd65869dd9be4787058a238318effb87a1"
+    },
+    {
+      "path": "test_source_arrangement_schema_work.py",
+      "bytes": 8158,
+      "sha256": "379926857e002b83d06e1e8856a9664b368ebba73c2dca205f53b4acd8eec9cd"
+    },
+    {
+      "path": "test_source_arrangement_section_sign.py",
+      "bytes": 7953,
+      "sha256": "90bbe29eb59c655b29953de73ab9efd2acab4a5207b8f9ea323674be29dee56d"
+    },
+    {
+      "path": "test_source_arrangement_strips.py",
+      "bytes": 16148,
+      "sha256": "90ad98bf0e3dd20361639b4fb6fe012c1e72bc052d90b8268d87f1d0abe1828e"
+    }
+  ],
+  "license": "Original reference MIT; complete original notice retained as fixtures/reference/LICENSE",
+  "exportProtocol": "All eight recipe source pins checked before authenticate_inputs, exact Fraction(str(value)), owner-local facet ordering, transformed points and vertex/UV pairing retained. No union constructor called.",
+  "publicAPI": {
+    "OriginalAsset.decode": "Immutable byte-matched original inputs only",
+    "reconstruct": "Exact finite original-facet reconstruction with checked fields, intervals and links; returns Result<Hull,Failure>",
+    "FacetWitness.verify": "Independent mutual exact-region and physical interval validation; never grants fleet/native admission"
+  },
+  "portDeltas": [
+    "The candidate keeps canonical strips and triangulates noded cells with vertex-preserving ears. The previous global constrained-flip minimization is retained as reference, not invoked by this Rust crate.",
+    "Exact all-source traversal replaces the Python BVH caches in this initial port. Original work and storage upper bounds are retained, so conservative refusal is expected for large inputs.",
+    "Logical storage accounting uses conservative per-record reservations and all live witness/input/noding overlap. Charged operation totals follow Rust data structures; no equivalence to the Python measured operations is claimed."
+  ],
+  "runtimeExecution": "UNRUN; author lane rustfmt syntax parsing only; G1/Dell owner compiles exact committed packet",
+  "wholeFiveExecution": "HELD pending current complete implementation/test/criteria binding and G2 whole review",
+  "fleetAcceptance": {
+    "ships": 23,
+    "shipTotal": 162,
+    "stations": 4,
+    "stationTotal": 6,
+    "newAdmissions": 0
+  },
+  "parentRustQualification": {
+    "check": "PASS",
+    "rustTests": {
+      "pass": 9,
+      "fail": 1,
+      "unrun": 2
+    },
+    "clippy": "NOT_STARTED"
+  },
+  "parentQualifiedSource": "7ef4df73825bdba87d3a2a2b59e6970d08fb3066",
+  "currentCorrectionExecution": "UNRUN",
+  "latestParentQualification": {
+    "sourceHead": "1287511e0ffb3f3aa48949cfac6ebdcff588cbf5",
+    "focusedRustPass": 21,
+    "hostPass": 9,
+    "wholeDecodePass": 5,
+    "wholeConstructionRefused": 5,
+    "semanticFail": 0,
+    "dependentUnrun": 15,
+    "candidates": 0
+  },
+  "latestParentQualifiedJoin": "de4e3bff26d2382ea23896f4dabbbcdce70aa614",
+  "newHarnessExecution": "UNRUN",
+  "latestCorrection": "Whole-owner streaming topology audit, separately labelled admitted/refused logical reservation telemetry",
+  "exactPruningReference": [
+    "OriginalFaceIndex.possible_owners/containing_owners keep closed equality contacts and reject only strict owner bounds separation.",
+    "OriginalFaceIndex.near uses closed facet AABB candidates before plane sections.",
+    "reconstruct_face retains same-plane positive-normal candidates once for per-cell field agreement and ownership ties.",
+    "_retain_facet_region_witness returns immediately for no classified cells; original input authentication remains retained."
+  ],
+  "liveOverlapCorrection": {
+    "source": "Pinned c64fc63 actual pre-cleanup refusals; no new imported asset",
+    "qualifiedRoot": "c64fc6319b6f58456103faee7597b144b7fca67a",
+    "parentHandoffSHA256": "efab4173aa6bdc5107c1ff7ded3841c4bc5461fd7b0dfbae961658de2dc5a2f9",
+    "rawPacketSHA256": "d98b6ad67976185177081feb5db163d464058e6747fbb1a04cba71275c490c27",
+    "currentExecution": "UNRUN",
+    "sourceFidelity": "Exact local cells/protected pool and uniform source-owner metadata; no source-field or hull admission changes"
+  },
+  "liveRunCorrection": {
+    "qualifiedParent": "d0e3ef43f4fd554778d0eaa2be2088846da8c225",
+    "parentHandoffSHA256": "3c16a404253785d7ea7f9957901221f3f23c57819236d5d5b3ce4c286fdb6ef7",
+    "parentRawSHA256": "cf4106a4eca3414801381127c1b640a0cdcca9d04b954e7582d87066a3d535ef",
+    "source": "Exact previously qualified geometry; no new source assets or admission",
+    "currentExecution": "UNRUN",
+    "fidelity": "Actual owning-chain lifetime accounting at unchanged16/unit; sparse current-facet support with original exact sign/endpoints"
+  },
+  "incrementalRunCorrection": {
+    "failedRoot": "7368068067eec056fea258bbf8d7f832ce188ded",
+    "parentFailureSHA256": "116698efc8170866f528eb64144a77e7c01adc899ff69fab13ef78020020d7c4",
+    "rawSHA256": "83b17e08ae5a63badf95ff18e3c13559f341afb4c556cf93ae4274c7cdc0d547",
+    "actualOriginal736": "UNRUN",
+    "currentExecution": "UNRUN",
+    "sourceFidelity": "Same exact geometry; metadata updates fuse into original charged point visits; no source input, cap or hull admission change"
+  },
+  "provedVisitCorrection": {
+    "qualifiedRoot": "8d149b01231471899150a5177130e1b7b3090a53",
+    "parentHandoffSHA256": "3cf918dd84aa98f595a488a98b7465d2580dda235ed288fb485baeb81e804408",
+    "externalRawSHA256": "e65e83c5dca22c9aa0b89afeaa7becabf7a6eaa3cd07fca4bebcb8ffeb0f47c3",
+    "currentExecution": "UNRUN",
+    "sourceFidelity": "Original facet closedbox clipNone proof; index uniform owner inherited proof; no source inputs, fields, star audits or admissions changed"
+  },
+  "parityIndexCorrection": {
+    "qualifiedRoot": "27c9550492fac66f0a4b7432f77797bb1de15ba2",
+    "parentHandoffSHA256": "db5ca4d058b1772f1c8b902f632c8089cd0325391beffc5f2a9bfc7a79ccb6f8",
+    "externalRawSHA256": "31426f1d1d0daa2176a092938410a914441fd22994a320ab5639d6c968e881e5",
+    "currentExecution": "UNRUN",
+    "sourceFidelity": "Borrowed current-facet section geometry intervals; same exact crossings/multiplicity/ownerorder, no cached ray/parity values, no source fields or admissions changed"
+  },
+  "spatialIndexCorrection": {
+    "qualifiedRoot": "7a470a57c4e4780bc17db862b1d56f5efde03351",
+    "parentHandoffSHA256": "42d4d55f4d9aee6e04f523f44ab3f0181a7b7e5f5cdb74129b2fdd1cdf9309a4",
+    "externalRawSHA256": "c16871ec4fe800520d4665edf5bf29fc3ec3083633a78f557037856c369c623e",
+    "currentExecution": "UNRUN",
+    "sourceFidelity": "Conservative spatial boxes over exact original facets; all candidate tuples restored to original order; no averaged fields/output geometry or cached ray values; no admissions changed"
+  },
+  "strictInteriorCorrection": {
+    "qualifiedRoot": "6abd2e1f6f099b37256a54614c5789fb20b07ec8",
+    "parentHandoffSHA256": "865673784285bf03759b1c44ce227d8cb178b62f33fcdae62300d1825b2024bd",
+    "externalRawSHA256": "4144d58f1ab0545e4f33b900ded6eef1cc54317841fc17d7b63b21484253acd7",
+    "currentExecution": "UNRUN",
+    "sourceFidelity": "All-original audited support-plane proof, strict whole-facet occlusion only; all source geometry remains in every other contact/field query; equality/full star audits unchanged; spatial experiment withdrawn from production"
+  },
+  "strictInteriorAccountingCorrection": {
+    "wholeReviewedRoot": "5de160910243ccd2b6f26c96646820936cb08a2b",
+    "wholeReviewSHA256": "4613936efc83b9dfb36ea08c98b230d762ee36e07f837dc55091df0f737f23ff",
+    "currentExecution": "UNRUN",
+    "sourceFidelity": "Only3missingactualcharges restored; mathematical/lifetime/fullsource invariants unchanged; no new geometry or admissions"
+  }
+}

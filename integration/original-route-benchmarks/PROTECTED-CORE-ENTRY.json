@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "id": "original-route-benchmarks",
+  "undoBefore": [
+    "aelavia-naval-energy",
+    "c08-induction-continuation",
+    "cedamar-clinic-corridor",
+    "equipment-flight-computer",
+    "equipment-fuel-storage",
+    "equipment-hyperspace-drive",
+    "equipment-stock-ecm",
+    "fleet-xyzzy-medusa",
+    "followup-bulk-market",
+    "followup-trade-detail",
+    "galaxy-two-catalogue",
+    "glass-meridian-opening",
+    "mamanar-dhole-berth",
+    "mamanar-utility-route",
+    "orbital-fuel-services",
+    "scanner-preview",
+    "wayfarer-induction-ports"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/original-route-benchmarks/PROTECTED-CORE-INVERSE.json",
+  "sha256": "923338a9ae31ec106972a0ab4a409de6894afadf5cdd4f37f6336361cea777c6",
+  "base": "043e958f00d72fd0c0854ec3444f86a6e9f8f63f",
+  "label": "Historical initial-bid trade calculations"
+}

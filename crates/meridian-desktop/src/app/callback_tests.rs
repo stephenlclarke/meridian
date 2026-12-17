@@ -448,7 +448,10 @@ fn actual_launch_and_front_laser_route_once_per_accepted_event() {
 #[test]
 fn paid_mining_laser_routes_one_sound_per_actual_accepted_shot() {
     use crate::audio::SoundEffect::{Laser, Launch};
-    use meridian_core::{ModuleAction, ModuleKind, ModuleProvenance, XyzzyAction};
+    use meridian_core::{
+        ModuleAction, ModuleKind, ModuleProvenance, TargetFilter, XyzzyAction,
+        equipment::WorkTargetId,
+    };
 
     fn brake(app: &mut App) {
         for _ in 0..300 {
@@ -471,8 +474,8 @@ fn paid_mining_laser_routes_one_sound_per_actual_accepted_shot() {
 
     let directory = TestDirectory::new();
     let mut app = app(&directory);
-    // Use the admitted testing-account grant only for funding. The Mining Laser itself
-    // must be purchased, durably published, paid, and fitted by the real equipment path.
+    // The testing account supplies funds and support equipment. Buy and fit
+    // the Mining Laser through the ordinary equipment command.
     ok(app.game.xyzzy(XyzzyAction::Enter));
     let cash = app
         .game
@@ -504,11 +507,35 @@ fn paid_mining_laser_routes_one_sound_per_actual_accepted_shot() {
             }
         )));
 
+    assert!(app.game.world.targeting_tier().is_some());
+    assert!(app.game.world.work_targeting_fit().mining);
+    assert!(
+        modules
+            .items
+            .iter()
+            .any(|item| item.kind == ModuleKind::FuelScoops && item.slot.is_some())
+    );
+
     let recording = attach_audio(&mut app);
+    app.modifiers_changed(winit::keyboard::ModifiersState::SHIFT);
+    assert_eq!(
+        key(&mut app, KeyCode::KeyZ, ElementState::Pressed, false, None),
+        Some(KeyCode::KeyZ)
+    );
+    assert_eq!(app.fire_intent(), super::FireIntent::Idle);
     app.game_key(KeyCode::KeyL);
     assert_eq!(app.advance_frame(true, 1), FrameAdvance::Continue(None));
     assert_eq!(app.game.world.snapshot().mode, FlightMode::Flight);
     assert_eq!(recording.borrow().sounds, [Launch]);
+    assert_eq!(app.fire_intent(), super::FireIntent::Idle);
+    assert_eq!(app.advance_frame(true, 1), FrameAdvance::Continue(None));
+    assert!(app.pulse.is_none());
+    assert_eq!(recording.borrow().sounds, [Launch]);
+    assert_eq!(
+        key(&mut app, KeyCode::KeyZ, ElementState::Released, false, None),
+        None
+    );
+    app.modifiers_changed(winit::keyboard::ModifiersState::empty());
     assert!(
         app.game
             .world
@@ -522,10 +549,58 @@ fn paid_mining_laser_routes_one_sound_per_actual_accepted_shot() {
     assert_eq!(app.advance_frame(true, 1), FrameAdvance::Continue(None));
     assert!(app.mining.is_none());
     assert_eq!(recording.borrow().sounds, [Launch]);
+
     assert_eq!(
         key(&mut app, KeyCode::KeyZ, ElementState::Released, false, None),
         None
     );
+
+    app.modifiers_changed(winit::keyboard::ModifiersState::SHIFT);
+    assert_eq!(
+        key(&mut app, KeyCode::KeyZ, ElementState::Pressed, false, None),
+        Some(KeyCode::KeyZ)
+    );
+    assert_eq!(app.advance_frame(true, 1), FrameAdvance::Continue(None));
+    let combat_shot = app
+        .pulse
+        .unwrap_or_else(|| panic!("accepted front Mining combat shot"));
+    assert_eq!(combat_shot.fitted_item_id, tool.item);
+    assert_eq!(combat_shot.tick, app.game.world.snapshot().tick);
+    assert_eq!(
+        app.game
+            .world
+            .flight_resources_snapshot()
+            .map(|pool| pool.cooldown_ticks),
+        Some(tool.cooldown_ticks)
+    );
+    assert!(app.mining.is_none());
+    assert_eq!(recording.borrow().sounds, [Launch, Laser]);
+    app.modifiers_changed(winit::keyboard::ModifiersState::empty());
+    assert_eq!(app.fire_intent(), super::FireIntent::Idle);
+
+    // Pressing Shift again cannot restart a cancelled shot while Z stays down.
+    app.modifiers_changed(winit::keyboard::ModifiersState::SHIFT);
+    assert_eq!(app.fire_intent(), super::FireIntent::Idle);
+    assert_eq!(app.advance_frame(true, 1), FrameAdvance::Continue(None));
+    assert_eq!(recording.borrow().sounds, [Launch, Laser]);
+    app.game.world.cancel_targeting();
+    assert_eq!(
+        key(&mut app, KeyCode::KeyZ, ElementState::Released, false, None),
+        None
+    );
+    assert_eq!(
+        key(&mut app, KeyCode::KeyZ, ElementState::Pressed, false, None),
+        Some(KeyCode::KeyZ)
+    );
+    assert_eq!(
+        app.fire_intent(),
+        super::FireIntent::FrontMiningCombat(tool.item)
+    );
+    assert_eq!(
+        key(&mut app, KeyCode::KeyZ, ElementState::Released, false, None),
+        None
+    );
+    app.modifiers_changed(winit::keyboard::ModifiersState::empty());
 
     // Fly to the native first asteroid with actual accepted inputs, not an injected pose.
     brake(&mut app);
@@ -584,6 +659,50 @@ fn paid_mining_laser_routes_one_sound_per_actual_accepted_shot() {
         Some(body.id)
     );
 
+    app.occlusion_changed(true);
+    assert!(app.consume_synthetic_fire_input(
+        PhysicalKey::Code(KeyCode::KeyZ),
+        ElementState::Pressed,
+        true
+    ));
+    app.occlusion_changed(false);
+    app.modifiers_changed(winit::keyboard::ModifiersState::SHIFT);
+    assert_eq!(
+        key(&mut app, KeyCode::KeyZ, ElementState::Pressed, true, None),
+        None
+    );
+    assert_eq!(app.fire_intent(), super::FireIntent::Idle);
+    assert!(!app.shows_front_mining_combat_sight());
+    assert_eq!(app.advance_frame(true, 1), FrameAdvance::Continue(None));
+    assert!(app.mining.is_none());
+    assert_eq!(recording.borrow().sounds, [Launch, Laser]);
+
+    let new_press = key(&mut app, KeyCode::KeyZ, ElementState::Pressed, false, None);
+    if cfg!(windows) {
+        assert_eq!(new_press, Some(KeyCode::KeyZ));
+        assert_eq!(
+            app.fire_intent(),
+            super::FireIntent::FrontMiningCombat(tool.item)
+        );
+    } else {
+        // On X11 the first autorepeat can arrive without the repeat flag.
+        assert_eq!(new_press, None);
+        assert_eq!(app.fire_intent(), super::FireIntent::Idle);
+    }
+    assert_eq!(
+        key(&mut app, KeyCode::KeyZ, ElementState::Released, false, None),
+        None
+    );
+    app.modifiers_changed(winit::keyboard::ModifiersState::empty());
+
+    // Release Z in a different window. Meridian receives no physical release.
+    assert!(app.consume_synthetic_fire_input(
+        PhysicalKey::Code(KeyCode::KeyZ),
+        ElementState::Pressed,
+        true
+    ));
+    app.focus_changed(false);
+    app.focus_changed(true);
     assert_eq!(
         key(&mut app, KeyCode::KeyZ, ElementState::Pressed, false, None),
         Some(KeyCode::KeyZ)
@@ -602,7 +721,7 @@ fn paid_mining_laser_routes_one_sound_per_actual_accepted_shot() {
         ),
         (tool.item, body.id, 50.0, 0)
     );
-    assert_eq!(recording.borrow().sounds, [Launch, Laser]);
+    assert_eq!(recording.borrow().sounds, [Launch, Laser, Laser]);
     let cooldown = usize::from(tool.cooldown_ticks);
     app.publish_audio(false);
     assert_eq!(
@@ -610,7 +729,7 @@ fn paid_mining_laser_routes_one_sound_per_actual_accepted_shot() {
         FrameAdvance::Continue(None)
     );
     assert_eq!(app.mining.map(|visual| visual.shot), Some(first));
-    assert_eq!(recording.borrow().sounds, [Launch, Laser]);
+    assert_eq!(recording.borrow().sounds, [Launch, Laser, Laser]);
     assert_eq!(app.advance_frame(true, 1), FrameAdvance::Continue(None));
     let second = app
         .mining
@@ -626,8 +745,122 @@ fn paid_mining_laser_routes_one_sound_per_actual_accepted_shot() {
         ),
         (first.tick + cooldown as u64, tool.item, body.id, 0.0, 1)
     );
-    assert_eq!(recording.borrow().sounds, [Launch, Laser, Laser]);
-    assert!(app.pulse.is_none());
+    assert_eq!(recording.borrow().sounds, [Launch, Laser, Laser, Laser]);
+    assert!(app.pulse.is_none_or(|shot| shot == combat_shot));
+
+    assert_eq!(
+        key(&mut app, KeyCode::KeyZ, ElementState::Released, false, None),
+        None
+    );
+    let released_ore = app
+        .game
+        .world
+        .mining_belt_snapshot()
+        .and_then(|belt| {
+            belt.pending_ore
+                .into_iter()
+                .find(|ore| ore.id.asteroid() == body.id && ore.released_tick == second.tick)
+        })
+        .unwrap_or_else(|| panic!("ore released by the second accepted mining shot"));
+    assert!(app.game.world.mining_collection_target(body.id).is_none());
+    assert_eq!(app.advance_frame(true, 1), FrameAdvance::Continue(None));
+    assert_eq!(recording.borrow().sounds, [Launch, Laser, Laser, Laser]);
+    let ore = app
+        .game
+        .world
+        .mining_collection_target(body.id)
+        .unwrap_or_else(|| panic!("released ore admitted on the next flight tick"));
+    assert_eq!(ore.id, released_ore.id);
+    for _ in 0..4 {
+        if app.game.world.target_filter() == TargetFilter::Mining {
+            break;
+        }
+        ok(app.game.world.cycle_target_filter());
+    }
+    assert_eq!(app.game.world.target_filter(), TargetFilter::Mining);
+    for _ in app.game.world.scanner_targets() {
+        let tick = app.game.world.snapshot().tick;
+        assert!(ok(app.game.world.cycle_scanner_target(tick, [1280, 720])));
+        if app
+            .game
+            .world
+            .selected_work_target()
+            .is_some_and(|work| work.id == WorkTargetId::Ore(ore.id))
+        {
+            break;
+        }
+    }
+    assert_eq!(
+        app.game.world.selected_work_target().map(|work| work.id),
+        Some(WorkTargetId::Ore(ore.id))
+    );
+    assert!(!app.game.world.pilot_operates_selected_tool());
+    app.modifiers_changed(winit::keyboard::ModifiersState::SHIFT);
+    assert!(!app.shows_front_mining_combat_sight());
+    assert_eq!(
+        key(&mut app, KeyCode::KeyZ, ElementState::Pressed, false, None),
+        Some(KeyCode::KeyZ)
+    );
+    assert_eq!(app.fire_intent(), super::FireIntent::Idle);
+    assert_eq!(
+        app.advance_frame(true, cooldown),
+        FrameAdvance::Continue(None)
+    );
+    assert_eq!(recording.borrow().sounds, [Launch, Laser, Laser, Laser]);
+    assert_eq!(
+        key(&mut app, KeyCode::KeyZ, ElementState::Released, false, None),
+        None
+    );
+    app.modifiers_changed(winit::keyboard::ModifiersState::empty());
+    ok(app.game.world.toggle_scanner_assistance());
+    assert!(app.game.world.pilot_operates_selected_tool());
+    assert_eq!(
+        key(&mut app, KeyCode::KeyZ, ElementState::Pressed, false, None),
+        None
+    );
+    let scoop = super::FlightTrigger::Manual(WorkTargetId::Ore(ore.id));
+    assert_eq!(app.cockpit_trigger(), scoop);
+    app.game_key(KeyCode::Delete);
+    assert!(app.game.world.selected_work_target().is_none());
+    assert_eq!(app.cockpit_trigger(), scoop);
+    assert_eq!(
+        key(&mut app, KeyCode::KeyZ, ElementState::Released, false, None),
+        None
+    );
+    app.modifiers_changed(winit::keyboard::ModifiersState::SHIFT);
+    assert_eq!(
+        key(&mut app, KeyCode::KeyZ, ElementState::Pressed, false, None),
+        Some(KeyCode::KeyZ)
+    );
+    assert_eq!(
+        app.fire_intent(),
+        super::FireIntent::FrontMiningCombat(tool.item)
+    );
+    assert_eq!(app.advance_frame(true, 1), FrameAdvance::Continue(None));
+    assert_eq!(
+        app.pulse.map(|shot| shot.tick),
+        Some(app.game.world.snapshot().tick)
+    );
+    assert_eq!(
+        recording.borrow().sounds,
+        [Launch, Laser, Laser, Laser, Laser]
+    );
+
+    // Exercise the scanner shortcut after the measured mining approach.
+    assert_eq!(
+        key(&mut app, KeyCode::KeyZ, ElementState::Released, false, None),
+        None
+    );
+    app.modifiers_changed(winit::keyboard::ModifiersState::empty());
+    assert_eq!(
+        key(&mut app, KeyCode::KeyZ, ElementState::Pressed, false, None),
+        Some(KeyCode::KeyZ)
+    );
+    app.modifiers_changed(winit::keyboard::ModifiersState::SHIFT);
+    if let Some(routed) = key(&mut app, KeyCode::KeyM, ElementState::Pressed, false, None) {
+        app.game_key(routed);
+    }
+    assert_eq!(app.fire_intent(), super::FireIntent::Contextual);
 }
 
 #[test]
@@ -710,6 +943,249 @@ fn actual_missile_notice_and_restored_airborne_session_do_not_replay() {
     assert_eq!(recording.borrow().sounds, [Launch, Ping]);
 }
 
+fn open_flight_route_binding(app: &mut App) {
+    use winit::keyboard::ModifiersState;
+    app.modifiers = ModifiersState::SHIFT;
+    let routed = key(app, KeyCode::KeyR, ElementState::Pressed, false, Some("R"));
+    app.game_key(routed.unwrap_or_else(|| panic!("flight route key")));
+    app.modifiers = ModifiersState::empty();
+}
+
+#[test]
+fn flight_route_preview_cancel_and_saved_selection_use_the_fitted_computer() {
+    use meridian_core::navigation::SystemId;
+    let directory = TestDirectory::new();
+    let mut app = app(&directory);
+    launched(&mut app);
+    ok(app.game.save());
+    let before = ok(app.game.world.save_bytes());
+    let slot = directory.0.join("commander.meridian");
+    let before_disk = ok(std::fs::read(&slot));
+    open_flight_route_binding(&mut app);
+    let menu = app
+        .flight_routes
+        .as_ref()
+        .unwrap_or_else(|| panic!("route planner"));
+    let panel = menu.panel();
+    assert!(
+        panel
+            .lines
+            .iter()
+            .any(|line| line.contains("Avenor > Renas > Lareria"))
+    );
+    assert!(!app.simulation_active());
+    assert_eq!(
+        key(&mut app, KeyCode::Enter, ElementState::Pressed, true, None),
+        None
+    );
+    assert_eq!(
+        key(
+            &mut app,
+            KeyCode::Escape,
+            ElementState::Pressed,
+            false,
+            None
+        ),
+        None
+    );
+    assert!(app.flight_routes.is_none());
+    assert_eq!(ok(app.game.world.save_bytes()), before);
+    assert_eq!(ok(std::fs::read(&slot)), before_disk);
+
+    open_flight_route_binding(&mut app);
+    app.focus_changed(false);
+    assert!(app.flight_routes.is_none());
+    assert_eq!(ok(std::fs::read(&slot)), before_disk);
+    app.focus_changed(true);
+
+    open_flight_route_binding(&mut app);
+    assert_eq!(
+        key(
+            &mut app,
+            KeyCode::ArrowDown,
+            ElementState::Pressed,
+            false,
+            None
+        ),
+        None
+    );
+    assert_eq!(
+        key(&mut app, KeyCode::Enter, ElementState::Pressed, false, None),
+        None
+    );
+    assert!(app.flight_routes.is_none());
+    let route = app
+        .game
+        .world
+        .active_route_progress()
+        .unwrap_or_else(|| panic!("saved route"));
+    assert_eq!(route.next_system, Some(SystemId::RENAS));
+    drop(app);
+    let mut profile = open(&directory.0);
+    ok(profile.continue_saved());
+    assert_eq!(profile.world.active_route_progress(), Some(route));
+}
+
+#[test]
+fn flight_route_preview_cancel_preserves_the_saved_route_to_renas() {
+    use meridian_core::navigation::SystemId;
+    let directory = TestDirectory::new();
+    let mut profile = open(&directory.0);
+    assert!(ok(profile.new_commander(98019)));
+    let original = ok(profile.world.route_alternatives(SystemId::RENAS))
+        .into_iter()
+        .find(|route| route.plan.systems() == [SystemId::AVENOR, SystemId::RENAS])
+        .unwrap_or_else(|| panic!("direct route to Renas"))
+        .plan;
+    ok(profile.navigation_route(Some(&original)));
+    let mut app = App::with_profile(profile);
+    launched(&mut app);
+    ok(app.game.save());
+    let path = directory.0.join("commander.meridian");
+    let before = ok(std::fs::read(&path));
+    let expected = app
+        .game
+        .world
+        .active_route_progress()
+        .unwrap_or_else(|| panic!("original route"));
+    assert_eq!(expected.plan, original);
+
+    open_flight_route_binding(&mut app);
+    let preview = app
+        .flight_routes
+        .as_ref()
+        .unwrap_or_else(|| panic!("route planner"))
+        .panel();
+    assert!(
+        preview
+            .lines
+            .iter()
+            .any(|line| line == "> Avenor > Renas > Lareria")
+    );
+    assert_eq!(
+        key(
+            &mut app,
+            KeyCode::Escape,
+            ElementState::Pressed,
+            false,
+            None
+        ),
+        None
+    );
+    assert!(app.flight_routes.is_none());
+    assert_eq!(
+        app.game.world.active_route_progress(),
+        Some(expected.clone())
+    );
+    assert_eq!(ok(std::fs::read(&path)), before);
+    drop(app);
+    let mut cold = open(&directory.0);
+    ok(cold.continue_saved());
+    let restored = cold
+        .world
+        .active_route_progress()
+        .unwrap_or_else(|| panic!("cold route"));
+    assert_eq!(restored, expected);
+    assert_eq!(restored.plan.destination(), SystemId::RENAS);
+    assert_eq!(
+        restored.plan.systems(),
+        &[SystemId::AVENOR, SystemId::RENAS]
+    );
+}
+
+#[test]
+fn paid_energy_readout_follows_fitting_charge_and_cold_continue() {
+    use crate::session::Action;
+    use meridian_core::{ModuleAction, ModuleKind, ModuleProvenance, ModuleSlot};
+    let directory = TestDirectory::new();
+    let slot = directory.0.join("commander.meridian");
+    // This older outfit supplies cash. The Extra unit below is an ordinary paid purchase.
+    ok(std::fs::write(
+        &slot,
+        include_bytes!("../../../meridian-core/tests/fixtures/xyzzy-paid-base-v17.bin"),
+    ));
+    let mut profile = open(&directory.0);
+    ok(profile.continue_saved());
+    let cash = profile.world.credits_tenths();
+    ok(profile.command(Action::Module(ModuleAction::Purchase {
+        kind: ModuleKind::ExtraEnergyUnit,
+    })));
+    assert_eq!(
+        profile.world.credits_tenths(),
+        cash.map(|value| value - 72000)
+    );
+    let items = profile
+        .world
+        .modular_equipment_snapshot()
+        .unwrap_or_else(|| panic!("owned modules"))
+        .items;
+    let paid = items
+        .iter()
+        .find(|item| {
+            item.kind == ModuleKind::ExtraEnergyUnit
+                && matches!(item.provenance, ModuleProvenance::Paid { .. })
+        })
+        .unwrap_or_else(|| panic!("paid Extra unit"))
+        .id;
+    let basic = items
+        .iter()
+        .find(|item| item.kind == ModuleKind::BasicEnergySystem)
+        .unwrap_or_else(|| panic!("born energy system"))
+        .id;
+    ok(profile.command(Action::Module(ModuleAction::Install {
+        item: basic,
+        replacing: Some(paid),
+    })));
+    let mut app = App::with_profile(profile);
+    launched(&mut app);
+    app.game_key(KeyCode::KeyY);
+    assert!(
+        app.notice.text.as_deref().is_some_and(
+            |s| s.starts_with("Basic Energy System |") && s.ends_with("Recharge 4.2/s")
+        )
+    );
+    drop(app);
+
+    // Launch and inspection did not write a save. Reopen the last paid fitting at berth.
+    let mut profile = open(&directory.0);
+    ok(profile.continue_saved());
+    ok(profile.command(Action::Module(ModuleAction::Install {
+        item: paid,
+        replacing: Some(basic),
+    })));
+    let mut app = App::with_profile(profile);
+    launched(&mut app);
+    let tick = app.game.world.snapshot().tick;
+    ok(app.game.world.request_fire_front_laser(tick));
+    ok(app.game.world.step(FlightInput::default()));
+    app.game_key(KeyCode::KeyY);
+    let reading = app.notice.text.clone();
+    assert_eq!(
+        reading.as_deref(),
+        Some("Extra Energy Unit | Energy 379.14/380 | Recharge 8.4/s")
+    );
+    ok(app.game.save());
+    drop(app);
+
+    let mut profile = open(&directory.0);
+    ok(profile.continue_saved());
+    let modules = profile
+        .world
+        .modular_equipment_snapshot()
+        .unwrap_or_else(|| panic!("cold modules"));
+    assert!(
+        modules
+            .items
+            .iter()
+            .any(|item| item.id == paid && item.slot == Some(ModuleSlot::Energy))
+    );
+    let mut app = App::with_profile(profile);
+    let bytes = ok(app.game.world.save_bytes());
+    app.game_key(KeyCode::KeyY);
+    assert_eq!(app.notice.text, reading);
+    assert_eq!(ok(app.game.world.save_bytes()), bytes);
+}
+
 #[test]
 fn flight_mining_shortcut_and_audio_chord_have_distinct_effects() {
     use meridian_core::{TargetIdentity, XyzzyAction, equipment::WorkTargetId};
@@ -740,6 +1216,17 @@ fn flight_mining_shortcut_and_audio_chord_have_distinct_effects() {
         TargetIdentity::Work(WorkTargetId::Asteroid(_))
     ));
     assert_eq!(app.audio_help_line(), sound);
+
+    let salvage = key(
+        &mut app,
+        KeyCode::KeyV,
+        ElementState::Pressed,
+        false,
+        Some("V"),
+    );
+    app.game_key(salvage.unwrap_or_else(|| panic!("flight salvage shortcut")));
+    assert_eq!(app.notice.text.as_deref(), Some("No recoverable wrecks"));
+    assert_eq!(app.game.world.targeting_snapshot(), Some(selected.clone()));
 
     app.modifiers = ModifiersState::CONTROL | ModifiersState::SHIFT;
     assert_eq!(
@@ -1072,7 +1559,7 @@ fn active_callback_uses_held_axes_and_fire_on_actual_advanced_ticks() {
         &mut reference,
         input,
         2,
-        true,
+        &mut super::FireIntent::Contextual,
         &mut expected_pulse,
         &mut None,
         || {},
@@ -1631,6 +2118,53 @@ fn docked_exterior(directory: &TestDirectory) -> App {
 }
 
 #[test]
+fn mining_cue_keeps_flight_lesson_guidance_and_remains_in_status() {
+    use crate::hud::cockpit::notice::Placement;
+
+    let directory = TestDirectory::new();
+    let mut app = docked_exterior(&directory);
+    let menu = app
+        .docked
+        .as_mut()
+        .unwrap_or_else(|| panic!("station menu"));
+    ok(menu.open(&app.game.world, ui::Screen::System));
+    paint(&mut app);
+    app.menu_input(ui::Input::Key(ui::Key::NextBody));
+    paint(&mut app);
+    app.menu_input(ui::Input::Key(ui::Key::BodyRoute));
+    paint(&mut app);
+    app.menu_input(ui::Input::Key(ui::Key::Back));
+    assert!(!app.menu_active());
+    launched(&mut app);
+    app.notice = Default::default();
+    let cue = app
+        .active_mining_cue()
+        .unwrap_or_else(|| panic!("local cue"));
+    let cockpit = ok(app.prepare_presentation(true, None, 0.0, |_| None));
+    assert_eq!(cockpit.hud_lines.as_slice(), std::slice::from_ref(&cue));
+
+    app.notice_placement = Placement::StatusOnly;
+    ok(app
+        .game
+        .command(crate::session::Action::FlightLessonDetails));
+    let lesson = crate::flight_lesson::line(&app.game.world);
+    let panel = ok(app.prepare_presentation(true, None, 0.0, |_| None));
+    assert!(panel.hud_lines.contains(&lesson));
+    assert!(
+        !panel
+            .hud_lines
+            .iter()
+            .any(|line| line.contains(cue.as_str()))
+    );
+    assert!(
+        app.flight_status_panel()
+            .lines
+            .iter()
+            .any(|line| line.contains("Mining cue:"))
+    );
+}
+
+#[test]
 fn ordinary_docked_exterior_clears_timed_feedback_above_the_instruments() {
     let directory = TestDirectory::new();
     let mut app = docked_exterior(&directory);
@@ -2183,4 +2717,448 @@ fn shift_j_shows_the_actual_earned_cabin_journey_after_cold_profile_continue() {
             .any(|line| line == "cabin journey family trace")
     );
     assert_eq!(ok(app.game.world.save_bytes()), before);
+}
+
+#[test]
+fn c01_charter_journal_and_station_desk_share_review_and_cold_mandate() {
+    let directory = TestDirectory::new();
+    let mut app = app(&directory);
+    let before = ok(app.game.world.save_bytes());
+    app.modifiers = winit::keyboard::ModifiersState::SHIFT;
+    assert!(app.route_help(KeyCode::KeyJ, false, None));
+    assert!(app.route_help(KeyCode::KeyI, false, None));
+    assert!(app.charter_review.is_some());
+    assert!(app.route_help(KeyCode::Escape, false, None));
+    assert_eq!(ok(app.game.world.save_bytes()), before);
+    assert!(app.route_help(KeyCode::KeyI, false, None));
+    assert!(app.charter_review.is_some());
+    assert!(app.route_help(KeyCode::Escape, false, None));
+    assert!(app.open_menu_key(KeyCode::Digit4));
+    assert!(app.route_help(KeyCode::KeyI, false, None));
+    assert!(app.charter_review.is_some());
+    assert!(app.route_help(KeyCode::Enter, false, None));
+    let mandate = app.game.world.charter_mandate();
+    assert!(mandate.is_some());
+    drop(app);
+    let mut reopened = open(&directory.0);
+    ok(reopened.continue_saved());
+    assert_eq!(mandate, reopened.world.charter_mandate());
+    let (review, panel) = reopened.charter_review_panel();
+    assert!(review.is_none());
+    assert!(panel.lines.iter().any(|line| line.contains("G01-S007")));
+    assert_eq!(
+        reopened
+            .world
+            .unwritten_route_clue_progress()
+            .map(|p| p.earned.len()),
+        Some(0)
+    );
+}
+
+mod charter_journey;
+
+#[test]
+fn cold_cedamar_commander_reviews_backs_out_and_settles_the_earned_offer() {
+    let arrival =
+        include_bytes!("../../../../integration/g13-mutual-contribution/cedamar-arrival.meridian");
+    for (action, count, cost) in [(KeyCode::Enter, 1, 5000), (KeyCode::KeyX, 0, 0)] {
+        let directory = TestDirectory::new();
+        let slot = directory.0.join("commander.meridian");
+        ok(std::fs::write(&slot, arrival));
+        let mut profile = open(&directory.0);
+        ok(profile.continue_saved());
+        let cash = profile
+            .world
+            .credits_tenths()
+            .unwrap_or_else(|| panic!("commander account required"));
+        let mut app = App::with_profile(profile);
+        app.show_station_commander();
+        assert!(app.commander_key(KeyCode::KeyR));
+        let frame = ok(app.docked_frame(10.0, |_| Some([640., 480.])))
+            .unwrap_or_else(|| panic!("Commander review required"));
+        assert!(
+            frame
+                .labels
+                .iter()
+                .any(|label| label.text == "Donate 500 CR from your wallet.")
+        );
+        assert!(app.commander_key(KeyCode::KeyB));
+        assert!(app.contribution_review.is_none());
+        assert_eq!(ok(std::fs::read(&slot)), arrival.as_slice());
+        assert!(app.commander_key(KeyCode::KeyR));
+        assert!(app.commander_key(action));
+        drop(app);
+        let mut reopened = open(&directory.0);
+        ok(reopened.continue_saved());
+        assert_eq!(reopened.world.mutual_contribution_count(), count);
+        assert_eq!(reopened.world.credits_tenths(), Some(cash - cost));
+        assert!(reopened.world.review_mutual_contribution().is_none());
+    }
+}
+
+#[test]
+fn glass_meridian_venn_commander_keys_review_back_confirm_and_continue() {
+    let directory = TestDirectory::new();
+    let slot = directory.0.join("commander.meridian");
+    let eligible =
+        include_bytes!("../../../meridian-core/tests/fixtures/glass-meridian-eligible-v17.bin");
+    ok(std::fs::write(&slot, eligible));
+    let mut profile = open(&directory.0);
+    ok(profile.continue_saved());
+    let mut app = App::with_profile(profile);
+    app.commander_open = true;
+    assert!(app.commander_key(KeyCode::KeyV));
+    let viewport = ui::Viewport::new(800.0, 600.0).unwrap_or_else(|| panic!("viewport"));
+    assert!(app.venn_review.is_some());
+    let terms = ui::commander_frame(
+        &app.game,
+        viewport,
+        None,
+        ui::CommanderDesk::Venn,
+        None,
+        None,
+        None,
+    );
+    assert!(
+        terms
+            .labels
+            .iter()
+            .any(|line| line.text.contains("Captain Elara Venn"))
+    );
+    assert!(
+        terms
+            .labels
+            .iter()
+            .any(|line| line.text.contains("4,800 CR"))
+    );
+    assert!(app.commander_key(KeyCode::KeyB));
+    assert!(app.venn_review.is_none());
+    assert_eq!(ok(std::fs::read(&slot)), eligible);
+    assert!(app.commander_key(KeyCode::KeyV));
+    app.focused = false;
+    app.reset_input();
+    assert!(app.venn_review.is_none());
+    assert_eq!(ok(std::fs::read(&slot)), eligible);
+    app.focused = true;
+    assert!(app.commander_key(KeyCode::KeyV));
+    assert!(app.commander_key(KeyCode::Enter));
+    assert!(app.game.world.glass_meridian_accepted());
+    drop(app);
+    let mut reopened = open(&directory.0);
+    ok(reopened.continue_saved());
+    assert!(reopened.world.glass_meridian_accepted());
+    assert!(reopened.review_venn().is_err());
+    assert_eq!(reopened.world.credits_tenths(), Some(13_639));
+    let charter = ok(reopened.world.review_charter_inquiry());
+    ok(reopened.confirm_charter(charter));
+    let mandate = reopened.world.charter_mandate();
+    assert!(mandate.is_some());
+    drop(reopened);
+
+    let mut reopened = open(&directory.0);
+    ok(reopened.continue_saved());
+    assert!(reopened.world.glass_meridian_accepted());
+    assert_eq!(reopened.world.charter_mandate(), mandate);
+    assert_eq!(reopened.world.credits_tenths(), Some(13_639));
+}
+
+#[test]
+fn avenor_defensive_consent_cancel_and_close_use_normal_station_keys_and_storage() {
+    let directory = TestDirectory::new();
+    let mut app = app(&directory);
+    let path = directory.0.join("commander.meridian");
+    ok(app.game.save());
+    let opening = ok(std::fs::read(&path));
+    app.modifiers = winit::keyboard::ModifiersState::SHIFT;
+    assert!(app.route_training_shortcut(KeyCode::Digit6, false));
+    assert_eq!(
+        app.game
+            .session
+            .pending_defensive
+            .map(|review| review.action()),
+        Some(meridian_core::DefensiveAction::Accept)
+    );
+    app.game_key(KeyCode::KeyB);
+    assert_eq!(ok(std::fs::read(&path)), opening);
+    assert_eq!(app.game.world.defensive_snapshot().attempts, 0);
+    assert!(app.route_training_shortcut(KeyCode::Digit6, false));
+    let previous = directory.0.join("previous-slot");
+    ok(std::fs::rename(&path, &previous));
+    ok(std::fs::create_dir(&path));
+    app.game_key(KeyCode::Enter);
+    assert_eq!(app.game.world.defensive_snapshot().attempts, 0);
+    assert_eq!(ok(std::fs::read(&previous)), opening);
+    ok(std::fs::remove_dir(&path));
+    ok(std::fs::rename(&previous, &path));
+    assert!(app.route_training_shortcut(KeyCode::Digit6, false));
+    app.game_key(KeyCode::Enter);
+    assert!(app.game.world.defensive_snapshot().active);
+    let accepted = app.game.world.defensive_snapshot();
+    drop(app);
+    let mut restored = open(&directory.0);
+    ok(restored.continue_saved());
+    assert_eq!(restored.world.defensive_snapshot(), accepted);
+    let mut app = App::with_profile(restored);
+    app.modifiers = winit::keyboard::ModifiersState::SHIFT;
+    assert!(app.route_training_shortcut(KeyCode::Digit7, false));
+    app.game_key(KeyCode::Enter);
+    assert_eq!(
+        app.game.world.defensive_snapshot().last_outcome,
+        Some(meridian_core::DefensiveOutcome::Abandoned)
+    );
+    assert!(app.route_training_shortcut(KeyCode::Digit8, false));
+    assert!(
+        app.game
+            .lines(true, None)
+            .iter()
+            .any(|s| s.contains("DEFENSIVE FLIGHT"))
+    );
+}
+
+#[test]
+fn measured_extraction_desk_reviews_and_settles_actual_earned_property() {
+    let permit = include_bytes!(
+        "../../../../integration/g12-measured-extraction/avenor-before-permit.meridian"
+    );
+    let raw = include_bytes!(
+        "../../../../integration/g12-measured-extraction/renas-before-grading.meridian"
+    );
+    for (bytes, titles) in [
+        (permit.as_slice(), &["Measured extraction permit"][..]),
+        (
+            raw.as_slice(),
+            &["Grade twelve measured fragments", "Deliver graded products"][..],
+        ),
+    ] {
+        let directory = TestDirectory::new();
+        let slot = directory.0.join("commander.meridian");
+        ok(std::fs::write(&slot, bytes));
+        let mut profile = open(&directory.0);
+        ok(profile.continue_saved());
+        let cash = profile.world.credits_tenths();
+        for title in titles {
+            let mut app = App::with_profile(profile);
+            app.show_station_commander();
+            let before = ok(std::fs::read(&slot));
+            assert!(app.commander_key(KeyCode::KeyM));
+            let frame = ok(app.docked_frame(10., |_| Some([640., 480.])))
+                .unwrap_or_else(|| panic!("missing Commander desk"));
+            assert!(frame.labels.iter().any(|label| label.text == *title));
+            assert!(app.commander_key(KeyCode::KeyB));
+            assert_eq!(ok(std::fs::read(&slot)), before);
+            assert!(app.commander_key(KeyCode::KeyM));
+            assert!(app.commander_key(KeyCode::Enter));
+            drop(app);
+            profile = open(&directory.0);
+            ok(profile.continue_saved());
+        }
+        let reward = if titles.len() == 2 { 8900 } else { 0 };
+        assert_eq!(profile.world.credits_tenths(), cash.map(|c| c + reward));
+    }
+}
+
+#[test]
+fn identified_salvage_commander_and_cockpit_use_the_earned_durable_profiles() {
+    use meridian_core::{PellAction, PellBody, TargetIdentity, equipment::WorkTargetId};
+    let desk = include_bytes!(
+        "../../../../integration/g09-identified-salvage/avenor-before-permission.meridian"
+    );
+    let directory = TestDirectory::new();
+    let slot = directory.0.join("commander.meridian");
+    ok(std::fs::write(&slot, desk));
+    let mut profile = open(&directory.0);
+    ok(profile.continue_saved());
+    let mut app = App::with_profile(profile);
+    app.show_station_commander();
+    assert!(app.commander_key(KeyCode::KeyJ));
+    let frame = ok(app.docked_frame(10., |_| Some([640., 480.])))
+        .unwrap_or_else(|| panic!("Missing PELL review"));
+    assert!(
+        frame
+            .labels
+            .iter()
+            .any(|s| s.text == "Identified salvage permission")
+    );
+    assert!(app.commander_key(KeyCode::KeyB));
+    assert_eq!(ok(std::fs::read(&slot)), desk);
+    assert!(app.commander_key(KeyCode::KeyJ));
+    ok(app.game.world.step(meridian_core::FlightInput::default()));
+    assert!(app.commander_key(KeyCode::Enter));
+    assert_eq!(app.game.world.pell_custody(), Some([false, false]));
+    let cash = app.game.world.credits_tenths();
+    assert!(app.commander_key(KeyCode::KeyK));
+    assert!(app.commander_key(KeyCode::Enter));
+    assert!(app.game.world.review_pell(PellAction::Accept).is_none());
+    assert_eq!(app.game.world.credits_tenths(), cash);
+    assert!(!app.game.world.pell_clue());
+    drop(app);
+    let approach = include_bytes!(
+        "../../../../integration/g09-identified-salvage/renas-regulator-approach.meridian"
+    );
+    ok(std::fs::write(&slot, approach));
+    let mut profile = open(&directory.0);
+    ok(profile.continue_saved());
+    let mut app = App::with_profile(profile);
+    let world = &mut app.game.world;
+    for _ in world.scanner_targets() {
+        ok(world.cycle_scanner_target(world.snapshot().tick, [1280, 720]));
+        if world.targeting_snapshot().is_some_and(|t|matches!(t.identity,TargetIdentity::Work(WorkTargetId::Pell(id)) if id.body==PellBody::Regulator)){break;}
+    }
+    if !world.pilot_operates_selected_tool() {
+        ok(world.toggle_scanner_assistance());
+    }
+    assert!(app.use_manual_tool().is_some());
+    drop(app);
+    let mut profile = open(&directory.0);
+    ok(profile.continue_saved());
+    assert_eq!(profile.world.pell_custody(), Some([true, true]));
+}
+
+#[test]
+fn external_isolation_commander_reviews_and_cockpit_meter_survive_cold_continue() {
+    use meridian_core::{Feeder, IsolationAction, equipment::WorkTargetId};
+    let directory = TestDirectory::new();
+    let slot = directory.0.join("commander.meridian");
+    let desk = include_bytes!(
+        "../../../../integration/g11-external-isolation/avenor-before-loan.meridian"
+    );
+    ok(std::fs::write(&slot, desk));
+    let mut p = open(&directory.0);
+    ok(p.continue_saved());
+    let mut app = App::with_profile(p);
+    app.show_station_commander();
+    assert!(app.commander_key(KeyCode::KeyV));
+    assert!(app.isolation_review.is_none());
+    app.modifiers = winit::keyboard::ModifiersState::SHIFT;
+    assert!(app.commander_key(KeyCode::KeyV));
+    let frame = ok(app.docked_frame(10., |_| Some([640., 480.])))
+        .unwrap_or_else(|| panic!("missing loan review"));
+    assert!(
+        frame
+            .labels
+            .iter()
+            .any(|l| l.text.contains("isolation programmer"))
+    );
+    assert!(app.commander_key(KeyCode::KeyB));
+    assert_eq!(ok(std::fs::read(&slot)), desk);
+    assert!(app.commander_key(KeyCode::KeyV));
+    assert!(app.commander_key(KeyCode::Enter));
+    assert_eq!(app.game.world.isolation_cargo(), 1);
+    assert!(app.commander_key(KeyCode::KeyY));
+    assert!(app.commander_key(KeyCode::Enter));
+    assert_eq!(app.game.world.isolation_cargo(), 0);
+    assert!(!app.game.world.isolation_clue());
+    drop(app);
+    let approach = include_bytes!(
+        "../../../../integration/g11-external-isolation/renas-primary-approach.meridian"
+    );
+    ok(std::fs::write(&slot, approach));
+    let mut p = open(&directory.0);
+    ok(p.continue_saved());
+    let mut app = App::with_profile(p);
+    for _ in app.game.world.scanner_targets() {
+        app.game_key(KeyCode::Tab);
+        if app
+            .game
+            .world
+            .selected_work_target()
+            .is_some_and(|t| matches!(t.id,WorkTargetId::Feeder(id) if id.role==Feeder::Primary))
+        {
+            break;
+        }
+    }
+    assert!(
+        app.game
+            .world
+            .selected_work_target()
+            .is_some_and(|t| matches!(t.id,WorkTargetId::Feeder(id) if id.role==Feeder::Primary))
+    );
+    app.game_key(KeyCode::Enter);
+    app.game_key(KeyCode::Enter);
+    for _ in 0..20 {
+        ok(app.game.world.step(Default::default()));
+    }
+    app.game_key(KeyCode::KeyQ);
+    for _ in 0..10 {
+        ok(app.game.world.step(Default::default()));
+    }
+    assert_eq!(
+        app.game
+            .world
+            .feeder_meter(Feeder::Primary)
+            .map(|s| s.work_ticks),
+        Some(20)
+    );
+    app.game_key(KeyCode::Enter);
+    app.game_key(KeyCode::Enter);
+    for _ in 20..1200 {
+        ok(app.game.world.step(Default::default()));
+    }
+    ok(app.game.commit_feeder_transition());
+    drop(app);
+    let mut p = open(&directory.0);
+    ok(p.continue_saved());
+    let m = p
+        .world
+        .feeder_meter(Feeder::Primary)
+        .unwrap_or_else(|| panic!("missing canonical feeder"));
+    assert!(m.open && !m.verified);
+    assert_eq!(m.verification_ticks, 0);
+    assert!(p.world.review_isolation(IsolationAction::Return).is_none());
+}
+
+#[test]
+fn survey_commander_reviews_and_publishes_the_earned_avenor_save() {
+    let permission = include_bytes!(
+        "../../../../integration/g10-consented-survey/avenor-before-permission.meridian"
+    );
+    let reception = include_bytes!(
+        "../../../../integration/g10-consented-survey/avenor-three-readings.meridian"
+    );
+    for (bytes, title, increase) in [
+        (permission.as_slice(), "Consent to orbital survey", 0),
+        (reception.as_slice(), "Submit the orbital survey", 7300),
+    ] {
+        let directory = TestDirectory::new();
+        let slot = directory.0.join("commander.meridian");
+        ok(std::fs::write(&slot, bytes));
+        let mut profile = open(&directory.0);
+        ok(profile.continue_saved());
+        let cash = profile
+            .world
+            .credits_tenths()
+            .unwrap_or_else(|| panic!("earned account"));
+        let mut app = App::with_profile(profile);
+        app.show_station_commander();
+        assert!(app.commander_key(KeyCode::KeyY));
+        let frame = ok(app.docked_frame(10.0, |_| Some([640., 480.])))
+            .unwrap_or_else(|| panic!("Commander screen"));
+        assert!(frame.labels.iter().any(|label| label.text == title));
+        assert!(app.commander_key(KeyCode::KeyB));
+        assert_eq!(ok(std::fs::read(&slot)), bytes);
+        assert!(app.commander_key(KeyCode::KeyY));
+        assert!(app.commander_key(KeyCode::Enter));
+        drop(app);
+        let mut reopened = open(&directory.0);
+        ok(reopened.continue_saved());
+        assert_eq!(reopened.world.credits_tenths(), Some(cash + increase));
+        assert_eq!(
+            reopened
+                .world
+                .review_consented_survey(meridian_core::SurveyAction::Cancel)
+                .is_some(),
+            increase == 0
+        );
+        assert_eq!(
+            reopened
+                .world
+                .unwritten_route_clue_progress()
+                .unwrap_or_else(|| panic!("clues"))
+                .earned
+                .iter()
+                .filter(|clue| clue.clue_id == "consented-survey-family-trace")
+                .count(),
+            usize::from(increase != 0)
+        );
+    }
 }

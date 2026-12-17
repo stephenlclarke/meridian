@@ -1,0 +1,32 @@
+{
+  "base": "4f838600780d534ca464fd595656244061a33f3c",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "5c6b52e01e936bb1e1a3092fd54f12ca25b9cf0e98911c5857339cdaac86e0fa",
+      "afterSHA256": "2e03279aff96ea7d4f68e0d43a55b5532ebf041051afb411f6f7a446ee4094d1",
+      "hunks": [
+        {
+          "offset": 627,
+          "before": "",
+          "after": "pub use goshawk_validation::MoleProspectorApproachSnapshot;\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "9f5e1edacd77a29e51199b1917f8fa689600c3e1cda33ec05dadf6407d8acbdc",
+      "afterSHA256": "98aba1edac1acedb7161cdc5df2810ba6f60e55ca9ed9aff39777859be3eb01a",
+      "hunks": [
+        {
+          "offset": 1735,
+          "before": "",
+          "after": "pub mod mole_prospector;\n"
+        },
+        {
+          "offset": 3028,
+          "before": "",
+          "after": "pub use flight::MoleProspectorApproachSnapshot;\n"
+        }
+      ]
+    }
+  }
+}

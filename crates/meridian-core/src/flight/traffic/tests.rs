@@ -185,7 +185,7 @@ fn active_t02_retains_player_identity_incident_refusal_and_freezes_incoming_npc_
         contact: PulseContact::Npc { id, distance: 1.0 },
     };
     assert_eq!(
-        w.prepare_traffic_pulse(shot, 1),
+        w.prepare_traffic_pulse(shot, 1, None),
         Err(FireError::ProtectedTraffic)
     );
     assert_eq!(ok(w.save_bytes()), before);

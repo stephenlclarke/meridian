@@ -14,7 +14,7 @@ impl FlightView {
             Self::Front => u8::MAX,
         }
     }
-    pub(super) fn laser_ray(self, body: RigidPose) -> RigidPose {
+    pub(crate) fn laser_ray(self, body: RigidPose) -> RigidPose {
         let neg = |v: Vec3| Vec3::new(-v.x, -v.y, -v.z);
         let b = body.orientation;
         let (x, z) = match self {
@@ -352,5 +352,301 @@ mod tests {
             cold(&w).selected_laser_snapshot(),
             w.selected_laser_snapshot()
         );
+    }
+    #[test]
+    fn sh171_lasers_all_side_mounts_hit_the_pinned_station_trim_after_public_steering() {
+        use crate::PulseContact;
+        use crate::flight::missiles::tests::{fly_axis, stop};
+        use crate::flight::practice::tests::aim_at;
+
+        let mut world = ok(World::new_commander(31831));
+        issue(&mut world);
+        launch(&mut world);
+        stop(&mut world);
+        // Original station trim faces 482/483 span this strip in front of the port.
+        fly_axis(&mut world, 0, (68.12 + 70.12) / 2.0, 0.25);
+        for (facing, forward_x, forward_z) in [
+            (FlightView::Left, -10_000.0, 0.0),
+            (FlightView::Right, 10_000.0, 0.0),
+            (FlightView::Rear, 0.0, 10_000.0),
+        ] {
+            let [x, y, z] = world.snapshot().position.map(f64::from);
+            aim_at(&mut world, Vec3::new(x + forward_x, y, z + forward_z));
+            select(&mut world, facing);
+            let body = world.snapshot();
+            let firing_pose = super::super::flight_pose(body.position, body.orientation)
+                .unwrap_or_else(|| panic!("valid flight pose"));
+            let ray = facing.laser_ray(firing_pose);
+            let distance = (136.32 - ray.position.z) / ray.orientation.z.z;
+            let point = ray.position.add(ray.orientation.z.scale(distance));
+            assert!(distance > 0.0 && distance < crate::PULSE_RANGE);
+            assert!((68.12..70.12).contains(&point.x) && point.y.abs() < 48.384);
+
+            let fit = world
+                .selected_laser_snapshot()
+                .unwrap_or_else(|| panic!("issued mount"));
+            let shot = ok(world.request_fire_selected_laser(body.tick));
+            assert!(matches!(shot.contact, PulseContact::StationBlocked { .. }));
+            assert_eq!(shot.fitted_item_id, fit.fitted_item_id);
+            assert!((shot.end.z - 136.32).abs() < 1e-6);
+            assert_eq!(world.snapshot().orientation, body.orientation);
+            let impact = world
+                .combat_snapshot()
+                .and_then(|state| state.last_ordinary_impact)
+                .unwrap_or_else(|| panic!("ordinary station impact"));
+            assert_eq!((impact.item, impact.point), (fit.fitted_item_id, shot.end));
+
+            world = cold(&world);
+            assert_eq!(world.selected_laser_snapshot(), Some(fit));
+            assert_eq!(
+                world
+                    .combat_snapshot()
+                    .and_then(|state| state.last_ordinary_impact),
+                Some(impact)
+            );
+            step(&mut world, fit.cooldown_ticks_per_shot);
+        }
+    }
+
+    #[test]
+    fn sh171_lasers_rear_mount_hits_the_original_practice_beacon_in_clear_sight() {
+        use crate::PulseContact;
+        use crate::flight::missiles::tests::stop;
+        use crate::flight::practice::tests::{aim_at, consent};
+
+        let mut world = ok(World::new_commander(31833));
+        issue(&mut world);
+        consent(&mut world);
+        launch(&mut world);
+        stop(&mut world);
+        let target = world
+            .practice_snapshot()
+            .and_then(|state| state.beacons)
+            .unwrap_or_else(|| panic!("three genuine practice beacons"))[1];
+        let [x, y, z] = world.snapshot().position.map(f64::from);
+        aim_at(
+            &mut world,
+            Vec3::new(
+                2.0 * x - target.pose.position.x,
+                y,
+                2.0 * z - target.pose.position.z,
+            ),
+        );
+        select(&mut world, FlightView::Rear);
+        let fit = world
+            .selected_laser_snapshot()
+            .unwrap_or_else(|| panic!("issued rear laser"));
+        let shot = ok(world.request_fire_selected_laser(world.snapshot().tick));
+        assert!(
+            matches!(shot.contact, PulseContact::PracticeBeacon { id, first_hit: true, .. }
+            if id == target.id)
+        );
+        assert_eq!(shot.fitted_item_id, fit.fitted_item_id);
+
+        select(&mut world, FlightView::Front);
+        let restored = cold(&world);
+        let practice = restored
+            .practice_snapshot()
+            .unwrap_or_else(|| panic!("continued practice"));
+        assert_eq!(practice.first_hits, 1);
+        assert_eq!(restored.laser_mount_snapshot(FlightView::Rear), Some(fit));
+
+        let mut world = restored;
+        crate::flight::missiles::tests::dock(&mut world);
+        let tick = world.snapshot().tick;
+        let closure = ok(world.review_practice_closure(tick));
+        ok(world.prepare_practice_closure(closure, tick)).commit();
+        let closed = world
+            .practice_ledger_snapshot()
+            .unwrap_or_else(|| panic!("closed practice"));
+        assert_eq!(closed.attempts.len(), 1);
+        assert_eq!(closed.attempts[0].first_hits, 1);
+        assert_eq!(
+            closed.attempts[0].outcome,
+            Some(crate::PracticeOutcome::Abandoned)
+        );
+
+        consent(&mut world);
+        let retried = world
+            .practice_ledger_snapshot()
+            .unwrap_or_else(|| panic!("retried practice"));
+        assert_eq!(retried.attempts.len(), 2);
+        assert_eq!(retried.attempts[0], closed.attempts[0]);
+        let continued = cold(&world);
+        assert_eq!(continued.practice_ledger_snapshot(), Some(retried));
+        assert_eq!(continued.practice_snapshot(), world.practice_snapshot());
+    }
+
+    #[test]
+    fn sh171_lasers_rear_ray_hits_station_wall_before_the_original_practice_beacon() {
+        use crate::PulseContact;
+        use crate::flight::missiles::tests::{fly_axis, stop};
+        use crate::flight::practice::tests::{aim_at, consent};
+
+        let mut world = ok(World::new_commander(31832));
+        issue(&mut world);
+        consent(&mut world);
+        launch(&mut world);
+        stop(&mut world);
+        let target = world
+            .practice_snapshot()
+            .and_then(|state| state.beacons)
+            .unwrap_or_else(|| panic!("three genuine practice beacons"))[2];
+        fly_axis(&mut world, 0, 1000.0, 4.0);
+        fly_axis(&mut world, 2, -1000.0, 4.0);
+        // Original back wall faces 384/387 share the edge used to aim for its middle.
+        let wall = Vec3::new((105.632 + 96.8) / 2.0, 0.0, (-112.0 - 76.16) / 2.0);
+        let z = f64::from(world.snapshot().position[2]);
+        let x = wall.x
+            + (target.pose.position.x - wall.x) * (z - wall.z) / (target.pose.position.z - wall.z);
+        fly_axis(&mut world, 0, x, 0.25);
+        let [x, y, z] = world.snapshot().position.map(f64::from);
+        aim_at(
+            &mut world,
+            Vec3::new(
+                2.0 * x - target.pose.position.x,
+                y,
+                2.0 * z - target.pose.position.z,
+            ),
+        );
+        select(&mut world, FlightView::Rear);
+        let state = world.snapshot();
+        let body = super::super::flight_pose(state.position, state.orientation)
+            .unwrap_or_else(|| panic!("valid flight pose"));
+        let ray = FlightView::Rear.laser_ray(body);
+        let d = ray.orientation.z;
+        let wall_distance = -(35.84 * (ray.position.x - 105.632)
+            + 8.832 * (ray.position.z + 112.0))
+            / (35.84 * d.x + 8.832 * d.z);
+        let beacon_distance = (target.pose.position.z - ray.position.z) / d.z;
+        let wall_z = ray.position.z + wall_distance * d.z;
+        assert!(wall_distance > 0.0 && (-112.0..-76.16).contains(&wall_z));
+        assert!(wall_distance < beacon_distance && beacon_distance < crate::PULSE_RANGE);
+        assert!(
+            (ray.position.x + beacon_distance * d.x - target.pose.position.x).abs()
+                < crate::PRACTICE_HALF_SIDE
+        );
+        assert!(
+            (ray.position.y + beacon_distance * d.y - target.pose.position.y).abs()
+                < crate::PRACTICE_HALF_SIDE
+        );
+
+        let shot = ok(world.request_fire_selected_laser(state.tick));
+        let PulseContact::StationBlocked { distance } = shot.contact else {
+            panic!("pinned back wall refused the rear ray: {:?}", shot.contact);
+        };
+        assert!(
+            (distance - wall_distance).abs() < 1e-5,
+            "actual contact distance {distance} differs from the source wall intersection {wall_distance}"
+        );
+        let expected = ray.position.add(d.scale(wall_distance));
+        assert!(shot.end.subtract(expected).length() < 1e-5);
+        let impact = world
+            .combat_snapshot()
+            .and_then(|state| state.last_ordinary_impact)
+            .unwrap_or_else(|| panic!("station impact"));
+        assert_eq!((impact.item, impact.point), (shot.fitted_item_id, shot.end));
+
+        let restored = cold(&world);
+        let practice = restored
+            .practice_snapshot()
+            .unwrap_or_else(|| panic!("continued practice"));
+        assert_eq!(practice.status, crate::PracticeStatus::Failed);
+        assert_eq!(practice.first_hits, 0);
+        assert_eq!(
+            restored.practice.and_then(|record| record.ordinary_hit),
+            Some(impact)
+        );
+        assert_eq!(restored.selected_laser_view(), FlightView::Rear);
+    }
+
+    #[test]
+    fn sh171_right_laser_reaches_the_actual_attacker_and_preserves_cargo_after_continue() {
+        use crate::PulseContact;
+        use crate::flight::missiles::tests::{fly_axis, stop};
+        use crate::station_services::{Command, CommodityId};
+
+        let mut world = ok(World::new_commander(12001));
+        issue(&mut world);
+        let tick = world.snapshot().tick;
+        ok(world.request_station_service(Command::BuyFood, tick));
+        launch(&mut world);
+        stop(&mut world);
+        fly_axis(&mut world, 0, -600.0, 10.0);
+        let attacker = (0..24_000)
+            .find_map(|_| {
+                ok(world.step(FlightInput::default()));
+                let hit = world.traffic_snapshot()?.last_player_hit?;
+                (hit.world_tick == world.snapshot().tick).then_some(hit.attacker)
+            })
+            .unwrap_or_else(|| panic!("the ordinary trader route did not produce an attacker"));
+        select(&mut world, FlightView::Right);
+        let fit = world
+            .selected_laser_snapshot()
+            .unwrap_or_else(|| panic!("issued right laser"));
+        let credits = world.credits_tenths();
+        let food = world.commodity_quantity(CommodityId::Food);
+        let actor = |w: &World| {
+            w.traffic_snapshot()
+                .and_then(|traffic| {
+                    traffic
+                        .actors
+                        .into_iter()
+                        .find(|actor| actor.id == attacker)
+                })
+                .unwrap_or_else(|| panic!("actual attacker left before contact"))
+        };
+        let shield = |actor: &crate::traffic::NpcSnapshot| {
+            u32::from(actor.front_shield_hundredths) + u32::from(actor.rear_shield_hundredths)
+        };
+
+        for _ in 0..1_200 {
+            let target = actor(&world);
+            let snapshot = world.snapshot();
+            let body = super::super::flight_pose(snapshot.position, snapshot.orientation)
+                .unwrap_or_else(|| panic!("valid flight pose"));
+            let ray = FlightView::Right.laser_ray(body);
+            if matches!(
+                world.pulse_scene_facing(ray, FlightView::Right),
+                Ok((_, PulseContact::Npc { id, .. }, _)) if id == attacker
+            ) {
+                let shot = ok(world.request_fire_selected_laser(snapshot.tick));
+                assert!(matches!(shot.contact, PulseContact::Npc { id, .. } if id == attacker));
+                assert_eq!(shot.fitted_item_id, fit.fitted_item_id);
+                let after = actor(&world);
+                assert!(shield(&after) < shield(&target));
+                assert!(after.energy_hundredths > 0);
+
+                let restored = cold(&world);
+                assert_eq!(restored.laser_mount_snapshot(FlightView::Right), Some(fit));
+                assert_eq!(shield(&actor(&restored)), shield(&after));
+                assert_eq!(actor(&restored).energy_hundredths, after.energy_hundredths);
+                world.damage.write_legacy_right_naval_tag_for_test();
+                let recovered = ok(World::from_save_bytes(&ok(world.unchecked_test_save())));
+                assert_eq!(ok(recovered.save_bytes()), ok(restored.save_bytes()));
+                for candidate in [&world, &restored, &recovered] {
+                    assert_eq!(candidate.credits_tenths(), credits);
+                    assert_eq!(candidate.commodity_quantity(CommodityId::Food), food);
+                }
+                return;
+            }
+            let station = world
+                .station_data
+                .as_ref()
+                .unwrap_or_else(|| panic!("station geometry"));
+            let aim = ok(station
+                .npc_geometry()
+                .player_planar_aimpoint(target.pose, body.position))
+            .unwrap_or_else(|| panic!("actual attacker has no visible source surface"));
+            let desired = (aim.x - body.position.x).atan2(aim.z - body.position.z)
+                - core::f64::consts::FRAC_PI_2;
+            let current = body.orientation.z.x.atan2(body.orientation.z.z);
+            let error = (desired - current).sin().atan2((desired - current).cos());
+            ok(world.step(FlightInput {
+                yaw: (error / (0.65 / 60.0)).clamp(-1.0, 1.0) as f32,
+                ..FlightInput::default()
+            }));
+        }
+        panic!("right laser never reached the actual attacker's source surface");
     }
 }

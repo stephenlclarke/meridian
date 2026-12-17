@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "id": "airborne-resource-clock",
+  "kind": "inverse",
+  "undoBefore": [
+    "aelavia-naval-energy",
+    "c08-induction-continuation",
+    "equipment-flight-computer",
+    "equipment-fuel-storage",
+    "equipment-hyperspace-drive",
+    "equipment-solar-scoops",
+    "equipment-stock-ecm",
+    "glass-meridian-commission",
+    "glass-meridian-opening",
+    "ordinary-field-relief",
+    "passenger-mission-composition",
+    "scanner-preview",
+    "sealed-dispatch",
+    "trade-lesson-review-repair"
+  ],
+  "undoAfter": [],
+  "manifest": "integration/airborne-resource-clock/PROTECTED-CORE-INVERSE.json",
+  "sha256": "838a4f18ec5d096bd3c2ec95b0f52b9b0335376c2b4115248131716603a135ff",
+  "base": "081ebfa7e3cb87d7dec7089e2db97a3d7f0fc521",
+  "label": "Keep physical and elapsed jump clocks aligned within a launch"
+}

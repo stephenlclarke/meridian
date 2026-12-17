@@ -260,7 +260,10 @@ impl Local {
             });
         }
     }
-    pub(super) fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
+    pub(super) fn decode(
+        r: &mut Reader<'_>,
+        legacy_stop: crate::flight::solar::LegacyStop,
+    ) -> Result<Self, SaveError> {
         let count = usize::from(r.u16()?);
         if count > MAX_VISITS {
             return Err(INVALID);
@@ -280,7 +283,7 @@ impl Local {
                     let mut steps = Vec::with_capacity(n);
                     for _ in 0..n {
                         steps.push(LaunchStep {
-                            motion: Motion::decode(r)?,
+                            motion: Motion::decode_with_legacy_stop(r, legacy_stop)?,
                             traffic: MissileScene::decode(r)?,
                         });
                     }
@@ -548,11 +551,7 @@ impl Local {
         v: &Visit,
         steps: &[LaunchStep],
     ) -> Result<Option<u64>, SaveError> {
-        let start = world
-            .station_at_visit(v.owner.visit)
-            .ok_or(INVALID)?
-            .launch_start()
-            .map_err(|_| INVALID)?;
+        let start = world.historic_launch_start(v.owner.visit)?;
         let mut frame = Snapshot {
             position: start.position,
             orientation: start.orientation,

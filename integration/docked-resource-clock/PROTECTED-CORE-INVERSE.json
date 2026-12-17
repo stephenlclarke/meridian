@@ -1,0 +1,27 @@
+{
+  "base": "86ad14ce61f31c1b7cfc23242fcfc8c4c239667f",
+  "files": {
+    "flight/damage.rs": {
+      "beforeSHA256": "c219ee98feb68f5ed83573535c3e59b2415cd41cec918b31618ab2b799e05cbf",
+      "afterSHA256": "688319fe8cf1344aa7537eeef9080d0a3c5090404685210d3069e643b72efa59",
+      "hunks": [
+        {
+          "offset": 27192,
+          "before": "",
+          "after": "        if world.state.mode == FlightMode::Docked && self.berth_clock(dock_sequence) != Some(end) {\n            return Err(INVALID);\n        }\n"
+        }
+      ]
+    },
+    "flight/damage/tests.rs": {
+      "beforeSHA256": "3ab741266a73ead4179c336a17895aba7bb2ba14fcf5bdf777c7f18e268b7751",
+      "afterSHA256": "0b96a3c5c98deb9982b3982b5892f73ef710627addfd13092e972d3bd05d9609",
+      "hunks": [
+        {
+          "offset": 8208,
+          "before": "",
+          "after": "}\n\n#[test]\nfn docked_resource_clock_cannot_advance_after_the_last_physical_berth() {\n    use crate::FlightMode;\n    use crate::flight::missiles::tests::dock;\n    use crate::flight::persistence::{combat_save_len, pulse_save_start};\n    use crate::flight::practice::tests::{launch, step};\n    use crate::navigation::SystemId;\n\n    let mut world = ok(World::new_commander(7806));\n    assert_eq!(world.combat.physical_tick(), 0);\n    launch(&mut world);\n    ok(world.request_jump(SystemId::RENAS, world.snapshot().tick));\n    for _ in 0..crate::navigation::BASIC_SPOOL_TICKS {\n        step(&mut world, 1);\n    }\n    dock(&mut world);\n    let berth_clock = world.combat.physical_tick();\n    assert!(berth_clock > 0);\n    let dock_tick = world.snapshot().tick;\n    step(&mut world, 3);\n    assert_eq!(world.snapshot().mode, FlightMode::Docked);\n    assert_eq!(world.snapshot().tick, dock_tick + 3);\n    assert_eq!(world.combat.physical_tick(), berth_clock);\n\n    let before = ok(world.save_bytes());\n    let restored = ok(World::decode_saved_world(&before));\n    assert_eq!(restored.combat.physical_tick(), berth_clock);\n    let combat_start = pulse_save_start(&world, &before) - combat_save_len(&world);\n    let clock_start = combat_start + 2 * size_of::<u64>();\n    let clock_end = clock_start + size_of::<u64>();\n    assert_eq!(&before[clock_start..clock_end], &berth_clock.to_le_bytes());\n\n    // Advance only the stored physical clock. At berth the pools are full and\n    // an elapsed replay would otherwise leave those numeric values unchanged.\n    let mut altered = before.clone();\n    altered[clock_start..clock_end].copy_from_slice(&(berth_clock + 1).to_le_bytes());\n    let end = altered.len() - size_of::<u64>();\n    let digest = crate::save::checksum(&altered[..end]);\n    altered[end..].copy_from_slice(&digest.to_le_bytes());\n    assert_eq!(world.restore_bytes(&altered), Err(INVALID));\n    assert_eq!(ok(world.save_bytes()), before);\n"
+        }
+      ]
+    }
+  }
+}

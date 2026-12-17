@@ -1,0 +1,14 @@
+{
+  "name": "objc2-symbols",
+  "version": "0.2.2",
+  "authorsAsPublished": [],
+  "licenseAsPublished": "MIT",
+  "archiveSHA256": "0a684efe3dec1b305badae1a28f6555f6ddd3bb2c2267896782858d5a78404dc",
+  "upstreamVcs": {
+    "git": {
+      "sha1": "e282618be4c3a3b9542957e0c8540e9588472ce8"
+    },
+    "path_in_vcs": "framework-crates/objc2-symbols"
+  },
+  "scope": "Published attribution preserved exactly. No invented author copyright year, replacement licence grant or representation that missing upstream notice files were present."
+}

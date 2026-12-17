@@ -1,0 +1,25 @@
+{
+  "platform": "Linux aarch64 GNU in the local Ubuntu VM",
+  "toolchain": "rustc 1.99.0 (b940084d7 2026-09-28)",
+  "captureCommit": "ec69a6b288ff7bd0dc1f37148a17d7b2948b0820",
+  "captureTree": "c1bf670e0b23690e99203b150fb1ff83e4562af3",
+  "producer": "existing native public-command route with a diagnostic checkpoint export",
+  "driverSHA256": "386ec4fdf2acc4895c84f707b94b8e28ece73a22adc37706384d7712a8f9efa5",
+  "captureLogSHA256": "81bd90fe067a89a7ca671383cdfd19b5ed74604be4c48a8c0cfe3b6aa62bd0ef",
+  "canonicalSHA256": {
+    "cedamar-before-accept.meridian": "c90cb4e93e0ea24e402a85f50b9b4c2e890aae4e5c8b947f35f54de28f778c41",
+    "cedamar-before-boarding.meridian": "84a9ae84e51a256a8985c4dd0f8de40c50d723f1a6a5a44ed78ed943f8a5353e",
+    "celalen-before-reception.meridian": "2ad848f25ef5ddc5850c8f259777f8bc98c52ff477c6abb2cd623fe5c170e3fb",
+    "ilan-approach.meridian": "334d16a481cba394630661347fbb43b2d325d6c7e567a5a18ae62d8ddd2ef374",
+    "neri-approach.meridian": "5f9d07fbb592a0cf9aa58fd188a5310442c020dfb1f93c75810a95893a576613",
+    "record-approach.meridian": "03e3c7bc9f0bb7078de7ff6308cb58295cc486c69b10798fc70b07d0752fe86f"
+  },
+  "nativeSHA256": {
+    "cedamar-before-accept.meridian": "307aff3cce0dbf6998e86988fc4abae88d2ff3492be569e5cacca36827072da1",
+    "cedamar-before-boarding.meridian": "52efb0a414fc47a957671820f46e31ca101acb815f728278f555dc41b542ee83",
+    "celalen-before-reception.meridian": "c54d87ff23bf8c254818dc50970645745f15b2fb9500e478f22203b3dd8ba245",
+    "ilan-approach.meridian": "e21976523fee3f4fffbdb788550203e4303b9fac78da3d1cd18113cf3652c192",
+    "neri-approach.meridian": "94930baec95ec45a5dd11420294d9a9a1717c6c08975ff7d3c8fe979101e5e59",
+    "record-approach.meridian": "84abb73ec7d981b543e7c5d73c55a1dfe6577f2671d7367808b7c6a2f48e03c3"
+  }
+}

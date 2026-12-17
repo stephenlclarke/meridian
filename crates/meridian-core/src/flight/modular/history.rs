@@ -123,6 +123,18 @@ impl History {
         }
     }
 
+    pub(super) fn berth_at_sequence(&self, sequence: u64) -> Option<DockContext> {
+        self.berths
+            .iter()
+            .copied()
+            .find(|b| b.sequence() == sequence)
+    }
+
+    pub(super) fn current_berth_at(&self, tick: u64) -> Option<DockContext> {
+        let end = self.berths.partition_point(|dock| dock.tick() <= tick);
+        end.checked_sub(1).map(|index| self.berths[index])
+    }
+
     pub(super) fn owns_berth(&self, dock: DockContext) -> bool {
         self.berths.contains(&dock)
     }
@@ -183,6 +195,9 @@ impl History {
                     crate::navigation::DockOrigin::InitialStart => {
                         dock.sequence() != 1 || dock.visit() != 1 || dock.tick() != 0
                     }
+                    crate::navigation::DockOrigin::RemoteUtilityEntry => {
+                        !world.utility_berths.contains(*dock)
+                    }
                     crate::navigation::DockOrigin::PhysicalEntry => {
                         dock.sequence() <= 1 || dock.tick() == 0
                     }
@@ -190,9 +205,7 @@ impl History {
             {
                 return Err(INVALID);
             }
-            world
-                .jump_journal
-                .validate_passenger_berth(*dock, dock.tick())?;
+            world.jump_journal.validate_berth_at(*dock, dock.tick())?;
             if let Some(current_offset) = current_offset {
                 let clock = world.damage.berth_clock(dock.sequence()).ok_or(INVALID)?;
                 previous_offset =
@@ -328,6 +341,13 @@ impl State {
     pub(in crate::flight) fn history_active(&self) -> bool {
         self.history.active()
     }
+    pub(in crate::flight) fn rejects_utility_berth(&self, dock: DockContext) -> bool {
+        self.history
+            .berths
+            .first()
+            .is_some_and(|first| dock.sequence() >= first.sequence())
+            && !self.history.owns_berth(dock)
+    }
     pub(in crate::flight) fn has_berth_room(&self) -> bool {
         self.history.has_berth_room()
     }
@@ -375,12 +395,25 @@ impl State {
         let freight = &world.freight_session.as_ref().ok_or(INVALID)?.state;
         let mut changes = Vec::new();
         let mut cargo = 0_i16;
-        for (revision, delta) in markets.cargo_mass_events().into_iter().chain(
-            world
-                .cargo_intakes(self)
-                .into_iter()
-                .filter_map(crate::station_services::CargoIntake::mass_event),
-        ) {
+        for (revision, delta) in markets
+            .cargo_mass_events()
+            .into_iter()
+            .chain(
+                world
+                    .cargo_intakes(self)
+                    .into_iter()
+                    .filter_map(crate::station_services::CargoIntake::mass_event),
+            )
+            .chain(world.cold_chain.mass_events())
+            .chain(world.seeds.mass_events())
+            .chain(world.repair_loop.mass_events())
+            .chain(world.field_relief.mass_events())
+            .chain(world.record_recovery.mass_events())
+            .chain(world.extraction.iter().flat_map(|s| s.mass_events()))
+            .chain(world.pell.iter().flat_map(|s| s.mass_events()))
+            .chain(world.isolation.iter().flat_map(|s| s.mass_events()))
+            .chain(world.c08.mass_events())
+        {
             if revision <= anchor.revision {
                 cargo = cargo.checked_add(delta).ok_or(INVALID)?;
             } else {
@@ -668,6 +701,9 @@ pub(super) fn requires_history(action: ModuleAction) -> bool {
         } | ModuleAction::Passenger(_)
             | ModuleAction::Dispatch(_)
             | ModuleAction::Bonded(_)
+            | ModuleAction::OrbitalOutlook(_)
+            | ModuleAction::OrbitalEvacuation(_)
+            | ModuleAction::Rescue(_)
     )
 }
 

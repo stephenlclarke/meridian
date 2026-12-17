@@ -1,6 +1,10 @@
 //! Controlled Goshawk approaches using one World and the authenticated SH028 station.
 use super::{FlightInput, FlightStart, StepError, World, flight_pose};
 use crate::docking::{RigidPose, Vec3};
+use crate::gazelle::{
+    GAZELLE_CONTRACT_SHA256, GAZELLE_MAX_SPEED_UNITS, GAZELLE_PIECES, GAZELLE_RESOURCE_SHA256,
+    GazelleHullSource,
+};
 use crate::goshawk::{
     GOSHAWK_CONTRACT_SHA256, GOSHAWK_MAX_SPEED_UNITS, GOSHAWK_PIECES, GOSHAWK_RESOURCE_SHA256,
     GoshawkEngineering, GoshawkHullSource,
@@ -9,12 +13,26 @@ use crate::goshawk_custom::{
     CUSTOM_CONTRACT_SHA256, CUSTOM_MAX_SPEED_UNITS, CUSTOM_PIECES, CUSTOM_RESOURCE_SHA256,
     GoshawkCustomHullSource,
 };
+use crate::mole_prospector::{
+    MoleProspectorHullSource, PROSPECTOR_CONTRACT_SHA256, PROSPECTOR_MAX_SPEED_UNITS,
+    PROSPECTOR_PIECES, PROSPECTOR_RESOURCE_SHA256,
+};
+#[cfg(feature = "medusa-contact-validation")]
+use crate::mule::medusa_validation as medusa;
 use crate::mule::{SmoothPiece, rounded_maximum_origin_radius};
 use crate::peregrine_mk_i::{
     PEREGRINE_I_CONTRACT_SHA256, PEREGRINE_I_MAX_SPEED_UNITS, PEREGRINE_I_PIECES,
     PEREGRINE_I_RESOURCE_SHA256, PeregrineMkIHullSource,
 };
+use crate::raven::{
+    RAVEN_CONTRACT_SHA256, RAVEN_MAX_SPEED_UNITS, RAVEN_PIECES, RAVEN_RESOURCE_SHA256,
+    RavenHullSource,
+};
 use crate::station::{DISTANCE_PER_SPEED_UNIT, OriginalStationData, StationError};
+use crate::zebra::{
+    ZEBRA_CONTRACT_SHA256, ZEBRA_MAX_SPEED_UNITS, ZEBRA_PIECES, ZEBRA_RESOURCE_SHA256,
+    ZebraHullSource,
+};
 use std::sync::{Arc, Weak};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,7 +60,11 @@ pub struct GoshawkHullApproachSnapshot<const N: usize, E> {
 pub type GoshawkApproachSnapshot =
     GoshawkHullApproachSnapshot<GOSHAWK_PIECES, &'static GoshawkEngineering>;
 pub type GoshawkCustomApproachSnapshot = GoshawkHullApproachSnapshot<CUSTOM_PIECES, ()>;
+pub type ZebraApproachSnapshot = GoshawkHullApproachSnapshot<ZEBRA_PIECES, ()>;
 pub type PeregrineMkIApproachSnapshot = GoshawkHullApproachSnapshot<PEREGRINE_I_PIECES, ()>;
+pub type GazelleApproachSnapshot = GoshawkHullApproachSnapshot<GAZELLE_PIECES, ()>;
+pub type MoleProspectorApproachSnapshot = GoshawkHullApproachSnapshot<PROSPECTOR_PIECES, ()>;
+pub type RavenApproachSnapshot = GoshawkHullApproachSnapshot<RAVEN_PIECES, ()>;
 
 impl<const N: usize, E> GoshawkHullApproachSnapshot<N, E> {
     pub fn pose(&self) -> RigidPose {
@@ -85,7 +107,13 @@ impl GoshawkApproachSnapshot {
 enum HullSource {
     Explorer(GoshawkHullSource),
     Custom(GoshawkCustomHullSource),
+    Zebra(ZebraHullSource),
     PeregrineMkI(PeregrineMkIHullSource),
+    Gazelle(GazelleHullSource),
+    MoleProspector(MoleProspectorHullSource),
+    Raven(RavenHullSource),
+    #[cfg(feature = "medusa-contact-validation")]
+    Medusa(medusa::Run),
 }
 
 impl HullSource {
@@ -93,7 +121,13 @@ impl HullSource {
         match self {
             Self::Explorer(source) => source.pieces().as_ref(),
             Self::Custom(source) => source.pieces(),
+            Self::Zebra(source) => source.pieces(),
             Self::PeregrineMkI(source) => source.pieces(),
+            Self::Gazelle(source) => source.pieces(),
+            Self::MoleProspector(source) => source.pieces(),
+            Self::Raven(source) => source.pieces(),
+            #[cfg(feature = "medusa-contact-validation")]
+            Self::Medusa(run) => run.pieces.as_ref(),
         }
     }
 
@@ -101,7 +135,13 @@ impl HullSource {
         match self {
             Self::Explorer(_) => GOSHAWK_MAX_SPEED_UNITS,
             Self::Custom(_) => CUSTOM_MAX_SPEED_UNITS,
+            Self::Zebra(_) => ZEBRA_MAX_SPEED_UNITS,
             Self::PeregrineMkI(_) => PEREGRINE_I_MAX_SPEED_UNITS,
+            Self::Gazelle(_) => GAZELLE_MAX_SPEED_UNITS,
+            Self::MoleProspector(_) => PROSPECTOR_MAX_SPEED_UNITS,
+            Self::Raven(_) => RAVEN_MAX_SPEED_UNITS,
+            #[cfg(feature = "medusa-contact-validation")]
+            Self::Medusa(_) => medusa::MAX_SPEED,
         }
     }
 
@@ -109,7 +149,17 @@ impl HullSource {
         match self {
             Self::Explorer(source) => data.goshawk_motion_clear(source, start, end, 0.0),
             Self::Custom(source) => data.goshawk_custom_motion_clear(source, start, end, 0.0),
+            Self::Zebra(source) => data.zebra_motion_clear(source, start, end, 0.0),
             Self::PeregrineMkI(source) => data.peregrine_mk_i_motion_clear(source, start, end, 0.0),
+            Self::Gazelle(source) => data.gazelle_motion_clear(source, start, end, 0.0),
+            Self::MoleProspector(source) => {
+                data.mole_prospector_motion_clear(source, start, end, 0.0)
+            }
+            Self::Raven(source) => data.raven_motion_clear(source, start, end, 0.0),
+            #[cfg(feature = "medusa-contact-validation")]
+            Self::Medusa(run) => {
+                data.rounded_station_motion_clear(run.pieces.as_ref(), start, end, 0.0)
+            }
         }
     }
 
@@ -125,8 +175,18 @@ impl HullSource {
             Self::Custom(source) => {
                 data.goshawk_custom_observer_clear(source, start, end, observer)
             }
+            Self::Zebra(source) => data.zebra_observer_clear(source, start, end, observer),
             Self::PeregrineMkI(source) => {
                 data.peregrine_mk_i_observer_clear(source, start, end, observer)
+            }
+            Self::Gazelle(source) => data.gazelle_observer_clear(source, start, end, observer),
+            Self::MoleProspector(source) => {
+                data.mole_prospector_observer_clear(source, start, end, observer)
+            }
+            Self::Raven(source) => data.raven_observer_clear(source, start, end, observer),
+            #[cfg(feature = "medusa-contact-validation")]
+            Self::Medusa(run) => {
+                data.rounded_observer_clear(run.pieces.as_ref(), start, end, observer)
             }
         }
     }
@@ -145,9 +205,26 @@ impl HullSource {
             Self::Custom(source) => {
                 data.goshawk_custom_entry_conditions(source, start, end, speed, 0.0, 0.0)
             }
+            Self::Zebra(source) => data.zebra_entry_conditions(source, start, end, speed, 0.0, 0.0),
             Self::PeregrineMkI(source) => {
                 data.peregrine_mk_i_entry_conditions(source, start, end, speed, 0.0, 0.0)
             }
+            Self::Gazelle(source) => {
+                data.gazelle_entry_conditions(source, start, end, speed, 0.0, 0.0)
+            }
+            Self::MoleProspector(source) => {
+                data.mole_prospector_entry_conditions(source, start, end, speed, 0.0, 0.0)
+            }
+            Self::Raven(source) => data.raven_entry_conditions(source, start, end, speed, 0.0, 0.0),
+            #[cfg(feature = "medusa-contact-validation")]
+            Self::Medusa(run) => data.rounded_station_entry_conditions(
+                run.pieces.as_ref(),
+                start,
+                end,
+                speed,
+                0.0,
+                0.0,
+            ),
         }
     }
 }
@@ -271,6 +348,15 @@ impl World {
         Self::goshawk_source_scenario(observer, approach, HullSource::Custom(source))
     }
 
+    /// The separate SH021-only World approach. There is no ordinary player or fleet placement.
+    pub fn zebra_docking_validation_scenario(
+        observer: FlightStart,
+        approach: FlightStart,
+    ) -> Result<Self, StationError> {
+        let source = ZebraHullSource::bundled().map_err(|_| StationError::InvalidMesh)?;
+        Self::goshawk_source_scenario(observer, approach, HullSource::Zebra(source))
+    }
+
     /// The separate SH022-only World approach. There is no ordinary player or fleet placement.
     pub fn peregrine_mk_i_docking_validation_scenario(
         observer: FlightStart,
@@ -278,6 +364,129 @@ impl World {
     ) -> Result<Self, StationError> {
         let source = PeregrineMkIHullSource::bundled().map_err(|_| StationError::InvalidMesh)?;
         Self::goshawk_source_scenario(observer, approach, HullSource::PeregrineMkI(source))
+    }
+
+    /// The controlled SH015 approach at the original station.
+    pub fn raven_docking_validation_scenario(
+        observer: FlightStart,
+        approach: FlightStart,
+    ) -> Result<Self, StationError> {
+        let source = RavenHullSource::bundled().map_err(|_| StationError::InvalidMesh)?;
+        Self::goshawk_source_scenario(observer, approach, HullSource::Raven(source))
+    }
+
+    pub fn raven_approach_snapshot(&self) -> Option<RavenApproachSnapshot> {
+        let approach = self.goshawk_validation.as_ref()?;
+        let HullSource::Raven(source) = &approach.source else {
+            return None;
+        };
+        Some(approach.snapshot(
+            source.shared_pieces(),
+            self.state.tick,
+            (),
+            (RAVEN_RESOURCE_SHA256, RAVEN_CONTRACT_SHA256),
+        ))
+    }
+
+    pub fn raven_snapshot_is_current(&self, frame: &RavenApproachSnapshot) -> bool {
+        self.goshawk_validation.as_ref().is_some_and(|approach| {
+            if let HullSource::Raven(source) = &approach.source {
+                approach.snapshot_current(frame, source.shared_pieces(), self.state.tick)
+            } else {
+                false
+            }
+        })
+    }
+
+    pub fn raven_observer_pose(&self, frame: &RavenApproachSnapshot) -> Option<RigidPose> {
+        if !self.raven_snapshot_is_current(frame) {
+            return None;
+        }
+        flight_pose(self.state.position, self.state.orientation)
+    }
+
+    /// The controlled SH017 approach at the original station.
+    pub fn mole_prospector_docking_validation_scenario(
+        observer: FlightStart,
+        approach: FlightStart,
+    ) -> Result<Self, StationError> {
+        let source = MoleProspectorHullSource::bundled().map_err(|_| StationError::InvalidMesh)?;
+        Self::goshawk_source_scenario(observer, approach, HullSource::MoleProspector(source))
+    }
+
+    pub fn mole_prospector_approach_snapshot(&self) -> Option<MoleProspectorApproachSnapshot> {
+        let approach = self.goshawk_validation.as_ref()?;
+        let HullSource::MoleProspector(source) = &approach.source else {
+            return None;
+        };
+        Some(approach.snapshot(
+            source.shared_pieces(),
+            self.state.tick,
+            (),
+            (PROSPECTOR_RESOURCE_SHA256, PROSPECTOR_CONTRACT_SHA256),
+        ))
+    }
+
+    pub fn mole_prospector_snapshot_is_current(
+        &self,
+        frame: &MoleProspectorApproachSnapshot,
+    ) -> bool {
+        self.goshawk_validation.as_ref().is_some_and(|approach| {
+            if let HullSource::MoleProspector(source) = &approach.source {
+                approach.snapshot_current(frame, source.shared_pieces(), self.state.tick)
+            } else {
+                false
+            }
+        })
+    }
+
+    pub fn mole_prospector_observer_pose(
+        &self,
+        frame: &MoleProspectorApproachSnapshot,
+    ) -> Option<RigidPose> {
+        if !self.mole_prospector_snapshot_is_current(frame) {
+            return None;
+        }
+        flight_pose(self.state.position, self.state.orientation)
+    }
+
+    /// The controlled SH019 approach at the original station.
+    pub fn gazelle_docking_validation_scenario(
+        observer: FlightStart,
+        approach: FlightStart,
+    ) -> Result<Self, StationError> {
+        let source = GazelleHullSource::bundled().map_err(|_| StationError::InvalidMesh)?;
+        Self::goshawk_source_scenario(observer, approach, HullSource::Gazelle(source))
+    }
+
+    pub fn gazelle_approach_snapshot(&self) -> Option<GazelleApproachSnapshot> {
+        let approach = self.goshawk_validation.as_ref()?;
+        let HullSource::Gazelle(source) = &approach.source else {
+            return None;
+        };
+        Some(approach.snapshot(
+            source.shared_pieces(),
+            self.state.tick,
+            (),
+            (GAZELLE_RESOURCE_SHA256, GAZELLE_CONTRACT_SHA256),
+        ))
+    }
+
+    pub fn gazelle_snapshot_is_current(&self, frame: &GazelleApproachSnapshot) -> bool {
+        self.goshawk_validation.as_ref().is_some_and(|approach| {
+            if let HullSource::Gazelle(source) = &approach.source {
+                approach.snapshot_current(frame, source.shared_pieces(), self.state.tick)
+            } else {
+                false
+            }
+        })
+    }
+
+    pub fn gazelle_observer_pose(&self, frame: &GazelleApproachSnapshot) -> Option<RigidPose> {
+        if !self.gazelle_snapshot_is_current(frame) {
+            return None;
+        }
+        flight_pose(self.state.position, self.state.orientation)
     }
 
     fn goshawk_source_scenario(
@@ -345,6 +554,19 @@ impl World {
         ))
     }
 
+    pub fn zebra_approach_snapshot(&self) -> Option<ZebraApproachSnapshot> {
+        let approach = self.goshawk_validation.as_ref()?;
+        let HullSource::Zebra(source) = &approach.source else {
+            return None;
+        };
+        Some(approach.snapshot(
+            source.shared_pieces(),
+            self.state.tick,
+            (),
+            (ZEBRA_RESOURCE_SHA256, ZEBRA_CONTRACT_SHA256),
+        ))
+    }
+
     pub fn peregrine_mk_i_approach_snapshot(&self) -> Option<PeregrineMkIApproachSnapshot> {
         let approach = self.goshawk_validation.as_ref()?;
         let HullSource::PeregrineMkI(source) = &approach.source else {
@@ -381,6 +603,16 @@ impl World {
         })
     }
 
+    pub fn zebra_snapshot_is_current(&self, frame: &ZebraApproachSnapshot) -> bool {
+        self.goshawk_validation.as_ref().is_some_and(|approach| {
+            if let HullSource::Zebra(source) = &approach.source {
+                approach.snapshot_current(frame, source.shared_pieces(), self.state.tick)
+            } else {
+                false
+            }
+        })
+    }
+
     pub fn peregrine_mk_i_snapshot_is_current(&self, frame: &PeregrineMkIApproachSnapshot) -> bool {
         self.goshawk_validation.as_ref().is_some_and(|approach| {
             if let HullSource::PeregrineMkI(source) = &approach.source {
@@ -403,6 +635,13 @@ impl World {
         frame: &GoshawkCustomApproachSnapshot,
     ) -> Option<RigidPose> {
         if !self.goshawk_custom_snapshot_is_current(frame) {
+            return None;
+        }
+        flight_pose(self.state.position, self.state.orientation)
+    }
+
+    pub fn zebra_observer_pose(&self, frame: &ZebraApproachSnapshot) -> Option<RigidPose> {
+        if !self.zebra_snapshot_is_current(frame) {
             return None;
         }
         flight_pose(self.state.position, self.state.orientation)
@@ -432,7 +671,14 @@ impl World {
     }
 
     fn step_goshawk_validation(&mut self, input: FlightInput) -> Result<(), StepError> {
-        if input != FlightInput::default() || self.state.speed != 0.0 {
+        #[cfg(feature = "medusa-contact-validation")]
+        let accepts_input = self
+            .goshawk_validation
+            .as_ref()
+            .is_some_and(|approach| matches!(approach.source, HullSource::Medusa(_)));
+        #[cfg(not(feature = "medusa-contact-validation"))]
+        let accepts_input = false;
+        if (!accepts_input && input != FlightInput::default()) || self.state.speed != 0.0 {
             return Err(StepError::InvalidMode);
         }
         let tick = self
@@ -447,11 +693,20 @@ impl World {
             .goshawk_validation
             .as_mut()
             .ok_or(StepError::InvalidMode)?;
+        #[cfg(feature = "medusa-contact-validation")]
+        if accepts_input {
+            goshawk.advance_medusa(input, data, observer)?;
+            self.state.tick = tick;
+            return Ok(());
+        }
         goshawk.advance(data, observer);
         self.state.tick = tick;
         Ok(())
     }
 }
+
+#[cfg(feature = "medusa-contact-validation")]
+mod medusa_actor;
 
 #[cfg(test)]
 mod tests;

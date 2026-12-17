@@ -2,6 +2,9 @@
 use crate::help::Panel;
 use meridian_core::{ShieldGrade, World, XyzzyAction};
 
+// Frozen presentation data from the historical XYZZY UI branch. No row grants an action.
+const LEGACY_ACTIONS: &str = include_str!("xyzzy-legacy-actions.tsv");
+
 pub fn provenance(value: meridian_core::ModuleProvenance) -> &'static str {
     match value {
         meridian_core::ModuleProvenance::StandardBirth => "Born module",
@@ -15,6 +18,7 @@ pub fn provenance(value: meridian_core::ModuleProvenance) -> &'static str {
 pub struct Menu {
     selected: usize,
     shield_index: usize,
+    catalogue_index: Option<usize>,
     pub reviewing: bool,
 }
 
@@ -54,27 +58,71 @@ impl Menu {
             ACTIONS[self.selected].0
         }
     }
-    pub fn select(&mut self, forward: bool) {
+    pub fn toggle_catalogue(&mut self) {
         if !self.reviewing {
+            self.catalogue_index = self.catalogue_index.is_none().then_some(0);
+        }
+    }
+    pub fn catalogue_open(&self) -> bool {
+        self.catalogue_index.is_some()
+    }
+    pub fn select(&mut self, forward: bool) {
+        if let Some(index) = &mut self.catalogue_index {
+            let count = LEGACY_ACTIONS.lines().count();
+            *index = (*index + if forward { 1 } else { count - 1 }) % count;
+        } else if !self.reviewing {
             self.selected =
                 (self.selected + if forward { 1 } else { ACTION_COUNT - 1 }) % ACTION_COUNT;
         }
     }
     pub fn select_shield(&mut self, forward: bool) {
-        if !self.reviewing && self.selected == SHIELD_ACTION {
+        if !self.reviewing && !self.catalogue_open() && self.selected == SHIELD_ACTION {
             let count = ShieldGrade::ALL.len();
             self.shield_index = (self.shield_index + if forward { 1 } else { count - 1 }) % count;
         }
     }
     pub fn back(&mut self) -> bool {
-        if self.reviewing {
+        if self.catalogue_index.take().is_some() {
+            false
+        } else if self.reviewing {
             self.reviewing = false;
             false
         } else {
             true
         }
     }
+    fn catalogue_panel(index: usize) -> Panel {
+        let mut panel = Panel {
+            title: "XYZZY legacy actions".into(),
+            lines: vec!["Read-only reference to original actions".into()],
+            footer: "Up / Down Browse | D / Escape / B Back",
+        };
+        if let Some(row) = LEGACY_ACTIONS.lines().nth(index) {
+            let mut fields = row.split('\t');
+            if let (Some(key), Some(behaviour), Some(_), Some(note)) =
+                (fields.next(), fields.next(), fields.next(), fields.next())
+            {
+                panel.lines.push(format!(
+                    "{} / {} | Original key: {key}",
+                    index + 1,
+                    LEGACY_ACTIONS.lines().count()
+                ));
+                panel.push_wrapped(behaviour);
+                let note = note
+                    .replace("jump_limit_ly", "jump limit in light-years")
+                    .replace(
+                        "xyzzy_snapshot.cash_tenths",
+                        "XYZZY cash in tenths of a credit",
+                    );
+                panel.push_wrapped(&format!("Historical note: {note}"));
+            }
+        }
+        panel
+    }
     pub fn panel(&self, world: &World, notice: Option<&str>) -> Panel {
+        if let Some(index) = self.catalogue_index {
+            return Self::catalogue_panel(index);
+        }
         let snapshot = world.xyzzy_snapshot();
         let mut lines = vec![snapshot.map_or("NO COMMANDER", |s| s.label).into()];
         if let Some(state) = snapshot {
@@ -186,11 +234,22 @@ impl Menu {
             footer: if self.reviewing {
                 "Enter Confirm and save | Escape / B Cancel"
             } else {
-                "Up / Down Choose | Enter Review | H Help | Escape / B Close"
+                "Up / Down Choose | Enter Review | D Legacy actions | H Help | Esc Close"
             },
         }
     }
     pub fn help(&self) -> Panel {
+        if self.catalogue_open() {
+            return Panel {
+                title: "XYZZY legacy actions help".into(),
+                lines: vec![
+                    "Up / Down browses the original action inventory".into(),
+                    "The historical status does not change current equipment or permissions".into(),
+                    "D, Escape or B returns to the current actions".into(),
+                ],
+                footer: "Escape / H / ? Close help",
+            };
+        }
         Panel {
             title: "XYZZY testing help".into(),
             lines: [
@@ -220,6 +279,38 @@ impl Menu {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn all_legacy_catalogue_pages_fit_and_use_drawable_glyphs() {
+        let count = super::LEGACY_ACTIONS.lines().count();
+        assert_eq!(count, 36);
+        for index in 0..count {
+            let panel = super::Menu::catalogue_panel(index);
+            assert!(panel.lines.len() + 2 <= crate::help::MAX_LINES);
+            assert!(
+                panel
+                    .lines
+                    .iter()
+                    .any(|line| line.contains("Original key:"))
+            );
+            for line in panel
+                .lines
+                .iter()
+                .map(String::as_str)
+                .chain([panel.title.as_str(), panel.footer])
+            {
+                assert!(line.len() <= crate::help::MAX_COLUMNS);
+                for character in line.chars() {
+                    assert_ne!(
+                        crate::hud::glyph(character),
+                        crate::hud::glyph('?'),
+                        "missing glyph {character:?} at entry {} in {line}",
+                        index + 1
+                    );
+                }
+            }
+        }
+    }
+
     #[test]
     fn ecm_help_keeps_all_controls_and_footer_with_audio_line() {
         let panel = super::Menu::default().help();

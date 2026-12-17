@@ -100,12 +100,57 @@ pub(crate) fn targeting_vertices() -> Result<Vec<crate::mesh::Vertex>, &'static 
         })
         .collect())
 }
+const SABLE_NO_MAP_LAYER: u32 = u32::MAX;
+const GAZELLE_NO_MAP_LAYER: u32 = 3;
 fn decode_visual(
     bytes: &[u8],
     magic: &[u8; 8],
     count: usize,
 ) -> Result<Vec<VisualVertex>, &'static str> {
-    if bytes.get(..8) != Some(magic)
+    let policy = if magic == b"MEDUVIZ1" {
+        VisualTexturePolicy::Medusa
+    } else {
+        VisualTexturePolicy::TexturedOnly
+    };
+    decode_visual_layers(bytes, magic, count, policy)
+}
+
+#[derive(Clone, Copy)]
+enum VisualTexturePolicy {
+    TexturedOnly,
+    Medusa,
+    SableLiner,
+    Gazelle,
+}
+
+impl VisualTexturePolicy {
+    fn matches_format(self, magic: &[u8; 8]) -> bool {
+        match self {
+            Self::TexturedOnly => !matches!(magic, b"SBLRVIZ1" | b"SH019VZ1" | b"MEDUVIZ1"),
+            Self::Medusa => magic == b"MEDUVIZ1",
+            Self::SableLiner => magic == b"SBLRVIZ1",
+            Self::Gazelle => magic == b"SH019VZ1",
+        }
+    }
+
+    fn allows(self, layer: u32) -> bool {
+        layer < 3
+            || match self {
+                Self::TexturedOnly => false,
+                Self::SableLiner | Self::Medusa => layer == SABLE_NO_MAP_LAYER,
+                Self::Gazelle => layer == GAZELLE_NO_MAP_LAYER,
+            }
+    }
+}
+
+fn decode_visual_layers(
+    bytes: &[u8],
+    magic: &[u8; 8],
+    count: usize,
+    policy: VisualTexturePolicy,
+) -> Result<Vec<VisualVertex>, &'static str> {
+    if !policy.matches_format(magic)
+        || bytes.get(..8) != Some(magic)
         || bytes.get(8..12) != Some(&(count as u32).to_le_bytes())
         || bytes.get(12..16) != Some(&56u32.to_le_bytes())
         || bytes.len() != 16 + count * 56
@@ -126,7 +171,7 @@ fn decode_visual(
             .chain(&v.color)
             .chain(&v.uv)
             .any(|x| !x.is_finite())
-            || (v.texture >= 3 && v.texture != u32::MAX)
+            || !policy.allows(v.texture)
             || v.emissive > 1
     }) {
         return Err("Invalid detailed visual attributes");

@@ -163,6 +163,13 @@ impl State {
             .iter()
             .any(|r| r.action == XyzzyAction::ActivateMedusa && r.revision <= revision)
     }
+    pub(super) fn unlimited_fuel_at(&self, revision: u64) -> bool {
+        self.records
+            .iter()
+            .rev()
+            .find(|r| r.revision <= revision)
+            .is_some_and(|r| r.unlimited_fuel)
+    }
     fn unlimited_fuel(&self) -> bool {
         self.records.last().is_some_and(|r| r.unlimited_fuel)
     }
@@ -439,6 +446,12 @@ impl State {
             if r.action == XyzzyAction::ToggleAutoEcm && r.end_revision != r.revision {
                 return Err(INVALID);
             }
+            if r.action == XyzzyAction::ActivateMedusa
+                && !self.medusa_at(r.revision.saturating_sub(1))
+                && commerce.modular.evacuation_aboard_at(r.revision)
+            {
+                return Err(INVALID);
+            }
             if r.action == XyzzyAction::MaximumFuelStorage {
                 if r.end_revision <= r.revision
                     || !world
@@ -571,6 +584,15 @@ impl World {
     }
     pub(super) fn test_tank_custody_clear(&self) -> bool {
         self.active_freight_job().is_none()
+            && self.cold_chain.active() == 0
+            && self.seeds.active() == 0
+            && self.repair_loop.active() == 0
+            && self.field_relief.active() == 0
+            && self.record_recovery.reserved() == 0
+            && !self.extraction.as_ref().is_some_and(|s| s.tonnes() > 0)
+            && self.pell_tonnes() == 0
+            && self.isolation_cargo() == 0
+            && self.c08.active_tonnes() == 0
             && self.navigation_trade.occupancy().1 == 0
             && self
                 .modular
@@ -642,6 +664,12 @@ impl World {
             && (action.changes_equipment() || !self.xyzzy.unlimited_fuel())
         {
             return Err(XyzzyError::ActiveFuelPractice);
+        }
+        if action == XyzzyAction::ActivateMedusa
+            && !self.xyzzy_medusa_active()
+            && self.modular.evacuation_aboard_at(account.revision())
+        {
+            return Err(XyzzyError::ActiveContractCustody);
         }
         if action == XyzzyAction::ActivateMedusa
             && account.fuel_storage_count() > 0
@@ -858,6 +886,7 @@ impl World {
         self.xyzzy.records.push(record);
         self.commander_account = Some(account);
         if first_medusa {
+            self.defensive_failure(super::DefensiveFailure::Interrupted);
             self.modular.bind_mount_issue(self.xyzzy_medusa_issue());
             // Exchange the bay with the hull before any module replays the retained cargo.
             self.fit_xyzzy_cargo_bay(review)?;

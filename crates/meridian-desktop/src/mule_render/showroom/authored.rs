@@ -60,7 +60,7 @@ impl AuthoredVisual {
 }
 
 fn authored_shader() -> String {
-    format!("{}\n{}", shader(1), include_str!("authored.wgsl"))
+    format!("{}\n{}", shader(1, false), include_str!("authored.wgsl"))
 }
 
 pub(crate) struct AuthoredPass {

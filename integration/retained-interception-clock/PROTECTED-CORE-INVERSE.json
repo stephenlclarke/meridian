@@ -1,0 +1,38 @@
+{
+  "base": "972755310919ef7f35ae7d3fad321754a693e149",
+  "files": {
+    "flight/damage.rs": {
+      "beforeSHA256": "4db48511ec1b38de24247836623348f536695fa65e213985fd4bdf021e8ab5ad",
+      "afterSHA256": "9e37da79379e1b5b55c1e020038959da730fb6123c55755f097eb5c89c4f4146",
+      "hunks": [
+        {
+          "offset": 32413,
+          "before": "        if shot.mounted_pose.is_some() && !mounted_contacts.insert(emission) {\n",
+          "after": "        if let Some(pose) = shot.mounted_pose\n            && (world.missiles.laser_interception_clock(emission) != Some(shot.clock)\n                || (receipt.tick == world.state.tick && pose != mounted_pose(world.state))\n                || !mounted_contacts.insert(emission))\n        {\n"
+        }
+      ]
+    },
+    "flight/damage/rapid_energy_tests.rs": {
+      "beforeSHA256": "a3c4f68a9dd2ce398f84014ab499bd4b2a0a3a3bc7d40fc0210a5ebeb2208b5e",
+      "afterSHA256": "100f7a2adc5d826bc2d108fd89f180c68c7ce9bd901f36e962ca01582130ed6e",
+      "hunks": [
+        {
+          "offset": 36289,
+          "before": "",
+          "after": "    let live_at_interception = cold(&world);\n    let (emission, _, _) = some(live_at_interception.missiles.laser_interceptions().next());\n    assert_eq!(\n        live_at_interception\n            .missiles\n            .laser_interception_clock(emission),\n        Some(clock)\n    );\n\n    // Alter the spend clock alone while retaining the projectile and its world-tick receipt.\n    let mut altered = cold(&world);\n    let event = some(\n        Arc::make_mut(&mut altered.damage.events)\n            .iter_mut()\n            .find(|event| {\n                event.clock == clock\n                    && matches!(event.kind, Kind::MountedContact(FlightView::Right, _, _))\n            }),\n    );\n    event.clock -= 1;\n    let before = ok(world.save_bytes());\n    refuses_altered_mounted_receipt(&altered, &mut world, &before);\n\n    // During the firing tick, the retained ray must also agree with the live body pose.\n    let mut altered = cold(&world);\n    altered.state.position[0] += 1.0;\n    refuses_altered_mounted_receipt(&altered, &mut world, &before);\n\n"
+        }
+      ]
+    },
+    "flight/missiles.rs": {
+      "beforeSHA256": "dea8106d47541ede8dd4d907c7a6e912767b6caead4dd2273bf0efeee7eb8541",
+      "afterSHA256": "22053128d267b9a0500fb464f3cf27d6e19ac45ac6da29920dccf56ca862fca5",
+      "hunks": [
+        {
+          "offset": 6992,
+          "before": "",
+          "after": "    }\n\n    pub(super) fn laser_interception_clock(&self, emission: u64) -> Option<u64> {\n        let index = self\n            .beams\n            .iter()\n            .position(|beam| beam.as_ref().is_some_and(|beam| beam.emission == emission))?;\n        let projectile = self.projectiles.get(index)?.as_ref()?;\n        // A live projectile advances once for each physical tick in its visit.\n        projectile\n            .origin\n            .physical_tick\n            .checked_add(u64::from(projectile.age_ticks))\n"
+        }
+      ]
+    }
+  }
+}

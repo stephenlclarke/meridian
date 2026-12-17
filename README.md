@@ -2,13 +2,17 @@
 
 [Download Meridian Preview 12 for macOS arm64 or Windows x64](https://github.com/stephenlclarke/meridian/releases/tag/v0.12.0-preview.1). Published 28 November 2026 from protected main `83ceae733d6e4f9cffc81c517fabb3eb7b39fba8`. The archive contains Fleet, the standalone Medusa and Hull Studio. [Installation and platform checks](docs/PREVIEW-RELEASES.md#fleet-medusa-and-hull-studio)
 
+The [SH039 Vulture Mk III source packet](docs/VULTURE-MK3-GAMEPLAY-ENVELOPE.md) preserves the above-limit archived native mesh and separately evaluates a 508-face authoring candidate. The candidate passes Studio geometry controls but fails original collision coverage; it is not admitted to gameplay.
+
+Aelavia is the TL17 stop for the paid Naval Energy Unit. Fit Fuel Scoops at a trading station before departing for Aelavia. [Equipment and flight instructions](docs/EQUIPMENT-PLAYABLE.md#naval-energy-unit-at-aelavia)
+
 Start **Fleet** to fly your commander. At a station, press **3** to inspect 115 Showroom models. To fly a fully fitted SH171 Medusa in your Fleet save, use the XYZZY refit described below. The standalone **Medusa Preview** uses a separate save. Fleet and Medusa require macOS 14 or later on Apple silicon. Hull Studio requires macOS 27 or later. The Windows x64 package is unsigned. Interactive Windows gameplay and Showroom rendering remain unverified.
 
-At a station, open **5 Equipment** to buy, store or refit the Fleet Medusa’s front, aft, port and starboard lasers independently. In flight, use **0–3** to select a view and hold **Z** to fire its fitted weapon. [Fleet Medusa laser controls](docs/FLEET-MEDUSA-LASERS.md)
+At a station, open **5 Equipment** to buy, store or refit the Fleet Medusa’s front, aft, port and starboard lasers independently. In flight, use **0–3** to select a view and hold **Z** to fire its fitted weapon. [Fleet Medusa laser controls](docs/FLEET-MEDUSA-LASERS.md) Hold **Shift+Z** to fire a fitted front Mining Laser in combat.
 
 The centre sight identifies the active laser or work tool. Press **H**, then **I**, for Flight Status. Press **N** on that card to choose where notices appear. [Cockpit instruments](docs/COCKPIT-HUD.md)
 
-SH018 Onager has a source-defined 26-piece collision shield for controlled station sweeps. [Onager geometry and clearances](docs/ONAGER-GAMEPLAY-ENVELOPE.md)
+In the development build, open the station Showroom and search for Onager or SH018. Its original ochre-and-steel model uses the same 26 collision pieces as the controlled station sweeps. [Onager geometry and clearances](docs/ONAGER-GAMEPLAY-ENVELOPE.md)
 
 The ordinary-drive development candidate adds the Basic, Intermediate and Advanced hyperspace drive slot to Equipment. Paid upgrades change the actual jump countdown and station mass lock; explicit XYZZY maximum fitting uses the Advanced drive. The [equipment implementation and testing ledger](docs/EQUIPMENT-PLAYABLE.md) records all catalogue grades, remaining gameplay paths and Medusa compatibility constraints. This candidate is not part of Preview 10 and awaits owned validation.
 
@@ -20,9 +24,31 @@ The [solar fuel development candidate](docs/SOLAR-FUEL-SCOOPS.md) adds actual ne
 
 The passenger-cabin development candidate offers all six original paid cabin layouts, with real five-tonne fit costs and separate Avenor-to-Renas G04 passenger consent, boarding and reception. See [passenger cabins and G04 controls](docs/PASSENGER-CABINS.md). Owned validation is pending.
 
+The [Consented custody rescue](integration/g08-custody-rescue/README.md) begins at Cedamar. DAIN needs both original survivors brought separately into care before they can consent to passage to Celalen.
+
 In Preview 12, press **Tab** to mark the nearest contact. Press again to move through the others by distance. **F** switches between hand flight and the assistance your equipment provides. You can aim and fire at ships, fly a docking approach, mine or salvage by hand. [Flight controls and required equipment](docs/AUTOMATIC-WORK.md)
 
 In a normal Fleet commander slot, dock and press **Ctrl+Shift+X**. Choose **Activate / refit SH171 Medusa**, press **Enter** to review, then **Enter** to confirm. Launch from that berth to fly the issued ship. Its 32-tonne expanded hold, five loaded missile positions and fitted equipment travel with the commander through Save and Continue. Existing CLARKE commanders use the same row and keep their current credits. [Medusa test outfit and limits](docs/EQUIPMENT-PLAYABLE.md#fleet-xyzzy-medusa)
+
+At a main orbital station, use **Shift+J**, then **I** for Glass Meridian or **V** for Convoy Watch, to request a free survey mandate. Fly to its orbital apparatus and sight each receiver for 12 seconds. Continue retains completed measurements. The inquiry journal then provides manual repeater controls and a three-cycle calibration trial. Dock again for an independent audit, then close the inquiry to receive its source clue. [Charter desk controls](docs/CHARTER-INQUIRY.md)
+
+Development builds support single-hop travel along the [Cedamar clinic corridor](docs/CEDAMAR-CLINIC-CORRIDOR.md) and the Wayfarer Exchange itinerary. In a private build with the verified original development pack, an eligible commander can review and accept Senn’s commission at the Avenor main orbital. Open Commander, press **W**, then confirm the terms with **Enter**. [Pilot route and commission](docs/WAYFARER-INDUCTION-PORTS.md)
+
+## Original Glass Meridian investigation
+
+The mission log records distinct main orbitals visited and ship types identified through fitted targeting. At Avenor main orbital, open Commander Details and press **V** to review Captain Venn’s commission. See the [original Glass Meridian campaign](docs/GLASS-MERIDIAN.md) for the nine stages and current port status.
+
+The development chart also reaches Mamanar’s main orbital from Avenor via Navidor and Orvia. In Mamanar, the SH025 can enter Dhole Haven through its own door and resume there after Continue. W04 still requires consignment and engineer reception acceptance.
+
+The development chart also reaches Mamanar’s main orbital from Avenor via Navidor and Orvia. In Mamanar, the SH025 can enter Dhole Haven through its own door and resume there after Continue. Press **U** on System at Avenor to review a four-tonne Field Relief consignment. At the Dhole Haven berth, use **U** to install the materials, then return to the desk for the engineer’s paid inspection. Development builds support single-hop travel along the [Cedamar clinic corridor](docs/CEDAMAR-CLINIC-CORRIDOR.md). If Dhole Haven is destroyed, the flight panel reports the resident engineer as unaccounted for. Four held originals can still be returned to Avenor.
+
+The W06 development convoy flies two loaded SH025s from Avenor to Navidor. Loss of one loaded carrier preserves any earlier depot receipt and ends formation tracking. Its physical replay restores the escort and each carrier's receiving record from the earned commander and three pilot histories. The ordinary profile and the paid Contract Board still need integration. [Convoy development checks](docs/IMPLEMENTATION-STATUS.md#w06-development-convoy)
+
+At Cedamar’s main orbital, press **O** on System to review SENN’s permit for CDR-001. Fit targeting, salvage targeting and Fuel Scoops. Keep one tonne free. Fly to Celalen, select the recorder in front view and hold its surface in sight at 250–1,500 metres. Make a separate slow pass with the recorder below the nose to scoop it. Return the original to SENN at Cedamar for 650 CR. **Shift+O** reviews cancellation. A destroyed recorder ends this permit.
+
+Development builds support single-hop travel along the [Cedamar clinic corridor](docs/CEDAMAR-CLINIC-CORRIDOR.md).
+
+Development builds support single-hop travel along the [Cedamar clinic corridor](docs/CEDAMAR-CLINIC-CORRIDOR.md) and the Wayfarer Exchange itinerary. In the private build with the original development pack, an eligible commander can review Senn’s offer at Avenor, collect the sealed sample at Renas and hand it to the Navidor clinic, then carry Enmadan’s failed workshop cassette to the Renas repair desk. Enlirin’s seed custodian can then loan the original vault key and register its seed ark when the original ark pack is installed. The ark refuels at Resaria and flies on to Lareria, where the same key carrier can confirm receipt of its seed cargo and crew. Open Commander and press **W** at each desk. [Wayfarer route and custody](docs/WAYFARER-INDUCTION-PORTS.md)
 
 ## Goshawk Explorer in the Ship Showroom
 
@@ -31,6 +57,8 @@ In Preview 10, press 3 at a station and search for Goshawk Explorer. Compare sho
 The next Showroom candidate adds the Goshawk Mk II (SH009). Press 3 at a station, search for Goshawk Mk II, then press Enter to inspect the selection. Native rendering awaits validation. [Mk II source and appearance](docs/GOSHAWK-MK-II-SOURCE-GEOMETRY.md)
 
 The development source also provides a separate Goshawk Mk II Custom Showroom and collision candidate. Its original detailed appearance, four lower mounts and SH028 fit evidence are in the [SH010 hull guide](docs/GOSHAWK-MK-II-CUSTOM.md). Owned native validation is pending.
+
+On the Zebra development branch, search for Zebra in the station Showroom to inspect its ice-blue hull, twin freight keels and two crosspieces. The branch also provides a controlled approach to the original station. [Zebra geometry and flight limits](docs/ZEBRA-GAMEPLAY-ENVELOPE.md)
 
 Medusa (SH171) can be inspected in the station Showroom. The source package preserves both original meshes and the inspection shield. The Showroom lists the verified empty stock dry mass. [Medusa inspection and flight limits](integration/sh171-medusa/README.md)
 
@@ -51,6 +79,18 @@ The station Showroom also displays the [existing SH001 Mule flight model](docs/M
 The [original catalogue inspection table](docs/ORIGINAL-CATALOGUE-INSPECTIONS.md) lists further models by ID and source. The [station inspection table](docs/ORIGINAL-STATION-INSPECTIONS.md) records the registered station meshes. The source Showroom now has 146 previews.
 
 The separate [Medusa player flight preview](integration/sh171-medusa-preview/README.md) uses a dedicated profile and the admitted reduced flight geometry. On signed Mac build `5a924315`, the original SH171 artwork was visible in actual flight at 50.30/50.30. A cold restart restored the same ship, speed and expanded 32 t hold. Native docking return and fit-limit refusal were not observed in that run. Ordinary progression, fabrication and exchange do not grant the Medusa. See the [Preview 12 validation record](docs/IMPLEMENTATION-STATUS.md#published-preview-12) for final-package checks.
+
+The Buffalo collision model preserves the two passages between its three drums. Its geometry and clearance measurements are described in the [Buffalo hull guide](docs/BUFFALO-GAMEPLAY-ENVELOPE.md).
+
+The larger Buffalo Mk II source candidate retains both interdrum passages and the corrected native visual. [Buffalo Mk II geometry and source evidence](docs/BUFFALO-MK2-GAMEPLAY-ENVELOPE.md)
+
+The separate Raven development source adds its original rust-ivory Showroom and a source-bound docking envelope. Native and ordinary admission are pending; it is not in Preview 10. [Raven source and validation scope](docs/RAVEN-GAMEPLAY-ENVELOPE.md)
+
+The Mole Miner source candidate preserves the original tool aperture, collar grooves and drill clearances. [Mole Miner geometry and evidence](docs/MOLE-MINER-GAMEPLAY-ENVELOPE.md)
+
+The separate Mole Prospector development source adds its original slate-orange model and a source-bound docking envelope. Native and ordinary admission are pending; it is not in Preview 10. [SH017 geometry and validation scope](docs/MOLE-PROSPECTOR-GAMEPLAY-ENVELOPE.md)
+
+The separate Gazelle Explorer development source adds the original ice-cobalt model and an open, sector-local aft loop. Native and ordinary admission remain pending. [SH019 geometry and validation scope](docs/GAZELLE-EXPLORER-GAMEPLAY-ENVELOPE.md)
 
 ## Internal Mule docking validation
 
@@ -105,6 +145,12 @@ Moving EMP-disabled coast, Help interruption during held U, the exact native 1,8
 
 [Preview 7 v0.7.0-preview.1](https://github.com/stephenlclarke/meridian/releases/tag/v0.7.0-preview.1) retains main `a05c69e` and compiled `076639d`. Its 603 Rust, 99 Python and 48 Markdown checks per platform, 91.8% exact-main new coverage, bounded new-binary Help/activation/cold-Continue checks and broader earlier `c98fc86` journey retain those original identities. Preview 8 does not turn them into new native runs. Preview 7 was Developer ID signed without an EMP notarization claim.
 
+Avenor also offers [PELL identified salvage](integration/g09-identified-salvage/README.md). Fit salvage targeting and fuel scoops, recover both originals at the Renas wreck cradle and return them to the depot for 880 CR.
+
+Lerr lends a one-tonne programmer at Avenor for two original Renas feeder enclosures. Each requires 20 seconds of work and one later second of zero-flow verification. Return both receipts and the same tool to Avenor for 970 CR. [External isolation work](integration/g11-external-isolation/README.md)
+
+The [Measured Extraction contract](docs/ASTEROID-MINING.md#measured-extraction-at-avenor) starts at the Avenor mining office in Commander Details. Recover twelve original fragments and take them to Renas for grading and delivery.
+
 ### Earlier Preview 6 mining evidence
 
 [Preview 6 v0.6.0-preview.1](https://github.com/stephenlclarke/meridian/releases/tag/v0.6.0-preview.1) is published for macOS arm64 and Windows x64 from main `07bb22c`, compiled `72dcc28`. All three owned platforms passed 539 Rust and 94 Python tests; exact-main CI and Sonar passed with zero open issues. All four public downloads, archive contents, Mac signature and annotated tag were verified before retention. The updated Mac build passed title/render/Escape-close smoke without a commander. Its earlier bounded mining journey retains the separate `a1ee135` source identity. Windows interactive gameplay and normal exit remain unobserved. This release includes neither the help/XYZZY candidate nor Lareria.
@@ -133,6 +179,8 @@ Open the [Unwritten Route clue journal](integration/unwritten-route/README.md) w
 
 After the eighth original freight tonne reaches the Renas crew, press **I** at Renas main orbital. If the training berth can offer your first Flight and Reception clue, **R** shows the terms. **Enter** accepts and **B** closes the review. Complete the local flight and confirm the debrief with **Shift+1**, then **Enter**, to earn the training clue. [Flight and Reception](docs/FLIGHT-RECEPTION.md)
 
+After an ordinary commodity sale, Commander Details shows the [Hollow Manifest trade lead](docs/meridian/missions/HOLLOW-MANIFEST.md). The Narargan commission requires cross-galaxy travel.
+
 The current desktop source opens **Commander details** on startup. An empty slot starts a fresh commander at Avenor in memory. A valid slot shows the existing commander at the saved location before simulation resumes. Press **L** to launch from a station or **Enter** to resume a saved flight. Station services use **1–5** at a valid berth, and **0** returns to Commander details when docked. Use **H** or **?** for the current controls.
 
 Preview 8 uses the earlier startup controls. N starts a commander; C continues a current-format V17 save with the supported EMP content fingerprint. Unsupported formats/content refuse without changing the file. Use the download’s isolated profile: `Meridian EMP Sonar Preview/saves-current-emp-2d5f4a5` under macOS Application Support, or adjacent `saves-emp-2d5f4a5` on Windows. A second N confirms replacing the current commander, and the old disk file remains until an explicit save or normal saved quit. Click the window for keyboard focus.
@@ -154,16 +202,22 @@ The table describes the current source. Use the number row for views, training a
 | R, then D in a station route review (development) | Inspect estimated trade per leg; D, B or Enter closes details without installing a route |
 | L; W/S; arrows; A/D; Q/E; Space | Launch; thrust; pitch; yaw; roll; brake |
 | N in flight (development) | Engage the fitted navigation computer for docking, or cancel the approach |
-| Tab / F / Delete / Shift+I in flight (development) | Cycle scanner contacts by distance / switch between assisted and manual targeting / release target / show target details |
+| Shift+R in flight (development) | Preview routes on the fitted navigation computer. Use Up/Down to select, Enter to save, then J to jump. |
+| Y in flight (development) | Read the fitted energy system, current charge, capacity and recharge per second. |
+| Shift+F in flight (development) | Switch between full fitted scanner assistance and facing the marked contact only. |
+| Shift+M / Shift+V in flight (development) | Cycle rocks and ore / wrecks with cargo left to recover. Fit a targeting core and the matching Mining or Salvage Targeting Module. |
+| Tab / F / Delete / Shift+I in flight (development) | Cycle scanner contacts by distance / switch between assisted and manual targeting / release target / show target details. With fitted assistance enabled, marking a ship aligns the nose. Use Z for the fitted front laser and T for missile lock. |
 | Shift+M in flight (development) | Cycle live belt rocks and released ore; requires a fitted targeting core and Mining Targeting Module |
 | J; T (docked); R; Enter; B; F (docked) | Travel; select contact; review; confirm; cancel; buy fuel |
 | M; [ / ]; Left/Right; Shift+Left/Right; G / Shift+G | Market; commodity selection; adjust quantity by 1 / 10; review buy/sell |
 | O; K; U; Y | Equipment panel; buy/fit cargo bay; store when docked; refit |
 | Hold U in active flight | Charge the fitted EMP for 600 accepted ticks; early release cancels |
+| R in Commander details at Cedamar | Review the 500 CR relief contribution. Enter donates, X declines for this hour and B returns. |
 | I; V; X | Mission details; review all held freight deliveries; review abandonment |
 | T in flight; 8; 9; =; - | Lock the selected ship for missiles; next ship/practice lock; arm/safe; launch one missile; safe/unlock |
 | Shift+5; Shift+4; Shift+3 | Review attempt closure; reception; fresh consent |
 | Shift+1; Shift+2; C; 0/1/2/3 | Flight lesson consent/reception; cancellation; details; view direction |
+| Shift+6 / Shift+7 / Shift+8 | [Defensive flight](docs/DEFENSIVE-FLIGHT.md) consent or debrief / close attempt / show course instruments |
 | P; Ctrl+Enter; Ctrl+S; Ctrl+R | Pause; fullscreen; save; reload the current qualified save |
 | Escape / window close | Save before exit; failure keeps the app open |
 
@@ -181,9 +235,13 @@ Press **5** for the **G03 TOREN bonded freight** board. Carry three original Mac
 
 ## Build and contribute
 
-The workspace pins Rust and dependencies in [rust-toolchain.toml](rust-toolchain.toml) and [Cargo.lock](Cargo.lock). Use `make ci` for documentation, formatting, importers, compilation, tests and strict Clippy. `make run` starts the desktop app in an owned graphics session. G1 owns Mac compilation/native validation; Dell owns Linux/native Windows validation; MBA retains its existing fleet work.
+For the save rules after ship loss, see [flight resource replay](docs/FAST-LASERS.md#one-resource-journal-and-actual-contacts).
+
+The workspace pins Rust and dependencies in [rust-toolchain.toml](rust-toolchain.toml) and [Cargo.lock](Cargo.lock). Use [`make ci-local`](docs/DEVELOPMENT.md#local-first-ci) on the MacBook for documentation, Rust checks and instrumented Python tests. `make ci-linux-vm` runs Linux coverage and native X11 checks in an isolated Ubuntu guest. Native Windows validation runs on the Dell. `make run` starts the desktop app in an owned graphics session.
 
 - [Development and repository maintenance](docs/DEVELOPMENT.md)
+- [Crow Prototype fork geometry, collision checks and native face limit](docs/CROW-PROTOTYPE-GAMEPLAY-ENVELOPE.md)
+- [Sable Liner original geometry and source envelope](docs/SABLE-LINER-GAMEPLAY-ENVELOPE.md)
 - [Saker source envelope and Hull Studio definition](docs/SAKER-GAMEPLAY-ENVELOPE.md)
 - [Eagle Cruiser source envelope and Hull Studio definition](docs/EAGLE-CRUISER-SOURCE.md)
 - [Harpy Assault source envelope and Hull Studio definition](docs/HARPY-ASSAULT-SOURCE.md)

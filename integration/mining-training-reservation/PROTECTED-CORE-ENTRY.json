@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "mining-training-reservation",
+  "undoBefore": [
+    "defensive-flight",
+    "fleet-medusa-contacts",
+    "g09-identified-salvage",
+    "g11-external-isolation",
+    "g12-measured-extraction",
+    "historical-mining-discharge-custody",
+    "rapid-resource-replay",
+    "scanner-preview"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/mining-training-reservation/PROTECTED-CORE-INVERSE.json",
+  "sha256": "c13af58bf6c54c86f137683174606fab9d15ac145f86373927ae2fcacfd2bcab",
+  "base": "a895d5035e73a045b319ce4d2617b64692cdea00",
+  "label": "training cargo reservation for physical ore intake"
+}

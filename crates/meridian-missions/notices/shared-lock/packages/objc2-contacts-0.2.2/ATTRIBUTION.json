@@ -1,0 +1,14 @@
+{
+  "name": "objc2-contacts",
+  "version": "0.2.2",
+  "authorsAsPublished": [],
+  "licenseAsPublished": "MIT",
+  "archiveSHA256": "a5ff520e9c33812fd374d8deecef01d4a840e7b41862d849513de77e44aa4889",
+  "upstreamVcs": {
+    "git": {
+      "sha1": "e282618be4c3a3b9542957e0c8540e9588472ce8"
+    },
+    "path_in_vcs": "framework-crates/objc2-contacts"
+  },
+  "scope": "Published attribution preserved exactly. No invented author copyright year, replacement licence grant or representation that missing upstream notice files were present."
+}

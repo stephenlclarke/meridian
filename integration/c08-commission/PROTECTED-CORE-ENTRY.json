@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "c08-commission",
+  "undoBefore": [
+    "c08-induction-admission",
+    "freight-cargo-bay-history",
+    "player-laser-fittings",
+    "sh026-harrier",
+    "sh027-ibex",
+    "sh029-okapi",
+    "sh032-panther-explorer",
+    "sh037-vulture-mk-i",
+    "trade-lesson-review-repair",
+    "wayfarer-induction-ports"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/c08-commission/PROTECTED-CORE-INVERSE.json",
+  "sha256": "2c08f2a822860833d8d5e6302d0f30d7b8a70432c3429189f4fab1dc0e2f7bfd",
+  "base": "d58525b9779c5790b2020aa8bd8c2923b50eef69",
+  "label": "Earned C08 commission at Avenor"
+}

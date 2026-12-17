@@ -38,9 +38,9 @@ impl World {
         pulse: &PulseResources,
         missiles: &missiles::State,
         practice: Option<practice::Practice>,
-    ) -> Result<(), SaveError> {
+    ) -> Result<usize, SaveError> {
         if self.commander_account.is_none() {
-            return Ok(());
+            return Ok(MAX_SAVE_BYTES);
         }
         let old = parts(
             &self.traffic,
@@ -56,10 +56,7 @@ impl World {
             .checked_sub(old)
             .and_then(|n| n.checked_add(new))
             .ok_or(SaveError::TooLarge)?;
-        if total > MAX_SAVE_BYTES {
-            return Err(SaveError::TooLarge);
-        }
-        Ok(())
+        MAX_SAVE_BYTES.checked_sub(total).ok_or(SaveError::TooLarge)
     }
     pub(in crate::flight) fn check_step_combat_capacity(
         &self,
@@ -89,7 +86,15 @@ impl World {
             size(|w| prepared.missiles.encode(w)) > size(|w| self.missiles.encode(w));
         let journal_grows = navigation.map(NavigationState::jump_sequence)
             != self.navigation.map(NavigationState::jump_sequence);
-        if *damage == self.damage
+        let feeder_growth = self.feeder_visit_growth(navigation);
+        let remote_entry = next.mode == FlightMode::Docked
+            && self.state.mode != FlightMode::Docked
+            && navigation
+                .and_then(NavigationState::dock)
+                .is_some_and(|d| d.origin() == crate::navigation::DockOrigin::RemoteUtilityEntry);
+        if !remote_entry
+            && *damage == self.damage
+            && feeder_growth == 0
             && mining.unchanged_since(&self.mining)
             && !traffic.proof_grows_from(&self.traffic)
             && !missile_growth
@@ -150,6 +155,9 @@ impl World {
             .checked_sub(old)
             .and_then(|n| n.checked_add(new))
             .ok_or(SaveError::TooLarge)?;
+        total = total
+            .checked_add(feeder_growth)
+            .ok_or(SaveError::TooLarge)?;
         // A physical entry adds the actual supported main-station roster. The existing
         // airborne roster is absent. Rebinding changes no freight state or variable ID size.
         if self.state.mode != FlightMode::Docked
@@ -165,7 +173,20 @@ impl World {
                     .ok_or(SaveError::TooLarge)?;
             }
         }
+        if remote_entry {
+            total = total
+                .checked_add(self.utility_berths.entry_growth())
+                .ok_or(SaveError::TooLarge)?;
+        }
         if journal_grows {
+            if self.utility_birth.is_none()
+                && navigation
+                    .is_some_and(|n| n.snapshot(0).system == crate::navigation::SystemId::MAMANAR)
+            {
+                total = total
+                    .checked_add(super::super::field_relief::Birth::EXTENSION_BYTES)
+                    .ok_or(SaveError::TooLarge)?;
+            }
             total = total
                 .checked_add(crate::navigation::CompletedJump::ENCODED_SIZE)
                 .ok_or(SaveError::TooLarge)?;

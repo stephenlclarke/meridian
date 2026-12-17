@@ -30,7 +30,7 @@ impl OriginalStationData {
         self.rounded_station_motion_clear(source.pieces().as_ref(), start, end, angular_travel)
     }
 
-    pub(super) fn rounded_station_motion_clear(
+    pub(crate) fn rounded_station_motion_clear(
         &self,
         pieces: &[SmoothPiece],
         start: RigidPose,
@@ -47,6 +47,51 @@ impl OriginalStationData {
                 piece.sweep_clears_triangle(start, end, angular_travel, triangle) == Ok(true)
             })
         })
+    }
+    /// Controlled SH013 motion against the original SH028 mesh.
+    pub fn buffalo_motion_clear(
+        &self,
+        source: &crate::buffalo::BuffaloHullSource,
+        start: RigidPose,
+        end: RigidPose,
+        angular_travel: f64,
+    ) -> bool {
+        self.rounded_station_motion_clear(source.pieces().as_ref(), start, end, angular_travel)
+    }
+
+    /// Sweep one moving rounded source hull against the stationary pilot's real hull triangles.
+    pub(crate) fn rounded_motion_clear_of_pilot(
+        &self,
+        pieces: &[SmoothPiece],
+        start: RigidPose,
+        end: RigidPose,
+        turning: f64,
+        pilot: RigidPose,
+    ) -> bool {
+        let radius =
+            rounded_maximum_origin_radius(pieces) * 1.001 + self.player_radius() * 1.001 + 0.001;
+        let a = sub(start.position, pilot.position);
+        let b = sub(end.position, pilot.position);
+        if [(a.x, b.x), (a.y, b.y), (a.z, b.z)]
+            .into_iter()
+            .any(|(p, q)| p.min(q) > radius || p.max(q) < -radius)
+        {
+            return true;
+        }
+        self.hull.faces.iter().all(|face| {
+            let triangle = [face[0], face[1], face[2]].map(|i| {
+                add(
+                    pilot.position,
+                    pilot.orientation.apply(self.hull.vertices[i]),
+                )
+            });
+            pieces
+                .iter()
+                .all(|piece| piece.sweep_clears_triangle(start, end, turning, triangle) == Ok(true))
+        })
+    }
+    pub(crate) fn station_bound_radius(&self) -> f64 {
+        self.station.radius
     }
     pub fn mule_launch_start(&self, source: &MuleHullSource) -> Result<FlightStart, StationError> {
         self.rounded_station_launch_start(source.pieces().as_ref())
@@ -94,6 +139,17 @@ impl OriginalStationData {
         }
         Ok(start)
     }
+    /// Controlled SH014 motion against the original SH028 mesh.
+    pub fn buffalo_mk2_motion_clear(
+        &self,
+        source: &crate::buffalo_mk2::BuffaloMk2HullSource,
+        start: RigidPose,
+        end: RigidPose,
+        angular_travel: f64,
+    ) -> bool {
+        self.rounded_station_motion_clear(source.pieces().as_ref(), start, end, angular_travel)
+    }
+
     pub fn mule_entry_clear(
         &self,
         source: &MuleHullSource,
@@ -133,7 +189,7 @@ impl OriginalStationData {
         )
     }
 
-    pub(super) fn rounded_station_entry_conditions(
+    pub(crate) fn rounded_station_entry_conditions(
         &self,
         pieces: &[SmoothPiece],
         start: RigidPose,
@@ -184,6 +240,17 @@ impl OriginalStationData {
         source: &GoshawkHullSource,
     ) -> Result<FlightStart, StationError> {
         self.rounded_station_launch_start(source.pieces().as_ref())
+    }
+
+    /// Controlled SH016 motion against the original SH028 mesh.
+    pub fn mole_miner_motion_clear(
+        &self,
+        source: &crate::mole_miner::MoleMinerHullSource,
+        start: RigidPose,
+        end: RigidPose,
+        angular_travel: f64,
+    ) -> bool {
+        self.rounded_station_motion_clear(source.pieces(), start, end, angular_travel)
     }
 
     pub fn goshawk_motion_clear(
@@ -271,6 +338,17 @@ impl OriginalStationData {
         self.rounded_station_motion_clear(source.pieces(), start, end, angular_travel)
     }
 
+    /// Controlled SH020 motion against the original SH028 mesh.
+    pub fn crow_prototype_motion_clear(
+        &self,
+        source: &crate::crow_prototype::CrowPrototypeHullSource,
+        start: RigidPose,
+        end: RigidPose,
+        angular_travel: f64,
+    ) -> bool {
+        self.rounded_station_motion_clear(source.pieces(), start, end, angular_travel)
+    }
+
     pub(crate) fn goshawk_entry_conditions(
         &self,
         source: &GoshawkHullSource,
@@ -311,7 +389,7 @@ impl OriginalStationData {
         self.rounded_station_motion_clear(source.pieces(), start, end, angular_travel)
     }
 
-    fn rounded_observer_clear(
+    pub(crate) fn rounded_observer_clear(
         &self,
         pieces: &[SmoothPiece],
         start: RigidPose,
@@ -425,6 +503,74 @@ impl OriginalStationData {
     pub(crate) fn goshawk_custom_observer_clear(
         &self,
         source: &crate::goshawk_custom::GoshawkCustomHullSource,
+        start: RigidPose,
+        end: RigidPose,
+        observer: RigidPose,
+    ) -> bool {
+        self.rounded_observer_clear(source.pieces(), start, end, observer)
+    }
+}
+
+impl OriginalStationData {
+    pub fn zebra_launch_start(
+        &self,
+        source: &crate::zebra::ZebraHullSource,
+    ) -> Result<FlightStart, StationError> {
+        self.rounded_station_launch_start(source.pieces())
+    }
+
+    pub fn zebra_motion_clear(
+        &self,
+        source: &crate::zebra::ZebraHullSource,
+        start: RigidPose,
+        end: RigidPose,
+        angular_travel: f64,
+    ) -> bool {
+        self.rounded_station_motion_clear(source.pieces(), start, end, angular_travel)
+    }
+
+    /// Test SH021 against the actual SH028 aperture, admission conditions and station triangles.
+    pub fn zebra_entry_clear(
+        &self,
+        source: &crate::zebra::ZebraHullSource,
+        start: RigidPose,
+        end: RigidPose,
+        physical_speed: f64,
+        roll_rate: f64,
+        angular_travel: f64,
+    ) -> bool {
+        self.zebra_entry_conditions(
+            source,
+            start,
+            end,
+            physical_speed,
+            roll_rate,
+            angular_travel,
+        ) && self.zebra_motion_clear(source, start, end, angular_travel)
+    }
+
+    pub(crate) fn zebra_entry_conditions(
+        &self,
+        source: &crate::zebra::ZebraHullSource,
+        start: RigidPose,
+        end: RigidPose,
+        physical_speed: f64,
+        roll_rate: f64,
+        angular_travel: f64,
+    ) -> bool {
+        self.rounded_station_entry_conditions(
+            source.pieces(),
+            start,
+            end,
+            physical_speed,
+            roll_rate,
+            angular_travel,
+        )
+    }
+
+    pub(crate) fn zebra_observer_clear(
+        &self,
+        source: &crate::zebra::ZebraHullSource,
         start: RigidPose,
         end: RigidPose,
         observer: RigidPose,
@@ -590,6 +736,17 @@ impl OriginalStationData {
         after: RigidPose,
         angular_travel: f64,
     ) -> bool {
+        self.rounded_ordinary_player_clear(source.pieces(), mule, before, after, angular_travel)
+    }
+
+    pub(crate) fn rounded_ordinary_player_clear(
+        &self,
+        pieces: &[SmoothPiece],
+        body: RigidPose,
+        before: RigidPose,
+        after: RigidPose,
+        angular_travel: f64,
+    ) -> bool {
         if !finite(before.position)
             || !finite(after.position)
             || !before.orientation.is_valid_rotation()
@@ -599,8 +756,8 @@ impl OriginalStationData {
         {
             return false;
         }
-        let margin = (source.maximum_origin_radius() + self.player_radius()) * 1.001 + 0.001;
-        let center = mule.position;
+        let margin = (rounded_maximum_origin_radius(pieces) + self.player_radius()) * 1.001 + 0.001;
+        let center = body.position;
         let a = sub(before.position, center);
         let b = sub(after.position, center);
         if [(a.x, b.x), (a.y, b.y), (a.z, b.z)]
@@ -609,8 +766,8 @@ impl OriginalStationData {
         {
             return true;
         }
-        let mut end = mule;
-        end.position = add(mule.position, sub(before.position, after.position));
+        let mut end = body;
+        end.position = add(body.position, sub(before.position, after.position));
         let padding = self.player_radius() * (1.001 * (angular_travel + 1e-6).min(2.0) + 1e-9);
         self.hull.faces.iter().all(|face| {
             let triangle = [face[0], face[1], face[2]].map(|i| {
@@ -619,11 +776,24 @@ impl OriginalStationData {
                     before.orientation.apply(self.hull.vertices[i]),
                 )
             });
-            source.pieces().iter().all(|piece| {
-                piece.sweep_clears_triangle_with_padding(mule, end, 0.0, triangle, padding)
+            pieces.iter().all(|piece| {
+                piece.sweep_clears_triangle_with_padding(body, end, 0.0, triangle, padding)
                     == Ok(true)
             })
         })
+    }
+}
+
+impl OriginalStationData {
+    /// Controlled SH012 motion against the original SH028 mesh.
+    pub fn sable_liner_motion_clear(
+        &self,
+        source: &crate::sable_liner::SableLinerHullSource,
+        start: RigidPose,
+        end: RigidPose,
+        angular_travel: f64,
+    ) -> bool {
+        self.rounded_station_motion_clear(source.pieces().as_ref(), start, end, angular_travel)
     }
 }
 
@@ -663,3 +833,207 @@ mod zebu_tests;
 
 #[cfg(test)]
 mod panther_scout_tests;
+
+impl OriginalStationData {
+    pub fn raven_launch_start(
+        &self,
+        source: &crate::raven::RavenHullSource,
+    ) -> Result<FlightStart, StationError> {
+        self.rounded_station_launch_start(source.pieces())
+    }
+
+    pub fn raven_motion_clear(
+        &self,
+        source: &crate::raven::RavenHullSource,
+        start: RigidPose,
+        end: RigidPose,
+        angular_travel: f64,
+    ) -> bool {
+        self.rounded_station_motion_clear(source.pieces(), start, end, angular_travel)
+    }
+
+    /// Test SH015 against the actual SH028 aperture, admission conditions and station triangles.
+    pub fn raven_entry_clear(
+        &self,
+        source: &crate::raven::RavenHullSource,
+        start: RigidPose,
+        end: RigidPose,
+        physical_speed: f64,
+        roll_rate: f64,
+        angular_travel: f64,
+    ) -> bool {
+        self.raven_entry_conditions(
+            source,
+            start,
+            end,
+            physical_speed,
+            roll_rate,
+            angular_travel,
+        ) && self.raven_motion_clear(source, start, end, angular_travel)
+    }
+
+    pub(crate) fn raven_entry_conditions(
+        &self,
+        source: &crate::raven::RavenHullSource,
+        start: RigidPose,
+        end: RigidPose,
+        physical_speed: f64,
+        roll_rate: f64,
+        angular_travel: f64,
+    ) -> bool {
+        self.rounded_station_entry_conditions(
+            source.pieces(),
+            start,
+            end,
+            physical_speed,
+            roll_rate,
+            angular_travel,
+        )
+    }
+
+    pub(crate) fn raven_observer_clear(
+        &self,
+        source: &crate::raven::RavenHullSource,
+        start: RigidPose,
+        end: RigidPose,
+        observer: RigidPose,
+    ) -> bool {
+        self.rounded_observer_clear(source.pieces(), start, end, observer)
+    }
+}
+
+impl OriginalStationData {
+    pub fn mole_prospector_launch_start(
+        &self,
+        source: &crate::mole_prospector::MoleProspectorHullSource,
+    ) -> Result<FlightStart, StationError> {
+        self.rounded_station_launch_start(source.pieces())
+    }
+
+    pub fn mole_prospector_motion_clear(
+        &self,
+        source: &crate::mole_prospector::MoleProspectorHullSource,
+        start: RigidPose,
+        end: RigidPose,
+        angular_travel: f64,
+    ) -> bool {
+        self.rounded_station_motion_clear(source.pieces(), start, end, angular_travel)
+    }
+
+    /// Test SH017 against the actual SH028 aperture, admission conditions and station triangles.
+    pub fn mole_prospector_entry_clear(
+        &self,
+        source: &crate::mole_prospector::MoleProspectorHullSource,
+        start: RigidPose,
+        end: RigidPose,
+        physical_speed: f64,
+        roll_rate: f64,
+        angular_travel: f64,
+    ) -> bool {
+        self.mole_prospector_entry_conditions(
+            source,
+            start,
+            end,
+            physical_speed,
+            roll_rate,
+            angular_travel,
+        ) && self.mole_prospector_motion_clear(source, start, end, angular_travel)
+    }
+
+    pub(crate) fn mole_prospector_entry_conditions(
+        &self,
+        source: &crate::mole_prospector::MoleProspectorHullSource,
+        start: RigidPose,
+        end: RigidPose,
+        physical_speed: f64,
+        roll_rate: f64,
+        angular_travel: f64,
+    ) -> bool {
+        self.rounded_station_entry_conditions(
+            source.pieces(),
+            start,
+            end,
+            physical_speed,
+            roll_rate,
+            angular_travel,
+        )
+    }
+
+    pub(crate) fn mole_prospector_observer_clear(
+        &self,
+        source: &crate::mole_prospector::MoleProspectorHullSource,
+        start: RigidPose,
+        end: RigidPose,
+        observer: RigidPose,
+    ) -> bool {
+        self.rounded_observer_clear(source.pieces(), start, end, observer)
+    }
+}
+
+impl OriginalStationData {
+    pub fn gazelle_launch_start(
+        &self,
+        source: &crate::gazelle::GazelleHullSource,
+    ) -> Result<FlightStart, StationError> {
+        self.rounded_station_launch_start(source.pieces())
+    }
+
+    pub fn gazelle_motion_clear(
+        &self,
+        source: &crate::gazelle::GazelleHullSource,
+        start: RigidPose,
+        end: RigidPose,
+        angular_travel: f64,
+    ) -> bool {
+        self.rounded_station_motion_clear(source.pieces(), start, end, angular_travel)
+    }
+
+    /// Test SH019 against the actual SH028 aperture, admission conditions and station triangles.
+    pub fn gazelle_entry_clear(
+        &self,
+        source: &crate::gazelle::GazelleHullSource,
+        start: RigidPose,
+        end: RigidPose,
+        physical_speed: f64,
+        roll_rate: f64,
+        angular_travel: f64,
+    ) -> bool {
+        self.gazelle_entry_conditions(
+            source,
+            start,
+            end,
+            physical_speed,
+            roll_rate,
+            angular_travel,
+        ) && self.gazelle_motion_clear(source, start, end, angular_travel)
+    }
+
+    pub(crate) fn gazelle_entry_conditions(
+        &self,
+        source: &crate::gazelle::GazelleHullSource,
+        start: RigidPose,
+        end: RigidPose,
+        physical_speed: f64,
+        roll_rate: f64,
+        angular_travel: f64,
+    ) -> bool {
+        self.rounded_station_entry_conditions(
+            source.pieces(),
+            start,
+            end,
+            physical_speed,
+            roll_rate,
+            angular_travel,
+        )
+    }
+
+    pub(crate) fn gazelle_observer_clear(
+        &self,
+        source: &crate::gazelle::GazelleHullSource,
+        start: RigidPose,
+        end: RigidPose,
+        observer: RigidPose,
+    ) -> bool {
+        self.rounded_observer_clear(source.pieces(), start, end, observer)
+    }
+}

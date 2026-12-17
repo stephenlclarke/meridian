@@ -1,0 +1,14 @@
+{
+  "name": "objc2-uniform-type-identifiers",
+  "version": "0.2.2",
+  "authorsAsPublished": [],
+  "licenseAsPublished": "MIT",
+  "archiveSHA256": "44fa5f9748dbfe1ca6c0b79ad20725a11eca7c2218bceb4b005cb1be26273bfe",
+  "upstreamVcs": {
+    "git": {
+      "sha1": "e282618be4c3a3b9542957e0c8540e9588472ce8"
+    },
+    "path_in_vcs": "framework-crates/objc2-uniform-type-identifiers"
+  },
+  "scope": "Published attribution preserved exactly. No invented author copyright year, replacement licence grant or representation that missing upstream notice files were present."
+}

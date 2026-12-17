@@ -1,0 +1,1839 @@
+{
+  "version": 1,
+  "baseCommit": "a583b61e4e4536003414ee9f5448131744f62eb2",
+  "owner": "G4 geometry author; G1 compiler/native/Dell execution; Root serial workspace join; G2 whole-source review",
+  "scope": "crates/meridian-geometry/**",
+  "tests": [
+    {
+      "file": "tests/adapter.rs",
+      "name": "analytic_closed_originals_preserve_volume_source_fields_and_contact_witnesses",
+      "status": "UNRUN"
+    },
+    {
+      "file": "tests/adapter.rs",
+      "name": "transformed_component_ids_orientation_and_affine_uv_are_exact",
+      "status": "UNRUN"
+    },
+    {
+      "file": "tests/adapter.rs",
+      "name": "finite_point_and_vertical_contacts_survive_classification_and_noding",
+      "status": "UNRUN"
+    },
+    {
+      "file": "tests/adapter.rs",
+      "name": "incomplete_or_mutated_witness_is_rejected",
+      "status": "UNRUN"
+    },
+    {
+      "file": "tests/adapter.rs",
+      "name": "invalid_originals_and_singular_links_refuse_without_candidate",
+      "status": "UNRUN"
+    },
+    {
+      "file": "tests/adapter.rs",
+      "name": "original_budget_boundaries_and_refusals_remain_explicit",
+      "status": "UNRUN"
+    },
+    {
+      "file": "tests/adapter.rs",
+      "name": "dense_original_derived_fixture_retains_a_bounded_failure_expectation",
+      "status": "UNRUN"
+    },
+    {
+      "file": "tests/adapter.rs",
+      "name": "out_of_facet_and_nonfinite_source_substitutions_refuse",
+      "status": "UNRUN"
+    },
+    {
+      "file": "tests/original_inputs.rs",
+      "name": "every_original_input_preserves_components_facets_and_exact_corner_fields",
+      "status": "UNRUN"
+    },
+    {
+      "file": "tests/original_inputs.rs",
+      "name": "changed_original_bytes_refuse_before_source_reconstruction",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/source.rs",
+      "name": "exact_sections_match_independent_signed_contact_enumeration",
+      "status": "UNRUN"
+    },
+    {
+      "file": "tests/adapter.rs",
+      "name": "independently_verified_witness_reserves_aggregate_nested_storage",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/certificate.rs",
+      "name": "certificate::tests::protected_overlap_facet_keeps_each_regular_local_boundary_path",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/bin/original_five.rs",
+      "name": "construction_refusal_keeps_all_candidate_checks_unrun",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/bin/original_five.rs",
+      "name": "semantic_decode_failure_keeps_construction_unrun",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/bin/original_five.rs",
+      "name": "remaining_budget_cannot_reset_the_original_case_limits",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/bin/original_five.rs",
+      "name": "artifact_strings_escape_json_and_bind_the_fixed_input",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/bin/original_five.rs",
+      "name": "small_closed_candidate_exercises_every_dependent_public_check",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/bin/original_five.rs",
+      "name": "typed_failures_classify_decode_and_construction_consistently",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/certificate.rs",
+      "name": "certificate::tests::original_topology_streams_owner_maps_under_the_same_storage_guard",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/certificate.rs",
+      "name": "certificate::tests::owner_streaming_keeps_all_sheets_of_one_component_in_one_link_audit",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/pruning.rs",
+      "name": "pruning::complete_frozen_solids_preserve_all_exposed_fields_witnesses_and_charged_work",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/certificate.rs",
+      "name": "certificate::tests::closed_component_bounds_retain_face_edge_and_point_equalities",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/adapter.rs",
+      "name": "adapter::tests::original_style_pool_preserves_exact_text_and_counts_only_shared_allocations",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/adapter.rs",
+      "name": "adapter::tests::equal_unshared_styles_and_shared_clones_have_distinct_storage_ownership",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/pruning.rs",
+      "name": "pruning::complete_style_storage_controls_preserve_all_fields_witnesses_and_refusals",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/certificate.rs",
+      "name": "certificate::tests::facet_bounds_index_matches_independent_closed_pairs_and_guards_scratch",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/pruning.rs",
+      "name": "pruning::complete_bounds_cache_controls_preserve_fields_witnesses_and_reduce_work",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/region.rs",
+      "name": "region::tests::region_round_trip_preserves_every_record_and_guards_transfer_lifetimes",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/pruning.rs",
+      "name": "pruning::complete_region_storage_controls_preserve_all_fields_and_reduce_peak",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/certificate.rs",
+      "name": "certificate::tests::forward_ray_candidates_keep_boundary_ambiguities_and_source_order",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/pruning.rs",
+      "name": "pruning::complete_forward_ray_controls_preserve_all_fields_witnesses_and_charged_work",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/certificate.rs",
+      "name": "certificate::tests::closed_ray_intervals_reject_skew_boxes_and_preserve_ordered_exact_parity",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/planes.rs",
+      "name": "planes::tests::exact_plane_cache_preserves_individual_contacts_and_guarded_lifetimes",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/planes.rs",
+      "name": "planes::tests::reusable_storage_invalidates_hits_and_retains_guards_between_attempts",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/section_tests.rs",
+      "name": "one_sided_sections_preserve_complete_nonconvex_cavity_and_oblique_hulls",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/section_tests.rs",
+      "name": "one_sided_sections_preserve_original_contact_and_field_refusals",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/sections.rs",
+      "name": "limiting_sections_match_hand_derived_zero_sign_and_tangent_cases",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/sections.rs",
+      "name": "half_open_parity_preserves_cavity_multiplicity_and_boundary_ambiguity",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/sections.rs",
+      "name": "whole_plane_query_matches_independent_box_corner_support_and_storage_boundary",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/sections.rs",
+      "name": "section_frame_reserves_complete_ownership_and_releases_failed_build",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/sections.rs",
+      "name": "accounted_callback_preserves_arrangement_and_adds_live_classifier_storage",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/sections.rs",
+      "name": "joint_sections_match_both_separate_oracles_for_all_signed_zero_triples",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/sections.rs",
+      "name": "joint_collection_preserves_order_remote_loops_and_complete_admission",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/identity_tests.rs",
+      "name": "completed_identity_audit_releases_only_owned_records_before_later_scratch",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/owner_range_tests.rs",
+      "name": "sorted_owner_ranges_preserve_closed_audits_and_eliminate_full_input_scans",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/owner_range_tests.rs",
+      "name": "owner_order_fallback_keeps_original_semantic_refusal_and_source",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/adapter_context_tests.rs",
+      "name": "authenticated_encoded_styles_match_frozen_decoding_and_remove_only_repeated_hex_work",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/adapter_context_tests.rs",
+      "name": "rejected_budget_snapshot_survives_scope_cleanup_with_exact_stage_charges",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/bin/original_five.rs",
+      "name": "adapter_serializes_resource_rejection_without_publishing_candidate",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/sections.rs",
+      "name": "owner_pruning_matches_frozen_candidates_for_uniform_mixed_and_unordered_ranges",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/region.rs",
+      "name": "deferred_noding_visits_exact_old_point_set_once_and_excludes_physical_only_points",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/sections.rs",
+      "name": "zero_axis_support_matches_full_dot_for_oblique_reversed_and_boundary_boxes",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/live_run_tests.rs",
+      "name": "live_corners_match_frozen_complete_arrangements_with_protected_run_extensions",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/live_run_tests.rs",
+      "name": "actual_run_lifetimes_keep_exact_admission_and_refusal_cleanup",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/live_run_tests.rs",
+      "name": "incremental_memberships_follow_each_protected_collinear_and_duplicate_lifetime",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/sections.rs",
+      "name": "inherited_owner_proof_preserves_all_candidates_and_removes_repeat_lookups",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/proved_visit_tests.rs",
+      "name": "strict_box_pruning_matches_frozen_clip_preserves_contacts_and_admits_before_mutation",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/parity_index_tests.rs",
+      "name": "closed_interval_index_preserves_boundary_multiplicity_owner_order_and_total_charged_work",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/parity_index_tests.rs",
+      "name": "interval_index_admits_sort_nodes_and_query_stack_and_rolls_back_each_refusal",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/spatial_index_tests.rs",
+      "name": "spatial_bounds_preserve_source_order_owner_proofs_and_charged_total_query_work",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/spatial_index_tests.rs",
+      "name": "spatial_joint_sections_keep_all_ordered_constraints_fields_and_parity",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/spatial_index_tests.rs",
+      "name": "spatial_sort_nodes_and_source_order_restore_admit_then_rollback_exactly",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/strict_interior_tests.rs",
+      "name": "strict_whole_facet_occlusion_matches_frozen_complete_output_and_keeps_equality_contacts",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/strict_interior_tests.rs",
+      "name": "convex_certificate_checks_all_vertices_and_oblique_planes_and_rejects_nonconvex_owners",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/strict_interior_tests.rs",
+      "name": "convex_proof_tables_and_strict_query_scratch_admit_and_roll_back_at_exact_boundaries",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/strict_interior_tests.rs",
+      "name": "proof_group_and_foreign_box_work_is_charged_before_execution_and_refusal",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/source_work_tests.rs",
+      "name": "certified_source_support_keeps_foreign_physical_contacts_and_full_section_parity",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/source_work_tests.rs",
+      "name": "source_arrangement_matches_independent_complete_oracle_with_less_actual_endpoint_work",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/source_work_tests.rs",
+      "name": "source_arrangement_keeps_invalid_input_rational_and_exact_live_callback_guards",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/source_work_tests.rs",
+      "name": "source_work_complete_publisher_matches_frozen_output_fields_contacts_and_volume",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/convex_section_tests.rs",
+      "name": "convex_section_rows_preserve_complete_publisher_fields_contacts_and_volume",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/convex_section_tests.rs",
+      "name": "convex_rows_classify_exact_inside_outside_parallel_and_boundary_without_cached_answers",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/convex_section_tests.rs",
+      "name": "convex_section_proofs_decline_cavities_and_keep_uncertified_original_sections",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/convex_section_tests.rs",
+      "name": "convex_rows_keep_exact_storage_work_guards_and_collection_error_rollback",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/convex_section_tests.rs",
+      "name": "corner_touch_retains_independent_reference_and_candidate_contact_star_refusals",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/cell_index_tests.rs",
+      "name": "cell_grouping_preserves_all_bounds_owner_tags_source_order_and_complete_index_query_work",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/cell_index_tests.rs",
+      "name": "cell_index_complete_publisher_keeps_every_original_field_witness_and_volume",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/cell_index_tests.rs",
+      "name": "cell_rank_cycles_preserve_complete_payload_and_admit_exact_temporary_storage",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/cell_index_tests.rs",
+      "name": "cell_builder_keeps_exact_storage_operation_and_degenerate_extent_guards",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/separated_section_tests.rs",
+      "name": "source_joint_sections_match_all_signed_patterns_and_keep_endpoint_coordinate_guards",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/separated_section_tests.rs",
+      "name": "strict_owner_support_separation_keeps_complete_clipped_constraints_and_equality_contacts",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/separated_section_tests.rs",
+      "name": "separated_original_owners_preserve_complete_publisher_fields_witnesses_and_analytic_volume",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/separated_section_tests.rs",
+      "name": "separated_rows_and_source_section_scratch_keep_exact_refusals_and_cleanup",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/vertex_distance_tests.rs",
+      "name": "vertex_distance_cache_matches_complete_section_queries_and_charges_build_and_generations",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/vertex_distance_tests.rs",
+      "name": "vertex_distance_frames_never_reuse_other_plane_answers_and_keep_coordinate_refusals",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/vertex_distance_tests.rs",
+      "name": "vertex_distance_constructor_and_plane_queries_keep_exact_storage_and_operation_rollback",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/vertex_distance_tests.rs",
+      "name": "cached_original_vertex_distances_preserve_full_publisher_fields_witnesses_and_volume",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/exact_leaf_tests.rs",
+      "name": "exact_leaf_eligibility_preserves_joint_results_and_reduces_complete_batch_work",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/exact_leaf_tests.rs",
+      "name": "exact_leaf_sign_filter_keeps_zero_contact_multiplicity_and_failure_guards",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/exact_leaf_tests.rs",
+      "name": "exact_leaf_complete_publisher_matches_parent_fields_witnesses_and_volume",
+      "status": "UNRUN"
+    },
+    {
+      "file": "src/exact_leaf_tests.rs",
+      "name": "exact_leaf_uncertified_cavity_publisher_exercises_joint_dispatch_and_preserves_all_outputs",
+      "status": "UNRUN"
+    }
+  ],
+  "rustCompiler": "UNRUN",
+  "cargoResolution": "UNRUN",
+  "cargoTest": "UNRUN",
+  "cargoClippy": "UNRUN",
+  "authorChecks": {
+    "rustfmtSyntaxAndFormat": "PASS",
+    "markdownlintCrateReadme": "PASS",
+    "dependencyArchiveHashAndNotices": "PASS",
+    "originalInputExportAuthentication": "PASS"
+  },
+  "inputSourceExport": "No source union constructor invoked; recipe authentication and canonical exact input export only",
+  "limits": {
+    "operations": 2000000,
+    "logicalStorageMemberships": 100000,
+    "sourceAndOutputRationalBits": 4096,
+    "candidateTriangles": 512
+  },
+  "completeCheckCommands": [
+    "cargo check --locked -p meridian-geometry --all-targets",
+    "cargo test --locked -p meridian-geometry -- --nocapture",
+    "cargo clippy --locked -p meridian-geometry --all-targets -- -D warnings",
+    "cargo build --locked -p meridian-geometry --bin original_five",
+    "python3 -m unittest discover -s crates/meridian-geometry/tools -p test_run_original_five.py"
+  ],
+  "executionBindingRequired": [
+    "exact joined Git commit and tree",
+    "Cargo.lock and crate source SHA256 manifest",
+    "physical compiler/version/target",
+    "actual owned process argv/PID/start and terminal",
+    "unmodified tests and full stdout/stderr",
+    "typed refusal and all prior fleet blockers retained"
+  ],
+  "wholeFive": "HELD pending G2 whole review and owner coordination after complete compiler/test/source binding",
+  "admissions": 0,
+  "fleetBaseline": {
+    "ships": 23,
+    "shipTotal": 162,
+    "stations": 4,
+    "stationTotal": 6
+  },
+  "wholeReviewCorrection": {
+    "parentAuthoredHead": "1ea21e044767ee7a61ae27fc38aeffa8b8748096",
+    "reviewedJoin": "e7c2fc64ee7330117a73a6c04556f6e3630bccac",
+    "receiptSHA256": "942ed071a6d8d3f90c1361869698b46f8df80a5cede6c33e99280bb194f64db1",
+    "wholeReviewCompleted": true,
+    "actionableFindings": 1,
+    "delta": "Checked aggregate incoming witness accounting; scoped standalone reservation including scratch; exact final construction retention once; bounded direct public regression",
+    "execution": "UNRUN"
+  },
+  "contactStarCorrection": {
+    "actualParentQualification": {
+      "check": "PASS",
+      "rustTests": {
+        "pass": 9,
+        "fail": 1,
+        "unrun": 2
+      },
+      "clippy": "NOT_STARTED"
+    },
+    "failedJoinedCommit": "7ef4df73825bdba87d3a2a2b59e6970d08fb3066",
+    "parentTestLogSHA256": "e26ce883e0fb6a694a0aae2a0d08d17be5b928c60d10dbd7115539e80cf29b95",
+    "causalEvidenceSHA256": "e20184b76ed41ba62a4529729fff77716a8ec1748daf9789ee43294fbbe3133b",
+    "currentCorrectionExecution": "UNRUN"
+  },
+  "strictClippyCorrection": {
+    "parentAuthorHead": "6649fdaf57df77bb866f7f379326eee6e8ec990e",
+    "qualifiedJoin": "de4e3bff26d2382ea23896f4dabbbcdce70aa614",
+    "qualifiedTree": "a1c574ecb19ee506f14905583f1f5896bde0f821",
+    "parentActualResult": {
+      "check": "PASS",
+      "rustTests": {
+        "pass": 13,
+        "fail": 0
+      },
+      "docTests": 0,
+      "strictClippy": "FAIL; two lint diagnostics"
+    },
+    "exactDelta": {
+      "adapter.rs": "Use as_chunks::<2>().0 after the existing even-length guard. Thus remainder is empty, pairs and one step per pair are preserved.",
+      "arrangement.rs": "Combine the nested condition with a let-chain. run.take executes only after blocked || !convex. Existing orient/finish calls and guard/work charges are preserved."
+    },
+    "allPriorTestsAndAssertions": "Byte exact",
+    "limits": "2M/100k/4096/512",
+    "dependenciesAndLock": "Byte exact",
+    "currentCorrectionExecution": "UNRUN",
+    "evidence": {
+      "GEOMETRY-QUALIFICATION-RESULT.json": "88cd403e61f93e0e2c5085d96893b70822eb7ce12765ddc206af7d1068e10770",
+      "check.log": "920dfd406fdd12ec5173cce3931f89c90b83cba36a20eaad1d99d7e1eb6381a0",
+      "clippy.log": "fbe09f8942043690dadb42b87dbd5dc950384e2c2e0d94bfc0707c250a644ed8",
+      "test.log": "d98d0696c4fe5b5cbcbb4f349180b0efa03c051a099cc7fd96ad2df2dea37edd"
+    }
+  },
+  "wholeFiveHarness": {
+    "criteriaSHA256": "ace9c47feecd0aa7b0507f15492e3a1d01edc00a4e0a489c707f5955701dd9c8",
+    "rustTestsAuthored": 6,
+    "hostTestsAuthored": 9,
+    "execution": "UNRUN",
+    "construction": "HELD for review and owner execution",
+    "deltaSHA256": "3fd47a7e8b29fde4a28a3df8fb3f4f5c3d17f984640caab5b73f1efbe5f14167"
+  },
+  "harnessFailureClassificationCorrection": {
+    "parentAuthorHead": "ae063a46ccdeca436393da4a112036155539a235",
+    "reviewedRootJoin": "fc4 (active bounded review)",
+    "finding": "P2 semantic failures incorrectly classified as REFUSED at decode/construction and unchecked in host terminal validation",
+    "status": "AUTHORED_UNRUN",
+    "qualifiedLibraryUnchanged": true
+  },
+  "originalComponentAuditCorrection": {
+    "causalSHA256": "1d0a375824b4a751eebb968466aa49f05db7c2883cf8cd3edb531dbbfeac5b5a",
+    "parentActualExecution": {
+      "rustTests": 19,
+      "hostTests": 8,
+      "check": "PASS",
+      "strictClippy": "PASS",
+      "build": "PASS",
+      "construction": {
+        "decoded": 5,
+        "storageRefused": 5,
+        "semanticFailed": 0,
+        "dependentUnrun": 15,
+        "candidates": 0
+      }
+    },
+    "currentExecution": "UNRUN"
+  },
+  "exactPruningCorrection": {
+    "deltaSHA256": "9496021282d0b9b935e79bf0f1943ac9e80fdd4071b38a3878339741b54e24fa",
+    "frozenBeforeSUTSHA256": "f3faec8f887fe4b1b306a7d6016559b46ff66066878ba98cac861089e4c27839",
+    "qualifiedParent": {
+      "focusedRustPass": 21,
+      "hostPass": 9,
+      "wholeDecodePass": 5,
+      "wholeConstructionRefused": 5,
+      "semanticFail": 0,
+      "dependentUnrun": 15,
+      "candidates": 0
+    },
+    "currentExecution": "UNRUN",
+    "compiledControlFreezeSHA256": "f9a4b9177284f4afefc8b8e349dad693d80c4f2d71ef7608665c908f5013125e"
+  },
+  "styleStorageCorrection": {
+    "parentQualifiedJoin": "0f393f666981ae80cd78d6aa9d317c18fd9c7c8b",
+    "causalDeltaSHA256": "2ee3823e10271fff262b89ecda6893d912ab0908db9be49c567ff69c81da69c0",
+    "beforeSUTFreezeSHA256": "6e803aabfa2ab05371537fe580d844a7ddd0fb059e0109d05278775d003e7af7",
+    "currentExecution": "UNRUN",
+    "parentRustPass": 23,
+    "parentHostPass": 9,
+    "parentWholeFive": "5decodePASS/5StorageREFUSED/15dependentUNRUN/0candidate",
+    "inputStorageDeltaOnly": "Source-derived37304..41560removed repeated memberships; no physical allocator/minimum claim"
+  },
+  "styleStorageClippyCorrection": {
+    "actualParentJoin": "24aee4f659cc68f786b3ae99bfc00c60027d078a",
+    "parentRustPass": 26,
+    "parentHostPass": 9,
+    "parentStrictClippy": "FAIL10findings; no dev build or original run",
+    "deltaSHA256": "3b42bf7dd930bd3d144cf8695508ee77b203e72647e172bf474060bb02341b76",
+    "currentExecution": "UNRUN",
+    "productionAndFrozenInputsChanged": false
+  },
+  "boundsIndexCorrection": {
+    "qualifiedParentJoin": "311f1fea9a6dac696187f9003ed6bc4d39501e25",
+    "parentHandoffSHA256": "1adc7c5350c5174ac32894fc1daee9a2702be8b49ea28684620674ed2af362cc",
+    "deltaSHA256": "e317c10afc46c6ffcf24037788c1650320bb36fc67c74f2088c62eb76055b4b3",
+    "beforeSUTFreezeSHA256": "cee0f10152dec44a25d9fed1fdef0ab35aa5a20c705bb0195d502a522445cbac",
+    "parentRustPass": 26,
+    "parentHostPass": 9,
+    "parentWholeFive": "5OperationsREFUSED/15dependentUNRUN/0candidate",
+    "currentExecution": "UNRUN",
+    "newTestCount": 28
+  },
+  "regionStorageCorrection": {
+    "qualifiedParentJoin": "6a5df3e9bb4a818ab063633cad229146f44ac449",
+    "parentHandoffSHA256": "0266db47c11284626aaa27c059eca6fb83074c79960250ba14275fc8c28f161b",
+    "deltaSHA256": "3f01a486204d1efbd57c6dadeaffdc4b94f0991c38f62fa661300ff043d6a8b2",
+    "beforeSUTFreezeSHA256": "074d69ee107e4913b50cd86b6ae451d95e7950b237d9b8341d86aec3ce4b49f0",
+    "parentRustPass": 28,
+    "parentHostPass": 9,
+    "parentWholeFive": "5StorageREFUSED/15dependentUNRUN/0candidate",
+    "currentExecution": "UNRUN",
+    "newTestCount": 30
+  },
+  "rayPruningCorrection": {
+    "qualifiedParentJoin": "3e066906f93db3067ce0c978f01abaf7c5d2ac0b",
+    "parentHandoffSHA256": "b0423e9d6d3d4eec874acb1b023060e86893b928c0a73f1514cd97183a9cf710",
+    "parentMatrixSHA256": "949bf0923a3f9159063473382736a801c6542c55da34ad4efb98c21a91123cbb",
+    "deltaSHA256": "8e02a8204fd0b60812f0606b47a331b97b84445829e7210f1ea8a7d5d797b9de",
+    "beforeSUTFreezeSHA256": "c67e65e32dc253834b9ee88618552c80c887e3406e914d80a1a2d605fd625aaa",
+    "parentRustPass": 30,
+    "parentHostPass": 9,
+    "parentWholeFive": "5OperationsREFUSED/15dependentUNRUN/0candidate",
+    "currentExecution": "UNRUN",
+    "newTestCount": 32
+  },
+  "rayIntervalCorrection": {
+    "failedParentJoin": "879786449370b20dfebbd8a34f853026408790cf",
+    "parentHandoffSHA256": "8036ddf8794fe2da7206f6ebc1eaf5c75a220a5709e68c158de0c86b3f0b514a",
+    "parentTestLogSHA256": "b9a7cd57c5db63f92502d29cb6771ab6aa2de53f82138055b180298fc6cf714f",
+    "deltaSHA256": "5198c99654722b8ddf3ac82863b5e9cef6dd004777f59ff78920a0dd36f8d918",
+    "beforeSUTFreezeSHA256": "77cdefdce165bd1ddde598974d6732ff1a7fe4521062163eff63da4069192fc3",
+    "parentLibPass": 14,
+    "parentLibFail": 1,
+    "parentRemainingRustUnrun": 17,
+    "parentHostClippyBuildOriginal": "UNRUN",
+    "strictWorkAssertionPreserved": true,
+    "currentExecution": "UNRUN",
+    "newTestCount": 33
+  },
+  "planeCacheCorrection": {
+    "failedParentJoin": "1e25a4433a2d54265219c902d9c99e5cc10579a6",
+    "parentHandoffSHA256": "9ee397cd7e4bb5f31a21489631d17d5002c64aef1ab5903033b1399bf763a033",
+    "deltaSHA256": "3835c20443c848df0086599f9bda4c4a9536235dd54f9998a6d44131b1c4e241",
+    "beforeSUTFreezeSHA256": "e58d9bcbb9ef05adac1148a6ea6f66e691bce3c5cd61b9236c98f59885acb6c8",
+    "parentLibPass": 15,
+    "parentLibFail": 1,
+    "parentRemainingRustUnrun": 17,
+    "parentHostClippyBuildOriginal": "UNRUN",
+    "measuredWork": [
+      440444,
+      461042
+    ],
+    "strictConditionAndAll33TestsByteExact": true,
+    "currentExecution": "UNRUN",
+    "newTestCount": 34
+  },
+  "reusableRayStorageCorrection": {
+    "qualifiedParentJoin": "a5b00c952e2f96445adffb2b240e957cadc3c312",
+    "parentHandoffSHA256": "b30d5eefd058516f7d6d6723ab23b4222a9019d85351c947ab9513ddcdf5a0f7",
+    "deltaSHA256": "cdc7259e309e37eca937c943f2c54e9df3792f4ec35dffc8360aa163bb2ae74c",
+    "beforeSUTFreezeSHA256": "bd2d3fe39d1190f007293c4ef387937b1da251d6b89233700fe3cca089423031",
+    "parentRustPass": 34,
+    "parentHostPass": 9,
+    "parentWholeFive": "5OperationsREFUSED/15dependentUNRUN/0candidate",
+    "all34TestsAndStrictControlsByteExact": true,
+    "currentExecution": "UNRUN",
+    "newTestCount": 35
+  },
+  "oneSidedSectionCorrection": {
+    "qualifiedParentJoin": "5489c3eb0c319a2518cd2e22ca790c127abcec24",
+    "parentHandoffSHA256": "ec73704111fc769fd0714634e106e6eadcdc323ec7d2983d76781ccdd79a3a54",
+    "deltaSHA256": "f2410f3e836fcd7500193ca72b28bada463ae290398797821215d6f640566de7",
+    "beforeSUTFreezeSHA256": "a09c6b22370fa896e158f92ba94177f177882dd9e4e236877d0cda1bf95aec5a",
+    "parentRustPass": 35,
+    "parentHostPass": 9,
+    "parentWholeFive": "5OperationsREFUSED/15dependentUNRUN/0candidate",
+    "all35TestsAndStrictControlsByteExact": true,
+    "currentExecution": "UNRUN",
+    "newTestCount": 42
+  },
+  "sectionFractionTestApiCorrection": {
+    "failedParentJoin": "101d1f87f883f0fff716d7ca8ade54c30008c3a8",
+    "failedParentTree": "9fe054aefc48db6edc697d33ad2022ee1d0cfc3a",
+    "parentAuthorHead": "ce98ec9785411aa8174399f9242598165cf91ba1",
+    "parentCheckExitCode": 101,
+    "parentCheckLogSHA256": "416720f3e3ab816f7675b0ce013a1ccf873d07f7edf84a6d52fb5e436dbcc698",
+    "deltaSHA256": "4e2563c8e28d68a49313177b730a1c5ec4446055cabdeb7efa2f15d01ed667f4",
+    "productionUnchanged": true,
+    "fourteenTestCallsOnly": true,
+    "currentCompilerAndAllTests": "UNRUN",
+    "newTestCount": 42
+  },
+  "jointSectionCollectionCorrection": {
+    "failedParentJoin": "d3685819e2133f760d2f5a122a82e34be25b4bd5",
+    "failedParentTree": "8fa4d723671605422277d680b70c9e47c7c26639",
+    "parentLibraryPass": 24,
+    "parentLibraryFail": 1,
+    "parentRemainingRustUnrun": 17,
+    "failedOverlapPairCounts": "UNKNOWN",
+    "strictWholeCaseAssertionsPreserved": true,
+    "all42PriorTestBodiesByteExact": true,
+    "deltaSHA256": "e7202efd48a9c320b765d2b0256bb870fb694e047cadec927d0b89d5958f122a",
+    "beforeSUTFreezeSHA256": "193d991952ff3500a94a3046734849e72994aa17cf1414090c1d2944ef9db363",
+    "currentExecution": "UNRUN",
+    "newTestCount": 44
+  },
+  "sectionResultTypeCorrection": {
+    "parentAuthorHead": "4c7b51ef9aa9bdbd20318a17fe80358ca0b1166d",
+    "qualifiedFocusedParentRoot": "3313f1763086be780ff55c7cacf92f360be4ae1a",
+    "qualifiedFocusedParentTree": "06a49b6e58a66778fceaeadb401b48947d096355",
+    "parentRustPass": 44,
+    "parentHostPass": 9,
+    "parentStrictClippyFail": "type_complexity only",
+    "parentDevBuildWholeFive": "UNRUN",
+    "currentOverlapPass": {
+      "referenceOperations": 106146,
+      "candidateOperations": 105378
+    },
+    "oldD368FailedPairCounts": "UNKNOWN",
+    "deltaSHA256": "371aad8e396762ba6fb348c71f8aa97f0a498677708d096aa8ae9baa1bf3d713",
+    "all44TestsAndNonTypeSourceByteExact": true,
+    "currentExecution": "UNRUN",
+    "newTestCount": 44
+  },
+  "identityLifetimeCorrection": {
+    "qualifiedParentRoot": "ddf06586c81c2ffe3c63357bb417fcd439870791",
+    "qualifiedParentTree": "82a20cbc47f91433360e0e5072ab1bbb6e350d9c",
+    "parentRustPass": 44,
+    "parentHostPass": 9,
+    "parentCheckClippyDevBuild": "PASS",
+    "parentWholeFive": {
+      "decodePass": 5,
+      "storageRefused": 2,
+      "operationsRefused": 3,
+      "semanticFail": 0,
+      "dependentUnrun": 15,
+      "candidates": 0,
+      "newAdmissions": 0
+    },
+    "all44PriorTestsAndGeometryUnchanged": true,
+    "deltaSHA256": "bd0c86cac0942610a2598c45c7618a4ab29b0ddb4127c2aa41c3d078973bebce",
+    "beforeSUTFreezeSHA256": "603f38bd638d90b9ec69837f9ead0d84ffac1e144815c0aa85b324e6ca6ab94f",
+    "newTestCount": 45,
+    "currentExecution": "UNRUN",
+    "threeOperationsCases": "UNCHANGED WORK BLOCKER; no unchanged retry requested"
+  },
+  "verifiedOwnerRangeCorrection": {
+    "qualifiedFocusedParentRoot": "a6a5a010ee058a3f490d2b57f575484e950b7deb",
+    "qualifiedFocusedParentTree": "ef7d8d2b2471c0de2facf29a425ee02961514981",
+    "parentRustPass": 45,
+    "parentHostPass": 9,
+    "parentCheckClippyDevBuild": "PASS",
+    "parentWholeFive": "UNRUN; last actual ddf all-five refusal retained",
+    "all45PriorTestsAndOriginalSemanticsUnchanged": true,
+    "deltaSHA256": "28fe279c06baf43d8722b64faef3ffc7cb5d6c7cb9743d6e97e5275b82b39312",
+    "beforeSUTFreezeSHA256": "b6ba008ed4ca8ab72305a85dd1904e83f7ca4cfcb5c910bcf22680ec971443cf",
+    "workPrefixSavings": [
+      71467,
+      71467,
+      56287
+    ],
+    "newTestCount": 47,
+    "currentExecution": "UNRUN"
+  },
+  "adapterBudgetContextCorrection": {
+    "qualifiedRoot": "09842c9762eb36cc06dc01df55db2a432cb5423b",
+    "qualifiedTree": "914216fe229eecf224483f21691ba353bd70fe48",
+    "parentRustPass": 47,
+    "parentHostPass": 9,
+    "parentOriginalScope25": {
+      "PASS": 5,
+      "REFUSED": 5,
+      "UNRUN": 15
+    },
+    "sourcePrefixSavings": [
+      38228,
+      38228,
+      41572,
+      41572,
+      37316
+    ],
+    "exactFirstRejectionBeforeCleanup": true,
+    "all47PriorTestsPreserved": true,
+    "deltaSHA256": "c4b50ddd17db944ec324f42aa6a26109e43bbb848ef747b6fd451617625b96e4",
+    "beforeSUTFreezeSHA256": "4d8a6c1e3eeb6594b3a31c277ba1ced68d412beee43578a021c0874b066027a2",
+    "newTestCount": 50,
+    "currentExecution": "UNRUN"
+  },
+  "liveOverlapCorrection": {
+    "qualifiedRoot": "c64fc6319b6f58456103faee7597b144b7fca67a",
+    "parent50Pass": true,
+    "oldTestsPreserved": 50,
+    "currentExecution": "UNRUN",
+    "contractSHA256": "5631b8b0683ffe30ed6695dcc8b1cfa07031dd6868595a106320364593cd873c",
+    "deltaSHA256": "26637d61e4714e61182e676678456a52e553de33977a047eb4934b1aeff9ed0f",
+    "frozenSHA256": "ce8982b0fc61160b4d5f0d2dc897e5d9ca482193386df3db46b674b959decd80",
+    "wholeFive": "ONE changed whole-five after Root serial join, G2 complete review and owning focused gates; no unchanged retry"
+  },
+  "liveRunCorrection": {
+    "parentAuthor": "a52c225749a78996702f5691eaeb74284369ac5a",
+    "qualifiedRoot": "d0e3ef43f4fd554778d0eaa2be2088846da8c225",
+    "old52TestsPreserved": true,
+    "currentExecution": "UNRUN",
+    "deltaSHA256": "1b912e43288e6fcf180bd13e700cbd85ecd439f9d296659ab1da302b49b164f3",
+    "contractSHA256": "d829df9a2fd229da39bc4dc6c9226ef7e434b2955269143eb4387d31a0d8e3ec",
+    "frozenSHA256": "c5aa7db775e61f21f57b8793608db0f9ff63d338b700a7b75fbebcfc0da98864",
+    "currentRustCount": 55,
+    "hostCount": 9,
+    "wholeFive": "ONE changed after Root/G2/focused; no diagnostic or unchanged retry"
+  },
+  "incrementalRunCorrection": {
+    "actualFailedRoot": "7368068067eec056fea258bbf8d7f832ce188ded",
+    "parentAuthor": "fef66ce291b2f1ea5c063cf329e143774e8870e1",
+    "parentFocused": "36PASS1FAIL/remaining18UNRUN;wholefiveUNRUN",
+    "old55TestsPreserved": true,
+    "currentExecution": "UNRUN",
+    "deltaSHA256": "775206279d65e63af412539a08077e992dca98152a7905324b8423de424872d3",
+    "contractSHA256": "30e93856a4343891e833f88068b3466148c705c02f3f79f16a5cac6fe0d30e3c",
+    "frozenSHA256": "12b14303c6b7c29935302beb6be9653bb219341f44eec674b5400996748d20f1",
+    "currentRustCount": 56,
+    "hostCount": 9
+  },
+  "provedVisitCorrection": {
+    "qualifiedRoot": "8d149b01231471899150a5177130e1b7b3090a53",
+    "parentAuthor": "98470c1d4a6d926c4ff51215b28d93ae339f5d20",
+    "parentFocusedRustPass": 56,
+    "parentHostPass": 9,
+    "parentOriginal": "5Operationsrefusals15unrun0candidates",
+    "old56TestsPreserved": true,
+    "currentExecution": "UNRUN",
+    "deltaSHA256": "7c3c7970ec6db5515b775b6bc851e22c5f3439cdbddbadca33a922d2c4ad06ef",
+    "contractSHA256": "a9f7a3bafe846dda6dfc4d475629305c4955081359ff6a28ec043839af8f2b93",
+    "frozenSHA256": "bc4c960a649f3ce24031b0e825c8163968aaa882c2a6293b759cbb3a80a78d9e",
+    "currentRustCount": 58,
+    "hostCount": 9
+  },
+  "parityIndexCorrection": {
+    "qualifiedRoot": "27c9550492fac66f0a4b7432f77797bb1de15ba2",
+    "parentAuthor": "5602aee7fe4074eb75acd8ef92e618e6229f7b80",
+    "parentFocusedRustPass": 58,
+    "parentHostPass": 9,
+    "parentOriginal": "5Operationsrefusals15unrun0candidates",
+    "old58TestsPreserved": true,
+    "currentExecution": "UNRUN",
+    "deltaSHA256": "eb0ad1053f4dcee6de063702af672ada91ba9e08e24c8a9753fddbc00c0f5365",
+    "contractSHA256": "ce9fc29fa76788583aa5c4aaf520bf1b2abe2b9ee8999c76fca99ab002f908c8",
+    "frozenSHA256": "862ecf86f1ad1140da70cdaec29947baaa00a65dddbfa3ac72ec2c48d6784258",
+    "currentRustCount": 60,
+    "hostCount": 9
+  },
+  "spatialIndexCorrection": {
+    "qualifiedRoot": "7a470a57c4e4780bc17db862b1d56f5efde03351",
+    "parentAuthor": "a91b9157ba9a539bac92585f9fd1fae36760ce16",
+    "parentFocusedRustPass": 60,
+    "parentHostPass": 9,
+    "parentOriginal": "5Operationsrefusals15unrun0candidates",
+    "old60TestsPreserved": true,
+    "currentExecution": "UNRUN",
+    "deltaSHA256": "e368ddaf7e3b6e3fbebaf7d3f2bb117fbb23e3cb4fae2f6a1c62e49db3b00150",
+    "contractSHA256": "909f17d0f9f42454b73b1f97d9476cf4ea818dec287c6f822412b6abc53ece82",
+    "frozenSHA256": "f571526849501b5fd17a9828babdb45d12cdc837e8a6bdcf856fd69c48a0ff68",
+    "currentRustCount": 63,
+    "hostCount": 9
+  },
+  "strictInteriorCorrection": {
+    "qualifiedRoot": "6abd2e1f6f099b37256a54614c5789fb20b07ec8",
+    "parentAuthor": "cd0a0c3364881462c76f249bf0d15b99c1c074c2",
+    "parentFocusedRustPass": 63,
+    "parentHostPass": 9,
+    "parentOriginal": "5Operationsrefusals15unrun0candidates",
+    "old63TestsPreserved": true,
+    "spatialProduction": "WITHDRAWN; test-only prototype retained",
+    "currentExecution": "UNRUN",
+    "deltaSHA256": "f5e24ab6b8ba65bbc324af96390fef0bad212bd72d37327a490f314ab2e43557",
+    "contractSHA256": "71faaf800023c8113f59560d32cac7988c8b7f6048dff77d59addf69498eb911",
+    "frozenSHA256": "da87b685f91f4178baefe1f5bf61443adc299803f9c73ea1e11171cf622f2e77",
+    "currentRustCount": 66,
+    "hostCount": 9
+  },
+  "strictInteriorAccountingCorrection": {
+    "parentAuthor": "332a602d572706ab1d2b17df44ec47bb7b60a8d4",
+    "wholeReviewedRoot": "5de160910243ccd2b6f26c96646820936cb08a2b",
+    "wholeReviewSHA256": "4613936efc83b9dfb36ea08c98b230d762ee36e07f837dc55091df0f737f23ff",
+    "findingsAddressed": [
+      "G2-GEOMETRY-INTERIOR-1",
+      "G2-GEOMETRY-INTERIOR-2"
+    ],
+    "old66TestsPreserved": true,
+    "currentExecution": "UNRUN",
+    "deltaSHA256": "edb030fd34314bc8837682e90a4f683164ac77e3d272345ebb8a592bf6769578",
+    "contractSHA256": "4361c5327cf95df496c9c91f89e611c3ba83ec05856004cd230d7deb20525762",
+    "frozenSHA256": "50120291a6457cd3ae2daee69e3ff81da34a95f4f93ac5bfb21e1546fe7b4ed0",
+    "currentRustCount": 67,
+    "hostCount": 9
+  },
+  "sourceWorkRemoval": {
+    "status": "AUTHORED_UNRUN_GENUINE_SOURCE_WORK_REMOVAL",
+    "parentAuthor": "c0e1b4b62bc0a64f35fe5a7ab9a061ecde869f27",
+    "actualParentRoot": "463dccc6e610def60ced2e715b44e8e18200947a",
+    "all67OldTestBodiesUnchanged": true,
+    "currentRustCount": 71,
+    "hostCount": 9,
+    "productionFiles": [
+      "src/certificate.rs",
+      "src/sections.rs",
+      "src/section_arrangement.rs",
+      "src/strict_interior.rs"
+    ],
+    "causes": [
+      "Remove provably empty own-owner outward-section work on certified exact oblique supports; physical and other-owner queries unchanged.",
+      "Remove redundant clipping of validated domain boundary edges; reuse already checked barrier endpoints when existing clipping branches left them unchanged."
+    ],
+    "unitPrices": "Unchanged for all performed geometry work; support binary-search comparisons cost1 each; validated domain edge visit costs1.",
+    "storage": "No new retained geometry; existing certificate borrowed,32slot lookup scratch, existing arrangement workspace bounds retained",
+    "controls": "Frozen c0 publisher; original clip; exact common false body; unchanged historical public arrangement",
+    "newTests": [
+      {
+        "file": "src/source_work_tests.rs",
+        "name": "certified_source_support_keeps_foreign_physical_contacts_and_full_section_parity",
+        "status": "UNRUN"
+      },
+      {
+        "file": "src/source_work_tests.rs",
+        "name": "source_arrangement_matches_independent_complete_oracle_with_less_actual_endpoint_work",
+        "status": "UNRUN"
+      },
+      {
+        "file": "src/source_work_tests.rs",
+        "name": "source_arrangement_keeps_invalid_input_rational_and_exact_live_callback_guards",
+        "status": "UNRUN"
+      },
+      {
+        "file": "src/source_work_tests.rs",
+        "name": "source_work_complete_publisher_matches_frozen_output_fields_contacts_and_volume",
+        "status": "UNRUN"
+      }
+    ],
+    "inverseSHA256": "92d9f05c0b4cd4d95683d71b6ce26cccfb8d9bbeb0329b56c9ece5dad8879ecc",
+    "contractSHA256": "8064163931a154dd1e8e1947e64a3362108bd587c9299550d230d9e59f53c306",
+    "custodySHA256": "2f0659cb5ad3eae6fb896df76c5bab17fd50da35d869ecc26a218fafdc555eaa",
+    "freezeSHA256": "ecfcf066fb84c8f21d7467fd851d3008455c90f4f25e057fb9044d0992337c53",
+    "currentExecution": "ALL UNRUN; no compiler or geometry execution on author lane",
+    "limits": {
+      "operationsIncludingDecode": 2000000,
+      "storageMemberships": 100000,
+      "rationalBits": 4096,
+      "completeOutputTriangles": 512
+    },
+    "fleetAdmissions": 0,
+    "qualification": "Root serial join; G2 whole/relevant delta; G1 focused allPASS thenONEchangedwholefive",
+    "deltaSHA256": "69e06e6671bf4d7be6fedd5ea3c5576b162b2a7e5a84c282a118c8f88808ff3e"
+  },
+  "sourceWorkRefusalCorrection": {
+    "status": "AUTHORED_UNRUN_BOUNDED_REFUSAL_EXTRACTION_FIX",
+    "parentAuthor": "e2341aa5dac054524ebae9175d8498ee1f3450cc",
+    "wholeReviewedRoot": "c451a394c32aaf8fc65f351b31e4a716588c2990",
+    "wholeReviewedTree": "81db2750979b4eee419fb3ae28ad8fdb83f3e93f",
+    "findingAddressed": "G2-GEOMETRY-SOURCE-WORK-1",
+    "productionChanges": 0,
+    "testChange": "One private generic checked_failure<T>(Result<T,Failure>)->Failure; Err preserves failure, every Ok panics; seven wrappers replace unwrap_err. No T:Debug, suppression, expect_err or None comparison.",
+    "unchangedProof": "Remove helper and invert seven wrappers: complete parent test tokens exactly restored after whitespace normalization. Every other source/test file byte exact. All67oldbodies and four new case names/predicates unchanged.",
+    "currentRustCount": 71,
+    "hostCount": 9,
+    "currentExecution": "UNRUN; static finding was not an executed failure",
+    "contractSHA256": "0c65560dd4fa46b1b0c2c819e0e3e68fcab8aa0aafa1974850052c484d98d564",
+    "freezeSHA256": "55dc8953224d6184f9a80d19ea7ec0c7cb1de7effd1357fb1b4ad7126ccea2a2",
+    "custodySHA256": "e2b7171db5e6a7b0e729e93005a159ea95cdd5058c76b8dd6660bb3ec21999b3",
+    "parentReviewSHA256": "6e51e2e1bbc86295d718d0da30cef48aea5f4ab3f895dbd2ce8dce6cb18fd004",
+    "qualification": "Root successor delta sincee234 only, preserveRootdocs/G3 work; ONE G2 bounded closure carryingwhole review thenexisting G1 focused/ONEchangedwholefive afterallPASS",
+    "deltaSHA256": "bda3bcc4fd556e6a6528c00d2dac89d725713915b6ae996dfcda287e741d4ab3"
+  },
+  "certifiedLocalSections": {
+    "status": "AUTHORED_UNRUN_CERTIFIED_LOCAL_SECTIONS",
+    "parentAuthor": "116aaee6aca0783cd7e6ce150dbdca1644b7b0dd",
+    "actualParentRoot": "84936cd613c9b32134c09c8469293805449360f1",
+    "all71OldTestBodiesUnchanged": true,
+    "currentRustCount": 75,
+    "hostCount": 9,
+    "productionChanges": [
+      "Extend exact audited convex support certificates to small original owners with explicit grouping/comparison/shift work and error rollback.",
+      "Project original supports to exact per-source-facet affine inequalities; handle parallel outward convention, classify strict values freshly and return boundary ambiguity to unchanged generic policy.",
+      "Retain all physical/coplanar constraints while removing certified owner outward sections; retain old multiplicity/parity for uncertified owners.",
+      "When every eligible owner uses a certified row, use the byte-exact original finite candidate traversal; charge each ordinal conversion and retain N additional temporary slots."
+    ],
+    "notGlobalMeshCSG": "Only original-owner local cross-section representation changes; no global union surface replacement or field approximation. All original facet output/witness/contacts/topology checks remain.",
+    "unitPrices": "No discount to performed old work. New projection1+parallelpredicate1, paralleldecision1 or equationtransfer1; lookup/map/owner/query/shift operations explicitly charged.",
+    "storage": "16rowheader+16owner+8equation;32constructor/queryscratch plus independently scoped existing lookup32. Actual temporarydrop precedes release. Entry rollback on error.",
+    "controls": "Complete frozen116 publisher, three production snapshots/inverse, unchanged original joint/parity/fields/arrangement/generic/publication paths.",
+    "newTests": [
+      {
+        "file": "src/convex_section_tests.rs",
+        "name": "convex_section_rows_preserve_complete_publisher_fields_contacts_and_volume",
+        "status": "UNRUN"
+      },
+      {
+        "file": "src/convex_section_tests.rs",
+        "name": "convex_rows_classify_exact_inside_outside_parallel_and_boundary_without_cached_answers",
+        "status": "UNRUN"
+      },
+      {
+        "file": "src/convex_section_tests.rs",
+        "name": "convex_section_proofs_decline_cavities_and_keep_uncertified_original_sections",
+        "status": "UNRUN"
+      },
+      {
+        "file": "src/convex_section_tests.rs",
+        "name": "convex_rows_keep_exact_storage_work_guards_and_collection_error_rollback",
+        "status": "UNRUN"
+      }
+    ],
+    "contractSHA256": "aaf75f93a26e95dde6835e839347f605b5e39a9ae524c486400bf8beed902b6d",
+    "custodySHA256": "6df58ecc06419ff5d6de2990f04deb66ad058c56ab9d7177449af63fc48093fb",
+    "inverseSHA256": "5dd30549d48431e322b6bbbddd872f972ef878ab1f905559ac8c4672cd9a46e1",
+    "freezeSHA256": "592f8f478e38cdcae85921ead51106f192250566740d47f7781f5769d2f307f5",
+    "parentReviewSHA256": "b90a0b4804d3071f76665b75ba22e1e123cf21ea042d30793c2e417dbaac2c31",
+    "currentExecution": "UNRUN; author source-only checks only",
+    "limits": {
+      "operationsIncludingDecode": 2000000,
+      "storageMemberships": 100000,
+      "rationalBits": 4096,
+      "completeOutputTriangles": 512
+    },
+    "admissions": 0,
+    "qualification": "Root serial successor since116 only; G2 whole/relevant delta; existing G1 focused75Rust9host/checkstrictClippyBuild thenONEchangedwholefive onlyafterallPASS/solelaneavailable",
+    "deltaSHA256": "3e3104b7b2775ce1853cb8a1eaef1a84709ad43bf7aa379010c0846317bb0ad8"
+  },
+  "faceContactFixtureCorrection": {
+    "status": "AUTHORED_UNRUN_BOUNDED_POSITIVE_FIXTURE_CORRECTION",
+    "parentAuthor": "f501cc296fec087508e12761d5957ad71e49acfc",
+    "actualFailedRoot": "8718b040e72143e0536562b55ce3141f36d0111b",
+    "actualFailedTree": "1f19cd3e95a82b0a93379d59cd91bd14ce314694",
+    "actualFailure": "56/57libraryPASS,1newcomparisonFAIL; checkPASSwithunusedinteger warning;other18Rust9hostClippyBuildWholefiveUNRUN;originalruns0. Failurefixture/laneunlabelled.",
+    "productionChanges": "Onlyremove unusedintegerimport; completeotherrowbytes andallmathematics/guards unchanged.",
+    "fixtureCorrection": "Positivefixture2 changes from corner-only cube(8,16) to x-only neighbour sharingfullface; preservesworldaffineUVs andallpriorassertions. Exactoldcornerpair retainedin independentnegative reference+candidate case.",
+    "errorContext": "Everynewconvexcase returnedFailure loggedwithcase/fixture/lane; publisherlanes explicit; originalFailure preserved; no unchangeddiagnosticrun.",
+    "preservation": "All71oldbodies/all75previouscasenames retained; every assertion tokenfromfourpriorconvextests unchanged andordered; allothersrc/tests byteexact; complete2fileinverse; no guard/lintwaiver.",
+    "currentRustCount": 76,
+    "hostCount": 9,
+    "newTest": {
+      "file": "src/convex_section_tests.rs",
+      "name": "corner_touch_retains_independent_reference_and_candidate_contact_star_refusals",
+      "status": "UNRUN"
+    },
+    "currentExecution": "UNRUN; noauthorcompiler/probe/SUT/native",
+    "contractSHA256": "b3a8ecf59164ade4e14072a653f34e6274d08a9c58c5bf4e9dbf9241d5cb1c41",
+    "custodySHA256": "02a7d66e8f741d923beb11dd6c43c538fb1b68634e145bb80c6421eac64b2d44",
+    "inverseSHA256": "b1f7b41cd15901395f161785ce1ca6ba9ef6bb46c9738a3a3b4e2b5080fb5e28",
+    "freezeSHA256": "24f0b4c1323663b6de29f1993bc019478663825e6dd9dcc0702490076eb1c57d",
+    "parentReviewSHA256": "258aee3143143a84fb7fb9f09b3beae40b8bfdcbf02fb36670e5eeab41ada181",
+    "failedQualificationSHA256": "e4bbbf1dc9fe55c5f81a532c55c0dd79c805f237f4c716817915a80ee37fd074",
+    "limits": {
+      "operationsIncludingDecode": 2000000,
+      "storageMemberships": 100000,
+      "rationalBits": 4096,
+      "completeOutputTriangles": 512
+    },
+    "admissions": 0,
+    "qualification": "Rootserialsuccessordeltasincef501; G2same-slicedelta carryingwholemathreview; existingG1changedfocused76/9/checkClippyBuild thenONEchangedwholefive onlyafterALLPASS/solelaneavailable",
+    "deltaSHA256": "9ae074b339f1c73d75e9929acdbe3c8e7dbf3c60c7da088c13ae5a909ec4a134"
+  },
+  "cellIndex": {
+    "status": "AUTHORED_UNRUN_SINGLE_CELL_GROUPING_AND_COMPACT_ORDER",
+    "parentAuthor": "4f05cc94cb6a569204d6f6e819d2622e977dc5a1",
+    "actualParentRoot": "5ded816d0449dfd3f43f19fca02e87f62851dbf0",
+    "all76OldBodiesUnchanged": true,
+    "currentRustCount": 80,
+    "hostCount": 9,
+    "productionChanges": [
+      "One exact fixed512cell counting permutation forN>=256; original leaf/parent bounds andowner proofs, no recursive subtree sorting. Small fallback unchanged.",
+      "Compact per-query bitset/rank cycle source-order restoration preservingfullrecords instead of payloadtree-map copies. Legacyprototype path unchanged.",
+      "Mainpublisher changes only indexconstructor andcorresponding admission names."
+    ],
+    "charging": "All old geometric prices remain; every new bbox/extent/key/floor/bit/bin/ordinal/scatter/rank/swap visit explicitly charged; no discarded performed work.",
+    "storage": "Persistent extraN+16; groupingtemporaryN+512+48; originalnodestack; orderingtemporary2ceilN/64+2fields+16; callerrecords retainedinplace; scopeerrorrollback.",
+    "newTests": [
+      {
+        "file": "src/cell_index_tests.rs",
+        "name": "cell_grouping_preserves_all_bounds_owner_tags_source_order_and_complete_index_query_work",
+        "status": "UNRUN"
+      },
+      {
+        "file": "src/cell_index_tests.rs",
+        "name": "cell_index_complete_publisher_keeps_every_original_field_witness_and_volume",
+        "status": "UNRUN"
+      },
+      {
+        "file": "src/cell_index_tests.rs",
+        "name": "cell_rank_cycles_preserve_complete_payload_and_admit_exact_temporary_storage",
+        "status": "UNRUN"
+      },
+      {
+        "file": "src/cell_index_tests.rs",
+        "name": "cell_builder_keeps_exact_storage_operation_and_degenerate_extent_guards",
+        "status": "UNRUN"
+      }
+    ],
+    "contractSHA256": "f7f3561860cb3a670cd4c30deca64022f5695cd4cf8985dde611be7982336bff",
+    "custodySHA256": "97294b682bfff6e88e26bf89b8151532377712376b8d7d0578bebb96de995cf1",
+    "inverseSHA256": "9cbf476330d1dccd68cef6f553ac4d8976c1a7adc5d9c515eeb78efe6dd97980",
+    "freezeSHA256": "8d7d5e39588b48fa7135de331079fdbdd4ff5903d70d6dc891999774fd01e60b",
+    "parentReviewSHA256": "a7b70737d44ac37941b7ed9ab9c70457e350d4bbc8ec1639ca82b8d95f23c57e",
+    "currentExecution": "UNRUN; noauthorcompiler/geometry/probe/native",
+    "limits": {
+      "operationsIncludingDecode": 2000000,
+      "storageMemberships": 100000,
+      "rationalBits": 4096,
+      "completeOutputTriangles": 512
+    },
+    "admissions": 0,
+    "qualification": "Rootsuccessorsince4fonly; G2whole/relevantdelta; existingG1changedfocused80/9/checkstrictClippyBuild thenONEchangedwholefiveonlyafterALLPASS/solelaneavailable",
+    "baselineTradeoff": "Versus actualcontiguous index: addonegroupingpass/queryorderwork,intendfewerbroadnode/leafvisits; noprioractualgainclaim. Avoidrecursivesorts/maps versuswithdrawnprototypeonly. Completeindexplusqueriesincludesalladdedcost.",
+    "deltaSHA256": "24ad4bf77454ef766c77097e084706864e4a2b2c2e72cec4d08d8971eab94c92"
+  },
+  "separatedSourceSections": {
+    "status": "AUTHORED_UNRUN_STRICT_FINITE_SEPARATION_AND_SHARED_SECTIONS",
+    "parentAuthor": "c776846ed1a7969a8a69f430869f413882cbd1de",
+    "actualParentRoot": "69e10cb13de0dc793646dbddebffeef29bf1e06c",
+    "all80OldBodiesUnchanged": true,
+    "currentRustCount": 84,
+    "hostCount": 9,
+    "productionChanges": [
+      "Withdraw cell grouping/rank restoration from production; preserve unchanged full implementation and80cases testable. Restore contiguous constructor/admission.",
+      "Strict original support with allthreeoriginalfacetvertices positive, or positiveparallelconstant, proves all owner physical constraints have empty finite clips. Zero/equality keeps physical contacts. Add only this necessary-condition filter and facet-scoped occupancy skip.",
+      "Shared source section kernel: one charged uniformsign proof omits exact empty edgewalks; reuse zero endpoints without interpolation but retain allthree coordinate guards; integrate physical-only work with96+8scratch and no secondcallee."
+    ],
+    "charging": "All original own/group/projection/lookup/predicate prices retained. Extra supportvertex1, actualnewlookups same treeprice, triangle signclassification1, all remainingedges/pointguards/hitvisits unchanged. New8scratch beyondold96; no capwaiver.",
+    "controls": "Complete frozen c776 publisher; old rows/collector/joint/physical helpers independent undercfg(test); cell code/all80bodies unchanged; fourfileinverse and complete historicalchain.",
+    "newTests": [
+      {
+        "file": "src/separated_section_tests.rs",
+        "name": "source_joint_sections_match_all_signed_patterns_and_keep_endpoint_coordinate_guards",
+        "status": "UNRUN"
+      },
+      {
+        "file": "src/separated_section_tests.rs",
+        "name": "strict_owner_support_separation_keeps_complete_clipped_constraints_and_equality_contacts",
+        "status": "UNRUN"
+      },
+      {
+        "file": "src/separated_section_tests.rs",
+        "name": "separated_original_owners_preserve_complete_publisher_fields_witnesses_and_analytic_volume",
+        "status": "UNRUN"
+      },
+      {
+        "file": "src/separated_section_tests.rs",
+        "name": "separated_rows_and_source_section_scratch_keep_exact_refusals_and_cleanup",
+        "status": "UNRUN"
+      }
+    ],
+    "contractSHA256": "e90d89692e2a940d6ad5043f128ace4152d4bbef33b4d33c153b7d7de9b2d130",
+    "custodySHA256": "bee9cedbc1f2ef8ae4ffdd593c2fa5a8e712c730a96bbb2cff678896f3f20691",
+    "inverseSHA256": "48f73892a9ba4593cf6aecec1d6d6838927c42c4acccc255d981ad706423ab1d",
+    "freezeSHA256": "fb534394cca37ee662d4e9a25e814c4a5f3abd01f3cd52c64fbe23484d7a497e",
+    "parentReviewSHA256": "3097f6e940e8edd69ceaddc08dc7ed07d458a6940fbe868cad5a8c1eceb6348b",
+    "currentExecution": "UNRUN; noauthorcompiler/probe/SUT/geometry/native",
+    "limits": {
+      "operationsIncludingDecode": 2000000,
+      "storageMemberships": 100000,
+      "rationalBits": 4096,
+      "completeOutputTriangles": 512
+    },
+    "admissions": 0,
+    "qualification": "Rootsuccessorsincec776only; ONEG2whole/relevantdelta; existingG1changed84Rust9host/checkstrictClippyBuild thenONEchangedwholefiveonlyafterALLPASS/solelaneavailable",
+    "deltaSHA256": "354962836801f784bb42697c3e7a12edc201d26e3ef15253bc652e05876c08cd"
+  },
+  "sectionControlGate": {
+    "status": "AUTHORED_UNRUN_BOUNDED_TEST_CONTROL_CFG_IMPORT_FIX",
+    "parentAuthor": "5aa0bf9c7bfbd1b52bee2f6ea09c21d385032990",
+    "wholeReviewedRoot": "391795d32cdabff629b60256e268e9008a552885",
+    "wholeReviewedTree": "27f4517295819e82313636b60c16d9770dcf1199",
+    "findingAddressed": "G2-GEOMETRY-SEPARATED-SECTIONS-1",
+    "changes": "cfg(test) on exactFacet::section control anditsonlyadd/scaleimports; sub remains production. No body/math/price/guard/control deletion/suppression.",
+    "preservation": "Complete source.rs restoresbyteexactbyremovingmethodcfg andjoiningimports. All84testbodies andeveryothersrc/testfilebyteexact. Whole geometry/accounting review carried tobounded closure.",
+    "currentRustCount": 84,
+    "hostCount": 9,
+    "newTests": 0,
+    "currentExecution": "UNRUN; source-established warning only, notexecutedcompiler/lint failure",
+    "contractSHA256": "e219757d79ceb108139c1de6f23817145d3b7d411dacb6a77fe78be4a92ddd5a",
+    "custodySHA256": "cd887cf0531e06f7fabd9463711db0f58605f52651be162252a09f813ebc0df9",
+    "freezeSHA256": "bf66cd52fb192cf599e52d30cf6e01ce4ffb33fe74f0979a2d12503bbd4e17a2",
+    "parentReviewSHA256": "38b47cffd44ad074abab79b068cc4a02b22d8cbe9dd4b0559b8ea7f4fdebff04",
+    "qualification": "Root successor since5aa only; ONEG2bounded/unaffectedclosure carryingwhole clear; existingG1heldprep untilclosure thenchanged84/9/checkClippyBuild thenONEwholefiveonlyALLPASS",
+    "deltaSHA256": "5ceb94e5fcc264e6aa04efbbb012945179af6d5a5f62cf3efd4525f87838ac34"
+  },
+  "vertexDistances": {
+    "status": "AUTHORED_UNRUN_EXACT_PER_SOURCE_PLANE_VERTEX_DISTANCES",
+    "parentAuthor": "692d43dc5c513df07d619d574a4db5efaafe8e2e",
+    "actualParentRoot": "93e8151dd3f8277d5d0758cd05ccc44dc52a8724",
+    "all84OldBodiesUnchanged": true,
+    "currentRustCount": 88,
+    "hostCount": 9,
+    "changes": [
+      "At N >= 256, reuse distances at exact original points within one exclusive original-source-plane generation; retain original rows/collector semantics instead of finite-gap owner support pass.",
+      "Below 256, keep qualified finite-gap path; keep contiguous index, interior certificate and all independent controls.",
+      "Admit and charge map construction, point IDs, value slots, lazy generation resets, misses and context scratch. Drop cache before global point packing."
+    ],
+    "newTests": [
+      {
+        "file": "src/vertex_distance_tests.rs",
+        "name": "vertex_distance_cache_matches_complete_section_queries_and_charges_build_and_generations",
+        "status": "UNRUN"
+      },
+      {
+        "file": "src/vertex_distance_tests.rs",
+        "name": "vertex_distance_frames_never_reuse_other_plane_answers_and_keep_coordinate_refusals",
+        "status": "UNRUN"
+      },
+      {
+        "file": "src/vertex_distance_tests.rs",
+        "name": "vertex_distance_constructor_and_plane_queries_keep_exact_storage_and_operation_rollback",
+        "status": "UNRUN"
+      },
+      {
+        "file": "src/vertex_distance_tests.rs",
+        "name": "cached_original_vertex_distances_preserve_full_publisher_fields_witnesses_and_volume",
+        "status": "UNRUN"
+      }
+    ],
+    "currentExecution": "UNRUN; no author compiler/geometry/probe/native",
+    "limits": {
+      "operationsIncludingDecode": 2000000,
+      "storageMemberships": 100000,
+      "rationalBits": 4096,
+      "completeOutputTriangles": 512
+    },
+    "newAdmissions": 0,
+    "contractSHA256": "4c961b905affc243e49ba739040eb50b6468630e55990b23e73d8205a84e2223",
+    "custodySHA256": "13b5b56151e982b10bb3e43e691c2327c069916e5041b7366bed1ed28dbc6312",
+    "freezeSHA256": "82e65485214fe88c3c8c43e522ccb7de7f809b603b6955214b60275ad3324786",
+    "inverseSHA256": "44a25169a286677d79fa3f81209ea7f4deb43fd2df571b2d42953ce307694091",
+    "parentReviewSHA256": "405c58ec270a1e56226563a3c221ef2010eda895f73fc2d3a412c9c6c8090280",
+    "qualification": "Root successor since 692d only; one G2 whole/relevant delta review; existing G1 changed 88/9/check/strict Clippy/build, then one changed whole-five only after ALL PASS and sole lane available. No unchanged diagnostic batch.",
+    "deltaSHA256": "c11d5951798953b0fc62bccc4a21de9801181fa4e0ea80b3db8d183f68004622"
+  },
+  "vertexDispatchGates": {
+    "status": "AUTHORED_UNRUN_BOUNDED_PRODUCTION_DISPATCH_CFG_FIX",
+    "parentAuthor": "da8c31603b1377ca6b5a22928c1d8c7dcae61766",
+    "wholeReviewedRoot": "c05156ffa53d166a1bcd0ab5f6b1ba9c9bd3f4b6",
+    "wholeReviewedTree": "2b514753b52a7385c9cdbe2bfec36e36b9412f02",
+    "findingAddressed": "G2-GEOMETRY-VERTEX-DISTANCES-1",
+    "changes": "Remove only cfg(test) on collection_candidates and collection_with_support; complete method bodies and cached collector unchanged.",
+    "preservation": "Complete sections.rs two-attribute inverse, all88testbodies/every other source and test byte exact; whole algorithm review otherwise clear.",
+    "currentRustCount": 88,
+    "hostCount": 9,
+    "newTests": 0,
+    "currentExecution": "UNRUN; source-established compile defect, not executed compiler failure",
+    "contractSHA256": "743454d1aa7e3682e71662a2dc2e0013880d71dcd905aa869052af765f28fc61",
+    "custodySHA256": "82a3d62ad331d4ee1ca594e1936dab9d585416b554042201f238a3a06644c0a7",
+    "freezeSHA256": "442251b9b629208d829efc8d486978f9f04130f1d1b2e8aaa7efe73f7993624d",
+    "parentReviewSHA256": "85567fbba7b2706c3ffb396d74b0bc963360730954b0242c3ac3bc35fd4568fb",
+    "qualification": "Root successor since da8c only; one G2 bounded delta/unaffected closure carrying whole clear; existing G1 changed88/9/check/strictClippy/build, then one changed whole-five only after ALL PASS and sole lane available.",
+    "deltaSHA256": "8a92a667d61a82aeaf86e254d04bb92287cd832b5ffb812d5de826e9667de83b"
+  },
+  "exactLeafEligibility": {
+    "status": "AUTHORED_UNRUN_EXACT_TRIANGLE_OUTWARD_LEAF_ELIGIBILITY",
+    "parentAuthor": "82a79090e3c4d2160e0046f72d3fa8a01c6a46fe",
+    "actualParentRoot": "5416e1014d3e40fe4fe534121a1fcf2e6b6cd03f",
+    "all88OldBodiesUnchanged": true,
+    "currentRustCount": 91,
+    "hostCount": 9,
+    "changes": [
+      "Retain production exact vertex cache; replace only leaf outward box-plane eligibility with exact triangle mixed-positive/nonpositive support using the same active-plane distances.",
+      "Keep complete node/owner/physical/source-order traversal; specialize existing None support argument. Retain full prior collector/index as independent test controls.",
+      "Extract unchanged distance initialization for leaf and joint use; keep exact joint kernel, small finite-gap path and all old prices/guards. Admit extra8 traversal context and96 numeric scratch per leaf."
+    ],
+    "newTests": [
+      {
+        "file": "src/exact_leaf_tests.rs",
+        "name": "exact_leaf_eligibility_preserves_joint_results_and_reduces_complete_batch_work",
+        "status": "UNRUN"
+      },
+      {
+        "file": "src/exact_leaf_tests.rs",
+        "name": "exact_leaf_sign_filter_keeps_zero_contact_multiplicity_and_failure_guards",
+        "status": "UNRUN"
+      },
+      {
+        "file": "src/exact_leaf_tests.rs",
+        "name": "exact_leaf_complete_publisher_matches_parent_fields_witnesses_and_volume",
+        "status": "UNRUN"
+      }
+    ],
+    "currentExecution": "UNRUN; no author compiler/geometry/probe/native",
+    "limits": {
+      "operationsIncludingDecode": 2000000,
+      "storageMemberships": 100000,
+      "rationalBits": 4096,
+      "completeOutputTriangles": 512
+    },
+    "newAdmissions": 0,
+    "contractSHA256": "b678a5ebd913a4b474178a4b3edb3b5107db97752159e39005cd0720d6cf93da",
+    "custodySHA256": "f866c22ef1408c93caff5ab6cbdfdbd12559978cfd1d3043622e29f32b066673",
+    "freezeSHA256": "7a55ddc5079875b5329ff51815cedfdf9413752a138bd6c1ad76d83e9b82f135",
+    "inverseSHA256": "2c0f27122c7fb8a5c063f0ebff541829aa7c4d0a94222d31ccbc3f5571ddac7c",
+    "parentReviewSHA256": "7dc334f491bb74e334354167e514d88468f8c989bf1164542afc54c069655764",
+    "qualification": "Root successor since82a only; one G2 whole/relevant review; existing G1 changed91/9/check/strictClippy/build, then one changed whole-five only ALL PASS and sole lane available. No unchanged diagnostic batch.",
+    "deltaSHA256": "67ef1d83065954de6005c5626e3333504fc9489161444f72a3d7d0c3906e1279"
+  },
+  "exactLeafTestCorrection": {
+    "status": "AUTHORED_UNRUN_BOUNDED_EXACT_LEAF_TEST_VALIDATION_FIX",
+    "parentAuthor": "ca17759fccc176f79b594ce99fb2fbb1ed374c0c",
+    "wholeReviewedRoot": "aaeade86147f7f984c862ce33d6fd51d18da71ed",
+    "wholeReviewedTree": "81be3d9a8141b056a5da4f512434ccba56e21e68",
+    "findingsAddressed": [
+      "G2-GEOMETRY-EXACT-LEAF-1",
+      "G2-GEOMETRY-EXACT-LEAF-2"
+    ],
+    "changes": [
+      "Compare complete charged/timed query batch with independent frozen parent cache and old box collection, including both setup/generations/cached joint calls/ordering/candidate lifetime/cleanup. Retain uncached semantic oracle separately.",
+      "Preserve existing convex fixture; add280-facet closed cavity plus four convex owners with explicit certificate-decline/eligible-owner branch preconditions and complete output/UV/witness/ledger/analytic-volume parity."
+    ],
+    "preservation": "All production/other source and tests byte exact. All88prior bodies plus existing sign and convex fixture unchanged. Exact inverse of only modified new test file.",
+    "currentRustCount": 92,
+    "hostCount": 9,
+    "newTests": 1,
+    "modifiedNewTests": 1,
+    "currentExecution": "UNRUN; source-established validation gaps only",
+    "contractSHA256": "4b53c98f0f8db9aef4a2760e456155370af67cef60a20d1cc2dd5376c0c8e008",
+    "custodySHA256": "e943a398b5e14da643c2feaeff74f300829388392c7effb3e50aa457e3009247",
+    "freezeSHA256": "dee6dbd9fa3db5df564c78408f7dfdf74ffd605a8b3f15eaa1e3072342cba312",
+    "inverseSHA256": "274147b820a96139e19c778df1387e1b9de988861c812b60d21f65d5e2537a88",
+    "parentReviewSHA256": "869ac5c6d4b720d1be4d10c82d24a73ec4202e800ab88b0c3d6c19ed95ad9ddd",
+    "qualification": "Root successor sinceca177 only; one G2 bounded delta/unaffected closure carrying otherwise-clear whole review; G1 changed92/9/check/strictClippy/build then one changed whole-five ONLY ALL PASS and sole lane available.",
+    "deltaSHA256": "67343443dd73a2e93a08470f1c9df1aa9752499129762b894801de08499dd601"
+  },
+  "currentWorkspaceQualification": {
+    "plannedBase": "dd5ed23175abab8cc0c2801d4a655b907190abc9",
+    "rustTestCount": 114,
+    "rustTests": [
+      {
+        "file": "src/adapter.rs",
+        "name": "decode_refusal_identifies_the_current_facet_before_rational_parsing"
+      },
+      {
+        "file": "src/adapter.rs",
+        "name": "decode_storage_refusal_names_the_record_under_admission"
+      },
+      {
+        "file": "src/adapter.rs",
+        "name": "original_style_pool_preserves_exact_text_and_counts_only_shared_allocations"
+      },
+      {
+        "file": "src/adapter.rs",
+        "name": "equal_unshared_styles_and_shared_clones_have_distinct_storage_ownership"
+      },
+      {
+        "file": "src/adapter_context_tests.rs",
+        "name": "authenticated_encoded_styles_match_frozen_decoding_and_remove_only_repeated_hex_work"
+      },
+      {
+        "file": "src/adapter_context_tests.rs",
+        "name": "rejected_budget_snapshot_survives_scope_cleanup_with_exact_stage_charges"
+      },
+      {
+        "file": "src/arrangement.rs",
+        "name": "visibility_cannot_suppress_a_resource_refusal"
+      },
+      {
+        "file": "src/arrangement.rs",
+        "name": "replacing_the_visibility_budget_refuses_without_losing_the_caller_reservation"
+      },
+      {
+        "file": "src/arrangement.rs",
+        "name": "visibility_unwind_restores_live_reservation_and_preserves_work"
+      },
+      {
+        "file": "src/arrangement.rs",
+        "name": "visibility_scratch_shares_budget_with_live_arrangement"
+      },
+      {
+        "file": "src/bin/original_five.rs",
+        "name": "construction_refusal_keeps_all_candidate_checks_unrun"
+      },
+      {
+        "file": "src/bin/original_five.rs",
+        "name": "original_fixtures_match_sealed_digests_and_reject_altered_bytes"
+      },
+      {
+        "file": "src/bin/original_five.rs",
+        "name": "semantic_decode_failure_keeps_construction_unrun"
+      },
+      {
+        "file": "src/bin/original_five.rs",
+        "name": "typed_failures_classify_decode_and_construction_consistently"
+      },
+      {
+        "file": "src/bin/original_five.rs",
+        "name": "remaining_budget_cannot_reset_the_original_case_limits"
+      },
+      {
+        "file": "src/bin/original_five.rs",
+        "name": "artifact_strings_escape_json_and_bind_the_fixed_input"
+      },
+      {
+        "file": "src/bin/original_five.rs",
+        "name": "small_closed_candidate_exercises_every_dependent_public_check"
+      },
+      {
+        "file": "src/bin/original_five.rs",
+        "name": "adapter_serializes_resource_rejection_without_publishing_candidate"
+      },
+      {
+        "file": "src/cell_index_tests.rs",
+        "name": "cell_grouping_preserves_all_bounds_owner_tags_source_order_and_complete_index_query_work"
+      },
+      {
+        "file": "src/cell_index_tests.rs",
+        "name": "cell_index_complete_publisher_keeps_every_original_field_witness_and_volume"
+      },
+      {
+        "file": "src/cell_index_tests.rs",
+        "name": "cell_rank_cycles_preserve_complete_payload_and_admit_exact_temporary_storage"
+      },
+      {
+        "file": "src/cell_index_tests.rs",
+        "name": "cell_builder_keeps_exact_storage_operation_and_degenerate_extent_guards"
+      },
+      {
+        "file": "src/certificate.rs",
+        "name": "standalone_witness_refuses_an_empty_facet_claim"
+      },
+      {
+        "file": "src/certificate.rs",
+        "name": "admitted_hull_witness_recheck_needs_only_the_remaining_scratch"
+      },
+      {
+        "file": "src/certificate.rs",
+        "name": "source_sheet_refusal_retains_both_active_facet_identities"
+      },
+      {
+        "file": "src/certificate.rs",
+        "name": "contact_stars_hold_outer_storage_through_the_nested_link"
+      },
+      {
+        "file": "src/certificate.rs",
+        "name": "isolated_contact_requires_one_charge_for_each_visited_vertex"
+      },
+      {
+        "file": "src/certificate.rs",
+        "name": "protected_overlap_facet_keeps_each_regular_local_boundary_path"
+      },
+      {
+        "file": "src/certificate.rs",
+        "name": "shell_audit_charges_each_box_merge_at_the_exact_work_limit"
+      },
+      {
+        "file": "src/certificate.rs",
+        "name": "disconnected_closed_shells_need_independent_outward_winding"
+      },
+      {
+        "file": "src/certificate.rs",
+        "name": "closed_shell_winding_alternates_through_a_cavity_and_island"
+      },
+      {
+        "file": "src/certificate.rs",
+        "name": "failed_reconstruction_releases_input_without_resetting_work_or_peak"
+      },
+      {
+        "file": "src/certificate.rs",
+        "name": "reconstruction_checks_source_uv_against_its_own_rational_limit"
+      },
+      {
+        "file": "src/certificate.rs",
+        "name": "standalone_witness_allows_derived_area_wider_than_coordinates"
+      },
+      {
+        "file": "src/certificate.rs",
+        "name": "standalone_witness_checks_source_vertices_outside_the_exposed_region"
+      },
+      {
+        "file": "src/certificate.rs",
+        "name": "raw_zero_denominator_refuses_before_public_geometry_arithmetic"
+      },
+      {
+        "file": "src/certificate.rs",
+        "name": "owner_filters_charge_foreign_facets_inside_the_exact_source_interval"
+      },
+      {
+        "file": "src/certificate.rs",
+        "name": "cached_component_bounds_avoid_rebuilding_facet_bounds"
+      },
+      {
+        "file": "src/certificate.rs",
+        "name": "original_topology_streams_owner_maps_under_the_same_storage_guard"
+      },
+      {
+        "file": "src/certificate.rs",
+        "name": "owner_streaming_keeps_all_sheets_of_one_component_in_one_link_audit"
+      },
+      {
+        "file": "src/certificate.rs",
+        "name": "closed_component_bounds_retain_face_edge_and_point_equalities"
+      },
+      {
+        "file": "src/certificate.rs",
+        "name": "facet_bounds_index_matches_independent_closed_pairs_and_guards_scratch"
+      },
+      {
+        "file": "src/certificate.rs",
+        "name": "forward_ray_candidates_keep_boundary_ambiguities_and_source_order"
+      },
+      {
+        "file": "src/certificate.rs",
+        "name": "closed_ray_intervals_reject_skew_boxes_and_preserve_ordered_exact_parity"
+      },
+      {
+        "file": "src/convex_section_tests.rs",
+        "name": "convex_section_rows_preserve_complete_publisher_fields_contacts_and_volume"
+      },
+      {
+        "file": "src/convex_section_tests.rs",
+        "name": "convex_rows_classify_exact_inside_outside_parallel_and_boundary_without_cached_answers"
+      },
+      {
+        "file": "src/convex_section_tests.rs",
+        "name": "convex_section_proofs_decline_cavities_and_keep_uncertified_original_sections"
+      },
+      {
+        "file": "src/convex_section_tests.rs",
+        "name": "convex_rows_keep_exact_storage_work_guards_and_collection_error_rollback"
+      },
+      {
+        "file": "src/convex_section_tests.rs",
+        "name": "corner_touch_retains_independent_reference_and_candidate_contact_star_refusals"
+      },
+      {
+        "file": "src/exact_leaf_tests.rs",
+        "name": "exact_leaf_eligibility_preserves_joint_results_and_reduces_complete_batch_work"
+      },
+      {
+        "file": "src/exact_leaf_tests.rs",
+        "name": "exact_leaf_sign_filter_keeps_zero_contact_multiplicity_and_failure_guards"
+      },
+      {
+        "file": "src/exact_leaf_tests.rs",
+        "name": "exact_leaf_complete_publisher_matches_parent_fields_witnesses_and_volume"
+      },
+      {
+        "file": "src/exact_leaf_tests.rs",
+        "name": "exact_leaf_uncertified_cavity_publisher_exercises_joint_dispatch_and_preserves_all_outputs"
+      },
+      {
+        "file": "src/identity_tests.rs",
+        "name": "completed_identity_audit_releases_only_owned_records_before_later_scratch"
+      },
+      {
+        "file": "src/live_run_tests.rs",
+        "name": "live_corners_match_frozen_complete_arrangements_with_protected_run_extensions"
+      },
+      {
+        "file": "src/live_run_tests.rs",
+        "name": "actual_run_lifetimes_keep_exact_admission_and_refusal_cleanup"
+      },
+      {
+        "file": "src/live_run_tests.rs",
+        "name": "incremental_memberships_follow_each_protected_collinear_and_duplicate_lifetime"
+      },
+      {
+        "file": "src/owner_range_tests.rs",
+        "name": "sorted_owner_ranges_preserve_closed_audits_and_eliminate_full_input_scans"
+      },
+      {
+        "file": "src/owner_range_tests.rs",
+        "name": "owner_order_fallback_keeps_original_semantic_refusal_and_source"
+      },
+      {
+        "file": "src/parity_index_tests.rs",
+        "name": "closed_interval_index_preserves_boundary_multiplicity_owner_order_and_total_charged_work"
+      },
+      {
+        "file": "src/parity_index_tests.rs",
+        "name": "interval_index_admits_sort_nodes_and_query_stack_and_rolls_back_each_refusal"
+      },
+      {
+        "file": "src/planes.rs",
+        "name": "exact_plane_cache_preserves_individual_contacts_and_guarded_lifetimes"
+      },
+      {
+        "file": "src/planes.rs",
+        "name": "reusable_storage_invalidates_hits_and_retains_guards_between_attempts"
+      },
+      {
+        "file": "src/proved_visit_tests.rs",
+        "name": "strict_box_pruning_matches_frozen_clip_preserves_contacts_and_admits_before_mutation"
+      },
+      {
+        "file": "src/pruning.rs",
+        "name": "complete_frozen_solids_preserve_all_exposed_fields_witnesses_and_charged_work"
+      },
+      {
+        "file": "src/pruning.rs",
+        "name": "complete_style_storage_controls_preserve_all_fields_witnesses_and_refusals"
+      },
+      {
+        "file": "src/pruning.rs",
+        "name": "complete_bounds_cache_controls_preserve_fields_witnesses_and_reduce_work"
+      },
+      {
+        "file": "src/pruning.rs",
+        "name": "complete_region_storage_controls_preserve_all_fields_and_reduce_peak"
+      },
+      {
+        "file": "src/pruning.rs",
+        "name": "complete_forward_ray_controls_preserve_all_fields_witnesses_and_charged_work"
+      },
+      {
+        "file": "src/region.rs",
+        "name": "region_round_trip_preserves_every_record_and_guards_transfer_lifetimes"
+      },
+      {
+        "file": "src/region.rs",
+        "name": "deferred_noding_visits_exact_old_point_set_once_and_excludes_physical_only_points"
+      },
+      {
+        "file": "src/section_tests.rs",
+        "name": "one_sided_sections_preserve_complete_nonconvex_cavity_and_oblique_hulls"
+      },
+      {
+        "file": "src/section_tests.rs",
+        "name": "one_sided_sections_preserve_original_contact_and_field_refusals"
+      },
+      {
+        "file": "src/sections.rs",
+        "name": "limiting_sections_match_hand_derived_zero_sign_and_tangent_cases"
+      },
+      {
+        "file": "src/sections.rs",
+        "name": "half_open_parity_preserves_cavity_multiplicity_and_boundary_ambiguity"
+      },
+      {
+        "file": "src/sections.rs",
+        "name": "whole_plane_query_matches_independent_box_corner_support_and_storage_boundary"
+      },
+      {
+        "file": "src/sections.rs",
+        "name": "section_frame_reserves_complete_ownership_and_releases_failed_build"
+      },
+      {
+        "file": "src/sections.rs",
+        "name": "both_visibility_paths_preserve_arrangement_and_charge_live_classifier_storage"
+      },
+      {
+        "file": "src/sections.rs",
+        "name": "joint_sections_match_both_separate_oracles_for_all_signed_zero_triples"
+      },
+      {
+        "file": "src/sections.rs",
+        "name": "joint_collection_preserves_order_remote_loops_and_complete_admission"
+      },
+      {
+        "file": "src/sections.rs",
+        "name": "owner_pruning_matches_frozen_candidates_for_uniform_mixed_and_unordered_ranges"
+      },
+      {
+        "file": "src/sections.rs",
+        "name": "zero_axis_support_matches_full_dot_for_oblique_reversed_and_boundary_boxes"
+      },
+      {
+        "file": "src/sections.rs",
+        "name": "inherited_owner_proof_preserves_all_candidates_and_removes_repeat_lookups"
+      },
+      {
+        "file": "src/separated_section_tests.rs",
+        "name": "source_joint_sections_match_all_signed_patterns_and_keep_endpoint_coordinate_guards"
+      },
+      {
+        "file": "src/separated_section_tests.rs",
+        "name": "strict_owner_support_separation_keeps_complete_clipped_constraints_and_equality_contacts"
+      },
+      {
+        "file": "src/separated_section_tests.rs",
+        "name": "separated_original_owners_preserve_complete_publisher_fields_witnesses_and_analytic_volume"
+      },
+      {
+        "file": "src/separated_section_tests.rs",
+        "name": "separated_rows_and_source_section_scratch_keep_exact_refusals_and_cleanup"
+      },
+      {
+        "file": "src/source.rs",
+        "name": "exact_sections_match_independent_signed_contact_enumeration"
+      },
+      {
+        "file": "src/source_work_tests.rs",
+        "name": "certified_source_support_keeps_foreign_physical_contacts_and_full_section_parity"
+      },
+      {
+        "file": "src/source_work_tests.rs",
+        "name": "source_arrangement_matches_independent_complete_oracle_with_less_actual_endpoint_work"
+      },
+      {
+        "file": "src/source_work_tests.rs",
+        "name": "source_arrangement_keeps_invalid_input_rational_and_exact_live_callback_guards"
+      },
+      {
+        "file": "src/source_work_tests.rs",
+        "name": "source_work_complete_publisher_matches_frozen_output_fields_contacts_and_volume"
+      },
+      {
+        "file": "src/spatial_index_tests.rs",
+        "name": "spatial_bounds_preserve_source_order_owner_proofs_and_charged_total_query_work"
+      },
+      {
+        "file": "src/spatial_index_tests.rs",
+        "name": "spatial_joint_sections_keep_all_ordered_constraints_fields_and_parity"
+      },
+      {
+        "file": "src/spatial_index_tests.rs",
+        "name": "spatial_sort_nodes_and_source_order_restore_admit_then_rollback_exactly"
+      },
+      {
+        "file": "src/strict_interior_tests.rs",
+        "name": "strict_whole_facet_occlusion_matches_frozen_complete_output_and_keeps_equality_contacts"
+      },
+      {
+        "file": "src/strict_interior_tests.rs",
+        "name": "convex_certificate_checks_all_vertices_and_oblique_planes_and_rejects_nonconvex_owners"
+      },
+      {
+        "file": "src/strict_interior_tests.rs",
+        "name": "convex_proof_tables_and_strict_query_scratch_admit_and_roll_back_at_exact_boundaries"
+      },
+      {
+        "file": "src/strict_interior_tests.rs",
+        "name": "proof_group_and_foreign_box_work_is_charged_before_execution_and_refusal"
+      },
+      {
+        "file": "src/vertex_distance_tests.rs",
+        "name": "vertex_distance_cache_matches_complete_section_queries_and_charges_build_and_generations"
+      },
+      {
+        "file": "src/vertex_distance_tests.rs",
+        "name": "vertex_distance_frames_never_reuse_other_plane_answers_and_keep_coordinate_refusals"
+      },
+      {
+        "file": "src/vertex_distance_tests.rs",
+        "name": "vertex_distance_constructor_and_plane_queries_keep_exact_storage_and_operation_rollback"
+      },
+      {
+        "file": "src/vertex_distance_tests.rs",
+        "name": "cached_original_vertex_distances_preserve_full_publisher_fields_witnesses_and_volume"
+      },
+      {
+        "file": "tests/adapter.rs",
+        "name": "analytic_closed_originals_preserve_volume_source_fields_and_contact_witnesses"
+      },
+      {
+        "file": "tests/adapter.rs",
+        "name": "transformed_component_ids_orientation_and_affine_uv_are_exact"
+      },
+      {
+        "file": "tests/adapter.rs",
+        "name": "finite_point_and_vertical_contacts_survive_classification_and_noding"
+      },
+      {
+        "file": "tests/adapter.rs",
+        "name": "incomplete_or_mutated_witness_is_rejected"
+      },
+      {
+        "file": "tests/adapter.rs",
+        "name": "invalid_originals_and_singular_links_refuse_without_candidate"
+      },
+      {
+        "file": "tests/adapter.rs",
+        "name": "original_budget_boundaries_and_refusals_remain_explicit"
+      },
+      {
+        "file": "tests/adapter.rs",
+        "name": "dense_original_derived_fixture_retains_a_bounded_failure_expectation"
+      },
+      {
+        "file": "tests/adapter.rs",
+        "name": "out_of_facet_and_nonfinite_source_substitutions_refuse"
+      },
+      {
+        "file": "tests/adapter.rs",
+        "name": "independently_verified_witness_reserves_aggregate_nested_storage"
+      },
+      {
+        "file": "tests/original_inputs.rs",
+        "name": "every_original_input_preserves_components_facets_and_exact_corner_fields"
+      },
+      {
+        "file": "tests/original_inputs.rs",
+        "name": "changed_original_bytes_refuse_before_source_reconstruction"
+      }
+    ],
+    "hostBindingTestCount": 18,
+    "lastExecutedRustHead": "0375c98af1f9a6e7999f2f98c5e7ed88cba0305f",
+    "lastExecutedRustTree": "46fe93ab60ce4e1f5ce43de69e4e26e8c140c315",
+    "dellWsl": {
+      "rustTestsPassed": 109,
+      "strictClippyAllTargets": "pass",
+      "lockedReleaseHarness": "built"
+    },
+    "originalFive": {
+      "decodePass": 5,
+      "constructionRefused": 5,
+      "dependentUnrun": 15,
+      "candidates": 0,
+      "fleetAdmissions": 0
+    },
+    "qualification": "Latest source and host-check changes require exact validation on the protected integration base. The older counts above describe their named historical revisions."
+  }
+}

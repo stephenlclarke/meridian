@@ -15,6 +15,7 @@ impl FlightTrigger {
         if world.selected_laser_view() == meridian_core::FlightView::Front {
             if world.pilot_operates_selected_tool()
                 && let Some(target) = world.selected_work_target()
+                && !matches!(target.id, WorkTargetId::Feeder(_))
             {
                 return Self::Manual(target.id);
             }
@@ -27,10 +28,10 @@ impl FlightTrigger {
 }
 
 impl App {
-    pub(super) fn use_manual_tool(&mut self) -> bool {
+    pub(super) fn use_manual_tool(&mut self) -> Option<WorkTargetId> {
         let world = &mut self.game.world;
         let FlightTrigger::Manual(work) = FlightTrigger::current(world) else {
-            return false;
+            return None;
         };
         if let Some(target) = world.selected_disabled_salvage_target() {
             let result = world.review_occupied_cut(target, world.snapshot().tick);
@@ -44,18 +45,24 @@ impl App {
         } else {
             let message = match work {
                 WorkTargetId::Wreck(_) => world.request_manual_wreck_recovery(),
-                WorkTargetId::Ore(_) => match world.request_manual_ore_collection() {
-                    Ok(()) => "Ore collected",
-                    Err(MiningError::NoEligibleOreBody) => {
-                        "Match speed and align the lower scoop aperture"
-                    }
-                    Err(MiningError::NoScoops) => "Fit fuel scoops",
-                    Err(MiningError::HoldFull) => "Cargo hold full",
-                    Err(err) => {
-                        self.notice.set(err.to_string());
-                        return true;
-                    }
-                },
+                WorkTargetId::Feeder(_) => {
+                    self.notice
+                        .set("Use Return to review the Lerr programmer".into());
+                    return Some(work);
+                }
+                WorkTargetId::Pell(_) => {
+                    self.notice
+                        .set(self.game.collect_pell().unwrap_or_else(|reason| reason));
+                    return Some(work);
+                }
+                WorkTargetId::Ore(_) => {
+                    self.notice.set(
+                        self.game
+                            .collect_mined_ore()
+                            .unwrap_or_else(|message| message),
+                    );
+                    return Some(work);
+                }
                 WorkTargetId::Asteroid(_) => {
                     let opening = world.snapshot();
                     match world.request_manual_mining() {
@@ -66,11 +73,17 @@ impl App {
                         }
                         Err(MiningError::NoCompatibleFittedTool) => "Fit a forward mining laser",
                         Err(MiningError::NoTarget | MiningError::Blocked) => {
-                            "Aim at the selected asteroid within mining range"
+                            if let Ok(shot) = world.request_fire_front_ore(opening.tick) {
+                                self.pulse = Some(shot);
+                                self.publish_audio(true);
+                                "Laser struck ore"
+                            } else {
+                                "Aim at the selected asteroid within mining range"
+                            }
                         }
                         Err(err) => {
                             self.notice.set(err.to_string());
-                            return true;
+                            return Some(work);
                         }
                     }
                 }
@@ -78,6 +91,6 @@ impl App {
             self.notice.set(message.into());
         }
         self.request_redraw();
-        true
+        Some(work)
     }
 }

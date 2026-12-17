@@ -122,23 +122,60 @@ fn actual_paid_beam_burst_retains_ready_energy_deficit_exact_heat_and_cold_state
     );
     assert_eq!(ok(world.save_bytes()), before);
     cold(&world);
-    let mut fake_full = before.clone();
-    let pool_start = crate::flight::persistence::pulse_save_start(&world, &fake_full);
-    fake_full[pool_start..pool_start + 2].copy_from_slice(&38000_u16.to_le_bytes());
-    let end = fake_full.len() - 8;
-    let digest = crate::save::checksum(&fake_full[..end]);
-    fake_full[end..].copy_from_slice(&digest.to_le_bytes());
+    let pool_start = crate::flight::persistence::pulse_save_start(&world, &before);
     let mut still_live = cold(&world);
     let live_before_restore = ok(still_live.save_bytes());
-    assert!(still_live.restore_bytes(&fake_full).is_err());
-    assert_eq!(ok(still_live.save_bytes()), live_before_restore);
-    // Negative fixture only: replacing the real Beam spend with Pulse must not create
-    // a valid alternate history even after both cooldowns could have elapsed.
-    let mut bad = ok(World::from_save_bytes(&before));
-    let last = some(Arc::make_mut(&mut bad.damage.events).last_mut());
-    assert_eq!(last.kind, Kind::Laser(OrdinaryWeapon::FrontBeamLaser));
-    last.kind = Kind::Pulse;
-    assert!(bad.save_bytes().is_err());
+    for (offset, replacement) in [(0, &38000_u16.to_le_bytes()[..]), (4, &[6_u8][..])] {
+        let mut forged_pool = before.clone();
+        let start = pool_start + offset;
+        forged_pool[start..start + replacement.len()].copy_from_slice(replacement);
+        let end = forged_pool.len() - 8;
+        let digest = crate::save::checksum(&forged_pool[..end]);
+        forged_pool[end..].copy_from_slice(&digest.to_le_bytes());
+        assert!(still_live.restore_bytes(&forged_pool).is_err());
+        assert_eq!(ok(still_live.save_bytes()), live_before_restore);
+    }
+
+    // Keep the actual combat counter and cooldown. A changed spend history must
+    // not stand in for the real ordered paid Beam discharges.
+    #[derive(Clone, Copy, Debug)]
+    enum Change {
+        Delete,
+        Duplicate,
+        SubstitutePulse,
+        AdvanceClock,
+    }
+    for change in [
+        Change::Delete,
+        Change::Duplicate,
+        Change::SubstitutePulse,
+        Change::AdvanceClock,
+    ] {
+        let mut bad = ok(World::from_save_bytes(&before));
+        let events = Arc::make_mut(&mut bad.damage.events);
+        let last = some(events.pop());
+        assert_eq!(last.kind, Kind::Laser(OrdinaryWeapon::FrontBeamLaser));
+        match change {
+            Change::Delete => {}
+            Change::Duplicate => events.extend([last, last]),
+            Change::SubstitutePulse => events.push(super::Event {
+                kind: Kind::Pulse,
+                ..last
+            }),
+            Change::AdvanceClock => events.push(super::Event {
+                clock: last.clock + 1,
+                ..last
+            }),
+        }
+        assert!(bad.save_bytes().is_err(), "{change:?}");
+        let poisoned = ok(bad.unchecked_test_save());
+        assert!(still_live.restore_bytes(&poisoned).is_err(), "{change:?}");
+        assert_eq!(
+            ok(still_live.save_bytes()),
+            live_before_restore,
+            "{change:?}"
+        );
+    }
     assert_eq!(ok(world.save_bytes()), before);
     for shot in 4..=28 {
         ok(world.request_fire_front_laser(world.snapshot().tick));
@@ -176,6 +213,85 @@ fn actual_paid_beam_burst_retains_ready_energy_deficit_exact_heat_and_cold_state
     );
     cold(&world);
 }
+#[test]
+fn paid_beam_then_mining_keeps_physical_work_and_shared_spend_across_continue() {
+    use crate::flight::equipment::tests::dock_after_arrival;
+    use crate::flight::mining::tests::approach;
+    use crate::flight::missiles::tests::stop;
+    use crate::navigation::SystemId;
+
+    let mut world = earned_world(14101);
+    if some(world.snapshot().navigation).fuel_units < 68 {
+        ok(world.request_refuel(world.snapshot().tick));
+    }
+    let beam = apply(
+        &mut world,
+        ModuleAction::Purchase {
+            kind: ModuleKind::BeamLaser,
+        },
+    );
+    launch(&mut world);
+    stop(&mut world);
+    aim_at(&mut world, crate::docking::Vec3::new(0.0, 20000.0, 20000.0));
+    for shot_index in 0..2 {
+        if shot_index == 1 {
+            step(&mut world, 6);
+        }
+        let shot = ok(world.request_fire_front_laser(world.snapshot().tick));
+        assert_eq!(
+            (shot.fitted_item_id, shot.contact),
+            (beam, PulseContact::Clear)
+        );
+    }
+
+    let tick = world.snapshot().tick;
+    ok(world.request_jump(SystemId::AVENOR, tick));
+    let travel = some(some(world.snapshot().navigation).travel);
+    for _ in 0..travel.remaining_ticks {
+        ok(world.step(crate::FlightInput::default()));
+    }
+    dock_after_arrival(&mut world);
+    assert_eq!(some(world.snapshot().navigation).system, SystemId::AVENOR);
+    let mining = apply(&mut world, ModuleAction::PurchaseMiningLaser);
+    assert_eq!(some(world.fitted_mining_tool()).item, mining);
+    let modules = some(world.modular_equipment_snapshot());
+    assert_eq!(
+        some(modules.items.iter().find(|item| item.id == beam)).slot,
+        None
+    );
+
+    approach(&mut world);
+    let tool = ok(world.mining_tool_authority());
+    let first = ok(world.request_mining(tool, world.snapshot().tick));
+    assert_eq!((first.item_id, first.extracted_units), (mining, 0));
+    step(&mut world, 18);
+    let before = some(world.flight_resources_snapshot());
+    let tool = ok(world.mining_tool_authority());
+    let shot = ok(world.request_mining(tool, world.snapshot().tick));
+    assert_eq!((shot.item_id, shot.extracted_units), (mining, 1));
+    assert_eq!(shot.contact.asteroid, first.contact.asteroid);
+    let after = some(world.flight_resources_snapshot());
+    assert_eq!(before.energy_hundredths - after.energy_hundredths, 100);
+    assert_eq!(after.heat_fifths - before.heat_fifths, 50);
+    assert_eq!(after.cooldown_ticks, 18);
+
+    let belt = some(world.mining_belt_snapshot());
+    assert_eq!(belt.pending_ore.len(), 1);
+    assert_eq!(world.commodity_quantity(shot.commodity), Some(0));
+    let mut live = cold(&world);
+    assert_eq!(live.mining_belt_snapshot(), Some(belt));
+    let retained = ok(live.save_bytes());
+    let events = Arc::make_mut(&mut world.damage.events);
+    let removed = some(events.pop());
+    assert_eq!(removed.kind, Kind::Mining(shot.contact.asteroid.ordinal()));
+    assert!(world.save_bytes().is_err());
+    assert!(
+        live.restore_bytes(&ok(world.unchecked_test_save()))
+            .is_err()
+    );
+    assert_eq!(ok(live.save_bytes()), retained);
+}
+
 #[test]
 fn paid_extra_energy_preserves_born_identity_and_changes_real_pulse_recharge_only() {
     let mut world = earned_world(14201);
@@ -427,7 +543,7 @@ fn extending_selected_laser_classes_keeps_nine_byte_resource_events() {
     let state = ok(State::fresh().laser(1, OrdinaryWeapon::FrontBeamLaser));
     let mut writer = crate::save::Writer::new();
     state.encode(&mut writer);
-    assert_eq!(writer.bytes.len(), 3 + 9);
+    assert_eq!(writer.bytes.len(), 3 + 2 + 9);
     let mut reader = crate::save::Reader::new(&writer.bytes);
     assert_eq!(
         ok(State::decode(&mut reader, crate::save::SAVE_VERSION)),
@@ -637,4 +753,357 @@ fn paid_beam_interception_fast_gunnery_and_later_station_refit_keep_real_custody
     assert_eq!(world.credits_tenths(), cash);
     assert_eq!(some(world.missile_rounds()).iter().flatten().count(), 2);
     cold(&world);
+}
+
+#[test]
+fn retained_paid_side_contact_from_previous_v17_still_continues() {
+    use crate::FlightView;
+    use crate::traffic::BeamSource;
+
+    // Recorded by 5ed368932 through ordinary Medusa fitting, flight and fire.
+    let bytes = include_bytes!("../../../tests/fixtures/medusa-side-contact-before-pose-v17.bin");
+    let world = ok(World::from_save_bytes(bytes));
+    let right = some(world.laser_mount_snapshot(FlightView::Right)).fitted_item_id;
+    let hit =
+        some(
+            world.traffic.beam_receipts().iter().find(
+                |beam| matches!(beam.source, BeamSource::Player { item, .. } if item == right),
+            ),
+        );
+    assert_eq!(hit.mounted_pose, None);
+    assert_eq!(
+        world.damage.legacy_contact_events,
+        world.damage.events.len()
+    );
+    let continued = cold(&world);
+    assert_eq!(
+        continued.traffic.beam_receipts(),
+        world.traffic.beam_receipts()
+    );
+    assert_eq!(
+        continued.damage.legacy_contact_events,
+        world.damage.legacy_contact_events
+    );
+}
+
+fn paid_side_lasers() -> (World, u64, u64, u64) {
+    use crate::flight::equipment::tests::journey;
+    use crate::navigation::SystemId;
+    use crate::{FlightView, XyzzyAction};
+
+    let mut world = ok(World::new_commander(12005));
+    let tick = world.snapshot().tick;
+    for action in [XyzzyAction::Enter, XyzzyAction::ActivateMedusa] {
+        let review = ok(world.review_xyzzy(action, tick));
+        ok(world.prepare_xyzzy(review, tick)).commit();
+    }
+    let left = apply(
+        &mut world,
+        ModuleAction::PurchaseLaser {
+            kind: ModuleKind::PulseLaser,
+            facing: FlightView::Left,
+        },
+    );
+    let right = apply(
+        &mut world,
+        ModuleAction::PurchaseLaser {
+            kind: ModuleKind::PulseLaser,
+            facing: FlightView::Right,
+        },
+    );
+    if some(world.snapshot().navigation).system != SystemId::AVENOR {
+        journey(&mut world, SystemId::AVENOR);
+    }
+    let front = apply(
+        &mut world,
+        ModuleAction::PurchaseLaser {
+            kind: ModuleKind::PulseLaser,
+            facing: FlightView::Front,
+        },
+    );
+    (world, left, right, front)
+}
+
+#[test]
+fn retained_paid_side_beam_refuses_coordinated_mount_and_spend_relabel() {
+    use crate::flight::missiles::tests::{fly_axis, stop};
+    use crate::traffic::{BeamSource, NpcPhase, Population};
+    use crate::{FlightInput, FlightView};
+
+    let (mut world, left, right, front) = paid_side_lasers();
+    launch(&mut world);
+    stop(&mut world);
+    fly_axis(&mut world, 0, -600.0, 10.0);
+    let tick = world.snapshot().tick;
+    ok(world.request_flight_view(FlightView::Right, tick));
+
+    let mut hit = None;
+    for _ in 0..1500 {
+        let snapshot = world.snapshot();
+        let scene = some(world.traffic_snapshot());
+        if let Some(target) = scene.actors.iter().find(|actor| {
+            actor.population == Population::Trader && actor.phase != NpcPhase::Complete
+        }) {
+            let body = some(crate::flight::flight_pose(
+                snapshot.position,
+                snapshot.orientation,
+            ));
+            let ray = FlightView::Right.laser_ray(body);
+            if matches!(
+                world.pulse_scene_facing(ray, FlightView::Right),
+                Ok((_, PulseContact::Npc { .. }, _))
+            ) {
+                let shot = ok(world.request_fire_selected_laser(snapshot.tick));
+                assert_eq!(shot.fitted_item_id, right);
+                assert!(matches!(shot.contact, PulseContact::Npc { .. }));
+                hit = Some(world.combat.physical_tick());
+                break;
+            }
+            let point = some(ok(some(world.station_data.as_ref())
+                .player_planar_aimpoint(target.pose, body.position)));
+            let desired = (point.x - body.position.x).atan2(point.z - body.position.z)
+                - core::f64::consts::FRAC_PI_2;
+            let current = body.orientation.z.x.atan2(body.orientation.z.z);
+            let error = (desired - current).sin().atan2((desired - current).cos());
+            ok(world.step(FlightInput {
+                yaw: (error / (0.65 / 60.0)).clamp(-1.0, 1.0) as f32,
+                ..FlightInput::default()
+            }));
+        } else {
+            ok(world.step(FlightInput::default()));
+        }
+    }
+
+    let clock = some(hit);
+    step(&mut world, 1);
+    let mut live = cold(&world);
+    let before = ok(live.save_bytes());
+    for alteration in [
+        MountAlteration::Facing,
+        MountAlteration::Front,
+        MountAlteration::Legacy,
+        MountAlteration::Body,
+    ] {
+        let mut altered = cold(&world);
+        relabel_mounted_spend(&mut altered, clock, alteration);
+        altered.traffic.corrupt_beams(|beams| {
+            let right_beam = some(beams.iter_mut().find(
+                |beam| matches!(beam.source, BeamSource::Player { item, .. } if item == right),
+            ));
+            let BeamSource::Player { item, .. } = &mut right_beam.source else {
+                panic!("expected player receipt");
+            };
+            *item = if matches!(alteration, MountAlteration::Front) {
+                front
+            } else {
+                left
+            };
+            if matches!(alteration, MountAlteration::Legacy | MountAlteration::Front) {
+                right_beam.mounted_pose = None;
+            }
+        });
+        refuses_altered_mounted_receipt(&altered, &mut live, &before);
+    }
+}
+
+#[derive(Clone, Copy)]
+enum MountAlteration {
+    Facing,
+    Front,
+    Legacy,
+    Body,
+}
+
+fn relabel_mounted_spend(altered: &mut World, clock: u64, alteration: MountAlteration) {
+    use crate::FlightView;
+
+    let event = some(
+        Arc::make_mut(&mut altered.damage.events)
+            .iter_mut()
+            .find(|event| {
+                event.clock == clock
+                    && matches!(event.kind, Kind::MountedContact(FlightView::Right, _, _))
+            }),
+    );
+    let Kind::MountedContact(_, weapon, pose) = event.kind else {
+        panic!("expected retained mount and pose");
+    };
+    event.kind = match alteration {
+        MountAlteration::Facing => Kind::MountedContact(FlightView::Left, weapon, pose),
+        MountAlteration::Legacy => Kind::FacingLaser(FlightView::Left, weapon),
+        MountAlteration::Front => Kind::Pulse,
+        MountAlteration::Body => {
+            let [x, y, z, qx, qy, qz, qw] = pose.map(f32::from_bits);
+            // A half-turn about local up gives the opposing mount the same physical ray.
+            let opposite = [x, y, z, -qz, qw, qx, -qy].map(f32::to_bits);
+            Kind::MountedContact(FlightView::Left, weapon, opposite)
+        }
+    };
+}
+
+fn refuses_altered_mounted_receipt(altered: &World, live: &mut World, before: &[u8]) {
+    assert!(altered.save_bytes().is_err());
+    let poisoned = ok(altered.unchecked_test_save());
+    assert!(World::from_save_bytes(&poisoned).is_err());
+    assert!(live.restore_bytes(&poisoned).is_err());
+    assert_eq!(ok(live.save_bytes()), before);
+}
+
+#[test]
+fn retained_paid_side_interception_refuses_coordinated_mount_and_spend_relabel() {
+    use crate::flight::missiles::tests::{fire, fly_axis, stop};
+    use crate::flight::practice::tests::consent;
+    use crate::{FlightInput, FlightView, PULSE_RANGE};
+
+    let (mut world, left, right, front) = paid_side_lasers();
+    consent(&mut world);
+    launch(&mut world);
+    stop(&mut world);
+    fly_axis(&mut world, 2, 5500.0, 34.3);
+    let beacon = some(some(world.practice_snapshot()).beacons)[1];
+    aim_at(&mut world, beacon.pose.position);
+    let origin = fire(&mut world, beacon.id);
+    let cash = world.credits_tenths();
+    let cargo = world.service_snapshot();
+    let rounds = world.missile_rounds();
+    let tick = world.snapshot().tick;
+    ok(world.request_flight_view(FlightView::Right, tick));
+
+    let mut hit = None;
+    for _ in 0..250 {
+        let projectile = some(
+            some(world.missile_snapshot())
+                .projectiles
+                .into_iter()
+                .flatten()
+                .find(|projectile| projectile.origin.projectile == origin.projectile),
+        );
+        assert!(projectile.ended.is_none());
+        let snapshot = world.snapshot();
+        let body = some(crate::flight::flight_pose(
+            snapshot.position,
+            snapshot.orientation,
+        ));
+        if world
+            .missiles
+            .nearest_beam_body(
+                some(snapshot.navigation).visit,
+                FlightView::Right.laser_ray(body),
+                PULSE_RANGE,
+            )
+            .is_some_and(|(id, _)| id == origin.projectile)
+        {
+            let shot = ok(world.request_fire_selected_laser(snapshot.tick));
+            assert_eq!(shot.fitted_item_id, right);
+            assert!(
+                matches!(shot.contact, PulseContact::Projectile { id, .. } if id == origin.projectile)
+            );
+            hit = Some(world.combat.physical_tick());
+            break;
+        }
+        let desired = (projectile.position.x - body.position.x)
+            .atan2(projectile.position.z - body.position.z)
+            - core::f64::consts::FRAC_PI_2;
+        let current = body.orientation.z.x.atan2(body.orientation.z.z);
+        let error = (desired - current).sin().atan2((desired - current).cos());
+        ok(world.step(FlightInput {
+            yaw: (error / (0.65 / 60.0)).clamp(-1.0, 1.0) as f32,
+            ..FlightInput::default()
+        }));
+    }
+
+    let clock = some(hit);
+    let live_at_interception = cold(&world);
+    let (emission, _, _) = some(live_at_interception.missiles.laser_interceptions().next());
+    assert_eq!(
+        live_at_interception
+            .missiles
+            .laser_interception_clock(emission),
+        Some(clock)
+    );
+
+    // Alter the spend clock alone while retaining the projectile and its world-tick receipt.
+    let mut altered = cold(&world);
+    let event = some(
+        Arc::make_mut(&mut altered.damage.events)
+            .iter_mut()
+            .find(|event| {
+                event.clock == clock
+                    && matches!(event.kind, Kind::MountedContact(FlightView::Right, _, _))
+            }),
+    );
+    event.clock -= 1;
+    let before = ok(world.save_bytes());
+    refuses_altered_mounted_receipt(&altered, &mut world, &before);
+
+    // During the firing tick, the retained ray must also agree with the live body pose.
+    let mut altered = cold(&world);
+    altered.state.position[0] += 1.0;
+    refuses_altered_mounted_receipt(&altered, &mut world, &before);
+
+    step(&mut world, 1);
+    let intercepted = some(
+        world
+            .missile_projectiles()
+            .find(|projectile| projectile.origin.projectile == origin.projectile),
+    );
+    assert_eq!(intercepted.ended, Some(crate::MissileEnd::Intercepted));
+    assert_eq!(intercepted.origin, origin);
+    assert!(intercepted.contact.is_none() && intercepted.intercepting_emission.is_some());
+    assert_eq!(world.missile_rounds(), rounds);
+    assert_eq!(world.credits_tenths(), cash);
+    assert_eq!(world.service_snapshot(), cargo);
+    assert_eq!(some(world.practice_snapshot()).first_hits, 0);
+    let mut live = cold(&world);
+    assert_eq!(
+        live.missile_projectiles()
+            .find(|projectile| projectile.origin.projectile == origin.projectile),
+        Some(intercepted)
+    );
+    assert_eq!(live.missile_rounds(), rounds);
+    assert_eq!(live.credits_tenths(), cash);
+    assert_eq!(live.service_snapshot(), cargo);
+    assert_eq!(some(live.practice_snapshot()).first_hits, 0);
+    let before = ok(live.save_bytes());
+    for alteration in [
+        MountAlteration::Facing,
+        MountAlteration::Front,
+        MountAlteration::Legacy,
+        MountAlteration::Body,
+    ] {
+        let mut altered = cold(&world);
+        let (emission, _, _) = some(altered.missiles.laser_interceptions().next());
+        relabel_mounted_spend(&mut altered, clock, alteration);
+        assert!(altered.missiles.relabel_intercepting_laser_for_test(
+            emission,
+            if matches!(alteration, MountAlteration::Front) {
+                front
+            } else {
+                left
+            },
+            matches!(alteration, MountAlteration::Legacy | MountAlteration::Front),
+        ));
+        refuses_altered_mounted_receipt(&altered, &mut live, &before);
+    }
+}
+
+#[test]
+fn retained_paid_side_contact_requires_its_own_contact_receipt() {
+    use crate::FlightView;
+
+    let (mut world, _, _, _) = paid_side_lasers();
+    launch(&mut world);
+    let tick = world.snapshot().tick;
+    ok(world.request_flight_view(FlightView::Right, tick));
+    let shot = ok(world.request_fire_selected_laser(tick));
+    assert_eq!(shot.contact, PulseContact::Clear);
+    let firing_pose = super::mounted_pose(world.snapshot());
+    let mut altered = cold(&world);
+    let event = some(Arc::make_mut(&mut altered.damage.events).last_mut());
+    let Kind::FacingLaser(facing, weapon) = event.kind else {
+        panic!("expected an ordinary side spend");
+    };
+    event.kind = Kind::MountedContact(facing, weapon, firing_pose);
+    let before = ok(world.save_bytes());
+    refuses_altered_mounted_receipt(&altered, &mut world, &before);
 }

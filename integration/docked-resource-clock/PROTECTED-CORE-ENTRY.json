@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "id": "docked-resource-clock",
+  "kind": "inverse",
+  "undoBefore": [
+    "equipment-solar-scoops",
+    "equipment-stock-ecm",
+    "equipment-stock-ecm-field",
+    "equipment-stock-shield",
+    "fleet-medusa-lasers",
+    "fleet-xyzzy-medusa",
+    "g09-identified-salvage",
+    "g11-external-isolation",
+    "mounted-laser-custody",
+    "mounted-naval-replay",
+    "ordinary-field-relief",
+    "ordinary-record-recovery",
+    "passenger-mission-composition",
+    "player-laser-fittings",
+    "rapid-laser-replay-regressions",
+    "retained-interception-clock",
+    "retained-mining-controls",
+    "scanner-preview",
+    "terminal-resource-replay"
+  ],
+  "undoAfter": [],
+  "manifest": "integration/docked-resource-clock/PROTECTED-CORE-INVERSE.json",
+  "sha256": "8c0c2d29ffdbb74fe73ba7d3b9af042ea77dca29cd17a709b4d47d994a37aa4b",
+  "base": "86ad14ce61f31c1b7cfc23242fcfc8c4c239667f",
+  "label": "Bind the docked physical clock to the recorded berth"
+}

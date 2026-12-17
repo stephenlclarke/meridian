@@ -2,6 +2,11 @@
 //! renderer snapshots. All quantities use the existing market commodity's native unit.
 use crate::docking::{RigidPose, Vec3};
 use std::sync::Arc;
+mod admission;
+mod beam;
+pub(crate) use admission::{Admission, MAX_LIVE_ORE};
+pub use beam::OreBeamContact;
+pub(crate) use beam::OreStrike;
 mod ledger;
 mod ore;
 mod persistence;
@@ -10,6 +15,7 @@ use crate::save::{Reader, SaveError, Writer};
 use crate::station_services::CommodityId;
 pub(crate) use ledger::MiningStroke;
 pub(crate) use ore::Collection;
+pub(crate) use ore::OreGeometry;
 pub use ore::{OreId, OreSnapshot, SCOOP_DISTANCE, SCOOP_MAX_RELATIVE_SPEED};
 
 pub const BELT_BODY_COUNT: usize = 12;
@@ -192,6 +198,7 @@ pub struct BeltSnapshot {
     pub distance_from_player: f64,
     pub front_contact: Option<MiningContact>,
     pub pending_ore: Vec<OreSnapshot>,
+    pub physical_ore: Vec<OreSnapshot>,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MiningError {
@@ -225,6 +232,9 @@ pub(crate) struct State {
     strokes: Arc<Vec<MiningStroke>>,
     expired: [Option<(u64, u64)>; BELT_BODY_COUNT],
     collected: Arc<Vec<Collection>>,
+    native_releases: u16,
+    admissions: Arc<Vec<Admission>>,
+    ore_strikes: Arc<Vec<OreStrike>>,
 }
 impl Default for State {
     fn default() -> Self {
@@ -233,6 +243,9 @@ impl Default for State {
             strokes: Arc::new(Vec::new()),
             expired: [None; BELT_BODY_COUNT],
             collected: Arc::new(Vec::new()),
+            native_releases: 0,
+            admissions: Arc::new(Vec::new()),
+            ore_strikes: Arc::new(Vec::new()),
         }
     }
 }

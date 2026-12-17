@@ -13,10 +13,11 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT/'assets/fleet/sh040'
 OUTPUT = ROOT/'integration/sh040-newt-escape-pod/NEWT-STUDIO.json'
 RAW_TENSOR_OUTPUT = OUTPUT.with_name('NEWT-ORIGINAL-TENSOR.json')
+CONTRACT_FILENAME = 'contract.toml'
 PINS = {
     'resource.toml':'510a2059ce49a7d902c11ca65303264afa8ee103cd1a9e9ad823dbe05fee816c',
     'native-export.json':'d8bdfba7e35120cd6b020b4ca5878da6e3f3e9278bbfc5ee2c65e86280510e1d',
-    'contract.toml':'6dd8182abf9a00406132db7926c962d470ea7f6c112bb29fad8646aef9aec0ed',
+    CONTRACT_FILENAME:'6dd8182abf9a00406132db7926c962d470ea7f6c112bb29fad8646aef9aec0ed',
     'engineering.json':'0d7cd491b77b6e14016daa8a3c5e622416963870f669f80d63ad3b4d74aaee17',
     'LICENSE':'033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766',
 }
@@ -36,13 +37,13 @@ def authenticated(folder):
     raw={name:(folder/name).read_bytes() for name in PINS}
     for name,data in raw.items():
         require(hashlib.sha256(data).hexdigest()==PINS[name], f'Changed original Newt {name}')
-    resource=tomllib.loads(raw['resource.toml'].decode()); contract=tomllib.loads(raw['contract.toml'].decode())
+    resource=tomllib.loads(raw['resource.toml'].decode()); contract=tomllib.loads(raw[CONTRACT_FILENAME].decode())
     archived=json.loads(raw['native-export.json']); engineering=json.loads(raw['engineering.json'])
     require(resource['id']==contract['id']==archived['id']==engineering['id']=='SH040' and resource['name']==contract['name']=='Newt Escape Pod','Wrong capsule identity')
     require(contract['objectKind']=='capsule' and contract['access']['purchasePolicy']=='never' and contract['access']['playerFlyable'] is True,'Wrong original capsule scope')
     require(archived['sourcePath']==contract['source']['geometryFile']==SOURCE_PATH and archived['sourceSHA256']==contract['source']['geometrySHA256']==SOURCE_SHA,'Wrong cryostasis successor')
     require(archived['nativeDesign']==resource['nativeDesign'],'Native archive mismatch')
-    require(engineering['contractSHA256']==PINS['contract.toml'] and engineering['metresPerSourceUnitExact']=='60/19','Wrong adopted capsule engineering')
+    require(engineering['contractSHA256']==PINS[CONTRACT_FILENAME] and engineering['metresPerSourceUnitExact']=='60/19','Wrong adopted capsule engineering')
     require(contract['geometry']['nativeFaceLimit']==512,'Wrong original native budget')
     for domain,counts in [('design',(256,415)),('nativeDesign',(48,92))]:
         mesh=resource[domain]

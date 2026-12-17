@@ -8,6 +8,9 @@ use meridian_core::navigation::{BASIC_SPOOL_TICKS, SystemId};
 use meridian_core::station_services::{Command, CommodityId};
 use meridian_core::{EmpAxis, EmpChargePhase, EmpEquipmentAction, EmpProvenance, XyzzyAction};
 use std::fs;
+#[path = "emp_tests/paid_ecm.rs"]
+mod paid_ecm;
+
 fn ok<T, E: std::fmt::Debug>(v: Result<T, E>) -> T {
     v.unwrap_or_else(|e| panic!("{e:?}"))
 }
@@ -328,6 +331,10 @@ fn stop(w: &mut World) {
 // acceptance case. This is explicitly headless setup, never native piloting evidence.
 fn recent_attacker(a: &mut App) -> meridian_core::traffic::NpcId {
     ok(a.game.xyzzy(XyzzyAction::Enter));
+    launch_and_find_recent_attacker(a)
+}
+
+fn launch_and_find_recent_attacker(a: &mut App) -> meridian_core::traffic::NpcId {
     let w = &mut a.game.world;
     ok(w.request_station_service(Command::BuyFood, w.snapshot().tick));
     ok(w.request_launch(w.snapshot().tick));

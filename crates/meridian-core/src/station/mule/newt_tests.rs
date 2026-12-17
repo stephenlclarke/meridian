@@ -1,5 +1,6 @@
 //! The stock capsule uses the single validated rounded vessel for each station sweep.
-use super::*;
+use super::OriginalStationData;
+use crate::docking::{Basis3, RigidPose, Vec3};
 use crate::hull_package::{Clearance, HullPackage, validate_package};
 
 const SOURCE: &[u8] =

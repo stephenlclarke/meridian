@@ -1,0 +1,7 @@
+# These bytes are verified against archives, pinned Git blobs and source receipts.
+/packages/*/archive/** -text whitespace=-blank-at-eol,-blank-at-eof
+/packages/*/crate/** -text whitespace=-blank-at-eol,-blank-at-eof
+/packages/*/embedded-language-notices/** -text whitespace=-blank-at-eol,-blank-at-eof
+/packages/*/source-evidence/** -text whitespace=-blank-at-eol,-blank-at-eof
+/packages/*/upstream/** -text whitespace=-blank-at-eol,-blank-at-eof
+/canonical-terms/hexf-CC0-source-candidate/OFFICIAL-WEB-RECEIPT.txt -text whitespace=-blank-at-eol

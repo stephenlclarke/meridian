@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "wayfarer-convoy-transport",
+  "undoBefore": [
+    "ordinary-record-recovery"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/wayfarer-convoy-transport/PROTECTED-CORE-INVERSE.json",
+  "sha256": "2b37e305786cc83eed79f7899fb6467982e5ca747d64b124ed7416d2f8a12c25",
+  "base": "efad702ae657df56f7bc44fa04a9716a01df7e1b",
+  "label": "wayfarer convoy transport"
+}

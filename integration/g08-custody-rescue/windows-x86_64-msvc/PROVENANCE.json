@@ -1,0 +1,25 @@
+{
+  "platform": "native Windows MSVC",
+  "toolchain": "1.99.0",
+  "captureCommit": "ecba3f7b2a9a44d1046205ce6456733e24733e20",
+  "captureTree": "b4a337f5c683862a42ae0ff65524070402310506",
+  "captureBase": "579bbdb1fc6e98ffc2074766aaf83c93261df292",
+  "captureArchiveSHA256": "46a9f9d491bf42fd8324b2cbd5da0d703e33e19f1bb0c4f45825f916d0b65753",
+  "captureLogSHA256": "024d608011cd3b1c0fa43c6fdb3990397812de63318a860f2a203ec635d9e66e",
+  "canonicalSHA256": {
+    "cedamar-before-accept.meridian": "c90cb4e93e0ea24e402a85f50b9b4c2e890aae4e5c8b947f35f54de28f778c41",
+    "cedamar-before-boarding.meridian": "84a9ae84e51a256a8985c4dd0f8de40c50d723f1a6a5a44ed78ed943f8a5353e",
+    "celalen-before-reception.meridian": "2ad848f25ef5ddc5850c8f259777f8bc98c52ff477c6abb2cd623fe5c170e3fb",
+    "ilan-approach.meridian": "334d16a481cba394630661347fbb43b2d325d6c7e567a5a18ae62d8ddd2ef374",
+    "neri-approach.meridian": "5f9d07fbb592a0cf9aa58fd188a5310442c020dfb1f93c75810a95893a576613",
+    "record-approach.meridian": "03e3c7bc9f0bb7078de7ff6308cb58295cc486c69b10798fc70b07d0752fe86f"
+  },
+  "nativeSHA256": {
+    "cedamar-before-accept.meridian": "bb634b7a494ea2edfaf9e734a7cdfa0404e1d45bceb31998c2fe6b7d1bf1716f",
+    "cedamar-before-boarding.meridian": "f41c0167d8482b10fa8069b729ca34ceab3beb6b530eaeb1a93ad56e58e9060e",
+    "celalen-before-reception.meridian": "b9cc29591f0c6109d4805b1e05be866766d7c85cfc57026fad077806a24b9fa2",
+    "ilan-approach.meridian": "128c8d95511a828d2d7158d40f19c8e7e3d8d6811bf3e18cc785b19d2215873a",
+    "neri-approach.meridian": "d85536b6e4bb9544abf536cb966cb4b1317957ef0a98c8815c3ffa34f792d6f9",
+    "record-approach.meridian": "218d5eafe74ef12e6cc8521d44f8232bf0d179d67e9aa923e111703f40a843a9"
+  }
+}

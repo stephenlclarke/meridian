@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "sh017-mole-prospector",
+  "undoBefore": [
+    "sh016-mole-miner"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/sh017-mole-prospector/PROTECTED-CORE-INVERSE.json",
+  "sha256": "0443153dd7818bcc1e4efb35a526332603019fe55baa763e4986551fbfddac2d",
+  "base": "4f838600780d534ca464fd595656244061a33f3c",
+  "label": "Mole Prospector controlled approach and hull"
+}

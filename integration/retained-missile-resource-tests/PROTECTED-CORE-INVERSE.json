@@ -1,0 +1,26 @@
+{
+  "base": "d867d50ec28eb16d23c0fdf41c6fd3f4673b0632",
+  "files": {
+    "flight/damage/rapid_energy_tests.rs": {
+      "beforeSHA256": "33616e4533a881de734f850ed1c12e6d808fb53fa1734146b66cf9bfef756aae",
+      "afterSHA256": "a3c4f68a9dd2ce398f84014ab499bd4b2a0a3a3bc7d40fc0210a5ebeb2208b5e",
+      "hunks": [
+        {
+          "offset": 34409,
+          "before": "",
+          "after": "    let cash = world.credits_tenths();\n    let cargo = world.service_snapshot();\n    let rounds = world.missile_rounds();\n"
+        },
+        {
+          "offset": 36314,
+          "before": "",
+          "after": "    let intercepted = some(\n        world\n            .missile_projectiles()\n            .find(|projectile| projectile.origin.projectile == origin.projectile),\n    );\n    assert_eq!(intercepted.ended, Some(crate::MissileEnd::Intercepted));\n    assert_eq!(intercepted.origin, origin);\n    assert!(intercepted.contact.is_none() && intercepted.intercepting_emission.is_some());\n    assert_eq!(world.missile_rounds(), rounds);\n    assert_eq!(world.credits_tenths(), cash);\n    assert_eq!(world.service_snapshot(), cargo);\n    assert_eq!(some(world.practice_snapshot()).first_hits, 0);\n"
+        },
+        {
+          "offset": 36928,
+          "before": "",
+          "after": "    assert_eq!(\n        live.missile_projectiles()\n            .find(|projectile| projectile.origin.projectile == origin.projectile),\n        Some(intercepted)\n    );\n    assert_eq!(live.missile_rounds(), rounds);\n    assert_eq!(live.credits_tenths(), cash);\n    assert_eq!(live.service_snapshot(), cargo);\n    assert_eq!(some(live.practice_snapshot()).first_hits, 0);\n"
+        }
+      ]
+    }
+  }
+}

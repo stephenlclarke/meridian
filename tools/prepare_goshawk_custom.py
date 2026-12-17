@@ -1,20 +1,16 @@
 """Stage and rebuild only the SH010 original geometry, ownership and visual."""
 
 import argparse
-from decimal import Decimal
 from fractions import Fraction
-import hashlib
-import itertools
 import json
-import math
 from pathlib import Path
-import struct
 import subprocess
 import sys
-import tomllib
 
-from encode_goshawk_visual import encode_model
-from import_goshawk_envelope_source import components, partition_ranges
+from import_goshawk_envelope_source import partition_ranges
+
+import original_hull_encoding as encoding
+from original_hull_encoding import json_bytes, pin, require
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets/fleet/sh010"
@@ -38,44 +34,13 @@ COUNTS = ((2104, 3532, 169), (568, 1012, 31))
 MAGIC = b"MSH010V1"
 VISUAL_MAGIC = b"SH010VZ1"
 MANIFEST_SHA = "211b24b5c673607092be3d83c7868a6b423be2c463bb159c35b53c3422a460f7"
-TEXTURE_SOURCE_SHA = "96c4c9699b81f50be5a8aefeeca74a6e4870e0bb981d1cd33a9ff2921cd2bd3c"
-
-
-def require(condition, reason):
-    if not condition:
-        raise ValueError(reason)
-
-
-def pin(raw):
-    return {"bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
-
-
-def json_bytes(value):
-    return (json.dumps(value, indent=2, allow_nan=False) + "\n").encode()
 
 
 def authenticated(inputs):
-    for name, (_, expected) in PINS.items():
-        require(pin(inputs[name])["sha256"] == expected, f"Changed SH010 source: {name}")
-    resource = tomllib.loads(inputs["resource.toml"].decode(), parse_float=Decimal)
-    contract = tomllib.loads(inputs[CONTRACT].decode(), parse_float=Decimal)
-    export = json.loads(inputs[NATIVE_SOURCE], parse_float=Decimal)
-    engineering = json.loads(inputs[PHYSICAL])
-    ownership = json.loads(inputs[OWNERSHIP])
-    index = json.loads(inputs["native-export-manifest.json"])
-    require(all(x["id"] == "SH010" for x in (resource, contract, export, engineering, ownership)), "Wrong SH010 identity")
-    require(resource["name"] == contract["name"] == "Goshawk Mk II Custom", "Changed hull name")
-    info = contract["source"]
-    require(info["geometryFile"] == export["sourcePath"] == "replacement-hulls/SH010-design.toml", "Changed original design path")
-    require(info["geometrySHA256"] == export["sourceSHA256"] == engineering["detailedSourceSHA256"] == ownership["geometrySHA256"] == DESIGN_SHA, "Changed original design pin")
-    require(engineering["contractSHA256"] == ownership["contractSHA256"] == pin(inputs[CONTRACT])["sha256"], "Changed engineering design binding")
-    require(engineering["componentSourceSHA256"] == pin(inputs[OWNERSHIP])["sha256"], "Changed creator component binding")
-    require(Fraction(engineering["metresPerSourceUnitExact"]) == SCALE and engineering["sourceOriginUnchanged"], "Changed adopted calibration")
-    require(resource["nativeDesign"] == export["nativeDesign"], "Original native display and resource disagree")
-    expected = {"id": "SH010", "file": "SH010.json", "sourcePath": info["geometryFile"], "sourceSHA256": DESIGN_SHA, **pin(inputs[NATIVE_SOURCE])}
-    require([r for r in index["models"] if r["id"] == "SH010"] == [expected], "SH010 native exporter does not bind the original")
-    require(contract["geometry"]["nativeFaceLimit"] == 512, "Changed native qualification limit")
-    require(contract["performance"]["maxSpeed"] == Decimal("40.0"), "Changed SH010 source speed")
+    resource, ownership, engineering = encoding.authenticate(
+        inputs, PINS, hull="SH010", name="Goshawk Mk II Custom",
+        design_sha=DESIGN_SHA, scale=SCALE, speed="40.0",
+    )
     return resource, ownership, engineering
 
 
@@ -93,70 +58,18 @@ def custom_partition():
 
 
 def stage_variant(model, owner, expected, pieces):
-    vertex_count, face_count, component_count = expected
-    vertices, faces = model["vertices"], model["faces"]
-    require((len(vertices), len(faces), len(owner["parts"])) == expected, "Changed source topology")
-    require(set(pieces) == set(range(vertex_count)), "Unassigned source vertices")
-    require(model["paletteName"] == "forest-silver" and model["license"] == model["appearanceLicense"] == "MIT", "Changed original appearance")
-    calibrated = [tuple(float(Fraction(x) * SCALE) for x in point) for point in vertices]
-    require(all(len(p) == 3 and all(math.isfinite(x) for x in p) for p in calibrated), "Invalid calibrated point")
-    require(all(len(f) == 3 and len(set(f)) == 3 and all(type(i) is int and 0 <= i < vertex_count for i in f) for f in faces), "Invalid face")
-    require(all(len({pieces[i] for i in f}) == 1 for f in faces), "A triangle crosses local supports")
-    groups = components(model)
-    require(len(groups) == component_count, "Changed original connected components")
-    cursor = 0
-    records = []
-    for index, (group, original) in enumerate(zip(groups, owner["parts"], strict=True)):
-        start, count = original["vertexStart"], original["vertexCount"]
-        first_face, face_len = original["faceStart"], original["faceCount"]
-        require(original["index"] == index and group == list(range(start, start + count)), "Creator vertex partition mismatch")
-        require(first_face == cursor and all(start <= v < start + count for f in faces[first_face:first_face + face_len] for v in f), "Creator face partition mismatch")
-        cursor += face_len
-        require(len({pieces[i] for i in group}) == 1, "Creator component split")
-        actual_runs = [{"material": key, "faces": sum(1 for _ in run)} for key, run in itertools.groupby(model["faceMaterials"][first_face:cursor])]
-        require(actual_runs == original["exactMaterialRuns"], "Creator material run mismatch")
-        records.append({"component": index, "name": original["name"], "startVertex": start, "vertexCount": count,
-                        "startFace": first_face, "faceCount": face_len, "piece": pieces[start]})
-    require(cursor == face_count, "Unassigned source faces")
-    return calibrated, faces, records
+    return encoding.stage_variant(model, owner, expected, pieces, palette="forest-silver", scale=SCALE)
 
 
 def build(inputs):
     resource, owner, engineering = authenticated(inputs)
-    detail_pieces, native_pieces, names = custom_partition()
-    detailed, native = (stage_variant(resource[key], owner["models"][key], expected, table)
-                        for key, expected, table in (
-                            ("design", COUNTS[0], detail_pieces),
-                            ("nativeDesign", COUNTS[1], native_pieces),
-                        ))
-    vertices = struct.pack("<8sII", MAGIC, COUNTS[0][0], COUNTS[1][0])
-    faces = bytearray()
-    membership = bytearray()
-    for (points, triangles, _), table, offset in ((detailed, detail_pieces, 0), (native, native_pieces, COUNTS[0][0])):
-        vertices += b"".join(struct.pack("<3d", *v) for v in points)
-        faces.extend(b"".join(struct.pack("<3I", *(i + offset for i in f)) for f in triangles))
-        membership.extend(table[i] for i in range(len(points)))
-    calibrated_model = dict(resource["design"], vertices=detailed[0])
-    encoded = {
-        "source.vertices": vertices,
-        "source-triangles.bin": bytes(faces),
-        "source-piece-membership.bin": bytes(membership),
-        "COMPONENT-PIECES.json": json_bytes({"pieces": names, "detailed": detailed[2], "nativeCandidate": native[2]}),
-        "visual.bin": encode_model(calibrated_model, vertices, faces, MAGIC, (COUNTS[0][0], COUNTS[1][0], COUNTS[0][1]), VISUAL_MAGIC),
-    }
-    bounds = [[f(axis) for axis in zip(*v)] for v in (detailed[0], native[0]) for f in (min, max)]
-    require(abs(bounds[1][2] - bounds[0][2] - 30) < 1e-12, "Changed engineering length")
-    texture_manifest = (ROOT / "assets/fleet/sh001/TEXTURE-SOURCE.json").read_bytes()
-    require(pin(texture_manifest)["sha256"] == TEXTURE_SOURCE_SHA, "Changed shared original texture manifest")
-    texture_by_id = {asset["id"]: asset for asset in json.loads(texture_manifest)["assets"]}
-    shared_textures = {}
-    for texture in resource["design"]["textures"]:
-        record = texture_by_id[texture["asset"]]
-        name = record["rgbaFile"]
-        path = f"assets/fleet/sh001/{name}"
-        reference = {"bytes": record["width"]*record["height"]*4, "sha256": record["rgbaSHA256"]}
-        require(pin((ROOT / path).read_bytes()) == reference, f"Changed original texture: {path}")
-        shared_textures[path] = {**reference, "source": f"Sources/L337Core/Resources/OriginalShipTextures/{name}", "license": record["license"]}
+    supports = custom_partition()
+    names = supports[2]
+    encoded, bounds = encoding.encode_hull(
+        resource, owner, supports, counts=COUNTS, scale=SCALE, palette="forest-silver",
+        magic=MAGIC, visual_magic=VISUAL_MAGIC, length=30,
+    )
+    shared_textures = encoding.textures(resource, ROOT)
     manifest = {
         "id": "SH010", "legacyRevision": LEGACY_REVISION,
         "originalDesignSHA256": DESIGN_SHA,

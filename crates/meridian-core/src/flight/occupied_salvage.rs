@@ -545,11 +545,15 @@ impl World {
             scene,
         });
         let original = std::mem::replace(&mut self.occupied_salvage, candidate);
+        let old_defensive = self.defensive.clone();
+        self.defensive_failure(super::DefensiveFailure::Discharge);
         let result = self.save_bytes();
+        let defensive = std::mem::replace(&mut self.defensive, old_defensive);
         let candidate = std::mem::replace(&mut self.occupied_salvage, original);
         let bytes = result.map_err(OccupiedCutError::Save)?;
         Ok(PreparedOccupiedCut {
             world: self,
+            defensive,
             candidate,
             contact,
             bytes,
@@ -622,6 +626,7 @@ impl World {
 
 pub struct PreparedOccupiedCut<'a> {
     world: &'a mut World,
+    defensive: super::defensive::State,
     candidate: State,
     contact: OccupiedCutContact,
     bytes: Vec<u8>,
@@ -639,6 +644,7 @@ impl PreparedOccupiedCut<'_> {
     }
     pub fn commit(self) -> OccupiedCutContact {
         self.world.occupied_salvage = self.candidate;
+        self.world.defensive = self.defensive;
         self.contact
     }
 }

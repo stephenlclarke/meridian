@@ -4,15 +4,44 @@ set -euo pipefail
 # The extra checkout isolates tests that create fixtures or inspect Git state.
 # Relative source paths in .coveragerc let us combine both coverage databases.
 mkdir -p coverage
+PYTHON=${PYTHON:-python}
+export PYTHON
+
+# Run the same instrumented Python suite on macOS and in GitHub CI.
 run_python_suite() {
-  python -B -m coverage run --parallel-mode -m unittest discover -s tools -p 'test_*.py' -v
+  COVERAGE_CORE=sysmon "$PYTHON" -B -m coverage run --parallel-mode -m unittest discover -s tools -p 'test_*.py' -v
 }
 
+# Collect Linux Rust and X11 measurements and keep Clippy on normal compiler flags.
 run_rust_suite() {
   # llvm-cov changes Rust flags inside its child shell. Clippy needs normal flags.
   bash .github/scripts/collect_rust_coverage.sh &&
     cargo clippy --workspace --all-targets --locked --message-format=json -- -D warnings > coverage/clippy.json
 }
+
+# Store each local Python run in its own directory to keep coverage data fresh.
+case "${COVERAGE_LANE:-full}" in
+  python)
+    work=$(mktemp -d "$PWD/coverage/python-local.XXXXXXXX")
+    export COVERAGE_FILE="$work/.coverage"
+    printf 'Local Python reports in %s\n' "$work"
+    run_python_suite 2>&1 | tee "$work/python-tests.log"
+    "$PYTHON" -B -m coverage combine "$work"
+    "$PYTHON" -B -m coverage xml -o "$work/python.xml"
+    "$PYTHON" -B -m coverage report tools/measure_goshawk_surface_fit.py
+    exit
+    ;;
+  linux)
+    export COVERAGE_FILE="$PWD/coverage/.coverage-x11"
+    run_rust_suite
+    exit
+    ;;
+  full) ;;
+  *)
+    printf 'Unknown coverage lane: %s\n' "$COVERAGE_LANE" >&2
+    exit 2
+    ;;
+esac
 
 case "${COVERAGE_SCHEDULE:?}" in
   parallel)
@@ -41,6 +70,6 @@ case "${COVERAGE_SCHEDULE:?}" in
     ;;
 esac
 
-python -m coverage combine
-python -m coverage xml -o coverage/python.xml
-python -m coverage report tools/measure_goshawk_surface_fit.py
+"$PYTHON" -m coverage combine
+"$PYTHON" -m coverage xml -o coverage/python.xml
+"$PYTHON" -m coverage report tools/measure_goshawk_surface_fit.py

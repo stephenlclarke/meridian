@@ -1,0 +1,43 @@
+{
+  "repository": "https://github.com/stephenlclarke/l337",
+  "commit": "19a177e66093716928947f7246e0b664e4a6ad07",
+  "licence": "MIT",
+  "files": [
+    {
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-seed-transfer/manifest.toml",
+      "sha256": "13b350f5e36697f106bcf8c2e2884ab4b2697b7af1640603934dc4d26f1b57b7"
+    },
+    {
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-seed-transfer/scripts/main.lua",
+      "sha256": "f82376c0abfcf2fb2b8b2a4576287c2b73aea23f3ab3ed642b5538a618d792a4"
+    },
+    {
+      "path": "Sources/L337Core/WayfarerColdChain.swift",
+      "sha256": "a0cb870c0d61d2dbe829190492df8d0cfcaa6dfac79205acaff91a4eaff26a1b"
+    },
+    {
+      "path": "Sources/L337Core/WayfarerColdChainBoard.swift",
+      "sha256": "85702364bf9b59c9a8f0a22a7bd257786081b2b97d2a10cb60d26bef913f0865"
+    },
+    {
+      "path": "Sources/L337Core/WayfarerColdChainCommands.swift",
+      "sha256": "abe0e2c5838e4f446660b6fdf080ca980cadf82f24554a7882b710bf4ece36f3"
+    },
+    {
+      "path": "Sources/L337Core/WayfarerColdChainSave.swift",
+      "sha256": "2dc14be29dc2f94d3b7f4d51fd85f8681758d0e7d86eab1d977707343f6bf87d"
+    },
+    {
+      "path": "Sources/L337Core/ScriptBaseClueCatalog.swift",
+      "sha256": "e910323278e77a75eefd36bacd51368d9ecbde77c25936c91c7f1ca5bc9b1de5"
+    },
+    {
+      "path": "Tests/L337CoreTests/OriginalSeedTransferTests.swift",
+      "sha256": "bde34959b537769a634df0ed63439e166fd5a0e6376952c2e9e31fb02ef86077"
+    },
+    {
+      "path": "Tests/L337CoreTests/WayfarerSeedTransferNativeTests.swift",
+      "sha256": "eb78636e0dcac46a545c6e997bb03e55f1eb7f1f0e09c9112226b60ac66377ca"
+    }
+  ]
+}

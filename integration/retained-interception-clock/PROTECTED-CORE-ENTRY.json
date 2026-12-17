@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "id": "retained-interception-clock",
+  "undoBefore": [
+    "defensive-flight",
+    "equipment-hyperspace-drive",
+    "equipment-solar-scoops",
+    "equipment-stock-ecm",
+    "equipment-stock-ecm-field",
+    "equipment-stock-shield",
+    "fleet-medusa-lasers",
+    "fleet-xyzzy-medusa",
+    "g09-identified-salvage",
+    "g11-external-isolation",
+    "glass-meridian-opening",
+    "mounted-laser-custody",
+    "mounted-naval-replay",
+    "ordinary-field-relief",
+    "ordinary-record-recovery",
+    "passenger-mission-composition",
+    "player-laser-fittings",
+    "rapid-resource-replay",
+    "retained-mining-controls",
+    "retained-missile-resource-tests",
+    "scanner-preview"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/retained-interception-clock/PROTECTED-CORE-INVERSE.json",
+  "base": "972755310919ef7f35ae7d3fad321754a693e149",
+  "sha256": "c89f9d738ca383321a93f70be71f06a7179a42e08005da93ae43e39da8972d29",
+  "label": "retained mounted interception physical clock and firing pose"
+}

@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "id": "mounted-laser-custody",
+  "undoBefore": [
+    "c01-charter-observation",
+    "c08-induction-continuation",
+    "defensive-flight",
+    "equipment-hyperspace-drive",
+    "equipment-solar-scoops",
+    "equipment-stock-ecm",
+    "equipment-stock-ecm-field",
+    "equipment-stock-shield",
+    "fleet-medusa-contacts",
+    "fleet-medusa-lasers",
+    "fleet-xyzzy-medusa",
+    "g09-identified-salvage",
+    "g11-external-isolation",
+    "glass-meridian-opening",
+    "ordinary-field-relief",
+    "ordinary-record-recovery",
+    "passenger-mission-composition",
+    "player-laser-fittings",
+    "scanner-preview"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/mounted-laser-custody/PROTECTED-CORE-INVERSE.json",
+  "base": "3aff9d5ef8ae80266aca1be5953198ed33d426ac",
+  "sha256": "ee7388d28f1492c71b74c2e6518aab357f6f79a189a043f895a6282da075daad",
+  "label": "validated firing pose for retained NPC hits and missile interceptions"
+}

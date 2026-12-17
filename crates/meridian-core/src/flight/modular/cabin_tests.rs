@@ -523,6 +523,7 @@ fn original_two_private_cabins_board_travel_receive_once_and_continue() {
     passage(&mut world, PassengerAction::Board);
     let aboard = world.passenger_journey_snapshot().unwrap();
     assert_eq!(aboard.status, PassageStatus::Aboard);
+    assert_eq!(aboard.clue, None);
     assert!(
         world
             .unwritten_route_clue_progress()
@@ -778,16 +779,29 @@ fn extended_receipt_requires_marker_and_exact_bounded_sixteen_bit_fuel() {
     let complete = writer.bytes.clone();
     let mut reader = Reader::new(&complete);
     assert_eq!(
-        State::decode(&mut reader, crate::save::SAVE_VERSION).unwrap(),
+        State::decode(
+            &mut reader,
+            crate::save::SAVE_VERSION,
+            world.navigation.unwrap()
+        )
+        .unwrap(),
         world.modular
     );
     assert!(reader.finished());
     writer.bytes[3] &= 0xbf;
-    assert!(State::decode(&mut Reader::new(&writer.bytes), crate::save::SAVE_VERSION).is_err());
+    assert!(
+        State::decode(
+            &mut Reader::new(&writer.bytes),
+            crate::save::SAVE_VERSION,
+            world.navigation.unwrap()
+        )
+        .is_err()
+    );
     assert!(
         State::decode(
             &mut Reader::new(&complete[..complete.len() - 1]),
-            crate::save::SAVE_VERSION
+            crate::save::SAVE_VERSION,
+            world.navigation.unwrap(),
         )
         .is_err()
     );
@@ -986,6 +1000,7 @@ fn actual_four_tank_commander_records_410_fuel_refusal_and_cold_resume_without_p
     );
     assert!(!cold.passenger_journey_snapshot().unwrap().reply_is_current);
     assert!(cold.passenger_cabins().unwrap().is_empty());
+    assert_eq!(cold.passenger_journey_snapshot().unwrap().clue, None);
     assert!(
         cold.unwritten_route_clue_progress()
             .unwrap()

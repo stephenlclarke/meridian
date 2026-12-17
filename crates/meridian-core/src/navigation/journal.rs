@@ -234,6 +234,37 @@ impl JumpJournal {
     pub(crate) fn append_ecm_start(&mut self, start: EcmJumpStart) {
         self.ecm_starts.push(start);
     }
+    /// Original main orbitals loaded on this career, in first-visit order.
+    /// A completed jump installs the original station scene before publishing the leg.
+    pub(crate) fn visited_systems(&self, through: u64) -> Vec<SystemId> {
+        let mut seen = std::collections::HashSet::from([SystemId::AVENOR]);
+        std::iter::once(SystemId::AVENOR)
+            .chain(
+                self.legs
+                    .iter()
+                    .take_while(|leg| leg.arrival_tick <= through)
+                    .map(|leg| leg.destination)
+                    .filter(|id| seen.insert(*id)),
+            )
+            .collect()
+    }
+
+    /// The original calendar advances by d² hours on each completed original-world jump.
+    pub(crate) fn travel_seconds_between(
+        &self,
+        clock: u64,
+        end_clock: u64,
+        catalogue: &super::OriginalNavigation,
+    ) -> Option<f64> {
+        self.legs
+            .iter()
+            .filter(|leg| leg.physical_tick > clock && leg.physical_tick <= end_clock)
+            .try_fold(0.0, |total, leg| {
+                let distance = catalogue.distance_ly(leg.source, leg.destination).ok()?;
+                Some(total + distance.powi(2) * 3600.0)
+            })
+    }
+
     pub(crate) fn completed_timing(&self, visit: u64) -> Result<Option<JumpTiming>, SaveError> {
         let Some(leg) = self.legs.iter().find(|leg| leg.source_visit == visit) else {
             return Ok(None);
@@ -316,6 +347,27 @@ impl JumpJournal {
                 .all(|(leg, hop)| leg.source == hop[0] && leg.destination == hop[1])
     }
 
+    fn legs_between_berths(&self, from: DockContext, to: DockContext) -> Option<&[CompletedJump]> {
+        let prefix =
+            |dock: DockContext| usize::try_from(dock.visit().checked_sub(dock.sequence())?).ok();
+        self.legs.get(prefix(from)?..prefix(to)?)
+    }
+
+    /// Account revisions of occupied direct jumps between the offered and receiving orbitals.
+    pub(crate) fn direct_leg_revisions(
+        &self,
+        from: DockContext,
+        to: DockContext,
+    ) -> impl Iterator<Item = u64> + '_ {
+        self.legs_between_berths(from, to)
+            .into_iter()
+            .flatten()
+            .filter(move |leg| {
+                leg.source == from.system() && leg.destination == to.system() && leg.debit > 0
+            })
+            .map(|leg| leg.account_revision)
+    }
+
     pub(crate) fn flown_dispatch(
         &self,
         from: DockContext,
@@ -343,6 +395,43 @@ impl JumpJournal {
             }
         }
         edges.next().is_none() && path.last() == Some(&to.system())
+    }
+
+    pub(crate) fn local_flight_ticks(&self, target: SystemId, start: u64, end: u64) -> u64 {
+        if start >= end {
+            return 0;
+        }
+        let mut elapsed = 0;
+        let mut system = SystemId::AVENOR;
+        let mut cursor = start;
+        for leg in self.legs.iter().take_while(|leg| leg.physical_tick <= end) {
+            if leg.physical_tick > cursor {
+                if system == target {
+                    elapsed += leg.physical_tick - cursor;
+                }
+                cursor = leg.physical_tick;
+            }
+            system = leg.destination;
+        }
+        elapsed + if system == target { end - cursor } else { 0 }
+    }
+
+    pub(crate) fn matches_docked_route(
+        &self,
+        from: DockContext,
+        to: DockContext,
+        path: &[SystemId],
+    ) -> bool {
+        let Some(legs) = self.legs_between_berths(from, to) else {
+            return false;
+        };
+        path.first() == Some(&from.system())
+            && path.last() == Some(&to.system())
+            && legs.len() + 1 == path.len()
+            && legs
+                .iter()
+                .zip(path.windows(2))
+                .all(|(leg, hop)| leg.source == hop[0] && leg.destination == hop[1])
     }
 
     pub(crate) fn emp_arrival_clocks(&self) -> Vec<u64> {
@@ -418,7 +507,11 @@ impl JumpJournal {
         Ok(spent)
     }
 
-    /// Bind a retained passenger reception to the actual system travelled to before its berth.
+    /// Verify the system and completed jump prefix at the berth and at the later station action.
+    pub(crate) fn validate_berth_at(&self, dock: DockContext, tick: u64) -> Result<(), SaveError> {
+        self.validate_passenger_berth(dock, tick)
+    }
+
     pub(crate) fn validate_passenger_berth(
         &self,
         dock: DockContext,
@@ -464,6 +557,7 @@ impl JumpJournal {
         let mut previous_account_revision = 0;
         let mut previous_physical_tick: u64 = 0;
         let mut previous_clock_offset = 0;
+        let mut previous_launch = 0;
         let mut system = SystemId::AVENOR;
         let mut spent = 0_u64;
         let mut jumps = 0_u64;
@@ -473,6 +567,7 @@ impl JumpJournal {
         let mut drive = DriveGrade::Basic;
         let mut tank = FUEL_CAPACITY;
         let mut changes = changes.iter().peekable();
+        let end_offset = tick.checked_sub(physical_end);
 
         for (index, next) in self
             .legs
@@ -529,14 +624,20 @@ impl JumpJournal {
                 .arrival_tick
                 .checked_sub(leg.physical_tick)
                 .ok_or(INVALID)?;
+            // Visit 1 is birth. Each launch and each completed jump adds one visit.
+            let launch = leg
+                .source_visit
+                .checked_sub(jumps)
+                .and_then(|visit| visit.checked_sub(1))
+                .ok_or(INVALID)?;
             let minimum_physical = previous_physical_tick
                 .checked_add(u64::from(drive.spool_ticks()))
                 .and_then(|clock| clock.checked_add(u64::from(index == 0)))
                 .ok_or(INVALID)?;
-            if offset < previous_clock_offset
-                || tick
-                    .checked_sub(physical_end)
-                    .is_none_or(|end_offset| end_offset < offset)
+            if launch == 0
+                || offset < previous_clock_offset
+                || (launch == previous_launch && offset != previous_clock_offset)
+                || end_offset.is_none_or(|end| end < offset)
                 || leg.physical_tick < minimum_physical
                 || leg.physical_tick > physical_end
                 || leg.physical_tick > leg.arrival_tick
@@ -549,9 +650,6 @@ impl JumpJournal {
                 || distance > grade.reach_ly().min(f64::from(tank) / 10.0)
                 || stock_jump_fuel_cost(distance).map_err(|_| INVALID)? != leg.debit
                 || leg.source_visit < earliest_visit
-                || jumps
-                    .checked_add(2)
-                    .is_none_or(|visit| leg.source_visit < visit)
                 || leg.arrival_tick <= earliest_tick
                 || leg.arrival_tick > tick
             {
@@ -560,6 +658,7 @@ impl JumpJournal {
             previous_account_revision = leg.account_revision;
             previous_physical_tick = leg.physical_tick;
             previous_clock_offset = offset;
+            previous_launch = launch;
             spent = spent.checked_add(u64::from(leg.debit)).ok_or(INVALID)?;
             jumps = jumps.checked_add(1).ok_or(INVALID)?;
             earliest_visit = leg.source_visit.checked_add(1).ok_or(INVALID)?;
@@ -572,6 +671,10 @@ impl JumpJournal {
             || system != nav.system
             || earliest_visit > nav.visit
             || drive != fitted_drive
+            || (jumps != 0
+                && nav.dock.is_none()
+                && nav.launches == previous_launch
+                && end_offset != Some(previous_clock_offset))
         {
             return Err(INVALID);
         }
@@ -719,6 +822,69 @@ mod tests {
         let mut corrupted = writer.bytes;
         corrupted[24] |= 0x80;
         assert!(CompletedJump::decode(&mut Reader::new(&corrupted)).is_err());
+    }
+
+    #[test]
+    fn completed_jumps_keep_the_clock_offset_until_a_new_launch() {
+        let catalogue = OriginalNavigation::bundled().unwrap_or_else(|e| panic!("{e:?}"));
+        let mut nav = NavigationState::new(18101, 18102, 18107);
+        nav.launches = 1;
+        nav.completed_jumps = 2;
+        nav.fuel_spent = 68;
+        nav.visit = 4;
+        nav.dock = None;
+        let outbound = CompletedJump {
+            source: SystemId::AVENOR,
+            destination: SystemId::RENAS,
+            debit: 34,
+            source_visit: 2,
+            arrival_tick: 611,
+            grade: NavigationGrade::Basic,
+            drive: DriveGrade::Basic,
+            account_revision: 1,
+            physical_tick: 601,
+        };
+        let inbound = CompletedJump {
+            source: SystemId::RENAS,
+            destination: SystemId::AVENOR,
+            source_visit: 3,
+            arrival_tick: 1211,
+            account_revision: 2,
+            physical_tick: 1201,
+            ..outbound
+        };
+        let validate = |nav, inbound, tick| {
+            let journal = JumpJournal {
+                legs: vec![outbound, inbound],
+                ..JumpJournal::default()
+            };
+            journal.validate(nav, &catalogue, tick, 1210, &[], DriveGrade::Basic)
+        };
+        assert_eq!(validate(nav, inbound, 1220), Ok(()));
+        assert_eq!(validate(nav, inbound, 1221), Err(INVALID));
+        let delayed = CompletedJump {
+            arrival_tick: 1221,
+            ..inbound
+        };
+        assert_eq!(validate(nav, delayed, 1230), Err(INVALID));
+        nav.dock_sequence = 2;
+        nav.dock = Some(nav.context(1220, super::super::DockOrigin::PhysicalEntry));
+        assert_eq!(validate(nav, inbound, 1230), Ok(()));
+        nav.dock = None;
+        nav.launches = 2;
+        nav.visit = 5;
+        assert_eq!(validate(nav, inbound, 1230), Ok(()));
+        assert_eq!(
+            validate(
+                nav,
+                CompletedJump {
+                    source_visit: 4,
+                    ..delayed
+                },
+                1230
+            ),
+            Ok(())
+        );
     }
 
     #[test]

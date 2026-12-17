@@ -1,0 +1,16 @@
+{
+  "name": "ndk",
+  "version": "0.9.0",
+  "authorsAsPublished": [
+    "The Rust Mobile contributors"
+  ],
+  "licenseAsPublished": "MIT OR Apache-2.0",
+  "archiveSHA256": "c3f42e7bbe13d351b6bead8286a43aac9534b82bd3cc43e47037f012ebfd62d4",
+  "upstreamVcs": {
+    "git": {
+      "sha1": "49bbbba16c58ff63cb8a0ad0eca5a9fb7ecaec25"
+    },
+    "path_in_vcs": "ndk"
+  },
+  "scope": "Published attribution preserved exactly. No invented author copyright year, replacement licence grant or representation that missing upstream notice files were present."
+}

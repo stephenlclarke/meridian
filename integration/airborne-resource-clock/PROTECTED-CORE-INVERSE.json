@@ -1,0 +1,41 @@
+{
+  "base": "081ebfa7e3cb87d7dec7089e2db97a3d7f0fc521",
+  "files": {
+    "navigation/journal.rs": {
+      "beforeSHA256": "e61e269d99bb2ad7e3ce5b24dbd98caa5db6a7be06d006c1e6b1db6b90b9a08d",
+      "afterSHA256": "61f34755423c56b3774dbeb3f6224514ed96e32e0ada0a1ebc41b6835b607a71",
+      "hunks": [
+        {
+          "offset": 19132,
+          "before": "",
+          "after": "        let mut previous_launch = 0;\n"
+        },
+        {
+          "offset": 21587,
+          "before": "",
+          "after": "            // Visit 1 is birth. Each launch and each completed jump adds one visit.\n            let launch = leg\n                .source_visit\n                .checked_sub(jumps)\n                .and_then(|visit| visit.checked_sub(1))\n                .ok_or(INVALID)?;\n"
+        },
+        {
+          "offset": 22086,
+          "before": "            if offset < previous_clock_offset\n",
+          "after": "            if launch == 0\n                || offset < previous_clock_offset\n                || (launch == previous_launch && offset != previous_clock_offset)\n"
+        },
+        {
+          "offset": 23028,
+          "before": "                || jumps\n                    .checked_add(2)\n                    .is_none_or(|visit| leg.source_visit < visit)\n",
+          "after": ""
+        },
+        {
+          "offset": 23351,
+          "before": "",
+          "after": "            previous_launch = launch;\n"
+        },
+        {
+          "offset": 29355,
+          "before": "",
+          "after": "    fn completed_jumps_keep_the_clock_offset_until_a_new_launch() {\n        let catalogue = OriginalNavigation::bundled().unwrap_or_else(|e| panic!(\"{e:?}\"));\n        let mut nav = NavigationState::new(18101, 18102, 18107);\n        nav.launches = 1;\n        nav.completed_jumps = 2;\n        nav.fuel_spent = 68;\n        nav.visit = 4;\n        nav.dock = None;\n        let outbound = CompletedJump {\n            source: SystemId::AVENOR,\n            destination: SystemId::RENAS,\n            debit: 34,\n            source_visit: 2,\n            arrival_tick: 611,\n            grade: NavigationGrade::Basic,\n            drive: DriveGrade::Basic,\n            account_revision: 1,\n            physical_tick: 601,\n        };\n        let inbound = CompletedJump {\n            source: SystemId::RENAS,\n            destination: SystemId::AVENOR,\n            source_visit: 3,\n            arrival_tick: 1211,\n            account_revision: 2,\n            physical_tick: 1201,\n            ..outbound\n        };\n        let validate = |nav, inbound| {\n            let journal = JumpJournal {\n                legs: vec![outbound, inbound],\n                ..JumpJournal::default()\n            };\n            journal.validate(nav, &catalogue, 1230, 1210, &[], DriveGrade::Basic)\n        };\n        assert_eq!(validate(nav, inbound), Ok(()));\n        let delayed = CompletedJump {\n            arrival_tick: 1221,\n            ..inbound\n        };\n        assert_eq!(validate(nav, delayed), Err(INVALID));\n        nav.launches = 2;\n        nav.visit = 5;\n        nav.dock_sequence = 2;\n        assert_eq!(\n            validate(\n                nav,\n                CompletedJump {\n                    source_visit: 4,\n                    ..delayed\n                }\n            ),\n            Ok(())\n        );\n    }\n\n    #[test]\n"
+        }
+      ]
+    }
+  }
+}

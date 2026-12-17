@@ -1,0 +1,14 @@
+{
+  "name": "objc2-core-data",
+  "version": "0.2.2",
+  "authorsAsPublished": [],
+  "licenseAsPublished": "MIT",
+  "archiveSHA256": "617fbf49e071c178c0b24c080767db52958f716d9eabdf0890523aeae54773ef",
+  "upstreamVcs": {
+    "git": {
+      "sha1": "e282618be4c3a3b9542957e0c8540e9588472ce8"
+    },
+    "path_in_vcs": "framework-crates/objc2-core-data"
+  },
+  "scope": "Published attribution preserved exactly. No invented author copyright year, replacement licence grant or representation that missing upstream notice files were present."
+}

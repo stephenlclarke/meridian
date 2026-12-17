@@ -509,9 +509,16 @@ impl World {
             weapon: fitted.1,
             opening_pulse: self.pulse,
             opening_damage: self.damage.clone(),
-            damage: self
-                .damage
-                .facing_laser(self.combat.physical_tick(), fitted.1, facing)?,
+            damage: self.damage.facing_laser(
+                self.combat.physical_tick(),
+                fitted.1,
+                facing,
+                matches!(
+                    shot.contact,
+                    PulseContact::UtilityStation { .. } | PulseContact::RecoveryActor { .. }
+                ),
+                self.laser_contact_pose(shot.contact),
+            )?,
             pulse,
             epoch: self
                 .freight_session
@@ -576,6 +583,9 @@ impl PreparedPulseImpact {
             .as_mut()
             .ok_or(FireError::NoCommander)?
             .apply_ordinary_legal(self.legal);
+        if let Some(hit) = self.hit {
+            world.defensive_ordinary_impact(hit);
+        }
         world.combat = self.next;
         world.pulse = self.pulse;
         world.damage = self.damage;

@@ -1,0 +1,27 @@
+{
+  "base": "d1a787ba95f71823295dd29710986b20dc6f8cd5",
+  "files": {
+    "flight/damage/tests.rs": {
+      "beforeSHA256": "edd54b81d786e2f0e69149982c0bccb1d77578145f484337cbcc5effedbebec4",
+      "afterSHA256": "3ab741266a73ead4179c336a17895aba7bb2ba14fcf5bdf777c7f18e268b7751",
+      "hunks": [
+        {
+          "offset": 4914,
+          "before": "",
+          "after": "#[test]\nfn elapsed_resource_replay_matches_fixed_ticks_on_both_hulls() {\n    use crate::FlightMode;\n    use crate::flight::weapons::{ENERGY_CAPACITY_HUNDREDTHS, MEDUSA_ENERGY};\n\n    for capacity in [ENERGY_CAPACITY_HUNDREDTHS, MEDUSA_ENERGY] {\n        let medusa = capacity == MEDUSA_ENERGY;\n        let mut full = Pools::default();\n        full.pulse.replay_berth(capacity);\n        let mut damaged = full;\n        damaged.pulse = ok(damaged\n            .pulse\n            .prepare_laser_discharge(crate::OrdinaryWeapon::FrontBeamLaser));\n        damaged.pulse.damage_energy(capacity - 201);\n        damaged.shields.refit(ShieldGrade::AdvancedII);\n        assert_eq!(damaged.shields.absorb(true, 16_000), 16_000);\n        assert_eq!(damaged.shields.absorb(false, 1_500), 1_500);\n\n        for opening in [full, damaged] {\n            for rate in [7, 14, 21, 28] {\n                let medusa_per_second = u64::from(rate / 7) * 470;\n                for start in [0, 1, 59, 61] {\n                    for elapsed in [0, 1, 5, 6, 18, 255, 10_000] {\n                        for berth in [false, true].into_iter().filter(|b| !b || elapsed != 0) {\n                            let mut fixed = opening;\n                            for tick in start..start + elapsed {\n                                let docking = berth && tick + 1 == start + elapsed;\n                                let next = if docking {\n                                    FlightMode::Docked\n                                } else {\n                                    FlightMode::Flight\n                                };\n                                let recharge = if medusa {\n                                    ((tick + 1) * medusa_per_second / 60\n                                        - tick * medusa_per_second / 60)\n                                        as u16\n                                } else {\n                                    rate\n                                };\n                                fixed\n                                    .pulse\n                                    .advance(FlightMode::Flight, next, recharge, capacity);\n                                if docking {\n                                    fixed.shields.fill();\n                                } else {\n                                    fixed.shields.advance_for_hull(tick, 1, medusa);\n                                }\n                            }\n\n                            let mut replayed = opening;\n                            ok(advance_with_rate(\n                                &mut replayed,\n                                start,\n                                elapsed,\n                                rate,\n                                capacity,\n                            ));\n                            if berth {\n                                replayed.pulse.replay_berth(capacity);\n                                replayed.shields.fill();\n                            }\n                            assert_eq!(\n                                replayed, fixed,\n                                \"capacity {capacity}, rate {rate}, start {start}, elapsed {elapsed}, berth {berth}\"\n                            );\n                        }\n                    }\n                }\n            }\n        }\n    }\n}\n\n"
+        }
+      ]
+    },
+    "flight/weapons/tests.rs": {
+      "beforeSHA256": "cbcaeeda0e8e4e2b3bb24e2c3bed417fda920f9a1bbead7c831d78a040ed2d1f",
+      "afterSHA256": "e6922da149b80891bdcf3370b2794ef7dbd049d4512c6d9469fd90ae24f63940",
+      "hunks": [
+        {
+          "offset": 4019,
+          "before": "",
+          "after": "}\n\n#[test]\nfn fast_lasers_share_exact_energy_and_heat_boundaries() {\n    use crate::OrdinaryWeapon::{FrontBeamLaser, FrontMilitaryLaser, FrontNavalLaser};\n\n    for weapon in [FrontBeamLaser, FrontMilitaryLaser, FrontNavalLaser] {\n        let exhausted = PulseResources {\n            energy: 100,\n            heat: 0,\n            cooldown: 0,\n        };\n        assert_eq!(\n            exhausted.prepare_laser_discharge(weapon),\n            Err(FireError::InsufficientEnergy)\n        );\n        let ready = PulseResources {\n            energy: 101,\n            heat: 1199,\n            cooldown: 0,\n        };\n        assert_eq!(\n            ready.prepare_laser_discharge(weapon).unwrap(),\n            PulseResources {\n                energy: 1,\n                heat: 1249,\n                cooldown: 6,\n            }\n        );\n        assert_eq!(\n            PulseResources {\n                heat: 1200,\n                ..ready\n            }\n            .prepare_laser_discharge(weapon),\n            Err(FireError::Overheated)\n        );\n    }\n"
+        }
+      ]
+    }
+  }
+}

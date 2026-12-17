@@ -265,7 +265,11 @@ impl State {
             self.field.encode(w);
         }
     }
-    pub(super) fn decode(r: &mut Reader<'_>, field_history: bool) -> Result<Self, SaveError> {
+    pub(super) fn decode(
+        r: &mut Reader<'_>,
+        field_history: bool,
+        legacy_stop: crate::flight::solar::LegacyStop,
+    ) -> Result<Self, SaveError> {
         let count = usize::from(r.u16()?);
         if count > MAX_ACTIVATIONS {
             return Err(INVALID);
@@ -294,7 +298,7 @@ impl State {
         }
         let state = Self {
             activations: Arc::new(activations),
-            local: local::Local::decode(r)?,
+            local: local::Local::decode(r, legacy_stop)?,
             field: if field_history {
                 field::History::decode(r)?
             } else {
@@ -372,9 +376,10 @@ impl World {
         &self,
         candidate: &State,
         navigation: Option<super::NavigationState>,
-        journal_growth: usize,
+        extra_save_bytes: usize,
     ) -> Result<(), SaveError> {
-        if *candidate == self.ecm && journal_growth == 0 {
+        let feeder_growth = self.feeder_visit_growth(navigation);
+        if *candidate == self.ecm && extra_save_bytes == 0 && feeder_growth == 0 {
             return Ok(());
         }
         let navigation_size = |navigation: Option<super::NavigationState>| {
@@ -390,7 +395,8 @@ impl World {
             .and_then(|n| n.checked_add(candidate.encoded_len()))
             .and_then(|n| n.checked_sub(navigation_size(self.navigation)))
             .and_then(|n| n.checked_add(navigation_size(navigation)))
-            .and_then(|n| n.checked_add(journal_growth))
+            .and_then(|n| n.checked_add(extra_save_bytes))
+            .and_then(|n| n.checked_add(feeder_growth))
             .ok_or(SaveError::TooLarge)?;
         if size > crate::save::MAX_SAVE_BYTES {
             return Err(SaveError::TooLarge);

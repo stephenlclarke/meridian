@@ -77,7 +77,7 @@ AUTHORED_MODES = {
     'sh095-shikra-interdictor': FIDELITY_MODES,
     'sh096-wisent': LOCALIZATION_MODES,
     'sh097-wisent-mk-ii': LOCALIZATION_MODES,
-    'sh098-anoa': LOCALIZATION_MODES,
+    'sh098-anoa': CANDIDATE_MODES,
     'sh099-ox': LOD_MODES,
     'sh100-ox-mk-ii': LOD_MODES,
     'sh101-cavy-racer': LOD_MODES,
@@ -137,7 +137,11 @@ def receipt_command(folder, script, flags, receipt):
                      (folder / receipt).relative_to(ROOT).as_posix()))
 
 
-def measurement_cases(suffix='', modes=MODES):
+def measurement_commands(commands, script_name):
+    return [command for command in commands if command.split()[:3] == ['python3', '-B', script_name]]
+
+
+def measurement_cases(suffix=''):
     # The compact hull convention pairs integration/shNNN-hull-name with
     # tools/measure_hull_name.py. New hulls using that convention join the test
     # automatically; older, separately qualified _air or Goshawk tools do not.
@@ -151,8 +155,8 @@ def measurement_cases(suffix='', modes=MODES):
         if criteria_path.is_file():
             criteria = json.loads(criteria_path.read_bytes())
             declared = criteria.get('byteReplay', {}).get('commands', ())
-            if (script.relative_to(ROOT).as_posix() in criteria.get('replayPins', {})
-                    or any(receipt_command(folder, script, flags, receipt) in declared for flags, receipt in modes)):
+            script_name = script.relative_to(ROOT).as_posix()
+            if script_name in criteria.get('replayPins', {}) or measurement_commands(declared, script_name):
                 # The criteria still expect this conventional CLI. Include the
                 # missing path so the assertion fails instead of silently skipping it.
                 yield folder, script
@@ -206,7 +210,7 @@ def worker_count():
 class HullMeasurementReplays(unittest.TestCase):
     def assert_replays(self, suffix, required, modes, hull_modes=None):
         hull_modes = {} if hull_modes is None else hull_modes
-        cases = list(measurement_cases(suffix, modes))
+        cases = list(measurement_cases(suffix))
         missing = required - {folder.name for folder, _ in cases}
         self.assertFalse(missing, f'Missing measurement hulls: {sorted(missing)}')
         jobs = []
@@ -219,19 +223,13 @@ class HullMeasurementReplays(unittest.TestCase):
                                  criteria['replayPins'][script_name])
                 commands = criteria['byteReplay']['commands']
                 selected_modes = hull_modes.get(folder.name, modes)
-                if not suffix and folder.name in AUTHORED_MODES:
-                    # The script's full command inventory must match its authored profile.
-                    declared = [command for command in commands
-                                if command.split()[:3] == ['python3', '-B', script_name]]
-                    self.assertCountEqual(declared, [
-                        receipt_command(folder, script, flags, receipt) for flags, receipt in selected_modes
-                    ])
+                self.assertCountEqual(measurement_commands(commands, script_name), [
+                    receipt_command(folder, script, flags, receipt) for flags, receipt in selected_modes
+                ])
                 for flags, receipt in selected_modes:
                     path = folder / receipt
                     name = path.relative_to(ROOT).as_posix()
-                    command = receipt_command(folder, script, flags, receipt)
                     with self.subTest(hull=folder.name, receipt=receipt):
-                        self.assertIn(command, commands)
                         expected = path.read_bytes()
                         self.assertEqual(hashlib.sha256(expected).hexdigest(), criteria['replayPins'][name])
                         jobs.append((folder.name, script, flags, receipt, expected))
@@ -327,6 +325,14 @@ class ReplayHarnessTests(unittest.TestCase):
                 self.assertEqual(len(result.failures), 1)
                 launch.assert_not_called()
 
+    def test_default_profile_rejects_extra_or_duplicate_commands(self):
+        extra = self.command.replace('.py |', '.py --unknown |')
+        for command in (self.command, extra):
+            with self.subTest(command=command):
+                result, launch = self.probe(commands=[self.command, command])
+                self.assertEqual(len(result.failures), 1)
+                launch.assert_not_called()
+
     def test_extended_legacy_profiles_require_the_pair_and_each_extra_receipt(self):
         for profile in (COLLISION_MODES, COLLAR_MODES, RING_MODES):
             with self.subTest(profile=profile):
@@ -364,7 +370,8 @@ class ReplayHarnessTests(unittest.TestCase):
             script_name = script.relative_to(self.root).as_posix()
             with patch.object(module, 'ROOT', self.root):
                 command = receipt_command(self.folder, script, flags, receipt)
-            for pins, commands in (({script_name: 'pinned'}, []), ({}, [command])):
+            unknown = command.replace(f'{script.name} ', f'{script.name} --unknown ', 1)
+            for pins, commands in (({script_name: 'pinned'}, []), ({}, [command]), ({}, [unknown])):
                 (self.folder / 'CRITERIA.json').write_text(json.dumps({
                     'replayPins': pins, 'byteReplay': {'commands': commands},
                 }))

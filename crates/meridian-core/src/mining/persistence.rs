@@ -2,6 +2,10 @@ use super::{
     Arc, AsteroidId, BELT_BODY_COUNT, INVALID, MiningContact, MiningStroke, Reader, RigidPose,
     SaveError, State, SystemId, Vec3, Writer,
 };
+// The previous bounded stroke count never used its high bit.
+const NATIVE_GEOMETRY_FLAG: u8 = 0x80;
+const _: () = assert!(BELT_BODY_COUNT * 8 < NATIVE_GEOMETRY_FLAG as usize);
+
 fn point(w: &mut Writer, p: Vec3) {
     for x in [p.x, p.y, p.z] {
         w.u64(x.to_bits());
@@ -33,7 +37,12 @@ pub(crate) fn read_rigid(r: &mut Reader<'_>) -> Result<RigidPose, SaveError> {
 impl State {
     pub(crate) fn encode(&self, w: &mut Writer) {
         w.bool(self.enabled);
-        w.u8(self.strokes.len() as u8);
+        let count = self.strokes.len() as u8;
+        w.u8(if self.native_releases == 0 {
+            count
+        } else {
+            count | NATIVE_GEOMETRY_FLAG
+        });
         for hit in self.strokes.iter() {
             w.u64(hit.owner.owner);
             w.u64(hit.owner.hull);
@@ -67,6 +76,11 @@ impl State {
                 w.u64(*visit);
             });
         }
+        if self.native_releases != 0 {
+            w.u16(self.native_releases);
+            self.encode_admissions(w);
+            self.encode_ore_strikes(w);
+        }
     }
     #[cfg(test)]
     pub(crate) fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
@@ -76,7 +90,8 @@ impl State {
     }
     pub(crate) fn decode_base(r: &mut Reader<'_>) -> Result<Self, SaveError> {
         let enabled = r.bool()?;
-        let count = usize::from(r.u8()?);
+        let layout = r.u8()?;
+        let count = usize::from(layout & !NATIVE_GEOMETRY_FLAG);
         if count > BELT_BODY_COUNT * 8 {
             return Err(INVALID);
         }
@@ -127,11 +142,27 @@ impl State {
             });
         }
         let expired = r.array(|r| r.option(|r| Ok((r.u64()?, r.u64()?))))?;
+        let (native_releases, admissions, ore_strikes) = if layout & NATIVE_GEOMETRY_FLAG != 0 {
+            let mask = r.u16()?;
+            if mask == 0 {
+                return Err(INVALID);
+            }
+            (
+                mask,
+                Self::decode_admissions(r)?,
+                Self::decode_ore_strikes(r)?,
+            )
+        } else {
+            (0, Arc::new(Vec::new()), Arc::new(Vec::new()))
+        };
         let value = Self {
             enabled,
             strokes: Arc::new(strokes),
             expired,
             collected: Arc::new(Vec::new()),
+            native_releases,
+            admissions,
+            ore_strikes,
         };
         Ok(value)
     }

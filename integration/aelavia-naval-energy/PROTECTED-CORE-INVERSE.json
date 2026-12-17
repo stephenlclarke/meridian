@@ -1,0 +1,290 @@
+{
+  "base": "aaa1d08176b5ddc5195c33a77ffa81e21b52ccc1",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "3f85cf17fe5c87c713204f62272d0ef6ac8ff821905859e139b416f75eb7e14c",
+      "afterSHA256": "e0e873775ed62144f6c61d4da3c98048685c3918dcf569bcb699f673705f8668",
+      "hunks": [
+        {
+          "offset": 25812,
+          "before": "        self.check_ecm_command_capacity(&ecm, navigation, 0)\n",
+          "after": "        let naval_growth = self\n            .modular\n            .naval_launch_growth(self.current_dock_context());\n        self.check_ecm_command_capacity(&ecm, navigation, naval_growth.unwrap_or(0))\n"
+        },
+        {
+          "offset": 26175,
+          "before": "",
+          "after": "        }\n        if naval_growth.is_some() {\n            self.modular.record_naval_launch(expected_tick);\n"
+        }
+      ]
+    },
+    "flight/ammunition.rs": {
+      "beforeSHA256": "6cb27ecbbb4c2436249f961dd957a870ee9ba4b1f680c39f7e44bd4fd98b1509",
+      "afterSHA256": "164910519b99cc9c7e47bb5d46f712a724cc0942e06cc10024d71f49f1a403fd",
+      "hunks": [
+        {
+          "offset": 19359,
+          "before": "",
+          "after": "    if super::services::service_site(dock.system()).is_none() {\n        return Err(INVALID);\n    }\n    validate_physical_berth_event(world, account, dock, tick, revision, previous)\n}\n\npub(super) fn validate_physical_berth_event(\n    world: &World,\n    account: &CommanderAccount,\n    dock: DockContext,\n    tick: u64,\n    revision: u64,\n    previous: Option<(u64, u64, u64)>,\n) -> Result<(), SaveError> {\n"
+        },
+        {
+          "offset": 20205,
+          "before": "        || super::services::service_site(dock.system()).is_none()\n",
+          "after": ""
+        }
+      ]
+    },
+    "flight/equipment/tests.rs": {
+      "beforeSHA256": "532c7697185913fe74cfb8f82c538f42b5a696c6107be65feb6b58873fe08dba",
+      "afterSHA256": "0ddfc19d4d1b970523a7cf374a39228b1f1e0c134f7263ebd8ca527743ec1d9d",
+      "hunks": [
+        {
+          "offset": 1070,
+          "before": "",
+          "after": "    dock_after_arrival(world);\n}\n\npub(in crate::flight) fn dock_after_arrival(world: &mut World) {\n"
+        }
+      ]
+    },
+    "flight/modular.rs": {
+      "beforeSHA256": "86141c39bd4ba745d1d57513088cb0b59982b6b9571b5146cba5420a499df34e",
+      "afterSHA256": "38e95c5598d09f10da6eeeb16c3bee66655e1a075bb87ba773ab8bd2578b8785",
+      "hunks": [
+        {
+          "offset": 234,
+          "before": "    navigation::{DockContext, DriveGrade, NavigationFitChange, NavigationGrade},\n",
+          "after": "    navigation::{DockContext, DriveGrade, NavigationFitChange, NavigationGrade, SystemId},\n"
+        },
+        {
+          "offset": 669,
+          "before": "",
+          "after": "mod naval_berth;\nuse naval_berth::NavalBerth;\n"
+        },
+        {
+          "offset": 1328,
+          "before": "",
+          "after": "const NAVAL_BERTH_TAG: u8 = 32;\n"
+        },
+        {
+          "offset": 19791,
+          "before": "",
+          "after": "    naval_berth: Option<NavalBerth>,\n"
+        },
+        {
+          "offset": 37334,
+          "before": "",
+          "after": "// OriginalWorlds/catalogue.json at a11fe169 lists G01-S235 at TL17.\nfn module_shop_technology(system: SystemId, kind: ModuleKind) -> Option<u8> {\n    if system == SystemId::AELAVIA {\n        return (kind == ModuleKind::NavalEnergyUnit).then_some(17);\n    }\n    let site = super::services::service_site(system)?;\n    Some(crate::equipment::definition().ok()?.offer(site).technology)\n}\n\nfn aelavia_naval_purchase(system: SystemId, action: ModuleAction) -> bool {\n    system == SystemId::AELAVIA && action.purchase_kind() == Some(ModuleKind::NavalEnergyUnit)\n}\n\n"
+        },
+        {
+          "offset": 38129,
+          "before": "            let site = super::services::service_site(e.dock.system()).ok_or(INVALID)?;\n            if crate::equipment::definition()\n                .map_err(|_| INVALID)?\n                .offer(site)\n                .technology\n                < required\n            {\n",
+          "after": "            if module_shop_technology(e.dock.system(), kind).ok_or(INVALID)? < required {\n"
+        },
+        {
+          "offset": 48438,
+          "before": "            super::ammunition::validate_berth_event(\n",
+          "after": "            // Flight exchanges reuse the preceding modular event's berth. Their own\n            // validators below check that exact predecessor, flight visit and clock.\n            let flight_exchange = matches!(\n                e.action,\n                ModuleAction::FlightLaserExchange { .. }\n                    | ModuleAction::FlightSalvageExchange { .. }\n            );\n            let validate_berth = if !e.xyzzy\n                && e.dock.system() == SystemId::AELAVIA\n                && (e.action.purchase_kind() == Some(ModuleKind::NavalEnergyUnit)\n                    || flight_exchange)\n            {\n                if !flight_exchange {\n                    self.validate_naval_berth(world, e)?;\n                }\n                super::ammunition::validate_physical_berth_event\n            } else {\n                super::ammunition::validate_berth_event\n            };\n            validate_berth(\n"
+        },
+        {
+          "offset": 56595,
+          "before": "                world\n                    .jump_journal\n                    .validate_passenger_berth(e.dock, e.tick)?;\n",
+          "after": "                world.jump_journal.validate_berth_at(e.dock, e.tick)?;\n"
+        },
+        {
+          "offset": 71846,
+          "before": "                    w.u8(3);\n                    w.u8(kind.tag());\n",
+          "after": "                    if let Some(berth) = self\n                        .naval_berth\n                        .filter(|_| kind == ModuleKind::NavalEnergyUnit)\n                    {\n                        w.u8(NAVAL_BERTH_TAG);\n                        w.u64(berth.encoded_tick());\n                    } else {\n                        w.u8(3);\n                        w.u8(kind.tag());\n                    }\n"
+        },
+        {
+          "offset": 74736,
+          "before": "    pub(super) fn decode(r: &mut Reader<'_>, version: u16) -> Result<Self, SaveError> {\n",
+          "after": "    pub(super) fn decode(\n        r: &mut Reader<'_>,\n        version: u16,\n        navigation: crate::navigation::NavigationState,\n    ) -> Result<Self, SaveError> {\n"
+        },
+        {
+          "offset": 75254,
+          "before": "",
+          "after": "        let mut naval_berth = None;\n"
+        },
+        {
+          "offset": 75349,
+          "before": "",
+          "after": "            let naval_receipt = match tag {\n                NAVAL_BERTH_TAG => Some(NavalBerth::decode_purchase(r, navigation).ok_or(INVALID)?),\n                21 => NavalBerth::decode_purchase(r, navigation),\n                _ => None,\n            };\n            if let Some((berth, event)) = naval_receipt {\n                if naval_berth.replace(berth).is_some() {\n                    return Err(INVALID);\n                }\n                events.push(event);\n                continue;\n            }\n"
+        },
+        {
+          "offset": 81441,
+          "before": "",
+          "after": "            naval_berth,\n"
+        },
+        {
+          "offset": 83469,
+          "before": "        let Some(site) = self\n            .current_dock_context()\n            .and_then(|d| super::services::service_site(d.system()))\n        else {\n",
+          "after": "        let Some(dock) = self.current_dock_context() else {\n"
+        },
+        {
+          "offset": 83571,
+          "before": "        let Ok(base) = crate::equipment::definition() else {\n            return Vec::new();\n        };\n        let technology = base.offer(site).technology;\n",
+          "after": ""
+        },
+        {
+          "offset": 85223,
+          "before": "",
+          "after": "            let technology = module_shop_technology(dock.system(), kind)?;\n"
+        },
+        {
+          "offset": 90458,
+          "before": "        let facts = self\n            .current_service_facts(tick)\n",
+          "after": "        self.station_command_admission(tick)\n"
+        },
+        {
+          "offset": 90789,
+          "before": "",
+          "after": "        {\n            return Err(ModuleError::BerthRequired);\n        }\n        if super::services::service_site(dock.system()).is_none()\n            && !aelavia_naval_purchase(dock.system(), action)\n"
+        },
+        {
+          "offset": 92661,
+          "before": "            let technology = crate::equipment::definition()\n                .map_err(|_| ModuleError::BerthRequired)?\n                .offer(facts.site)\n                .technology;\n",
+          "after": "            let technology =\n                module_shop_technology(dock.system(), kind).ok_or(ModuleError::BerthRequired)?;\n"
+        },
+        {
+          "offset": 105009,
+          "before": "",
+          "after": "        if aelavia_naval_purchase(review.dock.system(), review.action) {\n            state.naval_berth = Some(NavalBerth::Occupied);\n        }\n"
+        },
+        {
+          "offset": 106201,
+          "before": "mod tests;\n",
+          "after": "pub(super) mod tests;\n"
+        }
+      ]
+    },
+    "flight/modular/scoops/tests.rs": {
+      "beforeSHA256": "809bf045f109591c6865c12ee44ea7f1e62f05e4f1db17458ef4aa9ab36c1072",
+      "afterSHA256": "bacad00ee2bc27750a8a190faab9b232c6021989e2eb227aff1e4af2cd203c1e",
+      "hunks": [
+        {
+          "offset": 753,
+          "before": "fn decoded(state: &State, version: u16) -> State {\n",
+          "after": "fn decoded(state: &State, navigation: crate::navigation::NavigationState) -> State {\n"
+        },
+        {
+          "offset": 899,
+          "before": "    let result = ok(State::decode(&mut r, version));\n",
+          "after": "    let result = ok(State::decode(&mut r, crate::save::SAVE_VERSION, navigation));\n"
+        },
+        {
+          "offset": 4597,
+          "before": "    let ledger = ok(decoded(&w.modular, crate::save::SAVE_VERSION)\n        .ledger(&w, some(w.commander_account.as_ref())));\n",
+          "after": "    let ledger =\n        ok(decoded(&w.modular, some(w.navigation)).ledger(&w, some(w.commander_account.as_ref())));\n"
+        },
+        {
+          "offset": 6906,
+          "before": "        ok(decoded(&w.modular, crate::save::SAVE_VERSION)\n            .ledger(&w, some(w.commander_account.as_ref())))\n        .paid,\n",
+          "after": "        ok(decoded(&w.modular, some(w.navigation)).ledger(&w, some(w.commander_account.as_ref())))\n            .paid,\n"
+        },
+        {
+          "offset": 8487,
+          "before": "        decoded(&prepared.state, crate::save::SAVE_VERSION)\n",
+          "after": "        decoded(&prepared.state, some(prepared.world.navigation))\n"
+        },
+        {
+          "offset": 10968,
+          "before": "            State::decode(&mut Reader::new(&old), version),\n",
+          "after": "            State::decode(&mut Reader::new(&old), version, some(w.navigation)),\n"
+        },
+        {
+          "offset": 11112,
+          "before": "    assert_eq!(\n        encoded(&decoded(&w.modular, crate::save::SAVE_VERSION)),\n        old\n    );\n",
+          "after": "    assert_eq!(encoded(&decoded(&w.modular, some(w.navigation))), old);\n"
+        },
+        {
+          "offset": 11276,
+          "before": "    decoded(&w.modular, crate::save::SAVE_VERSION);\n",
+          "after": "    decoded(&w.modular, some(w.navigation));\n"
+        },
+        {
+          "offset": 11457,
+          "before": "",
+          "after": "            some(w.navigation),\n"
+        },
+        {
+          "offset": 11577,
+          "before": "    assert!(State::decode(&mut Reader::new(&corrupt), crate::save::SAVE_VERSION).is_err());\n",
+          "after": "    assert!(\n        State::decode(\n            &mut Reader::new(&corrupt),\n            crate::save::SAVE_VERSION,\n            some(w.navigation)\n        )\n        .is_err()\n    );\n"
+        }
+      ]
+    },
+    "flight/modular/tests.rs": {
+      "beforeSHA256": "7c52220e54b80d485eaafbe04c24b31e393b6ee7029a409a9323ab7d4bc27e09",
+      "afterSHA256": "8c3c51aacc3b7a6d92bec8ce89940af672a47dbda63ce5e7123186e3438dafaa",
+      "hunks": [
+        {
+          "offset": 261,
+          "before": "use crate::save::Writer;\n",
+          "after": "use crate::save::{Reader, SAVE_VERSION, Writer};\n\n// Run against the actual post-return state, when the Naval purchase is historical.\npub(in crate::flight) fn check_aelavia_receipt_chronology(\n    world: &World,\n    first_flight_tick: u64,\n    solar_tick: u64,\n) {\n    let account = world.commander_account.as_ref().unwrap();\n    let receipt = *world.modular.events.last().unwrap();\n    let dock = receipt.dock;\n    assert_eq!(dock.system(), SystemId::AELAVIA);\n    assert_legacy_naval_stamp_migrates(world, receipt);\n    assert_eq!(\n        receipt.action.purchase_kind(),\n        Some(ModuleKind::NavalEnergyUnit)\n    );\n    let arrival = world\n        .jump_journal\n        .completed_timing(dock.visit() - 1)\n        .unwrap()\n        .unwrap();\n    let departure = world\n        .jump_journal\n        .completed_timing(dock.visit() + 1)\n        .unwrap()\n        .unwrap();\n    assert_eq!(arrival.destination, dock.system());\n    assert_eq!(departure.source, dock.system());\n    assert!(arrival.arrival_tick < dock.tick() && receipt.tick < departure.departure_tick);\n    assert!(world.modular.ledger(world, account).is_ok());\n\n    assert!(\n        receipt.tick < first_flight_tick\n            && first_flight_tick < solar_tick\n            && solar_tick < departure.departure_tick\n    );\n    for (description, berth, tick) in [\n        (\"first physical step after launch\", dock, first_flight_tick),\n        (\"solar approach before jump\", dock, solar_tick),\n        (\n            \"jump arrival used as a physical berth\",\n            dock.with_test_chronology(dock.sequence(), arrival.arrival_tick),\n            receipt.tick,\n        ),\n        (\n            \"wrong berth sequence for the actual visit\",\n            dock.with_test_chronology(dock.sequence() - 1, dock.tick()),\n            receipt.tick,\n        ),\n        (\n            \"purchase after departure\",\n            dock,\n            departure.departure_tick + 1,\n        ),\n    ] {\n        let mut state = world.modular.clone();\n        let candidate = state.events.last_mut().unwrap();\n        candidate.dock = berth;\n        candidate.tick = tick;\n        assert!(\n            state.ledger(world, account).is_err(),\n            \"accepted {description}\"\n        );\n        state.naval_berth = None;\n        assert!(\n            state.ledger(world, account).is_err(),\n            \"legacy receipt accepted {description}\"\n        );\n    }\n}\n\nfn assert_legacy_naval_stamp_migrates(world: &World, receipt: Event) {\n    let navigation = world.navigation.unwrap();\n    let mut canonical = Writer::new();\n    world.modular.encode(&mut canonical);\n    let mut prefix = Writer::new();\n    prefix.u8(NAVAL_BERTH_TAG);\n    prefix.u64(world.modular.naval_berth.unwrap().encoded_tick());\n    prefix.u64(receipt.item);\n    receipt.dock.encode_save(&mut prefix);\n    let matches: Vec<_> = canonical\n        .bytes\n        .windows(prefix.bytes.len())\n        .enumerate()\n        .filter_map(|(index, bytes)| (bytes == prefix.bytes).then_some(index))\n        .collect();\n    assert_eq!(matches.len(), 1);\n\n    let mut legacy = canonical.bytes.clone();\n    legacy[matches[0]] = 21;\n    let mut reader = Reader::new(&legacy);\n    let restored = State::decode(&mut reader, SAVE_VERSION, navigation).unwrap();\n    assert!(reader.finished());\n    assert_eq!(restored, world.modular);\n    let mut migrated = Writer::new();\n    restored.encode(&mut migrated);\n    assert_eq!(migrated.bytes, canonical.bytes);\n\n    let mut laser = world.modular.clone();\n    laser.events.last_mut().unwrap().action = ModuleAction::PurchaseLaser {\n        kind: ModuleKind::MiningLaser,\n        facing: FlightView::Rear,\n    };\n    laser.naval_berth = None;\n    let mut bytes = Writer::new();\n    laser.encode(&mut bytes);\n    let mut reader = Reader::new(&bytes.bytes);\n    assert_eq!(\n        State::decode(&mut reader, SAVE_VERSION, navigation).unwrap(),\n        laser\n    );\n    assert!(reader.finished());\n}\n\npub(in crate::flight) fn check_naval_local_sortie(paid: &World) {\n    let stamped = paid.save_bytes().unwrap();\n    let mut previous = World::from_save_bytes(&stamped).unwrap();\n    previous.modular.naval_berth = None;\n    let legacy = previous.save_bytes().unwrap();\n    assert_eq!(legacy.len() + 7, stamped.len());\n    check_local_launch(&stamped, 0);\n    check_local_launch(&legacy, 7);\n}\n\nfn check_local_launch(bytes: &[u8], growth: usize) {\n    let mut stored = World::decode_saved_world(bytes).unwrap();\n    assert_eq!(stored.save_bytes().unwrap(), bytes);\n    let mut world = World::from_save_bytes(bytes).unwrap();\n    assert_eq!(world.current_dock_context(), stored.current_dock_context());\n    assert_eq!(\n        world.modular_equipment_snapshot(),\n        stored.modular_equipment_snapshot()\n    );\n    assert_eq!(world.credits_tenths(), stored.credits_tenths());\n    assert_eq!(world.snapshot().navigation, stored.snapshot().navigation);\n    let session = stored.freight_session.as_mut().unwrap();\n    let (epoch, review_sequence) = session.continue_floor();\n    session.invalidate_after_continue((0, 0)).unwrap();\n    assert_eq!(\n        world.freight_session.as_ref().unwrap().continue_floor(),\n        (epoch + 1, review_sequence + 1)\n    );\n    // The two review counters and their resulting checksum explain the entire\n    // difference between the unchanged disk image and this continued commander.\n    let expected_continued = stored.save_bytes().unwrap();\n    let mut opening = Writer::new();\n    world.modular.encode(&mut opening);\n    let live_before_launch = world.save_bytes().unwrap();\n    assert_eq!(expected_continued, live_before_launch);\n    assert!(world.request_launch(world.snapshot().tick + 1).is_err());\n    assert_eq!(world.save_bytes().unwrap(), live_before_launch);\n    for _ in 0..9 {\n        world.step(crate::FlightInput::default()).unwrap();\n    }\n    let launch_tick = world.snapshot().tick;\n    launch(&mut world);\n    let first_flight = world.snapshot().tick;\n    let mut airborne = Writer::new();\n    world.modular.encode(&mut airborne);\n    assert_eq!(airborne.bytes.len(), opening.bytes.len() + growth);\n    assert_eq!(\n        world.modular.naval_berth,\n        Some(NavalBerth::Launched(launch_tick))\n    );\n    world.toggle_auto_docking().unwrap();\n    for _ in 0..5000 {\n        if world.current_dock_context().is_some() {\n            break;\n        }\n        world.step(crate::FlightInput::default()).unwrap();\n    }\n    let next = world.current_dock_context().unwrap();\n    let sale = *world.modular.events.last().unwrap();\n    assert_eq!(next.system(), sale.dock.system());\n    assert_eq!(next.sequence(), sale.dock.sequence() + 1);\n    assert_eq!(next.visit(), sale.dock.visit() + 1);\n    for _ in 0..64 {\n        world.step(crate::FlightInput::default()).unwrap();\n    }\n    assert_eq!(\n        world.modular.naval_berth,\n        Some(NavalBerth::Launched(launch_tick))\n    );\n    let mut cold = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();\n    let mut state = cold.modular.clone();\n    state.events.last_mut().unwrap().tick = first_flight;\n    let account = cold.commander_account.as_ref().unwrap();\n    assert!(state.ledger(&cold, account).is_err());\n    state.naval_berth = None;\n    // The later actual docking tick and physical entry clock still identify\n    // the preceding no-jump flight exactly, despite the subsequent docked wait.\n    assert!(state.ledger(&cold, account).is_err());\n\n    // A pre-upgrade save first opened at the second berth never witnessed the\n    // original launch. Departing this later berth must not manufacture that stamp.\n    if growth != 0 {\n        let mut older = World::from_save_bytes(&cold.save_bytes().unwrap()).unwrap();\n        older.modular.naval_berth = None;\n        let mut older = World::from_save_bytes(&older.save_bytes().unwrap()).unwrap();\n        launch(&mut older);\n        assert_eq!(older.modular.naval_berth, None);\n        World::from_save_bytes(&older.save_bytes().unwrap()).unwrap();\n    }\n    launch(&mut cold);\n    let mut state = cold.modular.clone();\n    let account = cold.commander_account.as_ref().unwrap();\n    assert!(state.ledger(&cold, account).is_ok());\n    state.events.last_mut().unwrap().tick = first_flight;\n    assert!(state.ledger(&cold, account).is_err());\n    // An older tag-3 sale retains neither the launch stamp nor that intermediate\n    // docking tick after leaving again. Preserve the genuine receipt in that gap.\n    state.events.last_mut().unwrap().tick = sale.tick;\n    state.naval_berth = None;\n    assert!(state.ledger(&cold, account).is_ok());\n}\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "66ef60cfd40863d64492c8b750561b67d80b2a2f0a1d9c39ff8434343909b1ff",
+      "afterSHA256": "3e3f37a3d3a969001bc12fedc5cefdec1736ea119d1e40531f580069a8e7471e",
+      "hunks": [
+        {
+          "offset": 29869,
+          "before": "        let modular = super::modular::State::decode(&mut r, version)?;\n",
+          "after": "        let modular = super::modular::State::decode(&mut r, version, navigation)?;\n"
+        }
+      ]
+    },
+    "navigation.rs": {
+      "beforeSHA256": "8e8d98553ddec61e93a6bee02bc73d9f20a3c15fa27797b849d83512a1f08eb1",
+      "afterSHA256": "939e7048c30f397a2816ce5045155b3f3c38fff870c88ddc117103505bf1bc76",
+      "hunks": [
+        {
+          "offset": 3902,
+          "before": "",
+          "after": "    pub const AELAVIA: Self = Self {\n        galaxy: 0,\n        system: 235,\n    };\n"
+        },
+        {
+          "offset": 4417,
+          "before": "pub const CHART_DESTINATIONS: [SystemId; 16] = [\n",
+          "after": "pub const CHART_DESTINATIONS: [SystemId; 17] = [\n"
+        },
+        {
+          "offset": 5021,
+          "before": "",
+          "after": "    SystemId::AELAVIA,\n"
+        },
+        {
+          "offset": 14671,
+          "before": "",
+          "after": "    #[cfg(test)]\n    pub(crate) fn with_test_chronology(self, sequence: u64, tick: u64) -> Self {\n        Self {\n            sequence,\n            tick,\n            ..self\n        }\n    }\n"
+        },
+        {
+          "offset": 17924,
+          "before": "",
+          "after": "    }\n    pub(crate) fn visit(self) -> u64 {\n        self.visit\n"
+        }
+      ]
+    },
+    "navigation/journal.rs": {
+      "beforeSHA256": "001b317b069ccac4228e81f8cc203c54d1eb56aa38a99e60fe876e68840d2ba3",
+      "afterSHA256": "58567b5ac656fbb41bb9fde6171b3cd35c570f81a54fa36d758749c4c1690721",
+      "hunks": [
+        {
+          "offset": 15414,
+          "before": "    /// Bind a retained passenger reception to the actual system travelled to before its berth.\n",
+          "after": "    /// Verify the system and completed jump prefix at the berth and at the later station action.\n    pub(crate) fn validate_berth_at(&self, dock: DockContext, tick: u64) -> Result<(), SaveError> {\n        self.validate_passenger_berth(dock, tick)\n    }\n\n"
+        }
+      ]
+    },
+    "save.rs": {
+      "beforeSHA256": "8814000ff5afb67d8260cdec5e866829ec683d218dd6f58dbe5912bd6635baaf",
+      "afterSHA256": "0c90c3134d743b4ac95ad68ace6f8efa5356bdc02704f228b85d7c99ad9ffc7a",
+      "hunks": [
+        {
+          "offset": 1540,
+          "before": "",
+          "after": "#[derive(Clone)]\n"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "ordinary-cold-chain",
+  "undoBefore": [
+    "c08-commission",
+    "freight-cargo-bay-history",
+    "player-laser-fittings",
+    "sh026-harrier",
+    "sh027-ibex",
+    "sh029-okapi",
+    "sh032-panther-explorer",
+    "sh037-vulture-mk-i",
+    "trade-lesson-review-repair"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/ordinary-cold-chain/PROTECTED-CORE-INVERSE.json",
+  "sha256": "c5485a3bc44aecc24a142e3685c1d895f90fc14866203cd1d1cea50dbda55129",
+  "base": "4d915736fdc4fc18f9f4fa5dc90a630e128e2005",
+  "label": "ordinary cold chain"
+}

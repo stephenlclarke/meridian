@@ -1,0 +1,14 @@
+{
+  "name": "objc2-core-foundation",
+  "version": "0.3.2",
+  "authorsAsPublished": [],
+  "licenseAsPublished": "Zlib OR Apache-2.0 OR MIT",
+  "archiveSHA256": "2a180dd8642fa45cdb7dd721cd4c11b1cadd4929ce112ebd8b9f5803cc79d536",
+  "upstreamVcs": {
+    "git": {
+      "sha1": "7b1abfd750a2cacaea71d6a56ecfb83cb7de560b"
+    },
+    "path_in_vcs": "framework-crates/objc2-core-foundation"
+  },
+  "scope": "Published attribution preserved exactly. No invented author copyright year, replacement licence grant or representation that missing upstream notice files were present."
+}

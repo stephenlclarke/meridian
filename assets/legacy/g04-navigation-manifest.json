@@ -1,0 +1,16 @@
+{
+  "sourceRevision": "a11fe16924d87d06021816f9037952afcbac08db",
+  "sourcePath": "Sources/L337Core/Resources/OriginalWorlds/catalogue.json",
+  "sourceSHA256": "120543eedc02a705cce0e37d026125bf926ec22651cff9337ca5d943f2ffd99d",
+  "sourceBytes": 1660913,
+  "sourceVersion": "l337-world-1",
+  "output": "assets/legacy/g04.navigation",
+  "outputSHA256": "6c117bdd62162501e0ca6978d906d9e3dcdc8bfbed49057197e41a4ab5adf2eb",
+  "outputBytes": 6616,
+  "systems": 256,
+  "coordinateUnit": "Cartesian LY; hypot(dx,dy), no anisotropic conversion/rounding",
+  "format": "MNAV0001 + LEu16 count; per row LEu16 system, LEf64 xLY/yLY, u8 UTF8-name length, name bytes",
+  "notice": "assets/legacy/Elite-L337-MIT.txt",
+  "scope": "Original G04 only; no galaxy fallback or gameplay authority from descriptive coordinates",
+  "galaxy": 3
+}

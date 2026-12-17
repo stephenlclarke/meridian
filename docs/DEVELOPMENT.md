@@ -10,7 +10,7 @@ Acquire a drawable before preparing frame GPU uploads. The native wgpu queue ret
 
 ## Commands
 
-Use the pinned Rust toolchain and Cargo.lock. `make ci` runs documentation lint, formatting, Python importers, workspace check/tests and strict Clippy. `make run` launches the desktop app in an owned graphics session. Coverage reports and SonarQube are part of GitHub CI. Aim for at least 90 percent focused new-code coverage with explicit evidence-backed exceptions; coverage is not gameplay acceptance.
+Use the pinned Rust toolchain and Cargo.lock. `make ci` runs documentation lint, formatting, Python importers, workspace check/tests and strict Clippy. `make run` launches the desktop app in an owned graphics session. Aim for at least 90 percent focused new-code coverage and record evidence for exceptions. Record native gameplay acceptance separately.
 
 The Goshawk surface-fit audit and Mule source verifier require Python assertions when run as scripts or imported as modules. Run them with the default interpreter settings.
 
@@ -22,7 +22,7 @@ python -m pip install --only-binary :all: -r tools/requirements-goshawk-surface-
 
 Hosted tests use CPython 3.13 and verify SHA-256 hashes for the wheels listed in the CI requirements files. When updating a scientific package, update its development pin and the wheel hashes for all three hosted platforms.
 
-Compact hull measurement programs use `tools/measure_hull_name.py` alongside `integration/shNNN-hull-name/CRITERIA.json`. The Python measurement replay test discovers these pairs, runs both the normal and `--difference` CLI paths under coverage, and compares their output bytes with the frozen surface-fit and original-difference receipts. Keep both replay commands and the program and receipt hashes in the criteria record when adding another hull.
+Compact hull measurement programs use `tools/measure_hull_name.py` alongside `integration/shNNN-hull-name/CRITERIA.json`. The Python replay test discovers these pairs and requires the exact command list for each program. The default pair replays the frozen surface-fit and original-difference receipts. Hulls with a different measurement profile use the modes listed in the test. The `_geometry` programs replay the archive fit, candidate fit and candidate fidelity receipts. Keep the full command list and the program and receipt hashes in the criteria record.
 
 Linux desktop builds also require ALSA development headers (`libasound2-dev` on Debian/Ubuntu) and `pkg-config` for Rodio/CPAL. A live playback device is not required by the headless unit and Xvfb coverage paths.
 
@@ -36,6 +36,35 @@ python -B -m unittest discover -s tools -p 'test_*.py' -v
 ```
 
 Keep Linux and Windows checkouts and Cargo target directories separate. Record native Windows Python separately from WSL Python. SSH uses the existing pinned host keys and credentials; never commit credentials or private key material.
+
+## Local-first CI
+
+Run the MacBook lane from the reviewed candidate checkout. Activate a CPython 3.13 virtual environment, install the hash-pinned wheels and make `markdownlint-cli2` 0.22.1 available. Set `CARGO_TARGET_DIR` to an SSD folder if space is tight.
+
+```bash
+python -m pip install --require-hashes --only-binary :all: -r .github/requirements-coverage-ci.txt
+make ci-local PYTHON=python
+```
+
+The MacBook runs documentation lint, Rust format, all-target check, workspace tests, strict Clippy and Python coverage. The Python lane prints its report directory under `coverage/`. That directory contains the test log, raw coverage data and XML.
+
+Run Linux on the MacBook in a dedicated Ubuntu Lima guest with host mounts and SSH agent forwarding disabled. Provision the pinned Rust toolchain with LLVM tools, cargo-llvm-cov 0.9.1, Coverage.py 7.17.3 and the Ubuntu build and X11 packages in the [CI workflow](../.github/workflows/ci.yml). Fill the guest's Cargo cache with `cargo fetch --locked` during setup. Set `CI_LINUX_PYTHON` to the Python executable in the guest's coverage environment if it differs from `python3`.
+
+```bash
+make ci-linux-vm CI_LINUX_VM=ci CI_LINUX_PYTHON=/path/in/guest/bin/python
+```
+
+The command copies the exact committed Git tree to an empty guest directory. It runs the Linux Rust tests with LLVM coverage, strict Clippy and the native X11 checks. It copies the logs and reports back to `coverage/` on the MacBook and removes the temporary guest checkout. Use the Dell for the native MSVC commands above on the same commit.
+
+The local lanes run without GitHub Actions. Public pull requests and published commits retain the named GitHub checks, the existing SonarQube publication step and the preview release process. GitHub's hosted runners handle public PRs.
+
+### Batch integration
+
+1. Start the local integration branch at the current local main. Record the exact head and base of each PR in the batch. Include its dependencies and keep the original PR links.
+2. Merge and resolve the entire batch locally. Run the MacBook and Linux guest lanes in parallel when capacity allows. Run native Windows checks on the Dell. Record the tested commit and run the local Sonar gate before advancing local main.
+3. When publishing, open or update one integration PR for the qualified batch. Run GitHub CI on that combined commit. Keep the original PRs and their branch bases until the batch lands and the published main gate passes.
+
+GitHub runs the full Linux Python suite in the required Coverage reports job. The macOS and Windows Rust jobs still run their own Python suite. This removes one duplicate Linux Python run from each full GitHub run.
 
 ## Review and integration
 

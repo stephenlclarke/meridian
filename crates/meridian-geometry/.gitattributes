@@ -1,0 +1,3 @@
+# These two frozen execution logs have a recorded final blank line.
+integration/clippy/test.log whitespace=-blank-at-eof
+integration/qualified-parent/test.log whitespace=-blank-at-eof

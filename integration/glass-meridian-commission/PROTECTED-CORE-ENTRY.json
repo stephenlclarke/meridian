@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "glass-meridian-commission",
+  "undoBefore": [
+    "freight-cargo-bay-history",
+    "freight-legacy-board-authority",
+    "glass-meridian-opening",
+    "trade-lesson-review-repair"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/glass-meridian-commission/PROTECTED-CORE-INVERSE.json",
+  "sha256": "3cf3acd2790046e53542b32b3de3890d5ec060b241383b49ac423877eb85f072",
+  "base": "8cc22e7bb499af463b92fc3018035360d4499fc7",
+  "label": "Captain Venn commission"
+}

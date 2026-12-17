@@ -1,0 +1,16 @@
+{
+  "name": "gpu-descriptor",
+  "version": "0.3.2",
+  "authorsAsPublished": [
+    "Zakarum <zakarumych@ya.ru>"
+  ],
+  "licenseAsPublished": "MIT OR Apache-2.0",
+  "archiveSHA256": "b89c83349105e3732062a895becfc71a8f921bb71ecbbdd8ff99263e3b53a0ca",
+  "upstreamVcs": {
+    "git": {
+      "sha1": "bb28b4e55b742e0ea3e7a0968e7ee6287ba0e06a"
+    },
+    "path_in_vcs": "gpu-descriptor"
+  },
+  "scope": "Published attribution preserved exactly. No invented author copyright year, replacement licence grant or representation that missing upstream notice files were present."
+}

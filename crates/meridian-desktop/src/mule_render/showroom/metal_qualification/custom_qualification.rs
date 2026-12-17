@@ -19,6 +19,7 @@ pub(super) struct Capture<'a> {
     output: &'a Path,
     docked: crate::docked_render::Pass,
     isolated_docked: Option<crate::docked_render::Pass>,
+    raw_showroom: bool,
     panes: String,
     measurements: String,
 }
@@ -30,6 +31,25 @@ impl<'a> Capture<'a> {
         output: &'a Path,
         object: &'static str,
     ) -> Self {
+        Self::with_showroom_mode(gpu, target, output, object, false)
+    }
+
+    pub(super) fn new_raw(
+        gpu: &'a Gpu,
+        target: &'a Target,
+        output: &'a Path,
+        object: &'static str,
+    ) -> Self {
+        Self::with_showroom_mode(gpu, target, output, object, true)
+    }
+
+    fn with_showroom_mode(
+        gpu: &'a Gpu,
+        target: &'a Target,
+        output: &'a Path,
+        object: &'static str,
+        raw_showroom: bool,
+    ) -> Self {
         Self {
             object,
             gpu,
@@ -39,16 +59,22 @@ impl<'a> Capture<'a> {
                 origin: wgpu::Origin3d::ZERO,
                 extent: target.extent,
             },
-            docked: ok(crate::docked_render::Pass::new(
-                &gpu.device,
-                &gpu.queue,
-                FORMAT,
-            )),
+            docked: Self::new_docked(gpu, raw_showroom),
             isolated_docked: None,
+            raw_showroom,
             panes: String::from("image\tship\tx\ty\twidth\theight\tpitch\troll\tyaw\n"),
             measurements: String::from(
                 "image\tship\tgeometry_key\tnonblack_pixels\tminimum_gutter_logical\n",
             ),
+        }
+    }
+
+    fn new_docked(gpu: &Gpu, raw_showroom: bool) -> crate::docked_render::Pass {
+        use crate::docked_render::Pass;
+        if raw_showroom {
+            ok(Pass::new_raw_showroom(&gpu.device, &gpu.queue, FORMAT))
+        } else {
+            ok(Pass::new(&gpu.device, &gpu.queue, FORMAT))
         }
     }
 
@@ -80,13 +106,8 @@ impl<'a> Capture<'a> {
         }
         let size = self.size();
         let docked = if isolated {
-            self.isolated_docked.get_or_insert_with(|| {
-                ok(crate::docked_render::Pass::new(
-                    &self.gpu.device,
-                    &self.gpu.queue,
-                    FORMAT,
-                ))
-            })
+            self.isolated_docked
+                .get_or_insert_with(|| Self::new_docked(self.gpu, self.raw_showroom))
         } else {
             &mut self.docked
         };
@@ -182,7 +203,7 @@ impl<'a> Capture<'a> {
         frame: &Frame,
         alternate: Option<&mut showroom::Pass>,
         selected: &mut showroom::Pass,
-    ) -> [usize; 2] {
+    ) -> ([usize; 2], Vec<u8>) {
         let [left, right] = frame.models.as_slice() else {
             panic!("expected two model panes")
         };
@@ -206,12 +227,18 @@ impl<'a> Capture<'a> {
         name: &str,
         frame: &Frame,
         references: [Option<&mut showroom::Pass>; 2],
-    ) -> [usize; 2] {
+    ) -> ([usize; 2], Vec<u8>) {
         let [left, right] = frame.models.as_slice() else {
             panic!("expected two model panes")
         };
         assert!(left.bounds.x + left.bounds.width <= right.bounds.x);
         let combined = self.frame(name, frame);
+        let goshawk_cache_check = [left, right].into_iter().any(|model| {
+            matches!(
+                showroom::hull(model),
+                Some(Hull::Explorer | Hull::Mk2 | Hull::Custom)
+            )
+        });
         let mut images = Vec::with_capacity(2);
         let mut counts = [0; 2];
         for (index, ((model, reference), side)) in [left, right]
@@ -228,6 +255,14 @@ impl<'a> Capture<'a> {
                 format!("{name}-{}", model.object)
             };
             let rgb = self.frame_on(&isolated_name, &isolated, true);
+            if goshawk_cache_check {
+                let shared_cache = self.frame(&format!("{isolated_name}-shared-cache"), &isolated);
+                ok(minimum_rgb::exact_original(
+                    &shared_cache,
+                    &rgb,
+                    self.size(),
+                ));
+            }
             counts[index] = self.own_pixels(&isolated_name, model, &rgb);
             if let Some(reference) = reference {
                 ok(minimum_rgb::exact_original(
@@ -249,12 +284,20 @@ impl<'a> Capture<'a> {
             [&images[0], &images[1]],
             self.size(),
         ));
+        if goshawk_cache_check {
+            let returned = self.frame(&format!("{name}-shared-cache-return"), frame);
+            ok(minimum_rgb::exact_original(
+                &returned,
+                &combined,
+                self.size(),
+            ));
+        }
         println!(
             "{} {name}: full-target exact isolated RGB union at {:?}",
             self.object,
             self.size()
         );
-        counts
+        (counts, combined)
     }
 
     pub(super) fn finish(self) {
@@ -273,6 +316,16 @@ pub(super) fn original_pass(gpu: &Gpu, hull: Hull) -> showroom::Pass {
         FORMAT,
         hull,
     ))
+}
+
+pub(super) fn original_pass_raw(gpu: &Gpu, hull: Hull) -> showroom::Pass {
+    let assets = std::sync::Arc::new(ok(showroom::Assets::new_raw(
+        &gpu.device,
+        &gpu.queue,
+        FORMAT,
+        hull,
+    )));
+    showroom::Pass::from_assets(&gpu.device, &gpu.queue, assets)
 }
 
 #[test]
@@ -373,35 +426,57 @@ fn metal_goshawk_mk2_minimum_showroom_model_pass() {
     let mut capture = Capture::new(&gpu, &target, &output, "SH009");
     let mut mk2 = original_pass(&gpu, Hull::Mk2);
     let mut report = String::from("pose\tsolo_visible\tleft_visible\tright_visible\tstatus\n");
+    let mut first_failure = None;
+    let mut completed = 0;
     for (pose, Frames { solo, comparison }) in minimum_qualification::POSES
         .into_iter()
         .zip(minimum_qualification::station_frames_for("Goshawk Mk II"))
     {
-        let [standalone] = solo.models.as_slice() else {
-            panic!("expected one Mk II model")
-        };
-        let [left, right] = comparison.models.as_slice() else {
-            panic!("expected native SH025/SH009 Compare")
-        };
-        assert_eq!(left.object, "SH025");
-        assert_eq!(showroom::hull(right), Some(Hull::Mk2));
-        let rgb = capture.solo(&format!("{pose}-solo"), &solo, &mut mk2);
-        let solo_count = ok(minimum_rgb::isolated_pane(
-            &rgb,
-            capture.size(),
-            SCALE,
-            standalone.bounds,
-        ))
-        .nonblack;
-        let [left_count, right_count] =
-            capture.comparison(&format!("{pose}-compare"), &comparison, None, &mut mk2);
-        ok(writeln!(
-            report,
-            "{pose}\t{solo_count}\t{left_count}\t{right_count}\tPASS"
-        ));
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let [standalone] = solo.models.as_slice() else {
+                panic!("expected one Mk II model")
+            };
+            let [left, right] = comparison.models.as_slice() else {
+                panic!("expected native SH025/SH009 Compare")
+            };
+            assert_eq!(left.object, "SH025");
+            assert_eq!(showroom::hull(right), Some(Hull::Mk2));
+            let rgb = capture.solo(&format!("{pose}-solo"), &solo, &mut mk2);
+            let solo_count = ok(minimum_rgb::isolated_pane(
+                &rgb,
+                capture.size(),
+                SCALE,
+                standalone.bounds,
+            ))
+            .nonblack;
+            let ([left_count, right_count], _) =
+                capture.comparison(&format!("{pose}-compare"), &comparison, None, &mut mk2);
+            (solo_count, left_count, right_count)
+        }));
+        completed += 1;
+        match outcome {
+            Ok((solo_count, left_count, right_count)) => ok(writeln!(
+                report,
+                "{pose}\t{solo_count}\t{left_count}\t{right_count}\tPASS"
+            )),
+            Err(failure) => {
+                let reason = failure
+                    .downcast_ref::<String>()
+                    .map(String::as_str)
+                    .or_else(|| failure.downcast_ref::<&str>().copied())
+                    .unwrap_or("unknown qualification failure");
+                let reason = reason.replace(['\t', '\r', '\n'], " ");
+                ok(writeln!(report, "{pose}\t0\t0\t0\t{reason}"));
+                first_failure.get_or_insert(failure);
+            }
+        }
     }
     write_new(output.join("rgb-qualification.tsv"), report.as_bytes());
     capture.finish();
+    assert_eq!(completed, minimum_qualification::POSES.len());
+    if let Some(failure) = first_failure {
+        std::panic::resume_unwind(failure);
+    }
 }
 
 #[test]
@@ -444,6 +519,7 @@ fn metal_goshawk_mk2_cache_switching() {
     let mut report = String::from(
         "order\tleft_hull\tright_hull\tleft_visible\tright_visible\tfull_union\tindependent_references\n",
     );
+    let mut previous_combined = None;
     for (order, ids, expected) in [
         (
             "explorer-mk2",
@@ -463,7 +539,18 @@ fn metal_goshawk_mk2_cache_switching() {
             [showroom::hull(left), showroom::hull(right)],
             expected.map(Some)
         );
-        let [a, b] = capture.comparison(order, &mixed, Some(&mut explorer_pass), &mut mk2_pass);
+        let ([a, b], combined) =
+            capture.comparison(order, &mixed, Some(&mut explorer_pass), &mut mk2_pass);
+        // The current composite already matches the exact union of its independently
+        // verified panes. The first order must fail that same reference comparison.
+        if let Some(previous) = previous_combined.take() {
+            assert!(
+                previous != combined,
+                "the old hull order must fail against the current independent references"
+            );
+        } else {
+            previous_combined = Some(combined);
+        }
         ok(writeln!(
             report,
             "{order}\t{}\t{}\t{a}\t{b}\tPASS\tPASS",
@@ -556,5 +643,82 @@ fn metal_goshawk_mk2_custom_cache_orders() {
         second,
         capture.solo("custom-return", &custom[0].solo, &mut custom_pass)
     );
+    capture.finish();
+}
+
+#[test]
+#[ignore = "Mac owner only: independent SH016 production minimum Showroom RGB evidence"]
+fn metal_mole_miner_minimum_showroom_model_pass() {
+    let output = output_directory("MERIDIAN_SH016_MINIMUM_DIR");
+    let gpu = metal_gpu_for("SH016", false);
+    let target = Target::new(&gpu.device, MIN_WINDOW_LOGICAL);
+    let mut capture = Capture::new(&gpu, &target, &output, "SH016");
+    let mut miner = original_pass(&gpu, Hull::MoleMiner);
+    assert_eq!(
+        miner.assets.vertex_count,
+        super::super::MOLE_MINER_FACES as u32 * 3
+    );
+    for (pose, Frames { solo, comparison }) in minimum_qualification::POSES
+        .into_iter()
+        .zip(minimum_qualification::station_frames_for("Mole Miner"))
+    {
+        let [left, right] = comparison.models.as_slice() else {
+            panic!("expected SH025/SH016 Compare")
+        };
+        assert_eq!(left.object, "SH025");
+        assert_eq!(showroom::hull(right), Some(Hull::MoleMiner));
+        capture.solo(&format!("{pose}-solo"), &solo, &mut miner);
+        capture.comparison(&format!("{pose}-compare"), &comparison, None, &mut miner);
+    }
+    capture.finish();
+}
+
+#[test]
+#[ignore = "Mac owner only: SH016 original hull cache identity and duplicate panes"]
+fn metal_mole_miner_cache_switching() {
+    let output = output_directory("MERIDIAN_SH016_CACHE_DIR");
+    let gpu = metal_gpu_for("SH016", false);
+    let target = Target::new(&gpu.device, MIN_WINDOW_LOGICAL);
+    let mut capture = Capture::new(&gpu, &target, &output, "SH016");
+    let mut miner_pass = original_pass(&gpu, Hull::MoleMiner);
+    let mut duplicate_pass = original_pass(&gpu, Hull::MoleMiner);
+    let mut custom_pass = original_pass(&gpu, Hull::Custom);
+    let miner = minimum_qualification::station_frames_for("Mole Miner");
+    let custom = minimum_qualification::station_frames_for("Goshawk Mk II Custom");
+    let first = capture.solo("miner-before", &miner[0].solo, &mut miner_pass);
+    let second = capture.solo("custom-before", &custom[0].solo, &mut custom_pass);
+    assert!(first != second, "different hulls produced identical RGB");
+    // Renderer-only mixed and duplicate fixtures reuse real station pane bounds.
+    let mut mixed = miner[0].comparison.clone();
+    for (name, a, b) in [
+        ("miner-custom", &miner, &custom),
+        ("custom-miner", &custom, &miner),
+        ("miner-miner", &miner, &miner),
+    ] {
+        let [left, right] = mixed.models.as_mut_slice() else {
+            panic!("expected two panes")
+        };
+        for (pane, frame) in [(left, &a[0]), (right, &b[2])] {
+            let [model] = frame.solo.models.as_slice() else {
+                panic!("expected original model")
+            };
+            *pane = ModelPreview {
+                bounds: pane.bounds,
+                ..model.clone()
+            };
+        }
+        assert_ne!(mixed.models[0].orientation, mixed.models[1].orientation);
+        if name == "miner-miner" {
+            capture.comparison_by_pane(
+                name,
+                &mixed,
+                [Some(&mut miner_pass), Some(&mut duplicate_pass)],
+            );
+        } else {
+            capture.comparison(name, &mixed, Some(&mut custom_pass), &mut miner_pass);
+        }
+    }
+    assert!(first == capture.solo("miner-return", &miner[0].solo, &mut miner_pass));
+    assert!(second == capture.solo("custom-return", &custom[0].solo, &mut custom_pass));
     capture.finish();
 }

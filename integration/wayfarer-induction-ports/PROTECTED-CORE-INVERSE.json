@@ -1,0 +1,26 @@
+{
+  "base": "4d4d4fda10c847e932b9f35ce20afac2818df72f",
+  "files": {
+    "navigation.rs": {
+      "beforeSHA256": "3ede3ca82b42b997b4e3dfee0c66758082d9a7d11ed9b5af814877a627b7891d",
+      "afterSHA256": "d2fef28fa46fc26871e15b9e07ef733bb1c7f1ec4f4a9136c5b366d5f0e4049e",
+      "hunks": [
+        {
+          "offset": 3319,
+          "before": "",
+          "after": "    pub const NAVIDOR: Self = Self {\n        galaxy: 0,\n        system: 164,\n    };\n    pub const ENMADAN: Self = Self {\n        galaxy: 0,\n        system: 0,\n    };\n    pub const ENLIRIN: Self = Self {\n        galaxy: 0,\n        system: 162,\n    };\n    pub const CEVILIS: Self = Self {\n        galaxy: 0,\n        system: 211,\n    };\n    pub const ENRON: Self = Self {\n        galaxy: 0,\n        system: 190,\n    };\n\n"
+        },
+        {
+          "offset": 4167,
+          "before": "pub const CHART_DESTINATIONS: [SystemId; 9] = [\n",
+          "after": "pub const CHART_DESTINATIONS: [SystemId; 14] = [\n"
+        },
+        {
+          "offset": 4614,
+          "before": "",
+          "after": "    SystemId::NAVIDOR,\n    SystemId::ENMADAN,\n    SystemId::ENLIRIN,\n    SystemId::CEVILIS,\n    SystemId::ENRON,\n"
+        }
+      ]
+    }
+  }
+}

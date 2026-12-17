@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "ordinary-repair-loop",
+  "undoBefore": [
+    "freight-cargo-bay-history",
+    "ordinary-cold-chain",
+    "trade-lesson-review-repair"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/ordinary-repair-loop/PROTECTED-CORE-INVERSE.json",
+  "sha256": "daa30ee276c158bf8a7c6de1bd6d8ab8202018d6a9a3d4ddcf29758dcc93b41b",
+  "base": "0ed2c7c0d9790993d30522e8bfd6eba3c644ece1",
+  "label": "original closed repair exchange"
+}

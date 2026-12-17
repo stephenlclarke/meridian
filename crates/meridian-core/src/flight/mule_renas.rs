@@ -5,8 +5,14 @@ use crate::mule::MuleHullSource;
 use crate::traffic::mule_validation::State;
 
 pub(super) struct HistoricMuleCollider {
-    source: MuleHullSource,
-    pose: RigidPose,
+    pub(super) source: MuleHullSource,
+    pub(super) pose: RigidPose,
+}
+
+impl HistoricMuleCollider {
+    pub(super) fn bounding_sphere(&self) -> (crate::docking::Vec3, f64) {
+        (self.pose.position, self.source.maximum_origin_radius())
+    }
 }
 
 impl World {

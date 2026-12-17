@@ -1,0 +1,100 @@
+{
+  "base": "c40a78057c6df92b416d99c9e8077093d3fe1da4",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "fd3d088912fb1663bf40a3fcdcc67dadae9297ce15cfa7eeefc79156c7f34210",
+      "afterSHA256": "a5eea5a0410ae30167dddd1948b9212e504b2d89c41eb5fc09e8bb64624e6a4b",
+      "hunks": [
+        {
+          "offset": 2097,
+          "before": "    CharterSurveySite,\n",
+          "after": "    CharterReceiverReading, CharterReferenceExposure, CharterReferencePulse, CharterSurveySite,\n"
+        },
+        {
+          "offset": 24938,
+          "before": "",
+          "after": "        let input = if self.emp.electrical_disabled() {\n            FlightInput::default()\n        } else {\n            input\n        };\n        let opening_receiver = self.charter_exposure_endpoint();\n"
+        },
+        {
+          "offset": 25840,
+          "before": "",
+          "after": "            self.advance_charter_exposure(opening_receiver, input);\n"
+        },
+        {
+          "offset": 26017,
+          "before": "        let input = if self.emp.electrical_disabled() {\n            FlightInput::default()\n        } else {\n            input\n        };\n",
+          "after": ""
+        }
+      ]
+    },
+    "flight/flight_reception.rs": {
+      "beforeSHA256": "1f9188ce95456ade77c80e676068e1a7fb54d776aef25f1fdad9ff023d8907ac",
+      "afterSHA256": "5ce38e2bdd107b5318f7b1a4dc0eed1eaec3f0a3ed1a12b057c7f05c58ff950b",
+      "hunks": [
+        {
+          "offset": 7223,
+          "before": "",
+          "after": "        }\n        if view != FlightView::Front {\n            self.interrupt_charter_observation();\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "60381fdafc69e35fe157b592636eecf8b764485c20b3b187657416f9b9571080",
+      "afterSHA256": "267947876bb8bfbb450f336cddac511c30cbccd6fd3ac91461cf001229b04fd4",
+      "hunks": [
+        {
+          "offset": 865,
+          "before": "",
+          "after": "const OBSERVATION_MAGIC: &[u8; 8] = b\"MERC01O1\";\n"
+        },
+        {
+          "offset": 13351,
+          "before": "            .extend(if self.charter_inquiry.deployment.is_some() {\n",
+          "after": "            .extend(if !self.charter_inquiry.measurements.is_empty() {\n                OBSERVATION_MAGIC\n            } else if self.charter_inquiry.deployment.is_some() {\n"
+        },
+        {
+          "offset": 16531,
+          "before": "",
+          "after": "                if !self.charter_inquiry.measurements.is_empty() {\n                    w.bytes.extend(OBSERVATION_MAGIC);\n                    self.charter_inquiry.measurements.encode(&mut w);\n                }\n"
+        },
+        {
+          "offset": 19452,
+          "before": "        let deployment_expected = &magic == DEPLOYMENT_MAGIC;\n",
+          "after": "        let observation_expected = &magic == OBSERVATION_MAGIC;\n        let deployment_expected = &magic == DEPLOYMENT_MAGIC || observation_expected;\n"
+        },
+        {
+          "offset": 27776,
+          "before": "",
+          "after": "        if observation_expected {\n            if tag != Some(*OBSERVATION_MAGIC) {\n                return Err(SaveError::InvalidEncoding);\n            }\n            candidate.charter_inquiry.measurements =\n                super::charter_inquiry::Measurements::decode(&mut r)?;\n            tag = next_tag(&mut r)?;\n        }\n"
+        },
+        {
+          "offset": 33323,
+          "before": "",
+          "after": "                self.charter_inquiry.measurements.validate(self)?;\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "304bb8b67aff2a6d728e6d803291f1b03ccc61ee7d7a09650431656dd5483adb",
+      "afterSHA256": "11f68f712b8d15119270734ff3c617933b3ea83b03a09f345054ef42c03c8e5e",
+      "hunks": [
+        {
+          "offset": 3443,
+          "before": "    CharterSurveySite,\n",
+          "after": "    CharterReceiverReading, CharterReferenceExposure, CharterReferencePulse, CharterSurveySite,\n"
+        }
+      ]
+    },
+    "traffic.rs": {
+      "beforeSHA256": "60637a6c99843e0482f42d5b2761f2ff5372a210daf04b14bd4691d5f187f84c",
+      "afterSHA256": "c8944252923b893b0edd9177ae89bcc94fff19ca3cb3c4936bb5c87aeeb81474",
+      "hunks": [
+        {
+          "offset": 16939,
+          "before": "fn segment_distance(a: Vec3, b: Vec3, p: Vec3) -> f64 {\n",
+          "after": "pub(crate) fn segment_distance(a: Vec3, b: Vec3, p: Vec3) -> f64 {\n"
+        }
+      ]
+    }
+  }
+}

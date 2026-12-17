@@ -311,6 +311,24 @@ impl CommanderAccount {
         self.data.fit.as_ref().map(|fit| StarterItems(&fit.items))
     }
 
+    pub(crate) fn prepare_service_cargo_delta(
+        &self,
+        before: u16,
+        after: u16,
+        reward: u32,
+        revision: u64,
+    ) -> Option<Self> {
+        let mut data = self.data;
+        data.credits = data.credits.checked_add(reward)?;
+        data.other_tonnes = data.other_tonnes.checked_sub(before)?.checked_add(after)?;
+        data.revision = revision;
+        Some(Self { data })
+    }
+    pub(crate) fn release_service_cargo(&mut self, tonnes: u16) -> u64 {
+        self.data.other_tonnes -= tonnes;
+        self.data.revision += 1;
+        self.data.revision
+    }
     pub(crate) fn modular_revision(&self) -> u64 {
         self.data.modular_revision
     }
@@ -380,6 +398,16 @@ impl CommanderAccount {
     pub(crate) fn ammunition_revision(&self) -> u64 {
         self.data.ammunition_revision
     }
+    pub(crate) fn prepare_warrant_action(&self, reported: bool) -> Result<Self, Error> {
+        self.prepare_contract_action(
+            0,
+            if reported {
+                crate::flight::warrant::PAYMENT_TENTHS
+            } else {
+                0
+            },
+        )
+    }
     /// An original station contract transaction advances the account but does not change equipment fit.
     pub(crate) fn prepare_contract_action(&self, paid: u32, reward: u32) -> Result<Self, Error> {
         let mut data = self.data;
@@ -395,8 +423,36 @@ impl CommanderAccount {
             .ok_or(Error::CreditOverflow)?;
         Ok(Self { data })
     }
+    pub(crate) fn prepare_contribution(&self) -> Result<Self, Error> {
+        let mut data = self.data;
+        data.credits = data
+            .credits
+            .checked_sub(crate::flight::mutual_contribution::DONATION_TENTHS)
+            .ok_or(Error::InsufficientFunds)?;
+        data.revision = data
+            .revision
+            .checked_add(1)
+            .ok_or(Error::SequenceExhausted)?;
+        Ok(Self { data })
+    }
+
+    pub(crate) fn prepare_passage_action(&self, reward_tenths: u32) -> Result<Self, Error> {
+        self.prepare_contract_action(0, reward_tenths)
+    }
     pub(crate) fn revision(&self) -> u64 {
         self.data.revision
+    }
+    pub(crate) fn prepare_survey_reward(&self) -> Result<Self, Error> {
+        let mut data = self.data;
+        data.revision = data
+            .revision
+            .checked_add(1)
+            .ok_or(Error::SequenceExhausted)?;
+        data.credits = data
+            .credits
+            .checked_add(crate::flight::consented_survey::REWARD)
+            .ok_or(Error::CreditOverflow)?;
+        Ok(Self { data })
     }
     pub(crate) fn prepare_ammunition(
         &self,
@@ -434,7 +490,7 @@ impl CommanderAccount {
     pub(crate) fn xyzzy_flags(&self) -> (bool, bool) {
         (self.data.xyzzy_active, self.data.xyzzy_unlimited_fuel)
     }
-    pub(crate) fn prepare_emp_equipment(&self, paid: u32) -> Result<Self, Error> {
+    pub(crate) fn prepare_debit(&self, paid: u32) -> Result<Self, Error> {
         let mut candidate = Self { data: self.data };
         candidate.debit(paid)?;
         Ok(candidate)
@@ -698,12 +754,35 @@ impl CommanderAccount {
             reservations.apply(self.service_projection(freight)?)?,
             Some(facts),
         )?;
+        self.apply_station_service_change(freight, reservations, change)
+    }
+
+    pub(crate) fn prepare_orbital_refuel(
+        &self,
+        freight: &State,
+        markets: &services::StationMarkets,
+        berth: crate::navigation::DockContext,
+        tick: u64,
+        reservations: services::Reservations,
+    ) -> Result<(Self, services::StationMarkets, services::Event), services::Error> {
+        let before = reservations.apply(self.service_projection(freight)?)?;
+        let change = markets.prepare_orbital_refuel(before, berth, tick)?;
+        self.apply_station_service_change(freight, reservations, change)
+    }
+
+    fn apply_station_service_change(
+        &self,
+        freight: &State,
+        reservations: services::Reservations,
+        change: services::Change,
+    ) -> Result<(Self, services::StationMarkets, services::Event), services::Error> {
         let after = change.account_after;
         let mut candidate = Self { data: self.data };
         match change.event {
             services::Event::BoughtCommodity { paid_tenths, .. }
             | services::Event::BoughtFood { paid_tenths, .. }
-            | services::Event::Refuelled { paid_tenths, .. } => {
+            | services::Event::Refuelled { paid_tenths, .. }
+            | services::Event::OrbitalRefuelled { paid_tenths, .. } => {
                 candidate.debit(paid_tenths).map_err(service_error)?;
             }
             services::Event::SoldFood { .. } | services::Event::SoldCommodity { .. } => {
@@ -884,6 +963,10 @@ pub struct CompletionReceipt {
 }
 
 impl CompletionReceipt {
+    pub(crate) fn account_revision(self) -> u64 {
+        self.account_revision
+    }
+
     /// The original G02 transaction's validated Renas main orbital berth.
     pub(crate) fn renas_departure_binding(self) -> Option<(u64, u64, u64, u64)> {
         (self.dock.system == RENAS

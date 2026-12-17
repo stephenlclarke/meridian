@@ -1,0 +1,175 @@
+{
+  "base": "8cc22e7bb499af463b92fc3018035360d4499fc7",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "3995436dfa46349e1ea4612c1a5e73a53c7bb23270819767b620ba157403cf55",
+      "afterSHA256": "79094cd90cd43883945b9074375f4f6dc4b7473d8dcb910c8804e068f000da2c",
+      "hunks": [
+        {
+          "offset": 3988,
+          "before": "",
+          "after": "mod glass_meridian;\n"
+        },
+        {
+          "offset": 4021,
+          "before": "",
+          "after": "pub use glass_meridian::GlassMeridianReview;\n"
+        },
+        {
+          "offset": 8413,
+          "before": "",
+          "after": "    glass_meridian: Option<glass_meridian::Permission>,\n"
+        },
+        {
+          "offset": 10542,
+          "before": "",
+          "after": "            glass_meridian: None,\n"
+        }
+      ]
+    },
+    "flight/emp/tests.rs": {
+      "beforeSHA256": "c1a190657f5643fef420992a762c6f08947939615e25370383c35b8772faaa17",
+      "afterSHA256": "d7d7cbb554c06278b10e25c602581c21aa946b36093c3c137e57aac6efee56c1",
+      "hunks": [
+        {
+          "offset": 24116,
+          "before": "",
+          "after": "        glass_meridian: w.glass_meridian,\n"
+        }
+      ]
+    },
+    "flight/flight_reception.rs": {
+      "beforeSHA256": "3cbb34e64790a8e3a5dd532809359a94c174ea66d5989301974b2cabedd66a2e",
+      "afterSHA256": "2371f1e78f3b96159c729a5c513c7fdc254df7fc6bfc6fcadb815e915f46475e",
+      "hunks": [
+        {
+          "offset": 8465,
+          "before": "",
+          "after": "                + usize::from(self.glass_meridian.is_some())\n"
+        },
+        {
+          "offset": 9000,
+          "before": "",
+          "after": "    }\n    pub(super) fn original_mission_has_record_capacity(&self) -> bool {\n        self.original_service_occupancy().0 < MAX_RECORDS\n"
+        }
+      ]
+    },
+    "flight/mission.rs": {
+      "beforeSHA256": "0a2d2ba03f3a39bc76460eeaa2bb1739c8d566202ef2e238a7a7b4cf16a7c547",
+      "afterSHA256": "c15e2c0431d24c2c6458a7eb505fc60b006167e537f25b898e639da2ccaa344d",
+      "hunks": [
+        {
+          "offset": 5146,
+          "before": "        Some(self.jump_journal.visited_systems())\n",
+          "after": "        Some(self.jump_journal.visited_systems(self.state.tick))\n"
+        }
+      ]
+    },
+    "flight/modular.rs": {
+      "beforeSHA256": "36d06a2e87717a540ded4405cc798ac0cd79028b1461c867bece8013675acf4c",
+      "afterSHA256": "86141c39bd4ba745d1d57513088cb0b59982b6b9571b5146cba5420a499df34e",
+      "hunks": [
+        {
+          "offset": 38564,
+          "before": "    fn ledger_at_revision(&self, owner: u64, revision: u64) -> Result<Ledger, SaveError> {\n",
+          "after": "    pub(super) fn ledger_at_revision(\n        &self,\n        owner: u64,\n        revision: u64,\n    ) -> Result<Ledger, SaveError> {\n"
+        }
+      ]
+    },
+    "flight/navigation_trade/persistence.rs": {
+      "beforeSHA256": "02e7cd815102ef6bcf5e4cf16e8ec35f30ac1853468e2122d166afb2bcaeed53",
+      "afterSHA256": "fa2d9b6d47a726647b48a1a0d71b85e848a5e0a2146dcc45372fa1c0476db243",
+      "hunks": [
+        {
+          "offset": 1097,
+          "before": "",
+          "after": "            + usize::from(world.glass_meridian.is_some())\n            + world.mutual_contribution_count() as usize\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "52751e383d80ba5e3de47a9a44fc27a4ed921b610381b59f370d579a5005535b",
+      "afterSHA256": "e6934ad93cf121798d589887a8c29c7a19c8859365d4cbb4a5dba69b34ef0f35",
+      "hunks": [
+        {
+          "offset": 1180,
+          "before": "",
+          "after": "const GLASS_EXTENSION: &[u8; 8] = b\"MC010001\";\n"
+        },
+        {
+          "offset": 7577,
+          "before": "        let flight_start = MAGIC.len()\n",
+          "after": "        let flight_start = if self.glass_meridian.is_some() {\n            GLASS_EXTENSION.len()\n        } else {\n            0\n        } + MAGIC.len()\n"
+        },
+        {
+          "offset": 14758,
+          "before": "",
+          "after": "        if self.glass_meridian.is_some() {\n            w.bytes.extend(GLASS_EXTENSION);\n        }\n"
+        },
+        {
+          "offset": 18836,
+          "before": "",
+          "after": "        }\n        if let Some(permission) = self.glass_meridian {\n            w.bytes.extend(GLASS_EXTENSION);\n            permission.encode(&mut w);\n"
+        },
+        {
+          "offset": 22916,
+          "before": "",
+          "after": "        let has_glass = fingerprint.to_le_bytes() == *GLASS_EXTENSION;\n        let fingerprint = if has_glass {\n            header.u64()?\n        } else {\n            fingerprint\n        };\n"
+        },
+        {
+          "offset": 26932,
+          "before": "",
+          "after": "            glass_meridian: None,\n"
+        },
+        {
+          "offset": 32719,
+          "before": "",
+          "after": "        if has_glass {\n            if tag != Some(*GLASS_EXTENSION) {\n                return Err(SaveError::InvalidEncoding);\n            }\n            candidate.glass_meridian = Some(super::glass_meridian::Permission::decode(&mut r)?);\n            tag = next_tag(&mut r)?;\n        }\n"
+        },
+        {
+          "offset": 36796,
+          "before": "",
+          "after": "        if let Some(permission) = self.glass_meridian {\n            permission.validate(self)?;\n        }\n"
+        }
+      ]
+    },
+    "flight/practice/lifecycle.rs": {
+      "beforeSHA256": "c99deb1f77108bb84ee4f4a419f72d3261f0aeea25f6bf87f9aab98d0d044d18",
+      "afterSHA256": "71e65f42f1139861d564d24a399d821f4198fb35ae6c92b694ca10fa37625e3c",
+      "hunks": [
+        {
+          "offset": 9055,
+          "before": "",
+          "after": "                + usize::from(self.glass_meridian.is_some())\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "3f86e8a8ecc690fc3440d98161226770deeaa613c5e922715936e4ccf39b0c2c",
+      "afterSHA256": "e15cd02ba840e4705f1e86e85a696fe4b7be07b12efbc97b1fb5722eb2660bae",
+      "hunks": [
+        {
+          "offset": 4912,
+          "before": "",
+          "after": "pub use flight::GlassMeridianReview;\n"
+        }
+      ]
+    },
+    "navigation/journal.rs": {
+      "beforeSHA256": "cd6facc25b07a8f8ba9aafc0d53507ab5f988936aff75b592d3c4afcf66998ca",
+      "afterSHA256": "99a8e8a8bbfab45f8ebb0f1dad75b33c226b37a5bf51c631fdcb8ee5869b5486",
+      "hunks": [
+        {
+          "offset": 7619,
+          "before": "    pub(crate) fn visited_systems(&self) -> Vec<SystemId> {\n",
+          "after": "    pub(crate) fn visited_systems(&self, through: u64) -> Vec<SystemId> {\n"
+        },
+        {
+          "offset": 7885,
+          "before": "",
+          "after": "                    .take_while(|leg| leg.arrival_tick <= through)\n"
+        }
+      ]
+    }
+  }
+}

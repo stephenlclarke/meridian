@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "c01-charter-placement",
+  "undoBefore": [
+    "c01-charter-inquiry",
+    "freight-cargo-bay-history",
+    "trade-lesson-review-repair"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/c01-charter-placement/PROTECTED-CORE-INVERSE.json",
+  "sha256": "528ba6735bafeecabd72c493eb736c4a9031430f1fca34eb156af889a5c16a79",
+  "base": "03d7ae3361f28e29f9ef219c9c6811e5699ab0ce",
+  "label": "Free charter orbital site survey"
+}

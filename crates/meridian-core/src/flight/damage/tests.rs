@@ -160,6 +160,122 @@ fn rear_damage_and_true_berth_reset_are_exact_with_retained_weapon_cooldown() {
     assert!(actual.pulse.prepare_discharge().is_err());
 }
 #[test]
+fn elapsed_resource_replay_matches_fixed_ticks_on_both_hulls() {
+    use crate::FlightMode;
+    use crate::flight::weapons::{ENERGY_CAPACITY_HUNDREDTHS, MEDUSA_ENERGY};
+
+    for capacity in [ENERGY_CAPACITY_HUNDREDTHS, MEDUSA_ENERGY] {
+        let medusa = capacity == MEDUSA_ENERGY;
+        let mut full = Pools::default();
+        full.pulse.replay_berth(capacity);
+        let mut damaged = full;
+        damaged.pulse = ok(damaged
+            .pulse
+            .prepare_laser_discharge(crate::OrdinaryWeapon::FrontBeamLaser));
+        damaged.pulse.damage_energy(capacity - 201);
+        damaged.shields.refit(ShieldGrade::AdvancedII);
+        assert_eq!(damaged.shields.absorb(true, 16_000), 16_000);
+        assert_eq!(damaged.shields.absorb(false, 1_500), 1_500);
+
+        for opening in [full, damaged] {
+            for rate in [7, 14, 21, 28] {
+                let medusa_per_second = u64::from(rate / 7) * 470;
+                for start in [0, 1, 59, 61] {
+                    for elapsed in [0, 1, 5, 6, 18, 255, 10_000] {
+                        for berth in [false, true].into_iter().filter(|b| !b || elapsed != 0) {
+                            let mut fixed = opening;
+                            for tick in start..start + elapsed {
+                                let docking = berth && tick + 1 == start + elapsed;
+                                let next = if docking {
+                                    FlightMode::Docked
+                                } else {
+                                    FlightMode::Flight
+                                };
+                                let recharge = if medusa {
+                                    ((tick + 1) * medusa_per_second / 60
+                                        - tick * medusa_per_second / 60)
+                                        as u16
+                                } else {
+                                    rate
+                                };
+                                fixed
+                                    .pulse
+                                    .advance(FlightMode::Flight, next, recharge, capacity);
+                                if docking {
+                                    fixed.shields.fill();
+                                } else {
+                                    fixed.shields.advance_for_hull(tick, 1, medusa);
+                                }
+                            }
+
+                            let mut replayed = opening;
+                            ok(advance_with_rate(
+                                &mut replayed,
+                                start,
+                                elapsed,
+                                rate,
+                                capacity,
+                            ));
+                            if berth {
+                                replayed.pulse.replay_berth(capacity);
+                                replayed.shields.fill();
+                            }
+                            assert_eq!(
+                                replayed, fixed,
+                                "capacity {capacity}, rate {rate}, start {start}, elapsed {elapsed}, berth {berth}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn docked_resource_clock_cannot_advance_after_the_last_physical_berth() {
+    use crate::FlightMode;
+    use crate::flight::missiles::tests::dock;
+    use crate::flight::persistence::{combat_save_len, pulse_save_start};
+    use crate::flight::practice::tests::{launch, step};
+    use crate::navigation::SystemId;
+
+    let mut world = ok(World::new_commander(7806));
+    assert_eq!(world.combat.physical_tick(), 0);
+    launch(&mut world);
+    ok(world.request_jump(SystemId::RENAS, world.snapshot().tick));
+    for _ in 0..crate::navigation::BASIC_SPOOL_TICKS {
+        step(&mut world, 1);
+    }
+    dock(&mut world);
+    let berth_clock = world.combat.physical_tick();
+    assert!(berth_clock > 0);
+    let dock_tick = world.snapshot().tick;
+    step(&mut world, 3);
+    assert_eq!(world.snapshot().mode, FlightMode::Docked);
+    assert_eq!(world.snapshot().tick, dock_tick + 3);
+    assert_eq!(world.combat.physical_tick(), berth_clock);
+
+    let before = ok(world.save_bytes());
+    let restored = ok(World::decode_saved_world(&before));
+    assert_eq!(restored.combat.physical_tick(), berth_clock);
+    let combat_start = pulse_save_start(&world, &before) - combat_save_len(&world);
+    let clock_start = combat_start + 2 * size_of::<u64>();
+    let clock_end = clock_start + size_of::<u64>();
+    assert_eq!(&before[clock_start..clock_end], &berth_clock.to_le_bytes());
+
+    // Advance only the stored physical clock. At berth the pools are full and
+    // an elapsed replay would otherwise leave those numeric values unchanged.
+    let mut altered = before.clone();
+    altered[clock_start..clock_end].copy_from_slice(&(berth_clock + 1).to_le_bytes());
+    let end = altered.len() - size_of::<u64>();
+    let digest = crate::save::checksum(&altered[..end]);
+    altered[end..].copy_from_slice(&digest.to_le_bytes());
+    assert_eq!(world.restore_bytes(&altered), Err(INVALID));
+    assert_eq!(ok(world.save_bytes()), before);
+}
+
+#[test]
 fn hull_overkill_is_saturating_and_npc_cannot_emit_a_new_hit_on_dead_player() {
     let mut events = Vec::new();
     for sequence in 0..5 {
@@ -175,6 +291,10 @@ fn hull_overkill_is_saturating_and_npc_cannot_emit_a_new_hit_on_dead_player() {
     }
     let dead = ok(replay(&events, 1));
     assert!(!dead.pulse.alive());
+    assert_eq!(replay(&events, 2), Err(INVALID));
+    let mut later_berth = events.clone();
+    later_berth.push((2, 0, 0, Effect::Berth));
+    assert_eq!(replay(&later_berth, 2), Err(INVALID));
     events.push((
         1,
         2,
@@ -186,6 +306,13 @@ fn hull_overkill_is_saturating_and_npc_cannot_emit_a_new_hit_on_dead_player() {
     ));
     assert!(replay(&events, 1).is_err());
 }
+#[test]
+fn solar_death_freezes_the_last_physical_tick() {
+    let events = [(4, 4, 0, Effect::SolarFatal)];
+    assert!(!ok(replay(&events, 4)).pulse.alive());
+    assert_eq!(replay(&events, 5), Err(INVALID));
+}
+
 #[test]
 fn huge_elapsed_clock_is_saturating_without_per_tick_replay_and_bad_cadence_refuses() {
     let events = [(

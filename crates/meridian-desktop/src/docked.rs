@@ -12,7 +12,7 @@ use meridian_core::{
 };
 use std::sync::Arc;
 
-use meridian_core::navigation::ROUTE_SYSTEMS;
+use meridian_core::navigation::CHART_DESTINATIONS;
 pub const BINDINGS: &[ui::BindingHint<'static>] = &[
     ui::BindingHint {
         key: ui::Key::QuantityLess,
@@ -45,6 +45,18 @@ pub const BINDINGS: &[ui::BindingHint<'static>] = &[
     ui::BindingHint {
         key: ui::Key::PreviousTab,
         label: "Shift+Tab",
+    },
+    ui::BindingHint {
+        key: ui::Key::PreviousBody,
+        label: "M",
+    },
+    ui::BindingHint {
+        key: ui::Key::NextBody,
+        label: "N",
+    },
+    ui::BindingHint {
+        key: ui::Key::BodyRoute,
+        label: "T",
     },
     ui::BindingHint {
         key: ui::Key::Confirm,
@@ -99,7 +111,9 @@ fn hull(world: &World) -> Result<&'static str, String> {
 }
 pub(crate) fn direct_leg(world: &World, target: SystemId) -> Result<(f64, u16), String> {
     let current = world.snapshot().navigation.ok_or("No navigation")?;
-    if !ROUTE_SYSTEMS.contains(&target) || target == current.system {
+    if !(CHART_DESTINATIONS.contains(&target) || world.field_relief_route().contains(&target))
+        || target == current.system
+    {
         return Err("This destination is not available for travel".into());
     }
     let catalogue =
@@ -121,9 +135,10 @@ fn context<'a>(
     panel: &'a ui::EquipmentPanel,
     review: Option<&'a ui::Review>,
     stamp: ui::Stamp,
-    selected: SystemId,
+    local_chart: (SystemId, &'a [ui::NavigationBody]),
     models: &'a [ui::AvailableModel<'a>],
 ) -> ui::Context<'a> {
+    let (selected, navigation_bodies) = local_chart;
     let navigation = world.snapshot().navigation;
     let reach = world.jump_reach_ly();
     ui::Context {
@@ -138,11 +153,11 @@ fn context<'a>(
         full_reach_ly: navigation
             .zip(reach)
             .map(|(n, reach)| reach.min(f64::from(n.fuel_capacity_units) / 10.0)),
-        route_targets: &ROUTE_SYSTEMS,
+        route_targets: &CHART_DESTINATIONS,
         models,
         planet_previews: navigation.is_some_and(|n| n.system == selected)
             && world.celestial_snapshot().is_some(),
-        navigation_bodies: &[],
+        navigation_bodies,
         exchanges: &[],
         equipment: Some(panel),
         review,
@@ -164,6 +179,8 @@ struct Anchor {
     bonded: Option<meridian_core::freight::BondedRecord>,
     dispatch: Option<meridian_core::freight::DispatchRecord>,
     passage: Option<meridian_core::PassengerJourneySnapshot>,
+    evacuation: Option<meridian_core::EvacuationSnapshot>,
+    rescue: Option<meridian_core::RescueSnapshot>,
     emp: Option<meridian_core::EmpSnapshot>,
     services: Option<meridian_core::ServiceSnapshot>,
     quotes: Vec<Option<station_services::CommodityQuote>>,
@@ -181,6 +198,8 @@ impl Anchor {
             bonded: world.bonded_records().pop(),
             dispatch: world.dispatch_records().pop(),
             passage: world.passenger_journey_snapshot(),
+            evacuation: world.evacuation_passengers(),
+            rescue: world.custody_rescue(),
             emp: world.emp_snapshot(),
             services: world.service_snapshot(),
             quotes: ids
@@ -191,18 +210,26 @@ impl Anchor {
         })
     }
 }
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 enum Intent {
+    Clinic(meridian_core::ClinicReview),
+    Relief(meridian_core::ReliefReview),
+    Recorder(meridian_core::RecorderReview),
+    Repair(meridian_core::RepairReview),
     Change(Action),
     Route(SystemId),
 }
 struct Pending {
+    fit_awaiting_presentation: bool,
     view: ui::Review,
     intent: Intent,
     anchor: Anchor,
 }
 
+mod stored_fit;
+
 pub struct Docked {
+    stored_fit: Option<stored_fit::Handoff>,
     catalogue: ui::Catalogue,
     authored: Arc<AuthoredHulls>,
     screens: ui::DockedScreens,
@@ -215,6 +242,7 @@ pub struct Docked {
     serial: u64,
     token: u64,
     pub route: Option<SystemId>,
+    local_cue: Option<ui::NavigationBodyId>,
 }
 impl Docked {
     pub fn new(world: &World) -> Result<Self, String> {
@@ -234,6 +262,7 @@ impl Docked {
             catalogue.add_authored(record.clone())?;
         }
         Ok(Self {
+            stored_fit: None,
             catalogue,
             authored,
             screens: ui::DockedScreens::new(current, hull(world)?),
@@ -246,6 +275,7 @@ impl Docked {
             serial: 0,
             token: 0,
             route: None,
+            local_cue: None,
         })
     }
     pub fn open(&mut self, world: &World, screen: ui::Screen) -> Result<(), String> {
@@ -255,6 +285,7 @@ impl Docked {
         if world.current_dock_context().is_none() {
             return Err("Dock at a station to open this screen".into());
         }
+        self.stored_fit = None;
         self.pending = None;
         self.painted = None;
         self.screens.open(screen);
@@ -369,6 +400,7 @@ impl Docked {
         Ok(message)
     }
     pub fn close(&mut self) {
+        self.stored_fit = None;
         self.open = false;
         self.pending = None;
         self.painted = None;
@@ -376,7 +408,18 @@ impl Docked {
     pub fn active(&self, world: &World) -> bool {
         self.open && world.current_dock_context().is_some()
     }
+    pub(crate) fn cancel_queued_fit(&mut self) {
+        self.stored_fit = None;
+        if self
+            .pending
+            .as_ref()
+            .is_some_and(|review| review.fit_awaiting_presentation)
+        {
+            self.pending = None;
+        }
+    }
     pub fn focus_lost(&mut self) {
+        self.cancel_queued_fit();
         self.screens.open(self.screens.screen());
         self.painted = None;
     }
@@ -384,6 +427,9 @@ impl Docked {
         self.screens.screen()
     }
     pub fn help_panel(&self) -> crate::help::Panel {
+        if self.screens.benchmark_open() {
+            return crate::help::Panel::trade_benchmark();
+        }
         crate::help::Panel::station(
             self.screen(),
             self.pending
@@ -397,8 +443,25 @@ impl Docked {
         self.feedback = message;
     }
     pub fn discard_frame(&mut self) {
+        self.cancel_queued_fit();
         self.painted = None;
     }
+    pub(crate) fn mining_cue(&self, world: &World) -> Option<String> {
+        let id = self.local_cue?;
+        let body = ui::mining_navigation_bodies(world, id.system)
+            .into_iter()
+            .find(|body| body.id == id && body.can_target)?;
+        let [x, y, z] = body.position_world;
+        let distance = body.distance_world?;
+        Some(format!(
+            "{} [{x:.0}, {y:.0}, {z:.0}]  {distance:.0} m",
+            body.name
+        ))
+    }
+    pub(crate) fn benchmark_open(&self) -> bool {
+        self.screens.benchmark_open()
+    }
+
     pub fn search_active(&self) -> bool {
         self.screens.search_active()
     }
@@ -408,12 +471,27 @@ impl Docked {
         viewport: ui::Viewport,
         seconds: f64,
     ) -> Result<ui::Frame, String> {
+        self.prepare_stored_fit(world);
         self.serial = self
             .serial
             .checked_add(1)
             .ok_or("Screen revision exhausted")?;
         self.screens.advance(seconds);
-        let panel = equipment_panel(world, &self.slot, &self.feedback)?;
+        let selected = self.screens.selected_system();
+        let bodies = ui::mining_navigation_bodies(world, selected);
+        let feedback = if self.feedback.is_empty() && self.screens.screen() == ui::Screen::System {
+            bodies
+                .iter()
+                .find(|body| Some(body.id) == self.local_cue && body.can_target)
+                .map(|body| format!("Local cue: {}", body.name))
+        } else {
+            None
+        };
+        let panel = equipment_panel(
+            world,
+            &self.slot,
+            feedback.as_deref().unwrap_or(&self.feedback),
+        )?;
         let stamp = ui::Stamp {
             session: 1,
             revision: self.serial,
@@ -425,7 +503,7 @@ impl Docked {
             &panel,
             self.pending.as_ref().map(|p| &p.view),
             stamp,
-            self.screens.selected_system(),
+            (selected, &bodies),
             &models,
         );
         Ok(self.screens.frame(&c, viewport))
@@ -433,6 +511,9 @@ impl Docked {
     /// Call only after the corresponding GPU frame was actually presented.
     pub fn presented(&mut self, frame: ui::Frame) {
         if frame.stamp.revision == self.serial {
+            if let Some(review) = &mut self.pending {
+                review.fit_awaiting_presentation = false;
+            }
             self.painted = Some(frame);
         }
     }
@@ -444,12 +525,17 @@ impl Docked {
         result
     }
     fn input_inner(&mut self, profile: &mut Profile, input: ui::Input) -> Result<(), String> {
+        if self.queue_stored_fit(&profile.world, &input) {
+            return Ok(());
+        }
         let painted = self
             .painted
             .as_ref()
             .ok_or("Wait for the current screen to draw")?;
         let panel = equipment_panel(&profile.world, &self.slot, &self.feedback)?;
         let models = self.authored.available_models();
+        let selected = self.screens.selected_system();
+        let bodies = ui::mining_navigation_bodies(&profile.world, selected);
         let c = context(
             &profile.world,
             &self.catalogue,
@@ -459,7 +545,7 @@ impl Docked {
                 session: 1,
                 revision: self.serial,
             },
-            self.screens.selected_system(),
+            (selected, &bodies),
             &models,
         );
         let previous = self.screens.screen();
@@ -488,6 +574,13 @@ impl Docked {
                 self.feedback = "Cancelled; no purchase or fitting change".into();
             }
             ui::Request::ConfirmReview(token) => {
+                if self
+                    .pending
+                    .as_ref()
+                    .is_some_and(|review| review.fit_awaiting_presentation)
+                {
+                    return Err("Wait for the Fit review to draw".into());
+                }
                 let pending = self.pending.take().ok_or("No current review")?;
                 if pending.view.token != token || pending.anchor != Anchor::capture(world)? {
                     self.feedback = "Values changed; open a fresh review".into();
@@ -501,8 +594,13 @@ impl Docked {
                         self.route = Some(target);
                         self.feedback = "Destination selected; launch and press J to jump".into();
                     }
+                    Intent::Recorder(review) => self.feedback = profile.recorder(review)?,
+                    Intent::Relief(review) => self.feedback = profile.field_relief(review)?,
+                    Intent::Repair(review) => self.feedback = profile.repair_loan(review)?,
+                    Intent::Clinic(review) => self.feedback = profile.clinic(review)?,
                     Intent::Change(action) => {
                         self.feedback = profile.command(action)?;
+                        self.remember_stored_fit(&profile.world, action);
                         if matches!(
                             action,
                             Action::Module(ModuleAction::Dispatch(_) | ModuleAction::Bonded(_))
@@ -544,6 +642,141 @@ impl Docked {
                 self.feedback = profile.command(Action::StationService(
                     station_services::Command::RefillFuel,
                 ))?;
+            }
+            ui::Request::ReviewRecorder(cancel) => {
+                use meridian_core::RecorderAction;
+                if self.screen() != ui::Screen::System
+                    || self.screens.selected_system()
+                        != meridian_core::navigation::SystemId::CEDAMAR
+                {
+                    return Err("Select the current Cedamar orbital".into());
+                }
+                let action = if cancel {
+                    RecorderAction::Cancel
+                } else if world.recorder_permitted() {
+                    RecorderAction::Receive
+                } else {
+                    RecorderAction::Permit
+                };
+                let review = world.review_recorder(action)?;
+                let title = match action {
+                    RecorderAction::Permit => "SENN / accept depot retrieval permission",
+                    RecorderAction::Receive => "SENN / return original depot property",
+                    RecorderAction::Cancel => "SENN / cancel and return held property",
+                };
+                return self.review(world,Intent::Recorder(review),title,vec!["CDR-001 • one protected tonne • Cedamar–Celalen–Cedamar • 650 CR".into(),"Select CDR-001 in front view and hold its surface at 250–1,500 m. Then fly a slow pass with the recorder below the nose.".into()]);
+            }
+            ui::Request::ReviewRelief => {
+                if self.screen() != ui::Screen::System
+                    || world
+                        .current_dock_context()
+                        .is_none_or(|d| d.system() != self.screens.selected_system())
+                {
+                    return Err("Open System at the current relief station".into());
+                }
+                let review = world.review_field_relief_desk()?;
+                let title = match review.action {
+                    meridian_core::ReliefAction::Collect => "Collect four original tonnes",
+                    meridian_core::ReliefAction::Return => "Return the four original materials",
+                    meridian_core::ReliefAction::Install => "Install original regulator materials",
+                    meridian_core::ReliefAction::Receive => {
+                        "Receive the current engineer's inspection"
+                    }
+                };
+                let route = review
+                    .route
+                    .iter()
+                    .map(|s| format!("G01-S{:03}", s.system))
+                    .collect::<Vec<_>>()
+                    .join(" → ");
+                let details = vec![
+                    format!(
+                        "Consignment {} of 2 | four serialised one-tonne originals",
+                        review.batch
+                    ),
+                    route,
+                    "Each installed regulator restores 10 energy per second at Dhole Haven.".into(),
+                    format!(
+                        "{} CR on engineer reception | H0 | no deadline",
+                        review.payment_tenths / 10
+                    ),
+                ];
+                return self.review(world, Intent::Relief(review), title, details);
+            }
+            ui::Request::ReviewClinic | ui::Request::ReviewSeeds | ui::Request::ReviewRepair => {
+                if self.screen() != ui::Screen::System
+                    || world
+                        .current_dock_context()
+                        .is_none_or(|dock| dock.system() != self.screens.selected_system())
+                {
+                    return Err("Open the service at the current main orbital".into());
+                }
+                if matches!(request, ui::Request::ReviewRepair) {
+                    let review = world.review_repair_desk()?;
+                    let title = match review.action {
+                        meridian_core::RepairAction::Collect => "Collect failed controller",
+                        meridian_core::RepairAction::Restore(_) => "Repair original relay",
+                        meridian_core::RepairAction::Return(_) => "Return serviced controller",
+                    };
+                    return self.review(
+                        world,
+                        Intent::Repair(review),
+                        title,
+                        vec![
+                            format!(
+                                "Cedamar repair unit {} of 6 | 2 tonnes | transport only",
+                                review.serial
+                            ),
+                            "Original owner: Cedamar. Workshop: Celalen main orbital.".into(),
+                            "No deposit, workshop fee or deadline. Owner pays 610 CR on return."
+                                .into(),
+                        ],
+                    );
+                }
+                if matches!(request, ui::Request::ReviewSeeds) {
+                    let review = world.review_seed_desk()?;
+                    let title = match review.action {
+                        meridian_core::ClinicAction::Collect => {
+                            "Accept release from Custodian Lysa Verin"
+                        }
+                        meridian_core::ClinicAction::VerifyArrival(_) => {
+                            "Confirm arrival at Cedamar seed bank"
+                        }
+                        meridian_core::ClinicAction::Receive(_) => {
+                            "Hand the seed lot to Custodian Oren Hale"
+                        }
+                    };
+                    return self.review(world,Intent::Clinic(review),title,vec![
+                        format!("Celalen seed bank | lot {} of 6 | 3 tonnes",review.serial),
+                        "Lysa Verin releases each lot. Oren Hale receives it at Cedamar main orbital.".into(),
+                        format!("Integrity: {} armed-flight seconds remaining",review.remaining_ticks.div_ceil(60)),
+                        "605 CR on receipt (510 + 95 for one leg).".into(),
+                    ]);
+                }
+                let review = world.review_clinic_desk()?;
+                let stage = match review.action {
+                    meridian_core::ClinicAction::Collect => "Collect original sealed sample",
+                    meridian_core::ClinicAction::VerifyArrival(_) => "Verify this sample's arrival",
+                    meridian_core::ClinicAction::Receive(_) => "Hand this sample to the clinic",
+                };
+                self.review(
+                    world,
+                    Intent::Clinic(review),
+                    stage,
+                    vec![
+                        format!(
+                            "Cedamar sample {} of 6 | one protected tonne",
+                            review.serial
+                        ),
+                        "Celalen main orbital | hazard tier 0 | no passenger berth".into(),
+                        format!(
+                            "Integrity: {} armed-flight seconds left",
+                            review.remaining_ticks.div_ceil(60)
+                        ),
+                        "405 CR at qualifying reception (320 + 85 for one leg).".into(),
+                        "A spoiled or lost sample earns no fee. Stock is finite.".into(),
+                    ],
+                )?;
             }
             ui::Request::ReviewRoute(target) => {
                 let (distance, fuel) = direct_leg(world, target)?;
@@ -644,8 +877,15 @@ impl Docked {
             ui::Request::ReviewShipExchange(_) => {
                 return Err("Ship exchange is not yet available for this hull".into());
             }
-            ui::Request::ReviewBodyRoute(_) => {
-                return Err("No current asteroid navigation provider is joined".into());
+            ui::Request::ReviewBodyRoute(id) => {
+                if !ui::mining_navigation_bodies(world, id.system)
+                    .iter()
+                    .any(|body| body.id == id && body.can_target)
+                {
+                    return Err("Local navigation position is unavailable".into());
+                }
+                self.local_cue = Some(id);
+                self.feedback.clear();
             }
         }
         Ok(())
@@ -695,7 +935,10 @@ impl Docked {
             let mut details = vec![row.name.clone()];
             details.extend(row.readout.clone());
             details
-        } else if slot == "passenger-service" {
+        } else if matches!(
+            slot.as_str(),
+            "passenger-service" | "orbital-outlook" | "orbital-evacuation" | "custody-rescue"
+        ) {
             let mut details = vec![row.name.clone()];
             details.extend(row.readout.clone());
             details.push("Confirm publishes the complete passage action".into());
@@ -721,7 +964,10 @@ impl Docked {
                 bonded::TITLE
             } else if slot == dispatch::BOARD {
                 dispatch::TITLE
-            } else if slot == "passenger-service" {
+            } else if matches!(
+                slot.as_str(),
+                "passenger-service" | "orbital-outlook" | "orbital-evacuation" | "custody-rescue"
+            ) {
                 "Passenger service review"
             } else {
                 "Equipment review"
@@ -743,6 +989,7 @@ impl Docked {
             .checked_add(1)
             .ok_or("Review sequence exhausted")?;
         self.pending = Some(Pending {
+            fit_awaiting_presentation: false,
             view: ui::Review {
                 token: self.token,
                 title: title.into(),
@@ -815,6 +1062,42 @@ fn equipment_action(
         return dispatch::action(node)
             .map(|action| Action::Module(ModuleAction::Dispatch(action)))
             .ok_or_else(|| "Unknown dispatch action".into());
+    }
+    if slot == "custody-rescue" {
+        if operation != Buy || instance.is_some() {
+            return Err("Select a custody rescue action".into());
+        }
+        let (_, _, action) = RESCUE_ACTIONS
+            .iter()
+            .find(|(id, _, _)| node == *id)
+            .ok_or("Unknown rescue action")?;
+        return Ok(Action::Module(ModuleAction::Rescue(*action)));
+    }
+    if slot == "orbital-evacuation" {
+        if operation != Buy || instance.is_some() {
+            return Err("Select a registered evacuation action".into());
+        }
+        let action = match node {
+            "g14-request" => PassengerAction::RequestReplies,
+            "g14-board" => PassengerAction::Board,
+            "g14-receive" => PassengerAction::Receive,
+            "g14-cancel" => PassengerAction::Cancel,
+            _ => return Err("Unknown registered evacuation action".into()),
+        };
+        return Ok(Action::Module(ModuleAction::OrbitalEvacuation(action)));
+    }
+    if slot == "orbital-outlook" {
+        if operation != Buy || instance.is_some() {
+            return Err("Select an Orbital Outlook action".into());
+        }
+        let action = match node {
+            "g05-request" => PassengerAction::RequestReplies,
+            "g05-board" => PassengerAction::Board,
+            "g05-receive" => PassengerAction::Receive,
+            "g05-cancel" => PassengerAction::Cancel,
+            _ => return Err("Unknown Orbital Outlook action".into()),
+        };
+        return Ok(Action::Module(ModuleAction::OrbitalOutlook(action)));
     }
     if slot == "passenger-service" {
         if operation != Buy || instance.is_some() {
@@ -1343,6 +1626,7 @@ fn passenger_service_rows(world: &World) -> Result<Vec<ui::EquipmentRow>, String
             PassageStatus::Aboard => "Aboard in separate private cabins",
             PassageStatus::Delivered => "Received at Renas",
             PassageStatus::Cancelled => "Released to Avenor",
+            PassageStatus::Lost => "Lost with the carrier",
         };
         for person in journey.people {
             row.readout.push(format!("{}: {status}", person.name));
@@ -1357,6 +1641,192 @@ fn passenger_service_rows(world: &World) -> Result<Vec<ui::EquipmentRow>, String
         rows.push(row);
     }
     Ok(rows)
+}
+
+const RESCUE_ACTIONS: [(&str, &str, meridian_core::RescueAction); 6] = {
+    use meridian_core::RescueAction::*;
+    [
+        ("g08-accept", "DAIN / accept rescue", Accept),
+        (
+            "g08-care",
+            "Transfer recovered capsule to Cedamar care",
+            ReceiveCapsule,
+        ),
+        (
+            "g08-replies",
+            "Request both survivors’ transport replies",
+            RequestReplies,
+        ),
+        ("g08-board", "Board both consenting survivors", BoardBoth),
+        (
+            "g08-receive",
+            "Celalen / receive both people and their record",
+            ReceiveAll,
+        ),
+        (
+            "g08-return",
+            "Cedamar / return safely and close",
+            ReturnSafely,
+        ),
+    ]
+};
+fn rescue_rows(world: &World) -> Vec<ui::EquipmentRow> {
+    let state = world.custody_rescue();
+    let mut rows = Vec::new();
+    for (id, label, action) in RESCUE_ACTIONS {
+        let mut row = base_row(id, label, "G08 Consented custody rescue");
+        row.compatibility = "Cedamar to Celalen | 1,020 CR on reception".into();
+        row.readout.push("Fit targeting, salvage targeting, fuel scoops and two private awake cabins. Keep one tonne free for serial recovery.".into());
+        row.readout.push("Select the capsule with the salvage target filter. Centre the lower intake 45 m below and 55 m ahead. Keep relative speed at or below 15 m/s.".into());
+        if let Some(journey) = &state {
+            for (i, person) in journey.people.iter().enumerate() {
+                let location = if journey.paid {
+                    "Received at Celalen"
+                } else if journey.lost {
+                    "Carrier lost"
+                } else if journey.closed {
+                    "Rescue closed at Cedamar"
+                } else if journey.aboard {
+                    "Aboard"
+                } else if journey.destroyed[i] {
+                    "Original capsule lost"
+                } else if journey.in_care[i] {
+                    "In Cedamar care"
+                } else if journey.captured[i] {
+                    "Capsule in hold"
+                } else {
+                    "In original capsule"
+                };
+                row.readout.push(format!(
+                    "{} | {} | cabin {}",
+                    person.name, location, journey.cabins[i]
+                ));
+                if let Some(replies) = journey.replies {
+                    let status = if journey.reply_is_current {
+                        format!("{:?}", replies[i].status)
+                    } else {
+                        "Request a fresh reply".into()
+                    };
+                    row.readout.push(format!("Transport reply | {status}"));
+                }
+            }
+            if journey.destroyed[2] {
+                row.readout.push("Original emergency record lost".into());
+            } else if journey.captured[2] && !journey.closed {
+                row.readout.push("Original emergency record aboard".into());
+            }
+            if let Some(clue) = journey.clue {
+                row.readout.push(format!("Trusted clue | {clue}"));
+            }
+        }
+        let review = world.review_module(ModuleAction::Rescue(action), world.snapshot().tick);
+        row.can_buy = review.is_ok();
+        row.refusal = review.err().map(|error| error.to_string());
+        rows.push(row);
+    }
+    rows
+}
+
+fn evacuation_rows(world: &World) -> Result<Vec<ui::EquipmentRow>, String> {
+    let journey = world
+        .evacuation_passengers()
+        .ok_or("No registered evacuation service")?;
+    let cancel = if journey.status == PassageStatus::Aboard {
+        "Avenor care / return all four"
+    } else {
+        "Avenor office / withdraw the requests"
+    };
+    let mut rows = Vec::new();
+    for (node, label, action) in [
+        (
+            "g14-request",
+            "Request replies",
+            PassengerAction::RequestReplies,
+        ),
+        ("g14-board", "Board all four", PassengerAction::Board),
+        (
+            "g14-receive",
+            "Renas care / receive all four",
+            PassengerAction::Receive,
+        ),
+        ("g14-cancel", cancel, PassengerAction::Cancel),
+    ] {
+        let mut row = base_row(node, label, "G14 Registered orbital evacuation");
+        row.compatibility = "Avenor to Renas | 3.365 LY | 1,065 CR on reception".into();
+        row.readout.push("Avenor's residential wing needs a life-support overhaul. Four residents seek passage to Renas care.".into());
+        row.readout
+            .push("Fit four separate working awake cabins (20 t and four equipment units).".into());
+        for (i, person) in journey.people.iter().enumerate() {
+            let status = match journey.status {
+                PassageStatus::Waiting => "Waiting at Avenor".into(),
+                PassageStatus::Refused | PassageStatus::Accepted if !journey.reply_is_current => {
+                    "Reply expired. Request fresh replies.".into()
+                }
+                PassageStatus::Accepted => format!(
+                    "Accepted cabin {}",
+                    journey
+                        .replies
+                        .and_then(|r| r[i].cabin)
+                        .ok_or("Missing private cabin")?
+                ),
+                PassageStatus::Refused => "Refused the current offer".into(),
+                PassageStatus::Aboard => format!(
+                    "Aboard in cabin {}",
+                    journey.cabins.ok_or("Missing occupied cabin")?[i]
+                ),
+                PassageStatus::Delivered => "Received at Renas".into(),
+                PassageStatus::Cancelled => "In Avenor care".into(),
+                PassageStatus::Lost => "Lost with the carrier".into(),
+            };
+            row.readout.push(format!("{} | {status}", person.name));
+        }
+        if let Some(clue) = journey.terminal.and_then(|receipt| receipt.clue_id()) {
+            row.readout.push(format!("Trusted clue | {clue}"));
+        }
+        let review = world.review_module(
+            ModuleAction::OrbitalEvacuation(action),
+            world.snapshot().tick,
+        );
+        row.can_buy = review.is_ok();
+        row.refusal = review.err().map(|error| error.to_string());
+        rows.push(row);
+    }
+    Ok(rows)
+}
+
+fn orbital_outlook_rows(world: &World) -> Result<Vec<ui::EquipmentRow>, String> {
+    let journey = world
+        .outlook_passengers()
+        .ok_or("No Orbital Outlook service")?;
+    Ok([
+        ("g05-request", "SOREL / request replies", PassengerAction::RequestReplies),
+        ("g05-board", "Board both people", PassengerAction::Board),
+        ("g05-receive", "Avenor return care / receive both", PassengerAction::Receive),
+        ("g05-cancel", "Avenor return care / release both", PassengerAction::Cancel),
+    ].into_iter().map(|(node, label, action)| {
+        let mut row = base_row(node, label, "G05 Three-view Orbital Outlook");
+        row.compatibility = "Avenor–Renas–Avenor | 870 CR | No deposit or deadline".into();
+        let status = if journey.status == PassageStatus::Accepted && !journey.reply_is_current {
+            "Replies expired".into()
+        } else {
+            format!("{:?}", journey.status)
+        };
+        for person in journey.people {
+            row.readout.push(format!("{}: {status}", person.name));
+        }
+        row.readout.push(format!("{} of 3 readings", world.outlook_reading_count()));
+        if world.outlook_unread_marker_lost() {
+            row.readout.push("An unread marker was destroyed. Return both people to Avenor care.".into());
+        }
+        row.readout.push("Use fitted targeting and the front view. Observe the three Renas markers in order for 12 seconds each, then return both passengers to Avenor.".into());
+        if let Some(clue) = journey.clue.and_then(|receipt| receipt.clue_id()) {
+            row.readout.push(format!("Trusted clue: {clue}"));
+        }
+        let review = world.review_module(ModuleAction::OrbitalOutlook(action), world.snapshot().tick);
+        row.can_buy = review.is_ok();
+        row.refusal = review.err().map(|error| error.to_string());
+        row
+    }).collect())
 }
 fn append_pylon_slots(
     slots: &mut Vec<ui::EquipmentSlot>,
@@ -1509,6 +1979,32 @@ fn equipment_panel(
                 |r| format!("{} t aboard", r.remaining()),
             ),
     });
+    slots.push(ui::EquipmentSlot {
+        id: "orbital-outlook".into(),
+        label: "G05 Three-view Orbital Outlook".into(),
+        fitted: format!("{}/3 readings", world.outlook_reading_count()),
+        available: true,
+    });
+    slots.push(ui::EquipmentSlot {
+        id: "orbital-evacuation".into(),
+        label: "G14 Registered orbital evacuation".into(),
+        fitted: world
+            .evacuation_passengers()
+            .map_or_else(|| "Unavailable".into(), |s| format!("{:?}", s.status)),
+        available: true,
+    });
+    if world.custody_rescue().is_some()
+        || world
+            .current_dock_context()
+            .is_some_and(|dock| dock.system() == SystemId::CEDAMAR)
+    {
+        slots.push(ui::EquipmentSlot {
+            id: "custody-rescue".into(),
+            label: "G08 Consented custody rescue".into(),
+            fitted: "Cedamar rescue office".into(),
+            available: true,
+        });
+    }
     append_pylon_slots(&mut slots, &ammo);
     for (id, label, slot) in [
         ("targeting", "Targeting computer", ModuleSlot::Targeting),
@@ -1601,10 +2097,29 @@ fn equipment_panel(
         rows = dispatch::rows(world);
     } else if selected == "passenger-service" {
         rows = passenger_service_rows(world)?;
+    } else if selected == "custody-rescue" {
+        rows = rescue_rows(world);
+    } else if selected == "orbital-evacuation" {
+        rows = evacuation_rows(world)?;
+    } else if selected == "orbital-outlook" {
+        rows = orbital_outlook_rows(world)?;
     } else if selected == ui::emp::SLOT {
         rows = ui::emp::rows(world);
     } else if selected == ui::fuel_scoops::SLOT {
         rows = ui::fuel_scoops::rows(world)?;
+        for (serial, operation) in world.held_repair_units() {
+            let mut row = base_row(
+                "cedamar-repair-loan",
+                &format!("Cedamar scoop controller {serial}"),
+                "Repair loan",
+            );
+            row.owned = 1;
+            row.compatibility = "Transport only | 2 tonnes".into();
+            row.refusal = Some("This controller belongs to its Cedamar owner".into());
+            row.readout.push(operation.map_or_else(||"Failed: open relay. Service at Celalen workshop.".into(),
+                |revision|format!("Operational: relay continuity restored (operation {revision}). Return to Cedamar.")));
+            rows.push(row);
+        }
     } else if selected == "cargo-expansion" {
         let mut row = base_row(
             equipment.definition.id,
@@ -1832,6 +2347,12 @@ pub fn key(code: winit::keyboard::KeyCode, shift: bool, screen: ui::Screen) -> O
     use ui::Key as K;
     use winit::keyboard::KeyCode as C;
     Some(match code {
+        C::KeyO if screen == ui::Screen::System && shift => K::CancelRecorder,
+        C::KeyO if screen == ui::Screen::System => K::RecorderDesk,
+        C::KeyU if screen == ui::Screen::System && !shift => K::ReliefDesk,
+        C::KeyI if screen == ui::Screen::System && !shift => K::Seeds,
+        C::KeyK if screen == ui::Screen::System => K::Clinic,
+        C::KeyJ if screen == ui::Screen::System && !shift => K::RepairDesk,
         C::Tab if shift => K::PreviousTab,
         C::Tab => K::NextTab,
         C::Escape | C::KeyB if !shift => K::Back,
@@ -1847,6 +2368,9 @@ pub fn key(code: winit::keyboard::KeyCode, shift: bool, screen: ui::Screen) -> O
         C::Slash => K::Search,
         C::Backspace => K::Erase,
         C::Delete => K::ClearSearch,
+        C::KeyG if !shift && matches!(screen, ui::Screen::Galaxy | ui::Screen::System) => {
+            K::TradeBenchmark
+        }
         C::KeyG if shift => K::Sell,
         C::KeyG => K::Buy,
         C::KeyF if screen == ui::Screen::Trading && !shift => K::Refuel,
@@ -1892,6 +2416,47 @@ mod tests {
         let mut menu = ok(Docked::new(&profile.world));
         ok(menu.open(&profile.world, ui::Screen::Trading));
         (directory, profile, menu)
+    }
+
+    #[test]
+    fn local_mining_chart_selects_a_cue_without_publishing_world_state() {
+        let (_directory, mut profile, mut menu) = start();
+        ok(menu.open(&profile.world, ui::Screen::System));
+        let before = ok(profile.world.save_bytes());
+
+        present(&mut menu, &profile);
+        ok(menu.input(&mut profile, ui::Input::Key(ui::Key::NextBody)));
+        present(&mut menu, &profile);
+        ok(menu.input(&mut profile, ui::Input::Key(ui::Key::BodyRoute)));
+
+        let cue = menu
+            .mining_cue(&profile.world)
+            .unwrap_or_else(|| panic!("selected real asteroid cue"));
+        assert!(cue.starts_with("Field 4, rock 0"));
+        assert!(cue.contains("[4000, 0, 7000]"));
+        let viewport = ok(ui::Viewport::new(640.0, 360.0).ok_or("minimum viewport"));
+        let frame = ok(menu.build_frame(&profile.world, viewport, 0.0));
+        let footer = "0 COMMANDER | H / ? HELP | Local cue: Field 4, rock 0";
+        assert!(frame.labels.iter().any(|label| label.text == footer));
+        menu.close();
+        assert_eq!(menu.mining_cue(&profile.world), Some(cue));
+        let local_id = menu.local_cue.unwrap_or_else(|| panic!("selected body"));
+        menu.local_cue = Some(ui::NavigationBodyId {
+            system: SystemId::RENAS,
+            ..local_id
+        });
+        ok(menu.open(&profile.world, ui::Screen::System));
+        let frame = ok(menu.build_frame(&profile.world, viewport, 0.0));
+        assert!(
+            !frame
+                .labels
+                .iter()
+                .any(|label| label.text.contains("Local cue:"))
+        );
+        assert_eq!(ok(profile.world.save_bytes()), before);
+
+        let cold = ok(World::from_save_bytes(&before));
+        assert_eq!(ok(Docked::new(&cold)).mining_cue(&cold), None);
     }
 
     #[test]
@@ -1958,6 +2523,40 @@ mod tests {
         ok(std::fs::remove_dir(&file));
         ok(std::fs::rename(&backup, &file));
     }
+    #[test]
+    fn bulk_market_confirm_rejects_stale_account_and_market_after_a_real_purchase() {
+        let (directory, mut profile, mut menu) = start();
+        let path = directory.0.join("commander.meridian");
+        present(&mut menu, &profile);
+        ok(menu.input(&mut profile, ui::Input::Key(ui::Key::QuantityMoreTen)));
+        present(&mut menu, &profile);
+        ok(menu.input(&mut profile, ui::Input::Key(ui::Key::Buy)));
+        assert!(menu.pending.is_some());
+
+        // An ordinary purchase commits while the bulk review is still open.
+        ok(profile.command(Action::StationService(station_services::Command::BuyFood)));
+        let current = ok(profile.world.save_bytes());
+        assert_eq!(ok(std::fs::read(&path)), current);
+        assert_eq!(profile.world.commodity_quantity(CommodityId::Food), Some(1));
+
+        present(&mut menu, &profile);
+        ok(menu.input(&mut profile, ui::Input::Key(ui::Key::Confirm)));
+        assert!(menu.pending.is_none());
+        assert_eq!(menu.feedback, "Values changed; open a fresh review");
+        assert_eq!(ok(profile.world.save_bytes()), current);
+        assert_eq!(ok(std::fs::read(&path)), current);
+
+        present(&mut menu, &profile);
+        ok(menu.input(&mut profile, ui::Input::Key(ui::Key::Buy)));
+        present(&mut menu, &profile);
+        ok(menu.input(&mut profile, ui::Input::Key(ui::Key::Confirm)));
+        assert_eq!(
+            profile.world.commodity_quantity(CommodityId::Food),
+            Some(12)
+        );
+        assert_eq!(ok(std::fs::read(&path)), ok(profile.world.save_bytes()));
+    }
+
     fn present(menu: &mut Docked, profile: &Profile) {
         let viewport = ui::Viewport::new(1280.0, 720.0).unwrap_or_else(|| panic!("viewport"));
         let frame = ok(menu.build_frame(&profile.world, viewport, 0.0));
@@ -1993,6 +2592,17 @@ mod tests {
             kind: ModuleKind::FuelStorage,
         })));
     }
+    #[test]
+    fn system_repair_shortcut_leaves_pause_and_shift_journal_available() {
+        use winit::keyboard::KeyCode;
+        assert_eq!(
+            key(KeyCode::KeyJ, false, ui::Screen::System),
+            Some(ui::Key::RepairDesk)
+        );
+        assert_eq!(key(KeyCode::KeyJ, true, ui::Screen::System), None);
+        assert_eq!(key(KeyCode::KeyP, false, ui::Screen::System), None);
+    }
+
     #[test]
     fn market_refuel_key_pays_for_actual_tank_and_preserves_identity() {
         use winit::keyboard::KeyCode;
@@ -2659,6 +3269,160 @@ mod tests {
     }
 
     #[test]
+    fn custody_rescue_cedamar_office_preserves_review_and_cold_reservations() {
+        let (directory, mut profile, mut menu) = start();
+        profile.world = ok(World::from_save_bytes(include_bytes!(
+            "../../../integration/g08-custody-rescue/cedamar-before-accept.meridian"
+        )));
+        ok(profile.save());
+        let path = directory.0.join("commander.meridian");
+        let disk = ok(std::fs::read(&path));
+        let initial = ok(profile.world.save_bytes());
+        let cash = profile.world.credits_tenths();
+        ok(menu.open(&profile.world, ui::Screen::Equipment));
+        menu.slot = "custody-rescue".into();
+        let panel = ok(equipment_panel(&profile.world, &menu.slot, ""));
+        assert!(
+            panel
+                .rows
+                .iter()
+                .any(|r| r.node == "g08-accept" && r.can_buy)
+        );
+        for _ in 0..2 {
+            present(&mut menu, &profile);
+            ok(menu.input(&mut profile, ui::Input::Key(ui::Key::Confirm)));
+            if menu.pending.is_some() {
+                assert_eq!(ok(profile.world.save_bytes()), initial);
+                assert_eq!(ok(std::fs::read(&path)), disk);
+            }
+        }
+        let accepted = profile
+            .world
+            .custody_rescue()
+            .unwrap_or_else(|| panic!("accepted rescue"));
+        assert_ne!(accepted.cabins[0], accepted.cabins[1]);
+        assert_eq!(profile.world.credits_tenths(), cash);
+        let cold = ok(World::from_save_bytes(&ok(std::fs::read(&path))));
+        assert_eq!(cold.custody_rescue(), Some(accepted));
+    }
+
+    #[test]
+    fn custody_rescue_reception_rejects_failed_write_and_pays_once_on_continue() {
+        let (directory, mut profile, mut menu) = start();
+        profile.world = ok(World::from_save_bytes(include_bytes!(
+            "../../../integration/g08-custody-rescue/celalen-before-reception.meridian"
+        )));
+        ok(profile.save());
+        let original = ok(profile.world.save_bytes());
+        let prior_cash = profile.world.credits_tenths().unwrap_or_default();
+        let path = directory.0.join("commander.meridian");
+        let backup = directory.0.join("pre-reception");
+        ok(menu.open(&profile.world, ui::Screen::Equipment));
+        menu.slot = "custody-rescue".into();
+        let review = |menu: &mut Docked, profile: &Profile| {
+            ok(menu.review_equipment(
+                &profile.world,
+                "g08-receive".into(),
+                None,
+                "custody-rescue".into(),
+                ui::EquipmentOperation::Buy,
+                None,
+            ))
+        };
+        review(&mut menu, &profile);
+        ok(std::fs::rename(&path, &backup));
+        ok(std::fs::create_dir(&path));
+        present(&mut menu, &profile);
+        assert!(
+            menu.input(&mut profile, ui::Input::Key(ui::Key::Confirm))
+                .is_err()
+        );
+        assert_eq!(ok(profile.world.save_bytes()), original);
+        assert_eq!(ok(std::fs::read(&backup)), original);
+        ok(std::fs::remove_dir(&path));
+        ok(std::fs::rename(&backup, &path));
+        review(&mut menu, &profile);
+        present(&mut menu, &profile);
+        ok(menu.input(&mut profile, ui::Input::Key(ui::Key::Confirm)));
+        let cold = ok(World::from_save_bytes(&ok(std::fs::read(&path))));
+        assert_eq!(cold.credits_tenths(), Some(prior_cash + 10_200));
+        assert!(
+            cold.custody_rescue()
+                .is_some_and(|s| s.paid && s.closed && s.clue.is_some())
+        );
+        assert!(
+            cold.review_module(
+                ModuleAction::Rescue(meridian_core::RescueAction::ReceiveAll),
+                cold.snapshot().tick
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn evacuation_office_reviews_each_reply_and_rolls_back_a_failed_writer() {
+        let (directory, mut profile, mut menu) = start();
+        ok(profile.save());
+        let rows = ok(evacuation_rows(&profile.world));
+        assert_eq!(rows.iter().filter(|row| row.can_buy).count(), 1);
+        assert!(
+            rows[0]
+                .readout
+                .iter()
+                .any(|line| line.contains("Sera Venn"))
+        );
+        assert!(
+            rows[0]
+                .readout
+                .iter()
+                .any(|line| line.contains("Mara Quill"))
+        );
+        ok(menu.open(&profile.world, ui::Screen::Equipment));
+        menu.slot = "orbital-evacuation".into();
+        present(&mut menu, &profile);
+        ok(menu.input(&mut profile, ui::Input::Key(ui::Key::Confirm)));
+        assert!(
+            menu.pending
+                .as_ref()
+                .is_some_and(|pending| pending.view.title == "Passenger service review")
+        );
+        let path = directory.0.join("commander.meridian");
+        let backup = directory.0.join("previous-save");
+        let saved = ok(std::fs::read(&path));
+        let before = ok(profile.world.save_bytes());
+        ok(std::fs::rename(&path, &backup));
+        ok(std::fs::create_dir(&path));
+        present(&mut menu, &profile);
+        assert!(
+            menu.input(&mut profile, ui::Input::Key(ui::Key::Confirm))
+                .is_err()
+        );
+        assert!(ok(profile.world.save_bytes()) == before);
+        assert!(ok(std::fs::read(&backup)) == saved);
+        ok(std::fs::remove_dir(&path));
+        ok(std::fs::rename(&backup, &path));
+        for _ in 0..2 {
+            present(&mut menu, &profile);
+            ok(menu.input(&mut profile, ui::Input::Key(ui::Key::Confirm)));
+        }
+        let snapshot = profile
+            .world
+            .evacuation_passengers()
+            .unwrap_or_else(|| panic!("evacuation"));
+        assert_eq!(snapshot.status, PassageStatus::Refused);
+        drop(profile);
+        let mut cold = open(&directory.0);
+        ok(cold.continue_saved());
+        let restored = cold
+            .world
+            .evacuation_passengers()
+            .unwrap_or_else(|| panic!("cold evacuation"));
+        assert_eq!(restored.replies, snapshot.replies);
+        assert!(!restored.reply_is_current);
+        assert_eq!(cold.world.credits_tenths(), Some(7200));
+    }
+
+    #[test]
     fn cabin_offers_and_separate_g04_review_use_real_demands_and_persist_refusal() {
         let (directory, mut profile, mut menu) = start();
         let panel = ok(equipment_panel(&profile.world, "passenger-cabins", ""));
@@ -2773,9 +3537,21 @@ mod tests {
         }
     }
     #[test]
+    fn chart_accepts_the_first_original_field_relief_leg_without_spending_fuel() {
+        let (_directory, mut profile, mut menu) = start();
+        let before = ok(profile.world.save_bytes());
+        ok(menu.open(&profile.world, ui::Screen::Galaxy));
+        ok(menu.request(&mut profile, ui::Request::ReviewRoute(SystemId::NAVIDOR)));
+        present(&mut menu, &profile);
+        ok(menu.input(&mut profile, ui::Input::Key(ui::Key::Confirm)));
+        assert_eq!(menu.route, Some(SystemId::NAVIDOR));
+        assert_visible_feedback(&mut menu, &profile, "launch and press J");
+        assert!(ok(profile.world.save_bytes()) == before);
+    }
+    #[test]
     fn lareria_is_an_admitted_route_but_the_stock_fit_refuses_its_distance() {
         let (_directory, mut profile, mut menu) = start();
-        assert!(ROUTE_SYSTEMS.contains(&SystemId::LARERIA));
+        assert!(CHART_DESTINATIONS.contains(&SystemId::LARERIA));
         let before = ok(profile.world.save_bytes());
         let refusal = menu
             .request(&mut profile, ui::Request::ReviewRoute(SystemId::LARERIA))
@@ -2993,6 +3769,8 @@ mod tests {
                 "passenger-service",
                 "sealed-dispatch",
                 "bonded-freight",
+                "orbital-outlook",
+                "orbital-evacuation",
                 "pylon-0",
                 "pylon-1",
                 "pylon-2",

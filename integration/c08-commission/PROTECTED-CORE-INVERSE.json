@@ -1,0 +1,141 @@
+{
+  "base": "d58525b9779c5790b2020aa8bd8c2923b50eef69",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "79094cd90cd43883945b9074375f4f6dc4b7473d8dcb910c8804e068f000da2c",
+      "afterSHA256": "2159ec0839068d2695d6242718afe42ea5e0b608bde1fdc1a9046104569d2f74",
+      "hunks": [
+        {
+          "offset": 4515,
+          "before": "",
+          "after": "mod c08_induction;\n"
+        },
+        {
+          "offset": 4565,
+          "before": "",
+          "after": "pub use c08_induction::InductionReview;\n"
+        },
+        {
+          "offset": 9687,
+          "before": "",
+          "after": "    c08: c08_induction::State,\n"
+        },
+        {
+          "offset": 11861,
+          "before": "",
+          "after": "            c08: Default::default(),\n"
+        }
+      ]
+    },
+    "flight/emp/tests.rs": {
+      "beforeSHA256": "d7d7cbb554c06278b10e25c602581c21aa946b36093c3c137e57aac6efee56c1",
+      "afterSHA256": "e9760d3a6d814e8322d8751cd9337575dbc910d50a73092919ae286058e528a4",
+      "hunks": [
+        {
+          "offset": 24387,
+          "before": "",
+          "after": "        c08: w.c08.clone(),\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "e6934ad93cf121798d589887a8c29c7a19c8859365d4cbb4a5dba69b34ef0f35",
+      "afterSHA256": "8c17d185b7b8784b57f5fc99a135aabddf44f719d71e13c6ce046b418c331006",
+      "hunks": [
+        {
+          "offset": 671,
+          "before": "",
+          "after": "const INDUCTION_COMMISSION: &[u8; 8] = b\"MERIND01\";\n"
+        },
+        {
+          "offset": 7629,
+          "before": "        let flight_start = if self.glass_meridian.is_some() {\n            GLASS_EXTENSION.len()\n",
+          "after": "        let induction_prefix = if self.charter_mandate().is_some() && self.c08.commission.is_some()\n        {\n            INDUCTION_COMMISSION.len()\n"
+        },
+        {
+          "offset": 7809,
+          "before": "        } + MAGIC.len()\n",
+          "after": "        };\n        let flight_start = induction_prefix\n            + if self.glass_meridian.is_some() {\n                GLASS_EXTENSION.len()\n            } else {\n                0\n            }\n            + MAGIC.len()\n"
+        },
+        {
+          "offset": 14852,
+          "before": "",
+          "after": "        } else if self.c08.commission.is_some() {\n            INDUCTION_COMMISSION\n"
+        },
+        {
+          "offset": 15044,
+          "before": "",
+          "after": "        // With both missions active, keep the charter stage in the header\n        // and use a second tag for the commission. Single-mission saves keep their original encoding.\n        if self.charter_mandate().is_some() && self.c08.commission.is_some() {\n            w.bytes.extend(INDUCTION_COMMISSION);\n        }\n"
+        },
+        {
+          "offset": 20008,
+          "before": "",
+          "after": "        if let Some(commission) = self.c08.commission {\n            w.bytes.extend(INDUCTION_COMMISSION);\n            commission.encode(&mut w);\n        }\n"
+        },
+        {
+          "offset": 23203,
+          "before": "        if &magic != MAGIC && !charter_expected {\n",
+          "after": "        let induction_only = &magic == INDUCTION_COMMISSION;\n        if &magic != MAGIC && !charter_expected && !induction_only {\n"
+        },
+        {
+          "offset": 23703,
+          "before": "",
+          "after": "        let combined_induction = charter_expected && first.to_le_bytes() == *INDUCTION_COMMISSION;\n        let induction = induction_only || combined_induction;\n        let first = if combined_induction {\n            header.u64()?\n        } else {\n            first\n        };\n"
+        },
+        {
+          "offset": 29437,
+          "before": "",
+          "after": "            c08: Default::default(),\n"
+        },
+        {
+          "offset": 34717,
+          "before": "",
+          "after": "        }\n        if induction {\n            if tag != Some(*INDUCTION_COMMISSION) {\n                return Err(SaveError::InvalidEncoding);\n            }\n            candidate.c08.commission = Some(super::c08_induction::Commission::decode(&mut r)?);\n            tag = None;\n"
+        },
+        {
+          "offset": 40642,
+          "before": "",
+          "after": "        }\n        if let Some(commission) = self.c08.commission {\n            commission.validate(self, nav)?;\n"
+        }
+      ]
+    },
+    "flight/services.rs": {
+      "beforeSHA256": "7b84d91c729d118965fe59d04b30ff925c89ad4de855c3d70b852ffeb85db843",
+      "afterSHA256": "82e618ae3b000d5da57e7185dbff23037ca0f2b0e1a028f464a86aef28d573a9",
+      "hunks": [
+        {
+          "offset": 1016,
+          "before": "",
+          "after": "        }\n        if self.c08.commission.is_some() {\n            return Some(\"Senn: Commission filed. Report to the Renas clinic.\");\n"
+        },
+        {
+          "offset": 10302,
+          "before": "",
+          "after": "    }\n\n    #[test]\n    fn c08_commission_requires_real_admission_and_separate_durable_consent() {\n        let mut world = World::new_commander(936).unwrap();\n        assert!(world.review_wayfarer_induction().is_err());\n        action(&mut world, Command::BuyFood).unwrap();\n        action(&mut world, Command::SellFood).unwrap();\n        if !cfg!(c08_original_development_pack) {\n            assert!(world.review_wayfarer_induction().is_err());\n            return;\n        }\n        let review = world.review_wayfarer_induction().unwrap();\n        let before = world.save_bytes().unwrap();\n        assert!(\n            world\n                .confirm_wayfarer_induction(&review, |_| Err::<(), _>(\"writer\".into()))\n                .is_err()\n        );\n        assert_eq!(world.save_bytes().unwrap(), before);\n        action(&mut world, Command::BuyFood).unwrap();\n        assert!(\n            world\n                .confirm_wayfarer_induction(&review, |_| Ok(()))\n                .is_err()\n        );\n        let current = world.review_wayfarer_induction().unwrap();\n        let wallet = world.credits_tenths();\n        let saved = world\n            .confirm_wayfarer_induction(&current, |bytes| Ok(bytes.to_vec()))\n            .unwrap();\n        let cold = World::from_save_bytes(&saved).unwrap();\n        assert!(cold.review_wayfarer_induction().is_err());\n        assert_eq!(\n            cold.wayfarer_induction_offer(),\n            Some(\"Senn: Commission filed. Report to the Renas clinic.\")\n        );\n        assert_eq!(cold.credits_tenths(), wallet);\n        assert_eq!(cold.service_snapshot(), world.service_snapshot());\n        assert!(\n            cold.unwritten_route_clue_progress()\n                .unwrap()\n                .earned\n                .is_empty()\n        );\n"
+        }
+      ]
+    },
+    "freight/g02.rs": {
+      "beforeSHA256": "a36eefdfb03ee49f7ef788b09f114a82ef607e610530af023beb911133e92df5",
+      "afterSHA256": "a6ea764d18c543c6c7e7f80eaa47d1258bf9dfa1ff231c7763b58f2ec8844a49",
+      "hunks": [
+        {
+          "offset": 29372,
+          "before": "",
+          "after": "    pub(crate) fn account_revision(self) -> u64 {\n        self.account_revision\n    }\n\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "e15cd02ba840e4705f1e86e85a696fe4b7be07b12efbc97b1fb5722eb2660bae",
+      "afterSHA256": "26e8d50db396a1c6b5595bfb1d76359a377e70e390f1fcb70d97e352109aa5a0",
+      "hunks": [
+        {
+          "offset": 3122,
+          "before": "",
+          "after": "pub use flight::InductionReview;\n"
+        }
+      ]
+    }
+  }
+}

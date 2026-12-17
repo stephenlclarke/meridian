@@ -1,0 +1,31 @@
+{
+  "createdAt": "2026-11-16T12:11:35.482085+00:00",
+  "stage": "SOURCE_BOUND_CANONICAL_TEXT_RESOLUTION_CANDIDATE;INDEPENDENT_REVIEW_PENDING",
+  "payloads": [
+    {
+      "path": "BINDING.json",
+      "bytes": 1795,
+      "sha256": "4955d249070e643f8baba7e7da0903406ba2aec7baf38f77664ed3dfc47a98b0"
+    },
+    {
+      "path": "CC0-1.0.txt",
+      "bytes": 7038,
+      "sha256": "8bdc7b952ae0a12e08ccf9463a4750f7288f4d05bf7f2124cc5805ecaabdb01c"
+    },
+    {
+      "path": "Cargo.toml.orig",
+      "bytes": 344,
+      "sha256": "4a56dbdbc12054fd33b7a2634a45cbbe6fe12f5e6f4081002cbfa527f7220c70"
+    },
+    {
+      "path": "OFFICIAL-WEB-RECEIPT.txt",
+      "bytes": 7864,
+      "sha256": "e8f9d3aa3899e143ea7c4a4ed445bc760f6356d63df2437b7b451029411de9a6"
+    },
+    {
+      "path": "cargo-vcs-info.json",
+      "bytes": 74,
+      "sha256": "7c5579b3abe5e2dcdcba1c845849b7d2f20f028de49fb27437227fd32545aae7"
+    }
+  ]
+}

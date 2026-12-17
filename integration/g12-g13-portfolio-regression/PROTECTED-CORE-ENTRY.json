@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "id": "g12-g13-portfolio-regression",
+  "kind": "inverse",
+  "undoBefore": [
+    "defensive-flight",
+    "fleet-medusa-contacts",
+    "g09-identified-salvage",
+    "g11-external-isolation",
+    "g11-native-checkpoint-replay",
+    "g12-measured-extraction",
+    "historical-mining-discharge-custody",
+    "local-integration-reconciliation",
+    "mining-training-reservation",
+    "rapid-resource-replay",
+    "retained-mining-controls",
+    "scanner-preview"
+  ],
+  "undoAfter": [],
+  "manifest": "integration/g12-g13-portfolio-regression/PROTECTED-CORE-INVERSE.json",
+  "sha256": "52a927934f4309d30ca497afaf94e864dad67c5c09a7f05190124768a4c73f9b",
+  "base": "337dfd96861f06026f1af00c84ef942803b67576",
+  "label": "Combined G12 cargo and G13 contribution regression"
+}

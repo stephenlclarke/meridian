@@ -97,6 +97,15 @@ pub struct NpcId {
     serial: u8,
 }
 impl NpcId {
+    pub(crate) fn warrant(owner: u64, ordinal: usize) -> Option<Self> {
+        let ordinal = u8::try_from(ordinal).ok()?;
+        (ordinal < 128).then_some(Self {
+            profile: owner,
+            system: SystemId::RENAS,
+            serial: 16 + ordinal,
+        })
+    }
+
     pub fn profile(self) -> u64 {
         self.profile
     }
@@ -152,6 +161,7 @@ pub enum BeamSource {
 }
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TrafficBeam {
+    pub mounted_pose: Option<[u32; 7]>,
     pub weapon: crate::flight::OrdinaryWeapon,
     pub source: BeamSource,
     pub victim: NpcId,
@@ -326,6 +336,7 @@ pub(crate) struct PlayerTarget {
     pub(crate) cargo: bool,
 }
 pub(crate) struct PlayerBeamInput {
+    pub(crate) mounted_pose: Option<[u32; 7]>,
     pub(crate) weapon: crate::flight::OrdinaryWeapon,
     pub(crate) system: SystemId,
     pub(crate) source: BeamSource,
@@ -466,6 +477,13 @@ impl State {
             .filter(|a| a.id.system == system && a.solid())
             .all(|a| segment_distance(before, after, a.position) > clearance + 1.0)
     }
+    pub(crate) fn drive_mass_locked(&self, system: SystemId, centre: Vec3, distance: f64) -> bool {
+        self.actors.iter().flatten().any(|actor| {
+            actor.id.system == system
+                && actor.solid()
+                && segment_distance(centre, centre, actor.position) < distance
+        })
+    }
     fn actor_index(&self, id: NpcId) -> Option<usize> {
         self.actors
             .iter()
@@ -544,7 +562,7 @@ fn unit(a: Vec3) -> Option<Vec3> {
 fn finite(a: Vec3) -> bool {
     [a.x, a.y, a.z].into_iter().all(f64::is_finite)
 }
-fn segment_distance(a: Vec3, b: Vec3, p: Vec3) -> f64 {
+pub(crate) fn segment_distance(a: Vec3, b: Vec3, p: Vec3) -> f64 {
     let d = sub(b, a);
     let t = if d.dot(d) > 0.0 {
         (sub(p, a).dot(d) / d.dot(d)).clamp(0.0, 1.0)

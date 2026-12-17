@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "retained-missile-resource-tests",
+  "undoBefore": [
+    "equipment-hyperspace-drive",
+    "equipment-stock-shield",
+    "mounted-laser-custody",
+    "rapid-resource-replay"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/retained-missile-resource-tests/PROTECTED-CORE-INVERSE.json",
+  "base": "d867d50ec28eb16d23c0fdf41c6fd3f4673b0632",
+  "sha256": "8e6e36a32c682d578165140a01444fe3e98d57b8e43cabb804af4365104ebbb9",
+  "label": "retained missile settlement and ECM command-order tests"
+}

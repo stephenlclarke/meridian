@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "g12-measured-extraction",
+  "kind": "inverse",
+  "undoBefore": [
+    "aelavia-naval-energy",
+    "freight-cargo-bay-history",
+    "freight-legacy-board-authority",
+    "trade-lesson-review-repair"
+  ],
+  "undoAfter": [],
+  "manifest": "integration/g12-measured-extraction/PROTECTED-CORE-INVERSE.json",
+  "base": "06d9c157be6ecb9beb47fa3f9a46e4c16f38333b",
+  "sha256": "a3d54a60466b329dfdfe952ddd91ee54b83a51c1096a1346c2b0719b0cf61786",
+  "label": "measured asteroid extraction"
+}

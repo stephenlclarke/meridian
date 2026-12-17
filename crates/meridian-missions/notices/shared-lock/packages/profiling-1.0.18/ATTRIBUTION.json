@@ -1,0 +1,16 @@
+{
+  "name": "profiling",
+  "version": "1.0.18",
+  "authorsAsPublished": [
+    "Philip Degarmo <aclysma@gmail.com>"
+  ],
+  "licenseAsPublished": "MIT OR Apache-2.0",
+  "archiveSHA256": "3d595e54a326bc53c1c197b32d295e14b169e3cfeaa8dc82b529f947fba6bcf5",
+  "upstreamVcs": {
+    "git": {
+      "sha1": "8271551172eb6fa4cba47369aedd93790c623df9"
+    },
+    "path_in_vcs": "profiling"
+  },
+  "scope": "Published attribution preserved exactly. No invented author copyright year, replacement licence grant or representation that missing upstream notice files were present."
+}

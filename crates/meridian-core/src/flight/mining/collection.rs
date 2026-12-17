@@ -6,6 +6,20 @@ use crate::mining::{AsteroidId, Collection, OreId, OreSnapshot};
 use crate::save::{MAX_SAVE_BYTES, Writer};
 use crate::station_services::{self as services, CargoIntake, CommodityId};
 
+struct OreCollection {
+    mining: crate::mining::State,
+    account: Option<CommanderAccount>,
+    extraction: Option<super::super::measured_extraction::State>,
+}
+
+impl OreCollection {
+    fn swap(&mut self, world: &mut World) {
+        std::mem::swap(&mut self.mining, &mut world.mining);
+        std::mem::swap(&mut self.account, &mut world.commander_account);
+        std::mem::swap(&mut self.extraction, &mut world.extraction);
+    }
+}
+
 impl World {
     pub(in crate::flight) fn cargo_intakes(
         &self,
@@ -13,6 +27,12 @@ impl World {
     ) -> Vec<CargoIntake> {
         self.mining
             .cargo_intakes()
+            .filter(|i| {
+                !self
+                    .extraction
+                    .as_ref()
+                    .is_some_and(|s| s.owns_intake(i.revision))
+            })
             .chain(modular.salvage_intakes())
             .collect()
     }
@@ -40,8 +60,7 @@ impl World {
             );
             d.dot(d)
         };
-        self.mining
-            .pending_ore(self.combat.physical_tick())
+        self.active_mining_ore()
             .into_iter()
             .filter(|ore| ore.id.asteroid() == id)
             .min_by(|a, b| {
@@ -55,8 +74,7 @@ impl World {
         if self.combat_identity()?.system != id.asteroid().system() {
             return None;
         }
-        self.mining
-            .pending_ore(self.combat.physical_tick())
+        self.active_mining_ore()
             .into_iter()
             .find(|ore| ore.id == id)
     }
@@ -86,15 +104,34 @@ impl World {
         }
     }
 
-    /// Designated collection uses the full aperture and relative-velocity checks.
-    pub fn request_manual_ore_collection(&mut self) -> Result<(), MiningError> {
-        let Some(WorkTargetId::Ore(id)) = self.selected_work_target().map(|work| work.id) else {
-            return Err(MiningError::NoEligibleOreBody);
-        };
-        if !self.pilot_operates_selected_tool() {
-            return Err(MiningError::NoEligibleOreBody);
+    fn selected_manual_ore(&self) -> Result<OreId, MiningError> {
+        match self.selected_work_target().map(|work| work.id) {
+            Some(WorkTargetId::Ore(id)) if self.pilot_operates_selected_tool() => Ok(id),
+            _ => Err(MiningError::NoEligibleOreBody),
         }
+    }
+
+    /// Designated collection uses the opening aperture and relative-velocity checks.
+    pub fn request_manual_ore_collection(&mut self) -> Result<(), MiningError> {
+        let id = self.selected_manual_ore()?;
         self.collect_mined_ore(self.state.tick, Some(id))
+    }
+
+    /// Publish ordinary or measured ore intake before applying the staged custody change.
+    pub fn publish_manual_ore_collection<T, E>(
+        &mut self,
+        writer: impl FnOnce(&[u8]) -> Result<T, E>,
+    ) -> Result<Result<T, E>, MiningError> {
+        let id = self.selected_manual_ore()?;
+        let mut change = self.prepare_mined_ore(self.state.tick, Some(id))?;
+        change.swap(self);
+        let candidate = self.save_bytes();
+        change.swap(self);
+        let written = writer(&candidate.map_err(|_| MiningError::InvalidState)?);
+        if written.is_ok() {
+            change.swap(self);
+        }
+        Ok(written)
     }
 
     pub fn request_collect_mined_ore(&mut self, tick: u64) -> Result<(), MiningError> {
@@ -131,6 +168,15 @@ impl World {
     }
 
     fn collect_mined_ore(&mut self, tick: u64, selected: Option<OreId>) -> Result<(), MiningError> {
+        self.prepare_mined_ore(tick, selected)?.swap(self);
+        Ok(())
+    }
+
+    fn prepare_mined_ore(
+        &self,
+        tick: u64,
+        selected: Option<OreId>,
+    ) -> Result<OreCollection, MiningError> {
         if tick != self.state.tick {
             return Err(MiningError::StaleCommand);
         }
@@ -170,13 +216,40 @@ impl World {
             return Err(MiningError::Blocked);
         }
         let ore = self
-            .mining
-            .pending_ore(self.combat.physical_tick())
+            .active_mining_ore()
             .into_iter()
             .filter(|ore| selected.is_none_or(|id| ore.id == id))
             .find(|ore| ore.scoop_admissible(pose, self.state.speed, selected.is_some()))
             .ok_or(MiningError::NoEligibleOreBody)?;
-        let account = self.prepare_mining_intake_account(ore.commodity)?;
+        let protected = self
+            .extraction
+            .as_ref()
+            .and_then(|s| s.reserved_fragment(ore.id));
+        let account = if protected.is_some() {
+            if !self.extraction_scoop_current(scoop.item)
+                || !ore.measured_intake(
+                    pose,
+                    self.state.speed,
+                    self.extraction.as_ref().map_or(0., |s| s.turn_rate()),
+                )
+            {
+                return Err(MiningError::NoEligibleOreBody);
+            }
+            let account = self
+                .commander_account
+                .as_ref()
+                .ok_or(MiningError::NoCommander)?;
+            let revision = account
+                .revision()
+                .checked_add(1)
+                .ok_or(MiningError::InvalidState)?;
+            // The permit already reserved the hold space for this fragment.
+            account
+                .prepare_service_cargo_delta(0, 0, 0, revision)
+                .ok_or(MiningError::InvalidState)?
+        } else {
+            self.prepare_mining_intake_account(ore.commodity)?
+        };
         let receipt = Collection {
             id: ore.id,
             owner,
@@ -186,7 +259,7 @@ impl World {
             physical_tick: self.combat.physical_tick(),
             pose,
             speed: self.state.speed,
-            full_aperture: selected.is_some(),
+            full_aperture: protected.is_some() || selected.is_some(),
         };
         let mining = self.mining.prepare_collection(receipt)?;
         let mut before = Writer::new();
@@ -206,8 +279,16 @@ impl World {
         if size > MAX_SAVE_BYTES {
             return Err(MiningError::ProofCapacity);
         }
-        self.commander_account = Some(account);
-        self.mining = mining;
-        Ok(())
+        let mut extraction = self.extraction.clone();
+        if let Some(index) = protected
+            && let Some(state) = extraction.as_mut()
+        {
+            state.capture(index, account.revision());
+        }
+        Ok(OreCollection {
+            mining,
+            account: Some(account),
+            extraction,
+        })
     }
 }

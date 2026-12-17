@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "c01-charter-audit",
+  "undoBefore": [
+    "c01-charter-trial",
+    "freight-cargo-bay-history",
+    "trade-lesson-review-repair"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/c01-charter-audit/PROTECTED-CORE-INVERSE.json",
+  "base": "7cf3131166a607af0cd32e83b0e21177e496d1ce",
+  "label": "Charter independent audit and source clue",
+  "sha256": "5aa71d565e3b613cb2a47c8bb224a0b190cd966df5893cd2265782bae88cf338"
+}

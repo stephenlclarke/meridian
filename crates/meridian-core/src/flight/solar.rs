@@ -10,6 +10,14 @@ use std::sync::Arc;
 
 mod history;
 pub(super) use history::replay_launch_step;
+#[derive(Clone, Copy)]
+pub(in crate::flight) enum LegacyStop {
+    CharterFixture,
+    Recorder,
+    ContractFixture,
+    Ark,
+}
+
 const INVALID: SaveError = SaveError::InvalidState("solar exposure or fuel collection chronology");
 const DELTA: f64 = 1.0 / 60.0;
 const COOLING: f64 = 1.0 - 0.14 * DELTA;
@@ -111,10 +119,10 @@ pub struct SolarSnapshot {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct MotionFrame {
-    position: [f32; 3],
-    orientation: [f32; 4],
-    speed: f32,
+pub(super) struct MotionFrame {
+    pub(super) position: [f32; 3],
+    pub(super) orientation: [f32; 4],
+    pub(super) speed: f32,
 }
 impl From<Snapshot> for MotionFrame {
     fn from(frame: Snapshot) -> Self {
@@ -133,15 +141,22 @@ pub(super) enum Motion {
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum StopKind {
+    RecoveryActor,
+    ContractFixture,
     Celestial,
     Traffic,
     Mule,
+    Ark,
     Asteroid,
+    CharterFixture,
     Station,
     Entry,
 }
 impl MotionFrame {
-    fn advance(self, motion: Motion, hull: super::PlayerHullKind) -> Option<Self> {
+    pub(super) fn pose(self) -> Option<crate::docking::RigidPose> {
+        super::flight_pose(self.position, self.orientation)
+    }
+    pub(super) fn advance(self, motion: Motion, hull: super::PlayerHullKind) -> Option<Self> {
         let Motion::Active(input) = motion else {
             return Some(Self { speed: 0.0, ..self });
         };
@@ -168,7 +183,7 @@ impl MotionFrame {
             speed,
         })
     }
-    fn ratio_and_nose(self, sun: Body) -> (f64, f64) {
+    pub(super) fn ratio_and_nose(self, sun: Body) -> (f64, f64) {
         let toward = std::array::from_fn::<_, 3, _>(|i| {
             [sun.position.x, sun.position.y, sun.position.z][i] - f64::from(self.position[i])
         });
@@ -207,8 +222,13 @@ impl Motion {
             Self::Active(_) => None,
             Self::Stopped { kind, .. } => Some(match kind {
                 StopKind::Celestial => MotionRefusal::CelestialContact,
-                StopKind::Traffic | StopKind::Mule => MotionRefusal::NpcContact,
+                StopKind::Traffic
+                | StopKind::Mule
+                | StopKind::RecoveryActor
+                | StopKind::ContractFixture
+                | StopKind::Ark => MotionRefusal::NpcContact,
                 StopKind::Asteroid => MotionRefusal::AsteroidContact,
+                StopKind::CharterFixture => MotionRefusal::CharterFixtureContact,
                 StopKind::Station => MotionRefusal::StationContact,
                 StopKind::Entry => MotionRefusal::EntryConditions,
             }),
@@ -220,6 +240,15 @@ fn cool(temperature: f64, ticks: u64) -> f64 {
     temperature * COOLING.powf(ticks as f64)
 }
 
+pub(super) fn cabin_after_exposure(prior: f64, ratio: f64) -> f64 {
+    let radiation = if ratio <= THERMAL_LIMIT {
+        (0.04 * (3.2 / ratio.max(0.2)).powi(4)).min(2.0)
+    } else {
+        0.0
+    };
+    (prior + DELTA * (radiation - 0.14 * prior)).clamp(0.0, 1.0)
+}
+
 fn accepted_exposure(
     prior: SolarSnapshot,
     ratio: f64,
@@ -229,14 +258,7 @@ fn accepted_exposure(
     fuel: u16,
     capacity: u16,
 ) -> (SolarSnapshot, u16) {
-    let radiation = if ratio <= THERMAL_LIMIT {
-        (0.04 * (3.2 / ratio.max(0.2)).powi(4)).min(2.0)
-    } else {
-        0.0
-    };
-    let cabin_temperature = (prior.cabin_temperature
-        + DELTA * (radiation - 0.14 * prior.cabin_temperature))
-        .clamp(0.0, 1.0);
+    let cabin_temperature = cabin_after_exposure(prior.cabin_temperature, ratio);
     let result = |status, fuel_remainder| SolarSnapshot {
         status,
         cabin_temperature,
@@ -269,12 +291,32 @@ fn accepted_exposure(
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct Anchor {
-    system: SystemId,
-    visit: u64,
-    tick: u64,
-    clock: u64,
+pub(super) struct Anchor {
+    pub(super) system: SystemId,
+    pub(super) visit: u64,
+    pub(super) tick: u64,
+    pub(super) clock: u64,
     frame: MotionFrame,
+}
+impl Anchor {
+    pub(super) fn observer(self) -> Option<crate::docking::RigidPose> {
+        crate::station::flight_pose(self.frame.position, self.frame.orientation)
+    }
+    pub(super) fn after_input(
+        self,
+        input: FlightInput,
+        hull: super::PlayerHullKind,
+    ) -> Option<Self> {
+        Some(Self {
+            tick: self.tick.checked_add(1)?,
+            clock: self.clock.checked_add(1)?,
+            frame: self.frame.advance(Motion::Active(input), hull)?,
+            ..self
+        })
+    }
+    pub(super) fn position(self) -> [f32; 3] {
+        self.frame.position
+    }
 }
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Run {
@@ -317,6 +359,14 @@ pub(super) struct State {
     file_limit: Option<usize>,
 }
 impl State {
+    pub(super) fn first_clock_pair(&self, visit: u64) -> Option<(u64, u64)> {
+        self.runs
+            .iter()
+            .map(|run| run.opening)
+            .find(|anchor| anchor.visit == visit)
+            .map(|anchor| (anchor.tick, anchor.clock))
+    }
+
     pub(super) fn current(&self, mode: FlightMode, visit: u64, clock: u64) -> SolarSnapshot {
         let Some(last) = self.last.filter(|last| {
             mode != FlightMode::Docked && last.anchor.visit == visit && last.anchor.clock <= clock
@@ -397,7 +447,7 @@ impl State {
     fn sun(world: &World, system: SystemId, visit: u64, tick: u64) -> Result<Body, SaveError> {
         Ok(Self::scene(world, system, visit, tick)?.sun)
     }
-    fn anchor(frame: Snapshot, system: SystemId, visit: u64, clock: u64) -> Anchor {
+    pub(super) fn anchor(frame: Snapshot, system: SystemId, visit: u64, clock: u64) -> Anchor {
         Anchor {
             system,
             visit,
@@ -592,4 +642,13 @@ impl World {
 }
 
 #[cfg(test)]
-mod tests;
+pub(in crate::flight) mod tests;
+
+impl Anchor {
+    pub(super) fn pose(self) -> Option<crate::docking::RigidPose> {
+        crate::station::flight_pose(self.frame.position, self.frame.orientation)
+    }
+    pub(super) fn physical_speed(self) -> f64 {
+        f64::from(self.frame.speed * super::DISTANCE_PER_SPEED_UNIT)
+    }
+}

@@ -502,3 +502,12 @@ fn presented_draw_timing_aggregates_empty_single_and_multiple_samples() {
     let ordinary = App::with_profile(crate::profile::tests::open(&directory.0));
     assert!(ordinary.validation_timing.is_none());
 }
+
+#[cfg(not(feature = "medusa-contact-validation"))]
+#[test]
+fn ordinary_build_refuses_medusa_validation_flag() {
+    let args = ["--internal-medusa-contact-validation", "corner"]
+        .into_iter()
+        .map(std::ffi::OsString::from);
+    assert!(super::Launch::parse(args).is_err());
+}

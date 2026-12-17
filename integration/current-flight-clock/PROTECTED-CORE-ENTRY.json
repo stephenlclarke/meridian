@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "id": "current-flight-clock",
+  "kind": "inverse",
+  "undoBefore": [
+    "aelavia-naval-energy",
+    "airborne-resource-clock",
+    "c08-induction-continuation",
+    "equipment-flight-computer",
+    "equipment-fuel-storage",
+    "equipment-hyperspace-drive",
+    "equipment-solar-scoops",
+    "equipment-stock-ecm",
+    "glass-meridian-commission",
+    "glass-meridian-opening",
+    "ordinary-field-relief",
+    "passenger-mission-composition",
+    "scanner-preview",
+    "sealed-dispatch",
+    "trade-lesson-review-repair"
+  ],
+  "undoAfter": [],
+  "manifest": "integration/current-flight-clock/PROTECTED-CORE-INVERSE.json",
+  "sha256": "bd98b2c785c85e712cd255a72f52d8988bbdf16b49e0714904ae12ce8235e93a",
+  "base": "8269eb127822f7452170536d44bf59538485ebd1",
+  "label": "Keep the saved airborne clock aligned with the latest jump in the sortie"
+}

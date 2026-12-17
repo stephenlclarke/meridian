@@ -1,0 +1,56 @@
+{
+  "base": "8269eb127822f7452170536d44bf59538485ebd1",
+  "files": {
+    "navigation/journal.rs": {
+      "beforeSHA256": "61f34755423c56b3774dbeb3f6224514ed96e32e0ada0a1ebc41b6835b607a71",
+      "afterSHA256": "c647517b8d5d22b05220b2db1e24c6959ecc7d624ccbf0e575589e6caf504a8f",
+      "hunks": [
+        {
+          "offset": 19527,
+          "before": "",
+          "after": "        let end_offset = tick.checked_sub(physical_end);\n"
+        },
+        {
+          "offset": 22302,
+          "before": "                || tick\n                    .checked_sub(physical_end)\n                    .is_none_or(|end_offset| end_offset < offset)\n",
+          "after": "                || end_offset.is_none_or(|end| end < offset)\n"
+        },
+        {
+          "offset": 23911,
+          "before": "",
+          "after": "            || (jumps != 0\n                && nav.dock.is_none()\n                && nav.launches == previous_launch\n                && end_offset != Some(previous_clock_offset))\n"
+        },
+        {
+          "offset": 30512,
+          "before": "        let validate = |nav, inbound| {\n",
+          "after": "        let validate = |nav, inbound, tick| {\n"
+        },
+        {
+          "offset": 30701,
+          "before": "            journal.validate(nav, &catalogue, 1230, 1210, &[], DriveGrade::Basic)\n",
+          "after": "            journal.validate(nav, &catalogue, tick, 1210, &[], DriveGrade::Basic)\n"
+        },
+        {
+          "offset": 30794,
+          "before": "        assert_eq!(validate(nav, inbound), Ok(()));\n",
+          "after": "        assert_eq!(validate(nav, inbound, 1220), Ok(()));\n        assert_eq!(validate(nav, inbound, 1221), Err(INVALID));\n"
+        },
+        {
+          "offset": 31019,
+          "before": "        assert_eq!(validate(nav, delayed), Err(INVALID));\n",
+          "after": "        assert_eq!(validate(nav, delayed, 1230), Err(INVALID));\n        nav.dock_sequence = 2;\n        nav.dock = Some(nav.context(1220, super::super::DockOrigin::PhysicalEntry));\n        assert_eq!(validate(nav, inbound, 1230), Ok(()));\n        nav.dock = None;\n"
+        },
+        {
+          "offset": 31331,
+          "before": "        nav.dock_sequence = 2;\n",
+          "after": "        assert_eq!(validate(nav, inbound, 1230), Ok(()));\n"
+        },
+        {
+          "offset": 31551,
+          "before": "                }\n",
+          "after": "                },\n                1230\n"
+        }
+      ]
+    }
+  }
+}

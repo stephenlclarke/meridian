@@ -3,16 +3,44 @@ use super::{
     AsteroidId, CommodityId, INVALID, MiningError, Reader, RigidPose, SaveError, State, Vec3,
     Writer, add, scale,
 };
-use crate::{CombatIdentity, station_services::CargoIntake};
+use crate::{
+    CombatIdentity,
+    station_services::{CargoIntake, CargoUnit},
+};
 use std::sync::Arc;
+
+const ORE_CARGO_VERTICES: [Vec3; 6] = [
+    Vec3::new(0.0, 48.0, 0.0),
+    Vec3::new(-45.0, 0.0, 0.0),
+    Vec3::new(0.0, 0.0, -45.0),
+    Vec3::new(45.0, 0.0, 0.0),
+    Vec3::new(0.0, 0.0, 45.0),
+    Vec3::new(0.0, -40.0, 0.0),
+];
+const ORE_CARGO_FACES: [[usize; 3]; 8] = [
+    [0, 2, 1],
+    [0, 3, 2],
+    [0, 4, 3],
+    [0, 1, 4],
+    [5, 1, 2],
+    [5, 2, 3],
+    [5, 3, 4],
+    [5, 4, 1],
+];
+/// Save-compatible shape used by each terminal release.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum OreGeometry {
+    Authored,
+    Native,
+}
 
 pub const SCOOP_DISTANCE: f64 = 85.0;
 pub const SCOOP_MAX_RELATIVE_SPEED: f64 = 15.0;
 const MAX_COLLECTIONS: usize = 277;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OreId {
-    asteroid: AsteroidId,
-    fragment: u8,
+    pub(super) asteroid: AsteroidId,
+    pub(super) fragment: u8,
 }
 impl OreId {
     pub fn asteroid(self) -> AsteroidId {
@@ -31,19 +59,60 @@ pub struct OreSnapshot {
     pub velocity: Vec3,
     pub released_tick: u64,
     pub released_physical_tick: u64,
+    pub(crate) geometry: OreGeometry,
 }
 impl OreSnapshot {
-    /// World vertices shared by the Meridian fragment mesh and full-aperture scoop checks.
+    /// World vertices for the geometry assigned when the rock was depleted.
     pub fn vertices(self) -> [Vec3; 6] {
-        [
-            Vec3::new(7.0, 1.0, -2.0),
-            Vec3::new(-5.0, -1.0, 2.0),
-            Vec3::new(1.0, 10.0, 1.0),
-            Vec3::new(-2.0, -6.0, -1.0),
-            Vec3::new(2.0, 3.0, 6.0),
-            Vec3::new(-1.0, 0.0, -8.0),
-        ]
-        .map(|offset| add(self.position, offset))
+        let local = match self.geometry {
+            OreGeometry::Native => ORE_CARGO_VERTICES,
+            OreGeometry::Authored => [
+                Vec3::new(7.0, 1.0, -2.0),
+                Vec3::new(-5.0, -1.0, 2.0),
+                Vec3::new(1.0, 10.0, 1.0),
+                Vec3::new(-2.0, -6.0, -1.0),
+                Vec3::new(2.0, 3.0, 6.0),
+                Vec3::new(-1.0, 0.0, -8.0),
+            ],
+        };
+        local.map(|offset| add(self.position, offset))
+    }
+    /// Physical cargo mass in the original commodity's native unit.
+    pub fn mass_kg(self) -> f64 {
+        let kilograms_per_unit = match self.commodity.unit() {
+            CargoUnit::Tonne => 1000.0,
+            CargoUnit::Kilogram => 1.0,
+            CargoUnit::Gram => 0.001,
+        };
+        f64::from(self.quantity) * kilograms_per_unit
+    }
+
+    pub fn faces(self) -> [[usize; 3]; 8] {
+        match self.geometry {
+            OreGeometry::Native => ORE_CARGO_FACES,
+            OreGeometry::Authored => super::ASTEROID_FACES,
+        }
+    }
+    pub(crate) fn measured_intake(self, pose: RigidPose, speed: f32, turn_rate: f64) -> bool {
+        let centre = pose.orientation.inverse_coordinates(Vec3::new(
+            self.position.x - pose.position.x,
+            self.position.y - pose.position.y,
+            self.position.z - pose.position.z,
+        ));
+        let velocity = add(
+            self.velocity,
+            scale(
+                pose.orientation.z,
+                -f64::from(speed * crate::station::DISTANCE_PER_SPEED_UNIT),
+            ),
+        );
+        let aperture_speed = velocity.dot(velocity).sqrt() + turn_rate * 45.0_f64.hypot(55.);
+        self.geometry == OreGeometry::Authored
+            && aperture_speed <= SCOOP_MAX_RELATIVE_SPEED
+            && centre.x.abs() <= 16.0
+            && (centre.y + 45.0).abs() <= 16.0
+            && (centre.z - 55.0).abs() <= 16.0
+            && self.scoop_admissible(pose, speed, true)
     }
     pub(crate) fn scoop_admissible(self, pose: RigidPose, speed: f32, full_aperture: bool) -> bool {
         let displacement = |p: Vec3| {
@@ -70,12 +139,13 @@ impl OreSnapshot {
         let ship_speed = f64::from(speed * crate::station::DISTANCE_PER_SPEED_UNIT);
         let relative = add(self.velocity, scale(pose.orientation.z, -ship_speed));
         relative.dot(relative) <= SCOOP_MAX_RELATIVE_SPEED * SCOOP_MAX_RELATIVE_SPEED
-            && self.vertices().into_iter().all(|p| {
-                let point = displacement(p);
-                point.dot(pose.orientation.y) < 0.0
-                    && point.dot(pose.orientation.z) > 0.0
-                    && point.dot(point) < SCOOP_DISTANCE * SCOOP_DISTANCE
-            })
+            && (self.geometry == OreGeometry::Native
+                || self.vertices().into_iter().all(|p| {
+                    let point = displacement(p);
+                    point.dot(pose.orientation.y) < 0.0
+                        && point.dot(pose.orientation.z) > 0.0
+                        && point.dot(point) < SCOOP_DISTANCE * SCOOP_DISTANCE
+                }))
     }
 }
 
@@ -104,15 +174,32 @@ impl State {
                     .filter(|c| self.expired[usize::from(c.id.asteroid.ordinal)].is_none())
                     .count(),
             )
+            .saturating_sub(self.unexpired_ore_losses())
     }
     pub(crate) fn pending_ore(&self, physical_tick: u64) -> Vec<OreSnapshot> {
-        let mut ore = Vec::with_capacity(self.pending_count());
+        self.pending_ore_at(u64::MAX, physical_tick)
+    }
+
+    /// End-of-tick occupancy. World time orders releases, collections and
+    /// departures. Physical time alone determines each released shard's pose.
+    pub(crate) fn pending_ore_at(&self, world_tick: u64, physical_tick: u64) -> Vec<OreSnapshot> {
+        self.released_ore_at(world_tick, physical_tick)
+            .into_iter()
+            .filter(|ore| !self.ore_destroyed(ore.id, world_tick))
+            .collect()
+    }
+
+    pub(super) fn released_ore_at(&self, world_tick: u64, physical_tick: u64) -> Vec<OreSnapshot> {
+        let mut ore = Vec::new();
         for body in self.bodies() {
             let slot = usize::from(body.id.ordinal);
-            if self.expired[slot].is_some() {
+            if self.expired[slot].is_some_and(|(left, _)| left <= world_tick) {
                 continue;
             }
-            if self.terminal_stroke(slot).is_none() {
+            if self
+                .terminal_stroke(slot)
+                .is_none_or(|s| s.world_tick > world_tick)
+            {
                 continue;
             }
             for fragment in 0..body.initial_units {
@@ -120,7 +207,11 @@ impl State {
                     asteroid: body.id,
                     fragment,
                 };
-                if self.collected.iter().any(|c| c.id == id) {
+                if self
+                    .collected
+                    .iter()
+                    .any(|c| c.id == id && c.world_tick <= world_tick)
+                {
                     continue;
                 }
                 if let Some(snapshot) = self.fragment_at(id, physical_tick) {
@@ -130,7 +221,7 @@ impl State {
         }
         ore
     }
-    fn fragment_at(&self, id: OreId, physical_tick: u64) -> Option<OreSnapshot> {
+    pub(crate) fn fragment_at(&self, id: OreId, physical_tick: u64) -> Option<OreSnapshot> {
         let body = self.body(usize::from(id.asteroid.ordinal))?;
         let release = self.terminal_stroke(usize::from(id.asteroid.ordinal))?;
         if body.id != id.asteroid
@@ -166,6 +257,11 @@ impl State {
             velocity,
             released_tick: release.world_tick,
             released_physical_tick: release.physical_tick,
+            geometry: if self.native_releases & (1 << id.asteroid.ordinal) == 0 {
+                OreGeometry::Authored
+            } else {
+                OreGeometry::Native
+            },
         })
     }
     pub(crate) fn collections(&self) -> &[Collection] {
@@ -220,6 +316,14 @@ impl State {
                         || old.world_tick > receipt.world_tick
                         || old.physical_tick > receipt.physical_tick
                 })
+                || (ore.geometry == OreGeometry::Native
+                    && !self.admitted_at(
+                        receipt.id,
+                        receipt.world_tick,
+                        receipt.physical_tick,
+                        Some(receipt.owner.visit),
+                    ))
+                || self.ore_destroyed(receipt.id, receipt.world_tick)
                 || !ore.scoop_admissible(receipt.pose, receipt.speed, receipt.full_aperture)
             {
                 return Err(INVALID);

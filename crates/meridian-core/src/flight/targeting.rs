@@ -6,35 +6,52 @@ use crate::docking::{RigidPose, Vec3};
 use crate::equipment::{TargetingTier, WorkTarget, WorkTargetId, WorkTargetRole};
 use crate::navigation::SystemId;
 use crate::traffic::{NpcId, NpcPhase, NpcSnapshot, Population};
+pub(super) mod discovery;
 mod wreck_avoidance;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TargetIdentity {
     Ship(NpcId),
+    CrewRecorder { visit: u64 },
     Station { system: SystemId, visit: u64 },
     Work(WorkTargetId),
+    Outlook(super::OutlookMarkerId),
+    Survey(super::SurveyMarkerId),
+    Rescue(CombatIdentity, super::RescueBody),
 }
 
 impl TargetIdentity {
     pub fn label(self) -> String {
         match self {
+            Self::CrewRecorder { .. } => "CDR-001".into(),
             Self::Ship(id) => format!("Target #{}", id.serial()),
             Self::Station { .. } => "Target #0".into(),
             Self::Work(WorkTargetId::Asteroid(id)) => format!("Rock #{}", id.ordinal() + 1),
             Self::Work(WorkTargetId::Ore(id)) => {
                 format!("Ore #{}-{}", id.asteroid().ordinal() + 1, id.fragment() + 1)
             }
+            Self::Work(WorkTargetId::Feeder(id)) => id.role.name().into(),
+            Self::Work(WorkTargetId::Pell(id)) => id.body.label().into(),
             Self::Work(WorkTargetId::Wreck(id)) => format!("Wreck #{}", id.serial()),
+            Self::Outlook(id) => id.label().into(),
+            Self::Survey(id) => id.label().into(),
+            Self::Rescue(_, body) => body.name().into(),
         }
     }
 
     fn order(self) -> (u8, u8, u8) {
         match self {
+            Self::CrewRecorder { .. } => (5, 0, 0),
             Self::Ship(id) => (0, id.serial(), 0),
             Self::Station { .. } => (1, 0, 0),
             Self::Work(WorkTargetId::Asteroid(id)) => (2, id.ordinal(), 0),
             Self::Work(WorkTargetId::Ore(id)) => (3, id.asteroid().ordinal(), id.fragment()),
+            Self::Work(WorkTargetId::Feeder(id)) => (6, id.role as u8, 0),
+            Self::Work(WorkTargetId::Pell(id)) => (5, id.body.tag(), 0),
             Self::Work(WorkTargetId::Wreck(id)) => (4, id.serial(), 0),
+            Self::Outlook(id) => (5, id.ordinal(), 0),
+            Self::Survey(id) => (6, id.ordinal, 0),
+            Self::Rescue(_, body) => (7, body as u8, 0),
         }
     }
 }
@@ -69,10 +86,13 @@ impl TargetFilter {
 
     fn includes_work(self, role: WorkTargetRole) -> bool {
         match role {
+            WorkTargetRole::IsolationContact => self == Self::All,
             WorkTargetRole::RockHold | WorkTargetRole::OreTracking => {
                 matches!(self, Self::Mining | Self::All)
             }
-            WorkTargetRole::WreckTracking => matches!(self, Self::Salvage | Self::All),
+            WorkTargetRole::DepotRecovery | WorkTargetRole::WreckTracking => {
+                matches!(self, Self::Salvage | Self::All)
+            }
         }
     }
 }
@@ -90,6 +110,8 @@ pub enum TargetMode {
     Tracking,
     Station,
     Work(WorkTargetRole),
+    Outlook,
+    Rescue,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -109,24 +131,36 @@ pub struct TargetingSnapshot {
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Candidate {
     Ship(NpcSnapshot),
+    Recorder(u64, RigidPose),
     Station(TargetIdentity, crate::docking::StationPose),
     Work(WorkTarget),
+    Outlook(super::OutlookMarker),
+    Survey(super::SurveyMarker),
+    Rescue(CombatIdentity, super::RescueActor),
 }
 
 impl Candidate {
     fn identity(self) -> TargetIdentity {
         match self {
+            Self::Recorder(visit, _) => TargetIdentity::CrewRecorder { visit },
             Self::Ship(actor) => TargetIdentity::Ship(actor.id),
             Self::Station(identity, _) => identity,
             Self::Work(work) => TargetIdentity::Work(work.id),
+            Self::Outlook(marker) => TargetIdentity::Outlook(marker.id),
+            Self::Survey(marker) => TargetIdentity::Survey(marker.id),
+            Self::Rescue(identity, actor) => TargetIdentity::Rescue(identity, actor.body),
         }
     }
 
     fn position(self) -> Vec3 {
         match self {
+            Self::Recorder(_, pose) => pose.position,
             Self::Ship(actor) => actor.pose.position,
             Self::Station(_, pose) => pose.pose.position,
             Self::Work(work) => work.position,
+            Self::Outlook(marker) => marker.pose.position,
+            Self::Survey(marker) => marker.pose.position,
+            Self::Rescue(_, actor) => actor.pose.position,
         }
     }
 }
@@ -137,6 +171,7 @@ pub(super) struct State {
     scanner: bool,
     manual: bool,
     pilot_override: bool,
+    orientation_only: bool,
     work_status: Option<&'static str>,
     wreck_avoidance: Option<wreck_avoidance::Steering>,
     origin: Option<CombatIdentity>,
@@ -148,6 +183,7 @@ pub(super) struct State {
     remaining: Vec<TargetIdentity>,
     visited: Vec<TargetIdentity>,
     mining_visited: Vec<TargetIdentity>,
+    salvage_visited: Vec<TargetIdentity>,
 }
 
 impl State {
@@ -207,10 +243,11 @@ fn offset(a: Vec3, b: Vec3) -> Vec3 {
 fn grouped(candidate: Candidate, visible: &[NpcId], work_visible: &[WorkTargetId]) -> u8 {
     match candidate {
         Candidate::Ship(actor) if visible.contains(&actor.id) => 0,
-        Candidate::Ship(_) => 1,
+        Candidate::Ship(_) | Candidate::Recorder(..) => 1,
         Candidate::Station(..) => 2,
         Candidate::Work(work) if work_visible.contains(&work.id) => 0,
         Candidate::Work(_) => 1,
+        Candidate::Outlook(_) | Candidate::Survey(_) | Candidate::Rescue(..) => 1,
     }
 }
 
@@ -262,6 +299,8 @@ impl World {
             })
             .map(Candidate::Ship)
             .collect();
+        candidates.extend(self.outlook_markers().into_iter().map(Candidate::Outlook));
+        candidates.extend(self.survey_markers().into_iter().map(Candidate::Survey));
         if include_station && let Some(station) = self.state.station {
             candidates.push(Candidate::Station(
                 TargetIdentity::Station {
@@ -276,6 +315,11 @@ impl World {
 
     fn scanner_candidates(&self, origin: CombatIdentity) -> Vec<Candidate> {
         let mut contacts = self.targeting_candidates(origin, true);
+        if let Some(scene) = self.recorder_encounter()
+            && self.recorder_in_space()
+        {
+            contacts.push(Candidate::Recorder(origin.visit, scene.recorder));
+        }
         for work in self.available_work_contacts(false) {
             if matches!(work.id, WorkTargetId::Wreck(id) if contacts.iter().any(|c| c.identity() == TargetIdentity::Ship(id)))
             {
@@ -299,6 +343,12 @@ impl World {
             .into_iter()
             .map(|c| (c.identity(), c.position()))
             .collect();
+        contacts.extend(self.rescue_actors().into_iter().map(|actor| {
+            (
+                TargetIdentity::Rescue(origin, actor.body),
+                actor.pose.position,
+            )
+        }));
         let range = |position| {
             let delta = offset(position, player.position);
             delta.dot(delta)
@@ -328,6 +378,15 @@ impl World {
         self.cycle_scanner_contacts(expected_tick, size, TargetFilter::Mining)
     }
 
+    /// Select a terminal wreck with external cargo still available for recovery.
+    pub fn cycle_salvage_contact(
+        &mut self,
+        expected_tick: u64,
+        size: [u32; 2],
+    ) -> Result<bool, StepError> {
+        self.cycle_scanner_contacts(expected_tick, size, TargetFilter::Salvage)
+    }
+
     fn cycle_scanner_contacts(
         &mut self,
         expected_tick: u64,
@@ -344,37 +403,66 @@ impl World {
             return Err(StepError::InvalidMode);
         }
         let origin = self.targeting_origin().ok_or(StepError::InvalidMode)?;
-        if filter == TargetFilter::Mining && !self.work_targeting_fit().mining {
-            return Ok(false);
+        match filter {
+            TargetFilter::Mining if !self.work_targeting_fit().mining => return Ok(false),
+            TargetFilter::Salvage if !self.work_targeting_fit().salvage => return Ok(false),
+            _ => {}
         }
-        let mut ordered = self.scanner_targets();
         let is_mining = |id: &TargetIdentity| {
             matches!(
                 id,
                 TargetIdentity::Work(WorkTargetId::Asteroid(_) | WorkTargetId::Ore(_))
             )
         };
-        let eligible = |id: &TargetIdentity| filter == TargetFilter::All || is_mining(id);
-        if filter == TargetFilter::Mining && !ordered.iter().any(|(id, _)| eligible(id)) {
+        let contacts = self.scanner_targets();
+        let is_salvage = |id: &TargetIdentity| {
+            matches!(
+                id,
+                TargetIdentity::Work(WorkTargetId::Wreck(source))
+                    if self.auto_salvage_eligible(*source)
+            )
+        };
+        let salvage_contacts: Vec<_> = contacts
+            .iter()
+            .map(|(id, _)| *id)
+            .filter(is_salvage)
+            .collect();
+        let includes = |id: TargetIdentity| match (filter, id) {
+            (TargetFilter::All, _) | (TargetFilter::Ships, TargetIdentity::Ship(_)) => true,
+            (
+                TargetFilter::Mining,
+                TargetIdentity::Work(WorkTargetId::Asteroid(_) | WorkTargetId::Ore(_)),
+            ) => true,
+            (TargetFilter::Salvage, _) => salvage_contacts.contains(&id),
+            _ => false,
+        };
+        let ordered: Vec<_> = contacts
+            .iter()
+            .filter_map(|(id, _)| includes(*id).then_some(*id))
+            .collect();
+        if filter != TargetFilter::All && ordered.is_empty() {
             return Ok(false);
         }
         if self.targeting.origin != Some(origin) || !self.targeting.scanner {
             self.targeting.visited.clear();
             self.targeting.mining_visited.clear();
+            self.targeting.salvage_visited.clear();
         }
         self.targeting
             .visited
-            .retain(|id| ordered.iter().any(|(other, _)| id == other));
+            .retain(|id| contacts.iter().any(|(other, _)| id == other));
         self.targeting
             .mining_visited
-            .retain(|id| ordered.iter().any(|(other, _)| id == other));
-        let visited = if filter == TargetFilter::Mining {
-            &mut self.targeting.mining_visited
-        } else {
-            &mut self.targeting.visited
+            .retain(|id| contacts.iter().any(|(other, _)| id == other));
+        self.targeting
+            .salvage_visited
+            .retain(|id| salvage_contacts.contains(id));
+        let visited = match filter {
+            TargetFilter::Mining => &mut self.targeting.mining_visited,
+            TargetFilter::Salvage => &mut self.targeting.salvage_visited,
+            _ => &mut self.targeting.visited,
         };
-        ordered.retain(|(id, _)| eligible(id));
-        let skip_on_wrap = if ordered.iter().all(|(id, _)| visited.contains(id)) {
+        let skip_on_wrap = if ordered.iter().all(|id| visited.contains(id)) {
             visited.clear();
             if ordered.len() > 1 {
                 self.targeting.selected
@@ -386,7 +474,6 @@ impl World {
         };
         let next = ordered
             .into_iter()
-            .map(|(id, _)| id)
             .find(|id| Some(*id) != skip_on_wrap && !visited.contains(id));
         if let Some(id) = next {
             if !self.targeting.visited.contains(&id) {
@@ -395,12 +482,19 @@ impl World {
             if is_mining(&id) && !self.targeting.mining_visited.contains(&id) {
                 self.targeting.mining_visited.push(id);
             }
+            if salvage_contacts.contains(&id) && !self.targeting.salvage_visited.contains(&id) {
+                self.targeting.salvage_visited.push(id);
+            }
         }
         self.auto_docking = None;
         self.targeting.scanner = true;
         self.targeting.pilot_override = false;
         self.targeting.filter = filter;
         self.targeting.origin = Some(origin);
+        if next != self.targeting.selected {
+            self.clear_isolation_arm();
+            self.interrupt_orbital_reading();
+        }
         self.targeting.selected = next;
         self.targeting.size = size;
         self.targeting.work_status = None;
@@ -412,12 +506,42 @@ impl World {
         Ok(next.is_some())
     }
 
+    pub(in crate::flight) fn targeting_is_manual_for_practice(&self) -> bool {
+        self.targeting.selected.is_none() || self.manual_scanner_target()
+    }
     pub fn manual_scanner_target(&self) -> bool {
         self.targeting.scanner
             && self.targeting.selected.is_some()
             && (self.targeting.manual
                 || self.targeting.pilot_override
                 || self.targeting_tier().is_none())
+    }
+
+    fn scanner_orientation_only(&self) -> bool {
+        self.targeting.scanner && self.targeting.orientation_only
+    }
+
+    /// Choose what the computer may do when scanner assistance is engaged.
+    pub fn toggle_orientation_only(&mut self) -> Result<bool, &'static str> {
+        if self.is_paused() {
+            return Err("Resume flight to change targeting");
+        }
+        if self.targeting_origin().is_none() {
+            return Err("Target assistance unavailable");
+        }
+        if self.targeting_tier().is_none() {
+            return Err("Fit a targeting core for orientation assistance");
+        }
+        self.targeting.orientation_only = !self.targeting.orientation_only;
+        if self.scanner_orientation_only() {
+            self.mark_released_fragment();
+            if self.targeting_station_selected() {
+                self.auto_docking = None;
+            }
+            self.targeting.work_status = None;
+            self.targeting.wreck_avoidance = None;
+        }
+        Ok(self.targeting.orientation_only)
     }
 
     /// The pilot can operate real fitted work equipment while using steering assistance.
@@ -431,7 +555,11 @@ impl World {
         let is_work = match candidate {
             Candidate::Work(_) => true,
             Candidate::Ship(ship) => ship.electrical_disabled,
-            Candidate::Station(..) => false,
+            Candidate::Station(..)
+            | Candidate::Recorder(..)
+            | Candidate::Outlook(_)
+            | Candidate::Survey(_)
+            | Candidate::Rescue(..) => false,
         };
         is_work && self.automatic_work_target(candidate).is_none()
     }
@@ -481,6 +609,7 @@ impl World {
     pub(super) fn station_docking_assistance(&self) -> bool {
         self.targeting_station_selected()
             && !self.manual_scanner_target()
+            && !self.scanner_orientation_only()
             && self
                 .targeting_tier()
                 .is_some_and(|t| t >= TargetingTier::Docking)
@@ -525,6 +654,13 @@ impl World {
         } else {
             Vec::new()
         };
+        if matches!(filter, TargetFilter::Salvage | TargetFilter::All) {
+            candidates.extend(
+                self.rescue_actors()
+                    .into_iter()
+                    .map(|actor| Candidate::Rescue(origin, actor)),
+            );
+        }
         if filter != TargetFilter::Ships {
             candidates.extend(
                 self.work_targets()
@@ -555,7 +691,11 @@ impl World {
             self.targeting.selected,
             Some(TargetIdentity::Station { .. })
         );
+        let previous = self.targeting.selected;
         let selected = self.targeting.cycle(origin, tier, viewport.size, ordered);
+        if previous != selected {
+            self.interrupt_orbital_reading();
+        }
         self.targeting.scanner = false;
         if (station_was_selected || selected.is_some())
             && !matches!(selected, Some(TargetIdentity::Station { .. }))
@@ -590,6 +730,8 @@ impl World {
     }
 
     pub fn cancel_targeting(&mut self) {
+        self.clear_isolation_arm();
+        self.interrupt_orbital_reading();
         if matches!(
             self.targeting.selected,
             Some(TargetIdentity::Station { .. })
@@ -624,12 +766,29 @@ impl World {
             return None;
         }
         let fitted = self.targeting_tier();
+        if let TargetIdentity::Rescue(identity, body) = selected {
+            if identity != origin
+                || !(self.targeting.scanner
+                    || matches!(
+                        self.targeting.filter,
+                        TargetFilter::Salvage | TargetFilter::All
+                    ) && fitted.is_some())
+            {
+                return None;
+            }
+            return self
+                .rescue_actors()
+                .into_iter()
+                .find(|a| a.body == body)
+                .map(|a| (fitted, Candidate::Rescue(origin, a)));
+        }
         if self.targeting.scanner {
             if let TargetIdentity::Work(WorkTargetId::Asteroid(id)) = selected {
                 // Only a previously acquired automated mining job can follow ore after
                 // its parent disappears. A fresh scanner pass lists the fragment itself.
-                let retain_source =
-                    !self.manual_scanner_target() && self.work_targeting_fit().mining;
+                let retain_source = !self.manual_scanner_target()
+                    && !self.scanner_orientation_only()
+                    && self.work_targeting_fit().mining;
                 return self
                     .available_work_contacts(retain_source)
                     .into_iter()
@@ -656,6 +815,20 @@ impl World {
             .map(|c| (fitted, c))
     }
 
+    pub(super) fn selected_recorder(&self, visit: u64) -> bool {
+        self.targeting.scanner
+            && self.targeting.selected == Some(TargetIdentity::CrewRecorder { visit })
+            && self.targeting.origin == self.combat_identity()
+    }
+    pub(super) fn selected_orbital_target(&self) -> Option<TargetIdentity> {
+        match self.targeting.selected? {
+            TargetIdentity::Outlook(_) | TargetIdentity::Survey(_) => {
+                self.current_target().map(|(_, target)| target.identity())
+            }
+            _ => None,
+        }
+    }
+
     pub fn targeting_station_selected(&self) -> bool {
         matches!(
             self.targeting.selected,
@@ -678,7 +851,7 @@ impl World {
     }
 
     fn automatic_work_target(&self, candidate: Candidate) -> Option<WorkTarget> {
-        if self.manual_scanner_target() {
+        if self.manual_scanner_target() || self.scanner_orientation_only() {
             return None;
         }
         if self.targeting.scanner
@@ -686,7 +859,8 @@ impl World {
         {
             let fit = self.work_targeting_fit();
             if !match work.id {
-                WorkTargetId::Wreck(_) => fit.salvage,
+                WorkTargetId::Feeder(_) => false,
+                WorkTargetId::Pell(_) | WorkTargetId::Wreck(_) => fit.salvage,
                 _ => fit.mining,
             } {
                 return None;
@@ -726,6 +900,7 @@ impl World {
         }
         if !self.targeting.scanner
             || self.manual_scanner_target()
+            || self.scanner_orientation_only()
             || self.targeting_tier()? < TargetingTier::Advanced
         {
             return None;
@@ -866,7 +1041,7 @@ impl World {
                     }
                 }
                 WorkTargetId::Wreck(id) => self.auto_salvage_tick(id),
-                WorkTargetId::Ore(_) => return,
+                WorkTargetId::Feeder(_) | WorkTargetId::Pell(_) | WorkTargetId::Ore(_) => return,
             }
         });
     }
@@ -904,7 +1079,8 @@ impl World {
             return input;
         };
         let mut aim = work.map_or_else(|| target.position(), |work| work.position);
-        let collecting = work.is_some_and(|w| matches!(w.id, WorkTargetId::Ore(_)));
+        let collecting =
+            work.is_some_and(|w| matches!(w.id, WorkTargetId::Ore(_) | WorkTargetId::Pell(_)));
         if !collecting && let Some(standoff) = work.and_then(|w| self.work_standoff(w)) {
             let delta = offset(aim, player.position);
             if delta.dot(delta).sqrt() < standoff - 0.25 {
@@ -978,6 +1154,52 @@ impl World {
             _ => None,
         };
         let (mode, guidance, pose, model, status, fields) = match candidate {
+            Candidate::Survey(marker) => {
+                let readings = self.survey_readings();
+                let mut fields = vec![("Readings", format!("{readings}/3"))];
+                if let Some(lost) = self.survey_unread_loss() {
+                    fields.push(("Lost target", format!("{lost}: cancel at Avenor")));
+                } else if usize::from(marker.id.ordinal) == readings {
+                    fields.push((
+                        "Hold aim",
+                        format!("{:.1}/12 s", self.survey_elapsed_ticks() as f64 / 60.0),
+                    ));
+                }
+                (
+                    TargetMode::Outlook,
+                    "Survey marker",
+                    marker.pose,
+                    Some(marker.id.label()),
+                    Some("Consented orbital survey"),
+                    fields,
+                )
+            }
+            Candidate::Rescue(_, actor) => (
+                TargetMode::Rescue,
+                "Align lower scoop",
+                actor.pose,
+                Some(actor.body.name()),
+                Some("Cedamar rescue"),
+                vec![("Intake", "45 m below, 55 m forward, at most 15 m/s".into())],
+            ),
+            Candidate::Outlook(marker) => {
+                let readings = self.outlook_reading_count();
+                let mut fields = vec![("Readings", format!("{readings}/3"))];
+                if usize::from(marker.id.ordinal()) == readings
+                    && !self.outlook_unread_marker_lost()
+                {
+                    let seconds = self.outlook_dwell_ticks() as f64 / 60.0;
+                    fields.push(("Hold aim", format!("{seconds:.1}/12 s")));
+                }
+                (
+                    TargetMode::Outlook,
+                    "View marker",
+                    marker.pose,
+                    Some(marker.id.label()),
+                    Some("Orbital Outlook"),
+                    fields,
+                )
+            }
             Candidate::Ship(actor) => {
                 let identified = tier >= TargetingTier::Identification;
                 let model = identified.then_some(match actor.hull_id {
@@ -1018,6 +1240,22 @@ impl World {
                     model,
                     status,
                     ship_fields(actor, tier, local_system),
+                )
+            }
+            Candidate::Recorder(_, pose) => {
+                let p = super::flight_pose(self.state.position, self.state.orientation)?;
+                let delta = offset(pose.position, p.position);
+                (
+                    TargetMode::Tracking,
+                    if self.recorder_identified() {
+                        "Fly a slow scoop pass beneath the nose"
+                    } else {
+                        "Face the recorder at 250–1,500 m"
+                    },
+                    pose,
+                    Some("SH058"),
+                    Some("SENN archive property"),
+                    vec![("Range", format!("{:.0} m", delta.dot(delta).sqrt()))],
                 )
             }
             Candidate::Station(_, pose) => {
@@ -1065,6 +1303,8 @@ impl World {
                 let (model, guidance) = match work.role {
                     WorkTargetRole::RockHold => ("Asteroid", "Rock guidance"),
                     WorkTargetRole::OreTracking => ("Ore", "Ore tracking"),
+                    WorkTargetRole::IsolationContact => ("Renas feeder", "Programmer contact"),
+                    WorkTargetRole::DepotRecovery => ("PELL", "Depot recovery"),
                     WorkTargetRole::WreckTracking => ("Wreck", "Wreck tracking"),
                 };
                 let mut pose = RigidPose {
@@ -1082,7 +1322,8 @@ impl World {
                 // The selected work record can follow a released fragment away from its rock.
                 let kind = match work.id {
                     WorkTargetId::Asteroid(_) => Some("rock"),
-                    WorkTargetId::Ore(_) => Some("cargo"),
+                    WorkTargetId::Feeder(_) => Some("feeder"),
+                    WorkTargetId::Pell(_) | WorkTargetId::Ore(_) => Some("cargo"),
                     WorkTargetId::Wreck(_) => None,
                 };
                 let fields = match (identified, kind) {
@@ -1112,6 +1353,8 @@ impl World {
             mode,
             guidance: if self.manual_scanner_target() {
                 "Manual target"
+            } else if self.scanner_orientation_only() {
+                "Orientation only"
             } else {
                 guidance
             },
@@ -1275,6 +1518,124 @@ mod tests {
     }
 
     #[test]
+    fn fleet_identification_requires_live_selected_ship_and_durable_publication() {
+        let mut world = fitted(TargetingTier::Identification);
+        let actor = actual_ship(&mut world);
+        let tick = world.snapshot().tick;
+        assert!(
+            world
+                .prepare_visible_ship(actor.id, tick)
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            world
+                .cycle_targeting(tick, viewport(vec![actor.id]))
+                .unwrap()
+        );
+        assert_eq!(world.unidentified_selected_ship().unwrap().id, actor.id);
+        for view in [FlightView::Rear, FlightView::Left, FlightView::Right] {
+            world.request_flight_view(view, tick).unwrap();
+            assert_eq!(
+                world.targeting_snapshot().unwrap().identity,
+                TargetIdentity::Ship(actor.id)
+            );
+            assert!(world.unidentified_selected_ship().is_none());
+            assert!(
+                world
+                    .prepare_visible_ship(actor.id, tick)
+                    .unwrap()
+                    .is_none()
+            );
+            assert_eq!(world.identified_ship_count(), 0);
+        }
+        world.request_flight_view(FlightView::Front, tick).unwrap();
+        // The selected trader can initially be outside the camera. Fly the real
+        // fitted tracker until a hull triangle enters the current front viewport.
+        let mut acquired = false;
+        for _ in 0..900 {
+            if world
+                .prepare_visible_ship(actor.id, world.snapshot().tick)
+                .unwrap()
+                .is_some()
+            {
+                acquired = true;
+                break;
+            }
+            world.step(FlightInput::default()).unwrap();
+        }
+        assert!(acquired, "trader never entered the front viewport");
+        let tick = world.snapshot().tick;
+
+        assert!(
+            world
+                .prepare_visible_ship(actor.id, tick + 1)
+                .unwrap()
+                .is_none()
+        );
+        let opening = world.save_bytes().unwrap();
+        let pending = world.prepare_visible_ship(actor.id, tick).unwrap().unwrap();
+        assert_eq!(
+            pending.publish_with(|_| Err::<(), _>("read-only store")),
+            Err("read-only store")
+        );
+        assert_eq!(world.save_bytes().unwrap(), opening);
+        let bytes = world
+            .prepare_visible_ship(actor.id, tick)
+            .unwrap()
+            .unwrap()
+            .publish_with(|data| Ok::<_, ()>(data.to_vec()))
+            .unwrap();
+        assert_eq!(world.identified_ship_count(), 1);
+        assert!(world.unidentified_selected_ship().is_none());
+        assert_eq!(world.save_bytes().unwrap(), bytes);
+        let mut snapshot = world.snapshot();
+        let mut pose = crate::save::Writer::new();
+        crate::flight::practice::RecordedPose::from_snapshot(snapshot).encode(&mut pose);
+        let [x, y, z, w] = snapshot.orientation;
+        snapshot.orientation = [-z, w, x, -y];
+        let mut reversed = crate::save::Writer::new();
+        crate::flight::practice::RecordedPose::from_snapshot(snapshot).encode(&mut reversed);
+        world.step(FlightInput::default()).unwrap();
+        let history = world.save_bytes().unwrap();
+        let tag = history.windows(8).rposition(|w| w == b"MFLD0001").unwrap();
+        let at = tag
+            + history[tag..]
+                .windows(pose.bytes.len())
+                .position(|w| w == pose.bytes)
+                .unwrap();
+        for bad_view in [false, true] {
+            let mut damaged = history.clone();
+            if bad_view {
+                damaged[tag + 10] = 1;
+            } else {
+                damaged[at..at + pose.bytes.len()].copy_from_slice(&reversed.bytes);
+            }
+            let end = damaged.len() - 8;
+            let hash = crate::save::checksum(&damaged[..end]);
+            damaged[end..].copy_from_slice(&hash.to_le_bytes());
+            assert!(World::from_save_bytes(&damaged).is_err());
+        }
+        let cold = World::from_save_bytes(&bytes).unwrap();
+        assert_eq!(cold.identified_ship_count(), 1);
+        assert!(cold.targeting_snapshot().is_none());
+        let mut basic = fitted(TargetingTier::Basic);
+        let actor = actual_ship(&mut basic);
+        let tick = basic.snapshot().tick;
+        assert!(
+            basic
+                .cycle_targeting(tick, viewport(vec![actor.id]))
+                .unwrap()
+        );
+        assert!(
+            basic
+                .prepare_visible_ship(actor.id, tick)
+                .unwrap()
+                .is_none()
+        );
+    }
+
+    #[test]
     fn basic_uses_measured_front_only_and_keeps_the_live_identity_after_view_change() {
         let mut world = fitted(TargetingTier::Basic);
         let actor = actual_ship(&mut world);
@@ -1415,6 +1776,107 @@ mod tests {
         assert!(world.auto_docking_active());
         world.cancel_targeting();
         assert!(!world.auto_docking_active());
+    }
+
+    #[test]
+    fn orientation_only_keeps_the_rock_centred_and_the_pilot_in_charge_of_work() {
+        let mut world = fitted(TargetingTier::Advanced);
+        launch(&mut world);
+        assert!(world.toggle_orientation_only().unwrap());
+        assert!(
+            world
+                .cycle_mining_contact(world.snapshot().tick, [1280, 720])
+                .unwrap()
+        );
+        let rock = world.selected_work_target().unwrap();
+        let work_count = world.mining.work_count();
+        let fit = world.modular_equipment_snapshot().unwrap();
+        let speed = world.snapshot().speed;
+        let angle_to_rock = |world: &World| {
+            let state = world.snapshot();
+            let pose = super::super::flight_pose(state.position, state.orientation).unwrap();
+            let direction = pose
+                .orientation
+                .inverse_coordinates(offset(rock.position, pose.position));
+            direction
+                .x
+                .hypot(direction.y)
+                .atan2(direction.z)
+                .to_degrees()
+        };
+        let initial_angle = angle_to_rock(&world);
+        assert!(
+            initial_angle > 1.0,
+            "rock must start off-axis: {initial_angle}°"
+        );
+        for _ in 0..12 {
+            world.step(FlightInput::default()).unwrap();
+            assert_eq!(
+                world.targeting_snapshot().unwrap().guidance,
+                "Orientation only"
+            );
+            assert_eq!(world.selected_work_target().unwrap().id, rock.id);
+            assert!(world.pilot_operates_selected_tool());
+            assert_eq!(world.automatic_work_status(), None);
+        }
+        let final_angle = angle_to_rock(&world);
+        assert!(
+            final_angle < initial_angle,
+            "angle to rock: {initial_angle}° -> {final_angle}°"
+        );
+        assert_eq!(world.snapshot().speed, speed);
+        assert_eq!(world.mining.work_count(), work_count);
+        assert_eq!(world.modular_equipment_snapshot().unwrap().items, fit.items);
+        let throttle = FlightInput {
+            throttle: 0.5,
+            ..FlightInput::default()
+        };
+        assert_eq!(
+            world.targeting_flight_input(throttle).throttle,
+            throttle.throttle
+        );
+        assert!(!world.manual_scanner_target());
+        let manual = FlightInput {
+            roll: 0.5,
+            ..FlightInput::default()
+        };
+        assert_eq!(world.targeting_flight_input(manual), manual);
+        assert!(world.manual_scanner_target());
+        assert!(world.toggle_scanner_assistance().unwrap());
+        assert_eq!(
+            world.targeting_snapshot().unwrap().guidance,
+            "Orientation only"
+        );
+        assert!(!world.toggle_orientation_only().unwrap());
+        world.step(FlightInput::default()).unwrap();
+        assert!(world.automatic_work_status().is_some());
+        assert_eq!(world.selected_work_target().unwrap().id, rock.id);
+    }
+
+    #[test]
+    fn orientation_only_interrupts_and_resumes_station_docking_on_the_same_mark() {
+        let mut world = fitted(TargetingTier::Docking);
+        launch(&mut world);
+        let tick = world.snapshot().tick;
+        for _ in 0..world.scanner_targets().len() {
+            assert!(world.cycle_scanner_target(tick, [1280, 720]).unwrap());
+            if world.targeting_station_selected() {
+                break;
+            }
+        }
+        assert!(world.targeting_station_selected());
+        world.step(FlightInput::default()).unwrap();
+        assert!(world.auto_docking_active());
+        let mark = world.targeting_snapshot().unwrap().identity;
+        assert!(world.toggle_orientation_only().unwrap());
+        for _ in 0..5 {
+            world.step(FlightInput::default()).unwrap();
+            assert!(!world.auto_docking_active());
+            assert_eq!(world.targeting_snapshot().unwrap().identity, mark);
+        }
+        assert!(!world.toggle_orientation_only().unwrap());
+        world.step(FlightInput::default()).unwrap();
+        assert!(world.auto_docking_active());
     }
 
     #[test]

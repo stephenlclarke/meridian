@@ -1,0 +1,21 @@
+{
+  "platform": "Linux aarch64 GNU in the local Ubuntu VM",
+  "toolchain": "rustc 1.99.0 (b940084d7 2026-09-28)",
+  "captureCommit": "ec69a6b288ff7bd0dc1f37148a17d7b2948b0820",
+  "captureTree": "c1bf670e0b23690e99203b150fb1ff83e4562af3",
+  "producer": "existing native public-command route with a diagnostic checkpoint export",
+  "driverSHA256": "386ec4fdf2acc4895c84f707b94b8e28ece73a22adc37706384d7712a8f9efa5",
+  "captureLogSHA256": "81bd90fe067a89a7ca671383cdfd19b5ed74604be4c48a8c0cfe3b6aa62bd0ef",
+  "canonicalSHA256": {
+    "avenor-before-loan.meridian": "935ae27728178f0d1937201918fe91babc0c398757b7c5ed653cef26bf370294",
+    "avenor-before-return.meridian": "6ca2603d0c1bd630fc5adc7e66882cef49d7745fe9de91777b3d9f7b5f8a8b84",
+    "renas-primary-approach.meridian": "0fc58a0ee1f6051ee3573045289c909b46a175b47e663b6c545a02243fbfe68d",
+    "renas-reserve-approach.meridian": "7d4b940ef1c7f68feee6cd8ca6a85051a5449440f7b3313ead89765634cb62bc"
+  },
+  "nativeSHA256": {
+    "avenor-before-loan.meridian": "935ae27728178f0d1937201918fe91babc0c398757b7c5ed653cef26bf370294",
+    "avenor-before-return.meridian": "6df6a8f97560449208dd18bed33349f98b3aa15d471e5b5f143c2d72bcb2e099",
+    "renas-primary-approach.meridian": "7973f75f86c14e1872a04b71ebf8a4e9ca759c0b7a0b0bba3760b27839227100",
+    "renas-reserve-approach.meridian": "90169da0be3ecdcb490b9808306b698b328c3b7602982b311be9814df16f6401"
+  }
+}

@@ -1,0 +1,178 @@
+{
+  "definition": "l337.contract/isolation-work",
+  "revision": "0d8cc9ebe0018bf74b0d9fa10ef23b70339dd6b0",
+  "pins": [
+    {
+      "path": "Sources/L337Core/Display.swift",
+      "sha256": "8ce71478968772b2bf78176ba05464c179faf60621261a052bc924ae19f8152b"
+    },
+    {
+      "path": "Sources/L337Core/NativeIsolationAvailability.swift",
+      "sha256": "e940102caa314ebe172fa5ef91f70a1233cde01338f18b1b0592cc1370858c09"
+    },
+    {
+      "path": "Sources/L337Core/NativeIsolationContactMechanism.swift",
+      "sha256": "a5895061a7d56a6a633fbef6d10cc6022b70748002dd4dd09e9db3351cd64617"
+    },
+    {
+      "path": "Sources/L337Core/NativeIsolationContractRuntime.swift",
+      "sha256": "0725b3bde5b1081fa8709cea18724a497d487d3837269b7c41f99962fcf73047"
+    },
+    {
+      "path": "Sources/L337Core/NativeIsolationContractTerminal.swift",
+      "sha256": "23fbc3ac7ccbe6d8d6a61c90aef5d918a772d5f9ffaa4156b2d682577f43d3fd"
+    },
+    {
+      "path": "Sources/L337Core/NativeIsolationLeafValidation.swift",
+      "sha256": "5f5c4c33ace82eb34a79788b6515a447885b38c185dbbd4ff95880480b64611b"
+    },
+    {
+      "path": "Sources/L337Core/NativeIsolationMissionGallery.swift",
+      "sha256": "388c33a0b9cb7b2f4795e1453423ebd1b13092fba0085b595a6b4f2e5a3b5b95"
+    },
+    {
+      "path": "Sources/L337Core/NativeIsolationPackDirectories.swift",
+      "sha256": "c705b5ae79f492bc9653cecd6d57da0008295083ae5598a39a03be0cce1c074e"
+    },
+    {
+      "path": "Sources/L337Core/NativeIsolationProgrammerCustody.swift",
+      "sha256": "923cfa0839d5af7defe7690bd07ef708d49fb1193e3462c90c279c3d22c41ba1"
+    },
+    {
+      "path": "Sources/L337Core/NativeIsolationProgrammerDefinition.swift",
+      "sha256": "ea0a582b595b874fda5b5272eee27405641aa4f4fcfec674a8de97aea5046746"
+    },
+    {
+      "path": "Sources/L337Core/NativeIsolationProgrammerLoss.swift",
+      "sha256": "befb723b52c9477ceb4a723119407549c1b437ce55b65b9849fc116b86c56271"
+    },
+    {
+      "path": "Sources/L337Core/NativeIsolationProgrammerRuntime.swift",
+      "sha256": "48652af581763a46716ef33680239ff9739d61ea11d262f82b40c30566cde09f"
+    },
+    {
+      "path": "Sources/L337Core/NativeIsolationRead.swift",
+      "sha256": "e0670c59f6dccb4328cecf1eddf57117e67781ef9c532e460b5741746a11a00f"
+    },
+    {
+      "path": "Sources/L337Core/NativeIsolationWork.swift",
+      "sha256": "e94d63283eecc1405d7fee1a815a042f0eb7499e5226860df82deca6784450e0"
+    },
+    {
+      "path": "Sources/L337Core/NativeIsolationWorkContact.swift",
+      "sha256": "6e1f96153f74ad622aecd88625ef5f4fa94791d4754226b0d2ef6b4bd604a40c"
+    },
+    {
+      "path": "Sources/L337Core/NativeIsolationWorkDisplay.swift",
+      "sha256": "6f915499c74cec103cc83051b41fd2cdfd1db3dbc147339d098e8fbae3526460"
+    },
+    {
+      "path": "Sources/L337Core/NativeIsolationWorkParent.swift",
+      "sha256": "ed85db5d6eba4ba6ea44f8991124d6fd89efaa2a91f28fb0535a04ecf76e4104"
+    },
+    {
+      "path": "Sources/L337Core/NativeIsolationWorkParentBoard.swift",
+      "sha256": "3e404c228dd6a427983f4b163e2434f0dd39e5c76941d2a7d40915d90d815508"
+    },
+    {
+      "path": "Sources/L337Core/NativeIsolationWorkParentSave.swift",
+      "sha256": "9ea97864a21f32e3db0cf5145ac0862373f7a90add9bd8186c528c465925df69"
+    },
+    {
+      "path": "Sources/L337Core/NativeIsolationWorkProducer.swift",
+      "sha256": "5dff7dccd6cf38bcee8fb9c2b69a4af36fd56dc40b64532e578e9d183902f23e"
+    },
+    {
+      "path": "Sources/L337Core/NativeIsolationWorkRuntime.swift",
+      "sha256": "a821a500fc81626d0aeaaaa7c395a83a973eca24385ea45e046c7a24bbc7401b"
+    },
+    {
+      "path": "Sources/L337Core/NativeIsolationWorkSave.swift",
+      "sha256": "8cd6e5c227dd712a92f6f5e24201d72e8eb37af9aa8a27cc2397233f7cbf2cc6"
+    },
+    {
+      "path": "Sources/L337Core/NativeIsolationWorkSource.swift",
+      "sha256": "2aec728554d322bb9c71f4e4fc93e60e5b86de57971d3a0ba91cf0b745db0e70"
+    },
+    {
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-isolation-work-source/manifest.toml",
+      "sha256": "de5c78dc3ffbfc6e612d741d1c5994f5bd7dfa0773c5fb9ab6e25bdf04958ea8"
+    },
+    {
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-isolation-work-source/models/enclosure.json",
+      "sha256": "d28ebbe9f635af988bccf2335ea7ce61c0b2dd523dc04ad3164e3c92dd52cd64"
+    },
+    {
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-isolation-work-source/scripts/main.lua",
+      "sha256": "5b3bf5517094242208715b93978f02b74166ca20061a77e7d81519d916dc9ab5"
+    },
+    {
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-isolation-work/manifest.toml",
+      "sha256": "fe63ad249e1a7a959db6549086a579d59b19499ff8d5171e29c56d733300249d"
+    },
+    {
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-isolation-work/scripts/main.lua",
+      "sha256": "676a74cde9ac2cb4c21e0cd463df7f9ee6d52dfe0e67f23a918b92344975bed4"
+    },
+    {
+      "path": "Sources/L337Core/ScriptEncounters.swift",
+      "sha256": "f28341df0770fa18672e81bbc22f63723255f3a7d6ba2dec7ac4f2dadae4c49c"
+    },
+    {
+      "path": "Sources/L337Core/ScriptNPCRendering.swift",
+      "sha256": "fcff3e88c3631f40f59e0242847614abbdc778d796dec5d1233be2c3ecd22247"
+    },
+    {
+      "path": "Sources/L337Core/ShipRendering.swift",
+      "sha256": "148bd45b11ed0cc7169f748b93256d9368cc32f22d5630f8639253368599325a"
+    },
+    {
+      "path": "Tests/L337CoreTests/NativeIsolationContractUnitTests.swift",
+      "sha256": "07568eee0678bbe7c6dd14ae0867c5c608b111189f8a7ee0f1a5fd180f9580e2"
+    },
+    {
+      "path": "Tests/L337CoreTests/NativeIsolationDryCircuitUnitTests.swift",
+      "sha256": "e1678ae9566a55ab3139b7ed64f172d4fb3c3a1e02e65cd61eeb6217022a05f6"
+    },
+    {
+      "path": "Tests/L337CoreTests/NativeIsolationEpochUnitTests.swift",
+      "sha256": "b5e0404b63a82073abe6b79d0917c276bf121590707222fccd2780f608aee327"
+    },
+    {
+      "path": "Tests/L337CoreTests/NativeIsolationLoadAssertions.swift",
+      "sha256": "53a244059acfc4342a289c76cf85b2c21d7542ff69c53c7ab315c446d2c06118"
+    },
+    {
+      "path": "Tests/L337CoreTests/NativeIsolationMissionGalleryUnitTests.swift",
+      "sha256": "8f36d0ecb5d9bce2f2afb91fd4027edcc0646242a5e1b813015be6ddc150abc1"
+    },
+    {
+      "path": "Tests/L337CoreTests/NativeIsolationProgrammerUnitTests.swift",
+      "sha256": "43fab00635c2995883fb963b4fc1465b38ea04320409695e69ef6ba757093373"
+    },
+    {
+      "path": "Tests/L337CoreTests/NativeIsolationPublicationAssertions.swift",
+      "sha256": "06656548d74102f30833d7ac07fa5831f4168715b3de7da022421665e5d79247"
+    },
+    {
+      "path": "Tests/L337CoreTests/NativeIsolationResumeUnitTests.swift",
+      "sha256": "5d8ce9bf6602aa3778a942248501905a9ca12ee5821c33c26c2de8cfc607e3bd"
+    },
+    {
+      "path": "Tests/L337CoreTests/NativeIsolationSurfaceSpeedUnitTests.swift",
+      "sha256": "37ed103b5cf4e055590d6f69a976f62fa6969fc74ab46ec2a9cb903fd011c106"
+    },
+    {
+      "path": "Tests/L337CoreTests/NativeIsolationWorkParentUnitTests.swift",
+      "sha256": "0dfef0e799936c11a8c1efcd1aacd22866c52f28ec90c331b60ebaab72a3efdf"
+    },
+    {
+      "path": "Tests/L337CoreTests/NativeIsolationWorkUnitTests.swift",
+      "sha256": "1f4da69621d5da2894c77548d5ba317a1e22cbf374943138f35c562c2de23589"
+    },
+    {
+      "path": "docs/meridian/missions/gameplay/G11-ISOLATION-WORK.md",
+      "sha256": "1d65dc708289fd887bdabe6da10e9fc7cd8b5b4ebbd85241ff7d3508309476bf"
+    }
+  ]
+}

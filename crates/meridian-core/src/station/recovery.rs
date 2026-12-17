@@ -11,6 +11,7 @@ use std::sync::OnceLock;
 pub enum RecoveryModel {
     SalamanderCradle,
     MuskoxPackage,
+    RenasFeeder,
 }
 
 pub struct RecoveryMesh {
@@ -27,12 +28,52 @@ impl RecoveryModel {
     pub fn mesh(self) -> Option<&'static RecoveryMesh> {
         static CRADLE: OnceLock<Option<RecoveryMesh>> = OnceLock::new();
         static PACKAGE: OnceLock<Option<RecoveryMesh>> = OnceLock::new();
+        static FEEDER: OnceLock<Option<RecoveryMesh>> = OnceLock::new();
         match self {
             Self::SalamanderCradle => CRADLE.get_or_init(load_cradle),
             Self::MuskoxPackage => PACKAGE.get_or_init(load_package),
+            Self::RenasFeeder => FEEDER.get_or_init(load_feeder),
         }
         .as_ref()
     }
+}
+
+// ScriptEncounters defaults an unspecified hull to Cobra. ScriptNPCRendering
+// uses its cyan, non-emissive ink when the original model has no materials.
+fn load_feeder() -> Option<RecoveryMesh> {
+    #[derive(Deserialize)]
+    struct Enclosure {
+        vertices: Vec<[f64; 3]>,
+        faces: [[usize; 4]; 6],
+    }
+    let source: Enclosure = serde_json::from_slice(include_bytes!(
+        "../../../../integration/g11-external-isolation/enclosure.json"
+    ))
+    .ok()?;
+    let faces = source
+        .faces
+        .into_iter()
+        .flat_map(|[a, b, c, d]| [[a, b, c], [a, c, d]])
+        .collect();
+    RecoveryMesh::new(
+        source.vertices,
+        faces,
+        1.0,
+        vec![Material {
+            name: "Native fallback".into(),
+            rgb: [0, 255, 255],
+            alpha: 255,
+            emissive: false,
+        }],
+        vec![0; 12],
+        vec![
+            FaceTexture {
+                texture: None,
+                uv: [[0.; 2]; 3]
+            };
+            12
+        ],
+    )
 }
 
 fn load_cradle() -> Option<RecoveryMesh> {

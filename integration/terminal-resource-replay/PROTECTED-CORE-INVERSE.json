@@ -1,0 +1,52 @@
+{
+  "base": "f31b296d11cfcde221ce82fb8b1f5af29573486e",
+  "files": {
+    "flight/damage.rs": {
+      "beforeSHA256": "9e37da79379e1b5b55c1e020038959da730fb6123c55755f097eb5c89c4f4146",
+      "afterSHA256": "c219ee98feb68f5ed83573535c3e59b2415cd41cec918b31618ab2b799e05cbf",
+      "hunks": [
+        {
+          "offset": 37662,
+          "before": "        );\n",
+          "after": "        )?;\n"
+        },
+        {
+          "offset": 39761,
+          "before": "    );\n",
+          "after": "    )?;\n"
+        },
+        {
+          "offset": 39785,
+          "before": "fn advance_with_rate(pools: &mut Pools, start: u64, elapsed: u64, recharge: u16, capacity: u16) {\n",
+          "after": "fn advance_with_rate(\n    pools: &mut Pools,\n    start: u64,\n    elapsed: u64,\n    recharge: u16,\n    capacity: u16,\n) -> Result<(), SaveError> {\n    if elapsed != 0 && !pools.pulse.alive() {\n        return Err(INVALID);\n    }\n"
+        },
+        {
+          "offset": 40221,
+          "before": "",
+          "after": "    Ok(())\n"
+        },
+        {
+          "offset": 41366,
+          "before": "    advance_with_rate(\n        pools,\n        0,\n        elapsed,\n        7,\n        super::weapons::ENERGY_CAPACITY_HUNDREDTHS,\n",
+          "after": "    assert_eq!(\n        advance_with_rate(\n            pools,\n            0,\n            elapsed,\n            7,\n            super::weapons::ENERGY_CAPACITY_HUNDREDTHS\n        ),\n        Ok(())\n"
+        }
+      ]
+    },
+    "flight/damage/tests.rs": {
+      "beforeSHA256": "ca86706fd71247aa9ffbd1f159af937a3efa072e12b6cad8e1549e8fd1dd5c9c",
+      "afterSHA256": "edd54b81d786e2f0e69149982c0bccb1d77578145f484337cbcc5effedbebec4",
+      "hunks": [
+        {
+          "offset": 5328,
+          "before": "",
+          "after": "    assert_eq!(replay(&events, 2), Err(INVALID));\n    let mut later_berth = events.clone();\n    later_berth.push((2, 0, 0, Effect::Berth));\n    assert_eq!(replay(&later_berth, 2), Err(INVALID));\n"
+        },
+        {
+          "offset": 5710,
+          "before": "",
+          "after": "#[test]\nfn solar_death_freezes_the_last_physical_tick() {\n    let events = [(4, 4, 0, Effect::SolarFatal)];\n    assert!(!ok(replay(&events, 4)).pulse.alive());\n    assert_eq!(replay(&events, 5), Err(INVALID));\n}\n\n"
+        }
+      ]
+    }
+  }
+}

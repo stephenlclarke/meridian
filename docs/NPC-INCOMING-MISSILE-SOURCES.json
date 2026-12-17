@@ -1,0 +1,190 @@
+{
+  "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+  "tree": "68fec574df12ddf74acb14747e0dd6839f478642",
+  "stage": "SOURCE_AUDIT_PREREQUISITE_BLOCKED_NO_RUNTIME_ACTIVATION",
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1071,
+      "sha256": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766",
+      "gitBlob": "b27f022cea044295412849dec93512dad638f08e"
+    },
+    {
+      "path": "NOTICE.md",
+      "bytes": 7601,
+      "sha256": "406570037626edd737b25da0a8cc13cdd57a3223086788715a315d84033a2aaa",
+      "gitBlob": "dfac99b5ecdd21cd5c38c12182b0fdd13a1fef82"
+    },
+    {
+      "path": "Sources/L337Core/NavalCombat.swift",
+      "bytes": 3503,
+      "sha256": "edcec520a9c2941746e565c1d7e34fd6ae256187ca73f4e306ca200f4598dbd5",
+      "gitBlob": "4df7265fb371e56955d5fe7825310e5359ea71ad"
+    },
+    {
+      "path": "Sources/L337Core/NavalShips.swift",
+      "bytes": 1820,
+      "sha256": "d576b4576953351f74151a3db7d10c605e49205d64e7b737631b3f1f54c5ade7",
+      "gitBlob": "d949b7d66a3cddd37cf3a83731115c5cf1fde47e"
+    },
+    {
+      "path": "Sources/L337Core/Geometry.swift",
+      "bytes": 7438,
+      "sha256": "b9751c66c3f6e86f4a0ae541a7dcbcdec2fef526f9570107d7a4cef3da7380bb",
+      "gitBlob": "3810ff536ce81e344e058a2448e5fbe5f29fa3d8"
+    },
+    {
+      "path": "Sources/L337Core/ShipCatalogue.swift",
+      "bytes": 16533,
+      "sha256": "c432109fa323bee519114596af6269f59d8604853e231a616ffad2e9644d8ea5",
+      "gitBlob": "397dada10f448cc62040943d81e8a8a1026b1e97"
+    },
+    {
+      "path": "Sources/L337Core/OriginalFleetR3Data.swift",
+      "bytes": 285755,
+      "sha256": "ceba81e0702526ed3ff0e6e7f28868bae4ab508ae9ac6bfa9f18d63d78d7946a",
+      "gitBlob": "50ee232a826932f9248f2e5aa070f7e099fa70a5"
+    },
+    {
+      "path": "Sources/L337Core/OriginalFleetRuntimeHullSource.swift",
+      "bytes": 5990,
+      "sha256": "8b4f61ac57ea0a45cae20055b244c6863cef534dd0c6fd244ba1523a04e255ce",
+      "gitBlob": "9a7521ba8f79fa78b6568a6c059277a8b683f553"
+    },
+    {
+      "path": "Sources/L337Core/NPCResources.swift",
+      "bytes": 6985,
+      "sha256": "d829716c2742e9a3d748a6e04bdd40225be602468ec776b79b131f77b8795dee",
+      "gitBlob": "66371b88e264f5a603f792fe9f7f391b45098a63"
+    },
+    {
+      "path": "Sources/L337Core/NPCPersistenceLedger.swift",
+      "bytes": 38818,
+      "sha256": "b1da0923d3221dbbef2732385ca73c79e26f14b3af7f729b5f2d9acac5093a62",
+      "gitBlob": "d35b1635031234fcaa1d3b78813f4665b8c1586f"
+    },
+    {
+      "path": "Sources/L337Core/EncounterDirector.swift",
+      "bytes": 11954,
+      "sha256": "4caebad4a88e88ef461622ac65338821f748a27a208e2a3b5d6658758a5998c4",
+      "gitBlob": "0da2f48d92bf460eb8bfeb23a4a5b329776717e7"
+    },
+    {
+      "path": "Sources/L337Core/GameplayAdmission.swift",
+      "bytes": 50222,
+      "sha256": "6b1f00f1e457ad3f707ac4d922d175924941b9d31d8c0503c16675520cd30283",
+      "gitBlob": "5881033fad9a7ea619479d50682d15031ab93106"
+    },
+    {
+      "path": "Sources/L337Core/GameplayOrdnanceRuntime.swift",
+      "bytes": 11500,
+      "sha256": "009f10af6ac4dfaa47dfff16288d6bf0f17eb63e1ec995293451ac19ce7ec999",
+      "gitBlob": "1ac2f0203714ce2d1474de5eacf153eb9513c9b7"
+    },
+    {
+      "path": "Sources/L337Core/GameplayOrdnance.swift",
+      "bytes": 60738,
+      "sha256": "9a853fa3a187a5a7ef7f824d19e27b2fa5787d025b2877db5b15719fb0461bbe",
+      "gitBlob": "8894115c804b1958ec95917597a0d3a5c64afe30"
+    },
+    {
+      "path": "Sources/L337Core/Game.swift",
+      "bytes": 313817,
+      "sha256": "e5b4e30c835d460aa7ca6f77364db0aaeaf877bb9d73bacc162e9111b26e2e17",
+      "gitBlob": "0f94ff0c7bf46d47e65e077cc3c5db37694bd706"
+    },
+    {
+      "path": "Sources/L337Core/CurrentNewtKitSourceConfiguration.swift",
+      "bytes": 7345,
+      "sha256": "26004147b3775da915dcb4bd5dd173f02d35b52163734a7934bc79b3a89b4c01",
+      "gitBlob": "f141ca7c2c612c483095788d5770df7852c2a58b"
+    },
+    {
+      "path": "Sources/L337Core/CurrentNewtKitStock.swift",
+      "bytes": 20623,
+      "sha256": "dad398776d4db7f56ff51b73d8234ad8695a2c2e818ffdf303330bccca26227c",
+      "gitBlob": "39ed76172aa6d332be57c4f6af0b31f2300ed5c3"
+    },
+    {
+      "path": "Tests/L337CoreTests/CurrentNavalHullSourceUnitTests.swift",
+      "bytes": 1535,
+      "sha256": "3615ae5dd69bf6192d08fb386482d7e191a74d58c10f372fc36a9a0150eacee9",
+      "gitBlob": "0d3acaff84078810f47abbe0763d4cc367ab59e1"
+    },
+    {
+      "path": "Tests/L337CoreTests/OriginalFleetRuntimeHullSourceUnitTests.swift",
+      "bytes": 8038,
+      "sha256": "53c204b63a7508f62cad00cdce575efd3c7e0be1f510ad1caab34b62d33c8331",
+      "gitBlob": "a6e48ca4becac7b866de59be1f2312a474fa5fb4"
+    },
+    {
+      "path": "Tests/L337CoreTests/GameplayOrdnanceRuntimeTests.swift",
+      "bytes": 19869,
+      "sha256": "61fdb2cd17f1b1f53622917030031b885ca4c75e5a9127138749a3ef20840ea2",
+      "gitBlob": "bfd58f5102be86f18949486d2c6a1bf1994b6fd2"
+    },
+    {
+      "path": "Tests/L337CoreTests/CurrentNewtNativeClockTests.swift",
+      "bytes": 11711,
+      "sha256": "3f28126668d266c66f259598aeae7b4c54660750d4952dc021ee29439be9bb35",
+      "gitBlob": "87b70e48a5fa83a8109ff0c88664258df6ee1afa"
+    },
+    {
+      "path": "Sources/L337Core/Resources/Ships/SH025.toml",
+      "bytes": 690857,
+      "sha256": "aa8fd7b22b8881d6c4bb1017d981fe8a29907ee8243e4bfe0dfd9215a5c80883",
+      "gitBlob": "ec62ccae9acfc05b92c3c4591f079fc7ba4bf1cf"
+    }
+  ],
+  "shipCensus": {
+    "entries": 171,
+    "shipTree": "81214e262f5e562239fb63e7aced775c804fb5b0",
+    "canonicalPacketFile": "SHIP-MAPPING-CENSUS.json",
+    "bytes": 54199,
+    "sha256": "ba063060633be5ae33b97cbe900e22b4e673cd837b389cc997c99e041c2ca525",
+    "nativeMappings": [
+      {
+        "id": "SH028",
+        "nativeHull": "station",
+        "nativeCombat": null
+      },
+      {
+        "id": "SH031",
+        "nativeHull": "viper",
+        "nativeCombat": null
+      }
+    ]
+  },
+  "independentFacts": {
+    "currentSource": "SH025 Peregrine Mk V",
+    "missileCapacity": 9,
+    "playerRefitInitialMissiles": {
+      "key": "new_refit_initial_missiles",
+      "label": "Initial missiles",
+      "text": "1 missiles",
+      "number": 1,
+      "unit": "missiles",
+      "status": "project choice",
+      "basis": "Retained common project standard-fit/accommodation estimate; not an original authored crew measurement."
+    },
+    "originalNativeFaces": 964,
+    "originalNativeTriangles": 964,
+    "originalRuntimeTriangleMaximum": 512,
+    "npcBirthRounds": "SpaceBody.init -> hull.navalMissiles -> nativeShip(hull)?.nativeCombat?.missiles ?? 0",
+    "originalAmbientPirateArchetype": "sidewinder",
+    "sidewinderNativeMapping": null,
+    "actualNpcLaunch": "requires positive remaining body rounds and actual admission before debit",
+    "tactics": "hostile/live/not-disabled/nonmission; nativeNavalCombat or separate Blackjack; recharge1 then energy<=half, remaining>0, randomByte&31<remaining, no ECM timer",
+    "specialKitParents": [
+      "SH029",
+      "SH005"
+    ],
+    "missingContract": "current qualified SH025 NPC finite owned standard-missile/pylon birth and controller/target authority"
+  },
+  "nonClaims": [
+    "No missing Meridian geometry inferred from old original cap",
+    "No 9-round or player 1-round NPC grant inferred",
+    "Original tests not executed; direct fixture stock not gameplay birth",
+    "No code, new actors, incoming missiles, target receipts, automatic ECM, compiler or native result produced"
+  ]
+}

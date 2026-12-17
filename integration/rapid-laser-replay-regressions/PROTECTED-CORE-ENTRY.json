@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "rapid-laser-replay-regressions",
+  "kind": "inverse",
+  "undoBefore": [
+    "equipment-stock-shield",
+    "fleet-xyzzy-medusa",
+    "historical-mining-resource-contract",
+    "terminal-resource-replay"
+  ],
+  "undoAfter": [],
+  "manifest": "integration/rapid-laser-replay-regressions/PROTECTED-CORE-INVERSE.json",
+  "sha256": "c8615e284e954093617350601500daee4e36de746e75eafa817f9738254c1e42",
+  "base": "d1a787ba95f71823295dd29710986b20dc6f8cd5",
+  "label": "Retain exact rapid laser opening and elapsed resource assertions"
+}

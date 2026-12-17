@@ -1,0 +1,37 @@
+{
+  "base": "7b40e2d71c06f047e11202083a79fc89231c1f6e",
+  "files": {
+    "flight/damage/rapid_energy_tests.rs": {
+      "beforeSHA256": "71640c4a5627e4aa55151e547bf931a67fb6f19ddb4875806be187f42829dbe0",
+      "afterSHA256": "33616e4533a881de734f850ed1c12e6d808fb53fa1734146b66cf9bfef756aae",
+      "hunks": [
+        {
+          "offset": 4260,
+          "before": "    let mut fake_full = before.clone();\n    let pool_start = crate::flight::persistence::pulse_save_start(&world, &fake_full);\n    fake_full[pool_start..pool_start + 2].copy_from_slice(&38000_u16.to_le_bytes());\n    let end = fake_full.len() - 8;\n    let digest = crate::save::checksum(&fake_full[..end]);\n    fake_full[end..].copy_from_slice(&digest.to_le_bytes());\n",
+          "after": "    let pool_start = crate::flight::persistence::pulse_save_start(&world, &before);\n"
+        },
+        {
+          "offset": 4442,
+          "before": "    assert!(still_live.restore_bytes(&fake_full).is_err());\n    assert_eq!(ok(still_live.save_bytes()), live_before_restore);\n    // Negative fixture only: replacing the real Beam spend with Pulse must not create\n    // a valid alternate history even after both cooldowns could have elapsed.\n    let mut bad = ok(World::from_save_bytes(&before));\n    let last = some(Arc::make_mut(&mut bad.damage.events).last_mut());\n    assert_eq!(last.kind, Kind::Laser(OrdinaryWeapon::FrontBeamLaser));\n    last.kind = Kind::Pulse;\n    assert!(bad.save_bytes().is_err());\n",
+          "after": "    for (offset, replacement) in [(0, &38000_u16.to_le_bytes()[..]), (4, &[6_u8][..])] {\n        let mut forged_pool = before.clone();\n        let start = pool_start + offset;\n        forged_pool[start..start + replacement.len()].copy_from_slice(replacement);\n        let end = forged_pool.len() - 8;\n        let digest = crate::save::checksum(&forged_pool[..end]);\n        forged_pool[end..].copy_from_slice(&digest.to_le_bytes());\n        assert!(still_live.restore_bytes(&forged_pool).is_err());\n        assert_eq!(ok(still_live.save_bytes()), live_before_restore);\n    }\n\n    // Keep the actual combat counter and cooldown. A changed spend history must\n    // not stand in for the real ordered paid Beam discharges.\n    #[derive(Clone, Copy, Debug)]\n    enum Change {\n        Delete,\n        Duplicate,\n        SubstitutePulse,\n        AdvanceClock,\n    }\n    for change in [\n        Change::Delete,\n        Change::Duplicate,\n        Change::SubstitutePulse,\n        Change::AdvanceClock,\n    ] {\n        let mut bad = ok(World::from_save_bytes(&before));\n        let events = Arc::make_mut(&mut bad.damage.events);\n        let last = some(events.pop());\n        assert_eq!(last.kind, Kind::Laser(OrdinaryWeapon::FrontBeamLaser));\n        match change {\n            Change::Delete => {}\n            Change::Duplicate => events.extend([last, last]),\n            Change::SubstitutePulse => events.push(super::Event {\n                kind: Kind::Pulse,\n                ..last\n            }),\n            Change::AdvanceClock => events.push(super::Event {\n                clock: last.clock + 1,\n                ..last\n            }),\n        }\n        assert!(bad.save_bytes().is_err(), \"{change:?}\");\n        let poisoned = ok(bad.unchecked_test_save());\n        assert!(still_live.restore_bytes(&poisoned).is_err(), \"{change:?}\");\n        assert_eq!(\n            ok(still_live.save_bytes()),\n            live_before_restore,\n            \"{change:?}\"\n        );\n    }\n"
+        },
+        {
+          "offset": 7555,
+          "before": "",
+          "after": "#[test]\nfn paid_beam_then_mining_keeps_physical_work_and_shared_spend_across_continue() {\n    use crate::flight::equipment::tests::dock_after_arrival;\n    use crate::flight::mining::tests::approach;\n    use crate::flight::missiles::tests::stop;\n    use crate::navigation::SystemId;\n\n    let mut world = earned_world(14101);\n    if some(world.snapshot().navigation).fuel_units < 68 {\n        ok(world.request_refuel(world.snapshot().tick));\n    }\n    let beam = apply(\n        &mut world,\n        ModuleAction::Purchase {\n            kind: ModuleKind::BeamLaser,\n        },\n    );\n    launch(&mut world);\n    stop(&mut world);\n    aim_at(&mut world, crate::docking::Vec3::new(0.0, 20000.0, 20000.0));\n    for shot_index in 0..2 {\n        if shot_index == 1 {\n            step(&mut world, 6);\n        }\n        let shot = ok(world.request_fire_front_laser(world.snapshot().tick));\n        assert_eq!(\n            (shot.fitted_item_id, shot.contact),\n            (beam, PulseContact::Clear)\n        );\n    }\n\n    let tick = world.snapshot().tick;\n    ok(world.request_jump(SystemId::AVENOR, tick));\n    let travel = some(some(world.snapshot().navigation).travel);\n    for _ in 0..travel.remaining_ticks {\n        ok(world.step(crate::FlightInput::default()));\n    }\n    dock_after_arrival(&mut world);\n    assert_eq!(some(world.snapshot().navigation).system, SystemId::AVENOR);\n    let mining = apply(&mut world, ModuleAction::PurchaseMiningLaser);\n    assert_eq!(some(world.fitted_mining_tool()).item, mining);\n    let modules = some(world.modular_equipment_snapshot());\n    assert_eq!(\n        some(modules.items.iter().find(|item| item.id == beam)).slot,\n        None\n    );\n\n    approach(&mut world);\n    let tool = ok(world.mining_tool_authority());\n    let first = ok(world.request_mining(tool, world.snapshot().tick));\n    assert_eq!((first.item_id, first.extracted_units), (mining, 0));\n    step(&mut world, 18);\n    let before = some(world.flight_resources_snapshot());\n    let tool = ok(world.mining_tool_authority());\n    let shot = ok(world.request_mining(tool, world.snapshot().tick));\n    assert_eq!((shot.item_id, shot.extracted_units), (mining, 1));\n    assert_eq!(shot.contact.asteroid, first.contact.asteroid);\n    let after = some(world.flight_resources_snapshot());\n    assert_eq!(before.energy_hundredths - after.energy_hundredths, 100);\n    assert_eq!(after.heat_fifths - before.heat_fifths, 50);\n    assert_eq!(after.cooldown_ticks, 18);\n\n    let belt = some(world.mining_belt_snapshot());\n    assert_eq!(belt.pending_ore.len(), 1);\n    assert_eq!(world.commodity_quantity(shot.commodity), Some(0));\n    let mut live = cold(&world);\n    assert_eq!(live.mining_belt_snapshot(), Some(belt));\n    let retained = ok(live.save_bytes());\n    let events = Arc::make_mut(&mut world.damage.events);\n    let removed = some(events.pop());\n    assert_eq!(removed.kind, Kind::Mining(shot.contact.asteroid.ordinal()));\n    assert!(world.save_bytes().is_err());\n    assert!(\n        live.restore_bytes(&ok(world.unchecked_test_save()))\n            .is_err()\n    );\n    assert_eq!(ok(live.save_bytes()), retained);\n}\n\n"
+        }
+      ]
+    },
+    "flight/mining/tests.rs": {
+      "beforeSHA256": "e67c677d17d18764f9bc02441ff353288e0cf4c356608c6c1241a26120d7e32e",
+      "afterSHA256": "088f2957c36db56105c4280ae011a0a5b9041be91a7999b56eaa8e471ea260f9",
+      "hunks": [
+        {
+          "offset": 1511,
+          "before": "fn approach(w: &mut World) {\n",
+          "after": "pub(in crate::flight) fn approach(w: &mut World) {\n"
+        }
+      ]
+    }
+  }
+}

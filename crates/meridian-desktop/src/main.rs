@@ -4,6 +4,7 @@ pub mod audio;
 mod authored_hull;
 pub mod celestial;
 mod clock;
+mod defensive_lesson;
 mod docked;
 mod docked_render;
 pub mod docked_screens;

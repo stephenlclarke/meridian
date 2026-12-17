@@ -1,4 +1,4 @@
-use super::route::RouteChooser;
+use super::route::{BenchmarkCard, RouteChooser};
 use super::{
     ChartLayout, Context, Control, EquipmentOperation, Frame, Input, Key, Marker, NavigationBodyId,
     Orientation, Outcome, Rect, Request, Screen, Stamp, Viewport, moved, presentation,
@@ -36,6 +36,7 @@ pub struct DockedScreens {
     pub(super) axis: u8,
     pub(super) hovered: Option<Rect>,
     pub(super) ui_revision: u64,
+    pub(super) benchmark: Option<BenchmarkCard>,
     pub(super) route_chooser: Option<RouteChooser>,
 }
 impl DockedScreens {
@@ -72,11 +73,15 @@ impl DockedScreens {
             axis: 2,
             hovered: None,
             ui_revision: 0,
+            benchmark: None,
             route_chooser: None,
         }
     }
     pub fn search_active(&self) -> bool {
         self.searching
+    }
+    pub(crate) fn benchmark_open(&self) -> bool {
+        self.benchmark.is_some()
     }
     pub(crate) fn route_chooser_open(&self) -> bool {
         self.route_chooser.is_some()
@@ -109,6 +114,7 @@ impl DockedScreens {
     pub fn open(&mut self, screen: Screen) {
         self.screen = screen;
         self.quantity = 1;
+        self.benchmark = None;
         self.route_chooser = None;
         self.searching = false;
         self.query.clear();
@@ -172,6 +178,23 @@ impl DockedScreens {
         if context.world.current_dock_context().is_none() {
             return Outcome::Refused("Dock at a station to use these screens".into());
         }
+        if matches!(self.screen, Screen::Galaxy | Screen::System)
+            && context.review.is_none()
+            && !context
+                .navigation_bodies
+                .iter()
+                .filter(|body| body.id.system == self.selected_world)
+                .eq(painted.navigation_inputs.iter())
+        {
+            return Outcome::Refused(
+                "Navigation positions changed; review the current screen again".into(),
+            );
+        }
+        if self.screen == Screen::System && context.review.is_none() {
+            self.body_index = self
+                .body_index
+                .min(painted.navigation_inputs.len().saturating_sub(1));
+        }
         if let Input::PointerMoved(p) = input {
             self.hovered = painted
                 .hits
@@ -179,6 +202,35 @@ impl DockedScreens {
                 .rev()
                 .find(|h| h.bounds.contains(p))
                 .map(|h| h.bounds);
+            return Outcome::Updated;
+        }
+        if let Some(card) = &mut self.benchmark {
+            let action = match input {
+                Input::Key(key) => Some(key),
+                Input::Click(point) => painted.hits.iter().find_map(|hit| match &hit.control {
+                    Control::Key(key) if hit.enabled && hit.bounds.contains(point) => Some(*key),
+                    _ => None,
+                }),
+                _ => None,
+            };
+            match action {
+                Some(Key::Confirm) => {
+                    let unchanged = BenchmarkCard::open(context, self.selected_world)
+                        .is_ok_and(|fresh| card.same_estimates(&fresh));
+                    self.benchmark = None;
+                    self.bump();
+                    return if unchanged {
+                        Outcome::Updated
+                    } else {
+                        Outcome::Refused("Estimates changed. Open G to refresh.".into())
+                    };
+                }
+                Some(Key::Back | Key::TradeBenchmark) => self.benchmark = None,
+                Some(Key::Previous | Key::PagePrevious) => card.scroll(-1, painted.fact_last_page),
+                Some(Key::Next | Key::PageNext) => card.scroll(1, painted.fact_last_page),
+                _ => return Outcome::Ignored,
+            }
+            self.bump();
             return Outcome::Updated;
         }
         let outcome = match input {
@@ -191,7 +243,7 @@ impl DockedScreens {
                         _ => Outcome::Ignored,
                     }
                 } else {
-                    self.key(key, context)
+                    self.key(key, painted, context)
                 }
             }
             Input::Text(text) => self.text_input(text, context),
@@ -213,7 +265,7 @@ impl DockedScreens {
                         .unwrap_or_else(|| "Action unavailable".into()),
                 )
             } else {
-                self.control(&hit.control, context)
+                self.control(&hit.control, painted, context)
             }
         } else {
             if self.searching {
@@ -264,6 +316,14 @@ impl DockedScreens {
             Outcome::Ignored
         }
     }
+    fn scroll_facts(&mut self, rows: i32, painted: &Frame) {
+        self.scroll = self
+            .scroll
+            .min(painted.fact_last_page)
+            .saturating_add_signed(rows as isize)
+            .min(painted.fact_last_page);
+    }
+
     fn scroll_input(
         &mut self,
         point: [f64; 2],
@@ -294,7 +354,11 @@ impl DockedScreens {
                 && !self.options
                 && painted.viewport.panes().1.contains(point))
         {
-            self.scroll = moved(self.scroll, rows, context.catalogue.specifications.len());
+            if matches!(self.screen, Screen::Galaxy | Screen::System) {
+                self.scroll_facts(rows, painted);
+            } else {
+                self.scroll = moved(self.scroll, rows, context.catalogue.specifications.len());
+            }
             Outcome::Updated
         } else {
             self.move_selection(rows, context);
@@ -329,7 +393,7 @@ impl DockedScreens {
             Outcome::Updated
         }
     }
-    fn control(&mut self, control: &Control, c: &Context<'_>) -> Outcome {
+    fn control(&mut self, control: &Control, painted: &Frame, c: &Context<'_>) -> Outcome {
         if c.review.is_some() && !matches!(control, Control::ReviewConfirm | Control::ReviewCancel)
         {
             return Outcome::Ignored;
@@ -390,7 +454,7 @@ impl DockedScreens {
                 if self.searching && *key != Key::ClearSearch {
                     self.searching = false;
                 }
-                self.key(*key, c)
+                self.key(*key, painted, c)
             }
             Control::Galaxy(g) => {
                 self.change_galaxy(*g, c);
@@ -402,9 +466,19 @@ impl DockedScreens {
                 Outcome::Updated
             }
             Control::TradeMode(sell) => {
-                self.key(if *sell { Key::SellMode } else { Key::BuyMode }, c)
+                self.key(if *sell { Key::SellMode } else { Key::BuyMode }, painted, c)
             }
-            Control::SelectBody(id) => self.body_route(*id, c),
+            Control::SelectBody(id) => {
+                if let Some(index) = c
+                    .navigation_bodies
+                    .iter()
+                    .filter(|body| body.id.system == self.selected_world)
+                    .position(|body| body.id == *id)
+                {
+                    self.body_index = index;
+                }
+                self.body_route(*id, c)
+            }
         }
     }
     fn review_confirm(&self, c: &Context<'_>) -> Outcome {
@@ -493,7 +567,7 @@ impl DockedScreens {
             }
         }
     }
-    fn key(&mut self, key: Key, c: &Context<'_>) -> Outcome {
+    fn key(&mut self, key: Key, painted: &Frame, c: &Context<'_>) -> Outcome {
         if self.searching {
             return self.search_key(key, c);
         }
@@ -524,6 +598,13 @@ impl DockedScreens {
             };
         }
         match key {
+            Key::TradeBenchmark if matches!(self.screen, Screen::Galaxy | Screen::System) => {
+                match BenchmarkCard::open(c, self.selected_world) {
+                    Ok(card) => self.benchmark = Some(card),
+                    Err(error) => return Outcome::Refused(error.to_string()),
+                }
+                Outcome::Updated
+            }
             Key::Back => {
                 if self.options {
                     self.options = false;
@@ -556,7 +637,7 @@ impl DockedScreens {
                 Outcome::Updated
             }
             _ => match self.screen {
-                Screen::Galaxy | Screen::System => self.map_key(key, c),
+                Screen::Galaxy | Screen::System => self.map_key(key, painted, c),
                 Screen::Showroom => self.ship_key(key, c),
                 Screen::Trading => self.market_key(key, c),
                 Screen::Equipment => self.equipment_key(key, c),
@@ -592,11 +673,14 @@ impl DockedScreens {
         }
         Outcome::Updated
     }
-    fn map_key(&mut self, key: Key, c: &Context<'_>) -> Outcome {
+    fn map_key(&mut self, key: Key, painted: &Frame, c: &Context<'_>) -> Outcome {
         match key {
             Key::Previous | Key::Next => self.move_selection(selection_step(key), c),
             Key::PagePrevious | Key::PageNext => {
-                self.scroll = moved(self.scroll, selection_step(key), 128)
+                self.scroll_facts(
+                    selection_step(key).signum() * painted.fact_page_rows,
+                    painted,
+                );
             }
             Key::Confirm => {
                 if self.screen == Screen::Galaxy {
@@ -634,6 +718,21 @@ impl DockedScreens {
             }
             Key::NextGalaxy => self.change_galaxy(self.galaxy.saturating_add(1).min(7), c),
             Key::PreviousGalaxy => self.change_galaxy(self.galaxy.saturating_sub(1), c),
+            Key::Seeds if self.screen == Screen::System => {
+                return Outcome::Request(Request::ReviewSeeds);
+            }
+            Key::RecorderDesk | Key::CancelRecorder if self.screen == Screen::System => {
+                return Outcome::Request(Request::ReviewRecorder(key == Key::CancelRecorder));
+            }
+            Key::ReliefDesk if self.screen == Screen::System => {
+                return Outcome::Request(Request::ReviewRelief);
+            }
+            Key::RepairDesk if self.screen == Screen::System => {
+                return Outcome::Request(Request::ReviewRepair);
+            }
+            Key::Clinic if self.screen == Screen::System => {
+                return Outcome::Request(Request::ReviewClinic);
+            }
             Key::Route => return self.route(c),
             Key::NextBody | Key::PreviousBody if self.screen == Screen::System => {
                 let count = c
@@ -822,12 +921,18 @@ impl DockedScreens {
         if c.paused {
             return Outcome::Refused("Resume before reviewing travel".into());
         }
-        if !c.route_targets.contains(&self.selected_world) {
+        if !(c.route_targets.contains(&self.selected_world)
+            || c.world.field_relief_route().contains(&self.selected_world))
+        {
             return Outcome::Refused(
                 "Station scene and route admission are not available for this selection".into(),
             );
         }
-        if c.world.navigation_computer_grade() == NavigationGrade::Empty {
+        let has_market_route = c.world.snapshot().navigation.is_some_and(|nav| {
+            meridian_core::navigation::ROUTE_SYSTEMS.contains(&nav.system)
+                && meridian_core::navigation::ROUTE_SYSTEMS.contains(&self.selected_world)
+        });
+        if c.world.navigation_computer_grade() == NavigationGrade::Empty || !has_market_route {
             return Outcome::Request(Request::ReviewRoute(self.selected_world));
         }
         if c.world.active_route_progress().is_some_and(|progress| {

@@ -1,0 +1,763 @@
+{
+  "patchSHA256": "9297222f25ce8aeacb883e9fe16845e941b6b838fb495eb34cde9c2ed76ca0cd",
+  "packages": [
+    {
+      "name": "mlua",
+      "version": "0.12.2",
+      "archiveSHA256": "7a7ae6b65bf54b7fdd4cf5b6f44f60862350ebf3fe3779b3a9cc005e7fa14f81",
+      "files": [
+        {
+          "path": "crates/meridian-missions/vendor/mlua/Cargo.toml",
+          "upstreamArchivePath": "Cargo.toml",
+          "sha256": "6adada264c881c5cd50f3bf60da74367e9cd76179a0aefb06aa94f5d8ec944e1",
+          "upstreamSHA256": "bdd9e1b49181fb25c89fc3504f0276ed47bda03023a976a6adfab6f853f11387",
+          "classification": "MAINTAINED_PATCHED_SOURCE",
+          "rust": false
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/LICENSE",
+          "upstreamArchivePath": "LICENSE",
+          "sha256": "63b61a30d3e3abcfcb1bda4b99f4eea9fdb7d6ab05fbc513461fef6cf89baf29",
+          "upstreamSHA256": "63b61a30d3e3abcfcb1bda4b99f4eea9fdb7d6ab05fbc513461fef6cf89baf29",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": false
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/README.upstream.txt",
+          "upstreamArchivePath": "README.md",
+          "sha256": "e8530e8fd0bd3ebc60fcb45ddc952748750d0cc3491f01d15a52a4fb46a50f49",
+          "upstreamSHA256": "e8530e8fd0bd3ebc60fcb45ddc952748750d0cc3491f01d15a52a4fb46a50f49",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": false
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/buffer.rs",
+          "upstreamArchivePath": "src/buffer.rs",
+          "sha256": "89c17276ab6b6c4300d68224f2ff1af1713be8bf3c1ab96e4419df99ce212e55",
+          "upstreamSHA256": "89c17276ab6b6c4300d68224f2ff1af1713be8bf3c1ab96e4419df99ce212e55",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/chunk.rs",
+          "upstreamArchivePath": "src/chunk.rs",
+          "sha256": "6dc75e5ffa0258fd54aa9d8a990f3d1221220245517a2222636a27280a216ee1",
+          "upstreamSHA256": "6dc75e5ffa0258fd54aa9d8a990f3d1221220245517a2222636a27280a216ee1",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/conversion.rs",
+          "upstreamArchivePath": "src/conversion.rs",
+          "sha256": "6b79f7feccff6c65a26668b08e6b4abb34995782b61ae569b3f39ab0eb8e2b4a",
+          "upstreamSHA256": "6b79f7feccff6c65a26668b08e6b4abb34995782b61ae569b3f39ab0eb8e2b4a",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/debug.rs",
+          "upstreamArchivePath": "src/debug.rs",
+          "sha256": "cd5b9fd2fb346374439f98366b170753f155de637fc4bcb26316604a09467702",
+          "upstreamSHA256": "cd5b9fd2fb346374439f98366b170753f155de637fc4bcb26316604a09467702",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/error.rs",
+          "upstreamArchivePath": "src/error.rs",
+          "sha256": "3436a94d961754f6712242c7e52dbd2a97ae4ebebe42a72e2c3352e7a211a72d",
+          "upstreamSHA256": "3436a94d961754f6712242c7e52dbd2a97ae4ebebe42a72e2c3352e7a211a72d",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/function.rs",
+          "upstreamArchivePath": "src/function.rs",
+          "sha256": "3186915ee9700c4ef82a02aa646db5fcb6b4872dbcd45f015e2e62483cd7c1f4",
+          "upstreamSHA256": "3186915ee9700c4ef82a02aa646db5fcb6b4872dbcd45f015e2e62483cd7c1f4",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/lib.rs",
+          "upstreamArchivePath": "src/lib.rs",
+          "sha256": "3a045e806f6f003e9b47e6b212d1dbb1d0517eb4cb8caff2e24f22041fda6472",
+          "upstreamSHA256": "2d288f52cd1391f123a4b85d718585827b95725a0204343be4c649f8010de205",
+          "classification": "MAINTAINED_PATCHED_SOURCE",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/luau/heap_dump.rs",
+          "upstreamArchivePath": "src/luau/heap_dump.rs",
+          "sha256": "1a08fa8283e83fa48988a2a23c34e1904795a0d0ac4a60ab544cb7a20f9d9eba",
+          "upstreamSHA256": "1a08fa8283e83fa48988a2a23c34e1904795a0d0ac4a60ab544cb7a20f9d9eba",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/luau/json.rs",
+          "upstreamArchivePath": "src/luau/json.rs",
+          "sha256": "dfe08718074cf0a5348321363bd5cda459c96471ff10d662ba1225f132bbe6bb",
+          "upstreamSHA256": "dfe08718074cf0a5348321363bd5cda459c96471ff10d662ba1225f132bbe6bb",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/luau/mod.rs",
+          "upstreamArchivePath": "src/luau/mod.rs",
+          "sha256": "84be4662f3fe646d5a2f14d5b538466b080ac341ec0fa9acc364f4b181e0c187",
+          "upstreamSHA256": "84be4662f3fe646d5a2f14d5b538466b080ac341ec0fa9acc364f4b181e0c187",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/luau/require/fs.rs",
+          "upstreamArchivePath": "src/luau/require/fs.rs",
+          "sha256": "53e27dd7ed5c8d0bdb709540f877b65227f77bb02e87e871b687ab48700f3ae6",
+          "upstreamSHA256": "53e27dd7ed5c8d0bdb709540f877b65227f77bb02e87e871b687ab48700f3ae6",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/luau/require.rs",
+          "upstreamArchivePath": "src/luau/require.rs",
+          "sha256": "7804fe3a9e64fe8e20bbf95e60591f8162f2bce424f2c88b6093886b4f9ce1e8",
+          "upstreamSHA256": "7804fe3a9e64fe8e20bbf95e60591f8162f2bce424f2c88b6093886b4f9ce1e8",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/macros.rs",
+          "upstreamArchivePath": "src/macros.rs",
+          "sha256": "4f264cc8ae74c42debc04557ee126519e8290ba16704c5932de9efd3adc9171b",
+          "upstreamSHA256": "4f264cc8ae74c42debc04557ee126519e8290ba16704c5932de9efd3adc9171b",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/memory.rs",
+          "upstreamArchivePath": "src/memory.rs",
+          "sha256": "a5a22b7630b19da5265bbbaef50d35fa62fb8ff2eb0a2efcaccaf2c70d197383",
+          "upstreamSHA256": "fd4fdfee726f4eaeb10df3c19b7eccb85ffd10b1961e9461e9bb780183b8046d",
+          "classification": "MAINTAINED_PATCHED_SOURCE",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/multi.rs",
+          "upstreamArchivePath": "src/multi.rs",
+          "sha256": "eb9af25d13c596b30b5df9ba0f88e5b6e7eba5847d04e4ad3c306f2faf5b3bf1",
+          "upstreamSHA256": "eb9af25d13c596b30b5df9ba0f88e5b6e7eba5847d04e4ad3c306f2faf5b3bf1",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/prelude.rs",
+          "upstreamArchivePath": "src/prelude.rs",
+          "sha256": "414d92d626946e35e63a94d3500d2766e54eaf49fb43a2c6061cc8f8be72fe2e",
+          "upstreamSHA256": "414d92d626946e35e63a94d3500d2766e54eaf49fb43a2c6061cc8f8be72fe2e",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/scope.rs",
+          "upstreamArchivePath": "src/scope.rs",
+          "sha256": "dfc72f0f848f9b74464287c1ef5da01bd9594eae616a3a37ee77ad6e544c0303",
+          "upstreamSHA256": "dfc72f0f848f9b74464287c1ef5da01bd9594eae616a3a37ee77ad6e544c0303",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/serde/de.rs",
+          "upstreamArchivePath": "src/serde/de.rs",
+          "sha256": "6b309f453b7c5bf6a27febc10868b893c33e830ce50ab89d1825576afe30a812",
+          "upstreamSHA256": "6b309f453b7c5bf6a27febc10868b893c33e830ce50ab89d1825576afe30a812",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/serde/mod.rs",
+          "upstreamArchivePath": "src/serde/mod.rs",
+          "sha256": "1339af697a0622ea56181db6273b147abfc43c4bb30144023b563e0eedd1756c",
+          "upstreamSHA256": "1339af697a0622ea56181db6273b147abfc43c4bb30144023b563e0eedd1756c",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/serde/ser.rs",
+          "upstreamArchivePath": "src/serde/ser.rs",
+          "sha256": "81a4ba71a1def373c5d633b7787ef0d46b19abd638a030f67c80e0403d97b645",
+          "upstreamSHA256": "81a4ba71a1def373c5d633b7787ef0d46b19abd638a030f67c80e0403d97b645",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/state/extra.rs",
+          "upstreamArchivePath": "src/state/extra.rs",
+          "sha256": "55e4ca2c3ec71fbadf380484dd6212b68a856b56b7b70cf22b879df1ff9c36b4",
+          "upstreamSHA256": "55e4ca2c3ec71fbadf380484dd6212b68a856b56b7b70cf22b879df1ff9c36b4",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/state/raw.rs",
+          "upstreamArchivePath": "src/state/raw.rs",
+          "sha256": "662aa4d4467ca9c392001ac1e71242c1ae822dcdaa147c2283da0488ba57b439",
+          "upstreamSHA256": "008784d13003e50372a3066ad24cf2444b593f74ff6b2e23d1b953bcb8ff7687",
+          "classification": "MAINTAINED_PATCHED_SOURCE",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/state/util.rs",
+          "upstreamArchivePath": "src/state/util.rs",
+          "sha256": "c986c7c92ab9d8b77e08e123a57af0dd5badc467c1e00a8c47dfae9efaa29124",
+          "upstreamSHA256": "c986c7c92ab9d8b77e08e123a57af0dd5badc467c1e00a8c47dfae9efaa29124",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/state.rs",
+          "upstreamArchivePath": "src/state.rs",
+          "sha256": "9849c4a9623a3d722347bce9a4c32bff3a7e0a4ce64f06cd1f120566e8958b3a",
+          "upstreamSHA256": "b89470171fb6f45711ca68602b4460119e988563fef0201038e17708bf545fe7",
+          "classification": "MAINTAINED_PATCHED_SOURCE",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/stdlib.rs",
+          "upstreamArchivePath": "src/stdlib.rs",
+          "sha256": "6e03b7204dff9190fb46420c89d459372c8039ca4fcfc62ad8f6e436ced9e8af",
+          "upstreamSHA256": "6e03b7204dff9190fb46420c89d459372c8039ca4fcfc62ad8f6e436ced9e8af",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/string.rs",
+          "upstreamArchivePath": "src/string.rs",
+          "sha256": "dbbff663a52ae7c10fc97f8c8119310d4d8e1217ccac1244528eb04d62cb1d8a",
+          "upstreamSHA256": "dbbff663a52ae7c10fc97f8c8119310d4d8e1217ccac1244528eb04d62cb1d8a",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/table.rs",
+          "upstreamArchivePath": "src/table.rs",
+          "sha256": "a67e3f4640418178855ca85f3a7043d8cbf45ae0f7d2a73e5062ba9c5fa36b39",
+          "upstreamSHA256": "a67e3f4640418178855ca85f3a7043d8cbf45ae0f7d2a73e5062ba9c5fa36b39",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/thread.rs",
+          "upstreamArchivePath": "src/thread.rs",
+          "sha256": "741c9284b3206b5a4f6d9548a48097abeba882ec49d5e873058ace6aa35aa59e",
+          "upstreamSHA256": "741c9284b3206b5a4f6d9548a48097abeba882ec49d5e873058ace6aa35aa59e",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/traits.rs",
+          "upstreamArchivePath": "src/traits.rs",
+          "sha256": "161d043d8d5416c197b0d83d1a358672d0a4e2c6d60310da61ae1e4ed2bd0b07",
+          "upstreamSHA256": "161d043d8d5416c197b0d83d1a358672d0a4e2c6d60310da61ae1e4ed2bd0b07",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/types/app_data.rs",
+          "upstreamArchivePath": "src/types/app_data.rs",
+          "sha256": "473bf6c5b20ad3274ff9814c538cba6ced6033d394909c736a2e4fbc9f9192c0",
+          "upstreamSHA256": "473bf6c5b20ad3274ff9814c538cba6ced6033d394909c736a2e4fbc9f9192c0",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/types/registry_key.rs",
+          "upstreamArchivePath": "src/types/registry_key.rs",
+          "sha256": "498ea0bc2750b7a49649da7d1c472e68ef93984f0207c67f1c923d1be1d4962e",
+          "upstreamSHA256": "498ea0bc2750b7a49649da7d1c472e68ef93984f0207c67f1c923d1be1d4962e",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/types/sync.rs",
+          "upstreamArchivePath": "src/types/sync.rs",
+          "sha256": "644ff9c1d96aeac5a05846ad102870bdc1ee99afd3e3bcb374e50b1cee751512",
+          "upstreamSHA256": "644ff9c1d96aeac5a05846ad102870bdc1ee99afd3e3bcb374e50b1cee751512",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/types/value_ref.rs",
+          "upstreamArchivePath": "src/types/value_ref.rs",
+          "sha256": "7ce817e650db601fc2ad89dd54a11db319aa4f191e9fb458cb55393b054b31ea",
+          "upstreamSHA256": "7ce817e650db601fc2ad89dd54a11db319aa4f191e9fb458cb55393b054b31ea",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/types.rs",
+          "upstreamArchivePath": "src/types.rs",
+          "sha256": "76c18e0e6d090388ef9dbb271914eafb80e8553e7e9fec18f0344b010ed45ab3",
+          "upstreamSHA256": "76c18e0e6d090388ef9dbb271914eafb80e8553e7e9fec18f0344b010ed45ab3",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/userdata/cell.rs",
+          "upstreamArchivePath": "src/userdata/cell.rs",
+          "sha256": "57eb5038e2eee53f5d895f1d2a0157067f84fca1e2ddd84e358d15ff65b85794",
+          "upstreamSHA256": "57eb5038e2eee53f5d895f1d2a0157067f84fca1e2ddd84e358d15ff65b85794",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/userdata/lock.rs",
+          "upstreamArchivePath": "src/userdata/lock.rs",
+          "sha256": "cb4932755f9cb495bffbbe1988ce5d09faebdf732a86c201e193ea622b899a9d",
+          "upstreamSHA256": "cb4932755f9cb495bffbbe1988ce5d09faebdf732a86c201e193ea622b899a9d",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/userdata/object.rs",
+          "upstreamArchivePath": "src/userdata/object.rs",
+          "sha256": "de87c1cb930878c9c93b7dad2fed0483bf905d17cdf041da9d8a823353498499",
+          "upstreamSHA256": "de87c1cb930878c9c93b7dad2fed0483bf905d17cdf041da9d8a823353498499",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/userdata/ref.rs",
+          "upstreamArchivePath": "src/userdata/ref.rs",
+          "sha256": "a9e42c672380b0cfe11d51a501826513bab4631e2b10e14df31f14737374ca3c",
+          "upstreamSHA256": "a9e42c672380b0cfe11d51a501826513bab4631e2b10e14df31f14737374ca3c",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/userdata/registry.rs",
+          "upstreamArchivePath": "src/userdata/registry.rs",
+          "sha256": "d1a27f0161c5e7d47c8d8672192832edce30e12643e96cd63230ca124828d9ed",
+          "upstreamSHA256": "d1a27f0161c5e7d47c8d8672192832edce30e12643e96cd63230ca124828d9ed",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/userdata/util.rs",
+          "upstreamArchivePath": "src/userdata/util.rs",
+          "sha256": "fe0b58fbf46d5e9162e726144b191584c64b9cd04181bf8b0190236b2a561772",
+          "upstreamSHA256": "fe0b58fbf46d5e9162e726144b191584c64b9cd04181bf8b0190236b2a561772",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/userdata.rs",
+          "upstreamArchivePath": "src/userdata.rs",
+          "sha256": "6bb65bae7cd9ee8db076a63a9e7b49e88a988efc1c953ac72d50a80efc5f949b",
+          "upstreamSHA256": "6bb65bae7cd9ee8db076a63a9e7b49e88a988efc1c953ac72d50a80efc5f949b",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/util/error.rs",
+          "upstreamArchivePath": "src/util/error.rs",
+          "sha256": "57aa4eef6e050fcd7085a13dbea28b4b85e29ac934f437d7030f6f6b01816a97",
+          "upstreamSHA256": "57aa4eef6e050fcd7085a13dbea28b4b85e29ac934f437d7030f6f6b01816a97",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/util/mod.rs",
+          "upstreamArchivePath": "src/util/mod.rs",
+          "sha256": "04b2e3938147c91919adf3bd86d09f0e200c8efd0f5787275eea13e533737df9",
+          "upstreamSHA256": "04b2e3938147c91919adf3bd86d09f0e200c8efd0f5787275eea13e533737df9",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/util/path.rs",
+          "upstreamArchivePath": "src/util/path.rs",
+          "sha256": "7bfd31da27f0f9ea92b1b86f816fd7f49db3cbc3bd727847d0850eb81ae3af35",
+          "upstreamSHA256": "7bfd31da27f0f9ea92b1b86f816fd7f49db3cbc3bd727847d0850eb81ae3af35",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/util/short_names.rs",
+          "upstreamArchivePath": "src/util/short_names.rs",
+          "sha256": "959505bb09b72529f5de0d0ee168cca33f95a7d995587e0564c99ffbf867e2f3",
+          "upstreamSHA256": "959505bb09b72529f5de0d0ee168cca33f95a7d995587e0564c99ffbf867e2f3",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/util/types.rs",
+          "upstreamArchivePath": "src/util/types.rs",
+          "sha256": "64c56ef79fd32817ba33ec16924044f4040aeac808ed014b7a872378e902b476",
+          "upstreamSHA256": "64c56ef79fd32817ba33ec16924044f4040aeac808ed014b7a872378e902b476",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/util/userdata.rs",
+          "upstreamArchivePath": "src/util/userdata.rs",
+          "sha256": "2a7b28f61e6bd7055d80fa5a7866cb3e336496979c7fb24d8492b91014fb4426",
+          "upstreamSHA256": "2a7b28f61e6bd7055d80fa5a7866cb3e336496979c7fb24d8492b91014fb4426",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/value.rs",
+          "upstreamArchivePath": "src/value.rs",
+          "sha256": "2af817b4d458a4ed5c1c92ce8e606494650da04c5dac1b3ae07ac7dba75275ee",
+          "upstreamSHA256": "2af817b4d458a4ed5c1c92ce8e606494650da04c5dac1b3ae07ac7dba75275ee",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua/src/vector.rs",
+          "upstreamArchivePath": "src/vector.rs",
+          "sha256": "b0dea4454ea7c08e4486d9bf193190e300c14bc8d19f60d6ade44e775b0f4831",
+          "upstreamSHA256": "b0dea4454ea7c08e4486d9bf193190e300c14bc8d19f60d6ade44e775b0f4831",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        }
+      ],
+      "unretainedArchiveFileCount": 159
+    },
+    {
+      "name": "mlua-sys",
+      "version": "0.13.0",
+      "archiveSHA256": "1631cda17bd6486410ab751d91f5fd4484f441589278cdad879eb3afc721a285",
+      "files": [
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/Cargo.toml",
+          "upstreamArchivePath": "Cargo.toml",
+          "sha256": "763a89b80b7388dbc18e7885beb279aa483dd6ff4a55293562c68720b130e38f",
+          "upstreamSHA256": "f829854175b4ec486eed35b902a6925ecfc770141952b940a419767a5496114c",
+          "classification": "MAINTAINED_PATCHED_SOURCE",
+          "rust": false
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/LICENSE",
+          "upstreamArchivePath": null,
+          "sha256": "63b61a30d3e3abcfcb1bda4b99f4eea9fdb7d6ab05fbc513461fef6cf89baf29",
+          "upstreamSHA256": null,
+          "classification": "UPSTREAM_LICENSE_RECOVERED_FROM_PINNED_MONOREPO",
+          "rust": false
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/README.upstream.txt",
+          "upstreamArchivePath": "README.md",
+          "sha256": "7d6e9442a2487dbd4eea7e46875545a0ed8866739ffa2dfc712c7db4b3dc5f27",
+          "upstreamSHA256": "7d6e9442a2487dbd4eea7e46875545a0ed8866739ffa2dfc712c7db4b3dc5f27",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": false
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/build/find_normal.rs",
+          "upstreamArchivePath": "build/find_normal.rs",
+          "sha256": "ab1f2fe6452c88abb52712c8a7f473284ae4b1adb71bd20f45a5f5154cf9e469",
+          "upstreamSHA256": "ab1f2fe6452c88abb52712c8a7f473284ae4b1adb71bd20f45a5f5154cf9e469",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/build/find_vendored.rs",
+          "upstreamArchivePath": "build/find_vendored.rs",
+          "sha256": "210084c5e81f68d855afba1af8af567727eb88ced74bcfbd7bc8751478d9b3bf",
+          "upstreamSHA256": "210084c5e81f68d855afba1af8af567727eb88ced74bcfbd7bc8751478d9b3bf",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/build/main.rs",
+          "upstreamArchivePath": "build/main.rs",
+          "sha256": "7e2e281e0ffe858cd3d41be30674d33e41cba864f454a7db7f18eda640ac427b",
+          "upstreamSHA256": "7e2e281e0ffe858cd3d41be30674d33e41cba864f454a7db7f18eda640ac427b",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/build/main_inner.rs",
+          "upstreamArchivePath": "build/main_inner.rs",
+          "sha256": "301d872c06663759e494e0d0be8e6e772bac929ce3cb71b66a268299746260c1",
+          "upstreamSHA256": "301d872c06663759e494e0d0be8e6e772bac929ce3cb71b66a268299746260c1",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/lib.rs",
+          "upstreamArchivePath": "src/lib.rs",
+          "sha256": "20a47662cbe5b8d2aaf3c2ff2a0ee62c1bdba4dc248a27f61aee69546a7b5819",
+          "upstreamSHA256": "20a47662cbe5b8d2aaf3c2ff2a0ee62c1bdba4dc248a27f61aee69546a7b5819",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/lua51/compat.rs",
+          "upstreamArchivePath": "src/lua51/compat.rs",
+          "sha256": "d9210141bc1d6b340faa35786c581aee515813d2032723b5c503189586c09fc2",
+          "upstreamSHA256": "d9210141bc1d6b340faa35786c581aee515813d2032723b5c503189586c09fc2",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/lua51/lauxlib.rs",
+          "upstreamArchivePath": "src/lua51/lauxlib.rs",
+          "sha256": "9ecb70c73ddec625bd2c80cd6237726559a2bc337543893fddc6be9764761fff",
+          "upstreamSHA256": "9ecb70c73ddec625bd2c80cd6237726559a2bc337543893fddc6be9764761fff",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/lua51/lua.rs",
+          "upstreamArchivePath": "src/lua51/lua.rs",
+          "sha256": "b7c95e816e70a1e695942c0d02bc9c97e6a9a9aa47983e45c7ed9f293f42a941",
+          "upstreamSHA256": "b7c95e816e70a1e695942c0d02bc9c97e6a9a9aa47983e45c7ed9f293f42a941",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/lua51/lualib.rs",
+          "upstreamArchivePath": "src/lua51/lualib.rs",
+          "sha256": "15041331f43e37c98952df0f6e66c43bcdddb0ad4f9093adac1b00a2f27e7a3b",
+          "upstreamSHA256": "15041331f43e37c98952df0f6e66c43bcdddb0ad4f9093adac1b00a2f27e7a3b",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/lua51/mod.rs",
+          "upstreamArchivePath": "src/lua51/mod.rs",
+          "sha256": "7604c4fb24ace9f62ba7c1fac69619a1e4da2c62f5162d3424f4c5723b9c769c",
+          "upstreamSHA256": "7604c4fb24ace9f62ba7c1fac69619a1e4da2c62f5162d3424f4c5723b9c769c",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/lua52/compat.rs",
+          "upstreamArchivePath": "src/lua52/compat.rs",
+          "sha256": "df9e79d097b50c055adddd7b7a5411b91aa33c5bb03498111ee1574173299b44",
+          "upstreamSHA256": "df9e79d097b50c055adddd7b7a5411b91aa33c5bb03498111ee1574173299b44",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/lua52/lauxlib.rs",
+          "upstreamArchivePath": "src/lua52/lauxlib.rs",
+          "sha256": "573e1eef6198c6d1fa8a19f0397d937992d3ca3c3f3bb8e9bcdd8b267f768108",
+          "upstreamSHA256": "573e1eef6198c6d1fa8a19f0397d937992d3ca3c3f3bb8e9bcdd8b267f768108",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/lua52/lua.rs",
+          "upstreamArchivePath": "src/lua52/lua.rs",
+          "sha256": "2060057912d5ac64882238013deb214944d769b21ae0f9790ba659d8f62c15cc",
+          "upstreamSHA256": "2060057912d5ac64882238013deb214944d769b21ae0f9790ba659d8f62c15cc",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/lua52/lualib.rs",
+          "upstreamArchivePath": "src/lua52/lualib.rs",
+          "sha256": "74d4e62816cdd0448b25a44c2aab627e3ef77365dde7afaadbeaf762a076df3e",
+          "upstreamSHA256": "74d4e62816cdd0448b25a44c2aab627e3ef77365dde7afaadbeaf762a076df3e",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/lua52/mod.rs",
+          "upstreamArchivePath": "src/lua52/mod.rs",
+          "sha256": "0164be2f616b95c66959ca0d62f6812d639de41f4e71b86ba307f205dfe7b631",
+          "upstreamSHA256": "0164be2f616b95c66959ca0d62f6812d639de41f4e71b86ba307f205dfe7b631",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/lua53/compat.rs",
+          "upstreamArchivePath": "src/lua53/compat.rs",
+          "sha256": "5c7eaf499cb908f45a2a2198e12f982617fa383e295404dedbdb15aa4ecdeedb",
+          "upstreamSHA256": "5c7eaf499cb908f45a2a2198e12f982617fa383e295404dedbdb15aa4ecdeedb",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/lua53/lauxlib.rs",
+          "upstreamArchivePath": "src/lua53/lauxlib.rs",
+          "sha256": "e4048f0328ae312c1089052e9e9b48da39727e6e78d2eb4c7f27343518f8292a",
+          "upstreamSHA256": "e4048f0328ae312c1089052e9e9b48da39727e6e78d2eb4c7f27343518f8292a",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/lua53/lua.rs",
+          "upstreamArchivePath": "src/lua53/lua.rs",
+          "sha256": "a2e6da89a8ae97da74ea30e0f458e8869e9ddafa7b2e33cfdd8f0bea07378ad1",
+          "upstreamSHA256": "a2e6da89a8ae97da74ea30e0f458e8869e9ddafa7b2e33cfdd8f0bea07378ad1",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/lua53/lualib.rs",
+          "upstreamArchivePath": "src/lua53/lualib.rs",
+          "sha256": "53791023cd2b5f51f590a16c3a2a9d252c67ae087fc04e633740f0a4b032e35d",
+          "upstreamSHA256": "53791023cd2b5f51f590a16c3a2a9d252c67ae087fc04e633740f0a4b032e35d",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/lua53/mod.rs",
+          "upstreamArchivePath": "src/lua53/mod.rs",
+          "sha256": "2495e2d93562b91c360c1258de9a3da091a59344190ec0af23e28fdaf28c0857",
+          "upstreamSHA256": "2495e2d93562b91c360c1258de9a3da091a59344190ec0af23e28fdaf28c0857",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/lua54/lauxlib.rs",
+          "upstreamArchivePath": "src/lua54/lauxlib.rs",
+          "sha256": "8c7a23837c36a1bbc0804dc9d8cf63e0511681b818a76ba73f1287d9896239be",
+          "upstreamSHA256": "8c7a23837c36a1bbc0804dc9d8cf63e0511681b818a76ba73f1287d9896239be",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/lua54/lua.rs",
+          "upstreamArchivePath": "src/lua54/lua.rs",
+          "sha256": "3271e8d12f991adaa64bbca0e765c307403321fd28b45d06ba9f4a565c6baea9",
+          "upstreamSHA256": "3271e8d12f991adaa64bbca0e765c307403321fd28b45d06ba9f4a565c6baea9",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/lua54/lualib.rs",
+          "upstreamArchivePath": "src/lua54/lualib.rs",
+          "sha256": "aa08e6f19add1878304e2b66fe9fcd340773b78e8893b509680aed29cdb56e2b",
+          "upstreamSHA256": "aa08e6f19add1878304e2b66fe9fcd340773b78e8893b509680aed29cdb56e2b",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/lua54/mod.rs",
+          "upstreamArchivePath": "src/lua54/mod.rs",
+          "sha256": "7d509ac4e040ae45321cb12f60c437062e3527f6d497c5f924860e1fcc213730",
+          "upstreamSHA256": "7d509ac4e040ae45321cb12f60c437062e3527f6d497c5f924860e1fcc213730",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/lua55/lauxlib.rs",
+          "upstreamArchivePath": "src/lua55/lauxlib.rs",
+          "sha256": "d261fddf813ce07e2993331001cabef70bcf6f0d50f359511b2755c4bd06676b",
+          "upstreamSHA256": "d261fddf813ce07e2993331001cabef70bcf6f0d50f359511b2755c4bd06676b",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/lua55/lua.rs",
+          "upstreamArchivePath": "src/lua55/lua.rs",
+          "sha256": "a8ecdd7d12633cdc9d2a910297770ad6829893e11316c5267dc331981323bfc7",
+          "upstreamSHA256": "a8ecdd7d12633cdc9d2a910297770ad6829893e11316c5267dc331981323bfc7",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/lua55/lualib.rs",
+          "upstreamArchivePath": "src/lua55/lualib.rs",
+          "sha256": "932daa2bcfeefa937476b02194eb8d1e121d88d44e9be5e5492b0eac0fccadf9",
+          "upstreamSHA256": "932daa2bcfeefa937476b02194eb8d1e121d88d44e9be5e5492b0eac0fccadf9",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/lua55/mod.rs",
+          "upstreamArchivePath": "src/lua55/mod.rs",
+          "sha256": "551fd596bdd074317a1f159effef203ad476a4774c87a7c92bea38fa66750785",
+          "upstreamSHA256": "551fd596bdd074317a1f159effef203ad476a4774c87a7c92bea38fa66750785",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/luau/compat.rs",
+          "upstreamArchivePath": "src/luau/compat.rs",
+          "sha256": "593ec1d68f78795e540a622acd3d3bcb6c0cb17cd2e11157be70c32ab5872c34",
+          "upstreamSHA256": "593ec1d68f78795e540a622acd3d3bcb6c0cb17cd2e11157be70c32ab5872c34",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/luau/lauxlib.rs",
+          "upstreamArchivePath": "src/luau/lauxlib.rs",
+          "sha256": "6f1f1dd422c8ff5eb5fd13eb77d5dd23d011818b20d0c44af25f73419cce5f29",
+          "upstreamSHA256": "6f1f1dd422c8ff5eb5fd13eb77d5dd23d011818b20d0c44af25f73419cce5f29",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/luau/lua.rs",
+          "upstreamArchivePath": "src/luau/lua.rs",
+          "sha256": "d21ac61ce47c695fc9802b6b22152180ed1068cf5ce301242b7bebdf7a814241",
+          "upstreamSHA256": "d21ac61ce47c695fc9802b6b22152180ed1068cf5ce301242b7bebdf7a814241",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/luau/luacode.rs",
+          "upstreamArchivePath": "src/luau/luacode.rs",
+          "sha256": "781af7fd31f36f4f2fda2334ce6c44c3c56371390b301346a539675ecf9be1e2",
+          "upstreamSHA256": "781af7fd31f36f4f2fda2334ce6c44c3c56371390b301346a539675ecf9be1e2",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/luau/luacodegen.rs",
+          "upstreamArchivePath": "src/luau/luacodegen.rs",
+          "sha256": "1373fe1af4dd0901ee72b00514a7842bbd8aca5153a6f89a666373fb502c9abf",
+          "upstreamSHA256": "1373fe1af4dd0901ee72b00514a7842bbd8aca5153a6f89a666373fb502c9abf",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/luau/lualib.rs",
+          "upstreamArchivePath": "src/luau/lualib.rs",
+          "sha256": "dbac04c309390ba91a67dd5eba08a7fe7875cd8c1836a563c032f0358d5c7aad",
+          "upstreamSHA256": "dbac04c309390ba91a67dd5eba08a7fe7875cd8c1836a563c032f0358d5c7aad",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/luau/luarequire.rs",
+          "upstreamArchivePath": "src/luau/luarequire.rs",
+          "sha256": "9e4edfd9b48250039f12ee9af95ca3892a1c59251283638085dd3b92a1bf51c0",
+          "upstreamSHA256": "9e4edfd9b48250039f12ee9af95ca3892a1c59251283638085dd3b92a1bf51c0",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/luau/mod.rs",
+          "upstreamArchivePath": "src/luau/mod.rs",
+          "sha256": "3772abc13970db665e961e5691f6d34daab39b92fb264b0dce3f8d7d2e27124c",
+          "upstreamSHA256": "3772abc13970db665e961e5691f6d34daab39b92fb264b0dce3f8d7d2e27124c",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        },
+        {
+          "path": "crates/meridian-missions/vendor/mlua-sys/src/macros.rs",
+          "upstreamArchivePath": "src/macros.rs",
+          "sha256": "9530ca69cb0c903a749c348383119583ce6c18c1692068dac8d8c3691e4bbdfb",
+          "upstreamSHA256": "9530ca69cb0c903a749c348383119583ce6c18c1692068dac8d8c3691e4bbdfb",
+          "classification": "BYTE_IDENTICAL_UPSTREAM",
+          "rust": true
+        }
+      ],
+      "unretainedArchiveFileCount": 3
+    }
+  ],
+  "allMaintainedPatchedRustFiles": [
+    "crates/meridian-missions/vendor/mlua/src/lib.rs",
+    "crates/meridian-missions/vendor/mlua/src/memory.rs",
+    "crates/meridian-missions/vendor/mlua/src/state/raw.rs",
+    "crates/meridian-missions/vendor/mlua/src/state.rs"
+  ]
+}

@@ -1,0 +1,236 @@
+{
+  "base": "e212736838809b49a96c80aa9f6db8c9c8660423",
+  "files": {
+    "flight/navigation_trade/market.rs": {
+      "beforeSHA256": "a63447f650db48d7738b85d58e94b79cf27b623327d00c3a776afe72e613a585",
+      "afterSHA256": "3cefebe1e28a390f5530262516f75bbc5033dc3b40170285213b31ba86feb074",
+      "hunks": [
+        {
+          "offset": 4178,
+          "before": "        let facts = self.current_service_facts(tick)?;\n",
+          "after": "        let berth = self\n            .fuel_only_berth()\n            .filter(|_| command == Command::RefillFuel);\n        let facts = if berth.is_some() {\n            self.station_command_admission(tick)?;\n            None\n        } else {\n            Some(self.current_service_facts(tick)?)\n        };\n"
+        },
+        {
+          "offset": 5007,
+          "before": "        let (account, markets, event) = account\n            .prepare_station_service(&session.state, markets, facts, command, reservations)\n            .map_err(MissionError::Service)?;\n",
+          "after": "        let (account, markets, event) = match berth {\n            Some(berth) => {\n                account.prepare_orbital_refuel(&session.state, markets, berth, tick, reservations)\n            }\n            None => account.prepare_station_service(\n                &session.state,\n                markets,\n                facts.ok_or(MissionError::NotDocked)?,\n                command,\n                reservations,\n            ),\n        }\n        .map_err(MissionError::Service)?;\n"
+        },
+        {
+          "offset": 10598,
+          "before": "",
+          "after": "        }\n        | Event::OrbitalRefuelled {\n            added_fuel_tenths,\n            paid_tenths,\n            ..\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "9d6c2338a44b249200ee90dd5e25987e19d707825d1571073c1be7333f742094",
+      "afterSHA256": "52b43d5434dc06a8e9258e540a3703b58f14af329db67e18b241ce95fb8fd981",
+      "hunks": [
+        {
+          "offset": 64507,
+          "before": "",
+          "after": "        for (berth, tick) in markets.orbital_refuel_berths() {\n            if berth.owner() != navigation.owner()\n                || berth.ship() != navigation.ship()\n                || berth.sequence() > nav.dock_sequence\n                || berth.visit() > nav.visit\n                || tick > self.state.tick\n            {\n                return Err(SaveError::InvalidState(\"orbital refuel berth\"));\n            }\n            self.jump_journal.validate_passenger_berth(berth, tick)?;\n        }\n"
+        }
+      ]
+    },
+    "flight/services.rs": {
+      "beforeSHA256": "553d11a52030a7d2c3fd8c9955605e85ccfbad5bd36970089cd5a5dbe62ee625",
+      "afterSHA256": "f7f1af96be58597b3259ca4e66ac676993d96ad911ea1ce2c2968745c138535f",
+      "hunks": [
+        {
+          "offset": 110,
+          "before": "use crate::navigation::SystemId;\n",
+          "after": "use crate::navigation::{DockContext, DockOrigin, SystemId};\n"
+        },
+        {
+          "offset": 4164,
+          "before": "",
+          "after": "    }\n\n    pub fn station_refuelling_available(&self) -> bool {\n        self.current_dock_context()\n            .is_some_and(|dock| service_site(dock.system()).is_some())\n            || self.fuel_only_berth().is_some()\n    }\n\n    pub(super) fn fuel_only_berth(&self) -> Option<DockContext> {\n        self.current_dock_context().filter(|dock| {\n            dock.origin() == DockOrigin::PhysicalEntry\n                && services::fuels_without_market(dock.system())\n        })\n"
+        },
+        {
+          "offset": 8657,
+          "before": "",
+          "after": "    }\n\n    #[test]\n    fn orbital_refuel_requires_physical_navidor_berth_and_keeps_the_paid_receipt() {\n        let navidor = SystemId {\n            galaxy: 0,\n            system: 164,\n        };\n        let mut world = World::new_commander(1408).unwrap();\n        crate::flight::equipment::tests::journey(&mut world, navidor);\n        let berth = world.current_dock_context().unwrap();\n        let tick = world.snapshot().tick;\n        assert_eq!(berth.system(), navidor);\n        assert_eq!(berth.origin(), DockOrigin::PhysicalEntry);\n        assert!(world.station_refuelling_available());\n        assert_eq!(world.commodity_quote(CommodityId::Food), None);\n        assert_eq!(\n            action(&mut world, Command::BuyFood),\n            Err(MissionError::Service(Error::UnsupportedStation))\n        );\n        let before = world.save_bytes().unwrap();\n\n        let candidate = world\n            .prepare_station_service(Command::RefillFuel, tick)\n            .unwrap();\n        assert_eq!(\n            candidate.event(),\n            Event::OrbitalRefuelled {\n                berth,\n                tick,\n                added_fuel_tenths: 75,\n                paid_tenths: 150\n            }\n        );\n        let staged = World::from_save_bytes(candidate.bytes()).unwrap();\n        assert_eq!(staged.snapshot().navigation.unwrap().fuel_units, 130);\n        assert_eq!(staged.credits_tenths(), Some(7050));\n        drop(candidate);\n        assert_eq!(world.save_bytes().unwrap(), before);\n\n        assert_eq!(world.request_refuel(tick), Ok(150));\n        let mut continued = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();\n        assert_eq!(continued.snapshot(), world.snapshot());\n        assert_eq!(continued.credits_tenths(), Some(7050));\n        assert_eq!(continued.request_refuel(tick), Ok(0));\n        continued.request_launch(tick).unwrap();\n        assert!(!continued.station_refuelling_available());\n        assert_eq!(continued.request_refuel(tick), Err(MissionError::NotDocked));\n"
+        }
+      ]
+    },
+    "freight/g02.rs": {
+      "beforeSHA256": "d63455f1d6cbd0729dfc401116f192ab289b9d1c262866d71484718ac75a60d0",
+      "afterSHA256": "add6fb7c5ceb37a109495bdee3915c0faddbad33c13bcef7e03f87f6ea84e60c",
+      "hunks": [
+        {
+          "offset": 24894,
+          "before": "",
+          "after": "        self.apply_station_service_change(freight, reservations, change)\n    }\n\n    pub(crate) fn prepare_orbital_refuel(\n        &self,\n        freight: &State,\n        markets: &services::StationMarkets,\n        berth: crate::navigation::DockContext,\n        tick: u64,\n        reservations: services::Reservations,\n    ) -> Result<(Self, services::StationMarkets, services::Event), services::Error> {\n        let before = reservations.apply(self.service_projection(freight)?)?;\n        let change = markets.prepare_orbital_refuel(before, berth, tick)?;\n        self.apply_station_service_change(freight, reservations, change)\n    }\n\n    fn apply_station_service_change(\n        &self,\n        freight: &State,\n        reservations: services::Reservations,\n        change: services::Change,\n    ) -> Result<(Self, services::StationMarkets, services::Event), services::Error> {\n"
+        },
+        {
+          "offset": 26025,
+          "before": "            | services::Event::Refuelled { paid_tenths, .. } => {\n",
+          "after": "            | services::Event::Refuelled { paid_tenths, .. }\n            | services::Event::OrbitalRefuelled { paid_tenths, .. } => {\n"
+        }
+      ]
+    },
+    "station_services.rs": {
+      "beforeSHA256": "29a34901069c4b3d4b45a43918b1db1fcda73d571e44f79cd361c5e860aacc48",
+      "afterSHA256": "eeb31793a937a12c3ebfda350086315b492737ad86f50ff8653f1e7c3818c82c",
+      "hunks": [
+        {
+          "offset": 311,
+          "before": "",
+          "after": "\nuse crate::navigation::{DockContext, DockOrigin, SystemId};\n"
+        },
+        {
+          "offset": 5498,
+          "before": "",
+          "after": "    OrbitalRefuelled {\n        berth: DockContext,\n        tick: u64,\n        added_fuel_tenths: u16,\n        paid_tenths: u32,\n    },\n"
+        },
+        {
+          "offset": 5899,
+          "before": "            | Self::Refuelled { paid_tenths, .. } => paid_tenths,\n",
+          "after": "            | Self::Refuelled { paid_tenths, .. }\n            | Self::OrbitalRefuelled { paid_tenths, .. } => paid_tenths,\n"
+        },
+        {
+          "offset": 6482,
+          "before": "",
+          "after": "}\n\npub(crate) fn fuels_without_market(system: SystemId) -> bool {\n    matches!(\n        (system.galaxy, system.system),\n        (0, 164) | (1, 27 | 34 | 113 | 120 | 182)\n    )\n"
+        },
+        {
+          "offset": 12180,
+          "before": "                let missing = account.fuel_capacity_tenths - account.fuel_tenths;\n                let price = u32::from(missing) * FUEL_PRICE_TENTHS;\n                next_account.credits_tenths = account\n                    .credits_tenths\n                    .checked_sub(price)\n                    .ok_or(Error::InsufficientFunds)?;\n                next_account.fuel_tenths = account.fuel_capacity_tenths;\n",
+          "after": "                let (added_fuel_tenths, paid_tenths) = refuel_account(&mut next_account)?;\n"
+        },
+        {
+          "offset": 12344,
+          "before": "                    added_fuel_tenths: missing,\n                    paid_tenths: price,\n",
+          "after": "                    added_fuel_tenths,\n                    paid_tenths,\n"
+        },
+        {
+          "offset": 12459,
+          "before": "        record_accounting(&mut next, facts.site.index(), event)?;\n",
+          "after": "        record_accounting(&mut next, event)?;\n"
+        },
+        {
+          "offset": 12678,
+          "before": "",
+          "after": "\n    pub(crate) fn prepare_orbital_refuel(\n        &self,\n        account: AccountProjection,\n        berth: DockContext,\n        tick: u64,\n    ) -> Result<Change, Error> {\n        validate_account(account)?;\n        if account.owner != self.data.owner\n            || berth.owner().seed() != account.owner\n            || berth.ship().ordinal() != account.hull\n        {\n            return Err(Error::WrongOwner);\n        }\n        if berth.origin() != DockOrigin::PhysicalEntry || berth.tick() > tick {\n            return Err(Error::NotDocked);\n        }\n        if !fuels_without_market(berth.system()) {\n            return Err(Error::UnsupportedStation);\n        }\n        if self.receipts.len() >= history::MAX_RECEIPTS {\n            return Err(Error::SequenceExhausted);\n        }\n        let mut next = self.data;\n        next.revision = next\n            .revision\n            .checked_add(1)\n            .ok_or(Error::SequenceExhausted)?;\n        let mut account_after = account;\n        account_after.revision = account\n            .revision\n            .checked_add(1)\n            .ok_or(Error::SequenceExhausted)?;\n        let (added_fuel_tenths, paid_tenths) = refuel_account(&mut account_after)?;\n        let event = Event::OrbitalRefuelled {\n            berth,\n            tick,\n            added_fuel_tenths,\n            paid_tenths,\n        };\n        record_accounting(&mut next, event)?;\n        Ok(Change {\n            market: self.with_receipt(next, account_after.revision, event),\n            account_after,\n            event,\n        })\n    }\n\n    fn with_receipt(&self, data: MarketData, revision: u64, event: Event) -> Self {\n        let mut receipts = self.receipts.clone();\n        std::sync::Arc::make_mut(&mut receipts).push(history::Receipt { revision, event });\n        Self { data, receipts }\n    }\n}\n\nfn refuel_account(account: &mut AccountProjection) -> Result<(u16, u32), Error> {\n    let missing = account.fuel_capacity_tenths - account.fuel_tenths;\n    let price = u32::from(missing) * FUEL_PRICE_TENTHS;\n    account.credits_tenths = account\n        .credits_tenths\n        .checked_sub(price)\n        .ok_or(Error::InsufficientFunds)?;\n    account.fuel_tenths = account.fuel_capacity_tenths;\n    Ok((missing, price))\n"
+        },
+        {
+          "offset": 15476,
+          "before": "fn record_accounting(next: &mut MarketData, site: usize, event: Event) -> Result<(), Error> {\n",
+          "after": "fn record_accounting(next: &mut MarketData, event: Event) -> Result<(), Error> {\n"
+        },
+        {
+          "offset": 15608,
+          "before": "",
+          "after": "            site,\n"
+        },
+        {
+          "offset": 15704,
+          "before": "            let count = &mut next.other_bought[site][commodity.index() - 1];\n",
+          "after": "            let count = &mut next.other_bought[site.index()][commodity.index() - 1];\n"
+        },
+        {
+          "offset": 16075,
+          "before": "",
+          "after": "            site,\n"
+        },
+        {
+          "offset": 16175,
+          "before": "            let count = &mut next.other_sold[site][commodity.index() - 1];\n",
+          "after": "            let count = &mut next.other_sold[site.index()][commodity.index() - 1];\n"
+        },
+        {
+          "offset": 16525,
+          "before": "        Event::BoughtFood { paid_tenths, .. } => {\n            next.bought[site] = next.bought[site]\n                .checked_add(1)\n                .ok_or(Error::SequenceExhausted)?;\n",
+          "after": "        Event::BoughtFood { site, paid_tenths } => {\n            let count = &mut next.bought[site.index()];\n            *count = count.checked_add(1).ok_or(Error::SequenceExhausted)?;\n"
+        },
+        {
+          "offset": 16915,
+          "before": "            credited_tenths, ..\n",
+          "after": "            site,\n            credited_tenths,\n            ..\n"
+        },
+        {
+          "offset": 16992,
+          "before": "            next.sold[site] = next.sold[site]\n                .checked_add(1)\n                .ok_or(Error::SequenceExhausted)?;\n",
+          "after": "            let count = &mut next.sold[site.index()];\n            *count = count.checked_add(1).ok_or(Error::SequenceExhausted)?;\n"
+        },
+        {
+          "offset": 17340,
+          "before": "",
+          "after": "            added_fuel_tenths,\n            paid_tenths,\n            ..\n        }\n        | Event::OrbitalRefuelled {\n"
+        },
+        {
+          "offset": 18524,
+          "before": "        let mut receipts = market.receipts.clone();\n        std::sync::Arc::make_mut(&mut receipts).push(history::Receipt {\n            revision: self.next_account.revision,\n            event: self.event,\n        });\n",
+          "after": ""
+        },
+        {
+          "offset": 18544,
+          "before": "            market: StationMarkets {\n                data: self.next,\n                receipts,\n            },\n",
+          "after": "            market: market.with_receipt(self.next, self.next_account.revision, self.event),\n"
+        }
+      ]
+    },
+    "station_services/history.rs": {
+      "beforeSHA256": "bcb0fe268adc512ada7366551485cba3c1f9c4f8968b9334b57843f88a3d0793",
+      "afterSHA256": "0546876ebab1be0f85f04eae1cfce7dc61580cb34fa4ececa3e5b010b6c6b3e0",
+      "hunks": [
+        {
+          "offset": 90,
+          "before": "use super::{CommodityId, Event, FUEL_PRICE_TENTHS, MarketSite, StationMarkets, record_accounting};\n",
+          "after": "use super::{\n    CommodityId, DockContext, DockOrigin, Event, FUEL_PRICE_TENTHS, MarketSite, StationMarkets,\n    fuels_without_market, record_accounting,\n};\n"
+        },
+        {
+          "offset": 867,
+          "before": "",
+          "after": "    pub(crate) fn orbital_refuel_berths(&self) -> impl Iterator<Item = (DockContext, u64)> + '_ {\n        self.receipts\n            .iter()\n            .filter_map(|receipt| match receipt.event {\n                Event::OrbitalRefuelled { berth, tick, .. } => Some((berth, tick)),\n                _ => None,\n            })\n    }\n\n"
+        },
+        {
+          "offset": 1691,
+          "before": "                    Event::Refuelled { .. } => return None,\n",
+          "after": "                    Event::Refuelled { .. } | Event::OrbitalRefuelled { .. } => return None,\n"
+        },
+        {
+          "offset": 3239,
+          "before": "",
+          "after": "                        added_fuel_tenths,\n                        paid_tenths,\n                        ..\n                    }\n                    | Event::OrbitalRefuelled {\n"
+        },
+        {
+          "offset": 5434,
+          "before": "",
+          "after": "            if let Event::OrbitalRefuelled { berth, tick, .. } = receipt.event\n                && (berth.owner().seed() != self.data.owner\n                    || berth.origin() != DockOrigin::PhysicalEntry\n                    || berth.tick() > tick\n                    || !fuels_without_market(berth.system()))\n            {\n                return Err(invalid);\n            }\n"
+        },
+        {
+          "offset": 6605,
+          "before": "                    site,\n",
+          "after": ""
+        },
+        {
+          "offset": 6677,
+          "before": "",
+          "after": "                    ..\n                }\n                | Event::OrbitalRefuelled {\n                    added_fuel_tenths,\n                    paid_tenths,\n                    ..\n"
+        },
+        {
+          "offset": 7140,
+          "before": "                    record_accounting(&mut replay, site.index(), receipt.event)\n                        .map_err(|_| invalid)?;\n",
+          "after": "                    record_accounting(&mut replay, receipt.event).map_err(|_| invalid)?;\n"
+        },
+        {
+          "offset": 8134,
+          "before": "            record_accounting(&mut replay, site.index(), receipt.event).map_err(|_| invalid)?;\n",
+          "after": "            record_accounting(&mut replay, receipt.event).map_err(|_| invalid)?;\n"
+        },
+        {
+          "offset": 10164,
+          "before": "",
+          "after": "                Event::OrbitalRefuelled {\n                    berth,\n                    tick,\n                    added_fuel_tenths,\n                    paid_tenths,\n                } => {\n                    w.u8(5);\n                    berth.encode_save(w);\n                    w.u64(tick);\n                    w.u16(added_fuel_tenths);\n                    w.u32(paid_tenths);\n                    continue;\n                }\n"
+        },
+        {
+          "offset": 11137,
+          "before": "",
+          "after": "            if tag == 5 {\n                let event = Event::OrbitalRefuelled {\n                    berth: DockContext::decode_save(r)?,\n                    tick: r.u64()?,\n                    added_fuel_tenths: r.u16()?,\n                    paid_tenths: r.u32()?,\n                };\n                receipts.push(Receipt { revision, event });\n                continue;\n            }\n"
+        }
+      ]
+    }
+  }
+}

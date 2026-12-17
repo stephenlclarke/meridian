@@ -1,0 +1,16 @@
+{
+  "base": "a895d5035e73a045b319ce4d2617b64692cdea00",
+  "files": {
+    "flight/mining/tests.rs": {
+      "beforeSHA256": "088f2957c36db56105c4280ae011a0a5b9041be91a7999b56eaa8e471ea260f9",
+      "afterSHA256": "34c973b199a9834e782c76fcdb353d8b857c2c728e5bcdba445d5a7bffcdd9c0",
+      "hunks": [
+        {
+          "offset": 60389,
+          "before": "",
+          "after": "\n#[test]\nfn planned_trade_reservation_blocks_tonne_ore_intake_across_continue() {\n    use crate::NavigationTradeAction;\n    use crate::flight::equipment::tests::{earned_world, journey};\n    use crate::station_services::{CommodityId, CommodityTrade, TradeSide};\n\n    let mut world = earned_world(15601);\n    if some(world.snapshot().navigation).fuel_units < 34 {\n        let tick = world.snapshot().tick;\n        ok(world.request_refuel(tick));\n    }\n    journey(&mut world, SystemId::AVENOR);\n    let tick = world.snapshot().tick;\n    ok(world.request_commodity_trade(\n        CommodityTrade {\n            side: TradeSide::Buy,\n            commodity: CommodityId::Food,\n            quantity: 91,\n        },\n        tick,\n    ));\n    let free = some(world.service_snapshot());\n    assert_eq!(free.used_tonnes + 1, free.hold_capacity_tonnes);\n    assert!(\n        world\n            .prepare_mining_intake_account(CommodityId::Alloys)\n            .is_ok()\n    );\n\n    for action in [\n        NavigationTradeAction::Accept,\n        NavigationTradeAction::Plan {\n            destination: SystemId::RENAS,\n            commodity: CommodityId::Minerals,\n        },\n    ] {\n        let tick = world.snapshot().tick;\n        let review = ok(world.review_navigation_trade(action, tick));\n        ok(world.prepare_navigation_trade(review, tick)).commit();\n    }\n\n    for candidate in [&world, &cold(&world)] {\n        let saved = ok(candidate.save_bytes());\n        let trade = some(candidate.navigation_trade_snapshot());\n        assert_eq!(trade.reserved_capacity_tonnes, 1);\n        assert_eq!(\n            candidate.prepare_mining_intake_account(CommodityId::Alloys),\n            Err(MiningError::HoldFull)\n        );\n        assert!(\n            candidate\n                .prepare_mining_intake_account(CommodityId::Gold)\n                .is_ok()\n        );\n        assert_eq!(ok(candidate.save_bytes()), saved);\n    }\n}\n"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "hexf-parse",
+  "version": "0.2.1",
+  "authorsAsPublished": [
+    "Kang Seonghoon <public+rust@mearie.org>"
+  ],
+  "licenseAsPublished": "CC0-1.0",
+  "archiveSHA256": "dfa686283ad6dd069f105e5ab091b04c62850d3e4cf5d67debad1933f55023df",
+  "upstreamVcs": {
+    "git": {
+      "sha1": "4225763d744183d720f575ae96d04161b4d08ea0"
+    }
+  },
+  "scope": "Published attribution preserved exactly. No invented author copyright year, replacement licence grant or representation that missing upstream notice files were present."
+}

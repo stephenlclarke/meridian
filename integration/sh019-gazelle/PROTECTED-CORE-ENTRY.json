@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "sh019-gazelle",
+  "undoBefore": [
+    "sh017-mole-prospector"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/sh019-gazelle/PROTECTED-CORE-INVERSE.json",
+  "sha256": "bafe977feebf414681485674d7dbaa204737257c0c4c1b0901b33faa5ce060d5",
+  "base": "f37420c7d5d0a13121aae94aa37007a6ac93fd87",
+  "label": "Gazelle controlled approach and hull"
+}

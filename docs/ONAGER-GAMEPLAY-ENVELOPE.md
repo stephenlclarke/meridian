@@ -38,4 +38,6 @@ python3 -B tools/verify_onager_geometry.py
 cargo test --locked -p meridian-core onager::tests:: -- --nocapture
 ```
 
-All four Rust cases passed on Mac, WSL2 and native Windows at `6083f3c3`. Meridian renderer routing, ordinary placement, admission and stock mass remain open.
+All four Rust cases passed on Mac, WSL2 and native Windows at `6083f3c3`. The station Showroom and Hull Studio use the original geometry and membership of all 26 pieces. Search for Onager or SH018 in the Showroom. The package includes clearance probes for both pod gaps, the underframe, both pipe runs and the outer hatch strip. Ordinary placement, blueprint fabrication and stock mass remain open.
+
+To reproduce the package, run `python3 -B tools/prepare_onager_studio.py --check`. To validate it, run `cargo run --locked -p meridian-hull-tool -- validate integration/sh018-onager/ONAGER-STUDIO.json --report onager-report.json` with a new report path.

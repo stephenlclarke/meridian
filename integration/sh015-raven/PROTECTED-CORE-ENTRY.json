@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "sh015-raven",
+  "undoBefore": [
+    "sh014-buffalo-mk2",
+    "sh026-harrier",
+    "sh027-ibex",
+    "sh029-okapi",
+    "sh032-panther-explorer",
+    "sh037-vulture-mk-i"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/sh015-raven/PROTECTED-CORE-INVERSE.json",
+  "sha256": "d270a07a03882ec0a68ddc317d34787afe8503820d3d949db4c670347edf5ba4",
+  "base": "3f69b89a8905ab00c3c011b9f2eb7ac8a2b37e2c",
+  "label": "Raven controlled approach and hull"
+}

@@ -3,6 +3,7 @@
 pub(crate) mod notice;
 mod reticle;
 use super::{glyph, quad};
+use crate::app::FlightTrigger;
 use crate::mesh::{Vertex, rotate_inverse};
 use meridian_core::equipment::WorkTargetId;
 use meridian_core::traffic::{MAX_TRAFFIC_ACTORS, NpcPhase, Population, TrafficSnapshot};
@@ -21,7 +22,7 @@ const CYAN: [f32; 3] = [0.0, 1.0, 1.0];
 const NPC_CONTACT_START: usize = 4 + crate::mesh::MAX_MISSILE_PROJECTILES;
 pub const MAX_CONTACTS: usize = NPC_CONTACT_START + MAX_TRAFFIC_ACTORS;
 // Station, finite ordinary actors, one mission Mule, belt rocks and pending physical ore.
-pub const MAX_SCANNER_TARGETS: usize = 2
+pub const MAX_SCANNER_TARGETS: usize = 5
     + MAX_TRAFFIC_ACTORS
     + meridian_core::mining::BELT_BODY_COUNT
     + meridian_core::mining::MAX_PENDING_ORE;
@@ -48,6 +49,7 @@ pub struct Cockpit {
     sight: Option<reticle::Sight>,
     pub(crate) notice_placement: Option<notice::Placement>,
     pub view: FlightView,
+    feeder: Option<(meridian_core::Feeder, meridian_core::FeederMeter)>,
     pub shield: [Option<f32>; 2],
     pub energy: Option<f32>,
     pub heat: Option<f32>,
@@ -66,8 +68,17 @@ pub struct Cockpit {
     pub station: Option<[f32; 3]>,
 }
 impl Cockpit {
-    /// Capture once on the simulation-owning event loop; drawing has no World reference.
+    #[cfg(test)]
     pub fn capture(world: &World, flight: Snapshot) -> Result<Self, String> {
+        Self::capture_with_trigger(world, flight, FlightTrigger::current(world))
+    }
+
+    /// Capture once on the simulation-owning event loop; drawing has no World reference.
+    pub(crate) fn capture_with_trigger(
+        world: &World,
+        flight: Snapshot,
+        trigger: FlightTrigger,
+    ) -> Result<Self, String> {
         let combat = world.combat_snapshot();
         let resources = world.flight_resources_snapshot();
         let missile = world.missile_snapshot();
@@ -80,7 +91,7 @@ impl Cockpit {
         {
             contacts[0] = station.map(|position| (position, GREEN));
         }
-        if let Some(beacons) = world.practice_snapshot().and_then(|p| p.beacons) {
+        if let Some(beacons) = world.visible_practice_beacons() {
             for (i, b) in beacons.into_iter().enumerate() {
                 contacts[i + 1] = Some((relative(flight, b.pose.position), CYAN));
             }
@@ -107,10 +118,14 @@ impl Cockpit {
         let scanner_targets = capture_scanner_targets(world, flight, &projected, traffic.as_ref())?;
         Ok(Self {
             flight,
-            sight: reticle::Sight::capture(world, flight),
+            sight: reticle::Sight::capture(world, flight, trigger),
             notice_placement: (flight.mode != FlightMode::Docked)
                 .then_some(notice::Placement::default()),
             view: world.flight_view(),
+            feeder: world.selected_work_target().and_then(|work| match work.id {
+                WorkTargetId::Feeder(id) => Some((id.role, world.feeder_meter(id.role)?)),
+                _ => None,
+            }),
             shield: [
                 combat.map(|c| {
                     c.player.front_shield_hundredths as f32
@@ -230,10 +245,16 @@ fn capture_scanner_targets(
                 return Err("World produced a non-finite selectable scanner contact".into());
             }
             let color = match identity {
+                TargetIdentity::CrewRecorder { .. } => CYAN,
                 TargetIdentity::Station { .. } => GREEN,
                 TargetIdentity::Work(WorkTargetId::Asteroid(_)) => YELLOW,
-                TargetIdentity::Work(WorkTargetId::Ore(_)) => CYAN,
+                TargetIdentity::Work(
+                    WorkTargetId::Feeder(_) | WorkTargetId::Pell(_) | WorkTargetId::Ore(_),
+                ) => CYAN,
                 TargetIdentity::Work(WorkTargetId::Wreck(_)) => BLUE,
+                TargetIdentity::Outlook(_)
+                | TargetIdentity::Survey(_)
+                | TargetIdentity::Rescue(..) => CYAN,
                 TargetIdentity::Ship(id) => {
                     let actor = traffic
                         .and_then(|s| s.actors.iter().find(|actor| actor.id == id))
@@ -520,6 +541,47 @@ pub fn append(c: &Cockpit, width: u32, height: u32, out: &mut Vec<Vertex>) {
         flight_layout(width, height)
     };
     quad(out, [0.0, l.top, size[0], size[1]], [0.0, 0.0, 0.0], size);
+    if let Some((role, m)) = c.feeder {
+        let status = if m.verified {
+            "VERIFIED"
+        } else if m.open {
+            "OPEN"
+        } else {
+            "CONNECTED"
+        };
+        let name = if role == meridian_core::Feeder::Primary {
+            "PRIMARY"
+        } else {
+            "RESERVE"
+        };
+        let scale = l.scale.min(1.);
+        label(
+            out,
+            &format!(
+                "{name} {status}   SOURCE {:.1}   LOAD {:.1}",
+                f64::from(m.supply) / 60.,
+                f64::from(m.load) / 60.
+            ),
+            12.,
+            l.top - 44.,
+            scale,
+            CYAN,
+            size,
+        );
+        label(
+            out,
+            &format!(
+                "WORK {:.1}/20 S   VERIFY {:.1}/1 S",
+                f64::from(m.work_ticks) / 60.,
+                f64::from(m.verification_ticks) / 60.
+            ),
+            12.,
+            l.top - 31.,
+            scale,
+            CYAN,
+            size,
+        );
+    }
     line(out, [0.0, l.top], [size[0], l.top], YELLOW, size);
     label(
         out,

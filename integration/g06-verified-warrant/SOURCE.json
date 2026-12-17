@@ -1,0 +1,85 @@
+{
+  "mission": "l337.contract/verified-warrant",
+  "packDigest": "7646f5aa5fc9ef6464ba34db80423506989c23ebcb248122260db405e419f10b",
+  "sources": {
+    "a11fe16924d87d06021816f9037952afcbac08db": {
+      "Sources/L337Core/OriginalVerifiedWarrant.swift": {
+        "blob": "292a9f1f4e13b29bc5c0a9d4de8cf7ac90194019",
+        "sha256": "d856e09a130c2dfd30699e6310e7724837d5fe11319edd32e53297204da3fd3e",
+        "bytes": 8665
+      },
+      "Sources/L337Core/Resources/ScriptPacks/l337-verified-warrant/manifest.toml": {
+        "blob": "411f8eac863c969bd8fbcdc19ad253d26e93c06c",
+        "sha256": "b39e7f0ef17615c23f779153ec85d78ca53e94b2889fcc64b718e37b5455a94a",
+        "bytes": 3453
+      },
+      "Sources/L337Core/Resources/ScriptPacks/l337-verified-warrant/scripts/main.lua": {
+        "blob": "17649c2ad340f0fe7181df0a70f1388be51581a3",
+        "sha256": "2056d7c9086d2c428b4acfa278bfa18586ac3b2a213a8763081f17e052b42674",
+        "bytes": 3679
+      },
+      "Sources/L337Core/Resources/Ships/SH023.toml": {
+        "blob": "7a8af2caaefa171de5c4576f9adf71f7e313fb7d",
+        "sha256": "02c305ee07a18212f3f72261bd3e511f9d9f57e61f97ab3e1028a5bfe750760d",
+        "bytes": 513074
+      },
+      "Sources/L337Core/OriginalPeregrineMkIIIActivation.swift": {
+        "blob": "34408043e1c30bbe8d9bc7fb2f2d554558095977",
+        "sha256": "c4795e307d814a51d1164a0879b1f720fbac5c444d2317c134e56d54f3e10cd9",
+        "bytes": 5279
+      },
+      "Sources/L337Core/ScriptNPCAssets.swift": {
+        "blob": "407b4b3442a6233a15cbe8200e8a1cdd9c932119",
+        "sha256": "a193fde5df6b654a61a4c43bad6201f710c0956d574c9f378b0119020b10ea99",
+        "bytes": 7711
+      },
+      "Sources/L337Core/ScriptNPCFlight.swift": {
+        "blob": "49ca5a7ba7e4c5da1b2942645a3405324af2781f",
+        "sha256": "f8e056416ceb556711d35bb0c050412c9a60d574b9aa449f0bee62a04fbab903",
+        "bytes": 10752
+      },
+      "Sources/L337Core/ScriptNPCFlightDecision.swift": {
+        "blob": "d0499d55888f6677869a8cd79f04a1c2c7488be1",
+        "sha256": "63b23144ffe27632af2b6c99379c169464e8dff41a15abd8702ef3e89255b3ae",
+        "bytes": 5928
+      },
+      "Sources/L337Core/EMPElectricalRuntime.swift": {
+        "blob": "32fd36bfd70fc67e7aea7eb8697caea9e6f0ab9c",
+        "sha256": "fd7dae3dae7a4cb51ccc8ec259f024d3b5996b8358f243ee74f4fcb1a720cac2",
+        "bytes": 30779
+      },
+      "Sources/L337Core/EMPRecoveryRuntime.swift": {
+        "blob": "6745509e07d4989f1f519075e8b28bc92884c1b8",
+        "sha256": "8a46c2c6627deff16d57e2286c1571eac65161b867611575bb451ef08edb143d",
+        "bytes": 13233
+      },
+      "Sources/L337Core/EMPCrewEpisodes.swift": {
+        "blob": "f60b769a650b0fbc1e849ef0ddb5a1c8f7b5c41c",
+        "sha256": "7980eca3973843c517fd94a8883790ea45658b03204cfac19436508fd81974dd",
+        "bytes": 12089
+      },
+      "Tests/L337CoreTests/OriginalVerifiedWarrantTests.swift": {
+        "blob": "df229dce5dab8776e46d7df32fa06fa63e686d3c",
+        "sha256": "9c1c41983d6b650539693ed044109a4d11c6a66bc84a0c81010d48a70668879e",
+        "bytes": 8092
+      },
+      "Tests/L337CoreTests/OriginalVerifiedWarrantNativeTests.swift": {
+        "blob": "e8ff60b860eebaa65cf945d77540e5dc8756bf43",
+        "sha256": "594830d16bb96f0251a187b23fc684d5e3bf730ee1dbef340697ff0e95855b9e",
+        "bytes": 18860
+      },
+      "docs/meridian/missions/gameplay/G06-VERIFIED-WARRANT.md": {
+        "blob": "63ac7491d3f9c0c60ce9d2184eb4d4b99490d5f3",
+        "sha256": "49ceba9adacbaad35294522a7d23a0318e5c507dcd120643442fd66812388f0b",
+        "bytes": 8206
+      }
+    },
+    "c70110b292077588a0855fb48127adfb1b611c9d": {
+      "docs/meridian/missions/gameplay/SALVAGE-ACQUISITION.md": {
+        "blob": "a8b9ca84901bc997750a6f33c8c951f83298b5b8",
+        "sha256": "7b25d2ed687eb86a21ab4bf6ccb0579536546c9dac77203883072da51db874a5",
+        "bytes": 16887
+      }
+    }
+  }
+}

@@ -1,0 +1,168 @@
+{
+  "base": "03d7ae3361f28e29f9ef219c9c6811e5699ab0ce",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "24d1ea5dde35586f015cdc29add30aa1861cbc9c864f4342dc6d3ac1115815ac",
+      "afterSHA256": "fd3d088912fb1663bf40a3fcdcc67dadae9297ce15cfa7eeefc79156c7f34210",
+      "hunks": [
+        {
+          "offset": 2000,
+          "before": "    CharterAssignment, CharterChallenge, CharterInquiryReview, CharterMandate,\n",
+          "after": "    CharterApparatus, CharterAssignment, CharterChallenge, CharterInquiryReview, CharterMandate,\n    CharterSurveySite,\n"
+        },
+        {
+          "offset": 25484,
+          "before": "",
+          "after": "            self.admit_charter_site();\n"
+        },
+        {
+          "offset": 29826,
+          "before": "",
+          "after": "                    }),\n                );\n            }\n            if self\n                .charter_apparatus()\n                .is_some_and(|fixture| !fixture.motion_clear(data, before, after, angular_travel))\n            {\n                let mut stopped = self.state;\n                stopped.tick = next.tick;\n                stopped.speed = 0.0;\n                stopped.motion_refusal = Some(MotionRefusal::CharterFixtureContact);\n                return self.publish_step(\n                    stopped,\n                    Some(solar::Motion::Stopped {\n                        input,\n                        kind: solar::StopKind::CharterFixture,\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "44a31eab086c2e4225be085f34cdb63f22e33c38637a3d3d943ac99089cc33e3",
+      "afterSHA256": "60381fdafc69e35fe157b592636eecf8b764485c20b3b187657416f9b9571080",
+      "hunks": [
+        {
+          "offset": 865,
+          "before": "",
+          "after": "const DEPLOYMENT_MAGIC: &[u8; 8] = b\"MERC01F1\";\n"
+        },
+        {
+          "offset": 13286,
+          "before": "        w.bytes.extend(if self.charter_mandate().is_some() {\n            CHARTER_MAGIC\n        } else {\n            MAGIC\n        });\n",
+          "after": "        w.bytes\n            .extend(if self.charter_inquiry.deployment.is_some() {\n                DEPLOYMENT_MAGIC\n            } else if self.charter_mandate().is_some() {\n                CHARTER_MAGIC\n            } else {\n                MAGIC\n            });\n"
+        },
+        {
+          "offset": 16212,
+          "before": "",
+          "after": "            if let Some(deployment) = &self.charter_inquiry.deployment {\n                w.bytes.extend(DEPLOYMENT_MAGIC);\n                deployment.encode(&mut w);\n            }\n"
+        },
+        {
+          "offset": 19089,
+          "before": "        let charter_expected = &magic == CHARTER_MAGIC;\n",
+          "after": "        let deployment_expected = &magic == DEPLOYMENT_MAGIC;\n        let charter_expected = &magic == CHARTER_MAGIC || deployment_expected;\n"
+        },
+        {
+          "offset": 27001,
+          "before": "",
+          "after": "        if deployment_expected {\n            if tag != Some(*DEPLOYMENT_MAGIC) {\n                return Err(SaveError::InvalidEncoding);\n            }\n            candidate.charter_inquiry.deployment =\n                Some(super::charter_inquiry::Deployment::decode(&mut r)?);\n            tag = next_tag(&mut r)?;\n        }\n"
+        },
+        {
+          "offset": 32050,
+          "before": "",
+          "after": "        if self.state.motion_refusal == Some(MotionRefusal::CharterFixtureContact)\n            && self.charter_apparatus().is_none()\n        {\n            return Err(SaveError::InvalidState(\n                \"C01 fixture contact without apparatus\",\n            ));\n        }\n"
+        },
+        {
+          "offset": 32422,
+          "before": "",
+          "after": "            if let Some(deployment) = &self.charter_inquiry.deployment {\n                deployment.validate(self, mandate)?;\n            }\n"
+        },
+        {
+          "offset": 43727,
+          "before": "",
+          "after": "        Some(MotionRefusal::CharterFixtureContact) => 6,\n"
+        },
+        {
+          "offset": 44562,
+          "before": "",
+          "after": "        6 if version >= 16 => Some(MotionRefusal::CharterFixtureContact),\n"
+        }
+      ]
+    },
+    "flight/practice.rs": {
+      "beforeSHA256": "50fa7692dac817f02ff75607d88b05ca1ffad84992ff6ccfb4602a7ead8038ef",
+      "afterSHA256": "fda758b55a48a7d4a55210c36b3584d8b9ecd4586508891b2d3ef805365ba636",
+      "hunks": [
+        {
+          "offset": 18162,
+          "before": "",
+          "after": "    /// Actual range geometry at the end of an earlier visit tick. Later hits,\n    /// retirement, and settlement leave the range opening in the attempt ledger.\n    pub(super) fn practice_bodies_at(&self, visit: u64, tick: u64) -> Option<[RigidPose; 3]> {\n        lifecycle::lessons(self.practice, &self.practice_history).find_map(|attempt| {\n            let range = attempt.range?;\n            if attempt.sortie() != Some(visit)\n                || range.opened_tick > tick\n                || attempt.retired.is_some_and(|end| end.tick <= tick)\n                || attempt.ordinary_hit.is_some_and(|hit| hit.tick <= tick)\n                || attempt.terminal_tick().is_some_and(|end| end <= tick)\n            {\n                return None;\n            }\n            let opening = range.opening.pose()?;\n            Some(std::array::from_fn(|i| geometry::beacon_pose(opening, i)))\n        })\n    }\n\n"
+        }
+      ]
+    },
+    "flight/practice/tests.rs": {
+      "beforeSHA256": "90cd924c64a1f3c8d3a84d07f04edc910b9fd21d583e736daa00fa852f99bd5b",
+      "afterSHA256": "b798cf0aa3763dff10ac1eb2c14d4de2260937e0d7fb54979752f4791868ef33",
+      "hunks": [
+        {
+          "offset": 6867,
+          "before": "",
+          "after": "    let opening = world.snapshot();\n    let visit = opening.navigation.unwrap().visit;\n    let poses = world\n        .practice_snapshot()\n        .unwrap()\n        .beacons\n        .unwrap()\n        .map(|b| b.pose);\n    assert_eq!(world.practice_bodies_at(visit, opening.tick), Some(poses));\n"
+        },
+        {
+          "offset": 7657,
+          "before": "",
+          "after": "    assert_eq!(world.practice_bodies_at(visit, opening.tick), Some(poses));\n    assert!(\n        world\n            .practice_bodies_at(visit, world.snapshot().tick)\n            .is_none()\n    );\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "5d8d1aa1adf5fc9e12079de30e616e610d50b6c1f0778d35ee069faafebccd83",
+      "afterSHA256": "304bb8b67aff2a6d728e6d803291f1b03ccc61ee7d7a09650431656dd5483adb",
+      "hunks": [
+        {
+          "offset": 3328,
+          "before": "pub use flight::{CharterAssignment, CharterChallenge, CharterInquiryReview, CharterMandate};\n",
+          "after": "pub use flight::{\n    CharterApparatus, CharterAssignment, CharterChallenge, CharterInquiryReview, CharterMandate,\n    CharterSurveySite,\n};\n"
+        }
+      ]
+    },
+    "mining/ore.rs": {
+      "beforeSHA256": "0e7ddf61c804f79d28f3a76795e707cc868f8c34976edfa5b19e44f567a75ada",
+      "afterSHA256": "4ad087f1fb937062a6a7e38d6dc2370b871ad908c56ade706140f83e443a41f8",
+      "hunks": [
+        {
+          "offset": 3686,
+          "before": "",
+          "after": "        self.pending_ore_at(u64::MAX, physical_tick)\n    }\n\n    /// End-of-tick occupancy. World time orders releases, collections and\n    /// departures. Physical time alone determines each released shard's pose.\n    pub(crate) fn pending_ore_at(&self, world_tick: u64, physical_tick: u64) -> Vec<OreSnapshot> {\n"
+        },
+        {
+          "offset": 4152,
+          "before": "            if self.expired[slot].is_some() {\n",
+          "after": "            if self.expired[slot].is_some_and(|(left, _)| left <= world_tick) {\n"
+        },
+        {
+          "offset": 4272,
+          "before": "            if self.terminal_stroke(slot).is_none() {\n",
+          "after": "            if self\n                .terminal_stroke(slot)\n                .is_none_or(|s| s.world_tick > world_tick)\n            {\n"
+        },
+        {
+          "offset": 4617,
+          "before": "                if self.collected.iter().any(|c| c.id == id) {\n",
+          "after": "                if self\n                    .collected\n                    .iter()\n                    .any(|c| c.id == id && c.world_tick <= world_tick)\n                {\n"
+        }
+      ]
+    },
+    "mining/tests.rs": {
+      "beforeSHA256": "8d4ad383f7b4fd36fe60607de7dba006ed757c470b99e8ed8cd3a17979dbc54c",
+      "afterSHA256": "d87edca6817d6381cfdf12ccf095b4127d6db9cc5f435839075f0f32734340d8",
+      "hunks": [
+        {
+          "offset": 5531,
+          "before": "",
+          "after": "    // A later collection cannot erase the shard from a prior orbital site survey.\n    assert!(collected.pending_ore_at(36, 36).is_empty());\n    assert_eq!(collected.pending_ore_at(96, 95), state.pending_ore(95));\n    assert!(collected.pending_ore_at(97, 97).is_empty());\n    let departed = state.prepare_departure(receipt.owner, SystemId::RENAS, 105);\n    assert_eq!(departed.pending_ore_at(104, 100), state.pending_ore(100));\n    assert!(departed.pending_ore_at(105, 100).is_empty());\n"
+        }
+      ]
+    },
+    "station.rs": {
+      "beforeSHA256": "a927e3f6c8bfa98efdc4b1ab4c1a53509bd4b613907a32871a0363ace6f88cd4",
+      "afterSHA256": "f071ad2aa560f3b72001354c2f8e127f95e34c89fa45ced2352ea4f5d220cfa9",
+      "hunks": [
+        {
+          "offset": 1321,
+          "before": "",
+          "after": "    CharterFixtureContact,\n"
+        },
+        {
+          "offset": 14941,
+          "before": "    fn motion_clear_geometry(\n",
+          "after": "    pub(crate) fn motion_clear_geometry(\n"
+        }
+      ]
+    }
+  }
+}

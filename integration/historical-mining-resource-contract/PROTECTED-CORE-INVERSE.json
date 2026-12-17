@@ -1,0 +1,16 @@
+{
+  "base": "68e700b7c4e5ae6c58d74d0b5aaabb848f4ff92c",
+  "files": {
+    "flight/weapons/tests.rs": {
+      "beforeSHA256": "3bcc9fa574b115b09e0dd815e3f11005ad17b53b9ac08b7a350df64c56038d94",
+      "afterSHA256": "cbcaeeda0e8e4e2b3bb24e2c3bed417fda920f9a1bbead7c831d78a040ed2d1f",
+      "hunks": [
+        {
+          "offset": 2993,
+          "before": "",
+          "after": "}\n\n#[test]\nfn mining_profile_has_distinct_opening_heat_gate_and_shared_exact_energy_heat_and_cadence() {\n    let resources = PulseResources {\n        energy: 38000,\n        heat: 1150,\n        cooldown: 0,\n    };\n    let mined = resources.prepare_mining_discharge().unwrap();\n    assert_eq!(\n        mined,\n        PulseResources {\n            energy: 37900,\n            heat: 1200,\n            cooldown: 18\n        }\n    );\n    let too_hot = PulseResources {\n        heat: 1151,\n        ..resources\n    };\n    assert_eq!(\n        too_hot.prepare_mining_discharge(),\n        Err(FireError::Overheated)\n    );\n    assert!(too_hot.prepare_discharge().is_ok());\n    assert_eq!(\n        PulseResources {\n            energy: 100,\n            ..resources\n        }\n        .prepare_mining_discharge(),\n        Err(FireError::InsufficientEnergy)\n    );\n    assert_eq!(\n        PulseResources {\n            cooldown: 1,\n            ..resources\n        }\n        .prepare_mining_discharge(),\n        Err(FireError::CoolingDown)\n    );\n"
+        }
+      ]
+    }
+  }
+}

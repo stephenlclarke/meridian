@@ -1,0 +1,16 @@
+{
+  "base": "80e13a8a8e77d1e609e650d156441a956a475e03",
+  "files": {
+    "flight/practice/lifecycle.rs": {
+      "beforeSHA256": "08f597c73c3f79a31a8fd9062ab6e1a4805b232c67bafbb7820b913c51825dcb",
+      "afterSHA256": "4c742dcff4cd6c11851830b63af06f1ebea0ad570b86a9673c9ff33edd1479ea",
+      "hunks": [
+        {
+          "offset": 4804,
+          "before": "        let mut p = Self::decode(r, 9)?;\n",
+          "after": "        // Retained records use the full attempt layout even in older enclosing saves.\n        let mut p = Self::decode(r, version.max(9))?;\n"
+        }
+      ]
+    }
+  }
+}

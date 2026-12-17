@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "aelavia-naval-energy",
+  "undoBefore": [
+    "defensive-flight",
+    "freight-cargo-bay-history",
+    "freight-legacy-board-authority",
+    "trade-lesson-review-repair"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/aelavia-naval-energy/PROTECTED-CORE-INVERSE.json",
+  "sha256": "956ca24bbaeaf000e864d47dfd449b386e35e6ead6ef07448670193c4bacc3d5",
+  "base": "aaa1d08176b5ddc5195c33a77ffa81e21b52ccc1",
+  "label": "Aelavia Naval Energy Unit"
+}

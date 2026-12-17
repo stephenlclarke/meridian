@@ -27,11 +27,18 @@ const PHASE_SECONDS: f32 = std::f32::consts::PI / 0.7;
 
 mod authored_qualification;
 mod custom_qualification;
+mod gazelle_qualification;
+mod joined_material_qualification;
 mod kite_stock_qualification;
+mod mole_prospector_qualification;
+mod mole_sibling_qualification;
 mod peregrine_mk_i_qualification;
 mod peregrine_pair_qualification;
+mod raven_qualification;
+mod sable_qualification;
 mod sparrowhawk_stock_qualification;
 mod stag_stock_qualification;
+mod zebra_qualification;
 
 fn ok<T, E: std::fmt::Debug>(result: Result<T, E>) -> T {
     result.unwrap_or_else(|error| panic!("{error:?}"))
@@ -328,68 +335,67 @@ impl Gpu {
         if !self.timestamps {
             return None;
         }
-        let count = SAMPLES * 2;
-        let size = u64::from(count * 8);
-        let set = self.device.create_query_set(&wgpu::QuerySetDescriptor {
-            label: Some("SH008 shimmer GPU timestamps"),
-            ty: wgpu::QueryType::Timestamp,
-            count,
-        });
         let buffer = |usage| {
             self.device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("SH008 timestamp evidence"),
-                size,
+                size: 16,
                 usage,
                 mapped_at_creation: false,
             })
         };
         let resolved = buffer(wgpu::BufferUsages::QUERY_RESOLVE | wgpu::BufferUsages::COPY_SRC);
         let readback = buffer(wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST);
-        let mut encoder = self.device.create_command_encoder(&Default::default());
+        let mut warmup = self.device.create_command_encoder(&Default::default());
         for _ in 0..WARMUP {
-            target.render(&mut encoder, false, false, None, |render| pass.draw(render));
+            target.render(&mut warmup, false, false, None, |render| pass.draw(render));
         }
-        for sample in 0..SAMPLES {
+        self.queue.submit([warmup.finish()]);
+        let mut ticks = Vec::with_capacity(SAMPLES as usize);
+        for _ in 0..SAMPLES {
+            let set = self.device.create_query_set(&wgpu::QuerySetDescriptor {
+                label: Some("SH008 shimmer GPU timestamps"),
+                ty: wgpu::QueryType::Timestamp,
+                count: 2,
+            });
+            let mut encoder = self.device.create_command_encoder(&Default::default());
             target.render(&mut encoder, false, true, None, |render| {
                 pass.set_viewport(render);
                 pass.draw_solid(render);
             });
             let timestamps = wgpu::RenderPassTimestampWrites {
                 query_set: &set,
-                beginning_of_pass_write_index: Some(sample * 2),
-                end_of_pass_write_index: Some(sample * 2 + 1),
+                beginning_of_pass_write_index: Some(0),
+                end_of_pass_write_index: Some(1),
             };
-            // Apple GPUs expose pass-boundary queries. Only the production shimmer draw
-            // is in this measured pass. Attachment load/store overhead is included.
             target.render(&mut encoder, true, false, Some(timestamps), |render| {
                 pass.set_viewport(render);
                 pass.draw_shimmer(render);
             });
+            if trailing_render {
+                target.render(&mut encoder, false, false, None, |render| {
+                    pass.set_viewport(render);
+                    pass.draw_solid(render);
+                });
+            }
+            // Resolve samples only after Metal has completed their render submission.
+            let render = self.queue.submit([encoder.finish()]);
+            ok(self.device.poll(wgpu::PollType::Wait {
+                submission_index: Some(render),
+                timeout: Some(TIMEOUT),
+            }));
+            let mut resolve = self.device.create_command_encoder(&Default::default());
+            resolve.resolve_query_set(&set, 0..2, &resolved, 0);
+            resolve.copy_buffer_to_buffer(&resolved, 0, &readback, 0, 16);
+            let bytes = read_buffer(
+                &self.device,
+                self.queue.submit([resolve.finish()]),
+                &readback,
+            );
+            let [start, end] = bytes.as_chunks::<8>().0 else {
+                unreachable!("two timestamp queries returned");
+            };
+            ticks.push([u64::from_le_bytes(*start), u64::from_le_bytes(*end)]);
         }
-        if trailing_render {
-            target.render(&mut encoder, false, false, None, |render| {
-                pass.set_viewport(render);
-                pass.draw_solid(render);
-            });
-        }
-        encoder.resolve_query_set(&set, 0..count, &resolved, 0);
-        encoder.copy_buffer_to_buffer(&resolved, 0, &readback, 0, size);
-        let bytes = read_buffer(
-            &self.device,
-            self.queue.submit([encoder.finish()]),
-            &readback,
-        );
-        let ticks = bytes
-            .as_chunks::<16>()
-            .0
-            .iter()
-            .map(|pair| {
-                let [start, end] = pair.as_chunks::<8>().0 else {
-                    unreachable!()
-                };
-                [u64::from_le_bytes(*start), u64::from_le_bytes(*end)]
-            })
-            .collect();
         Some(Timing {
             period: self.queue.get_timestamp_period(),
             ticks,
@@ -617,6 +623,12 @@ fn metal_peregrine_mk_i_same_pose_shimmer() {
 }
 
 #[test]
+#[ignore = "Mac owner only: explicit production SH015 visual qualification"]
+fn metal_raven_same_pose_shimmer() {
+    same_pose_shimmer(Hull::Raven, "SH015", "Raven", "MERIDIAN_SH015_EVIDENCE_DIR");
+}
+
+#[test]
 #[ignore = "Mac owner only: explicit production SH023 visual qualification"]
 fn metal_peregrine_mk_iii_same_pose_shimmer() {
     same_pose_shimmer(
@@ -627,6 +639,12 @@ fn metal_peregrine_mk_iii_same_pose_shimmer() {
     );
 }
 
+#[test]
+#[ignore = "Mac owner only: explicit production SH021 visual qualification"]
+fn metal_zebra_same_pose_shimmer() {
+    same_pose_shimmer(Hull::Zebra, "SH021", "Zebra", "MERIDIAN_SH021_EVIDENCE_DIR");
+}
+
 fn same_pose_shimmer(hull: Hull, object: &str, name: &str, variable: &str) {
     let output = output_directory(variable);
     let gpu = metal_gpu_for(object, false);
@@ -634,6 +652,33 @@ fn same_pose_shimmer(hull: Hull, object: &str, name: &str, variable: &str) {
     let mut pass = ok(Pass::for_hull(&gpu.device, &gpu.queue, FORMAT, hull));
     let mut totals = [0, 0];
     let models = showroom_models_for(name, hull);
+    let archived_contract = match hull {
+        Hull::Explorer => Some(("SH009", super::MK2_GEOMETRY_KEY, 10_452)),
+        Hull::Mk2 => Some(("SH008", super::GEOMETRY_KEY, 10_596)),
+        Hull::Custom => Some((
+            "SH009",
+            super::MK2_GEOMETRY_KEY,
+            super::CUSTOM_DETAILED_FACES as u32 * 3,
+        )),
+        _ => None,
+    };
+    if let Some((other_object, other_key, expected_vertices)) = archived_contract {
+        assert_eq!(pass.hull(), hull);
+        assert_eq!(pass.assets.vertex_count, expected_vertices);
+        let mut wrong = models[0].clone();
+        wrong.object = other_object.into();
+        wrong.geometry_key = other_key.into();
+        assert!(
+            pass.prepare(&gpu.queue, &wrong, wrong.bounds, SCALE, FORMAT.is_srgb())
+                .is_err()
+        );
+        let empty = crate::docked_screens::Rect::new(0.0, 0.0, 0.0, 1.0);
+        assert!(
+            pass.prepare(&gpu.queue, &models[0], empty, SCALE, FORMAT.is_srgb())
+                .is_err()
+        );
+        assert_eq!(pass.viewport, [0.0; 4]);
+    }
     let [front, oblique, upper] = models
         .each_ref()
         .map(|model| hull_local_direction(&pass, model));
@@ -780,4 +825,185 @@ fn metal_goshawk_minimum_showroom_model_pass() {
     }
     write_new(output.join("model-panes.tsv"), panes.as_bytes());
     println!("SH008 minimum Showroom model pass logical={MIN_WINDOW_LOGICAL:?} physical={size:?}");
+}
+
+#[test]
+#[ignore = "Mac owner only: explicit production SH016 visual qualification"]
+fn metal_mole_miner_same_pose_shimmer() {
+    same_pose_shimmer(
+        Hull::MoleMiner,
+        "SH016",
+        "Mole Miner",
+        "MERIDIAN_SH016_EVIDENCE_DIR",
+    );
+}
+
+#[test]
+#[ignore = "Mac owner only: explicit production SH017 visual qualification"]
+fn metal_mole_prospector_same_pose_shimmer() {
+    same_pose_shimmer(
+        Hull::MoleProspector,
+        "SH017",
+        "Mole Prospector",
+        "MERIDIAN_SH017_EVIDENCE_DIR",
+    );
+}
+
+#[test]
+#[ignore = "Mac owner only: explicit production SH012 visual qualification"]
+fn metal_sable_liner_same_pose_shimmer() {
+    same_pose_shimmer(
+        Hull::SableLiner,
+        "SH012",
+        "Sable Liner",
+        "MERIDIAN_SH012_EVIDENCE_DIR",
+    );
+}
+
+#[test]
+#[ignore = "Mac owner only: original untextured SH012 source colour through production shader"]
+fn metal_sable_liner_untextured_face_uses_exact_source_colour() {
+    use super::super::{Triangle, VisualVertex, gpu as renderer};
+
+    let hull = Hull::SableLiner;
+    let device = metal_gpu_for("SH012", false);
+    let target = Target::new(&device.device, [32.0, 32.0]);
+    let original = ok(hull.visual())[2156 * 3];
+    assert_eq!(original.texture, u32::MAX);
+    // Preserve original face attributes. Put the flat test triangle at a known camera depth.
+    let vertices =
+        [[-1.0, -1.0, 2.0], [1.0, -1.0, 2.0], [0.0, 1.0, 2.0]].map(|position| VisualVertex {
+            position,
+            ..original
+        });
+    let no_pieces = [<Triangle as bytemuck::Zeroable>::zeroed()];
+    let hardware = ok(renderer::Hardware::new(
+        &device.device,
+        &device.queue,
+        FORMAT,
+        renderer::Inputs {
+            shader: &super::shader(hull.piece_count(), true),
+            uniform_size: (size_of::<super::Uniforms>()
+                + hull.piece_count() * size_of::<super::Piece>()) as u64,
+            points: &no_pieces,
+            visual: &vertices,
+            authored_materials: false,
+            display_paint: false,
+        },
+    ));
+    let mut uniforms = <super::Uniforms as bytemuck::Zeroable>::zeroed();
+    uniforms.projection = [1.0, 1.0, 0.1, 128.0];
+    uniforms.origin[3] = 1.0;
+    uniforms.x[0] = 1.0;
+    uniforms.y[1] = 1.0;
+    uniforms.z[2] = 1.0;
+    device
+        .queue
+        .write_buffer(&hardware.uniform, 0, bytemuck::bytes_of(&uniforms));
+    let crop = Crop {
+        origin: wgpu::Origin3d { x: 32, y: 32, z: 0 },
+        extent: wgpu::Extent3d {
+            width: 1,
+            height: 1,
+            depth_or_array_layers: 1,
+        },
+    };
+    let center = crop.capture(&device, &target, |render| {
+        render.set_pipeline(&hardware.solid);
+        render.set_bind_group(0, &hardware.group, &[]);
+        render.set_vertex_buffer(0, hardware.vertices.slice(..));
+        render.draw(0..3, 0..1);
+    });
+    assert_eq!(center, [0x74, 0xbf, 0xcc]);
+}
+
+#[test]
+#[ignore = "Mac owner only: explicit production SH019 visual qualification"]
+fn metal_gazelle_same_pose_shimmer() {
+    same_pose_shimmer(
+        Hull::Gazelle,
+        "SH019",
+        "Gazelle Explorer",
+        "MERIDIAN_SH019_EVIDENCE_DIR",
+    );
+}
+
+#[cfg(feature = "medusa-contact-validation")]
+#[test]
+#[ignore = "explicit SH171 World contact qualification on Metal"]
+fn metal_medusa_world_contact_frame_keeps_shimmer_grazing() {
+    use super::medusa_contact::ContactPass;
+    use meridian_core::{
+        FlightInput, World,
+        mule::medusa_validation::{Scenario, Status},
+    };
+
+    let output = output_directory("MERIDIAN_SH171_WORLD_EVIDENCE_DIR");
+    let gpu = metal_gpu_for("SH171", false);
+    let target = Target::new(&gpu.device, [640.0, 360.0]);
+    let crop = Crop {
+        origin: wgpu::Origin3d::ZERO,
+        extent: target.extent,
+    };
+    for (name, scenario) in [("corner", Scenario::Corner), ("gap", Scenario::Gap)] {
+        let mut world = ok(World::medusa_contact_validation(scenario));
+        let frame = |world: &World| {
+            world
+                .medusa_validation_frame()
+                .unwrap_or_else(|| panic!("missing validation publication"))
+        };
+        for _ in 0..320 {
+            if frame(&world).status != Status::Approaching {
+                break;
+            }
+            ok(world.step(FlightInput::default()));
+        }
+        let charged = frame(&world);
+        assert!(matches!(charged.status, Status::ProbeContact { .. }));
+        assert!(world.medusa_validation_frame_is_current(&charged));
+        let pass = ok(ContactPass::new(&gpu.device, &gpu.queue, FORMAT, &charged));
+        let projection =
+            crate::renderer::flight_projection(target.extent.width, target.extent.height);
+        ok(pass.prepare(&gpu.queue, &charged, projection));
+        let render = |pass: &ContactPass| {
+            crop.capture(&gpu, &target, |encoder| {
+                pass.draw_solid(encoder);
+                pass.draw_shimmer(encoder);
+            })
+        };
+        let charged_rgb = render(&pass);
+        assert_eq!(charged_rgb, render(&pass));
+        ok(world.toggle_medusa_validation_shields());
+        let depleted = frame(&world);
+        assert_eq!(depleted.status, charged.status);
+        assert_eq!(depleted.shield_banks, [0; 2]);
+        ok(pass.prepare(&gpu.queue, &depleted, projection));
+        let depleted_rgb = render(&pass);
+        crop.save(output.join(format!("{name}-charged.ppm")), &charged_rgb);
+        crop.save(output.join(format!("{name}-depleted.ppm")), &depleted_rgb);
+        let changed = charged_rgb
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .zip(depleted_rgb.as_chunks::<3>().0)
+            .filter(|(a, b)| a != b)
+            .count();
+        assert!(changed > 0);
+        let width = crop.extent.width as usize;
+        let height = crop.extent.height as usize;
+        let mut centre_delta = 0;
+        for y in height / 2 - 3..=height / 2 + 3 {
+            for x in width / 2 - 3..=width / 2 + 3 {
+                let i = 3 * (y * width + x);
+                for c in i..i + 3 {
+                    centre_delta = centre_delta.max(charged_rgb[c].abs_diff(depleted_rgb[c]));
+                }
+            }
+        }
+        println!(
+            "SH171 {name} tick={} status={:?} changed_pixels={changed} centre_7x7_peak={centre_delta}",
+            charged.tick, charged.status
+        );
+        assert_eq!(centre_delta, 0);
+    }
 }

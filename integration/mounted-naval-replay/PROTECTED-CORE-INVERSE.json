@@ -1,0 +1,52 @@
+{
+  "base": "49ee1879e3586105c133c803fdfd5af83296a4cd",
+  "files": {
+    "flight/damage.rs": {
+      "beforeSHA256": "41ea226e5af3c8dbe50d535635d2345448468bfe6da54ae773162c55f2be8aa1",
+      "afterSHA256": "ec108f906abed54756a6b39fa8445fb25ee08eef54789b9f4ca99c3631538462",
+      "hunks": [
+        {
+          "offset": 745,
+          "before": "",
+          "after": "// The original right Naval contact tag collided with the front Pulse tag.\nconst RIGHT_NAVAL_CONTACT: u8 = 142;\n"
+        },
+        {
+          "offset": 8418,
+          "before": "",
+          "after": "                Kind::MountedContact(\n                    super::FlightView::Right,\n                    super::OrdinaryWeapon::FrontNavalLaser,\n                    _,\n                ) => RIGHT_NAVAL_CONTACT,\n"
+        },
+        {
+          "offset": 11235,
+          "before": "                tag @ (120..=122 | 126..=134 | 136 | 138..=141)\n",
+          "after": "                tag @ (120..=122 | 126..=142)\n"
+        },
+        {
+          "offset": 11375,
+          "before": "                    let (facing, weapon) = if tag >= 136 {\n                        (super::FlightView::Front, tag - 136)\n                    } else {\n                        let offset = tag - 120;\n                        (\n                            super::medusa_lasers::INTEGRAL[usize::from(offset % 3)],\n                            offset / 3,\n                        )\n",
+          "after": "                    let (facing, weapon) = match tag {\n                        137 => (\n                            super::FlightView::Rear,\n                            super::OrdinaryWeapon::FrontNavalLaser.tag(),\n                        ),\n                        RIGHT_NAVAL_CONTACT => (\n                            super::FlightView::Right,\n                            super::OrdinaryWeapon::FrontNavalLaser.tag(),\n                        ),\n                        136..=141 => (super::FlightView::Front, tag - 136),\n                        _ => {\n                            let offset = tag - 120;\n                            (\n                                super::medusa_lasers::INTEGRAL[usize::from(offset % 3)],\n                                offset / 3,\n                            )\n                        }\n"
+        },
+        {
+          "offset": 12913,
+          "before": "",
+          "after": "    }\n    /// Recover a right Naval contact written with the old front Pulse tag.\n    /// Only a retained contact for the same emission and exact right ray can\n    /// disambiguate it. The regular replay still verifies the fitted weapon,\n    /// receipts and resource pools.\n    pub(super) fn restore_legacy_right_naval(\n        &mut self,\n        traffic: &crate::traffic::State,\n        missiles: &super::missiles::State,\n    ) -> Result<(), SaveError> {\n        use super::{FlightView, OrdinaryWeapon};\n        use crate::traffic::BeamSource;\n\n        if !self.events.iter().any(|event| {\n            matches!(\n                event.kind,\n                Kind::MountedContact(FlightView::Front, OrdinaryWeapon::FrontPulseLaser, _)\n            )\n        }) {\n            return Ok(());\n        }\n        let beams: BTreeMap<_, _> = traffic\n            .beam_receipts()\n            .iter()\n            .filter_map(|beam| {\n                let BeamSource::Player { emission, .. } = beam.source else {\n                    return None;\n                };\n                (beam.weapon == OrdinaryWeapon::FrontNavalLaser)\n                    .then_some((emission, (beam.mounted_pose, beam.origin, beam.direction)))\n            })\n            .collect();\n        let interceptions: BTreeMap<_, _> = missiles\n            .laser_interceptions()\n            .map(|(emission, shot, pose)| (emission, (pose, shot.origin, shot.direction)))\n            .collect();\n        if beams.is_empty() && interceptions.is_empty() {\n            return Ok(());\n        }\n        let mut missile_spends: Vec<_> = missiles.resource_emissions().collect();\n        missile_spends.sort_unstable_by_key(|&(emission, _)| emission);\n        let mut spends = missile_spends.into_iter().peekable();\n        let mut emission = 1;\n        for event in Arc::make_mut(&mut self.events) {\n            if event.kind.is_berth() || event.kind == Kind::EcmLocalFlight {\n                continue;\n            }\n            emission = merge_missile_emissions(&mut spends, emission, event.clock)?;\n            if let Kind::MountedContact(FlightView::Front, OrdinaryWeapon::FrontPulseLaser, bits) =\n                event.kind\n                && let Some(&(Some(pose), origin, direction)) = beams\n                    .get(&emission)\n                    .or_else(|| interceptions.get(&emission))\n                && pose == bits\n            {\n                let [x, y, z, qx, qy, qz, qw] = bits.map(f32::from_bits);\n                if super::flight_pose([x, y, z], [qx, qy, qz, qw]).is_some_and(|body| {\n                    let ray = FlightView::Right.laser_ray(body);\n                    (ray.position, ray.orientation.z) == (origin, direction)\n                }) {\n                    event.kind = Kind::MountedContact(\n                        FlightView::Right,\n                        OrdinaryWeapon::FrontNavalLaser,\n                        bits,\n                    );\n                }\n            }\n            emission += 1;\n        }\n        Ok(())\n    }\n    #[cfg(test)]\n    pub(super) fn write_legacy_right_naval_tag_for_test(&mut self) {\n        use super::{FlightView, OrdinaryWeapon};\n        let event = Arc::make_mut(&mut self.events)\n            .iter_mut()\n            .find(|event| {\n                matches!(\n                    event.kind,\n                    Kind::MountedContact(FlightView::Right, OrdinaryWeapon::FrontNavalLaser, _)\n                )\n            })\n            .unwrap_or_else(|| panic!(\"missing actual right Naval contact\"));\n        let Kind::MountedContact(_, _, pose) = event.kind else {\n            unreachable!()\n        };\n        event.kind = Kind::MountedContact(FlightView::Front, OrdinaryWeapon::FrontPulseLaser, pose);\n"
+        },
+        {
+          "offset": 39517,
+          "before": "",
+          "after": "#[test]\nfn mounted_contact_tags_keep_every_laser_and_facing_distinct() {\n    use super::{FlightView, OrdinaryWeapon};\n\n    for facing in [\n        FlightView::Front,\n        FlightView::Left,\n        FlightView::Right,\n        FlightView::Rear,\n    ] {\n        for weapon in [\n            OrdinaryWeapon::FrontPulseLaser,\n            OrdinaryWeapon::FrontMiningLaser,\n            OrdinaryWeapon::FrontBeamLaser,\n            OrdinaryWeapon::FrontMilitaryLaser,\n            OrdinaryWeapon::FrontNavalLaser,\n        ] {\n            let expected = State::fresh()\n                .append(1, Kind::MountedContact(facing, weapon, [0; 7]))\n                .unwrap_or_else(|()| panic!(\"one mounted contact fits\"));\n            let mut writer = Writer::new();\n            expected.encode(&mut writer);\n            let mut reader = Reader::new(&writer.bytes);\n            assert_eq!(\n                State::decode(&mut reader, crate::save::SAVE_VERSION),\n                Ok(expected)\n            );\n            assert!(reader.finished());\n        }\n    }\n}\n\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "52b43d5434dc06a8e9258e540a3703b58f14af329db67e18b241ce95fb8fd981",
+      "afterSHA256": "34a60b7e865cd62198b0c58dc5c6b057661ff70b1b5f64ccc6fe2f136e510e9d",
+      "hunks": [
+        {
+          "offset": 42803,
+          "before": "",
+          "after": "        candidate\n            .damage\n            .restore_legacy_right_naval(&candidate.traffic, &candidate.missiles)?;\n"
+        }
+      ]
+    }
+  }
+}

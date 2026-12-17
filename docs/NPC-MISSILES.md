@@ -4,6 +4,8 @@ The NPC increment is integrated at main `8b81a77`; publication is held for its 2
 
 The complete `bd506f9` composition passed source review, 460 top-level Rust tests on each of Mac/Linux/native Windows, strict Clippy, release builds and bounded actual Metal missile/damage/docking/cold Continue qualification. The current source and native limits are recorded in [implementation status](IMPLEMENTATION-STATUS.md). Protected integration, exact-main Sonar and the next public release remain pending. These are player-owned missiles against actual NPCs; NPC-fired missile producers remain open.
 
+The [original incoming SH025 audit](NPC-INCOMING-MISSILES.md) records the exact finite NPC ammunition source gap for that hull. The linked manifest is preserved with its original tree and 22 source pins.
+
 ## Behavior
 
 `request_npc_missile_lock` accepts an actual typed `NpcId`, never a position, raw damage or practice beacon alias. The lock belongs to the actual commander/system and a live admitted actor. The existing practice API retains its real practice IDs. `MissileTarget` makes the distinction explicit; the old snapshot lock remains the practice projection and `npc_lock` exposes the NPC identity.
@@ -67,6 +69,12 @@ The complete suites also exercise the mixed missile/NPC-Pulse/player-Pulse/berth
 Actual Metal play separately observed two purchased missile impacts, incoming NPC Pulse damage, F4 safe/unlock, physical docking and identical cold continuation. Successful native player Pulse contact, NPC destruction and more than three actual projectiles remain unobserved. No kill award, salvage or NPC-fired missile producer is claimed. Full original 1337 visual/gameplay parity remains required.
 
 Earlier failed qualifications and their exact limits are retained in [implementation status](IMPLEMENTATION-STATUS.md) and immutable external raw evidence. Changed fixture pilots pursue using real controls and avoid actual hull/celestial obstacles; original assertions, 12000-tick pursuit, 500-step projectile bound, native aperture and collision rules remain unchanged. No failure is cleared retroactively by a later pass.
+
+## Native surface guidance correction
+
+The composed Mac run at `42f599c8351964d9fc2b87709e3f92e32e7375c0` compiled and reported 223 passing and 53 failing core tests. Five NPC cases and the mixed damage case stopped before their required native NPC contact. The mixed case passed its cash assertion. The recorded 76,489-byte log has SHA-256 `68df0cfd3a871a344efdde8e1afa664f171b7905261682d4b29e4874865c7eee`.
+
+The original hull has a fore-and-aft opening on the model centreline. Steering at the model origin could drive a missile through that opening without touching the hull. The correction uses a point on an actual hull triangle, with deterministic face ordering. Live guidance and cold replay use the same surface query. The mixed test checks the full projectile iterator so it can observe its five owned rounds. The original contact, capacity and damage assertions still apply.
 
 ## Canonical native ray endpoint consistency
 

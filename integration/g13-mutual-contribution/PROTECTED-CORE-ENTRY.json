@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "g13-mutual-contribution",
+  "kind": "inverse",
+  "undoBefore": [
+    "cedamar-clinic-corridor",
+    "freight-cargo-bay-history",
+    "player-laser-fittings",
+    "sh026-harrier",
+    "sh027-ibex",
+    "sh029-okapi",
+    "sh032-panther-explorer",
+    "sh037-vulture-mk-i",
+    "trade-lesson-review-repair"
+  ],
+  "undoAfter": [],
+  "manifest": "integration/g13-mutual-contribution/PROTECTED-CORE-INVERSE.json",
+  "base": "13e0001e024595f72974303005f1de037a2ab2f4",
+  "sha256": "7b6711290b1e192910ec25ae66f5939c7b648216cb659bf1f14a3bb0de3a2737",
+  "label": "Cedamar mutual relief contribution"
+}

@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "galaxy-two-catalogue",
+  "undoBefore": [
+    "c08-induction-continuation",
+    "followup-trade-detail",
+    "equipment-stock-ecm",
+    "equipment-fuel-storage",
+    "equipment-hyperspace-drive",
+    "equipment-flight-computer"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/galaxy-two-catalogue/PROTECTED-CORE-INVERSE.json",
+  "sha256": "8fe0774ac365f8ffd9beafb5347ef2c45fe9ccea52438460ae97c2cb1828fba9",
+  "base": "91dd629742ca08d0a236adc39975f979c8607db9",
+  "label": "Original eight-galaxy catalogue reader"
+}

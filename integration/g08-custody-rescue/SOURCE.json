@@ -1,0 +1,141 @@
+{
+  "definition": "l337.contract/custody-rescue",
+  "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+  "pins": [
+    {
+      "path": "Sources/L337Core/NativeOriginalRescueCapsules.swift",
+      "blob": "75771fb0f3089ccb2aea740f0da222fe20db27c1",
+      "sha256": "a4678ae025f2e6cd0f6364f10ed52412c371238e7b13f44fb98b5f9bd4dae8f0"
+    },
+    {
+      "path": "Sources/L337Core/NativeOriginalRescueJourney.swift",
+      "blob": "f132ad44de2f5a2953f5ec87b117b949b9f2cde2",
+      "sha256": "ae94eda5e3720c4f5f92cda0645a65ddb88658cbb9dea61c91decb043ffe2867"
+    },
+    {
+      "path": "Sources/L337Core/NativeOriginalRescueJourneyBoard.swift",
+      "blob": "793fb79f8b49fbd7d1fba60f2717574b515bd2d4",
+      "sha256": "48b0d5b8cb6a218c8fd830166968feb7e70a1ca031a29e0a7e9467c6fcdf3fd2"
+    },
+    {
+      "path": "Sources/L337Core/NativeOriginalRescueJourneySave.swift",
+      "blob": "2ef49b9ec48bbe9e8f5de4fdc626a4679172c727",
+      "sha256": "7f06bc228bda2cae3420c9c1480c0662620a8e0f2b97d48a81bd4b9fa96e67ac"
+    },
+    {
+      "path": "Sources/L337Core/NativeOriginalRescueRecord.swift",
+      "blob": "e241ca9bd0cd26ca2f69c4fe4c3c9dad46670a0c",
+      "sha256": "316746a83bce534358bd2711aec16d7bfd68906774782024c224fd5f1d4d3ccd"
+    },
+    {
+      "path": "Sources/L337Core/NativePeopleRuntime.swift",
+      "blob": "0cf5017f9819d1033251759ea5630866a9ec7345",
+      "sha256": "bb5bb05c65d302895c5991fcd145ac440d036a5ed7a49983fbb3ed111807aab8"
+    },
+    {
+      "path": "Sources/L337Core/OriginalCryostasisCapsule.swift",
+      "blob": "5dbfad7a31e5ddf487eea93cb01380e6796366c2",
+      "sha256": "99881df904d972556c267a83e48bc6cd20762c56d6d8a7fbf830d44c70bcb966"
+    },
+    {
+      "path": "Sources/L337Core/OriginalHullPhysicalContract.swift",
+      "blob": "476878f3752c54e9be86d2b016dec17582889c63",
+      "sha256": "2c68d8d51acdd469faa25124bcc19027aec1a8f747eb267da2e84e5a98e3c027"
+    },
+    {
+      "path": "Sources/L337Core/OriginalServiceReservationPolicy.swift",
+      "blob": "3da14a80aab9fcdb68346ad743e672a54c140e8b",
+      "sha256": "4084be20f133ee6dd4fe29d2abc85d90949f307e2d0339b7e0398628cd9cdeff"
+    },
+    {
+      "path": "Sources/L337Core/Resources/OriginalFleetPhysical/SH040.json",
+      "blob": "861c7131a3ed244164565c3893a9672a061ab47e",
+      "sha256": "0d7cd491b77b6e14016daa8a3c5e622416963870f669f80d63ad3b4d74aaee17"
+    },
+    {
+      "path": "Sources/L337Core/Resources/OriginalFleetShowroomModels/SH040.json",
+      "blob": "b710ad271932c1b2f05448dfb6ac4c4c543590a7",
+      "sha256": "d8bdfba7e35120cd6b020b4ca5878da6e3f3e9278bbfc5ee2c65e86280510e1d"
+    },
+    {
+      "path": "Sources/L337Core/Resources/OriginalWorlds/catalogue.json",
+      "blob": "c5afdd829efe53e5f74d048dd065faefbae142f0",
+      "sha256": "120543eedc02a705cce0e37d026125bf926ec22651cff9337ca5d943f2ffd99d"
+    },
+    {
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-custody-rescue/manifest.toml",
+      "blob": "b22baa9f973ea51b86885bc3c964da6cd5ed55c0",
+      "sha256": "57327777d7752607bb2de5a1b0f6cb22f73e2292982fd4dacfb8204f849ada18"
+    },
+    {
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-custody-rescue/scripts/main.lua",
+      "blob": "7c38392a85a9c9a4d3fbc1a8e3ee988848366ae5",
+      "sha256": "43a68f1139bf9eba95c706e7cfae3764a81eb5151244bd39b737255a42fc3fad"
+    },
+    {
+      "path": "Sources/L337Core/Resources/Ships/SH025.toml",
+      "blob": "ec62ccae9acfc05b92c3c4591f079fc7ba4bf1cf",
+      "sha256": "aa8fd7b22b8881d6c4bb1017d981fe8a29907ee8243e4bfe0dfd9215a5c80883"
+    },
+    {
+      "path": "Sources/L337Core/Resources/Ships/SH028.toml",
+      "blob": "98fe3f3aaa6eb7691ddb6a513e32e788fb2f209b",
+      "sha256": "65d68f37ca2ad8552d35a54550651afa86ff7f60625c401bb79c7250c4167ca9"
+    },
+    {
+      "path": "Sources/L337Core/Resources/Ships/SH040.toml",
+      "blob": "c7bb4abbd73a3c070e9b45865e88be504b88b554",
+      "sha256": "510a2059ce49a7d902c11ca65303264afa8ee103cd1a9e9ad823dbe05fee816c"
+    },
+    {
+      "path": "Sources/L337Core/ScoopApproachController.swift",
+      "blob": "51342b355e3f543146e88a19e4ca05322fa2e89a",
+      "sha256": "59ae908bfcd52758c6a9195497a5414c0d75b4e26317ae1ba9408628603b5f9d"
+    },
+    {
+      "path": "Sources/L337Core/ScriptEncounters.swift",
+      "blob": "b817e4744288163b2e4b98c219bc8f99236ab5ba",
+      "sha256": "1562916dca71f9bb5556d81bdc1718f2cd10e18c2b3f9961b9b21417b17b631f"
+    },
+    {
+      "path": "Sources/L337Core/ScriptNPCAssets.swift",
+      "blob": "407b4b3442a6233a15cbe8200e8a1cdd9c932119",
+      "sha256": "a193fde5df6b654a61a4c43bad6201f710c0956d574c9f378b0119020b10ea99"
+    },
+    {
+      "path": "Sources/L337Core/ScriptNPCRendering.swift",
+      "blob": "9641c72c104ddd7ee84891cf4a937aa5120e940a",
+      "sha256": "bc03db0c68452cd2af47111f4cea0cc55082026a571020336ba1bf0d2b99a2ff"
+    },
+    {
+      "path": "Tests/L337CoreTests/NativeOriginalRescueCapsuleTests.swift",
+      "blob": "e285194d2d9a45b4a9647775dd73affd37df365f",
+      "sha256": "b9bc2e480441776a2a74819d36e09464884c1c2c6c2c657ea7437588db07b2ee"
+    },
+    {
+      "path": "Tests/L337CoreTests/NativeOriginalRescueJourneyTests.swift",
+      "blob": "caf04cad64171f9011a5a153ad8e892aec2faf30",
+      "sha256": "ffafc5d0ecc32908d2c2cb753e899c2c82f6683cedfb36dbee264029473ed7fc"
+    },
+    {
+      "path": "Tests/L337CoreTests/NativeOriginalRescueRecordTests.swift",
+      "blob": "ca2144483f71059cab5c3512bdfda1ff72fd22f4",
+      "sha256": "f4ba36585ea1a4c155b9a5ef8f4393fa5d107d0d9fb0f330510e2c398dd5b0bc"
+    },
+    {
+      "path": "Tests/L337CoreTests/OriginalServiceReservationPolicyTests.swift",
+      "blob": "c7095ae6bb9bef8b480a44674954ec2cb279e69c",
+      "sha256": "04e41ead5b027c357cf4441213eacf623af0874bef761fe38437a106c7f43f77"
+    },
+    {
+      "path": "docs/fleet-design-v2/successors/SH040-cryostasis.toml",
+      "blob": "5572c92e69f325e300e94536099a9d0ab3f2a5cc",
+      "sha256": "5b52208ecf64228a843dc792ff4614af3ff9109034de4bedb6ddb0b7918072d9"
+    },
+    {
+      "path": "docs/meridian/missions/gameplay/G08-CUSTODY-RESCUE.md",
+      "blob": "3a3da95b663d7a917acdec8ca3805117b831cf6c",
+      "sha256": "db0f892af5270195ea9b8d1736efefccbd567dbb9178844e4752b215f790d9b9"
+    }
+  ]
+}

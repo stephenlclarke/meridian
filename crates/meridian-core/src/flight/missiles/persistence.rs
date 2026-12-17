@@ -135,6 +135,7 @@ fn contact(w: &mut Writer, c: MissileContact) {
             w.bool(first_hit);
         }
         MissileContact::Station => w.u8(1),
+        MissileContact::UtilityStation => w.u8(7),
         MissileContact::Asteroid(id) => {
             w.u8(6);
             w.u8(id.ordinal());
@@ -167,6 +168,7 @@ fn read_contact(r: &mut Reader<'_>) -> Result<MissileContact, SaveError> {
             first_hit: r.bool()?,
         },
         1 => MissileContact::Station,
+        7 => MissileContact::UtilityStation,
         6 => MissileContact::Asteroid(crate::mining::AsteroidId::from_ordinal(r.u8()?)?),
         2 => MissileContact::Player { front: r.bool()? },
         3 => MissileContact::Projectile(ProjectileId::decode(r)?),
@@ -359,7 +361,15 @@ impl State {
             w.option(self.impacts[i].as_ref(), |w, h| h.encode(w));
             w.option(self.beams[i].as_ref(), |w, b| {
                 let s = b.shot;
-                w.u64(b.emission);
+                // Emission ordinals fit in the ordinary event ledger. The high bit
+                // introduces the firing pose while keeping earlier beam records readable.
+                let pose_flag = if b.mounted_pose.is_some() { 1 << 63 } else { 0 };
+                w.u64(b.emission | pose_flag);
+                if let Some(pose) = b.mounted_pose {
+                    for word in pose {
+                        w.u32(word);
+                    }
+                }
                 w.u64(s.tick);
                 w.u64(s.fitted_item_id);
                 vector(w, s.origin);
@@ -427,7 +437,13 @@ impl State {
             })?;
             state.impacts[i] = r.option(|r| OrdinaryImpact::decode_version(r, version))?;
             state.beams[i] = r.option(|r| {
-                let emission = r.u64()?;
+                let encoded_emission = r.u64()?;
+                let flagged = version >= 17 && encoded_emission & (1 << 63) != 0;
+                let (emission, mounted_pose) = if flagged {
+                    (encoded_emission & !(1 << 63), Some(r.array(|r| r.u32())?))
+                } else {
+                    (encoded_emission, None)
+                };
                 let tick = r.u64()?;
                 let fitted_item_id = r.u64()?;
                 let origin = read_vector(r)?;
@@ -451,6 +467,7 @@ impl State {
                     None
                 };
                 Ok(Beam {
+                    mounted_pose,
                     bodies,
                     emission,
                     shot,
@@ -1054,7 +1071,7 @@ impl State {
             || length(sub(m.position, player.position)) > data.player_clearance_radius() + 1e-6;
         let travel = (MISSILE_SPEED / 60.0).min((MISSILE_RANGE - m.travel).max(0.0));
         let ray = pose(m.position, direction).ok_or(INVALID)?;
-        let (station, mut best, player_contact) = retained_solid_contact(
+        let (_, mut best, player_contact) = retained_solid_contact(
             data,
             world.state.station.ok_or(INVALID)?,
             ray,
@@ -1063,6 +1080,20 @@ impl State {
             (cleared, m.player_alive),
             INVALID,
         )?;
+        super::utility_contact(
+            world,
+            self,
+            &p,
+            i,
+            (ray, travel),
+            p.origin
+                .physical_tick
+                .checked_add(u64::from(p.age_ticks))
+                .ok_or(INVALID)?,
+            &mut best,
+        )
+        .map_err(|_| INVALID)?;
+        let station = best.map(|(d, _)| d);
         if let Some(d) = player_contact {
             choose(
                 &mut best,

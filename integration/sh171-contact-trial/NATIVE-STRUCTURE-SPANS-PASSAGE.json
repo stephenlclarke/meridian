@@ -1,0 +1,39 @@
+{
+  "candidateSha256": "432e703c435b25ad13a6430a647c8c0d7995935d23c0cc469d202af579db2261",
+  "testedAxialRangeMetres": [
+    -3.7410121949999997,
+    -2.112646341
+  ],
+  "includedShieldAndNumericalMarginMetres": 0.021,
+  "axialPassageWitnessByQuadrant": [
+    {
+      "axialPathXYMetres": [
+        -2.9000000000000323,
+        -3.800000000000029
+      ],
+      "radialClearanceLowerMetres": 1.496823
+    },
+    {
+      "axialPathXYMetres": [
+        -3.2000000000000313,
+        4.399999999999942
+      ],
+      "radialClearanceLowerMetres": 1.176021
+    },
+    {
+      "axialPathXYMetres": [
+        3.3999999999999453,
+        -4.600000000000026
+      ],
+      "radialClearanceLowerMetres": 0.915039
+    },
+    {
+      "axialPathXYMetres": [
+        3.3999999999999453,
+        4.299999999999942
+      ],
+      "radialClearanceLowerMetres": 1.030861
+    }
+  ],
+  "scope": "Projected convex parts through the crown slab only. Includes guard margin for rounding. Does not establish a path across the full ship."
+}

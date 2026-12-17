@@ -58,7 +58,11 @@ def git_bytes(directory, *arguments):
 def read_group_archive(identity):
     pin = GROUP_SOURCES[identity]
     blob = f"{pin['meridianRevision']}:{pin['path']}"
-    data = git_bytes(MERIDIAN_REPO, "cat-file", "blob", "--", blob)
+    try:
+        data = git_bytes(MERIDIAN_REPO, "cat-file", "blob", "--", blob)
+    except subprocess.CalledProcessError:
+        # Squash merges carry the original archive bytes without its authoring commit.
+        data = git_bytes(MERIDIAN_REPO, "cat-file", "blob", "--", f"HEAD:{pin['path']}")
     require(hashlib.sha256(data).hexdigest() == pin["sha256"], "Meridian group archive hash mismatch")
     return json.loads(data)
 

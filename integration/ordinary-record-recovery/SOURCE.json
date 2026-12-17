@@ -1,0 +1,47 @@
+{
+  "repository": "https://github.com/stephenlclarke/l337",
+  "commit": "19a177e66093716928947f7246e0b664e4a6ad07",
+  "licence": "MIT",
+  "files": [
+    {
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-record-recovery/manifest.toml",
+      "sha256": "d970f0c0482a1a727fa7e210e9acd20494096ad86b8ce31247a847a9d2134bf0"
+    },
+    {
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-record-recovery/scripts/main.lua",
+      "sha256": "99da582444ec33653cd242d50bd39e868a7a9a578835eb5c6687e4539ea7a5e9"
+    },
+    {
+      "path": "Sources/L337Core/ScriptEncounters.swift",
+      "sha256": "f28341df0770fa18672e81bbc22f63723255f3a7d6ba2dec7ac4f2dadae4c49c"
+    },
+    {
+      "path": "Sources/L337Core/WayfarerRecordRecovery.swift",
+      "sha256": "86f7451ce26f2f6997ec865bf8c6e7368d37af9a46577b2de4ad044fbc36f738"
+    },
+    {
+      "path": "Sources/L337Core/WayfarerRecordRecoveryAcquisition.swift",
+      "sha256": "2518ba8468fefcdf932ab1220794ca7ca3d382fab15f46585eed25f309c31751"
+    },
+    {
+      "path": "Sources/L337Core/WayfarerRecordRecoveryBoard.swift",
+      "sha256": "8050ba045c057330eb3e6d1581176a3724ff49382c24555101cd353516539ecb"
+    },
+    {
+      "path": "Sources/L337Core/WayfarerRecordRecoverySave.swift",
+      "sha256": "9c38c87a9e11cf513f5cb8387c271460fce76aac3b13da33f602964b0a254c60"
+    },
+    {
+      "path": "Tests/L337CoreTests/WayfarerRecordRecoveryAcquisitionTests.swift",
+      "sha256": "96879a79b320372cf0881bae297b37db356efa5a5058bada4daae3a10fccbec1"
+    },
+    {
+      "path": "Tests/L337CoreTests/WayfarerRecordRecoveryJourneyTests.swift",
+      "sha256": "07a675a555345e4c804ea973067b5b9b03e4753d42da9ae787ef1e159361a47e"
+    },
+    {
+      "path": "Tests/L337CoreTests/WayfarerRecordRecoverySaveTests.swift",
+      "sha256": "85ab146a21bb3dee65907cff5819931bcc7a8bca3d11cbf347fc0cc62c96a538"
+    }
+  ]
+}

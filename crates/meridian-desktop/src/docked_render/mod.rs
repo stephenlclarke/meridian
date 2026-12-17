@@ -11,7 +11,7 @@ const MAX_GEOMETRY: usize = 180_000;
 const MAX_MODELS: usize = 2;
 const MAX_MODEL_VERTICES: usize = 10452 * MAX_MODELS * 9;
 const SHIP_KEY: &str = "assets/legacy/sh025.mesh";
-const LEGACY_MODELS: [AvailableModel<'static>; 7] = [
+const LEGACY_MODELS: &[AvailableModel<'static>] = &[
     AvailableModel {
         object: "SH025",
         geometry_key: SHIP_KEY,
@@ -33,8 +33,32 @@ const LEGACY_MODELS: [AvailableModel<'static>; 7] = [
         geometry_key: crate::mule_render::showroom::MEDUSA_GEOMETRY_KEY,
     },
     AvailableModel {
+        object: "SH021",
+        geometry_key: crate::mule_render::showroom::ZEBRA_GEOMETRY_KEY,
+    },
+    AvailableModel {
+        object: "SH016",
+        geometry_key: crate::mule_render::showroom::MOLE_MINER_GEOMETRY_KEY,
+    },
+    AvailableModel {
+        object: "SH017",
+        geometry_key: crate::mule_render::showroom::PROSPECTOR_GEOMETRY_KEY,
+    },
+    AvailableModel {
+        object: "SH012",
+        geometry_key: crate::mule_render::showroom::SABLE_GEOMETRY_KEY,
+    },
+    AvailableModel {
+        object: "SH019",
+        geometry_key: crate::mule_render::showroom::GAZELLE_GEOMETRY_KEY,
+    },
+    AvailableModel {
         object: "SH022",
         geometry_key: crate::mule_render::showroom::PEREGRINE_I_GEOMETRY_KEY,
+    },
+    AvailableModel {
+        object: "SH015",
+        geometry_key: crate::mule_render::showroom::RAVEN_GEOMETRY_KEY,
     },
     AvailableModel {
         object: "SH023",

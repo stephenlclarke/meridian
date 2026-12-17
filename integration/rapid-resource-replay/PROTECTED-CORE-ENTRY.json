@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "rapid-resource-replay",
+  "undoBefore": [
+    "defensive-flight",
+    "equipment-hyperspace-drive",
+    "equipment-stock-shield",
+    "fleet-medusa-contacts",
+    "g09-identified-salvage",
+    "g11-external-isolation",
+    "g11-native-checkpoint-replay",
+    "g12-measured-extraction",
+    "historical-mining-discharge-custody",
+    "mounted-laser-custody",
+    "scanner-preview"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/rapid-resource-replay/PROTECTED-CORE-INVERSE.json",
+  "base": "7b40e2d71c06f047e11202083a79fc89231c1f6e",
+  "sha256": "5e8e6b942c638ed40078cf6d5cb0b3eaa191659837a9a053484293173b10efd1",
+  "label": "paid Beam and Mining resource replay regressions"
+}

@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "id": "retained-practice-history",
+  "undoBefore": [
+    "glass-meridian-commission",
+    "ordinary-cold-chain",
+    "scanner-preview",
+    "sealed-dispatch",
+    "sealed-dispatch-custody"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/retained-practice-history/PROTECTED-CORE-INVERSE.json",
+  "base": "80e13a8a8e77d1e609e650d156441a956a475e03",
+  "sha256": "e0b50c4013d27b40dcec627362bcac9701ed007bf4a272b9dfc89a168e617bca",
+  "label": "retained Avenor practice history save-version compatibility"
+}

@@ -10,6 +10,7 @@ pub(crate) struct AccountEvent {
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum AccountEffect {
     Debit(u32),
+    Contribution { before: u32 },
     Reward(u32),
     ObserveFuel(u16),
     Bond { fuel: u16, paid: u32 },
@@ -102,7 +103,19 @@ impl State {
                     effect: AccountEffect::SecretRefill(index),
                 }),
         );
+        events.extend(world.contribution.account_events());
+        events.extend(world.isolation.iter().flat_map(|s| s.events()));
+        events.extend(world.pell.iter().flat_map(|s| s.events()));
+        events.extend(world.extraction.iter().flat_map(|s| s.events()));
+        events.extend(world.survey.iter().flat_map(|s| s.account_events()));
+        events.extend(world.warrant.account_events());
         events.extend(world.jump_journal.account_events());
+        events.extend(world.cold_chain.account_events());
+        events.extend(world.seeds.account_events());
+        events.extend(world.repair_loop.account_events());
+        events.extend(world.field_relief.account_events());
+        events.extend(world.record_recovery.account_events());
+        events.extend(world.c08.account_events());
         events.extend(world.solar.receipts().map(|receipt| AccountEvent {
             revision: receipt.revision,
             effect: AccountEffect::Solar {
@@ -140,8 +153,23 @@ impl State {
                 }
                 let _ = solar_anchors.next();
             }
+            if !world
+                .field_relief
+                .accepts_opening_fuel(event.revision, fuel)
+                || !world.record_recovery.accepts_fuel(event.revision, fuel)
+            {
+                return Err(INVALID);
+            }
             match event.effect {
                 AccountEffect::Debit(paid) => cash = cash.checked_sub(paid).ok_or(INVALID)?,
+                AccountEffect::Contribution { before } => {
+                    if cash != before {
+                        return Err(INVALID);
+                    }
+                    cash = cash
+                        .checked_sub(crate::flight::mutual_contribution::DONATION_TENTHS)
+                        .ok_or(INVALID)?;
+                }
                 AccountEffect::Reward(credit) => cash = cash.checked_add(credit).ok_or(INVALID)?,
                 AccountEffect::Bond {
                     fuel: observed,

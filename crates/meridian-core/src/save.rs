@@ -42,6 +42,7 @@ impl std::error::Error for SaveError {}
 pub(crate) struct Writer {
     pub(crate) bytes: Vec<u8>,
 }
+#[derive(Clone)]
 pub(crate) struct Reader<'a> {
     bytes: &'a [u8],
     offset: usize,

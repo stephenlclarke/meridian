@@ -29,6 +29,8 @@ impl World {
     ) -> Result<(), SaveError> {
         let invalid = SaveError::InvalidState("mining source, contact or discharge provenance");
         self.mining.validate()?;
+        self.validate_mined_ore_admissions()?;
+        self.validate_ore_strike_scenes()?;
         let owner = self.combat_identity().ok_or(invalid)?;
         if self
             .mining

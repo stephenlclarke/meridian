@@ -60,6 +60,8 @@ pub(super) enum Launch {
     },
     MedusaPreview(PathBuf),
     Mule(View),
+    #[cfg(feature = "medusa-contact-validation")]
+    Medusa(super::medusa_validation::Scenario),
 }
 impl Launch {
     pub(super) fn parse(args: impl Iterator<Item = OsString>) -> io::Result<Self> {
@@ -72,6 +74,18 @@ impl Launch {
                 ));
             }
             return Ok(Self::MedusaPreview(PathBuf::from(&args[1])));
+        }
+        if args
+            .first()
+            .is_some_and(|s| s == "--internal-medusa-contact-validation")
+        {
+            #[cfg(feature = "medusa-contact-validation")]
+            return super::medusa_validation::parse(&args).map(Self::Medusa);
+            #[cfg(not(feature = "medusa-contact-validation"))]
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Medusa contact validation is unavailable in this build",
+            ));
         }
         if args
             .first()
@@ -180,6 +194,11 @@ impl Launch {
             )
             .into()),
             Self::MedusaPreview(directory) => Profile::open_medusa_preview(directory),
+            #[cfg(feature = "medusa-contact-validation")]
+            Self::Medusa(scenario) => {
+                Profile::medusa_validation(World::medusa_contact_validation(scenario)?)
+                    .map_err(|error| io::Error::other(error).into())
+            }
             Self::Mule(view) => {
                 const SEED: u64 = 0x4d55_4c45;
                 let world = match view {
@@ -350,6 +369,10 @@ impl super::App {
         &mut self,
         ticks: usize,
     ) -> Result<Option<meridian_core::MotionRefusal>, meridian_core::StepError> {
+        #[cfg(feature = "medusa-contact-validation")]
+        if self.game.world.medusa_validation_frame().is_some() {
+            return self.advance_medusa_validation(ticks);
+        }
         for _ in 0..ticks {
             if self.docking_hold() {
                 break;
@@ -372,6 +395,10 @@ impl super::App {
         use winit::keyboard::KeyCode;
         if !self.game.is_internal_validation() {
             return Ok(Control::Ignored);
+        }
+        #[cfg(feature = "medusa-contact-validation")]
+        if self.game.world.medusa_validation_frame().is_some() {
+            return self.medusa_validation_control(code);
         }
         match code {
             KeyCode::Escape | KeyCode::KeyQ => Ok(Control::Quit),

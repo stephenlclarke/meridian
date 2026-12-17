@@ -1,0 +1,35 @@
+{
+  "crate": "sha2",
+  "version": "0.11.1",
+  "registryURL": "https://crates.io/api/v1/crates/sha2/0.11.1",
+  "downloadURL": "https://static.crates.io/crates/sha2/sha2-0.11.1.crate",
+  "registryChecksum": "47d7069beb7d6ac7b9acd1039986e73443f24234f41074da099d6f994ac9ad19",
+  "actualArchiveSHA256": "47d7069beb7d6ac7b9acd1039986e73443f24234f41074da099d6f994ac9ad19",
+  "license": "MIT OR Apache-2.0",
+  "rustVersion": "1.88",
+  "apiURL": "https://docs.rs/sha2/0.11.1/sha2/",
+  "features": "default-features=false; one-shot Digest::digest SHA256 only",
+  "files": {
+    "LICENSE-MIT": {
+      "sha256": "831e0f43ad0bf014c1c4fec5767aae470434c1d66d6e671be2d823e729063e25",
+      "bytes": 1196
+    },
+    "LICENSE-APACHE": {
+      "sha256": "a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5",
+      "bytes": 10849
+    },
+    "Cargo.toml": {
+      "sha256": "a2eb64ea4fa73cd686f453b7428c415dad6dda57c4e0b6825ffc6f6d765dcc05",
+      "bytes": 2099
+    },
+    "Cargo.toml.orig": {
+      "sha256": "299b7d67eab3668223eb4f3f295a2120d1aeeddf5aa7ae19295ae1959600a8f0",
+      "bytes": 1260
+    },
+    ".cargo_vcs_info.json": {
+      "sha256": "a0be009176b1a2813a8bfb0178b524dca69f50de5bc2f15f66f2826eb916d512",
+      "bytes": 98
+    }
+  },
+  "scope": "Exact direct dependency source/terms verification, not a blanket rights or resolved transitive closure claim. Root owns workspace/lock join and final graph notices; no cargo/compiler execution by author."
+}

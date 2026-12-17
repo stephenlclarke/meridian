@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "id": "sh014-buffalo-mk2",
+  "undoBefore": [
+    "sh013-buffalo"
+  ],
+  "undoAfter": [],
+  "kind": "declaration",
+  "module": "buffalo_mk2",
+  "before": "pub mod buffalo;\n",
+  "after": "pub mod buzzard_mk_ii;\n"
+}

@@ -42,6 +42,20 @@ impl Drop for Directory {
         let _ = fs::remove_dir_all(&self.0);
     }
 }
+fn assert_published_world(bytes: &[u8], world: &World) {
+    let pack = ok(meridian_missions::Pack::bundled_flight_reception());
+    let (native, restored, _) = ok(meridian_missions::decode_flight_publication(
+        bytes,
+        Some(&pack),
+    ));
+    assert_eq!(native, ok(world.save_bytes()));
+    assert_eq!(
+        restored.flight_reception_snapshot(),
+        world.flight_reception_snapshot()
+    );
+    assert_eq!(restored.credits_tenths(), world.credits_tenths());
+}
+
 fn action(p: &mut Profile, a: Action) {
     ok(p.command(a));
 }
@@ -222,20 +236,26 @@ fn each_lesson_publication_failure_preserves_live_state_and_the_retained_valid_f
         let before = ok(p.world.save_bytes());
         let target = directory.0.join("commander.meridian");
         let retained = directory.0.join("retained-valid-slot");
+        let published_before = ok(fs::read(&target));
+        if matches!(command, Action::CancelFlightLesson) {
+            assert_published_world(&published_before, &p.world);
+        } else {
+            assert_eq!(published_before, before);
+        }
         ok(fs::rename(&target, &retained));
         ok(fs::create_dir(&target));
         ok(fs::write(target.join("sentinel"), b"retain"));
         action(&mut p, command);
         assert!(p.command(Action::Confirm).is_err());
         assert_eq!(ok(p.world.save_bytes()), before);
-        assert_eq!(ok(fs::read(&retained)), before);
+        assert_eq!(ok(fs::read(&retained)), published_before);
         assert_eq!(ok(fs::read(target.join("sentinel"))), b"retain");
         assert!(p.command(Action::Confirm).is_err());
         ok(fs::remove_dir_all(&target));
         ok(fs::rename(&retained, &target));
         action(&mut p, command);
         action(&mut p, Action::Confirm);
-        assert_eq!(ok(fs::read(&target)), ok(p.world.save_bytes()));
+        assert_published_world(&ok(fs::read(&target)), &p.world);
     }
 }
 #[test]
@@ -253,6 +273,8 @@ fn genuine_measured_return_writer_failure_back_and_reception_retry_keep_one_trac
     let before = ok(p.world.save_bytes());
     let target = directory.0.join("commander.meridian");
     let retained = directory.0.join("valid-before-receive");
+    let published_before = ok(fs::read(&target));
+    assert_published_world(&published_before, &p.world);
     action(&mut p, Action::ReviewFlightLesson);
     action(&mut p, Action::Back);
     assert!(p.command(Action::Confirm).is_err());
@@ -262,7 +284,7 @@ fn genuine_measured_return_writer_failure_back_and_reception_retry_keep_one_trac
     action(&mut p, Action::ReviewFlightLesson);
     assert!(p.command(Action::Confirm).is_err());
     assert_eq!(ok(p.world.save_bytes()), before);
-    assert_eq!(ok(fs::read(&retained)), before);
+    assert_eq!(ok(fs::read(&retained)), published_before);
     assert_eq!(some(p.world.flight_reception_snapshot()).trace, None);
     ok(fs::remove_dir(&target));
     ok(fs::rename(&retained, &target));
@@ -291,7 +313,7 @@ fn genuine_measured_return_writer_failure_back_and_reception_retry_keep_one_trac
     );
     assert_eq!(p.world.credits_tenths(), cash);
     let saved = ok(fs::read(&target));
-    assert_eq!(ok(p.world.save_bytes()), saved);
+    assert_published_world(&saved, &p.world);
     assert!(p.command(Action::Confirm).is_err());
     assert_eq!(ok(fs::read(&target)), saved);
     ok(p.continue_saved());

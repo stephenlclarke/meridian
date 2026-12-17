@@ -3,9 +3,11 @@ use super::{FlightMode, World, flight_pose};
 use crate::docking::RigidPose;
 use crate::mining::{
     BeltSnapshot, MINING_RANGE, MiningContact, MiningError, MiningShot, MiningToolAuthority,
-    belt_destination,
+    OreGeometry, belt_destination,
 };
 use crate::navigation::SystemId;
+mod admission;
+mod beam;
 mod collection;
 mod persistence;
 
@@ -19,6 +21,18 @@ impl World {
         self.navigation_catalogue.as_ref()?.system(system).ok()?;
         belt_destination(system)
     }
+    pub(in crate::flight) fn active_mining_ore(&self) -> Vec<crate::mining::OreSnapshot> {
+        let Some(owner) = self.combat_identity() else {
+            return Vec::new();
+        };
+        if owner.system != SystemId::AVENOR || self.state.mode == FlightMode::Docked {
+            return Vec::new();
+        }
+        self.mining
+            .physical_ore_at(self.state.tick, self.combat.physical_tick(), owner.visit)
+            .collect()
+    }
+
     pub fn mining_belt_snapshot(&self) -> Option<BeltSnapshot> {
         if !self.mining.enabled() {
             return None;
@@ -36,6 +50,7 @@ impl World {
             bodies: self.mining.bodies(),
             distance_from_player: delta.dot(delta).sqrt(),
             pending_ore: self.mining.pending_ore(self.combat.physical_tick()),
+            physical_ore: self.active_mining_ore(),
             front_contact: self
                 .mining_beam_contact(pose, MINING_RANGE)
                 .filter(|contact| self.mining_contact_visible(pose, *contact)),
@@ -305,7 +320,15 @@ impl World {
             ),
             missiles: std::sync::Arc::new(self.missiles.beam_scene(owner.visit)),
         };
-        let (mining, released) = self.mining.prepare_work(stroke)?;
+        let designated = selected == Some(contact.asteroid)
+            && self.mining_selected(contact.asteroid)
+            && self.extraction_fit_current();
+        let geometry = if self.extraction_reserves_mining_source(contact.asteroid) {
+            OreGeometry::Authored
+        } else {
+            OreGeometry::Native
+        };
+        let (mining, released) = self.mining.prepare_work(stroke, geometry)?;
         self.check_mining_capacity(&mining, &damage)
             .map_err(|_| MiningError::ProofCapacity)?;
         let body = mining
@@ -315,10 +338,17 @@ impl World {
         let commodity = body.commodity;
         // No fallible operation follows the first live assignment. Cargo, cash and account
         // revision cannot change until a separate genuine scoop/intake producer is admitted.
+        if released == 20
+            && contact.asteroid.original_field() == 5
+            && contact.asteroid.original_rock() == 0
+        {
+            self.extraction_source_work(emission, designated);
+        }
         self.mining = mining;
         self.pulse = pulse;
         self.combat = combat;
         self.damage = damage;
+        self.defensive_failure(super::DefensiveFailure::Discharge);
         Ok(MiningShot {
             contact,
             item_id: actual.item,
@@ -352,10 +382,12 @@ impl World {
         if self.fitted_fuel_scoops().is_none() {
             return "Fit fuel scoops";
         }
-        match self.prepare_mining_intake_account(body.commodity) {
-            Err(MiningError::HoldFull) => return "Cargo hold full",
-            Err(_) => return "Cargo unavailable",
-            Ok(_) => {}
+        if !self.extraction_reserves_mining_source(id) {
+            match self.prepare_mining_intake_account(body.commodity) {
+                Err(MiningError::HoldFull) => return "Cargo hold full",
+                Err(_) => return "Cargo unavailable",
+                Ok(_) => {}
+            }
         }
         if self
             .mining_belt_snapshot()
@@ -374,7 +406,7 @@ impl World {
         let Ok(tool) = self.mining_tool_authority() else {
             return "Fit mining laser";
         };
-        match self.request_mining(tool, self.state.tick) {
+        match self.mine(tool, self.state.tick, Some(id)) {
             Ok(shot) if shot.extracted_units > 0 => "Ore ready",
             Ok(_) => "Mining pulse",
             Err(MiningError::Resources) => "Mining recharging",

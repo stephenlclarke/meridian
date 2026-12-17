@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "c01-charter-observation",
+  "undoBefore": [
+    "c01-charter-placement",
+    "freight-cargo-bay-history",
+    "trade-lesson-review-repair"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/c01-charter-observation/PROTECTED-CORE-INVERSE.json",
+  "base": "c40a78057c6df92b416d99c9e8077093d3fe1da4",
+  "label": "Free charter receiver sight",
+  "sha256": "37b2d707160165aae0ab9d0301bb9ca7e11282d637b05f957a49e4b2c253256e"
+}
