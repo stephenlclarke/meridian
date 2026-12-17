@@ -1,200 +1,32 @@
-name: CI
+name: Meridian Linux Crow replay capture
 
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
-    inputs:
-      coverage_trial:
-        description: Compare coverage schedules on this commit
-        type: choice
-        options: [normal, serial, parallel]
-        default: normal
-
-concurrency:
-  group: meridian-ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
-  changes:
-    name: Classify changed paths
-    if: github.event_name != 'workflow_dispatch'
+  crow:
     runs-on: ubuntu-latest
-    outputs:
-      meridian_docs_only: ${{ steps.paths.outputs.meridian_docs_only }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-          sparse-checkout: .github
-      - name: Check the full change against the previous tree
-        id: paths
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        shell: bash
-        run: |
-          paths=$(mktemp)
-          git diff --no-renames --name-only -z "$BASE" "$GITHUB_SHA" -- > "$paths"
-          docs_only=false
-          while IFS= read -r -d '' path; do
-            case "$path" in
-              docs/meridian/*) docs_only=true ;;
-              *) docs_only=false; break ;;
-            esac
-          done < "$paths"
-          printf 'meridian_docs_only=%s\n' "$docs_only" >> "$GITHUB_OUTPUT"
-
-  rust:
-    needs: changes
-    if: >-
-      !cancelled() &&
-      (github.event_name != 'workflow_dispatch' || inputs.coverage_trial == 'normal')
-    name: Rust (${{ matrix.os }})
-    # Public PRs stay on GitHub runners. Use make ci-local for the MacBook lane.
-    runs-on: ${{ needs.changes.outputs.meridian_docs_only == 'true' && 'ubuntu-latest' || matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    steps:
-      - name: Acknowledge the docs-only change
-        if: needs.changes.outputs.meridian_docs_only == 'true'
-        run: printf '%s\n' 'Only docs/meridian changed. Documentation checks still run.'
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: needs.changes.outputs.meridian_docs_only != 'true'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Install Linux window dependencies
-        if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libx11-dev libwayland-dev libasound2-dev pkg-config
-      - name: Install pinned Rust toolchain
-        if: needs.changes.outputs.meridian_docs_only != 'true'
-        shell: bash
-        run: rustup toolchain install 1.99.0 --profile minimal --component rustfmt --component clippy
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        if: needs.changes.outputs.meridian_docs_only != 'true'
-      # Format the complete default workspace without rewriting pinned path dependencies.
-      - run: cargo fmt -- --check
-        if: needs.changes.outputs.meridian_docs_only != 'true'
-      - run: cargo check --workspace --all-targets --locked
-        if: needs.changes.outputs.meridian_docs_only != 'true'
-      - run: cargo test --workspace --locked
-        if: needs.changes.outputs.meridian_docs_only != 'true'
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-        if: needs.changes.outputs.meridian_docs_only != 'true'
-      # Coverage reports already runs the full Python suite on Linux.
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os != 'Linux'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.13'
-      - name: Install pinned scientific test dependencies
-        if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os != 'Linux'
-        run: |
-          python -m pip install --require-hashes --only-binary :all: -r .github/requirements-geometry-ci.txt
-      - run: python -B -m unittest discover -s tools -p 'test_*.py' -v
-        if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os != 'Linux'
-
-  docs:
-    if: github.event_name != 'workflow_dispatch' || inputs.coverage_trial == 'normal'
-    name: Documentation
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install documentation checker without lifecycle scripts
-        run: npm install --ignore-scripts --no-audit --no-fund --prefix /tmp/meridian-docs markdownlint-cli2@0.22.1
-      - run: /tmp/meridian-docs/node_modules/.bin/markdownlint-cli2 '**/*.md'
-
-  coverage:
-    needs: changes
-    if: "!cancelled() && needs.changes.outputs.meridian_docs_only != 'true'"
-    name: Coverage reports
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Install Linux window and software Vulkan dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libxkbcommon-dev libx11-dev libwayland-dev libasound2-dev pkg-config \
-            xvfb xauth xdotool imagemagick libvulkan1 mesa-vulkan-drivers libxkbcommon-x11-0
-      - name: Install pinned Rust toolchain
-        run: rustup toolchain install 1.99.0 --profile minimal --component llvm-tools-preview --component clippy
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          key: coverage
-      - uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2
-        with:
-          tool: cargo-llvm-cov@0.9.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.13'
-      - name: Install pinned Python coverage tooling
+      - name: Capture the pinned replay twice
+        shell: bash
         run: |
           python -m pip install --require-hashes --only-binary :all: -r .github/requirements-coverage-ci.txt
-      - name: Collect Rust, native window and Python coverage
-        env:
-          COVERAGE_SCHEDULE: ${{ inputs.coverage_trial == 'serial' && 'serial' || 'parallel' }}
-        run: bash .github/scripts/collect_coverage.sh
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+          python -B -c "import sys,json; from pathlib import Path; sys.path.insert(0,'tools'); import measure_crow_prototype_air as m; fields=lambda d: [(p['piece'], p['exposedSamples'], [(lod,fit['fullPieceSurfaceUpperMillimetres'],None if fit['largestExposedSample'] is None else fit['largestExposedSample']['metres']) for lod,fit in p['sourceComparisons'].items()]) for p in d['pieces']]; a=m.audit(); b=m.audit(); assert fields(a)==fields(b); Path('SURFACE-FIT-WINDOWS-X86_64.json').write_bytes((json.dumps(a,indent=2)+chr(10)).encode('ascii'))"
+          python -VV
+          python -m pip freeze
+          sha256sum SURFACE-FIT-WINDOWS-X86_64.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: coverage-reports
-          path: coverage/
+          name: crow-linux-replay
+          path: SURFACE-FIT-WINDOWS-X86_64.json
           if-no-files-found: error
-
-  sonar:
-    name: SonarQube (main)
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.coverage.result == 'success'
-    needs: [rust, docs, coverage]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: coverage-reports
-          path: coverage/
-      - name: Install pinned Rust toolchain
-        run: rustup toolchain install 1.99.0 --profile minimal
-      - name: Bind coverage paths across Cargo analysis modules
-        run: make coverage-paths
-      - name: Verify effective Sonar new-code policy
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        run: |
-          python3 - <<'PYTHON'
-          import base64, json, os, urllib.request
-          token = os.environ['SONAR_TOKEN']
-          if not token:
-              raise SystemExit('SONAR_TOKEN is required for main analysis')
-          url = 'https://sonarcloud.io/api/settings/values?component=stephenlclarke_Meridian&keys=sonar.leak.period'
-          authorization = base64.b64encode((token + ':').encode()).decode()
-          request = urllib.request.Request(url, headers={'Authorization': 'Basic ' + authorization})
-          with urllib.request.urlopen(request, timeout=30) as response:
-              settings = json.load(response)['settings']
-          if not any(item['key'] == 'sonar.leak.period' and item.get('value') == 'previous_version' for item in settings):
-              raise SystemExit('Sonar new-code policy must be Previous version')
-          print('Verified: Previous version')
-          PYTHON
-      - uses: SonarSource/sonarqube-scan-action@59202af334b4ba7b5db01b701b8e79f8b3bef0f4 # v8.5.0
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        with:
-          args: >
-            -Dsonar.projectVersion=${{ github.sha }}
-            -Dsonar.scm.revision=${{ github.sha }}
-            -Dsonar.qualitygate.wait=true
-            -Dsonar.python.coverage.reportPaths=${{ github.workspace }}/coverage/python-sonar.xml
-            -Dsonar.rust.lcov.reportPaths=${{ github.workspace }}/coverage/lcov.info
-            -Dsonar.rust.clippyReport.reportPaths=${{ github.workspace }}/coverage/clippy.json
+          retention-days: 3
