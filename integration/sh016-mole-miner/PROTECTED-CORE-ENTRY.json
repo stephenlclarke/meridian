@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "id": "sh016-mole-miner",
+  "undoBefore": [
+    "sh015-raven"
+  ],
+  "undoAfter": [],
+  "kind": "declaration",
+  "module": "mole_miner",
+  "before": "pub mod mining;\n",
+  "after": "pub mod moose_clipper;\n"
+}

@@ -135,6 +135,7 @@ fn contact(w: &mut Writer, c: MissileContact) {
             w.bool(first_hit);
         }
         MissileContact::Station => w.u8(1),
+        MissileContact::UtilityStation => w.u8(7),
         MissileContact::Asteroid(id) => {
             w.u8(6);
             w.u8(id.ordinal());
@@ -167,6 +168,7 @@ fn read_contact(r: &mut Reader<'_>) -> Result<MissileContact, SaveError> {
             first_hit: r.bool()?,
         },
         1 => MissileContact::Station,
+        7 => MissileContact::UtilityStation,
         6 => MissileContact::Asteroid(crate::mining::AsteroidId::from_ordinal(r.u8()?)?),
         2 => MissileContact::Player { front: r.bool()? },
         3 => MissileContact::Projectile(ProjectileId::decode(r)?),
@@ -234,6 +236,25 @@ fn read_projectile(r: &mut Reader<'_>, version: u16) -> Result<ProjectileSnapsho
     })
 }
 impl State {
+    fn encode_lock(w: &mut Writer, lock: Option<MissileTarget>, version: u16) {
+        w.option(lock.as_ref(), |w, target| write_target(w, *target, version));
+    }
+
+    pub(in crate::flight) fn locked_payload_bytes(&self) -> usize {
+        let mut writer = Writer::new();
+        Self::encode_lock(&mut writer, self.lock, 15);
+        writer.bytes.len() - 1 // The option marker is present even when unlocked.
+    }
+
+    pub(in crate::flight) fn cull_save_growth(&self) -> usize {
+        // Each live missile gains the terminal tag in its existing end option.
+        self.projectiles
+            .iter()
+            .flatten()
+            .filter(|p| p.ended.is_none())
+            .count()
+    }
+
     /// A frozen historical scene is bound to real launch/end custody. It is not a
     /// reconstruction of every intervening homing trajectory.
     pub(in crate::flight) fn validate_npc_beam_scene(
@@ -330,7 +351,7 @@ impl State {
             w.u16(self.projectiles.len() as u16);
         }
         w.bool(self.armed);
-        w.option(self.lock.as_ref(), |w, id| write_target(w, *id, version));
+        Self::encode_lock(w, self.lock, version);
         w.u8(self.cooldown);
         for i in 0..self.projectiles.len() {
             w.option(self.projectiles[i].as_ref(), |w, p| {
@@ -359,7 +380,15 @@ impl State {
             w.option(self.impacts[i].as_ref(), |w, h| h.encode(w));
             w.option(self.beams[i].as_ref(), |w, b| {
                 let s = b.shot;
-                w.u64(b.emission);
+                // Emission ordinals fit in the ordinary event ledger. The high bit
+                // introduces the firing pose while keeping earlier beam records readable.
+                let pose_flag = if b.mounted_pose.is_some() { 1 << 63 } else { 0 };
+                w.u64(b.emission | pose_flag);
+                if let Some(pose) = b.mounted_pose {
+                    for word in pose {
+                        w.u32(word);
+                    }
+                }
                 w.u64(s.tick);
                 w.u64(s.fitted_item_id);
                 vector(w, s.origin);
@@ -427,7 +456,13 @@ impl State {
             })?;
             state.impacts[i] = r.option(|r| OrdinaryImpact::decode_version(r, version))?;
             state.beams[i] = r.option(|r| {
-                let emission = r.u64()?;
+                let encoded_emission = r.u64()?;
+                let flagged = version >= 17 && encoded_emission & (1 << 63) != 0;
+                let (emission, mounted_pose) = if flagged {
+                    (encoded_emission & !(1 << 63), Some(r.array(|r| r.u32())?))
+                } else {
+                    (encoded_emission, None)
+                };
                 let tick = r.u64()?;
                 let fitted_item_id = r.u64()?;
                 let origin = read_vector(r)?;
@@ -451,6 +486,7 @@ impl State {
                     None
                 };
                 Ok(Beam {
+                    mounted_pose,
                     bodies,
                     emission,
                     shot,
@@ -1054,7 +1090,7 @@ impl State {
             || length(sub(m.position, player.position)) > data.player_clearance_radius() + 1e-6;
         let travel = (MISSILE_SPEED / 60.0).min((MISSILE_RANGE - m.travel).max(0.0));
         let ray = pose(m.position, direction).ok_or(INVALID)?;
-        let (station, mut best, player_contact) = retained_solid_contact(
+        let (_, mut best, player_contact) = retained_solid_contact(
             data,
             world.state.station.ok_or(INVALID)?,
             ray,
@@ -1063,6 +1099,20 @@ impl State {
             (cleared, m.player_alive),
             INVALID,
         )?;
+        super::utility_contact(
+            world,
+            self,
+            &p,
+            i,
+            (ray, travel),
+            p.origin
+                .physical_tick
+                .checked_add(u64::from(p.age_ticks))
+                .ok_or(INVALID)?,
+            &mut best,
+        )
+        .map_err(|_| INVALID)?;
+        let station = best.map(|(d, _)| d);
         if let Some(d) = player_contact {
             choose(
                 &mut best,

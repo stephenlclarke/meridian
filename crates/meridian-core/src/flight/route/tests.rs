@@ -305,28 +305,145 @@ fn route_estimates_share_cash_and_limit_market_capacity_and_non_tonne_room() {
     destination[textiles].bid_tenths = 40;
 
     cargo.credits_tenths = 0;
-    let empty_wallet = estimate_route_economy(cargo, &[Some(origin), Some(destination), None]);
+    let empty_wallet =
+        estimate_route_economy(cargo, &[Some(origin), Some(destination), None, None]);
     assert_eq!(empty_wallet.trade[0][1], 0);
-    assert_eq!(empty_wallet.sale, [0, 40, 0]);
+    assert_eq!(empty_wallet.sale, [0, 40, 0, 0]);
 
     cargo.credits_tenths = 25;
-    let limited = estimate_route_economy(cargo, &[Some(origin), Some(destination), None]);
+    let limited = estimate_route_economy(cargo, &[Some(origin), Some(destination), None, None]);
     assert_eq!(limited.trade[0][1], 30);
     assert_eq!(limited.sale[1], 40);
     assert_eq!(limited.trade[1][1], 0);
 
     cargo.credits_tenths = 100;
-    let non_tonne_room = estimate_route_economy(cargo, &[Some(origin), Some(destination), None]);
+    let non_tonne_room =
+        estimate_route_economy(cargo, &[Some(origin), Some(destination), None, None]);
     assert_eq!(non_tonne_room.trade[0][1], 30);
 
     destination[gold].stock = MAX_MARKET_QUANTITY - 1;
     let full_after_own_sale =
-        estimate_route_economy(cargo, &[Some(origin), Some(destination), None]);
+        estimate_route_economy(cargo, &[Some(origin), Some(destination), None, None]);
     assert_eq!(full_after_own_sale.trade[0][1], 20);
     assert_eq!(full_after_own_sale.sale[1], 40);
 
     cargo.credits_tenths = u32::MAX - 5;
-    let saturated = estimate_route_economy(cargo, &[Some(origin), Some(destination), None]);
+    let saturated = estimate_route_economy(cargo, &[Some(origin), Some(destination), None, None]);
     assert_eq!(saturated.trade[0][1], 0);
     assert_eq!(saturated.sale[1], 5);
+}
+
+#[test]
+fn airborne_paid_intermediate_route_reaches_lareria_and_requires_physical_docking() {
+    use crate::flight::equipment::tests::earned_world;
+    use crate::flight::practice::tests::launch;
+    use crate::navigation::BASIC_SPOOL_TICKS;
+    use crate::{ModuleAction, ModuleKind};
+    let mut airborne = earned_world(15804);
+    airborne.request_refuel(airborne.snapshot().tick).unwrap();
+    journey(&mut airborne, SystemId::AVENOR);
+    airborne.request_refuel(airborne.snapshot().tick).unwrap();
+    let cash = airborne.credits_tenths().unwrap();
+    let tick = airborne.snapshot().tick;
+    let offer = airborne
+        .review_module(
+            ModuleAction::Purchase {
+                kind: ModuleKind::IntermediateNavigation,
+            },
+            tick,
+        )
+        .unwrap();
+    airborne.prepare_module(offer, tick).unwrap().commit();
+    assert_eq!(airborne.credits_tenths(), Some(cash - 30_000));
+    launch(&mut airborne);
+    let before_preview = airborne.save_bytes().unwrap();
+    let direct = airborne
+        .flight_route_alternatives()
+        .unwrap()
+        .into_iter()
+        .find(|choice| choice.plan.systems() == [SystemId::AVENOR, SystemId::LARERIA])
+        .unwrap()
+        .plan;
+    assert_eq!(airborne.save_bytes().unwrap(), before_preview);
+    airborne
+        .set_navigation_route(&direct, airborne.snapshot().tick)
+        .unwrap();
+    let mut airborne = World::from_save_bytes(&airborne.save_bytes().unwrap()).unwrap();
+    let next = airborne
+        .active_route_progress()
+        .unwrap()
+        .next_system
+        .unwrap();
+    assert_eq!(next, SystemId::LARERIA);
+    airborne
+        .request_jump(next, airborne.snapshot().tick)
+        .unwrap();
+    assert_eq!(
+        airborne.flight_route_alternatives(),
+        Err(crate::navigation::RouteError::FlightUnavailable)
+    );
+    for _ in 0..BASIC_SPOOL_TICKS {
+        airborne.step(FlightInput::default()).unwrap();
+    }
+    let airborne = World::from_save_bytes(&airborne.save_bytes().unwrap()).unwrap();
+    let arrival = airborne.snapshot().navigation.unwrap();
+    assert_eq!(
+        (arrival.system, arrival.fuel_units),
+        (SystemId::LARERIA, 31)
+    );
+    assert_eq!(
+        airborne.flight_route_alternatives(),
+        Err(crate::navigation::RouteError::DockRequired)
+    );
+}
+
+#[test]
+fn historical_route_scores_depleted_direct_stock_before_awarding_trade_label() {
+    use crate::navigation::{TradeRouteScoring, scoped_route_alternatives};
+
+    let world = World::new_commander(11101).unwrap();
+    let catalogue = OriginalNavigation::bundled().unwrap();
+    let mut template = first_plan(&world, SystemId::LARERIA);
+    template.grade = NavigationGrade::Intermediate;
+    let mut economy = RouteEconomy::default();
+    let scope = [SystemId::AVENOR, SystemId::LARERIA, SystemId::RENAS];
+    // The short route offers zero. The detour can still make a small gross profit.
+    economy.trade[2][1] = 10;
+    let historical = scoped_route_alternatives(
+        &catalogue,
+        &template,
+        SystemId::RENAS,
+        SystemId::AVENOR,
+        &economy,
+        &scope,
+        TradeRouteScoring::Historical,
+    )
+    .unwrap();
+    assert!(historical.iter().all(|route| {
+        !route
+            .preferences
+            .contains(&RoutePreference::TradeOpportunities)
+    }));
+
+    let live = route_alternatives(
+        &catalogue,
+        &template,
+        SystemId::RENAS,
+        SystemId::AVENOR,
+        &economy,
+    )
+    .unwrap();
+    let detour = live
+        .iter()
+        .find(|route| {
+            route
+                .preferences
+                .contains(&RoutePreference::TradeOpportunities)
+        })
+        .unwrap();
+    assert_eq!(
+        detour.plan.systems(),
+        [SystemId::RENAS, SystemId::LARERIA, SystemId::AVENOR]
+    );
+    assert_eq!(detour.trade_tenths, 10);
 }

@@ -12,6 +12,13 @@ fn with_work_status(
     target
 }
 
+#[derive(Clone, Copy)]
+pub(super) enum ScannerCycle {
+    All,
+    Mining,
+    Salvage,
+}
+
 impl App {
     pub(super) fn target_readout(world: &World) -> Option<TargetingSnapshot> {
         world
@@ -19,7 +26,32 @@ impl App {
             .map(|target| with_work_status(target, world.automatic_work_status()))
     }
 
-    pub(super) fn cycle_computer_target(&mut self, mining_only: bool) {
+    pub(super) fn observe_selected_ship(&mut self) {
+        let Some(actor) = self.game.world.unidentified_selected_ship() else {
+            return;
+        };
+        let Some(renderer) = self.renderer.as_mut() else {
+            return;
+        };
+        match renderer
+            .selected_ship_visible(&self.game.world, actor)
+            .and_then(|visible| {
+                if visible {
+                    self.game
+                        .identify_visible_ship(actor, renderer.scanner_viewport())
+                } else {
+                    Ok(None)
+                }
+            }) {
+            Ok(Some(message)) => self.notice.set(message),
+            Err(error) => self
+                .notice
+                .set(format!("Ship identification could not be saved: {error}")),
+            Ok(None) => {}
+        }
+    }
+
+    pub(super) fn cycle_computer_target(&mut self, cycle: ScannerCycle) {
         // Scanner membership comes from World, not camera clipping or fitted equipment.
         let size = self
             .renderer
@@ -28,10 +60,10 @@ impl App {
                 renderer.scanner_viewport()
             });
         let tick = self.game.world.snapshot().tick;
-        let result = if mining_only {
-            self.game.world.cycle_mining_contact(tick, size)
-        } else {
-            self.game.world.cycle_scanner_target(tick, size)
+        let result = match cycle {
+            ScannerCycle::All => self.game.world.cycle_scanner_target(tick, size),
+            ScannerCycle::Mining => self.game.world.cycle_mining_contact(tick, size),
+            ScannerCycle::Salvage => self.game.world.cycle_salvage_contact(tick, size),
         };
         let message = match result {
             Ok(true) => self.game.world.targeting_snapshot().map_or_else(
@@ -48,11 +80,18 @@ impl App {
                     )
                 },
             ),
-            Ok(false) if mining_only && !self.game.world.work_targeting_fit().mining => {
-                "Fit a targeting core and Mining Targeting Module".into()
+            Ok(false) => match cycle {
+                ScannerCycle::All => "NO SCANNER TARGETS",
+                ScannerCycle::Mining if !self.game.world.work_targeting_fit().mining => {
+                    "Fit a targeting core and Mining Targeting Module"
+                }
+                ScannerCycle::Mining => "No mining contacts",
+                ScannerCycle::Salvage if !self.game.world.work_targeting_fit().salvage => {
+                    "Fit a targeting core and Salvage Targeting Module"
+                }
+                ScannerCycle::Salvage => "No recoverable wrecks",
             }
-            Ok(false) if mining_only => "No mining contacts".into(),
-            Ok(false) => "NO SCANNER TARGETS".into(),
+            .into(),
             Err(error) => error.to_string(),
         };
         self.notice.set(message);
@@ -67,6 +106,16 @@ impl App {
         } else {
             "Target released".into()
         });
+        self.request_redraw();
+    }
+
+    pub(super) fn toggle_orientation_only(&mut self) {
+        let message = match self.game.world.toggle_orientation_only() {
+            Ok(true) => "When assisted: face contact only",
+            Ok(false) => "When assisted: use fitted approach and work functions",
+            Err(message) => message,
+        };
+        self.notice.set(message.into());
         self.request_redraw();
     }
 
@@ -207,6 +256,13 @@ mod tests {
             .unwrap_or_else(|| panic!("manual target"));
         assert_eq!(first.identity, expected[0].0);
         assert_eq!(first.tier, None);
+        app.modifiers = winit::keyboard::ModifiersState::SHIFT;
+        app.game_key(KeyCode::KeyF);
+        assert_eq!(
+            app.notice.text.as_deref(),
+            Some("Fit a targeting core for orientation assistance")
+        );
+        app.modifiers = winit::keyboard::ModifiersState::empty();
         assert!(app.game.world.manual_scanner_target());
         assert_eq!(app.game.world.flight_view(), FlightView::Rear);
         app.game_key(KeyCode::KeyF);
@@ -279,6 +335,16 @@ mod tests {
             .unwrap_or_else(|| panic!("assisted target"));
         assert_eq!(first.identity, expected[0].0);
         assert!(first.tier.is_some());
+        app.modifiers = winit::keyboard::ModifiersState::SHIFT;
+        app.game_key(KeyCode::KeyF);
+        let facing = app
+            .game
+            .world
+            .targeting_snapshot()
+            .unwrap_or_else(|| panic!("target"));
+        assert_eq!(facing.identity, first.identity);
+        assert_eq!(facing.guidance, "Orientation only");
+        app.modifiers = winit::keyboard::ModifiersState::empty();
         assert!(!app.game.world.manual_scanner_target());
         app.game_key(KeyCode::KeyF);
         assert!(app.game.world.manual_scanner_target());

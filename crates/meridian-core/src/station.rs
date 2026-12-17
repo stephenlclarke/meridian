@@ -9,6 +9,7 @@ pub(crate) mod beam;
 mod medusa;
 mod mule;
 pub mod recovery;
+pub mod remote_utility;
 
 const STATION_BYTES: &[u8] = include_bytes!("../../../assets/legacy/sh028.physics");
 const HULL_BYTES: &[u8] = include_bytes!("../../../assets/legacy/sh025.physics");
@@ -32,6 +33,7 @@ pub enum FlightMode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MotionRefusal {
     AsteroidContact,
+    CharterFixtureContact,
     StationContact,
     EntryConditions,
     CelestialContact,
@@ -68,7 +70,7 @@ pub struct FlightStart {
     pub speed: f32,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct CollisionMesh {
     vertices: Vec<Vec3>,
     faces: Vec<Vec<usize>>,
@@ -220,12 +222,40 @@ pub struct OriginalStationData {
     port: DockingPort,
     medusa: Option<Box<[SmoothPiece]>>,
     npc_geometry: Option<Box<Self>>,
+    utility_geometry: std::sync::OnceLock<Result<Box<Self>, StationError>>,
 }
 
 impl OriginalStationData {
+    /// Admit the original axis-aligned cargo surface only outside the station bounds.
+    pub(crate) fn translating_ore_spawn_clear(&self, position: Vec3) -> bool {
+        finite(position)
+            && (position.x + 45.0 < self.station.minimum.x
+                || position.x - 45.0 > self.station.maximum.x
+                || position.y + 48.0 < self.station.minimum.y
+                || position.y - 40.0 > self.station.maximum.y
+                || position.z + 45.0 < self.station.minimum.z
+                || position.z - 45.0 > self.station.maximum.z)
+    }
+
     /// Local traffic actors always use the stock SH025 mesh and station launch geometry.
     pub(crate) fn npc_geometry(&self) -> &Self {
         self.npc_geometry.as_deref().unwrap_or(self)
+    }
+    pub(crate) fn practice_station_vertices(
+        &self,
+        pose: RigidPose,
+    ) -> impl Iterator<Item = Vec3> + '_ {
+        self.station
+            .vertices
+            .iter()
+            .map(move |&v| pose.system_point(v))
+    }
+    pub(crate) fn practice_npc_vertices(&self, pose: RigidPose) -> impl Iterator<Item = Vec3> + '_ {
+        self.npc_geometry()
+            .hull
+            .vertices
+            .iter()
+            .map(move |&v| pose.system_point(v))
     }
     pub(crate) fn player_npc_clearance(&self) -> f64 {
         self.player_clearance_radius() + self.npc_geometry().player_clearance_radius()
@@ -282,6 +312,7 @@ impl OriginalStationData {
             port: docking,
             medusa,
             npc_geometry: None,
+            utility_geometry: std::sync::OnceLock::new(),
         };
         if !result
             .port
@@ -429,7 +460,7 @@ impl OriginalStationData {
             }),
         )
     }
-    fn motion_clear_geometry(
+    pub(crate) fn motion_clear_geometry(
         &self,
         start: RigidPose,
         end: RigidPose,

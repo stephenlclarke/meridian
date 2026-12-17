@@ -445,6 +445,116 @@ fn help_above_a_real_purchase_review_cannot_confirm_cancel_save_or_spend() {
     assert_ne!(ok(app.game.world.save_bytes()), world);
 }
 
+fn station_equipment_key(app: &mut App, code: KeyCode) {
+    if let Some(code) = press(app, code, None) {
+        let key = crate::docked::key(code, false, ui::Screen::Equipment)
+            .unwrap_or_else(|| panic!("Equipment key"));
+        app.menu_input(ui::Input::Key(key));
+    }
+}
+
+fn queue_fit_after_store(directory: &TestDirectory) -> (App, Vec<u8>) {
+    use meridian_core::ModuleSlot;
+
+    let mut app = app(directory);
+    station(&mut app, ui::Screen::Equipment);
+    for _ in 0..12 {
+        station_equipment_key(&mut app, KeyCode::KeyU);
+        paint(&mut app);
+        if app.docked.as_ref().is_some_and(Docked::review_pending) {
+            break;
+        }
+        station_equipment_key(&mut app, KeyCode::ArrowDown);
+        paint(&mut app);
+    }
+    assert!(app.docked.as_ref().is_some_and(Docked::review_pending));
+    station_equipment_key(&mut app, KeyCode::Enter);
+    let stored = ok(app.game.world.save_bytes());
+    assert_eq!(
+        ok(std::fs::read(directory.0.join("commander.meridian"))),
+        stored
+    );
+    let original = app
+        .game
+        .world
+        .modular_equipment_snapshot()
+        .unwrap_or_else(|| panic!("owned equipment"));
+    assert!(
+        original
+            .items
+            .iter()
+            .all(|item| item.slot != Some(ModuleSlot::FrontLaser))
+    );
+    station_equipment_key(&mut app, KeyCode::KeyY);
+    (app, stored)
+}
+
+fn skip_queued_fit_frame(app: &mut App) {
+    let frame = ok(app.docked_frame(0.0, |_| Some([1280.0, 720.0])));
+    assert!(frame.is_some());
+    assert!(app.docked.as_ref().is_some_and(Docked::review_pending));
+    assert!(ok(App::complete_presentation(
+        Ok(super::Presentation::Skipped),
+        &mut app.docked,
+        frame,
+        false,
+        false,
+        || {},
+    )));
+}
+
+#[test]
+fn help_discards_immediate_fit_before_it_can_be_presented_or_confirmed() {
+    for skipped_draw in [false, true] {
+        let directory = TestDirectory::new();
+        let (mut app, stored) = queue_fit_after_store(&directory);
+        if skipped_draw {
+            skip_queued_fit_frame(&mut app);
+        }
+        assert_eq!(press(&mut app, KeyCode::KeyH, Some("h")), None);
+        assert!(app.help.is_some());
+        assert!(!app.docked.as_ref().is_some_and(Docked::review_pending));
+        let behind_help = ok(app.docked_frame(0.0, |_| Some([1280.0, 720.0])));
+        assert!(behind_help.is_some());
+        assert!(!ok(App::complete_presentation(
+            Ok(super::Presentation::Presented),
+            &mut app.docked,
+            behind_help,
+            false,
+            false,
+            || {},
+        )));
+        assert!(!app.docked.as_ref().is_some_and(Docked::review_pending));
+        assert_eq!(press(&mut app, KeyCode::Escape, None), None);
+        assert!(app.help.is_none());
+        station_equipment_key(&mut app, KeyCode::Enter);
+        assert_eq!(ok(app.game.world.save_bytes()), stored);
+        assert_eq!(
+            ok(std::fs::read(directory.0.join("commander.meridian"))),
+            stored
+        );
+    }
+}
+
+#[test]
+fn focus_loss_discards_an_unseen_fit_without_opening_help() {
+    let directory = TestDirectory::new();
+    let (mut app, stored) = queue_fit_after_store(&directory);
+    skip_queued_fit_frame(&mut app);
+    let equipment = app.game.world.modular_equipment_snapshot();
+    app.focus_changed(false);
+    assert!(!app.docked.as_ref().is_some_and(Docked::review_pending));
+    app.focus_changed(true);
+    assert!(app.help.is_none());
+    paint(&mut app);
+    assert!(!app.docked.as_ref().is_some_and(Docked::review_pending));
+    assert_eq!(app.game.world.modular_equipment_snapshot(), equipment);
+    assert_eq!(
+        ok(std::fs::read(directory.0.join("commander.meridian"))),
+        stored
+    );
+}
+
 #[test]
 fn question_help_preserves_literal_h_search_through_focus_and_occlusion() {
     let directory = TestDirectory::new();
@@ -526,13 +636,16 @@ fn flight_help_lists_the_computer_keys_and_consumes_them_while_open() {
     let text = help.lines.join("\n");
     for binding in [
         "N Start or cancel auto-docking",
-        "Tab Next scanner target (no core: mark)",
-        "Shift+M Next rock or ore (fitted targeting core + Mining Targeting Module)",
+        "Tab Next scanner target",
+        "Shift+F Face only",
+        "Shift+M Rock/ore | Shift+V Wreck cargo | Fit core + matching targeting module",
         "F Manual/assist",
         "Basic aligns | Advanced approaches | Docking+nav docks | Specialists auto-work",
         "scoop ore | cut wreck | occupied review",
         "T Lock selected ship for missiles",
         "Shift+I Target details",
+        "Y Energy",
+        "Shift+R Routes",
     ] {
         assert!(text.contains(binding), "Missing {binding}");
     }
@@ -763,5 +876,123 @@ fn flight_status_cycles_notice_positions_and_keeps_the_last_launch_notice() {
         press(&mut app, KeyCode::KeyN, Some("n"));
     }
     press(&mut app, KeyCode::Escape, None);
+    assert_eq!(ok(app.game.world.save_bytes()), before);
+}
+
+fn earned_receiving_app(directory: &TestDirectory, checkpoint: &str) -> App {
+    let path = std::env::var_os(checkpoint)
+        .unwrap_or_else(|| panic!("provide the earned checkpoint in {checkpoint}"));
+    ok(std::fs::copy(path, directory.0.join("commander.meridian")));
+    let mut profile = open(&directory.0);
+    ok(profile.continue_saved());
+    let mut app = App::with_profile(profile);
+    app.show_station_commander();
+    app
+}
+
+#[test]
+#[ignore = "uses the private C08 core journey's earned Lareria checkpoint"]
+fn c08_earned_lareria_commander_cancels_then_saves_same_ark_and_vault_key_return() {
+    exercise_receiving(
+        "MERIDIAN_C08_LARERIA_CHECKPOINT",
+        "forty seed tonnes and its six crew",
+        "Original vault key returned",
+        |w| w.wayfarer_ark_returned_escrow_tenths(),
+        9934,
+    );
+}
+
+#[test]
+#[ignore = "uses the private C08 journey's earned Enmadan recorder-carrier berth"]
+fn c08_earned_enmadan_commander_cancels_then_returns_the_original_recorder() {
+    exercise_receiving(
+        "MERIDIAN_C08_ENMADAN_CHECKPOINT",
+        "marked launch and both original crew",
+        "Enmadan received both crew and the recorder",
+        |w| w.wayfarer_rescue_returned_escrow_tenths(),
+        9978,
+    );
+}
+
+fn exercise_receiving(
+    checkpoint: &str,
+    review: &str,
+    confirmation: &str,
+    returned: impl FnOnce(&meridian_core::World) -> Option<u16>,
+    balance: u16,
+) {
+    let dir = TestDirectory::new();
+    let mut app = earned_receiving_app(&dir, checkpoint);
+    let slot = dir.0.join("commander.meridian");
+    let before = ok(std::fs::read(&slot));
+    let credits = app.game.world.credits_tenths();
+    let cargo = app
+        .game
+        .world
+        .service_snapshot()
+        .unwrap_or_else(|| panic!("hold"))
+        .used_tonnes;
+    for confirm in [false, true] {
+        assert_eq!(press(&mut app, KeyCode::KeyW, Some("w")), None);
+        assert!(
+            app.help
+                .as_ref()
+                .is_some_and(|p| { p.lines.iter().any(|l| l.contains(review)) })
+        );
+        assert_eq!(
+            press(
+                &mut app,
+                if confirm {
+                    KeyCode::Enter
+                } else {
+                    KeyCode::Escape
+                },
+                None
+            ),
+            None
+        );
+        if !confirm {
+            assert_eq!(ok(std::fs::read(&slot)), before);
+        }
+    }
+    assert!(
+        app.help
+            .as_ref()
+            .is_some_and(|p| { p.lines.iter().any(|l| l.contains(confirmation)) })
+    );
+    drop(app);
+    let mut cold = open(&dir.0);
+    ok(cold.continue_saved());
+    assert_eq!(returned(&cold.world), Some(balance));
+    assert_eq!(cold.world.credits_tenths(), credits);
+    assert_eq!(
+        cold.world
+            .service_snapshot()
+            .unwrap_or_else(|| panic!("hold"))
+            .used_tonnes
+            + 1,
+        cargo
+    );
+    assert!(cold.world.review_wayfarer_induction().is_err());
+}
+
+#[test]
+#[ignore = "uses the earned private C08 checkpoint in an ordinary build"]
+fn c08_ordinary_build_cannot_accept_private_lareria_reception() {
+    ordinary_receiving_refusal("MERIDIAN_C08_LARERIA_CHECKPOINT");
+}
+#[test]
+#[ignore = "uses the earned private Enmadan recorder-carrier checkpoint in an ordinary build"]
+fn c08_ordinary_build_cannot_accept_private_enmadan_reception() {
+    ordinary_receiving_refusal("MERIDIAN_C08_ENMADAN_CHECKPOINT");
+}
+fn ordinary_receiving_refusal(checkpoint: &str) {
+    let dir = TestDirectory::new();
+    let mut app = earned_receiving_app(&dir, checkpoint);
+    let before = ok(app.game.world.save_bytes());
+    assert!(app.game.world.wayfarer_induction_offer().is_none());
+    assert!(app.game.world.review_wayfarer_induction().is_err());
+    press(&mut app, KeyCode::KeyW, Some("w"));
+    assert!(app.game.session.c08_review.is_none());
     assert_eq!(ok(app.game.world.save_bytes()), before);
 }

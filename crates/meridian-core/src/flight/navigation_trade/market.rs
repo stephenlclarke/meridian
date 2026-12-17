@@ -104,7 +104,15 @@ impl World {
         command: Command,
         tick: u64,
     ) -> Result<PreparedStationService<'_>, MissionError> {
-        let facts = self.current_service_facts(tick)?;
+        let berth = self
+            .fuel_only_berth()
+            .filter(|_| command == Command::RefillFuel);
+        let facts = if berth.is_some() {
+            self.station_command_admission(tick)?;
+            None
+        } else {
+            Some(self.current_service_facts(tick)?)
+        };
         let (reservations, purpose) = self
             .navigation_market_admission(command)
             .map_err(MissionError::NavigationTrade)?;
@@ -120,9 +128,19 @@ impl World {
             .station_markets
             .as_ref()
             .ok_or(MissionError::NoCommander)?;
-        let (account, markets, event) = account
-            .prepare_station_service(&session.state, markets, facts, command, reservations)
-            .map_err(MissionError::Service)?;
+        let (account, markets, event) = match berth {
+            Some(berth) => {
+                account.prepare_orbital_refuel(&session.state, markets, berth, tick, reservations)
+            }
+            None => account.prepare_station_service(
+                &session.state,
+                markets,
+                facts.ok_or(MissionError::NotDocked)?,
+                command,
+                reservations,
+            ),
+        }
+        .map_err(MissionError::Service)?;
         let lesson = self
             .navigation_trade
             .after_service(self, &account, &markets, purpose, event)
@@ -261,6 +279,11 @@ impl State {
             }
         }
         if let Event::Refuelled {
+            added_fuel_tenths,
+            paid_tenths,
+            ..
+        }
+        | Event::OrbitalRefuelled {
             added_fuel_tenths,
             paid_tenths,
             ..

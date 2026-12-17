@@ -1,5 +1,6 @@
 //! Pilot sight in the same viewport and facing as the projected flight geometry.
 use super::{Vertex, flight_height, line};
+use crate::app::FlightTrigger;
 use meridian_core::{FlightMode, OrdinaryWeapon, Snapshot, World, equipment::WorkTargetId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -14,7 +15,7 @@ pub(super) enum Sight {
 }
 
 impl Sight {
-    pub(super) fn capture(world: &World, flight: Snapshot) -> Option<Self> {
+    pub(super) fn capture(world: &World, flight: Snapshot, trigger: FlightTrigger) -> Option<Self> {
         if flight.mode != FlightMode::Flight
             || flight.navigation?.travel.is_some()
             || world.combat_snapshot().is_some_and(|c| c.player.destroyed)
@@ -22,13 +23,13 @@ impl Sight {
         {
             return None;
         }
-        use crate::app::FlightTrigger;
-        match FlightTrigger::current(world) {
+        match trigger {
             FlightTrigger::MountedLaser => Self::laser(world.selected_laser_snapshot()?.weapon),
             FlightTrigger::Manual(WorkTargetId::Wreck(_)) => {
                 world.fitted_salvage_cutter().map(|_| Self::Cutter)
             }
-            FlightTrigger::Manual(WorkTargetId::Ore(_)) => {
+            FlightTrigger::Manual(WorkTargetId::Feeder(_)) => None,
+            FlightTrigger::Manual(WorkTargetId::Pell(_) | WorkTargetId::Ore(_)) => {
                 world.fitted_fuel_scoops().map(|_| Self::Scoop)
             }
             FlightTrigger::Manual(WorkTargetId::Asteroid(_)) => {
@@ -86,6 +87,11 @@ impl Sight {
 mod tests {
     use super::*;
     use meridian_core::FlightView;
+
+    fn contextual_sight(world: &World, snapshot: Snapshot) -> Option<Sight> {
+        Sight::capture(world, snapshot, FlightTrigger::current(world))
+    }
+
     fn ok<T, E: std::fmt::Debug>(value: Result<T, E>) -> T {
         value.unwrap_or_else(|error| panic!("{error:?}"))
     }
@@ -105,7 +111,7 @@ mod tests {
         ok(world.prepare_module(review, 0)).commit();
         ok(world.request_launch(0));
         ok(world.step(Default::default()));
-        assert_eq!(Sight::capture(&world, world.snapshot()), None);
+        assert_eq!(contextual_sight(&world, world.snapshot()), None);
         assert!(
             crate::help::Panel::flight_status(&world, None, Default::default())
                 .lines
@@ -125,7 +131,7 @@ mod tests {
         ok(miner.request_launch(0));
         ok(miner.step(Default::default()));
         assert_eq!(
-            Sight::capture(&miner, miner.snapshot()),
+            contextual_sight(&miner, miner.snapshot()),
             Some(Sight::Mining)
         );
 
@@ -138,7 +144,7 @@ mod tests {
             if salvage.selected_disabled_salvage_target().is_some() {
                 assert!(!salvage.pilot_operates_selected_tool());
                 assert_eq!(
-                    Sight::capture(&salvage, salvage.snapshot()),
+                    contextual_sight(&salvage, salvage.snapshot()),
                     Sight::laser(
                         salvage
                             .selected_laser_snapshot()
@@ -149,12 +155,25 @@ mod tests {
                 ok(salvage.toggle_scanner_assistance());
                 assert!(salvage.pilot_operates_selected_tool());
                 assert_eq!(
-                    Sight::capture(&salvage, salvage.snapshot()),
+                    contextual_sight(&salvage, salvage.snapshot()),
+                    Some(Sight::Cutter)
+                );
+                assert_eq!(
+                    Sight::capture(&salvage, salvage.snapshot(), FlightTrigger::MountedLaser),
+                    Sight::laser(
+                        salvage
+                            .selected_laser_snapshot()
+                            .unwrap_or_else(|| panic!("fitted laser"))
+                            .weapon
+                    )
+                );
+                assert_eq!(
+                    contextual_sight(&salvage, salvage.snapshot()),
                     Some(Sight::Cutter)
                 );
                 salvage.cancel_targeting();
                 assert_ne!(
-                    Sight::capture(&salvage, salvage.snapshot()),
+                    contextual_sight(&salvage, salvage.snapshot()),
                     Some(Sight::Cutter)
                 );
                 return;
@@ -177,7 +196,7 @@ mod tests {
                     .unwrap_or_else(|error| panic!("issue: {error:?}"))
                     .commit();
             }
-            assert_eq!(Sight::capture(&world, world.snapshot()), None);
+            assert_eq!(contextual_sight(&world, world.snapshot()), None);
             world
                 .request_launch(world.snapshot().tick)
                 .unwrap_or_else(|error| panic!("launch: {error:?}"));
@@ -199,7 +218,7 @@ mod tests {
                     .request_flight_view(view, world.snapshot().tick)
                     .unwrap_or_else(|error| panic!("view: {error:?}"));
                 let snapshot = world.snapshot();
-                let sight = Sight::capture(&world, snapshot);
+                let sight = contextual_sight(&world, snapshot);
                 if view != world.selected_laser_view() {
                     assert_eq!(sight, None);
                     continue;

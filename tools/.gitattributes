@@ -4,9 +4,21 @@ prepare_onager_geometry.py text eol=lf
 verify_onager_geometry.py text eol=lf
 # Shared replay helpers are hashed as Git blob bytes.
 encode_goshawk_visual.py text eol=lf
+encode_goshawk_visual_untextured.py text eol=lf
 import_goshawk_envelope_source.py text eol=lf
 measure_goshawk_surface_fit.py text eol=lf
 # SH023 surface and contact replay pins compare Git blob bytes.
 measure_peregrine_mk3_air.py text eol=lf
 prepare_peregrine_mk3_geometry.py text eol=lf
 verify_peregrine_mk3_geometry.py text eol=lf
+# SH020 source and measurement programs are pinned as Git blob bytes.
+measure_crow_prototype_air.py text eol=lf
+prepare_crow_prototype_geometry.py text eol=lf
+verify_crow_prototype_geometry.py text eol=lf
+
+# Archived hull fit programs are pinned as Git blob bytes.
+archived_hull_geometry.py text eol=lf
+buffalo_fit_replay.py text eol=lf
+buffalo_source_geometry.py text eol=lf
+compare_buffalo_originals.py text eol=lf
+measure_buffalo_air.py text eol=lf

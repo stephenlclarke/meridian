@@ -408,6 +408,19 @@ fn actual_range_expiry_and_hyperspace_cull_keep_endpoints_and_cadence() {
     }
     let target = world.practice_snapshot().unwrap().beacons.unwrap()[1].id;
     let origin = fire(&mut world, target);
+    world
+        .request_missile_lock(None, world.snapshot().tick)
+        .unwrap();
+    // This actual last-tick launch adds exactly one arrival byte, the cull tag.
+    assert_eq!(
+        world.pending_arrival_reserve(world.navigation, &world.ecm),
+        world.pending_arrival_reserve_for(
+            world.navigation,
+            &world.ecm,
+            &world.mining,
+            &super::super::State::default(),
+        ) + 1
+    );
     step(&mut world, 1);
     assert_eq!(
         projectile(&world, origin.projectile).ended,

@@ -14,14 +14,82 @@ use crate::save::{
 };
 use crate::station_services::{SavedServiceSummary, StationMarkets};
 
+const INDUCTION_UTILITY: &[u8; 8] = b"MERIND20";
+const INDUCTION_RESCUE_FLIGHT: &[u8; 8] = b"MERIND19";
+const INDUCTION_RESCUE: &[u8; 8] = b"MERIND18";
+const INDUCTION_RECORDER: &[u8; 8] = b"MERIND17";
+const INDUCTION_CREW_LOG: &[u8; 8] = b"MERIND16";
+const INDUCTION_ARK_ONWARD: &[u8; 8] = b"MERIND15";
+const INDUCTION_ARK_EGRESS: &[u8; 8] = b"MERIND14";
+const INDUCTION_ARK_RELAUNCH: &[u8; 8] = b"MERIND13";
+const INDUCTION_ARK_FUEL: &[u8; 8] = b"MERIND12";
+const INDUCTION_ARK_BERTH: &[u8; 8] = b"MERIND11";
+const INDUCTION_ARK_ARRIVAL: &[u8; 8] = b"MERIND10";
+const INDUCTION_ARK_MOTION: &[u8; 8] = b"MERIND09";
+const INDUCTION_ARK_OPENING: &[u8; 8] = b"MERIND08";
+const INDUCTION_ARK_CHARGE: &[u8; 8] = b"MERIND07";
+const INDUCTION_ARK_BODY: &[u8; 8] = b"MERIND06";
+const INDUCTION_ARK: &[u8; 8] = b"MERIND05";
+const INDUCTION_KEY: &[u8; 8] = b"MERIND04";
+const INDUCTION_CASSETTE: &[u8; 8] = b"MERIND03";
+const INDUCTION_SAMPLE: &[u8; 8] = b"MERIND02";
+const INDUCTION_COMMISSION: &[u8; 8] = b"MERIND01";
+
+fn induction_stage(magic: &[u8; 8]) -> bool {
+    matches!(
+        magic,
+        INDUCTION_UTILITY
+            | INDUCTION_RESCUE_FLIGHT
+            | INDUCTION_RESCUE
+            | INDUCTION_RECORDER
+            | INDUCTION_CREW_LOG
+            | INDUCTION_ARK_ONWARD
+            | INDUCTION_ARK_EGRESS
+            | INDUCTION_ARK_RELAUNCH
+            | INDUCTION_ARK_FUEL
+            | INDUCTION_ARK_BERTH
+            | INDUCTION_ARK_ARRIVAL
+            | INDUCTION_ARK_MOTION
+            | INDUCTION_ARK_OPENING
+            | INDUCTION_ARK_CHARGE
+            | INDUCTION_ARK_BODY
+            | INDUCTION_ARK
+            | INDUCTION_KEY
+            | INDUCTION_CASSETTE
+            | INDUCTION_SAMPLE
+            | INDUCTION_COMMISSION
+    )
+}
 const MAGIC: &[u8; 8] = b"MERSAVE1";
 // A route is optional in v17. The exact legacy encoding is retained when no
 // route exists; a distinct tag separates the additive trailer from corruption.
+const AUDIT_MAGIC: &[u8; 8] = b"MERC01A1";
+const PORTFOLIO_MAGIC: &[u8; 8] = b"MERCHP01";
+const CLOSED_MAGIC: &[u8; 8] = b"MERC01C1";
+const TRIAL_MAGIC: &[u8; 8] = b"MERC01T1";
+const BENCH_MAGIC: &[u8; 8] = b"MERC01B1";
+const OBSERVATION_MAGIC: &[u8; 8] = b"MERC01O1";
+const DEPLOYMENT_MAGIC: &[u8; 8] = b"MERC01F1";
+const CHARTER_MAGIC: &[u8; 8] = b"MERC01Q1";
+const GLASS_EXTENSION: &[u8; 8] = b"MC010001";
+const WARRANT_EXTENSION: &[u8; 8] = b"MG060001";
+const DISCOVERY_EXTENSION: &[u8; 8] = b"MFLD0001";
+const RECORDER_EXTENSION: &[u8; 8] = b"MSEN0001";
+const RELIEF_EXTENSION: &[u8; 8] = b"MFRL0001";
+const REPAIR_EXTENSION: &[u8; 8] = b"MRPR0001";
+const UTILITY_HITS_EXTENSION: &[u8; 8] = b"MUHI0001";
+const UTILITY_BIRTH_EXTENSION: &[u8; 8] = b"MUBR0001";
+const UTILITY_BERTH_EXTENSION: &[u8; 8] = b"MUTB0001";
+const SEED_EXTENSION: &[u8; 8] = b"MSED0001";
+const CLINIC_EXTENSION: &[u8; 8] = b"MCLN0001";
+const DEFENSIVE_V1: &[u8; 8] = b"MT030001";
+const DEFENSIVE_EXTENSION: &[u8; 8] = b"MT030002";
 const ROUTE_EXTENSION: &[u8; 8] = b"MRTE0001";
 const SOLAR_EXTENSION: &[u8; 8] = b"MSOL0003";
 const ECM_EXTENSION: &[u8; 8] = b"MECM0002";
 const ECM_FIELD_EXTENSION: &[u8; 8] = b"MECM0003";
 const MINING_INTAKE_EXTENSION: &[u8; 8] = b"MINT0001";
+const CONTRIBUTION_EXTENSION: &[u8; 8] = b"MG130001";
 const OCCUPIED_CUT_EXTENSION: &[u8; 8] = b"MCUT0002";
 const CONTENT: &[u8] = concat!(
     "meridian-world/rules/17;explicit-xyzzy/account-prefix-replay-v2/a11fe169;distinct-emp/paid-defensive-local-v1/a11fe169;navigation-computer/exact-route-journal/a11fe169;lareria-main-services/station-combat-three-v1/a11fe169;rapid-lasers-energy/shared-nine-byte-resources-v1/a11fe169;mining/native-work-pending-v2;fuel-scoops/paid-utility-v1;npc-missiles/canonical-native-ray-v3;traffic/local-paid-sh025-v2;npc-player/exact-pools-journal-v1;modular-mining/front-paid-v1/a11fe169;paid-standard-missile/pylon-nine-retained-v1/a11fe169;t04/8c23ce72936e8bdfa47978f7d7d4240171babe05c2da5ac49727d2616e38d802/a11fe169/fuel-chain-v1;t01/native-main-berth-flight-v1/a11fe169;practice-attempts/a11fe169;durable-missiles/a11fe169;ordinary-impact/a11fe169;t02/4e55aeba14211b7b064088f1248602161a53c728f5447f1bd29a3f7cec6f81d7;",
@@ -100,6 +168,133 @@ impl<'a> Commerce<'a> {
         }
     }
 }
+const CHARTER_STAGES: [&[u8; 8]; 7] = [
+    CHARTER_MAGIC,
+    DEPLOYMENT_MAGIC,
+    OBSERVATION_MAGIC,
+    BENCH_MAGIC,
+    TRIAL_MAGIC,
+    AUDIT_MAGIC,
+    CLOSED_MAGIC,
+];
+fn charter_tag(case: &super::charter_inquiry::State) -> &'static [u8; 8] {
+    if case.closed.is_some() {
+        CLOSED_MAGIC
+    } else if case.audit.is_some() {
+        AUDIT_MAGIC
+    } else if case.proof.is_some() {
+        TRIAL_MAGIC
+    } else if !case.bench.is_empty() {
+        BENCH_MAGIC
+    } else if !case.measurements.is_empty() {
+        OBSERVATION_MAGIC
+    } else if case.deployment.is_some() {
+        DEPLOYMENT_MAGIC
+    } else if case.mandate.is_some() {
+        CHARTER_MAGIC
+    } else {
+        MAGIC
+    }
+}
+fn encode_charter(case: &super::charter_inquiry::State, w: &mut Writer) {
+    if let Some(mandate) = case.mandate {
+        w.bytes.extend(CHARTER_MAGIC);
+        mandate.encode(w);
+        if let Some(deployment) = &case.deployment {
+            w.bytes.extend(DEPLOYMENT_MAGIC);
+            deployment.encode(w);
+            if !case.measurements.is_empty() {
+                w.bytes.extend(OBSERVATION_MAGIC);
+                case.measurements.encode(w);
+                if !case.bench.is_empty() {
+                    w.bytes.extend(BENCH_MAGIC);
+                    case.bench.encode(w);
+                    if let Some(proof) = &case.proof {
+                        w.bytes.extend(TRIAL_MAGIC);
+                        proof.encode(w);
+                        if let Some(a) = case.audit {
+                            w.bytes.extend(AUDIT_MAGIC);
+                            a.encode(w);
+                        }
+                        if let Some(c) = case.closed {
+                            w.bytes.extend(CLOSED_MAGIC);
+                            c.encode(w);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+fn next_tag(reader: &mut Reader<'_>) -> Result<Option<[u8; 8]>, SaveError> {
+    if reader.finished() {
+        Ok(None)
+    } else {
+        Ok(Some(reader.fixed::<8>()?))
+    }
+}
+fn decode_charter(
+    case: &mut super::charter_inquiry::State,
+    magic: &[u8; 8],
+    mut tag: Option<[u8; 8]>,
+    r: &mut Reader<'_>,
+) -> Result<Option<[u8; 8]>, SaveError> {
+    let closed_expected = magic == CLOSED_MAGIC;
+    let audit_expected = magic == AUDIT_MAGIC || closed_expected;
+    let trial_expected = magic == TRIAL_MAGIC || audit_expected;
+    let bench_expected = magic == BENCH_MAGIC || trial_expected;
+    let observation_expected = magic == OBSERVATION_MAGIC || bench_expected;
+    let deployment_expected = magic == DEPLOYMENT_MAGIC || observation_expected;
+    let charter_expected = magic == CHARTER_MAGIC || deployment_expected;
+    if !charter_expected || tag != Some(*CHARTER_MAGIC) {
+        return Err(SaveError::InvalidEncoding);
+    }
+    case.mandate = Some(super::CharterMandate::decode(r)?);
+    tag = next_tag(r)?;
+    if deployment_expected {
+        if tag != Some(*DEPLOYMENT_MAGIC) {
+            return Err(SaveError::InvalidEncoding);
+        }
+        case.deployment = Some(super::charter_inquiry::Deployment::decode(r)?);
+        tag = next_tag(r)?;
+    }
+    if observation_expected {
+        if tag != Some(*OBSERVATION_MAGIC) {
+            return Err(SaveError::InvalidEncoding);
+        }
+        case.measurements = super::charter_inquiry::Measurements::decode(r)?;
+        tag = next_tag(r)?;
+    }
+    if bench_expected {
+        if tag != Some(*BENCH_MAGIC) {
+            return Err(SaveError::InvalidEncoding);
+        }
+        case.bench = super::charter_inquiry::Bench::decode(r)?;
+        tag = next_tag(r)?;
+    }
+    if trial_expected {
+        if tag != Some(*TRIAL_MAGIC) {
+            return Err(SaveError::InvalidEncoding);
+        }
+        case.proof = Some(super::charter_inquiry::Proof::decode(r)?);
+        tag = next_tag(r)?;
+    }
+    if audit_expected {
+        if tag != Some(*AUDIT_MAGIC) {
+            return Err(SaveError::InvalidEncoding);
+        }
+        case.audit = Some(super::charter_inquiry::Reception::decode(r)?);
+        tag = next_tag(r)?;
+    }
+    if closed_expected {
+        if tag != Some(*CLOSED_MAGIC) {
+            return Err(SaveError::InvalidEncoding);
+        }
+        case.closed = Some(super::charter_inquiry::Reception::decode(r)?);
+        tag = next_tag(r)?;
+    }
+    Ok(tag)
+}
 impl World {
     /// The ordinary domains retain their original independent byte ceiling. The
     /// separately bounded solar trailer never participates in per-step admission.
@@ -111,8 +306,64 @@ impl World {
             &self.flight_reception,
             &Commerce::current(self),
         )
-        .map(|w| w.bytes.len() + 8)
+        .map(|w| w.bytes.len() + 8 + self.ordinary_save_reserve())
     }
+    fn ordinary_save_reserve(&self) -> usize {
+        self.defensive.remaining_bytes()
+            + self.cold_chain.outcome_reserve_bytes()
+            + self.seeds.outcome_reserve_bytes()
+            + self.warrant.outcome_reserve_bytes()
+            + self.pending_arrival_reserve(self.navigation, &self.ecm)
+    }
+
+    /// A pending travel payload is replaced by the arrival receipts. Protect any
+    /// excess while the player can still make other save-growing commands.
+    pub(super) fn pending_arrival_reserve(
+        &self,
+        navigation: Option<NavigationState>,
+        ecm: &super::ecm::State,
+    ) -> usize {
+        self.pending_arrival_reserve_for(navigation, ecm, &self.mining, &self.missiles)
+    }
+
+    pub(super) fn pending_arrival_reserve_for(
+        &self,
+        navigation: Option<NavigationState>,
+        ecm: &super::ecm::State,
+        mining: &crate::mining::State,
+        missiles: &super::missiles::State,
+    ) -> usize {
+        let Some(nav) = navigation.map(|n| n.snapshot(0)) else {
+            return 0;
+        };
+        let Some(travel) = nav.travel else { return 0 };
+        let utility = usize::from(
+            travel.destination == crate::navigation::SystemId::MAMANAR
+                && self.utility_birth.is_none(),
+        ) * super::field_relief::Birth::EXTENSION_BYTES;
+        let receipts = crate::navigation::CompletedJump::ENCODED_SIZE
+            + self.navigation_trade.next_journey_save_bytes()
+            + ecm.jump_arrival_save_bytes(nav.visit)
+            + mining.departure_save_growth(nav.system, travel.destination)
+            + self
+                .practice
+                .map_or(0, practice::Practice::arrival_save_growth)
+            + missiles.cull_save_growth()
+            + utility;
+        // Arrival also clears the current visit's missile lock.
+        receipts.saturating_sub(
+            NavigationState::PENDING_PAYLOAD_BYTES + missiles.locked_payload_bytes(),
+        )
+    }
+
+    pub(super) fn ordinary_save_has_room(&self, growth: usize) -> bool {
+        self.encoded_current_size().is_ok_and(|size| {
+            crate::save::MAX_SAVE_BYTES
+                .checked_sub(size)
+                .is_some_and(|remaining| growth <= remaining)
+        })
+    }
+
     /// Return a complete checked memory save. The host must atomically publish these bytes itself.
     pub fn save_bytes(&self) -> Result<Vec<u8>, SaveError> {
         self.save_bytes_with_practice(self.practice)
@@ -150,7 +401,29 @@ impl World {
     /// The normalized bytes are fingerprint input only, never a save or a mutated World.
     pub(super) fn flight_reception_material_fingerprint(&self) -> Result<u64, SaveError> {
         let mut bytes = self.save_bytes()?;
-        let flight_start = MAGIC.len() + size_of::<u16>() + CONTENT.len() + size_of::<u64>();
+        let induction_prefix = if self.charter_mandate().is_some() && self.c08.commission.is_some()
+        {
+            INDUCTION_COMMISSION.len()
+        } else {
+            0
+        };
+        let defensive_header = usize::from(!self.defensive.is_empty()) * DEFENSIVE_EXTENSION.len();
+        let flight_start = defensive_header
+            + induction_prefix
+            + if self.glass_meridian.is_some() {
+                GLASS_EXTENSION.len()
+            } else {
+                0
+            }
+            + MAGIC.len()
+            + size_of::<u16>()
+            + CONTENT.len()
+            + size_of::<u64>()
+            + if self.discovery.is_empty() {
+                0
+            } else {
+                DISCOVERY_EXTENSION.len()
+            };
         let mut material = self.state;
         material.tick = 0;
         let mut encoded = Writer::new();
@@ -333,9 +606,74 @@ impl World {
         commerce: &Commerce<'_>,
     ) -> Result<Writer, SaveError> {
         let mut w = Writer::new();
-        w.bytes.extend(MAGIC);
+        let induction_stage = if self.c08.utility.is_some() {
+            INDUCTION_UTILITY
+        } else if self.c08.rescue_flight.started() {
+            INDUCTION_RESCUE_FLIGHT
+        } else if self.c08.rescue.is_some() {
+            INDUCTION_RESCUE
+        } else if self.c08.recorder.is_some() {
+            INDUCTION_RECORDER
+        } else if self.c08.crew_log.is_some() {
+            INDUCTION_CREW_LOG
+        } else if self.c08.final_leg.started() {
+            INDUCTION_ARK_ONWARD
+        } else if !self.c08.ark_egress.empty() {
+            INDUCTION_ARK_EGRESS
+        } else if self.c08.ark_relaunch.is_some() {
+            INDUCTION_ARK_RELAUNCH
+        } else if self.c08.ark_purchase.is_some() {
+            INDUCTION_ARK_FUEL
+        } else if !self.c08.first_leg.course.empty() {
+            INDUCTION_ARK_BERTH
+        } else if self.c08.first_leg.arrival.is_some() {
+            INDUCTION_ARK_ARRIVAL
+        } else if !self.c08.first_leg.motion.empty() {
+            INDUCTION_ARK_MOTION
+        } else if self.c08.first_leg.opening.is_some() {
+            INDUCTION_ARK_OPENING
+        } else if self.c08.first_leg.charge.is_some() {
+            INDUCTION_ARK_CHARGE
+        } else if self.c08.ark_body.is_some() {
+            INDUCTION_ARK_BODY
+        } else if self.c08.ark.is_some() {
+            INDUCTION_ARK
+        } else if self.c08.seed_key.is_some() {
+            INDUCTION_KEY
+        } else if self.c08.cassette.is_some() {
+            INDUCTION_CASSETTE
+        } else if self.c08.sample.is_some() {
+            INDUCTION_SAMPLE
+        } else if self.c08.commission.is_some() {
+            INDUCTION_COMMISSION
+        } else {
+            MAGIC
+        };
+        let primary = charter_tag(&self.charter_inquiry);
+        let paired = self.other_charter.mandate.is_some();
+        w.bytes.extend(if paired {
+            PORTFOLIO_MAGIC
+        } else if primary == MAGIC {
+            induction_stage
+        } else {
+            primary
+        });
         w.u16(SAVE_VERSION);
         w.bytes.extend(CONTENT);
+        // With both missions active, keep the charter stage in the header
+        // and use a second tag for the C08 stage. Single-mission saves keep their original encoding.
+        if self.charter_mandate().is_some() && self.c08.commission.is_some() {
+            w.bytes.extend(induction_stage);
+        }
+        if !self.discovery.is_empty() {
+            w.bytes.extend(DISCOVERY_EXTENSION);
+        }
+        if self.glass_meridian.is_some() {
+            w.bytes.extend(GLASS_EXTENSION);
+        }
+        if !self.defensive.is_empty() {
+            w.bytes.extend(DEFENSIVE_EXTENSION);
+        }
         let base_fingerprint = if self.solar.legacy_header() {
             compiled_content_fingerprint(CONTENT)
         } else {
@@ -404,12 +742,155 @@ impl World {
             });
             self.ecm.encode(&mut w);
         }
+        if paired {
+            w.bytes.extend(PORTFOLIO_MAGIC);
+            for case in [&self.charter_inquiry, &self.other_charter] {
+                w.bytes.extend(charter_tag(case));
+                encode_charter(case, &mut w);
+            }
+        } else {
+            encode_charter(&self.charter_inquiry, &mut w);
+        }
+        if !self.discovery.is_empty() {
+            w.bytes.extend(DISCOVERY_EXTENSION);
+            self.discovery.encode(&mut w);
+        }
+        if let Some(permission) = self.glass_meridian {
+            w.bytes.extend(GLASS_EXTENSION);
+            permission.encode(&mut w);
+        }
+        if !self.utility_berths.is_empty() {
+            w.bytes.extend(UTILITY_BERTH_EXTENSION);
+            self.utility_berths.encode(&mut w);
+        }
+        if let Some(birth) = self.utility_birth {
+            w.bytes.extend(UTILITY_BIRTH_EXTENSION);
+            birth.encode(&mut w);
+        }
+        if !self.utility_condition.strikes().is_empty() {
+            w.bytes.extend(UTILITY_HITS_EXTENSION);
+            self.utility_condition.encode(&mut w);
+        }
+        if self.cold_chain.issued() > 0 {
+            w.bytes.extend(CLINIC_EXTENSION);
+            self.cold_chain.encode(&mut w);
+        }
+        if self.seeds.issued() > 0 {
+            w.bytes.extend(SEED_EXTENSION);
+            self.seeds.encode(&mut w);
+        }
+        if self.record_recovery.issued() > 0 {
+            w.bytes.extend(RECORDER_EXTENSION);
+            self.record_recovery.encode(&mut w);
+        }
+        if self.field_relief.issued() > 0 {
+            w.bytes.extend(RELIEF_EXTENSION);
+            self.field_relief.encode(&mut w);
+        }
+        if self.repair_loop.issued() > 0 {
+            w.bytes.extend(REPAIR_EXTENSION);
+            self.repair_loop.encode(&mut w);
+        }
+        if !self.defensive.is_empty() {
+            w.bytes.extend(DEFENSIVE_EXTENSION);
+            self.defensive.encode(&mut w);
+        }
+        if !self.warrant.empty() {
+            w.bytes.extend(WARRANT_EXTENSION);
+            self.warrant.encode(&mut w);
+        }
         if !self.occupied_salvage.is_empty() {
             w.bytes.extend(OCCUPIED_CUT_EXTENSION);
             self.occupied_salvage.encode(&mut w);
         }
+        if let Some(s) = &self.survey {
+            w.bytes.extend(b"MG100001");
+            s.encode(&mut w);
+        }
+        if let Some(s) = &self.extraction {
+            w.bytes.extend(b"MG120002");
+            s.encode_record(&mut w)?;
+        }
+        if let Some(pell) = &self.pell {
+            w.bytes.extend(b"MG090002");
+            pell.write(&mut w)?;
+        }
+        if let Some(s) = &self.isolation {
+            w.bytes.extend(b"MG110002");
+            s.write(&mut w, self.navigation)?;
+        }
+        if !self.contribution.is_empty() {
+            w.bytes.extend(CONTRIBUTION_EXTENSION);
+            self.contribution.encode(&mut w);
+        }
+        if let Some(commission) = self.c08.commission {
+            w.bytes.extend(INDUCTION_COMMISSION);
+            commission.encode(&mut w);
+            if let Some(sample) = self.c08.sample {
+                sample.encode(&mut w);
+            }
+            if let Some(cassette) = self.c08.cassette {
+                cassette.encode(&mut w);
+            }
+            if let Some(key) = self.c08.seed_key {
+                key.encode(&mut w);
+            }
+            if let Some(ark) = &self.c08.ark {
+                ark.encode(&mut w);
+            }
+            if let Some(body) = self.c08.ark_body {
+                body.encode(&mut w);
+            }
+            if self.c08.first_leg.opening.is_some() || !self.c08.first_leg.motion.empty() {
+                w.option(self.c08.first_leg.charge.as_ref(), |w, c| c.encode(w));
+            } else if let Some(charge) = self.c08.first_leg.charge {
+                charge.encode(&mut w);
+            }
+            if !self.c08.first_leg.motion.empty() {
+                w.option(self.c08.first_leg.opening.as_ref(), |w, o| o.encode(w));
+                self.c08.first_leg.motion.encode(&mut w)?;
+                if let Some(arrival) = self.c08.first_leg.arrival {
+                    arrival.encode(&mut w);
+                    if !self.c08.first_leg.course.empty() {
+                        self.c08.first_leg.course.encode(&mut w)?;
+                        if let Some(sale) = self.c08.ark_purchase {
+                            sale.encode(&mut w);
+                            if let Some(launch) = self.c08.ark_relaunch {
+                                launch.encode(&mut w);
+                                if !self.c08.ark_egress.empty() {
+                                    self.c08.ark_egress.encode(&mut w)?;
+                                    if self.c08.final_leg.started() {
+                                        self.c08.final_leg.encode(&mut w)?;
+                                        if let Some(log) = self.c08.crew_log {
+                                            log.encode(&mut w);
+                                            w.option(self.c08.crew_admission.as_ref(), |w, a| {
+                                                a.encode(w)
+                                            });
+                                            if let Some(row) = self.c08.recorder {
+                                                row.encode(&mut w);
+                                                if let Some(escort) = &self.c08.rescue {
+                                                    escort.encode(&mut w);
+                                                    if self.c08.rescue_flight.started() {
+                                                        self.encode_rescue_journey(&mut w)?;
+                                                        if let Some(auth) = self.c08.utility {
+                                                            auth.encode(&mut w)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else if let Some(opening) = self.c08.first_leg.opening {
+                opening.encode(&mut w);
+            }
+        }
         // The checksum remains part of the original fixed ordinary budget.
-        if w.bytes.len() + 8 > MAX_SAVE_BYTES {
+        if w.bytes.len() + 8 + self.ordinary_save_reserve() > MAX_SAVE_BYTES {
             return Err(SaveError::TooLarge);
         }
         Ok(w)
@@ -470,6 +951,24 @@ impl World {
     }
 
     pub(super) fn decode_saved_world(bytes: &[u8]) -> Result<Self, SaveError> {
+        let current = Self::decode_saved_world_with_stop(bytes, false);
+        match current {
+            Err(error)
+                if bytes.len() <= MAX_SAVE_FILE_BYTES
+                    && bytes
+                        .windows(8)
+                        .any(|window| window == b"MG090001" || window == b"MG110001") =>
+            {
+                Self::decode_saved_world_with_stop(bytes, true).or(Err(error))
+            }
+            result => result,
+        }
+    }
+
+    fn decode_saved_world_with_stop(
+        bytes: &[u8],
+        legacy_contract_stop: bool,
+    ) -> Result<Self, SaveError> {
         if bytes.len() > MAX_SAVE_FILE_BYTES {
             return Err(SaveError::TooLarge);
         }
@@ -480,7 +979,9 @@ impl World {
             return Err(SaveError::ChecksumMismatch);
         }
         let mut header = Reader::new(body);
-        if &header.fixed::<8>()? != MAGIC {
+        let magic = header.fixed::<8>()?;
+        let charter_expected = &magic == PORTFOLIO_MAGIC || CHARTER_STAGES.contains(&&magic);
+        if &magic != MAGIC && !charter_expected && !induction_stage(&magic) {
             return Err(SaveError::InvalidEncoding);
         }
         let version = header.u16()?;
@@ -490,7 +991,62 @@ impl World {
         if header.fixed::<{ CONTENT.len() }>()?.as_slice() != CONTENT {
             return Err(SaveError::ContentMismatch);
         }
-        let fingerprint = header.u64()?;
+        let first = header.u64()?;
+        let combined_induction = charter_expected && induction_stage(&first.to_le_bytes());
+        let induction_magic = if combined_induction {
+            first.to_le_bytes()
+        } else {
+            magic
+        };
+        let utility = &induction_magic == INDUCTION_UTILITY;
+        let rescue_flight = utility || &induction_magic == INDUCTION_RESCUE_FLIGHT;
+        let rescue = rescue_flight || &induction_magic == INDUCTION_RESCUE;
+        let recorder = rescue || &induction_magic == INDUCTION_RECORDER;
+        let crew_log = recorder || &induction_magic == INDUCTION_CREW_LOG;
+        let onward = crew_log || &induction_magic == INDUCTION_ARK_ONWARD;
+        let egress = onward || &induction_magic == INDUCTION_ARK_EGRESS;
+        let relaunch = egress || &induction_magic == INDUCTION_ARK_RELAUNCH;
+        let sale = relaunch || &induction_magic == INDUCTION_ARK_FUEL;
+        let berth = sale || &induction_magic == INDUCTION_ARK_BERTH;
+        let arrival = berth || &induction_magic == INDUCTION_ARK_ARRIVAL;
+        let motion = arrival || &induction_magic == INDUCTION_ARK_MOTION;
+        let opening = motion || &induction_magic == INDUCTION_ARK_OPENING;
+        let charge = opening || &induction_magic == INDUCTION_ARK_CHARGE;
+        let ark_body = charge || &induction_magic == INDUCTION_ARK_BODY;
+        let ark = ark_body || &induction_magic == INDUCTION_ARK;
+        let key = ark || &induction_magic == INDUCTION_KEY;
+        let cassette = key || &induction_magic == INDUCTION_CASSETTE;
+        let sample = &induction_magic == INDUCTION_SAMPLE || cassette;
+        let induction = &induction_magic == INDUCTION_COMMISSION || sample;
+        let legacy_stop = if legacy_contract_stop {
+            super::solar::LegacyStop::ContractFixture
+        } else if charter_expected {
+            super::solar::LegacyStop::CharterFixture
+        } else if ark_body {
+            super::solar::LegacyStop::Ark
+        } else {
+            super::solar::LegacyStop::Recorder
+        };
+        let first = if combined_induction {
+            header.u64()?
+        } else {
+            first
+        };
+        let has_discovery = first.to_le_bytes() == *DISCOVERY_EXTENSION;
+        let fingerprint = if has_discovery { header.u64()? } else { first };
+        let has_glass = fingerprint.to_le_bytes() == *GLASS_EXTENSION;
+        let fingerprint = if has_glass {
+            header.u64()?
+        } else {
+            fingerprint
+        };
+        let defensive_tag = fingerprint.to_le_bytes();
+        let has_defensive = defensive_tag == *DEFENSIVE_EXTENSION || defensive_tag == *DEFENSIVE_V1;
+        let fingerprint = if has_defensive {
+            header.u64()?
+        } else {
+            fingerprint
+        };
         let (fingerprint, cut_expected) = [
             compiled_content_fingerprint(CONTENT),
             solar_content_fingerprint(true),
@@ -567,7 +1123,7 @@ impl World {
         .map_err(|_| SaveError::ContentMismatch)?;
         state.station = Some(station_data.station_pose());
         let emp = super::emp::State::decode(&mut r)?;
-        let modular = super::modular::State::decode(&mut r, version)?;
+        let modular = super::modular::State::decode(&mut r, version, navigation)?;
         let ammunition = super::ammunition::State::decode(&mut r)?;
         let navigation_trade = navigation_trade::State::decode(&mut r)?;
         let flight_reception = flight_reception::State::decode(&mut r, version)?;
@@ -578,6 +1134,9 @@ impl World {
             state,
             traffic: crate::traffic::State::default(),
             targeting: super::targeting::State::default(),
+            warrant: Default::default(),
+            discovery: Default::default(),
+            glass_meridian: None,
             auto_docking: None,
             goshawk_validation: None,
             mule_validation: None,
@@ -592,20 +1151,41 @@ impl World {
                 OriginalNavigation::bundled().map_err(|_| SaveError::ContentMismatch)?,
             ),
             navigation: Some(navigation),
+            contribution: super::mutual_contribution::State::default(),
             navigation_route: None,
+            survey: None,
             jump_journal: crate::navigation::JumpJournal::default(),
             commander_account: Some(commander_account),
+            utility_berths: Default::default(),
+            utility_birth: None,
+            utility_condition: Default::default(),
+            cold_chain: super::cold_chain::State::default(),
+            seeds: super::cold_chain::State::seeds(),
+            recorder_pending: None,
+            record_recovery: Default::default(),
+            field_relief: Default::default(),
+            repair_loop: super::repair_loop::State::default(),
             freight_session: Some(freight_session),
             station_markets: Some(station_markets),
             missiles,
             ammunition,
             modular,
+            outlook_runtime: super::modular::outlook::Runtime::default(),
+            rescue_motion: None,
             xyzzy,
             emp,
             ecm: super::ecm::State::default(),
+            extraction: None,
+            pell: None,
+            isolation: None,
+            isolation_session: Default::default(),
             occupied_salvage: super::occupied_salvage::State::default(),
+            charter_inquiry: Default::default(),
+            other_charter: Default::default(),
             flight_reception,
+            c08: Default::default(),
             navigation_trade,
+            defensive: Default::default(),
             practice_history,
             practice_trace,
             practice: read_practice(&mut r, version)?,
@@ -625,18 +1205,11 @@ impl World {
         candidate.pulse = weapons::PulseResources::decode_save(&mut r)?;
         candidate.traffic = crate::traffic::State::decode_version(&mut r, version)?;
         candidate.damage = super::damage::State::decode(&mut r, version)?;
+        candidate
+            .damage
+            .restore_legacy_right_naval(&candidate.traffic, &candidate.missiles)?;
         candidate.mining = crate::mining::State::decode_base(&mut r)?;
         candidate.jump_journal = crate::navigation::JumpJournal::decode(&mut r)?;
-        let next_tag = |reader: &mut Reader<'_>| {
-            if reader.finished() {
-                Ok(None)
-            } else {
-                reader
-                    .fixed::<8>()
-                    .map(Some)
-                    .map_err(|_| SaveError::InvalidEncoding)
-            }
-        };
         let mut tag = next_tag(&mut r)?;
         if tag == Some(*MINING_INTAKE_EXTENSION) {
             candidate.mining.decode_collections(&mut r)?;
@@ -650,7 +1223,88 @@ impl World {
             if tag != Some(*ecm_tag) {
                 return Err(SaveError::InvalidEncoding);
             }
-            candidate.ecm = super::ecm::State::decode(&mut r, field)?;
+            candidate.ecm = super::ecm::State::decode(&mut r, field, legacy_stop)?;
+            tag = next_tag(&mut r)?;
+        }
+        if &magic == PORTFOLIO_MAGIC {
+            if tag != Some(*PORTFOLIO_MAGIC) {
+                return Err(SaveError::InvalidEncoding);
+            }
+            let stage = r.fixed::<8>()?;
+            let first = next_tag(&mut r)?;
+            tag = decode_charter(&mut candidate.charter_inquiry, &stage, first, &mut r)?;
+            let stage = tag.ok_or(SaveError::InvalidEncoding)?;
+            let first = next_tag(&mut r)?;
+            tag = decode_charter(&mut candidate.other_charter, &stage, first, &mut r)?;
+            if candidate.charter_mandate().map(|m| m.source())
+                == candidate.other_charter.mandate.map(|m| m.source())
+            {
+                return Err(SaveError::InvalidEncoding);
+            }
+        } else if charter_expected {
+            tag = decode_charter(&mut candidate.charter_inquiry, &magic, tag, &mut r)?;
+        }
+        if has_discovery {
+            if tag != Some(*DISCOVERY_EXTENSION) {
+                return Err(SaveError::InvalidEncoding);
+            }
+            candidate.discovery = super::targeting::discovery::State::decode(&mut r)?;
+            tag = next_tag(&mut r)?;
+        }
+        if has_glass {
+            if tag != Some(*GLASS_EXTENSION) {
+                return Err(SaveError::InvalidEncoding);
+            }
+            candidate.glass_meridian = Some(super::glass_meridian::Permission::decode(&mut r)?);
+            tag = next_tag(&mut r)?;
+        }
+        if tag == Some(*UTILITY_BERTH_EXTENSION) {
+            candidate.utility_berths = super::remote_utility::Berths::decode(&mut r)?;
+            tag = next_tag(&mut r)?;
+        }
+        if tag == Some(*UTILITY_BIRTH_EXTENSION) {
+            candidate.utility_birth = Some(super::field_relief::Birth::decode(&mut r)?);
+            tag = next_tag(&mut r)?;
+        }
+        if tag == Some(*UTILITY_HITS_EXTENSION) {
+            candidate.utility_condition =
+                super::field_relief::condition::Condition::decode(&mut r)?;
+            tag = next_tag(&mut r)?;
+        }
+        if tag == Some(*CLINIC_EXTENSION) {
+            candidate.cold_chain = super::cold_chain::State::decode(&mut r)?;
+            tag = next_tag(&mut r)?;
+        }
+        if tag == Some(*SEED_EXTENSION) {
+            candidate.seeds = super::cold_chain::State::decode_seeds(&mut r)?;
+            tag = next_tag(&mut r)?;
+        }
+        if tag == Some(*RECORDER_EXTENSION) {
+            candidate.record_recovery = super::record_recovery::State::decode(&mut r)?;
+            tag = next_tag(&mut r)?;
+        }
+        if tag == Some(*RELIEF_EXTENSION) {
+            candidate.field_relief = super::field_relief::State::decode(&mut r)?;
+            tag = next_tag(&mut r)?;
+        }
+        if tag == Some(*REPAIR_EXTENSION) {
+            candidate.repair_loop = super::repair_loop::State::decode(&mut r)?;
+            tag = next_tag(&mut r)?;
+        }
+        if has_defensive {
+            if tag != Some(defensive_tag) {
+                return Err(SaveError::InvalidEncoding);
+            }
+            candidate.defensive = super::defensive::State::decode(
+                &mut r,
+                defensive_tag == *DEFENSIVE_EXTENSION,
+                candidate.xyzzy_medusa_issue(),
+            )?;
+            tag = next_tag(&mut r)?;
+        }
+        if tag == Some(*WARRANT_EXTENSION) {
+            candidate.warrant = super::warrant::State::decode(&mut r)?;
+            candidate.restore_warrant_motion()?;
             tag = next_tag(&mut r)?;
         }
         if cut_expected {
@@ -658,9 +1312,158 @@ impl World {
                 return Err(SaveError::InvalidEncoding);
             }
             candidate.occupied_salvage = super::occupied_salvage::State::decode(&mut r)?;
+            tag = next_tag(&mut r)?;
+        }
+        if tag == Some(*b"MG100001") {
+            candidate.survey = Some(super::consented_survey::State::decode(&mut r)?);
+            tag = next_tag(&mut r)?;
+        }
+        if tag == Some(*b"MG120002") {
+            candidate.extraction = Some(super::measured_extraction::State::decode_record(&mut r)?);
+            tag = next_tag(&mut r)?;
+        } else if tag == Some(*b"MG120001") {
+            let start = r.consumed();
+            candidate.extraction = Some(super::measured_extraction::State::decode(&mut r)?);
+            let migrated = base_end - (r.consumed() - start)
+                + 2
+                + super::measured_extraction::SAVE_RECORD_BYTES;
+            if migrated + 8 + candidate.ordinary_save_reserve() > MAX_SAVE_BYTES {
+                return Err(SaveError::TooLarge);
+            }
+            tag = next_tag(&mut r)?;
+        }
+        let old_pell_format = tag == Some(*b"MG090001");
+        if old_pell_format || tag == Some(*b"MG090002") {
+            candidate.pell = Some(super::identified_salvage::State::read(&mut r)?);
+            tag = next_tag(&mut r)?;
+        }
+        let old_isolation_format = tag == Some(*b"MG110001");
+        if old_isolation_format || tag == Some(*b"MG110002") {
+            candidate.isolation =
+                Some(super::isolation::State::read(&mut r, candidate.navigation)?);
+            tag = next_tag(&mut r)?;
+        }
+        if legacy_contract_stop
+            && (!(old_pell_format || old_isolation_format)
+                || charter_expected
+                || candidate.record_recovery.issued() != 0)
+        {
+            return Err(SaveError::InvalidEncoding);
+        }
+        if tag == Some(*CONTRIBUTION_EXTENSION) {
+            candidate.contribution = super::mutual_contribution::State::decode(&mut r)?;
+            tag = next_tag(&mut r)?;
+        }
+        if induction {
+            if tag != Some(*INDUCTION_COMMISSION) {
+                return Err(SaveError::InvalidEncoding);
+            }
+            candidate.c08.commission = Some(super::c08_induction::Commission::decode(&mut r)?);
+            if sample {
+                candidate.c08.sample =
+                    Some(super::c08_induction::clinic::Consignment::decode(&mut r)?);
+            }
+            if cassette {
+                candidate.c08.cassette =
+                    Some(super::c08_induction::clinic::Consignment::decode(&mut r)?);
+            }
+            if key {
+                candidate.c08.seed_key =
+                    Some(super::c08_induction::clinic::Consignment::decode(&mut r)?);
+            }
+            if ark {
+                candidate.c08.ark = Some(super::c08_induction::ark::Registration::decode(&mut r)?);
+            }
+            if ark_body {
+                candidate.c08.ark_body =
+                    Some(super::c08_induction::ark_body::Admission::decode(&mut r)?);
+            }
+            if charge && (!opening || r.bool()?) {
+                candidate.c08.first_leg.charge =
+                    Some(super::c08_induction::ark_drive::Charge::decode(&mut r)?);
+            }
+            if opening && (!motion || r.bool()?) {
+                candidate.c08.first_leg.opening =
+                    Some(super::c08_induction::ark_passage::Opening::decode(&mut r)?);
+            }
+            if motion {
+                candidate.c08.first_leg.motion =
+                    super::c08_induction::ark_motion::Motion::decode(&mut r)?;
+            }
+            if arrival {
+                candidate.c08.first_leg.arrival =
+                    Some(super::c08_induction::ark_arrival::Arrival::decode(&mut r)?);
+            }
+            if berth {
+                candidate.c08.first_leg.course =
+                    super::c08_induction::ark_berth::Course::decode(&mut r, &candidate)?;
+            }
+            if sale {
+                candidate.c08.ark_purchase = Some(
+                    super::c08_induction::ark_fuel::Purchase::decode(&mut r, &candidate)?,
+                );
+                if relaunch {
+                    candidate.validate_active_ark_leg()?;
+                    candidate.c08.ark_relaunch = Some(
+                        super::c08_induction::ark_relaunch::Relaunch::decode(&mut r, &candidate)?,
+                    );
+                }
+            }
+            if egress {
+                candidate.c08.ark_egress =
+                    super::c08_induction::ark_motion::Motion::decode(&mut r)?;
+                candidate.validate_ark_egress()?;
+                if onward {
+                    candidate.decode_final_ark_leg(&mut r)?;
+                    if crew_log {
+                        candidate.c08.crew_log =
+                            Some(super::c08_induction::crew_log::Registration::decode(
+                                &mut r, &candidate,
+                            )?);
+                        if r.bool()? {
+                            let admission = super::c08_induction::crew_log::Registration::decode(
+                                &mut r, &candidate,
+                            )?;
+                            if !candidate
+                                .c08
+                                .crew_log
+                                .is_some_and(|first| admission.follows(first))
+                            {
+                                return Err(SaveError::InvalidState("C08 Cevilis local admission"));
+                            }
+                            candidate.c08.crew_admission = Some(admission);
+                        }
+                        if recorder {
+                            candidate.c08.recorder =
+                                Some(super::c08_induction::recorder::Capture::decode(
+                                    &mut r, &candidate,
+                                )?);
+                            if rescue {
+                                candidate.c08.rescue =
+                                    Some(super::c08_induction::rescue::Escort::decode(
+                                        &mut r, &candidate,
+                                    )?);
+                                if rescue_flight {
+                                    candidate.decode_rescue_journey(&mut r)?;
+                                    if utility {
+                                        candidate.c08.utility = Some(
+                                            super::c08_induction::utility::Authorization::decode(
+                                                &mut r, &candidate,
+                                            )?,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             tag = None;
         }
-        if tag.is_some()
+        if (!candidate.pulse.alive()
+            && candidate.c08.recorder.is_some_and(|r| r.lost.is_none())
+            && candidate.c08.crew_received.is_none())
+            || tag.is_some()
             || !r.finished()
             || ecm_expected == candidate.ecm.is_empty()
             || cut_expected == candidate.occupied_salvage.is_empty()
@@ -672,7 +1475,7 @@ impl World {
             if solar.fixed::<8>()? != *SOLAR_EXTENSION {
                 return Err(SaveError::InvalidEncoding);
             }
-            candidate.solar = super::solar::State::decode(&mut solar)?;
+            candidate.solar = super::solar::State::decode(&mut solar, legacy_stop)?;
             if !solar.finished() {
                 return Err(SaveError::InvalidEncoding);
             }
@@ -682,13 +1485,21 @@ impl World {
             solar.initialize_legacy_origin(&candidate)?;
             candidate.solar = solar;
         }
-        candidate.validate_saved_world(
+        if base_end + 8 + candidate.ordinary_save_reserve() > MAX_SAVE_BYTES {
+            return Err(SaveError::TooLarge);
+        }
+        let nav = candidate.validate_saved_world(
             candidate.practice,
             &candidate.practice_history,
             candidate.practice_trace,
             &candidate.flight_reception,
             &Commerce::current(&candidate),
         )?;
+        if candidate.other_charter.mandate.is_some() {
+            std::mem::swap(&mut candidate.charter_inquiry, &mut candidate.other_charter);
+            candidate.validate_charter_case(nav)?;
+            std::mem::swap(&mut candidate.charter_inquiry, &mut candidate.other_charter);
+        }
         candidate
             .restore_renas_mule()
             .map_err(|_| SaveError::ContentMismatch)?;
@@ -733,7 +1544,7 @@ impl World {
         trace: Option<practice::PracticeAttemptId>,
         lesson: &flight_reception::State,
         commerce: &Commerce<'_>,
-    ) -> Result<(), SaveError> {
+    ) -> Result<crate::navigation::SavedNavigationSummary, SaveError> {
         if self.solar.encoded_len() > self.solar.file_limit() {
             return Err(SaveError::TooLarge);
         }
@@ -744,6 +1555,11 @@ impl World {
             .as_ref()
             .ok_or(SaveError::NoCommander)?;
         let markets = commerce.markets.ok_or(SaveError::NoCommander)?;
+        self.warrant.validate(self)?;
+        self.discovery.validate(self)?;
+        if let Some(permission) = self.glass_meridian {
+            permission.validate(self)?;
+        }
         let catalogue = self
             .navigation_catalogue
             .as_ref()
@@ -774,6 +1590,36 @@ impl World {
             self.state.tick,
             account.fuel_tenths(),
         )?;
+        if self.state.motion_refusal == Some(MotionRefusal::CharterFixtureContact)
+            && self.charter_fixtures().iter().all(Option::is_none)
+        {
+            return Err(SaveError::InvalidState(
+                "charter fixture contact without apparatus",
+            ));
+        }
+        self.validate_charter_case(nav)?;
+        if let Some(commission) = self.c08.commission {
+            commission.validate(self, nav)?;
+            if let Some(sample) = self.c08.sample {
+                sample.validate(commission, self)?;
+                if let Some(cassette) = self.c08.cassette {
+                    cassette.validate_workshop(sample, self)?;
+                    if let Some(key) = self.c08.seed_key {
+                        key.validate_key(cassette, self)?;
+                        if let Some(ark) = &self.c08.ark {
+                            ark.validate(key, self)?;
+                            if let Some(body) = self.c08.ark_body {
+                                body.validate(ark, self)?;
+                                self.validate_active_ark_leg()?;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if let Some(s) = &self.survey {
+            s.validate(self)?;
+        }
         self.solar.validate(self, account, commerce.modular)?;
         self.ecm.validate(self, commerce.modular)?;
         self.validate_saved_navigation_route()?;
@@ -783,23 +1629,33 @@ impl World {
         // Refuse unbound reducer damage with its established boundary before the
         // missile graph checks the numeric shield result against retained origins.
         self.combat.validate_damage_boundary(self)?;
+        // Use all candidate owners together before publishing or opening the save.
+        let (records, active) = self.projected_service_occupancy(
+            lesson,
+            practice,
+            history,
+            commerce.lesson,
+            commerce.modular,
+        );
+        if records > super::flight_reception::MAX_RECORDS
+            || active > super::flight_reception::MAX_ACTIVE
+        {
+            return Err(SaveError::InvalidState("original service capacity"));
+        }
         self.validate_practice_ledger(practice, history, trace, nav)?;
         // Preserve the established lesson-specific refusal before the newly exact
         // shared player-pool replay checks the same altered weapon resources.
         for attempt in practice::lifecycle::lessons(practice, history) {
             attempt.validate(nav, navigation, self.state, station, self)?;
         }
-        lesson.validate(self, nav, practice, history)?;
-        commerce.lesson.validate(
-            self,
-            commerce,
-            nav,
-            lesson.occupancy(),
-            (
-                history.len() + usize::from(practice.is_some()),
-                usize::from(practice.is_some_and(|p| !p.reception_is_terminal())),
-            ),
-        )?;
+        if self.defensive.beacons_live()
+            && practice.is_some_and(practice::Practice::has_live_beacons)
+        {
+            return Err(SaveError::InvalidState("two live practice ranges"));
+        }
+        self.defensive.validate(self, nav)?;
+        lesson.validate(self, nav)?;
+        commerce.lesson.validate(self, commerce, nav)?;
         let modular = commerce.modular.ledger(self, account)?;
         if modular.shield_grade() != Some(self.combat.shields().grade()) {
             return Err(SaveError::InvalidState(
@@ -818,6 +1674,17 @@ impl World {
             &modular.navigation_changes,
             fitted_drive.1,
         )?;
+        for (berth, tick) in markets.orbital_refuel_berths() {
+            if berth.owner() != navigation.owner()
+                || berth.ship() != navigation.ship()
+                || berth.sequence() > nav.dock_sequence
+                || berth.visit() > nav.visit
+                || tick > self.state.tick
+            {
+                return Err(SaveError::InvalidState("orbital refuel berth"));
+            }
+            self.jump_journal.validate_passenger_berth(berth, tick)?;
+        }
         let ammunition = commerce.ammunition.ledger_with_module_count(
             self,
             account,
@@ -834,6 +1701,7 @@ impl World {
         self.missiles
             .validate(self, practice, history, nav.dock_sequence)?;
         self.combat.validate(self)?;
+        modular.validate_passenger_hull_losses(self)?;
         if !self.damage.enabled() {
             self.validate_practice_incidents(practice, history)?;
             if self
@@ -848,7 +1716,39 @@ impl World {
             }
         }
         session.validate_save(navigation.dock())?;
-        let domain = account.validate_saved_domain(&session.state, nav, session.epoch())?;
+        self.utility_berths.validate(self)?;
+        self.utility_condition.validate(self)?;
+        if let Some(birth) = self.utility_birth {
+            birth.validate(self)?;
+        }
+        self.cold_chain.validate(self)?;
+        self.seeds.validate(self)?;
+        self.repair_loop.validate(self)?;
+        self.record_recovery.validate(self)?;
+        self.field_relief.validate(self)?;
+        if let Some(s) = &self.isolation {
+            s.validate(self)?;
+        }
+        if let Some(pell) = &self.pell {
+            pell.validate(self)?;
+        }
+        if let Some(s) = &self.extraction {
+            s.validate(self)?;
+        }
+        let domain = account.validate_saved_domain(
+            &session.state,
+            nav,
+            session.epoch(),
+            self.cold_chain.active()
+                + self.seeds.tonnes()
+                + self.repair_loop.tonnes()
+                + self.field_relief.tonnes()
+                + self.record_recovery.reserved()
+                + self.extraction.as_ref().map_or(0, |s| s.tonnes())
+                + self.pell_tonnes()
+                + self.isolation_cargo()
+                + self.c08.active_tonnes(),
+        )?;
         if !self.damage.enabled() && !self.traffic.player_hits().is_empty() {
             return Err(SaveError::InvalidState(
                 "NPC player hit has no resource birth provenance",
@@ -892,6 +1792,7 @@ impl World {
         commerce
             .modular
             .validate_capacity_history(self, account, markets, commerce.lesson)?;
+        self.contribution.validate(self)?;
         let secret = self.xyzzy.validate(self, account, commerce)?;
         let pending_jump = navigation.pending_timing(
             self.state.tick,
@@ -913,19 +1814,74 @@ impl World {
             self.combat.penalties(),
             intakes.len() as u64,
             (
-                ammunition
-                    .paid
+                (self.contribution.count() * super::mutual_contribution::DONATION_TENTHS)
+                    .checked_add(ammunition.paid)
+                    .ok_or(SaveError::InvalidState("contribution total"))?
                     .checked_add(modular.paid)
                     .and_then(|paid| paid.checked_add(modular.bonds_paid()))
                     .and_then(|paid| paid.checked_add(emp.0))
                     .ok_or(SaveError::InvalidState("paid equipment overflow"))?,
                 ammunition
                     .extra_revisions
+                    .checked_add(self.warrant.revisions())
+                    .and_then(|n| n.checked_add(u64::from(self.contribution.count())))
+                    .ok_or(SaveError::SequenceExhausted)?
                     .checked_add(modular.revision)
                     .and_then(|revisions| revisions.checked_add(modular.contract_totals().1))
+                    .and_then(|revisions| revisions.checked_add(modular.passenger_totals().1))
                     .and_then(|revisions| revisions.checked_add(emp.1))
+                    .and_then(|revisions| {
+                        revisions.checked_add(
+                            self.cold_chain.revisions()
+                                + self.seeds.revisions()
+                                + self.repair_loop.revisions()
+                                + self.field_relief.account_events().count() as u64
+                                + self.record_recovery.account_events().count() as u64
+                                + self.extraction.as_ref().map_or(0, |s| s.revisions())
+                                + self
+                                    .isolation
+                                    .as_ref()
+                                    .map_or(0, |s| s.events().count() as u64)
+                                + self.pell.as_ref().map_or(0, |s| s.events().count() as u64)
+                                + self
+                                    .survey
+                                    .as_ref()
+                                    .map_or(0, |s| 1 + u64::from(s.received())),
+                        )
+                    })
+                    .and_then(|revisions| {
+                        revisions.checked_add(self.c08.mass_events().count() as u64)
+                    })
                     .ok_or(SaveError::SequenceExhausted)?,
-                modular.contract_totals().0,
+                modular
+                    .passenger_totals()
+                    .0
+                    .checked_add(
+                        self.cold_chain.income()
+                            + self.seeds.income()
+                            + self.repair_loop.income()
+                            + self.field_relief.income()
+                            + 6500 * u32::from(self.recorder_complete()),
+                    )
+                    .and_then(|income| income.checked_add(modular.contract_totals().0))
+                    .and_then(|income| {
+                        income.checked_add(self.extraction.as_ref().map_or(0, |s| s.income()))
+                    })
+                    .and_then(|income| {
+                        income.checked_add(self.pell.as_ref().map_or(0, |s| s.reward()))
+                    })
+                    .and_then(|income| {
+                        income.checked_add(self.isolation.as_ref().map_or(0, |s| s.reward()))
+                    })
+                    .and_then(|income| {
+                        income.checked_add(if self.survey.as_ref().is_some_and(|s| s.received()) {
+                            super::consented_survey::REWARD
+                        } else {
+                            0
+                        })
+                    })
+                    .and_then(|income| income.checked_add(self.warrant.rewards()))
+                    .ok_or(SaveError::SequenceExhausted)?,
             ),
             (
                 secret,
@@ -947,6 +1903,30 @@ impl World {
         }
         if self.state.mode == FlightMode::Docked && self.state.speed != 0.0 {
             return Err(SaveError::InvalidState("docked speed"));
+        }
+        Ok(nav)
+    }
+
+    fn validate_charter_case(
+        &self,
+        nav: crate::navigation::SavedNavigationSummary,
+    ) -> Result<(), SaveError> {
+        if let Some(mandate) = self.charter_mandate() {
+            mandate.validate(self, nav)?;
+            if let Some(deployment) = &self.charter_inquiry.deployment {
+                deployment.validate(self, mandate)?;
+                self.charter_inquiry.measurements.validate(self)?;
+                self.charter_inquiry.bench.validate(self)?;
+                if let Some(proof) = &self.charter_inquiry.proof {
+                    proof.validate(self)?;
+                    if let Some(a) = self.charter_inquiry.audit {
+                        a.validate(self, false)?;
+                    }
+                    if let Some(c) = self.charter_inquiry.closed {
+                        c.validate(self, true)?;
+                    }
+                }
+            }
         }
         Ok(())
     }
@@ -1050,6 +2030,7 @@ pub(super) fn write_flight(w: &mut Writer, s: &Snapshot) {
         Some(MotionRefusal::CelestialContact) => 3,
         Some(MotionRefusal::NpcContact) => 4,
         Some(MotionRefusal::AsteroidContact) => 5,
+        Some(MotionRefusal::CharterFixtureContact) => 6,
     });
 }
 pub(super) fn read_flight(r: &mut Reader<'_>, version: u16) -> Result<Snapshot, SaveError> {
@@ -1070,6 +2051,7 @@ pub(super) fn read_flight(r: &mut Reader<'_>, version: u16) -> Result<Snapshot, 
         3 => Some(MotionRefusal::CelestialContact),
         4 if version >= 15 => Some(MotionRefusal::NpcContact),
         5 if version >= 16 => Some(MotionRefusal::AsteroidContact),
+        6 if version >= 16 => Some(MotionRefusal::CharterFixtureContact),
         _ => return Err(SaveError::InvalidEncoding),
     };
     Ok(Snapshot {

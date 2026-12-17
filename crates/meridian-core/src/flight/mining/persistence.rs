@@ -17,6 +17,15 @@ impl World {
             .encoded_current_size()?
             .checked_sub(old.bytes.len())
             .and_then(|n| n.checked_add(new.bytes.len()))
+            .and_then(|n| n.checked_sub(self.pending_arrival_reserve(self.navigation, &self.ecm)))
+            .and_then(|n| {
+                n.checked_add(self.pending_arrival_reserve_for(
+                    self.navigation,
+                    &self.ecm,
+                    mining,
+                    &self.missiles,
+                ))
+            })
             .ok_or(SaveError::TooLarge)?;
         if size > MAX_SAVE_BYTES {
             return Err(SaveError::TooLarge);
@@ -29,6 +38,8 @@ impl World {
     ) -> Result<(), SaveError> {
         let invalid = SaveError::InvalidState("mining source, contact or discharge provenance");
         self.mining.validate()?;
+        self.validate_mined_ore_admissions()?;
+        self.validate_ore_strike_scenes()?;
         let owner = self.combat_identity().ok_or(invalid)?;
         if self
             .mining

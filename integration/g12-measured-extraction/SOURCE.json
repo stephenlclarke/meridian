@@ -1,0 +1,54 @@
+{
+  "definition": "l337.contract/measured-extraction",
+  "revision": "0d8cc9ebe0018bf74b0d9fa10ef23b70339dd6b0",
+  "pins": [
+    {
+      "path": "Sources/L337Core/NativeMeasuredExtraction.swift",
+      "sha256": "37743e55099993545e459dff55bfc18da9ce25b899eac0efefe1d1cfaf843ae0"
+    },
+    {
+      "path": "Sources/L337Core/NativeMeasuredExtractionAcquisition.swift",
+      "sha256": "dd015f782b86b41303fd7f2ef1d00f86b5b987b3fb491284fb8257eba13be6e7"
+    },
+    {
+      "path": "Sources/L337Core/NativeMeasuredExtractionBoard.swift",
+      "sha256": "99f095c49e4c582a1fc891b00ea41c234d86e08f5dfc9e9dceb3d0e8764230b7"
+    },
+    {
+      "path": "Sources/L337Core/NativeMeasuredExtractionSave.swift",
+      "sha256": "c8bf546ee1dd00937883c9dfe91957d298234d39ffac41060ab2fb6f1c2e21c7"
+    },
+    {
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-measured-extraction/manifest.toml",
+      "sha256": "eef6f2c60582f01157206792e7305aef37260e0bf7f7ec22ed1935b76da92d38"
+    },
+    {
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-measured-extraction/scripts/main.lua",
+      "sha256": "ba0685ec60e4f2a9c453252c853a2b77fc3055dec49625310c93e8b81173427d"
+    },
+    {
+      "path": "Tests/L337CoreTests/NativeMeasuredExtractionAcquisitionTests.swift",
+      "sha256": "e1d0adaf5ab6fd5b0e43014ea083d8a71f0deb54034e94fdc7b4f13852ac06be"
+    },
+    {
+      "path": "Tests/L337CoreTests/NativeMeasuredExtractionDomainTests.swift",
+      "sha256": "96a216449ff09155a1e80f36907505c4d66dc99943dedee44602734c1dde9158"
+    },
+    {
+      "path": "Tests/L337CoreTests/NativeMeasuredExtractionJourneyTests.swift",
+      "sha256": "da964298cd1a5f5c9cbad1feb835189017dc2664a6204dc75556eb8611460b31"
+    },
+    {
+      "path": "Tests/L337CoreTests/NativeMeasuredExtractionSaveTests.swift",
+      "sha256": "a8efd84e8b9a3eb4f9872e7520be58877ef9ae8d30031d26313ed8749a36d3c2"
+    },
+    {
+      "path": "docs/gameplay-design/approved/G12-MEASURED-EXTRACTION-COMPLETE-JOURNEY-DRAFT-20261021.md",
+      "sha256": "532a2b2d5e3bef933b4d0ec2b50eede1fa6714eae210cedbb116d19ffd8317f9"
+    },
+    {
+      "path": "docs/gameplay-design/approved/G12-ROOT-APPROVAL-20261021.json",
+      "sha256": "1b5c1c862ed265e1b1303085525ae1b53023b5aa5c4d24ebdee365cf161abf0a"
+    }
+  ]
+}

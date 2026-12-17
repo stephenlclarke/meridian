@@ -1,0 +1,377 @@
+{
+  "base": "3aff9d5ef8ae80266aca1be5953198ed33d426ac",
+  "files": {
+    "flight/combat.rs": {
+      "beforeSHA256": "a7fd7c4a292008d4ab71e23992c3873df1bd88ead7231b70157e2b4d08c973ce",
+      "afterSHA256": "15c2a394cfdbffe60bf42735a4131bdf959afb32065735efc71ee78c939366d9",
+      "hunks": [
+        {
+          "offset": 19731,
+          "before": "",
+          "after": "                self.laser_contact_pose(shot.contact),\n"
+        }
+      ]
+    },
+    "flight/damage.rs": {
+      "beforeSHA256": "fd04cd6847d378246c1e74b44a45086bdcd1fa8a182d2f124ed48c77101a10fc",
+      "afterSHA256": "41ea226e5af3c8dbe50d535635d2345448468bfe6da54ae773162c55f2be8aa1",
+      "hunks": [
+        {
+          "offset": 569,
+          "before": "",
+          "after": "// The event limit leaves this bit free. An extended count carries the\n// preserved prefix of earlier spends, before typed contact poses.\nconst CONTACT_HISTORY: u16 = 1 << 15;\n"
+        },
+        {
+          "offset": 960,
+          "before": "",
+          "after": "    MountedContact(super::FlightView, super::OrdinaryWeapon, [u32; 7]),\n"
+        },
+        {
+          "offset": 1123,
+          "before": "",
+          "after": "    fn records_laser(self) -> bool {\n        matches!(\n            self,\n            Self::Pulse | Self::Laser(_) | Self::FacingLaser(..) | Self::MountedContact(..)\n        )\n    }\n"
+        },
+        {
+          "offset": 1622,
+          "before": "",
+          "after": "    legacy_contact_events: usize,\n    contact_history: bool,\n"
+        },
+        {
+          "offset": 1724,
+          "before": "",
+          "after": "    mounted_pose: Option<[u32; 7]>,\n    legacy_contact: bool,\n"
+        },
+        {
+          "offset": 2373,
+          "before": "",
+          "after": "        next.contact_history |= kind.records_laser();\n"
+        },
+        {
+          "offset": 3325,
+          "before": "",
+          "after": "        contact_pose: Option<super::Snapshot>,\n"
+        },
+        {
+          "offset": 3714,
+          "before": "        if facing == super::FlightView::Front {\n",
+          "after": "        if facing == super::FlightView::Front && contact_pose.is_none() {\n"
+        },
+        {
+          "offset": 3955,
+          "before": "        self.append(clock, Kind::FacingLaser(facing, weapon))\n",
+          "after": "        let kind = contact_pose.map_or(Kind::FacingLaser(facing, weapon), |pose| {\n            Kind::MountedContact(facing, weapon, mounted_pose(pose))\n        });\n        self.append(clock, kind)\n"
+        },
+        {
+          "offset": 4306,
+          "before": "            matches!(event.kind, Kind::Laser(weapon) | Kind::FacingLaser(_, weapon) | Kind::UtilityStrike(_, weapon) if weapon.cooldown_ticks() == 6)\n",
+          "after": "            matches!(event.kind, Kind::Laser(weapon) | Kind::FacingLaser(_, weapon) | Kind::MountedContact(_, weapon, _) | Kind::UtilityStrike(_, weapon) if weapon.cooldown_ticks() == 6)\n"
+        },
+        {
+          "offset": 7075,
+          "before": "        w.u16(self.events.len() as u16);\n",
+          "after": "        let flag = if self.contact_history {\n            CONTACT_HISTORY\n        } else {\n            0\n        };\n        w.u16(self.events.len() as u16 | flag);\n        if self.contact_history {\n            w.u16(self.legacy_contact_events as u16);\n        }\n"
+        },
+        {
+          "offset": 8306,
+          "before": "",
+          "after": "                Kind::MountedContact(super::FlightView::Front, weapon, _) => 136 + weapon.tag(),\n                Kind::MountedContact(view, weapon, _) => view.integral_tag(120 + 3 * weapon.tag()),\n"
+        },
+        {
+          "offset": 8568,
+          "before": "",
+          "after": "            if let Kind::MountedContact(_, _, bits) = event.kind {\n                for word in bits {\n                    w.u32(word);\n                }\n            }\n"
+        },
+        {
+          "offset": 8872,
+          "before": "        let count = usize::from(r.u16()?);\n",
+          "after": "        let encoded_count = r.u16()?;\n        let contact_history = version >= 17 && encoded_count & CONTACT_HISTORY != 0;\n        let count = usize::from(if contact_history {\n            encoded_count & !CONTACT_HISTORY\n        } else {\n            encoded_count\n        });\n        let mut legacy_contact_events = if contact_history {\n            usize::from(r.u16()?)\n        } else {\n            0\n        };\n        if legacy_contact_events > count {\n            return Err(INVALID);\n        }\n"
+        },
+        {
+          "offset": 9498,
+          "before": "        for _ in 0..count {\n",
+          "after": "        for index in 0..count {\n"
+        },
+        {
+          "offset": 10914,
+          "before": "",
+          "after": "                tag @ (120..=122 | 126..=134 | 136 | 138..=141)\n                    if contact_history && index >= legacy_contact_events =>\n                {\n                    let (facing, weapon) = if tag >= 136 {\n                        (super::FlightView::Front, tag - 136)\n                    } else {\n                        let offset = tag - 120;\n                        (\n                            super::medusa_lasers::INTEGRAL[usize::from(offset % 3)],\n                            offset / 3,\n                        )\n                    };\n                    Kind::MountedContact(\n                        facing,\n                        super::OrdinaryWeapon::from_tag(weapon)?,\n                        r.array(|r| r.u32())?,\n                    )\n                }\n"
+        },
+        {
+          "offset": 11828,
+          "before": "",
+          "after": "            if !contact_history && kind.records_laser() {\n                legacy_contact_events = index + 1;\n            }\n"
+        },
+        {
+          "offset": 12086,
+          "before": "",
+          "after": "            legacy_contact_events,\n            contact_history,\n"
+        },
+        {
+          "offset": 12830,
+          "before": "        for event in self.events.iter() {\n",
+          "after": "        for (index, event) in self.events.iter().enumerate() {\n"
+        },
+        {
+          "offset": 14590,
+          "before": "                        Kind::FacingLaser(facing, weapon) | Kind::UtilityStrike(facing, weapon) => {\n                            (facing, weapon)\n                        }\n",
+          "after": "                        Kind::FacingLaser(facing, weapon)\n                        | Kind::MountedContact(facing, weapon, _)\n                        | Kind::UtilityStrike(facing, weapon) => (facing, weapon),\n"
+        },
+        {
+          "offset": 15226,
+          "before": "",
+          "after": "                    let mounted_pose = match kind {\n                        Kind::MountedContact(_, _, bits) => Some(bits),\n                        _ => None,\n                    };\n"
+        },
+        {
+          "offset": 15527,
+          "before": "",
+          "after": "                        mounted_pose,\n                        legacy_contact: index < self.legacy_contact_events,\n"
+        },
+        {
+          "offset": 25942,
+          "before": "                .any(|(e, _)| e == emission)\n",
+          "after": "                .any(|(e, _, _)| e == emission)\n"
+        },
+        {
+          "offset": 26898,
+          "before": "                .any(|(e, _)| e == emission)\n",
+          "after": "                .any(|(e, _, _)| e == emission)\n"
+        },
+        {
+          "offset": 27005,
+          "before": "    for (emission, receipt) in world.missiles.laser_interceptions() {\n",
+          "after": "    let mut mounted_contacts = std::collections::BTreeSet::new();\n    for (emission, receipt, pose) in world.missiles.laser_interceptions() {\n"
+        },
+        {
+          "offset": 27231,
+          "before": "",
+          "after": "            || !checked_mounted_ray(shot, pose, receipt.origin, receipt.direction)\n"
+        },
+        {
+          "offset": 27501,
+          "before": "",
+          "after": "            return Err(INVALID);\n        }\n        if shot.mounted_pose.is_some() && !mounted_contacts.insert(emission) {\n"
+        },
+        {
+          "offset": 28481,
+          "before": "                .any(|(e, _)| e == emission)\n",
+          "after": "                .any(|(e, _, _)| e == emission)\n"
+        },
+        {
+          "offset": 29627,
+          "before": "",
+          "after": "            || !checked_mounted_ray(shot, beam.mounted_pose, beam.origin, beam.direction)\n"
+        },
+        {
+          "offset": 29850,
+          "before": "",
+          "after": "        if shot.mounted_pose.is_some() && !mounted_contacts.insert(emission) {\n            return Err(INVALID);\n        }\n    }\n    if mounted_contacts.len()\n        != lasers\n            .iter()\n            .filter(|shot| shot.mounted_pose.is_some())\n            .count()\n    {\n        return Err(INVALID);\n"
+        },
+        {
+          "offset": 30175,
+          "before": "",
+          "after": "}\n\nfn checked_mounted_ray(\n    spend: &LaserSpend,\n    receipt_pose: Option<[u32; 7]>,\n    origin: crate::docking::Vec3,\n    direction: crate::docking::Vec3,\n) -> bool {\n    match (spend.mounted_pose, receipt_pose) {\n        (Some(spend_pose), Some(receipt_pose)) if spend_pose == receipt_pose => {\n            let [x, y, z, qx, qy, qz, qw] = spend_pose.map(f32::from_bits);\n            super::flight_pose([x, y, z], [qx, qy, qz, qw]).is_some_and(|body| {\n                let ray = spend.facing.laser_ray(body);\n                (ray.position, ray.orientation.z) == (origin, direction)\n            })\n        }\n        (None, None) => spend.legacy_contact,\n        _ => false,\n    }\n"
+        },
+        {
+          "offset": 35275,
+          "before": "",
+          "after": "\npub(super) fn mounted_pose(pose: super::Snapshot) -> [u32; 7] {\n    let [x, y, z] = pose.position;\n    let [qx, qy, qz, qw] = pose.orientation;\n    [x, y, z, qx, qy, qz, qw].map(f32::to_bits)\n}\n"
+        }
+      ]
+    },
+    "flight/damage/rapid_energy_tests.rs": {
+      "beforeSHA256": "f45308b123a0e3c98bfedc44a27f8e387e380b71e365984cd3c7771a21d05bd9",
+      "afterSHA256": "71640c4a5627e4aa55151e547bf931a67fb6f19ddb4875806be187f42829dbe0",
+      "hunks": [
+        {
+          "offset": 13925,
+          "before": "    assert_eq!(writer.bytes.len(), 3 + 9);\n",
+          "after": "    assert_eq!(writer.bytes.len(), 3 + 2 + 9);\n"
+        },
+        {
+          "offset": 22486,
+          "before": "",
+          "after": "\n#[test]\nfn retained_paid_side_contact_from_previous_v17_still_continues() {\n    use crate::FlightView;\n    use crate::traffic::BeamSource;\n\n    // Recorded by 5ed368932 through ordinary Medusa fitting, flight and fire.\n    let bytes = include_bytes!(\"../../../tests/fixtures/medusa-side-contact-before-pose-v17.bin\");\n    let world = ok(World::from_save_bytes(bytes));\n    let right = some(world.laser_mount_snapshot(FlightView::Right)).fitted_item_id;\n    let hit =\n        some(\n            world.traffic.beam_receipts().iter().find(\n                |beam| matches!(beam.source, BeamSource::Player { item, .. } if item == right),\n            ),\n        );\n    assert_eq!(hit.mounted_pose, None);\n    assert_eq!(\n        world.damage.legacy_contact_events,\n        world.damage.events.len()\n    );\n    let continued = cold(&world);\n    assert_eq!(\n        continued.traffic.beam_receipts(),\n        world.traffic.beam_receipts()\n    );\n    assert_eq!(\n        continued.damage.legacy_contact_events,\n        world.damage.legacy_contact_events\n    );\n}\n\nfn paid_side_lasers() -> (World, u64, u64, u64) {\n    use crate::flight::equipment::tests::journey;\n    use crate::navigation::SystemId;\n    use crate::{FlightView, XyzzyAction};\n\n    let mut world = ok(World::new_commander(12005));\n    let tick = world.snapshot().tick;\n    for action in [XyzzyAction::Enter, XyzzyAction::ActivateMedusa] {\n        let review = ok(world.review_xyzzy(action, tick));\n        ok(world.prepare_xyzzy(review, tick)).commit();\n    }\n    let left = apply(\n        &mut world,\n        ModuleAction::PurchaseLaser {\n            kind: ModuleKind::PulseLaser,\n            facing: FlightView::Left,\n        },\n    );\n    let right = apply(\n        &mut world,\n        ModuleAction::PurchaseLaser {\n            kind: ModuleKind::PulseLaser,\n            facing: FlightView::Right,\n        },\n    );\n    if some(world.snapshot().navigation).system != SystemId::AVENOR {\n        journey(&mut world, SystemId::AVENOR);\n    }\n    let front = apply(\n        &mut world,\n        ModuleAction::PurchaseLaser {\n            kind: ModuleKind::PulseLaser,\n            facing: FlightView::Front,\n        },\n    );\n    (world, left, right, front)\n}\n\n#[test]\nfn retained_paid_side_beam_refuses_coordinated_mount_and_spend_relabel() {\n    use crate::flight::missiles::tests::{fly_axis, stop};\n    use crate::traffic::{BeamSource, NpcPhase, Population};\n    use crate::{FlightInput, FlightView};\n\n    let (mut world, left, right, front) = paid_side_lasers();\n    launch(&mut world);\n    stop(&mut world);\n    fly_axis(&mut world, 0, -600.0, 10.0);\n    let tick = world.snapshot().tick;\n    ok(world.request_flight_view(FlightView::Right, tick));\n\n    let mut hit = None;\n    for _ in 0..1500 {\n        let snapshot = world.snapshot();\n        let scene = some(world.traffic_snapshot());\n        if let Some(target) = scene.actors.iter().find(|actor| {\n            actor.population == Population::Trader && actor.phase != NpcPhase::Complete\n        }) {\n            let body = some(crate::flight::flight_pose(\n                snapshot.position,\n                snapshot.orientation,\n            ));\n            let ray = FlightView::Right.laser_ray(body);\n            if matches!(\n                world.pulse_scene_facing(ray, FlightView::Right),\n                Ok((_, PulseContact::Npc { .. }, _))\n            ) {\n                let shot = ok(world.request_fire_selected_laser(snapshot.tick));\n                assert_eq!(shot.fitted_item_id, right);\n                assert!(matches!(shot.contact, PulseContact::Npc { .. }));\n                hit = Some(world.combat.physical_tick());\n                break;\n            }\n            let point = some(ok(some(world.station_data.as_ref())\n                .player_planar_aimpoint(target.pose, body.position)));\n            let desired = (point.x - body.position.x).atan2(point.z - body.position.z)\n                - core::f64::consts::FRAC_PI_2;\n            let current = body.orientation.z.x.atan2(body.orientation.z.z);\n            let error = (desired - current).sin().atan2((desired - current).cos());\n            ok(world.step(FlightInput {\n                yaw: (error / (0.65 / 60.0)).clamp(-1.0, 1.0) as f32,\n                ..FlightInput::default()\n            }));\n        } else {\n            ok(world.step(FlightInput::default()));\n        }\n    }\n\n    let clock = some(hit);\n    step(&mut world, 1);\n    let mut live = cold(&world);\n    let before = ok(live.save_bytes());\n    for alteration in [\n        MountAlteration::Facing,\n        MountAlteration::Front,\n        MountAlteration::Legacy,\n        MountAlteration::Body,\n    ] {\n        let mut altered = cold(&world);\n        relabel_mounted_spend(&mut altered, clock, alteration);\n        altered.traffic.corrupt_beams(|beams| {\n            let right_beam = some(beams.iter_mut().find(\n                |beam| matches!(beam.source, BeamSource::Player { item, .. } if item == right),\n            ));\n            let BeamSource::Player { item, .. } = &mut right_beam.source else {\n                panic!(\"expected player receipt\");\n            };\n            *item = if matches!(alteration, MountAlteration::Front) {\n                front\n            } else {\n                left\n            };\n            if matches!(alteration, MountAlteration::Legacy | MountAlteration::Front) {\n                right_beam.mounted_pose = None;\n            }\n        });\n        refuses_altered_mounted_receipt(&altered, &mut live, &before);\n    }\n}\n\n#[derive(Clone, Copy)]\nenum MountAlteration {\n    Facing,\n    Front,\n    Legacy,\n    Body,\n}\n\nfn relabel_mounted_spend(altered: &mut World, clock: u64, alteration: MountAlteration) {\n    use crate::FlightView;\n\n    let event = some(\n        Arc::make_mut(&mut altered.damage.events)\n            .iter_mut()\n            .find(|event| {\n                event.clock == clock\n                    && matches!(event.kind, Kind::MountedContact(FlightView::Right, _, _))\n            }),\n    );\n    let Kind::MountedContact(_, weapon, pose) = event.kind else {\n        panic!(\"expected retained mount and pose\");\n    };\n    event.kind = match alteration {\n        MountAlteration::Facing => Kind::MountedContact(FlightView::Left, weapon, pose),\n        MountAlteration::Legacy => Kind::FacingLaser(FlightView::Left, weapon),\n        MountAlteration::Front => Kind::Pulse,\n        MountAlteration::Body => {\n            let [x, y, z, qx, qy, qz, qw] = pose.map(f32::from_bits);\n            // A half-turn about local up gives the opposing mount the same physical ray.\n            let opposite = [x, y, z, -qz, qw, qx, -qy].map(f32::to_bits);\n            Kind::MountedContact(FlightView::Left, weapon, opposite)\n        }\n    };\n}\n\nfn refuses_altered_mounted_receipt(altered: &World, live: &mut World, before: &[u8]) {\n    assert!(altered.save_bytes().is_err());\n    let poisoned = ok(altered.unchecked_test_save());\n    assert!(World::from_save_bytes(&poisoned).is_err());\n    assert!(live.restore_bytes(&poisoned).is_err());\n    assert_eq!(ok(live.save_bytes()), before);\n}\n\n#[test]\nfn retained_paid_side_interception_refuses_coordinated_mount_and_spend_relabel() {\n    use crate::flight::missiles::tests::{fire, fly_axis, stop};\n    use crate::flight::practice::tests::consent;\n    use crate::{FlightInput, FlightView, PULSE_RANGE};\n\n    let (mut world, left, right, front) = paid_side_lasers();\n    consent(&mut world);\n    launch(&mut world);\n    stop(&mut world);\n    fly_axis(&mut world, 2, 5500.0, 34.3);\n    let beacon = some(some(world.practice_snapshot()).beacons)[1];\n    aim_at(&mut world, beacon.pose.position);\n    let origin = fire(&mut world, beacon.id);\n    let tick = world.snapshot().tick;\n    ok(world.request_flight_view(FlightView::Right, tick));\n\n    let mut hit = None;\n    for _ in 0..250 {\n        let projectile = some(\n            some(world.missile_snapshot())\n                .projectiles\n                .into_iter()\n                .flatten()\n                .find(|projectile| projectile.origin.projectile == origin.projectile),\n        );\n        assert!(projectile.ended.is_none());\n        let snapshot = world.snapshot();\n        let body = some(crate::flight::flight_pose(\n            snapshot.position,\n            snapshot.orientation,\n        ));\n        if world\n            .missiles\n            .nearest_beam_body(\n                some(snapshot.navigation).visit,\n                FlightView::Right.laser_ray(body),\n                PULSE_RANGE,\n            )\n            .is_some_and(|(id, _)| id == origin.projectile)\n        {\n            let shot = ok(world.request_fire_selected_laser(snapshot.tick));\n            assert_eq!(shot.fitted_item_id, right);\n            assert!(\n                matches!(shot.contact, PulseContact::Projectile { id, .. } if id == origin.projectile)\n            );\n            hit = Some(world.combat.physical_tick());\n            break;\n        }\n        let desired = (projectile.position.x - body.position.x)\n            .atan2(projectile.position.z - body.position.z)\n            - core::f64::consts::FRAC_PI_2;\n        let current = body.orientation.z.x.atan2(body.orientation.z.z);\n        let error = (desired - current).sin().atan2((desired - current).cos());\n        ok(world.step(FlightInput {\n            yaw: (error / (0.65 / 60.0)).clamp(-1.0, 1.0) as f32,\n            ..FlightInput::default()\n        }));\n    }\n\n    let clock = some(hit);\n    step(&mut world, 1);\n    let mut live = cold(&world);\n    let before = ok(live.save_bytes());\n    for alteration in [\n        MountAlteration::Facing,\n        MountAlteration::Front,\n        MountAlteration::Legacy,\n        MountAlteration::Body,\n    ] {\n        let mut altered = cold(&world);\n        let (emission, _, _) = some(altered.missiles.laser_interceptions().next());\n        relabel_mounted_spend(&mut altered, clock, alteration);\n        assert!(altered.missiles.relabel_intercepting_laser_for_test(\n            emission,\n            if matches!(alteration, MountAlteration::Front) {\n                front\n            } else {\n                left\n            },\n            matches!(alteration, MountAlteration::Legacy | MountAlteration::Front),\n        ));\n        refuses_altered_mounted_receipt(&altered, &mut live, &before);\n    }\n}\n\n#[test]\nfn retained_paid_side_contact_requires_its_own_contact_receipt() {\n    use crate::FlightView;\n\n    let (mut world, _, _, _) = paid_side_lasers();\n    launch(&mut world);\n    let tick = world.snapshot().tick;\n    ok(world.request_flight_view(FlightView::Right, tick));\n    let shot = ok(world.request_fire_selected_laser(tick));\n    assert_eq!(shot.contact, PulseContact::Clear);\n    let firing_pose = super::mounted_pose(world.snapshot());\n    let mut altered = cold(&world);\n    let event = some(Arc::make_mut(&mut altered.damage.events).last_mut());\n    let Kind::FacingLaser(facing, weapon) = event.kind else {\n        panic!(\"expected an ordinary side spend\");\n    };\n    event.kind = Kind::MountedContact(facing, weapon, firing_pose);\n    let before = ok(world.save_bytes());\n    refuses_altered_mounted_receipt(&altered, &mut world, &before);\n}\n"
+        }
+      ]
+    },
+    "flight/missiles.rs": {
+      "beforeSHA256": "930b3408a19232876d16ec2ce848d5a87edc44be92cd1f056e7dfb55156bd3fd",
+      "afterSHA256": "dea8106d47541ede8dd4d907c7a6e912767b6caead4dd2273bf0efeee7eb8541",
+      "hunks": [
+        {
+          "offset": 6211,
+          "before": "",
+          "after": "    mounted_pose: Option<[u32; 7]>,\n"
+        },
+        {
+          "offset": 6740,
+          "before": "    pub(super) fn laser_interceptions(&self) -> impl Iterator<Item = (u64, &super::PulseShot)> {\n        self.beams.iter().flatten().map(|b| (b.emission, &b.shot))\n",
+          "after": "    pub(super) fn laser_interceptions(\n        &self,\n    ) -> impl Iterator<Item = (u64, &super::PulseShot, Option<[u32; 7]>)> {\n        self.beams\n            .iter()\n            .flatten()\n            .map(|b| (b.emission, &b.shot, b.mounted_pose))\n    }\n    #[cfg(test)]\n    pub(super) fn relabel_intercepting_laser_for_test(\n        &mut self,\n        emission: u64,\n        item: u64,\n        strip_pose: bool,\n    ) -> bool {\n        let Some(beam) = self\n            .beams\n            .iter_mut()\n            .flatten()\n            .find(|beam| beam.emission == emission)\n        else {\n            return false;\n        };\n        beam.shot.fitted_item_id = item;\n        if strip_pose {\n            beam.mounted_pose = None;\n        }\n        true\n"
+        },
+        {
+          "offset": 9831,
+          "before": "",
+          "after": "        mounted_pose: Option<[u32; 7]>,\n"
+        },
+        {
+          "offset": 10310,
+          "before": "",
+          "after": "                    mounted_pose,\n"
+        }
+      ]
+    },
+    "flight/missiles/persistence.rs": {
+      "beforeSHA256": "84fedd1f313db79cfeecd807cd24b7dc6ed0252dd1356c4a20e98055988710f3",
+      "afterSHA256": "e88879ef2a993aaaa6bbab71c5f166f2eeeb3276c0bb471a8bd7ea2a12fcc61b",
+      "hunks": [
+        {
+          "offset": 13552,
+          "before": "                w.u64(b.emission);\n",
+          "after": "                // Emission ordinals fit in the ordinary event ledger. The high bit\n                // introduces the firing pose while keeping earlier beam records readable.\n                let pose_flag = if b.mounted_pose.is_some() { 1 << 63 } else { 0 };\n                w.u64(b.emission | pose_flag);\n                if let Some(pose) = b.mounted_pose {\n                    for word in pose {\n                        w.u32(word);\n                    }\n                }\n"
+        },
+        {
+          "offset": 16600,
+          "before": "                let emission = r.u64()?;\n",
+          "after": "                let encoded_emission = r.u64()?;\n                let flagged = version >= 17 && encoded_emission & (1 << 63) != 0;\n                let (emission, mounted_pose) = if flagged {\n                    (encoded_emission & !(1 << 63), Some(r.array(|r| r.u32())?))\n                } else {\n                    (encoded_emission, None)\n                };\n"
+        },
+        {
+          "offset": 17842,
+          "before": "",
+          "after": "                    mounted_pose,\n"
+        }
+      ]
+    },
+    "flight/traffic.rs": {
+      "beforeSHA256": "e9f32f59c00b0e6e36ce986b1566e39cd8b988c57f680021d2d4bbb30eede676",
+      "afterSHA256": "cf4d3e0b814f111a1500edd995714e6d0096b11050ea9ff6987d56fd605754a4",
+      "hunks": [
+        {
+          "offset": 11119,
+          "before": "",
+          "after": "    pub(super) fn laser_contact_pose(&self, contact: PulseContact) -> Option<super::Snapshot> {\n        let retained = match contact {\n            PulseContact::Npc { id, .. } => self.traffic.retains_player_hit(id),\n            PulseContact::Projectile { .. } => true,\n            _ => false,\n        };\n        retained.then_some(self.state)\n    }\n\n"
+        },
+        {
+          "offset": 11573,
+          "before": "",
+          "after": "        mounted_pose: Option<[u32; 7]>,\n"
+        },
+        {
+          "offset": 12484,
+          "before": "",
+          "after": "                    mounted_pose,\n"
+        }
+      ]
+    },
+    "flight/traffic/tests.rs": {
+      "beforeSHA256": "ac4d110d12b59545247ae74e53ed7063879841974e1130ce22412e6aac5f9961",
+      "afterSHA256": "d9f7a4086a3c4e25f7037147ed4878b0c3627560a4067396b8f9f245dc65c19a",
+      "hunks": [
+        {
+          "offset": 6996,
+          "before": "        w.prepare_traffic_pulse(shot, 1),\n",
+          "after": "        w.prepare_traffic_pulse(shot, 1, None),\n"
+        }
+      ]
+    },
+    "flight/weapons.rs": {
+      "beforeSHA256": "53e8186fa906b3b5f148ab96a662c4dec6a352a0b38ad48dd2e1528158bad438",
+      "afterSHA256": "1203c0766329e18e76c733fbf4a39644d69ac2af332fd977c03f6e57ba2ed277",
+      "hunks": [
+        {
+          "offset": 26708,
+          "before": "        let traffic = self.prepare_traffic_pulse(shot, impact.emission())?;\n",
+          "after": "        let mounted_pose = self\n            .laser_contact_pose(contact)\n            .map(super::damage::mounted_pose);\n        let traffic = self.prepare_traffic_pulse(shot, impact.emission(), mounted_pose)?;\n"
+        },
+        {
+          "offset": 27175,
+          "before": "",
+          "after": "                mounted_pose,\n"
+        }
+      ]
+    },
+    "traffic.rs": {
+      "beforeSHA256": "bc594b2956b47b3e4dd056f2b245f0c70ed51425868cf973af3be6638e355fd0",
+      "afterSHA256": "9e8129cfba056970e08036b2e663da2fe29c578d660988de7c1b05f75700f56e",
+      "hunks": [
+        {
+          "offset": 5276,
+          "before": "",
+          "after": "    pub mounted_pose: Option<[u32; 7]>,\n"
+        },
+        {
+          "offset": 10364,
+          "before": "",
+          "after": "    pub(crate) mounted_pose: Option<[u32; 7]>,\n"
+        }
+      ]
+    },
+    "traffic/combat.rs": {
+      "beforeSHA256": "71f8fc22ed67405d85fe769d4619e46654501885e4b7385269b15bd05832ebb9",
+      "afterSHA256": "3cfc39f1053ba467ed2fc2522bdd7e2b432d8464f34fa6ae54d474552cbbead0",
+      "hunks": [
+        {
+          "offset": 8403,
+          "before": "",
+          "after": "                mounted_pose: None,\n"
+        },
+        {
+          "offset": 9050,
+          "before": "",
+          "after": "    pub(crate) fn retains_player_hit(&self, id: super::NpcId) -> bool {\n        self.actor_index(id)\n            .and_then(|i| self.actors[i])\n            .is_some_and(|actor| actor.phase != NpcPhase::Destroyed)\n    }\n\n"
+        },
+        {
+          "offset": 9458,
+          "before": "",
+          "after": "            mounted_pose,\n"
+        },
+        {
+          "offset": 9875,
+          "before": "        if victim.phase == NpcPhase::Destroyed {\n",
+          "after": "        if !self.retains_player_hit(victim.id) {\n"
+        },
+        {
+          "offset": 10635,
+          "before": "",
+          "after": "            mounted_pose,\n"
+        }
+      ]
+    },
+    "traffic/persistence.rs": {
+      "beforeSHA256": "66a312684a146fe849b10733aaa0d2d818815afb71b3da28358264e4c0ca2492",
+      "afterSHA256": "56a8f98e5a1f4a57b65f7fc62e9784ef695f9b84f858e833eef6c2801af64dce",
+      "hunks": [
+        {
+          "offset": 24388,
+          "before": "                w.u8(1);\n",
+          "after": "                w.u8(if self.mounted_pose.is_some() { 2 } else { 1 });\n"
+        },
+        {
+          "offset": 24564,
+          "before": "",
+          "after": "            }\n        }\n        if let Some(pose) = self.mounted_pose {\n            for word in pose {\n                w.u32(word);\n"
+        },
+        {
+          "offset": 25090,
+          "before": "",
+          "after": "        let tag = r.u8()?;\n        let source = match tag {\n            0 => BeamSource::Npc(NpcId::decode(r)?),\n            1 | 2 => BeamSource::Player {\n                owner: r.u64()?,\n                hull: r.u64()?,\n                item: r.u64()?,\n                emission: r.u64()?,\n            },\n            _ => return Err(INVALID),\n        };\n        let mounted_pose = if tag == 2 && version >= 17 {\n            Some(r.array(|r| r.u32())?)\n        } else if tag == 2 {\n            return Err(INVALID);\n        } else {\n            None\n        };\n"
+        },
+        {
+          "offset": 25665,
+          "before": "            source: match r.u8()? {\n                0 => BeamSource::Npc(NpcId::decode(r)?),\n                1 => BeamSource::Player {\n                    owner: r.u64()?,\n                    hull: r.u64()?,\n                    item: r.u64()?,\n                    emission: r.u64()?,\n                },\n                _ => return Err(INVALID),\n            },\n",
+          "after": "            source,\n            mounted_pose,\n"
+        }
+      ]
+    },
+    "traffic/player_hits_tests.rs": {
+      "beforeSHA256": "c837e0b233ffd22a1fb924e886379e737544181d9308bd4e68bf6f7677a5bf1a",
+      "afterSHA256": "10157ff2ad1304a2b63a12e6d50fc6c6025e44e96ee97f3c6b2b6b25b1e9f9e3",
+      "hunks": [
+        {
+          "offset": 7997,
+          "before": "",
+          "after": "            mounted_pose: None,\n"
+        }
+      ]
+    }
+  }
+}

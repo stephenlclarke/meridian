@@ -1,0 +1,32 @@
+{
+  "base": "3f69b89a8905ab00c3c011b9f2eb7ac8a2b37e2c",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "d142884dbc628813cb6e842e44024a97145eb3a8507ceb5c5db86f0186994aa8",
+      "afterSHA256": "5c6b52e01e936bb1e1a3092fd54f12ca25b9cf0e98911c5857339cdaac86e0fa",
+      "hunks": [
+        {
+          "offset": 685,
+          "before": "",
+          "after": "pub use goshawk_validation::RavenApproachSnapshot;\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "0c24151bf6ceda854f01ec2cb6ebb9164658beeed722d544e837be08ff865342",
+      "afterSHA256": "c77b9b48f1433676a68dc127d67f60e709be663708661ad25f01f1fe59e2d57f",
+      "hunks": [
+        {
+          "offset": 2114,
+          "before": "",
+          "after": "pub mod raven;\n"
+        },
+        {
+          "offset": 3070,
+          "before": "",
+          "after": "pub use flight::RavenApproachSnapshot;\n"
+        }
+      ]
+    }
+  }
+}

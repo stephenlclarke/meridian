@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "glass-meridian-opening",
+  "undoBefore": [
+    "freight-cargo-bay-history",
+    "freight-legacy-board-authority",
+    "g13-mutual-contribution",
+    "player-laser-fittings",
+    "sh026-harrier",
+    "sh027-ibex",
+    "sh029-okapi",
+    "sh032-panther-explorer",
+    "sh037-vulture-mk-i",
+    "trade-lesson-chart",
+    "trade-lesson-review-repair"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/glass-meridian-opening/PROTECTED-CORE-INVERSE.json",
+  "sha256": "8339d139a8355154504defe2b6a43e4cbc29d58898f13f45175569eb46f80f57",
+  "base": "d7c2ee3eb6ba4cc35e4aaad90bf231349c0eb175",
+  "label": "Original Glass Meridian opening"
+}

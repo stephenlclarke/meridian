@@ -1,0 +1,198 @@
+{
+  "base": "501f541ae9d5f2eef7e9d6c4e499180f13449aa9",
+  "files": {
+    "flight/damage.rs": {
+      "beforeSHA256": "ec108f906abed54756a6b39fa8445fb25ee08eef54789b9f4ca99c3631538462",
+      "afterSHA256": "4db48511ec1b38de24247836623348f536695fa65e213985fd4bdf021e8ab5ad",
+      "hunks": [
+        {
+          "offset": 6327,
+          "before": "",
+          "after": "    }\n    #[cfg(test)]\n    pub(super) fn remove_mining_spend_for_test(&mut self, clock: u64, body: u8) -> bool {\n        let Some(index) = self\n            .events\n            .iter()\n            .position(|event| event.clock == clock && event.kind == Kind::Mining(body))\n        else {\n            return false;\n        };\n        Arc::make_mut(&mut self.events).remove(index);\n        true\n"
+        }
+      ]
+    },
+    "flight/mining.rs": {
+      "beforeSHA256": "843859e3dcf7e0c748cd03414b1bdb8b91937674a8e0a2bc5ee0196d05ceed7d",
+      "afterSHA256": "0206a4db8a8a50a81aa44877652eb5eb3fc2c693730c1a2efc1631f8dc26c35f",
+      "hunks": [
+        {
+          "offset": 13371,
+          "before": "        match self.prepare_mining_intake_account(body.commodity) {\n            Err(MiningError::HoldFull) => return \"Cargo hold full\",\n            Err(_) => return \"Cargo unavailable\",\n            Ok(_) => {}\n",
+          "after": "        if !self.extraction_reserves_mining_source(id) {\n            match self.prepare_mining_intake_account(body.commodity) {\n                Err(MiningError::HoldFull) => return \"Cargo hold full\",\n                Err(_) => return \"Cargo unavailable\",\n                Ok(_) => {}\n            }\n"
+        }
+      ]
+    },
+    "flight/mining/tests.rs": {
+      "beforeSHA256": "34c973b199a9834e782c76fcdb353d8b857c2c728e5bcdba445d5a7bffcdd9c0",
+      "afterSHA256": "bf39830491d24bf26f6455ce76133bc9ebe35230d5c75d7305755b9cbe3e3adc",
+      "hunks": [
+        {
+          "offset": 820,
+          "before": "    let mut w = crate::flight::equipment::tests::earned_world(seed);\n",
+          "after": "    fit_paid_mining_laser(crate::flight::equipment::tests::earned_world(seed))\n}\nfn fit_paid_mining_laser(mut w: World) -> (World, u64) {\n"
+        },
+        {
+          "offset": 1578,
+          "before": "",
+          "after": "}\nfn paid_with_full_hold_budget(seed: u64) -> World {\n    use crate::flight::equipment::tests::journey;\n    use crate::station_services::{CommodityId, CommodityTrade, TradeSide};\n\n    let mut w = crate::flight::equipment::tests::earned_world(seed);\n    for quantity in [18, 20] {\n        let tick = w.snapshot().tick;\n        ok(w.request_refuel(tick));\n        journey(&mut w, SystemId::AVENOR);\n        let tick = w.snapshot().tick;\n        ok(w.request_commodity_trade(\n            CommodityTrade {\n                side: TradeSide::Buy,\n                commodity: CommodityId::Gold,\n                quantity,\n            },\n            tick,\n        ));\n        journey(&mut w, SystemId::RENAS);\n        let tick = w.snapshot().tick;\n        ok(w.request_commodity_trade(\n            CommodityTrade {\n                side: TradeSide::Sell,\n                commodity: CommodityId::Gold,\n                quantity,\n            },\n            tick,\n        ));\n    }\n    fit_paid_mining_laser(w).0\n"
+        },
+        {
+          "offset": 4682,
+          "before": "    paid_fragment_journey(false);\n",
+          "after": "    paid_fragment_journey(FragmentCase::Automatic);\n"
+        },
+        {
+          "offset": 4821,
+          "before": "    paid_fragment_journey(true);\n",
+          "after": "    paid_fragment_journey(FragmentCase::Manual);\n}\n\n#[test]\nfn full_hold_refuses_physical_scoop_without_consuming_ore() {\n    paid_fragment_journey(FragmentCase::FullHold);\n"
+        },
+        {
+          "offset": 6187,
+          "before": "fn paid_fragment_journey(manual: bool) {\n",
+          "after": "enum FragmentCase {\n    Automatic,\n    Manual,\n    FullHold,\n}\n\nfn buy_ordinary_cargo_leaving_space(world: &mut World, space: u16) {\n    use crate::station_services::{CargoUnit, Command, CommodityId};\n    let service = some(world.service_snapshot());\n    let ordinary_cargo_limit = service.hold_capacity_tonnes - space;\n    assert!(service.used_tonnes <= ordinary_cargo_limit);\n    for _ in service.used_tonnes..ordinary_cargo_limit {\n        let cheapest_legal_tonne = some(\n            CommodityId::ALL\n                .into_iter()\n                .filter(|id| id.unit() == CargoUnit::Tonne && id.departure_legal_weight() == 0)\n                .filter_map(|id| world.commodity_quote(id))\n                .filter(|quote| quote.stock > 0)\n                .min_by_key(|quote| quote.ask_tenths),\n        );\n        ok(world.request_station_service(\n            Command::BuyCommodity(cheapest_legal_tonne.commodity),\n            world.snapshot().tick,\n        ));\n    }\n    assert_eq!(\n        some(world.service_snapshot()).used_tonnes,\n        ordinary_cargo_limit\n    );\n}\n\nfn paid_fragment_journey(case: FragmentCase) {\n"
+        },
+        {
+          "offset": 7348,
+          "before": "",
+          "after": "    let manual = matches!(case, FragmentCase::Manual);\n    let full_hold = matches!(case, FragmentCase::FullHold);\n"
+        },
+        {
+          "offset": 7559,
+          "before": "",
+          "after": "    if full_hold {\n        buy_ordinary_cargo_leaving_space(&mut world, 0);\n    }\n"
+        },
+        {
+          "offset": 7706,
+          "before": "",
+          "after": "    let cargo = world.service_snapshot();\n"
+        },
+        {
+          "offset": 11116,
+          "before": "",
+          "after": "        let full_save = full_hold.then(|| ok(world.save_bytes()));\n"
+        },
+        {
+          "offset": 11362,
+          "before": "",
+          "after": "                assert!(!full_hold, \"a full hold accepted a tonne of ore\");\n"
+        },
+        {
+          "offset": 11495,
+          "before": "",
+          "after": "            }\n            Err(MiningError::HoldFull) if full_hold => {\n                assert_eq!(ok(world.save_bytes()), some(full_save));\n                assert_eq!(world.service_snapshot(), cargo);\n                assert_eq!(world.credits_tenths(), cash);\n                let ore = some(world.mining_collection_target(shot.contact.asteroid));\n                assert_eq!(ore.quantity, 1);\n                let continued = cold(&world);\n                assert_eq!(\n                    continued.mining_collection_target(shot.contact.asteroid),\n                    Some(ore)\n                );\n                return;\n"
+        },
+        {
+          "offset": 13935,
+          "before": "",
+          "after": "}\n\n#[test]\nfn active_trade_lesson_refuses_paid_mining_and_collection_after_continue() {\n    use crate::{NavigationTradeAction, station_services::CommodityId};\n\n    let (mut world, _) = paid(12005);\n    module(&mut world, ModuleAction::PurchaseFuelScoops);\n    for action in [\n        NavigationTradeAction::Accept,\n        NavigationTradeAction::Plan {\n            destination: SystemId::RENAS,\n            commodity: CommodityId::Minerals,\n        },\n    ] {\n        let tick = world.snapshot().tick;\n        let review = ok(world.review_navigation_trade(action, tick));\n        ok(world.prepare_navigation_trade(review, tick)).commit();\n    }\n    let accepted = some(world.navigation_trade_snapshot());\n    assert!(accepted.active.is_some());\n    assert_eq!(accepted.reserved_capacity_tonnes, 1);\n    let route = some(accepted.attempts[0].plan);\n    assert_eq!(route.destination, SystemId::RENAS);\n    assert_eq!(route.commodity, CommodityId::Minerals);\n    let mut world = cold(&world);\n    launch(&mut world);\n    let mut world = cold(&world);\n    assert_eq!(world.navigation_trade.occupancy().1, 1);\n    let restored = some(world.navigation_trade_snapshot());\n    assert_eq!(restored.active, accepted.active);\n    assert_eq!(restored.reserved_capacity_tonnes, 1);\n    assert_eq!(restored.attempts[0].plan, Some(route));\n    assert!(\n        world\n            .prepare_mining_intake_account(CommodityId::Alloys)\n            .is_ok()\n    );\n    let before = ok(world.save_bytes());\n    let tick = world.snapshot().tick;\n    let tool = ok(world.mining_tool_authority());\n    assert_eq!(\n        world.request_mining(tool, tick),\n        Err(MiningError::ProtectedActivity)\n    );\n    assert_eq!(\n        world.request_collect_mined_ore(tick),\n        Err(MiningError::ProtectedActivity)\n    );\n    assert_eq!(ok(world.save_bytes()), before);\n"
+        },
+        {
+          "offset": 22711,
+          "before": "",
+          "after": "fn paid_terminal_depletion_without_its_discharge_refuses_save_and_cold_restore() {\n    use crate::save::SaveError;\n\n    let (mut world, _) = paid(12005);\n    approach(&mut world);\n    work(&mut world);\n    steps(&mut world, 18);\n    assert_eq!(work(&mut world).extracted_units, 1);\n    let mut candidate = cold(&world);\n    let terminal = some(candidate.mining.strokes().last());\n    let clock = terminal.physical_tick;\n    let body = terminal.contact.asteroid.ordinal();\n    let emissions = candidate.combat.emissions;\n    assert!(candidate.damage.remove_mining_spend_for_test(clock, body));\n    assert_eq!(candidate.combat.emissions, emissions);\n    ok(candidate.validate_mining_work(&candidate.modular));\n    assert_eq!(\n        candidate.mining_belt_snapshot(),\n        world.mining_belt_snapshot()\n    );\n    assert_eq!(\n        candidate.flight_resources_snapshot(),\n        world.flight_resources_snapshot()\n    );\n\n    let invalid = SaveError::InvalidState(\"player resource replay\");\n    assert_eq!(candidate.save_bytes(), Err(invalid));\n    let invalid_save = ok(candidate.unchecked_test_save());\n    assert_eq!(World::from_save_bytes(&invalid_save).err(), Some(invalid));\n    let before = ok(world.save_bytes());\n    assert_eq!(world.restore_bytes(&invalid_save), Err(invalid));\n    assert_eq!(ok(world.save_bytes()), before);\n}\n#[test]\n"
+        },
+        {
+          "offset": 24260,
+          "before": "",
+          "after": "    let mut w = ok(World::from_save_bytes(&bytes));\n"
+        },
+        {
+          "offset": 24414,
+          "before": "",
+          "after": "    let other_tool = ok(other.mining_tool_authority());\n    assert_eq!(tool.epoch, other_tool.epoch);\n    assert_eq!(tool.item_id, other_tool.item_id);\n    assert_eq!(tool.account_revision, other_tool.account_revision);\n    assert_eq!(tool.opening_emission, other_tool.opening_emission);\n    let before = ok(other.save_bytes());\n"
+        },
+        {
+          "offset": 24889,
+          "before": "    let before = ok(other.save_bytes());\n",
+          "after": "    assert_eq!(ok(other.save_bytes()), before);\n"
+        },
+        {
+          "offset": 25140,
+          "before": "",
+          "after": "    ok(other.restore_bytes(&bytes));\n    let t = other.snapshot().tick;\n    assert_eq!(\n        other.request_mining(other_tool, t),\n        Err(MiningError::NoCompatibleFittedTool)\n    );\n    let own = ok(other.mining_tool_authority());\n    let before = ok(other.save_bytes());\n    assert!(other.restore_bytes(&bytes[..bytes.len() - 1]).is_err());\n    assert_eq!(ok(other.save_bytes()), before);\n    assert_eq!(ok(other.request_mining(own, t)).extracted_units, 0);\n"
+        },
+        {
+          "offset": 29329,
+          "before": "    approach(&mut w);\n    let before = some(w.mining_belt_snapshot()).bodies;\n",
+          "after": "    launch(&mut w);\n    stop(&mut w);\n    let rock = some(w.mining_belt_snapshot()).bodies[0];\n    aim_at(&mut w, rock.position);\n    let mut outside = None;\n    for _ in 0..12000 {\n        let pose = some(flight_pose(w.snapshot().position, w.snapshot().orientation));\n        if let Some(contact) = w.mining_beam_contact(pose, MINING_RANGE + 2.0) {\n            assert_eq!(contact.asteroid, rock.id);\n            if contact.distance <= MINING_RANGE {\n                break;\n            }\n            outside = Some(ok(w.save_bytes()));\n        }\n        let speed = w.snapshot().speed;\n        // At 3 m/s in cockpit speed units, the simulation advances at most 0.9 world metres per tick.\n        ok(w.step(FlightInput {\n            throttle: ((3.0 - speed) / (9.1 / 60.0)).clamp(-1.0, 1.0),\n            ..FlightInput::default()\n        }));\n        assert_eq!(w.snapshot().motion_refusal, None);\n    }\n    let mut outside = ok(World::from_save_bytes(&some(outside)));\n    assert!(some(outside.mining_belt_snapshot()).front_contact.is_none());\n    let tick = outside.snapshot().tick;\n    assert!(!matches!(\n        ok(outside.request_fire_front_pulse(tick)).contact,\n        PulseContact::AsteroidBlocked { .. }\n    ));\n    let belt = some(w.mining_belt_snapshot());\n    let mining_contact = some(belt.front_contact);\n    assert!(((MINING_RANGE - 1.0)..=MINING_RANGE).contains(&mining_contact.distance));\n    let before = belt.bodies;\n"
+        },
+        {
+          "offset": 30851,
+          "before": "    assert!(matches!(shot.contact, PulseContact::AsteroidBlocked { .. }));\n",
+          "after": "    let PulseContact::AsteroidBlocked { id, distance } = shot.contact else {\n        panic!(\"pulse missed the same visible asteroid: {:?}\", shot.contact);\n    };\n    assert_eq!(id, mining_contact.asteroid);\n    assert_eq!(distance.to_bits(), mining_contact.distance.to_bits());\n"
+        },
+        {
+          "offset": 39335,
+          "before": "fn measured_permit(seed: u64) -> World {\n",
+          "after": "fn measured_permit(seed: u64, fill_unreserved_hold: bool) -> World {\n"
+        },
+        {
+          "offset": 39477,
+          "before": "    let (mut w, _) = paid(seed);\n",
+          "after": "    let mut w = if fill_unreserved_hold {\n        paid_with_full_hold_budget(seed)\n    } else {\n        paid(seed).0\n    };\n"
+        },
+        {
+          "offset": 39918,
+          "before": "",
+          "after": "    if fill_unreserved_hold {\n        buy_ordinary_cargo_leaving_space(&mut w, 12);\n    }\n"
+        },
+        {
+          "offset": 40358,
+          "before": "",
+          "after": "    if fill_unreserved_hold {\n        let service = some(w.service_snapshot());\n        assert_eq!(service.used_tonnes, service.hold_capacity_tonnes);\n    }\n"
+        },
+        {
+          "offset": 40826,
+          "before": "    let mut w = measured_permit(12005);\n",
+          "after": "    let mut w = measured_permit(12005, false);\n"
+        },
+        {
+          "offset": 41630,
+          "before": "    let mut world = measured_permit(12005);\n",
+          "after": "    let mut world = measured_permit(12005, false);\n"
+        },
+        {
+          "offset": 44465,
+          "before": "fn measured_release() -> World {\n",
+          "after": "fn measured_release(fill_unreserved_hold: bool) -> World {\n"
+        },
+        {
+          "offset": 44564,
+          "before": "    let mut w = measured_permit(12005);\n",
+          "after": "    let mut w = measured_permit(12005, fill_unreserved_hold);\n"
+        },
+        {
+          "offset": 45318,
+          "before": "    let mut w = measured_release();\n",
+          "after": "    let mut w = measured_release(true);\n"
+        },
+        {
+          "offset": 45454,
+          "before": "",
+          "after": "    let ordinary_minerals = w.commodity_quantity(crate::station_services::CommodityId::Minerals);\n"
+        },
+        {
+          "offset": 46167,
+          "before": "            Some(0)\n",
+          "after": "            ordinary_minerals\n"
+        },
+        {
+          "offset": 47678,
+          "before": "    let mut w = measured_release();\n",
+          "after": "    let mut w = measured_release(false);\n"
+        },
+        {
+          "offset": 48925,
+          "before": "    let mut w = measured_permit(12005);\n",
+          "after": "    let mut w = measured_permit(12005, false);\n"
+        },
+        {
+          "offset": 49687,
+          "before": "    let mut w = measured_release();\n",
+          "after": "    let mut w = measured_release(false);\n"
+        }
+      ]
+    }
+  }
+}

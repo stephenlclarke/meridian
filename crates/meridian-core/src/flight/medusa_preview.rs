@@ -259,6 +259,7 @@ fn validate_pose(station: &OriginalStationData, state: &Snapshot) -> Result<(), 
             state.motion_refusal,
             Some(
                 super::MotionRefusal::NpcContact
+                    | super::MotionRefusal::CharterFixtureContact
                     | super::MotionRefusal::AsteroidContact
                     | super::MotionRefusal::CelestialContact
             )

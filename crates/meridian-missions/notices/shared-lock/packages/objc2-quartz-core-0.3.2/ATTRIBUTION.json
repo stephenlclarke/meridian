@@ -1,0 +1,14 @@
+{
+  "name": "objc2-quartz-core",
+  "version": "0.3.2",
+  "authorsAsPublished": [],
+  "licenseAsPublished": "Zlib OR Apache-2.0 OR MIT",
+  "archiveSHA256": "96c1358452b371bf9f104e21ec536d37a650eb10f7ee379fff67d2e08d537f1f",
+  "upstreamVcs": {
+    "git": {
+      "sha1": "7b1abfd750a2cacaea71d6a56ecfb83cb7de560b"
+    },
+    "path_in_vcs": "framework-crates/objc2-quartz-core"
+  },
+  "scope": "Published attribution preserved exactly. No invented author copyright year, replacement licence grant or representation that missing upstream notice files were present."
+}

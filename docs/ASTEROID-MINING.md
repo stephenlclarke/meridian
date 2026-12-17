@@ -1,10 +1,6 @@
-# Paid asteroid work and pending ore
+# Paid asteroid work and ordinary ore
 
-The automatic-work branch adds an approved Meridian ore shard. Its immutable snapshot supplies both flight geometry and physical intake. The earlier checkpoint below records the original implementation. [Current mining and scoop behaviour](AUTOMATIC-MINING.md)
-
-The asteroid ray checks the signed distance at the end of its finite range on the selected native face. An exact endpoint hit remains eligible and the next representable shorter range refuses. The corrected implementation awaits owning validation.
-
-This is development source against NPC candidate `bd506f9`, with **15 authored Rust tests UNRUN**. No compiler, game, helper executable or native qualification was run by this author. The source replaces the old `0add15f` direct-cargo simplification with the original partial-damage and terminal-pending-ore model. It is not a mining preview or acceptance of physical collection, market sale, original field placement or full 1337 parity.
+A paid Mining Laser releases finite ore at Avenor. The normal flight scene uses the original cargo body for ordinary ore. G12 retains the measured shard and intake assigned to that mission. [Mining and scoop controls](AUTOMATIC-MINING.md)
 
 ## Original mechanics and authored field
 
@@ -26,13 +22,15 @@ A terminal tombstone removes the intact body from subsequent work rays and colli
 
 Every stroke retains owner, actual paid item/revision, world and physical clocks, shared emission, opening pose/speed, exact contact and native NPC/missile scene. The original one ship-resource journal uses the same nine-byte entries: clock plus tag `32+bodyOrdinal`. Pulse, mining and berth replay share the existing pool. Mining reserves a distinct emission on the existing counter; it does not fabricate a missile launch or ordinary incident. Historical paid fitting and prefix first contact are verified during save/load, including shared missile custody and source occlusion.
 
-## Pending ore and the explicit scoop dependency
+## Ordinary released ore
 
-Terminal work reserves at most 256 pending identities before accepting the stroke or spending resources. Each identity is `(asteroid,fragment)`, with one native commodity unit, original cargo-radius-48 spacing, symmetric 112-unit grid, source birth offsets and original fragment velocity. Physical-clock snapshots retain the release clocks and finite motion. These are pending source descriptions; no physical cargo actor binding or materialized pod renderer is claimed.
+[Original cargo admission source](TRANSLATING-ORE-SOURCES.json) · [Original cargo damage source](ORE-BEAM-RESPONSE-SOURCES.json)
 
-The original collector requires actual **Fuel Scoops**, a real ore body, physical approach below/in front, range below 85, hold space and protection checks. Base `bd506f9` had no genuine Fuel Scoops installation or intake producer. The following [paid utility source](PAID-FUEL-SCOOPS.md) now adds actual paid ownership/fitting, with Root's final shared loader/Profile join pending. Collection still refuses: `NoScoops` when unfitted, `NoEligibleOreBody` with genuine fitted gear. Root originally allowed the pending-ore/NoScoops boundary; neither refusal is positive pickup/sale acceptance. A mining laser or cargo bay cannot impersonate scoops. Thus this source cannot transfer ore into cargo or produce a positive sale. Ordinary sale correctly refuses `NoSellableCargo`; that refusal is not collection acceptance. The actual physical ore provider/binding/intake, collection chronology and market receipt tests remain required.
+Terminal work reserves at most 256 pending fragments. Each fragment retains its asteroid address, original cargo unit, birth position and translation. An ordinary fragment uses the original six-vertex cargo surface. It becomes visible and selectable after a successful flight tick admits it into a clear scene. A blocked birth leaves the fragment pending. Docking or changing carrier context requires the live scene to admit it again.
 
-Actual system departure expires ordinary uncollected pending ore once, retaining partial work and terminal tombstones. Berthing, refitting, saving and cold continuation do not replenish a source or release it again. Expiry receipts retain source visit and world tick. No culling/respawn path creates additional ore.
+A fitted Fuel Scoop can collect an admitted fragment once. Approach below and in front of the hull at less than 85 metres. The full hold refuses collection and preserves the fragment. The ordinary cargo ledger and fitted equipment determine intake and subsequent sale.
+
+The first native surface struck by a fitted laser takes that weapon's damage. A terminal hit destroys the same fragment and creates no cargo or payment. Continue replays the paid laser, original surface, current visit and scene records. The G12 work contract retains its measured intake geometry and reserved original fragments.
 
 ## Persistence and execution boundary
 
@@ -40,8 +38,16 @@ The isolated writer uses private prototype **16**, appending the work/expiry led
 
 Root owns the final combined schema and a separate development Profile namespace before any app execution. This source does not change Profile, Session, observer, renderer assets, dependencies, release metadata or any installed preview/profile. G3 owns serial composition of expanded energy equipment and rapid/burst journal events; retain the actual nine-byte shared journal and historical paid-event replay rather than adding another resource owner. G1 owns renderer/native qualification. Root owns independent review, execution scheduling, checks and protected integration.
 
-Six pure component tests cover source literals, damage/release/grid/motion, exact range/absence, pending admission/expiry, malformed chronology/contact and native actor/step-prefix clearance. Nine World cases use actual public profitable trade, fuel/travel, paid fitting and physical pilot commands for partial/terminal work, resource debit, cold continuation, stale/cross-Continue/pause/failed-restore refusal, NoScoops/no-sale, paid store/refit, actual departure/return, Pulse obstruction/swept collision, celestial clearance, explicit v15 absence and original speed behavior. Internal geometry/negative/codec fixtures are labelled and do not establish positive paid gameplay. Every new case remains **UNRUN**; neither coverage nor runtime success is claimed. Whole-source independent review, compiler/tests/Clippy, real physical scoop and sale, renderer/UI joining and actual native work/save/quit/Continue remain open.
+Six pure component tests cover source literals, damage/release/grid/motion, exact range/absence, pending admission/expiry, malformed chronology/contact and native actor/step-prefix clearance. Nine World cases use actual public profitable trade, fuel/travel, paid fitting and physical pilot commands for partial/terminal work, resource debit, cold continuation, stale/cross-Continue/pause/failed-restore refusal, NoScoops/no-sale, paid store/refit, actual departure/return, Pulse obstruction/swept collision, celestial clearance, explicit v15 absence and original speed behavior. Internal geometry/negative/codec fixtures are labelled and do not establish positive paid gameplay. At that source checkpoint the cases had been authored and awaited their first run. The local Rust integration exercises paid ordinary intake, native ore contact and cold continuation using World commands.
 
-## Fuel Scoops follow-up source closure
+## Historical source qualification
 
-The [Fuel Scoops trace](FUEL-SCOOPS.md) now pins the original base 1,900 CR/TL4 catalogue, genuine paid utility fit, native manual/automatic pickup differences and real ore offer/actor/binding/collection chain. All 171 inspected ship TOMLs and retained activations supply no cargo nativeHull record; the reached cargo shape is Geometry's generic asteroid/cargo octahedron. The following assignment forbids placeholder geometry or fallback preservation, so positive physical collection remains blocked on a concrete eligible original cargo/ore geometry definition and its provenance/physical binding. That fallback was not promoted, copied or shrunk, and NoScoops was not reclassified as acceptance. Existing work/resources/caps, source assertions and 15 UNRUN tests are unchanged.
+The [Fuel Scoops trace](FUEL-SCOOPS.md) now pins the original base 1,900 CR/TL4 catalogue, genuine paid utility fit, native manual/automatic pickup differences and real ore offer/actor/binding/collection chain. All 171 inspected ship TOMLs and retained activations supply no cargo nativeHull record; the reached cargo shape is Geometry's generic asteroid/cargo octahedron. That historical qualification held native collection until the reached cargo geometry could be bound to a live actor. The ordinary path above uses that original six-vertex cargo shape.
+
+## Measured extraction at Avenor
+
+Fit a targeting core, Mining Targeting Module, Mining Laser and Fuel Scoops. Leave twelve tonnes of hold space and enough fuel for Renas. At the Avenor main orbital, open Commander Details and press **M** to review the permit. **Enter** accepts and **B** returns to the board.
+
+In Avenor space select field 5, rock 0. Its original yield is twenty tonnes of Minerals. Use the selected mining tool and collect the first twelve original fragments. The contract keeps these tonnes in protected custody. Ordinary market Minerals cannot complete it. Each scoop must enclose the whole fragment below and in front of the hull. Match its speed and steady the ship before intake.
+
+Fly to Renas and enter the main orbital. Press **M** to review grading, then confirm. Each original tonne becomes one linked 1,000 kg product. Press **M** again to review delivery. Confirming delivery pays 890 CR and records the measured-extraction family trace. **U** at Avenor reviews an unpaid return. Leaving Avenor after extraction with originals still in space forfeits those reservations. Return surviving held property to Avenor.

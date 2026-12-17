@@ -21,6 +21,9 @@ impl App {
         ticks: usize,
     ) -> Result<Option<MotionRefusal>, StepError> {
         let mut refusal = None;
+        if !self.publish_pending_recorder() {
+            return Ok(None);
+        }
         for _ in 0..ticks {
             if player_destroyed(&self.game.world) {
                 self.clear_held_input();
@@ -37,21 +40,53 @@ impl App {
                 }
             }
             let mut fired = false;
+            let mut fire = self.fire_intent();
             refusal = step_frame(
                 &mut self.game.world,
                 input,
                 1,
-                self.keys.contains(&KeyCode::KeyZ),
+                &mut fire,
                 &mut self.pulse,
                 &mut self.mining,
                 || fired = true,
             )?
             .or(refusal);
+            if self.keys.contains(&KeyCode::KeyZ) {
+                self.held_fire_intent = fire;
+            }
+            if self.game.world.isolation_transition_ready() {
+                match self.game.commit_feeder_transition() {
+                    Ok(message) => self.notice.set(message),
+                    Err(message) => {
+                        self.notice.warn(message);
+                        break;
+                    }
+                }
+            }
+            if !self.publish_pending_recorder() {
+                break;
+            }
+            match self.game.collect_wayfarer_recorder() {
+                Ok(Some(message)) => self.notice.set(message),
+                Err(message) => {
+                    self.notice.warn(message);
+                    break;
+                }
+                Ok(None) => {}
+            }
             self.emp_feedback(previous);
             self.publish_audio(fired);
             if player_destroyed(&self.game.world) {
                 self.clear_held_input();
                 self.notice.set(DESTROYED_NOTICE.into());
+                break;
+            }
+            if self.game.world.rescue_intake_ready() {
+                let notice = self
+                    .game
+                    .collect_rescue_body()
+                    .unwrap_or_else(|error| error);
+                self.notice.set(notice);
                 break;
             }
             // Stop catch-up at the first accepted physical hold that needs consent.
@@ -60,6 +95,22 @@ impl App {
             }
         }
         Ok(refusal)
+    }
+    fn publish_pending_recorder(&mut self) -> bool {
+        if !self.game.world.recorder_observation_pending() {
+            return true;
+        }
+        match self.game.publish_recorder_observation() {
+            Ok(message) => {
+                self.notice.set(message);
+                true
+            }
+            Err(message) => {
+                self.game.world.discard_recorder_observation();
+                self.notice.warn(message);
+                false
+            }
+        }
     }
     fn emp_feedback(&mut self, previous: Option<meridian_core::EmpChargePhase>) {
         use meridian_core::EmpChargePhase::{Cancelled, Charging, Released};

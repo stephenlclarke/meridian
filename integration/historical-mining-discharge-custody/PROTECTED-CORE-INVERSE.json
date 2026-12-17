@@ -1,0 +1,16 @@
+{
+  "base": "3976b0c484b27fe2edcf8c19ea46d4a84796aa60",
+  "files": {
+    "flight/mining/tests.rs": {
+      "beforeSHA256": "c5b1a47df4109af8f60147a38246ad91f8d95f9a8e8c91a473f4bb5a4804cd38",
+      "afterSHA256": "e67c677d17d18764f9bc02441ff353288e0cf4c356608c6c1241a26120d7e32e",
+      "hunks": [
+        {
+          "offset": 16097,
+          "before": "",
+          "after": "#[test]\nfn retained_mining_depletion_without_the_matching_discharge_refuses_save_and_restore() {\n    let (mut world, _) = paid(12005);\n    approach(&mut world);\n    work(&mut world);\n    steps(&mut world, 18);\n    let terminal = work(&mut world);\n    assert!(terminal.extracted_units > 0);\n    assert!(!some(world.mining_belt_snapshot()).pending_ore.is_empty());\n    let mut continued = cold(&world);\n    assert_eq!(\n        continued.mining_belt_snapshot(),\n        world.mining_belt_snapshot()\n    );\n    assert_eq!(continued.combat.emissions, world.combat.emissions);\n    let accepted = ok(continued.save_bytes());\n\n    // Keep the actual paid work, ore and exact contact. Remove only the\n    // terminal command from the saved discharge high-water mark.\n    let mut missing_discharge = cold(&world);\n    let last = some(missing_discharge.mining.strokes().last());\n    assert_eq!(last.emission, missing_discharge.combat.emissions);\n    missing_discharge.combat.emissions -= 1;\n    assert_eq!(\n        missing_discharge.validate_mining_work(&missing_discharge.modular),\n        Err(crate::save::SaveError::InvalidState(\n            \"mining source, contact or discharge provenance\",\n        ))\n    );\n    assert!(missing_discharge.save_bytes().is_err());\n    let malformed = ok(missing_discharge.unchecked_test_save());\n    assert!(continued.restore_bytes(&malformed).is_err());\n    assert_eq!(ok(continued.save_bytes()), accepted);\n}\n\n"
+        }
+      ]
+    }
+  }
+}

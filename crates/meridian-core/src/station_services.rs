@@ -4,6 +4,8 @@
 
 #![forbid(unsafe_code)]
 
+use crate::navigation::{DockContext, DockOrigin, SystemId};
+
 mod commodities;
 pub use commodities::{CargoUnit, CommodityDefinition, CommodityId, CommodityQuote};
 mod history;
@@ -14,6 +16,21 @@ pub(crate) use persistence::SavedServiceSummary;
 pub use quantities::{CommodityTrade, CommodityTradeEvent, MAX_TRADE_QUANTITY, TradeSide};
 
 const SEEDS: &[u8] = include_bytes!("../../../assets/legacy/g01-food.markets");
+
+/// Immutable original bid prices for the already imported markets; not settlement quotes.
+pub(crate) fn initial_bid_benchmarks() -> Result<[[u32; 17]; 3], Error> {
+    let food = read_seeds(SEEDS)?;
+    let commodities = commodities::read_market_seeds()?;
+    Ok(core::array::from_fn(|site| {
+        core::array::from_fn(|commodity| {
+            if commodity == 0 {
+                food[site].bid_tenths
+            } else {
+                commodities[site][commodity - 1].bid_tenths
+            }
+        })
+    }))
+}
 
 /// Station fuel price in tenths of a credit for each tenth of a light-year.
 pub const FUEL_PRICE_TENTHS: u32 = 2;
@@ -28,7 +45,7 @@ pub enum MarketSite {
     Lareria,
 }
 impl MarketSite {
-    fn index(self) -> usize {
+    pub(crate) fn index(self) -> usize {
         match self {
             Self::Avenor => 0,
             Self::Renas => 1,
@@ -179,6 +196,12 @@ pub enum Event {
         added_fuel_tenths: u16,
         paid_tenths: u32,
     },
+    OrbitalRefuelled {
+        berth: DockContext,
+        tick: u64,
+        added_fuel_tenths: u16,
+        paid_tenths: u32,
+    },
 }
 impl Event {
     /// Actual cash spent by this committed ordinary service, excluding sale proceeds.
@@ -186,7 +209,8 @@ impl Event {
         match self {
             Self::BoughtCommodity { paid_tenths, .. }
             | Self::BoughtFood { paid_tenths, .. }
-            | Self::Refuelled { paid_tenths, .. } => paid_tenths,
+            | Self::Refuelled { paid_tenths, .. }
+            | Self::OrbitalRefuelled { paid_tenths, .. } => paid_tenths,
             Self::SoldFood { .. } | Self::SoldCommodity { .. } => 0,
         }
     }
@@ -206,6 +230,13 @@ struct MarketData {
     other_quotes: [[CommodityQuote; 16]; 3],
     other_bought: [[u64; 16]; 3],
     other_sold: [[u64; 16]; 3],
+}
+
+pub(crate) fn fuels_without_market(system: SystemId) -> bool {
+    matches!(
+        (system.galaxy, system.system),
+        (0, 164) | (1, 27 | 34 | 113 | 120 | 182)
+    )
 }
 
 /// Only market stock is owned here. The actual account owns all credits, fuel and cargo.
@@ -355,21 +386,15 @@ impl StationMarkets {
                 commodities::sell(&mut next, &mut next_account, facts.site, id)?
             }
             Command::RefillFuel => {
-                let missing = account.fuel_capacity_tenths - account.fuel_tenths;
-                let price = u32::from(missing) * FUEL_PRICE_TENTHS;
-                next_account.credits_tenths = account
-                    .credits_tenths
-                    .checked_sub(price)
-                    .ok_or(Error::InsufficientFunds)?;
-                next_account.fuel_tenths = account.fuel_capacity_tenths;
+                let (added_fuel_tenths, paid_tenths) = refuel_account(&mut next_account)?;
                 Event::Refuelled {
                     site: facts.site,
-                    added_fuel_tenths: missing,
-                    paid_tenths: price,
+                    added_fuel_tenths,
+                    paid_tenths,
                 }
             }
         };
-        record_accounting(&mut next, facts.site.index(), event)?;
+        record_accounting(&mut next, event)?;
         Ok(Prepared {
             before: self.data,
             account,
@@ -379,6 +404,70 @@ impl StationMarkets {
             event,
         })
     }
+
+    pub(crate) fn prepare_orbital_refuel(
+        &self,
+        account: AccountProjection,
+        berth: DockContext,
+        tick: u64,
+    ) -> Result<Change, Error> {
+        validate_account(account)?;
+        if account.owner != self.data.owner
+            || berth.owner().seed() != account.owner
+            || berth.ship().ordinal() != account.hull
+        {
+            return Err(Error::WrongOwner);
+        }
+        if berth.origin() != DockOrigin::PhysicalEntry || berth.tick() > tick {
+            return Err(Error::NotDocked);
+        }
+        if !fuels_without_market(berth.system()) {
+            return Err(Error::UnsupportedStation);
+        }
+        if self.receipts.len() >= history::MAX_RECEIPTS {
+            return Err(Error::SequenceExhausted);
+        }
+        let mut next = self.data;
+        next.revision = next
+            .revision
+            .checked_add(1)
+            .ok_or(Error::SequenceExhausted)?;
+        let mut account_after = account;
+        account_after.revision = account
+            .revision
+            .checked_add(1)
+            .ok_or(Error::SequenceExhausted)?;
+        let (added_fuel_tenths, paid_tenths) = refuel_account(&mut account_after)?;
+        let event = Event::OrbitalRefuelled {
+            berth,
+            tick,
+            added_fuel_tenths,
+            paid_tenths,
+        };
+        record_accounting(&mut next, event)?;
+        Ok(Change {
+            market: self.with_receipt(next, account_after.revision, event),
+            account_after,
+            event,
+        })
+    }
+
+    fn with_receipt(&self, data: MarketData, revision: u64, event: Event) -> Self {
+        let mut receipts = self.receipts.clone();
+        std::sync::Arc::make_mut(&mut receipts).push(history::Receipt { revision, event });
+        Self { data, receipts }
+    }
+}
+
+fn refuel_account(account: &mut AccountProjection) -> Result<(u16, u32), Error> {
+    let missing = account.fuel_capacity_tenths - account.fuel_tenths;
+    let price = u32::from(missing) * FUEL_PRICE_TENTHS;
+    account.credits_tenths = account
+        .credits_tenths
+        .checked_sub(price)
+        .ok_or(Error::InsufficientFunds)?;
+    account.fuel_tenths = account.fuel_capacity_tenths;
+    Ok((missing, price))
 }
 
 pub(crate) fn validate_service(
@@ -399,14 +488,15 @@ pub(crate) fn validate_service(
     Ok(facts)
 }
 
-fn record_accounting(next: &mut MarketData, site: usize, event: Event) -> Result<(), Error> {
+fn record_accounting(next: &mut MarketData, event: Event) -> Result<(), Error> {
     match event {
         Event::BoughtCommodity {
+            site,
             commodity,
             paid_tenths,
             ..
         } => {
-            let count = &mut next.other_bought[site][commodity.index() - 1];
+            let count = &mut next.other_bought[site.index()][commodity.index() - 1];
             *count = count.checked_add(1).ok_or(Error::SequenceExhausted)?;
             next.paid_tenths = next
                 .paid_tenths
@@ -414,38 +504,44 @@ fn record_accounting(next: &mut MarketData, site: usize, event: Event) -> Result
                 .ok_or(Error::SequenceExhausted)?;
         }
         Event::SoldCommodity {
+            site,
             commodity,
             credited_tenths,
             ..
         } => {
-            let count = &mut next.other_sold[site][commodity.index() - 1];
+            let count = &mut next.other_sold[site.index()][commodity.index() - 1];
             *count = count.checked_add(1).ok_or(Error::SequenceExhausted)?;
             next.credited_tenths = next
                 .credited_tenths
                 .checked_add(u64::from(credited_tenths))
                 .ok_or(Error::SequenceExhausted)?;
         }
-        Event::BoughtFood { paid_tenths, .. } => {
-            next.bought[site] = next.bought[site]
-                .checked_add(1)
-                .ok_or(Error::SequenceExhausted)?;
+        Event::BoughtFood { site, paid_tenths } => {
+            let count = &mut next.bought[site.index()];
+            *count = count.checked_add(1).ok_or(Error::SequenceExhausted)?;
             next.paid_tenths = next
                 .paid_tenths
                 .checked_add(u64::from(paid_tenths))
                 .ok_or(Error::SequenceExhausted)?;
         }
         Event::SoldFood {
-            credited_tenths, ..
+            site,
+            credited_tenths,
+            ..
         } => {
-            next.sold[site] = next.sold[site]
-                .checked_add(1)
-                .ok_or(Error::SequenceExhausted)?;
+            let count = &mut next.sold[site.index()];
+            *count = count.checked_add(1).ok_or(Error::SequenceExhausted)?;
             next.credited_tenths = next
                 .credited_tenths
                 .checked_add(u64::from(credited_tenths))
                 .ok_or(Error::SequenceExhausted)?;
         }
         Event::Refuelled {
+            added_fuel_tenths,
+            paid_tenths,
+            ..
+        }
+        | Event::OrbitalRefuelled {
             added_fuel_tenths,
             paid_tenths,
             ..
@@ -478,16 +574,8 @@ impl Prepared {
         if market.data != self.before || account != self.account || facts != Some(self.facts) {
             return Err(Error::StalePublication);
         }
-        let mut receipts = market.receipts.clone();
-        std::sync::Arc::make_mut(&mut receipts).push(history::Receipt {
-            revision: self.next_account.revision,
-            event: self.event,
-        });
         Ok(Change {
-            market: StationMarkets {
-                data: self.next,
-                receipts,
-            },
+            market: market.with_receipt(self.next, self.next_account.revision, self.event),
             account_after: self.next_account,
             event: self.event,
         })

@@ -1,21 +1,25 @@
 use super::{ActorId, ContactDefinition, DockContext, FreightSession, StationNpc, SystemId, g02};
 use crate::save::{Reader, SaveError, Writer};
 
+impl StationNpc {
+    pub(super) fn encode(&self, w: &mut Writer) {
+        self.dock.encode_save(w);
+        w.u64(self.actor.entity);
+        w.u64(self.actor.generation);
+        w.u8(match self.definition {
+            ContactDefinition::Arlen => 0,
+            ContactDefinition::RenasUtilityCrew => 1,
+        });
+        w.u64(self.roster_revision);
+    }
+}
+
 impl FreightSession {
     pub(crate) fn encode_save(&self, w: &mut Writer) {
         self.state.encode_save(w);
         w.u64(self.epoch);
         w.bool(self.paused);
-        w.option(self.roster.as_ref(), |w, npc| {
-            npc.dock.encode_save(w);
-            w.u64(npc.actor.entity);
-            w.u64(npc.actor.generation);
-            w.u8(match npc.definition {
-                ContactDefinition::Arlen => 0,
-                ContactDefinition::RenasUtilityCrew => 1,
-            });
-            w.u64(npc.roster_revision);
-        });
+        w.option(self.roster.as_ref(), |w, npc| npc.encode(w));
     }
     pub(crate) fn decode_save(r: &mut Reader<'_>) -> Result<Self, SaveError> {
         Ok(Self {

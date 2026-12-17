@@ -129,15 +129,14 @@ Schema 1 retains the 512-face native limit for flight export.
 
 To check either archive against a local clone of the original L337 sources, run
 the following commands from the Meridian checkout. The verifier also compares
-each vertex’s group with its pinned Meridian archive. In a shallow checkout,
-fetch the relevant archive commit first.
+each vertex’s group with its pinned Meridian archive. A shallow checkout can
+use the committed copy of that archive. The verifier checks the same original
+SHA-256 before decoding either copy.
 The package argument must select one of these two bundled archive files, not an external file or redirected path. Select the root of a local L337 clone or a bare Git repository as the second argument. The verifier rejects metadata and interior directories, ignores inherited Git environment overrides, and reads fixed Git objects without replacement refs or changes to either repository.
 
 ```sh
-git fetch origin 92cdee004accf6f8f1d6b27671391e3aa8391502
 python3 tools/verify_original_stock_inspection.py \
   integration/sh038-vulture-mk-ii/ORIGINAL-INSPECTION.json /path/to/l337
-git fetch origin 3059eb7b9a4bb938ec999c4e6fd5df0b0a8b97db
 python3 tools/verify_original_stock_inspection.py \
   integration/sh039-vulture-mk-iii/ORIGINAL-INSPECTION.json /path/to/l337
 ```

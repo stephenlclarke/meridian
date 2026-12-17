@@ -1,0 +1,28 @@
+{
+  "observedAt": "2026-11-16T12:11:35.482085+00:00",
+  "status": "SOURCE_BOUND_CANONICAL_TEXT_RESOLUTION_CANDIDATE;INDEPENDENT_REVIEW_PENDING",
+  "package": {
+    "name": "hexf-parse",
+    "version": "0.2.1",
+    "authors": [
+      "Kang Seonghoon <public+rust@mearie.org>"
+    ],
+    "description": "Parses hexadecimal floats (see also hexf)",
+    "homepage": "https://github.com/lifthrasiir/hexf",
+    "documentation": "https://docs.rs/hexf-parse/",
+    "repository": "https://github.com/lifthrasiir/hexf",
+    "license": "CC0-1.0",
+    "edition": "2018"
+  },
+  "crateArchiveSHA256": "dfa686283ad6dd069f105e5ab091b04c62850d3e4cf5d67debad1933f55023df",
+  "sourceRevision": "4225763d744183d720f575ae96d04161b4d08ea0",
+  "canonicalLegalText": {
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/legalcode.txt",
+    "acquisition": "Officialwebadapterreturned111numberedplaintextlines; prefixremovedwithvalidated0..110sequenceandoriginallinecontentspreserved. Fullactualproviderreceiptretained. NativeurllibHTTP403retained; no claimofrawHTTPbytehash.",
+    "sha256": "8bdc7b952ae0a12e08ccf9463a4750f7288f4d05bf7f2124cc5805ecaabdb01c",
+    "bytes": 7038
+  },
+  "relationship": "Checksum-exactpublishedmanifestexplicitlyselectsCC0-1.0. This is the canonical legal text for that identifier from its issuerCreativeCommons, not an invented upstreamauthorLICENSEfile or a new grant/relicense.",
+  "historicalFailurePreserved": "Standaloneauthorlicensetextabsentfromexactcrate/tree. New issuer canonical-text evidence additive; neither absence nor nativefetch403hidden.",
+  "scope": "Specificpackage-license-textgap only; independent factual reviewpending; actualMac/Windowstargetdependencycoverage/noticesandassetprovenance stillrequired. No blanketcommercial/notary/legaltermacceptance."
+}

@@ -295,3 +295,123 @@ fn legacy_v2_timer_shape_continues_without_retroactive_field_or_new_termination(
     );
     assert_eq!(projectile(&cold(&loaded), 0).ended, Some(MissileEnd::Ecm));
 }
+
+#[test]
+fn paid_medusa_side_laser_and_ecm_replay_both_orders_at_one_tick() {
+    use crate::{FlightView, OrdinaryWeapon, XyzzyAction};
+
+    let mut opening = World::new_commander(18512).unwrap();
+    let tick = opening.snapshot().tick;
+    let enter = opening.review_xyzzy(XyzzyAction::Enter, tick).unwrap();
+    opening.prepare_xyzzy(enter, tick).unwrap().commit();
+    let item = opening.fitted_fuel_scoops().unwrap().item;
+    let store = opening
+        .review_module(ModuleAction::Store { item }, tick)
+        .unwrap();
+    opening.prepare_module(store, tick).unwrap().commit();
+    assert!(opening.fitted_fuel_scoops().is_none());
+
+    let balance = opening.credits_tenths().unwrap();
+    let review = opening
+        .review_module(
+            ModuleAction::Purchase {
+                kind: ModuleKind::Ecm,
+            },
+            tick,
+        )
+        .unwrap();
+    let ecm = opening.prepare_module(review, tick).unwrap().commit();
+    assert_eq!(opening.credits_tenths(), Some(balance - 21_000));
+
+    let issue = opening
+        .review_xyzzy(XyzzyAction::ActivateMedusa, tick)
+        .unwrap();
+    opening.prepare_xyzzy(issue, tick).unwrap().commit();
+    assert_eq!(opening.fitted_ecm().unwrap().id, ecm);
+
+    let balance = opening.credits_tenths().unwrap();
+    let review = opening
+        .review_module(
+            ModuleAction::PurchaseLaser {
+                kind: ModuleKind::PulseLaser,
+                facing: FlightView::Right,
+            },
+            tick,
+        )
+        .unwrap();
+    let laser = opening.prepare_module(review, tick).unwrap().commit();
+    assert_eq!(opening.credits_tenths(), Some(balance - 14_500));
+    consent(&mut opening);
+    launch(&mut opening);
+    stop(&mut opening);
+    fire_round(&mut opening);
+    step(&mut opening, 1);
+    let airborne = projectile(&opening, 0);
+    assert!(airborne.ended.is_none() && airborne.age_ticks > 0);
+    let cash = opening.credits_tenths();
+    let cargo = opening.service_snapshot();
+    let rounds = opening.missile_rounds();
+    let cursor = opening.combat.emissions;
+    let tick = opening.snapshot().tick;
+    opening
+        .request_flight_view(FlightView::Right, tick)
+        .unwrap();
+    let before = opening.flight_resources_snapshot().unwrap();
+    let fit = opening.selected_laser_snapshot().unwrap();
+    assert_eq!(
+        (fit.fitted_item_id, fit.weapon),
+        (laser, OrdinaryWeapon::FrontPulseLaser)
+    );
+
+    for ecm_first in [true, false] {
+        let mut world = cold(&opening);
+        assert_eq!(projectile(&world, 0), airborne);
+        let original = world.save_bytes().unwrap();
+        let prepared = world.prepare_ecm(tick).unwrap();
+        assert_eq!(prepared.terminated(), 1);
+        assert_eq!(prepared.publish_with(|_| Err::<(), _>("disk")), Err("disk"));
+        assert_eq!(world.save_bytes().unwrap(), original);
+        let (shot, activation) = if ecm_first {
+            let activation = world.request_ecm(tick).unwrap();
+            (world.request_fire_selected_laser(tick).unwrap(), activation)
+        } else {
+            let shot = world.request_fire_selected_laser(tick).unwrap();
+            assert_eq!(projectile(&world, 0), airborne);
+            (shot, world.request_ecm(tick).unwrap())
+        };
+        assert_eq!((shot.tick, activation.world_tick), (tick, tick));
+        assert_eq!((shot.fitted_item_id, activation.item), (laser, ecm));
+        assert_eq!(world.combat.emissions, cursor + 1);
+        assert_eq!(
+            world.ecm.field.fields[0].after_emission,
+            cursor + u64::from(!ecm_first)
+        );
+        let after = world.flight_resources_snapshot().unwrap();
+        assert_eq!(after.energy_hundredths, before.energy_hundredths - 2300);
+        assert_eq!(after.heat_fifths, before.heat_fifths + 50);
+        assert_eq!(after.cooldown_ticks, fit.cooldown_ticks_per_shot);
+        let ended = projectile(&world, 0);
+        assert_eq!(ended.ended, Some(MissileEnd::Ecm));
+        assert_eq!(ended.origin, airborne.origin);
+        assert!(ended.contact.is_none() && ended.intercepting_emission.is_none());
+        assert_eq!(world.credits_tenths(), cash);
+        assert_eq!(world.service_snapshot(), cargo);
+        assert_eq!(world.missile_rounds(), rounds);
+        assert_eq!(world.practice_snapshot().unwrap().first_hits, 0);
+
+        let mut restored = cold(&world);
+        assert_eq!(projectile(&restored, 0), ended);
+        assert_eq!(restored.credits_tenths(), cash);
+        assert_eq!(restored.service_snapshot(), cargo);
+        assert_eq!(restored.missile_rounds(), rounds);
+        assert_eq!(restored.flight_resources_snapshot(), Some(after));
+        assert_eq!(restored.selected_laser_snapshot(), Some(fit));
+        assert_eq!(restored.ecm_snapshot().unwrap().remaining_ticks, 32);
+        assert_eq!(
+            restored.ecm.field.fields[0].after_emission,
+            cursor + u64::from(!ecm_first)
+        );
+        step(&mut restored, 32);
+        assert_eq!(cold(&restored).ecm_snapshot().unwrap().remaining_ticks, 0);
+    }
+}

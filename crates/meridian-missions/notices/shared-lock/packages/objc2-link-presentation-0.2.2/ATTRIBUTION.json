@@ -1,0 +1,14 @@
+{
+  "name": "objc2-link-presentation",
+  "version": "0.2.2",
+  "authorsAsPublished": [],
+  "licenseAsPublished": "MIT",
+  "archiveSHA256": "a1a1ae721c5e35be65f01a03b6d2ac13a54cb4fa70d8a5da293d7b0020261398",
+  "upstreamVcs": {
+    "git": {
+      "sha1": "e282618be4c3a3b9542957e0c8540e9588472ce8"
+    },
+    "path_in_vcs": "framework-crates/objc2-link-presentation"
+  },
+  "scope": "Published attribution preserved exactly. No invented author copyright year, replacement licence grant or representation that missing upstream notice files were present."
+}

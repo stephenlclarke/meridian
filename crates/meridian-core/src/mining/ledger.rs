@@ -1,7 +1,7 @@
 //! Actual accepted work, separate from ore cargo ownership.
 use super::{
     Arc, BELT_BODY_COUNT, INVALID, MAX_PENDING_ORE, MINING_DAMAGE, MINING_RANGE, MiningContact,
-    MiningError, RigidPose, SaveError, State, SystemId, finite,
+    MiningError, OreGeometry, RigidPose, SaveError, State, SystemId, finite,
 };
 const MAX_STROKES: usize = BELT_BODY_COUNT * 8;
 #[derive(Debug, Clone, PartialEq)]
@@ -22,6 +22,9 @@ impl State {
     pub(crate) fn unchanged_since(&self, other: &Self) -> bool {
         self.enabled == other.enabled
             && self.expired == other.expired
+            && self.native_releases == other.native_releases
+            && Arc::ptr_eq(&self.admissions, &other.admissions)
+            && Arc::ptr_eq(&self.ore_strikes, &other.ore_strikes)
             && Arc::ptr_eq(&self.strokes, &other.strokes)
             && Arc::ptr_eq(&self.collected, &other.collected)
     }
@@ -37,6 +40,9 @@ impl State {
             ),
             expired: self.expired,
             collected: Arc::clone(&self.collected),
+            native_releases: self.native_releases,
+            admissions: Arc::clone(&self.admissions),
+            ore_strikes: Arc::clone(&self.ore_strikes),
         }
     }
     pub(crate) fn at_step(&self, tick: u64) -> Self {
@@ -51,12 +57,25 @@ impl State {
             ),
             expired: self.expired,
             collected: Arc::clone(&self.collected),
+            native_releases: self.native_releases,
+            admissions: Arc::clone(&self.admissions),
+            ore_strikes: Arc::clone(&self.ore_strikes),
         }
+    }
+    pub(crate) fn expiry_for(&self, id: super::AsteroidId) -> Option<(u64, u64)> {
+        self.expired
+            .get(usize::from(id.ordinal()))
+            .copied()
+            .flatten()
     }
     pub(crate) fn expiry_receipts(&self) -> impl Iterator<Item = (u64, u64)> + '_ {
         self.expired.iter().flatten().copied()
     }
-    pub(crate) fn prepare_work(&self, stroke: MiningStroke) -> Result<(Self, u8), MiningError> {
+    pub(crate) fn prepare_work(
+        &self,
+        stroke: MiningStroke,
+        geometry: OreGeometry,
+    ) -> Result<(Self, u8), MiningError> {
         if !self.enabled {
             return Err(MiningError::NoTarget);
         }
@@ -88,9 +107,34 @@ impl State {
             return Err(MiningError::InvalidState);
         }
         let mut candidate = self.clone();
+        if released > 0 && geometry == OreGeometry::Native {
+            candidate.native_releases |= 1 << stroke.contact.asteroid.ordinal;
+        }
         Arc::make_mut(&mut candidate.strokes).push(stroke);
         Ok((candidate, released))
     }
+    fn expiring_asteroids(
+        &self,
+        source: SystemId,
+        destination: SystemId,
+    ) -> impl Iterator<Item = usize> + '_ {
+        (self.enabled
+            && !self.strokes.is_empty()
+            && source == SystemId::AVENOR
+            && destination != source)
+            .then(|| self.bodies())
+            .into_iter()
+            .flatten()
+            .filter_map(|body| {
+                let slot = usize::from(body.id.ordinal);
+                (body.remaining_energy == 0.0 && self.expired[slot].is_none()).then_some(slot)
+            })
+    }
+
+    pub(crate) fn departure_save_growth(&self, source: SystemId, destination: SystemId) -> usize {
+        self.expiring_asteroids(source, destination).count() * 2 * size_of::<u64>()
+    }
+
     pub(crate) fn prepare_departure(
         &self,
         source: crate::CombatIdentity,
@@ -98,17 +142,8 @@ impl State {
         tick: u64,
     ) -> Self {
         let mut next = self.clone();
-        if self.enabled && source.system == SystemId::AVENOR && destination != source.system {
-            for body in self
-                .bodies()
-                .into_iter()
-                .filter(|b| b.remaining_energy == 0.0)
-            {
-                let slot = usize::from(body.id.ordinal);
-                if next.expired[slot].is_none() {
-                    next.expired[slot] = Some((tick, source.visit));
-                }
-            }
+        for slot in self.expiring_asteroids(source.system, destination) {
+            next.expired[slot] = Some((tick, source.visit));
         }
         next
     }
@@ -117,6 +152,9 @@ impl State {
             return if self.strokes.is_empty()
                 && self.collected.is_empty()
                 && self.expired == [None; BELT_BODY_COUNT]
+                && self.native_releases == 0
+                && self.admissions.is_empty()
+                && self.ore_strikes.is_empty()
             {
                 Ok(())
             } else {
@@ -135,6 +173,9 @@ impl State {
             strokes: Arc::new(Vec::new()),
             expired: self.expired,
             collected: Arc::clone(&self.collected),
+            native_releases: self.native_releases,
+            admissions: Arc::clone(&self.admissions),
+            ore_strikes: Arc::clone(&self.ore_strikes),
         };
         for hit in self.strokes.iter() {
             let slot = usize::from(hit.contact.asteroid.ordinal);
@@ -198,7 +239,13 @@ impl State {
             prior_clock = hit.physical_tick;
             prior_emission = hit.emission;
         }
+        if self.native_releases >> BELT_BODY_COUNT != 0 {
+            return Err(INVALID);
+        }
         for (slot, expired) in self.expired.iter().enumerate() {
+            if self.native_releases & (1 << slot) != 0 && self.terminal_stroke(slot).is_none() {
+                return Err(INVALID);
+            }
             if let Some((tick, visit)) = expired {
                 let terminal = self.terminal_stroke(slot).ok_or(INVALID)?;
                 if *tick <= terminal.world_tick || *visit < terminal.owner.visit {
@@ -206,6 +253,8 @@ impl State {
                 }
             }
         }
+        self.validate_admissions()?;
+        self.validate_ore_strikes()?;
         self.validate_collections()
     }
     pub(super) fn terminal_stroke(&self, slot: usize) -> Option<&MiningStroke> {

@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "c08-induction-continuation",
+  "kind": "inverse",
+  "undoBefore": [
+    "freight-cargo-bay-history",
+    "passenger-mission-composition",
+    "trade-lesson-review-repair"
+  ],
+  "undoAfter": [],
+  "manifest": "integration/c08-induction-continuation/PROTECTED-CORE-INVERSE.json",
+  "base": "4146ee9ef37fca78cb55f7374d366e06b33581f1",
+  "sha256": "fdf84e0de7c0c5324c18d1b40c90960b101e67796c91d0ca3d66f3d0c6fd9306",
+  "label": "C08 continuation protected source composition"
+}

@@ -1,0 +1,197 @@
+{
+  "base": "d7c2ee3eb6ba4cc35e4aaad90bf231349c0eb175",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "d2e673aeee708b4a590f7dfe9e239564f0b14ccbdeaa6f1e7afe1f09e8ddf5cf",
+      "afterSHA256": "3995436dfa46349e1ea4612c1a5e73a53c7bb23270819767b620ba157403cf55",
+      "hunks": [
+        {
+          "offset": 8304,
+          "before": "",
+          "after": "    discovery: targeting::discovery::State,\n"
+        },
+        {
+          "offset": 10378,
+          "before": "",
+          "after": "            discovery: Default::default(),\n"
+        }
+      ]
+    },
+    "flight/emp/tests.rs": {
+      "beforeSHA256": "a4f9c7c5ea83e2cca94d5370b975b2e4b864cbb44f03445719d25e47df97714c",
+      "afterSHA256": "c1a190657f5643fef420992a762c6f08947939615e25370383c35b8772faaa17",
+      "hunks": [
+        {
+          "offset": 24076,
+          "before": "",
+          "after": "        discovery: w.discovery.clone(),\n"
+        }
+      ]
+    },
+    "flight/missiles.rs": {
+      "beforeSHA256": "7644022abc69a14323bdade0e666c0330075f3b7616e6d0b1f1028fc26fb2fe8",
+      "afterSHA256": "55d496a1934f716e9e54a8d2a759b5f1b077f6eab882414bdcd6c4b6e5d42f56",
+      "hunks": [
+        {
+          "offset": 251,
+          "before": "",
+          "after": "pub(super) use geometry::pose as sight_ray;\n"
+        }
+      ]
+    },
+    "flight/missiles/geometry.rs": {
+      "beforeSHA256": "ced3e92cbee98f09c06fcfedc83d8e66278f22d56e761748250d94bdb997e4c5",
+      "afterSHA256": "b5b3b4aa99a9b2a8364b0d78a5810318e7c744a6b928bf63b6e5cc4a978cde93",
+      "hunks": [
+        {
+          "offset": 1207,
+          "before": "pub(super) fn pose(position: Vec3, direction: Vec3) -> Option<RigidPose> {\n",
+          "after": "pub(in crate::flight) fn pose(position: Vec3, direction: Vec3) -> Option<RigidPose> {\n"
+        }
+      ]
+    },
+    "flight/mission.rs": {
+      "beforeSHA256": "de6298252beff7c5c97dc8484a93f8455a0c6934ed94b12543880471ddfdbba9",
+      "afterSHA256": "0a2d2ba03f3a39bc76460eeaa2bb1739c8d566202ef2e238a7a7b4cf16a7c547",
+      "hunks": [
+        {
+          "offset": 4828,
+          "before": "",
+          "after": "    /// Three distinct actual system visits are part of Captain Venn's commission.\n    /// This query also works on existing commanders through their validated jump history.\n    pub fn logged_main_station_systems(&self) -> Option<Vec<SystemId>> {\n        self.commander_account.as_ref()?;\n        self.state.station?;\n        Some(self.jump_journal.visited_systems())\n    }\n\n"
+        },
+        {
+          "offset": 27996,
+          "before": "",
+          "after": "    #[test]\n    fn fleet_identification_retains_the_real_renas_mule_after_its_only_visit() {\n        let mut world = World::new_commander(501).unwrap();\n        let (job, units) = accept(&mut world);\n        travel_to_receiving_station(&mut world);\n        let receiver = world.station_contacts()[0];\n        world\n            .request_contact(receiver, world.snapshot().tick)\n            .unwrap();\n        for unit in units {\n            let review = reviewed(\n                &mut world,\n                Command::ReviewReceiving {\n                    actor: receiver.actor(),\n                    job,\n                },\n            );\n            command(\n                &mut world,\n                Command::Confirm {\n                    review,\n                    choice: Choice::ReceiveOne(unit),\n                },\n            )\n            .unwrap();\n        }\n        let tick = world.snapshot().tick;\n        let fit = world.review_xyzzy(crate::XyzzyAction::Enter, tick).unwrap();\n        world.prepare_xyzzy(fit, tick).unwrap().commit();\n        world.request_launch(tick).unwrap();\n        world.step(FlightInput::default()).unwrap();\n        let mule = *world.mule_actor_snapshot().unwrap().actor();\n        let viewport = crate::TargetingViewport {\n            size: [1280, 720],\n            front: vec![mule.id],\n        };\n        let tick = world.snapshot().tick;\n        assert!(world.cycle_targeting(tick, viewport).unwrap());\n        assert_eq!(world.unidentified_selected_ship().unwrap().id, mule.id);\n        // Fly out until the actual first-hit line to the berthed hull clears the station.\n        let mut logged = false;\n        for _ in 0..1800 {\n            let tick = world.snapshot().tick;\n            if let Some(record) = world.prepare_visible_ship(mule.id, tick).unwrap() {\n                record.publish_with(|_| Ok::<_, ()>(())).unwrap();\n                logged = true;\n                break;\n            }\n            world\n                .step(FlightInput {\n                    throttle: 0.2,\n                    ..Default::default()\n                })\n                .unwrap();\n        }\n        assert!(logged, \"the registered Mule was never in clear sight\");\n        let mut cold = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();\n        assert_eq!(cold.identified_ship_count(), 1);\n        cold.request_jump(SystemId::AVENOR, cold.snapshot().tick)\n            .unwrap();\n        for _ in 0..BASIC_SPOOL_TICKS {\n            cold.step(FlightInput::default()).unwrap();\n        }\n        assert!(cold.mule_actor_snapshot().is_none());\n        let cold = World::from_save_bytes(&cold.save_bytes().unwrap()).unwrap();\n        assert_eq!(cold.identified_ship_count(), 1);\n    }\n"
+        }
+      ]
+    },
+    "flight/modular.rs": {
+      "beforeSHA256": "d0e7f7d079b1e7dee3a72ec0c53fcaa68938baf8d068d86c1ef48ed57d084afc",
+      "afterSHA256": "36d06a2e87717a540ded4405cc798ac0cd79028b1461c867bece8013675acf4c",
+      "hunks": [
+        {
+          "offset": 64370,
+          "before": "",
+          "after": "    pub(super) fn identification_item_at(\n        &self,\n        owner: u64,\n        tick: u64,\n        visit: u64,\n    ) -> Option<OwnedModule> {\n        let item = self\n            .ledger_at(owner, tick, visit)?\n            .fitted(ModuleSlot::Targeting)?;\n        matches!(item.kind, ModuleKind::Targeting(tier) if tier >= TargetingTier::Identification)\n            .then_some(item)\n    }\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "a5062f078e498b5eb5110ab5110f54debf78cb4c658fefd9d201a1daa41f3d95",
+      "afterSHA256": "52751e383d80ba5e3de47a9a44fc27a4ed921b610381b59f370d579a5005535b",
+      "hunks": [
+        {
+          "offset": 1180,
+          "before": "",
+          "after": "const DISCOVERY_EXTENSION: &[u8; 8] = b\"MFLD0001\";\n"
+        },
+        {
+          "offset": 7530,
+          "before": "        let flight_start = MAGIC.len() + size_of::<u16>() + CONTENT.len() + size_of::<u64>();\n",
+          "after": "        let flight_start = MAGIC.len()\n            + size_of::<u16>()\n            + CONTENT.len()\n            + size_of::<u64>()\n            + if self.discovery.is_empty() {\n                0\n            } else {\n                DISCOVERY_EXTENSION.len()\n            };\n"
+        },
+        {
+          "offset": 14500,
+          "before": "",
+          "after": "        if !self.discovery.is_empty() {\n            w.bytes.extend(DISCOVERY_EXTENSION);\n        }\n"
+        },
+        {
+          "offset": 18437,
+          "before": "",
+          "after": "        }\n        if !self.discovery.is_empty() {\n            w.bytes.extend(DISCOVERY_EXTENSION);\n            self.discovery.encode(&mut w);\n"
+        },
+        {
+          "offset": 22324,
+          "before": "        let fingerprint = header.u64()?;\n",
+          "after": "        let first = header.u64()?;\n        let has_discovery = first.to_le_bytes() == *DISCOVERY_EXTENSION;\n        let fingerprint = if has_discovery { header.u64()? } else { first };\n"
+        },
+        {
+          "offset": 26292,
+          "before": "",
+          "after": "            discovery: Default::default(),\n"
+        },
+        {
+          "offset": 31806,
+          "before": "",
+          "after": "        if has_discovery {\n            if tag != Some(*DISCOVERY_EXTENSION) {\n                return Err(SaveError::InvalidEncoding);\n            }\n            candidate.discovery = super::targeting::discovery::State::decode(&mut r)?;\n            tag = next_tag(&mut r)?;\n        }\n"
+        },
+        {
+          "offset": 35841,
+          "before": "",
+          "after": "        self.discovery.validate(self)?;\n"
+        }
+      ]
+    },
+    "flight/practice.rs": {
+      "beforeSHA256": "fda758b55a48a7d4a55210c36b3584d8b9ecd4586508891b2d3ef805365ba636",
+      "afterSHA256": "a104e93013e8687e382a5ee34d5122807e712a5e65bdb5d9136b13a72e95b579",
+      "hunks": [
+        {
+          "offset": 3910,
+          "before": "struct RecordedPose {\n",
+          "after": "pub(in crate::flight) struct RecordedPose {\n"
+        },
+        {
+          "offset": 4027,
+          "before": "    fn from_snapshot(snapshot: Snapshot) -> Self {\n",
+          "after": "    pub(in crate::flight) fn from_snapshot(snapshot: Snapshot) -> Self {\n"
+        }
+      ]
+    },
+    "flight/practice/persistence.rs": {
+      "beforeSHA256": "40be4e5b636dd826790c7bf28c57d7ef44530fa22dd9e34c0bf674a501e2bab1",
+      "afterSHA256": "e502aac5464e61378f8179ca0413a854fd0fcee7861b9d91bf7b522954384499",
+      "hunks": [
+        {
+          "offset": 11312,
+          "before": "    fn encode(self, w: &mut Writer) {\n",
+          "after": "    pub(in crate::flight) fn encode(self, w: &mut Writer) {\n"
+        },
+        {
+          "offset": 11487,
+          "before": "    fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {\n",
+          "after": "    pub(in crate::flight) fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {\n"
+        },
+        {
+          "offset": 11700,
+          "before": "    fn checked_pose_at(self, tick: u64, flight: Snapshot) -> Result<RigidPose, SaveError> {\n",
+          "after": "    pub(in crate::flight) fn checked_pose_at(\n        self,\n        tick: u64,\n        flight: Snapshot,\n    ) -> Result<RigidPose, SaveError> {\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "8a90df6bdc874f47bb647f707a73632e34b3f01e773ce8d9253c568d54625692",
+      "afterSHA256": "3f86e8a8ecc690fc3440d98161226770deeaa613c5e922715936e4ccf39b0c2c",
+      "hunks": [
+        {
+          "offset": 7132,
+          "before": "",
+          "after": "\npub mod ship_visibility;\n"
+        }
+      ]
+    },
+    "navigation.rs": {
+      "beforeSHA256": "d7955aa9db6f4102670842656de7a3283a5d2b41211ffced01babf2e8bb0e727",
+      "afterSHA256": "3ede3ca82b42b997b4e3dfee0c66758082d9a7d11ed9b5af814877a627b7891d",
+      "hunks": [
+        {
+          "offset": 33105,
+          "before": "",
+          "after": "    fn station_log_counts_distinct_loaded_systems_and_survives_continue() {\n        assert_eq!(World::new().logged_main_station_systems(), None);\n        let mut world = launched(51);\n        assert_eq!(\n            world.logged_main_station_systems().unwrap(),\n            [SystemId::AVENOR]\n        );\n        world\n            .request_jump(SystemId::RENAS, world.snapshot().tick)\n            .unwrap();\n        assert_eq!(\n            world.logged_main_station_systems().unwrap(),\n            [SystemId::AVENOR]\n        );\n        for _ in 0..BASIC_SPOOL_TICKS {\n            world.step(FlightInput::default()).unwrap();\n        }\n        assert!(world.current_dock_context().is_none());\n        let systems = [SystemId::AVENOR, SystemId::RENAS];\n        assert_eq!(world.logged_main_station_systems().unwrap(), systems);\n        let mut restored = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();\n        assert_eq!(restored.logged_main_station_systems().unwrap(), systems);\n        jump(&mut restored, SystemId::AVENOR);\n        assert_eq!(restored.logged_main_station_systems().unwrap(), systems);\n        let navidor = SystemId {\n            galaxy: 0,\n            system: 164,\n        };\n        jump(&mut world, navidor);\n        let three = [SystemId::AVENOR, SystemId::RENAS, navidor];\n        assert_eq!(world.logged_main_station_systems().unwrap(), three);\n        let restored = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();\n        assert_eq!(restored.logged_main_station_systems().unwrap(), three);\n    }\n\n    #[test]\n"
+        }
+      ]
+    },
+    "navigation/journal.rs": {
+      "beforeSHA256": "18018d0ec5c3f011da559b972740036ca71b71e1b008a24302217b8a999b7cc8",
+      "afterSHA256": "cd6facc25b07a8f8ba9aafc0d53507ab5f988936aff75b592d3c4afcf66998ca",
+      "hunks": [
+        {
+          "offset": 7455,
+          "before": "",
+          "after": "    /// Original main orbitals loaded on this career, in first-visit order.\n    /// A completed jump installs the original station scene before publishing the leg.\n    pub(crate) fn visited_systems(&self) -> Vec<SystemId> {\n        let mut seen = std::collections::HashSet::from([SystemId::AVENOR]);\n        std::iter::once(SystemId::AVENOR)\n            .chain(\n                self.legs\n                    .iter()\n                    .map(|leg| leg.destination)\n                    .filter(|id| seen.insert(*id)),\n            )\n            .collect()\n    }\n\n"
+        }
+      ]
+    }
+  }
+}

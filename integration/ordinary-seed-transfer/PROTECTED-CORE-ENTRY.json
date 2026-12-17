@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "ordinary-seed-transfer",
+  "undoBefore": [
+    "freight-cargo-bay-history",
+    "ordinary-cold-chain",
+    "ordinary-repair-loop",
+    "trade-lesson-review-repair"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/ordinary-seed-transfer/PROTECTED-CORE-INVERSE.json",
+  "sha256": "c048bf31638c414e6ff993bd81756b75e2a4e2147ca748a6ed8896c08e352a01",
+  "base": "0932784f19e88d233009c2449db9dc6c81042c94",
+  "label": "ordinary seed transfer"
+}

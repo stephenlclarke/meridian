@@ -1,0 +1,106 @@
+{
+  "sourceRevision": "a11fe16924d87d06021816f9037952afcbac08db",
+  "registrySHA256": "8940764d1b23880852aa275d33357af9dbe8817804419431fa53a066f480c45d",
+  "sourceID": "l337.wayfarer-service/convoy-watch",
+  "clueID": "exchange-service-convoy-watch",
+  "receiptID": "l337.unwritten-route/clue/exchange-service-convoy-watch",
+  "observations": [
+    {
+      "ordinal": 0,
+      "recordID": "l337.wayfarer-service/convoy-watch/archive/convoy-registration-editor",
+      "replicaID": "proposed-replica-convoy-registration-editor",
+      "originIdentity": "proposed-convoy-registration-editor",
+      "originDomain": "convoy-registration-editor",
+      "payloadSHA256": "814fc813d1a375a942cc3c50788da04431fed080e6e3226a994edef2d894e43c",
+      "originalFacts": [
+        {
+          "commit": "c70110b292077588a0855fb48127adfb1b611c9d",
+          "path": "docs/meridian/missions/definitions/wayfarer-services.json",
+          "fileSHA256": "45f522e0dc7a8bab84d50dbc6ad76c56c024b686ff4fb66403e19a57534b45f4",
+          "jsonPointer": "/templates/5/description",
+          "fragmentSHA256": "89061b503507856e70a96402b689bac8803642ba64ae9aa52bc836343b4ae4dd"
+        }
+      ],
+      "relativeChronology": "before-original-source-offer",
+      "authoringClass": "new-fictional-public-model",
+      "scope": "fictional-public-model-only",
+      "payloadApprovalState": "UNISSUED"
+    },
+    {
+      "ordinal": 1,
+      "recordID": "l337.wayfarer-service/convoy-watch/archive/convoy-protection-custodian",
+      "replicaID": "proposed-replica-convoy-protection-custodian",
+      "originIdentity": "proposed-convoy-protection-custodian",
+      "originDomain": "convoy-protection-custodian",
+      "payloadSHA256": "ddfebf4f4ae019ac852da405f11b2a59062f59d69e7a872293f85d9aae765190",
+      "originalFacts": [
+        {
+          "commit": "c70110b292077588a0855fb48127adfb1b611c9d",
+          "path": "docs/meridian/missions/definitions/wayfarer-services.json",
+          "fileSHA256": "45f522e0dc7a8bab84d50dbc6ad76c56c024b686ff4fb66403e19a57534b45f4",
+          "jsonPointer": "/templates/5/stages/1/objective",
+          "fragmentSHA256": "89061b503507856e70a96402b689bac8803642ba64ae9aa52bc836343b4ae4dd"
+        }
+      ],
+      "relativeChronology": "before-original-source-offer",
+      "authoringClass": "new-fictional-public-model",
+      "scope": "fictional-public-model-only",
+      "payloadApprovalState": "UNISSUED"
+    },
+    {
+      "ordinal": 2,
+      "recordID": "l337.wayfarer-service/convoy-watch/archive/watch-reference-curator",
+      "replicaID": "proposed-replica-watch-reference-curator",
+      "originIdentity": "proposed-watch-reference-curator",
+      "originDomain": "watch-reference-curator",
+      "payloadSHA256": "f0ba6d607d97680e36df89a35354748a506a31138153773d0be574fd10bcf5b6",
+      "originalFacts": [
+        {
+          "commit": "c70110b292077588a0855fb48127adfb1b611c9d",
+          "path": "docs/meridian/missions/definitions/wayfarer-services.json",
+          "fileSHA256": "45f522e0dc7a8bab84d50dbc6ad76c56c024b686ff4fb66403e19a57534b45f4",
+          "jsonPointer": "/templates/5/completionClue/receipt",
+          "fragmentSHA256": "7b7220603ad2912260027a31195f1485aaeea1d4c994579f14977c262a35c1af"
+        }
+      ],
+      "relativeChronology": "before-original-source-offer",
+      "authoringClass": "new-fictional-public-model",
+      "scope": "fictional-public-model-only",
+      "payloadApprovalState": "UNISSUED"
+    }
+  ],
+  "archive": {
+    "path": "charter-archive-models-f.json",
+    "sha256": "57f6e46f38eb71ed00f7d953efe5d0a6cc4ae3947eeb809fba32e2cb27a4bf10"
+  },
+  "calibration": {
+    "path": "charter-calibration-models.json",
+    "sha256": "2bd2c4c198b9820407c3cccd3bfa93deaed6e8b307ec794fb0647e96c0a9e46d"
+  },
+  "originalPolicySelector": {
+    "commit": "cf9d14ad5328238206411bb1e5ebaea2e7e798f0",
+    "path": "docs/meridian/missions/gameplay/recovery-policy-corpus-successor.json",
+    "sha256": "bab72a03d34c800343ae632f61f748cb6ce33da9007243146f896418660da0f1",
+    "jsonPointer": "/profiles/l337.wayfarer-service~1convoy-watch"
+  },
+  "observationGeometry": {
+    "observations": 3,
+    "dwellSeconds": 12,
+    "aimDegrees": 2,
+    "surfaceRangeNativeUnits": [
+      250,
+      1500
+    ],
+    "parameters": {
+      "phaseOffsetsDegrees": [
+        0,
+        45,
+        90
+      ],
+      "toleranceDegrees": 2,
+      "sampleCycles": 3
+    },
+    "sourceModelRequirement": "Measure each of three actual reference pulses, set each repeater to the signed case offset, then verify three full pulse cycles in the required order with each measured offset within2degrees. The source-specific signed archive digest must match before the comparison trace is accepted.",
+    "benchAcceptance": "Apply the three signed archive challenge inputs to the actual calibrated non-consumable bench channels and verify its measured outputs against sourceModelRequirement. Living people, stock, cargo, casualties and actual arrivals are reference inputs only, explicitly labelled model data, never claimed as new physical mission facts. Only apparatus readings become inquiry evidence."
+  }
+}

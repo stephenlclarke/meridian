@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "g11-native-checkpoint-replay",
+  "kind": "inverse",
+  "undoBefore": [
+    "defensive-flight",
+    "fleet-medusa-contacts",
+    "g09-identified-salvage",
+    "g11-external-isolation",
+    "g12-measured-extraction",
+    "scanner-preview"
+  ],
+  "undoAfter": [],
+  "manifest": "integration/g11-native-checkpoint-replay/PROTECTED-CORE-INVERSE.json",
+  "sha256": "f3bf58a9dd769d0abcd2e2895964dcad09b656e74d7f5a624c58228235f198ab",
+  "base": "c179087a757f7aa37f1eb90d03fcc81db1119527",
+  "label": "native Windows byte-exact earned checkpoint replay"
+}

@@ -21,10 +21,10 @@ fn encoded(state: &State) -> Vec<u8> {
     state.encode(&mut w);
     w.bytes
 }
-fn decoded(state: &State, version: u16) -> State {
+fn decoded(state: &State, navigation: crate::navigation::NavigationState) -> State {
     let b = encoded(state);
     let mut r = Reader::new(&b);
-    let result = ok(State::decode(&mut r, version));
+    let result = ok(State::decode(&mut r, crate::save::SAVE_VERSION, navigation));
     assert!(r.finished());
     assert_eq!(&result, state);
     result
@@ -135,8 +135,8 @@ fn actual_paid_purchase_preserves_born_pulse_shared_resources_cargo_and_emission
     w.damage.encode(&mut retained);
     assert_eq!(retained.bytes, journal);
     // Actual module cold-codec boundary. Full World Continue requires Root's pinned loader join.
-    let ledger = ok(decoded(&w.modular, crate::save::SAVE_VERSION)
-        .ledger(&w, some(w.commander_account.as_ref())));
+    let ledger =
+        ok(decoded(&w.modular, some(w.navigation)).ledger(&w, some(w.commander_account.as_ref())));
     assert_eq!(ledger.items, some(w.modular_equipment_snapshot()).items);
     apply(&mut w, ModuleAction::Store { item });
     let before = ok(w.save_bytes());
@@ -199,9 +199,8 @@ fn typed_store_and_refit_preserve_actual_cargo_bay_and_mining_laser() {
     assert_eq!(w.equipment_snapshot(), bay);
     assert_eq!(w.flight_resources_snapshot(), pools);
     assert_eq!(
-        ok(decoded(&w.modular, crate::save::SAVE_VERSION)
-            .ledger(&w, some(w.commander_account.as_ref())))
-        .paid,
+        ok(decoded(&w.modular, some(w.navigation)).ledger(&w, some(w.commander_account.as_ref())))
+            .paid,
         52000
     );
     assert_eq!(w.modular.paid_count(), 2);
@@ -245,7 +244,7 @@ fn refused_atomic_writer_discards_real_candidate_payment_item_and_fit_together()
     let prepared = ok(w.prepare_module(review, t));
     assert_eq!(prepared.account.credits_tenths(), cash - 19000);
     assert_eq!(
-        decoded(&prepared.state, crate::save::SAVE_VERSION)
+        decoded(&prepared.state, some(prepared.world.navigation))
             .events
             .len(),
         1
@@ -313,27 +312,32 @@ fn actual_decoder_refuses_old_versions_and_preserves_current_scoops_bytes() {
     let old = encoded(&w.modular);
     for version in [12, 13, 14, 15, 16, u16::MAX] {
         assert_eq!(
-            State::decode(&mut Reader::new(&old), version),
+            State::decode(&mut Reader::new(&old), version, some(w.navigation)),
             Err(SaveError::UnsupportedVersion)
         );
     }
-    assert_eq!(
-        encoded(&decoded(&w.modular, crate::save::SAVE_VERSION)),
-        old
-    );
+    assert_eq!(encoded(&decoded(&w.modular, some(w.navigation))), old);
     apply(&mut w, ModuleAction::PurchaseFuelScoops);
     let current = encoded(&w.modular);
-    decoded(&w.modular, crate::save::SAVE_VERSION);
+    decoded(&w.modular, some(w.navigation));
     assert!(
         State::decode(
             &mut Reader::new(&current[..current.len() - 1]),
             crate::save::SAVE_VERSION,
+            some(w.navigation),
         )
         .is_err()
     );
     let mut corrupt = current;
     corrupt[4] = 250;
-    assert!(State::decode(&mut Reader::new(&corrupt), crate::save::SAVE_VERSION).is_err());
+    assert!(
+        State::decode(
+            &mut Reader::new(&corrupt),
+            crate::save::SAVE_VERSION,
+            some(w.navigation)
+        )
+        .is_err()
+    );
 }
 
 #[test]

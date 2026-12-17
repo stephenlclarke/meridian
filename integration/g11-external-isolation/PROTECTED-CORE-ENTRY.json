@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "g11-external-isolation",
+  "undoBefore": [
+    "freight-cargo-bay-history",
+    "freight-legacy-board-authority",
+    "g09-identified-salvage",
+    "trade-lesson-review-repair"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/g11-external-isolation/PROTECTED-CORE-INVERSE.json",
+  "sha256": "26e7d3e00d41be4a376ca410c000f2feeb2f5b3c9e9268af12e2da2292bc718d",
+  "base": "7c2998d69321baba8074fea44710af103ec5d27d",
+  "label": "External isolation work"
+}

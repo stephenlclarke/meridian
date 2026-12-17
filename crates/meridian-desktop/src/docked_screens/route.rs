@@ -141,12 +141,16 @@ pub(super) fn project(s: &DockedScreens, context: &Context<'_>, frame: &mut Fram
                 .map(|value| value.label())
                 .collect::<Vec<_>>()
                 .join(" / "),
-            if route.plan.systems().len() > 2 {
+            if route.plan.destination() == SystemId::AELAVIA {
+                "TL17 Naval Energy Unit".into()
+            } else if route.plan.systems().len() > 2 {
                 "Trade legs priced separately".into()
             } else {
                 "Based on current quotes".into()
             },
-            if route.plan.systems().len() > 2 {
+            if route.plan.destination() == SystemId::AELAVIA {
+                "Fit Fuel Scoops for the return".into()
+            } else if route.plan.systems().len() > 2 {
                 "Refuel at intermediate stops as needed".into()
             } else {
                 String::new()
@@ -348,4 +352,118 @@ fn world_name(context: &Context<'_>, id: SystemId) -> &'static str {
         .catalogue
         .world(id)
         .map_or("Unknown system", |world| world.name)
+}
+
+#[derive(Debug)]
+pub(super) struct BenchmarkCard {
+    title: String,
+    rows: Vec<String>,
+    offset: usize,
+}
+
+impl BenchmarkCard {
+    pub(super) fn open(
+        context: &Context<'_>,
+        target: SystemId,
+    ) -> Result<Self, meridian_core::navigation::RouteError> {
+        let benchmark = context
+            .world
+            .original_trade_benchmark(target, context.world.snapshot().tick)?;
+        let title = format!(
+            "Historical trade: {} > {}",
+            world_name(context, benchmark.origin),
+            world_name(context, benchmark.target)
+        );
+        let mut rows = vec![
+            "Uses current asks and initial bids. Reopen to update.".into(),
+            "Legs are independent gross estimates. Fuel and fees are excluded.".into(),
+            "Later stops assume a paid refill.".into(),
+        ];
+        if let Some(direct) = benchmark.direct {
+            rows.push(format!(
+                "Direct est. {} CR | carried difference {} CR",
+                signed_money(direct.estimated_delta_tenths),
+                signed_money(direct.carried_delta_tenths)
+            ));
+            rows.push(format!(
+                "Unspent cash {} CR",
+                money(direct.unspent_cash_tenths)
+            ));
+            rows.extend(direct.exports.iter().map(export_line));
+        } else {
+            rows.push("Direct route unavailable with current fuel and fit".into());
+        }
+        for route in benchmark.routes {
+            let path = route
+                .systems
+                .iter()
+                .map(|&id| world_name(context, id))
+                .collect::<Vec<_>>();
+            let preferences = route
+                .preferences
+                .iter()
+                .map(|choice| choice.label())
+                .collect::<Vec<_>>();
+            rows.push(format!("{} | {}", path.join(" > "), preferences.join(", ")));
+            rows.push(format!(
+                "{:.2} LY | {:.1} fuel | exposure {:.2}",
+                route.distance_ly,
+                f64::from(route.fuel_units) / 10.0,
+                route.risk
+            ));
+            rows.push(format!(
+                "Gross opportunities {} CR | best carried sale {} CR",
+                money(route.gross_opportunities_tenths),
+                money(route.best_carried_sale_tenths)
+            ));
+        }
+        for leg in benchmark.legs {
+            rows.push(format!(
+                "{} > {} | best gross {} CR",
+                world_name(context, leg.from),
+                world_name(context, leg.to),
+                money(leg.profit_tenths)
+            ));
+            rows.extend(leg.exports.iter().map(export_line));
+        }
+        Ok(Self {
+            title,
+            rows,
+            offset: 0,
+        })
+    }
+
+    pub(super) fn same_estimates(&self, fresh: &Self) -> bool {
+        self.title == fresh.title && self.rows == fresh.rows
+    }
+
+    pub(super) fn scroll(&mut self, amount: i32, last_line: usize) {
+        self.offset = super::moved(self.offset.min(last_line), amount, last_line + 1);
+    }
+
+    pub(super) fn project(&self, frame: &mut Frame) {
+        let body = frame.viewport.body();
+        label(frame, &self.title, body.x, body.y, Ink::Yellow, body);
+        let area = Rect::new(
+            body.x,
+            body.y + 20.0,
+            body.width,
+            (body.height - 43.0).max(0.0),
+        );
+        frame.fact_last_page = paragraphs(frame, &self.rows, area, self.offset);
+        button(
+            frame,
+            "Back | PgUp/PgDn | H Help",
+            Rect::new(body.x, body.y + body.height - 22.0, 210.0, 22.0),
+            Control::Key(super::Key::Back),
+            true,
+            None,
+        );
+    }
+}
+
+fn signed_money(tenths: i128) -> String {
+    let magnitude = tenths.unsigned_abs();
+    let sign = if tenths < 0 { "-" } else { "" };
+    format!("{sign}{}.{:01}", magnitude / 10, magnitude % 10)
 }

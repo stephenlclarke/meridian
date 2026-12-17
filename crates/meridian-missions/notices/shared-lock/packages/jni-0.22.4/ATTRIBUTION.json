@@ -1,0 +1,16 @@
+{
+  "name": "jni",
+  "version": "0.22.4",
+  "authorsAsPublished": [
+    "jni team"
+  ],
+  "licenseAsPublished": "MIT OR Apache-2.0",
+  "archiveSHA256": "5efd9a482cf3a427f00d6b35f14332adc7902ce91efb778580e180ff90fa3498",
+  "upstreamVcs": {
+    "git": {
+      "sha1": "5ae9458a4ec44c5318f37ddc7569c1d4ae8a69e7"
+    },
+    "path_in_vcs": "crates/jni"
+  },
+  "scope": "Published attribution preserved exactly. No invented author copyright year, replacement licence grant or representation that missing upstream notice files were present."
+}

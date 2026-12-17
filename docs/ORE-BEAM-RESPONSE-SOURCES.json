@@ -1,0 +1,107 @@
+{
+  "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+  "tree": "68fec574df12ddf74acb14747e0dd6839f478642",
+  "method": "Fixed-object Git reads and static source inspection only; no original runtime/human WIP.",
+  "notice": "assets/legacy/Elite-L337-MIT.txt",
+  "scope": "Player front native beam against actual admitted ordinary mined cargo; source energy100 and existing laser damage; no impulse or loot.",
+  "parent": {
+    "head": "37a29c5287b40474d483c0babc5caaad5bb62804",
+    "packetBytes": 21380,
+    "packetSHA256": "710c49e40bb140a7ad79742559b4d5560e244a69cb28027aa98edd2cffb7a59c",
+    "payloads": 104,
+    "unchanged": true
+  },
+  "collisionBlocker": {
+    "massJoin": "asteroidDebrisMassKg requires breakups[root] for ore. Ordinary payload has no breakup; returns nil.",
+    "fallbackExcluded": "AsteroidImpactPolicy.massKg(.cargo)=1000 is tuning, not payload mass.",
+    "producer": "AsteroidContactFrame marks ordinary cargo debris=false; ordinary cargo alone does not activate frame; source-pair enumeration requires debris.",
+    "clearanceOnly": "FlightWorkScene canonicalSpin obstacle uses native mesh/velocity/angular state but supplies no response damage/impulse custody.",
+    "needed": "Genuine original ordinary-payload mass/contact/linear-effect producer, or explicitly selected immutable later source; no invented producer, angular authority or fallback."
+  },
+  "files": [
+    {
+      "path": "Sources/L337Core/Geometry.swift",
+      "gitBlob": "3810ff536ce81e344e058a2448e5fbe5f29fa3d8",
+      "bytes": 7438,
+      "sha256": "b9751c66c3f6e86f4a0ae541a7dcbcdec2fef526f9570107d7a4cef3da7380bb"
+    },
+    {
+      "path": "Sources/L337Core/GameplayAdmission.swift",
+      "gitBlob": "5881033fad9a7ea619479d50682d15031ab93106",
+      "bytes": 50222,
+      "sha256": "6b1f00f1e457ad3f707ac4d922d175924941b9d31d8c0503c16675520cd30283"
+    },
+    {
+      "path": "Sources/L337Core/GameplayWeapons.swift",
+      "gitBlob": "582560d2f5dcdb3ee27804ba0cedd5ecdced1f0b",
+      "bytes": 19711,
+      "sha256": "b0e3fa858afcc6fd646e0db51e02260e63e38394cde8a8aeeed783db058011c8"
+    },
+    {
+      "path": "Sources/L337Core/GameplayCombat.swift",
+      "gitBlob": "b609322106447a97667d89a5652957c0be5c67d5",
+      "bytes": 35662,
+      "sha256": "3e2123cf8e278d6caea2ba95abc4376a3d5a2d3c17b00d7ab19cead4955d1cd5"
+    },
+    {
+      "path": "Sources/L337Core/Game.swift",
+      "gitBlob": "0f94ff0c7bf46d47e65e077cc3c5db37694bd706",
+      "bytes": 313817,
+      "sha256": "e5b4e30c835d460aa7ca6f77364db0aaeaf877bb9d73bacc162e9111b26e2e17"
+    },
+    {
+      "path": "Sources/L337Core/MiningLedger.swift",
+      "gitBlob": "c3d9602caecc56d15ee8f74442ab2cbab365c6e9",
+      "bytes": 37858,
+      "sha256": "a9f4dcb955fe49db47ced2a138d0f1ea13b84aa71e2fc91c99142c7f25e5390f"
+    },
+    {
+      "path": "Sources/L337Core/AsteroidFragmentation.swift",
+      "gitBlob": "16a57c7691198ccbe6efe75b0086c063f626e806",
+      "bytes": 11406,
+      "sha256": "124f29c9b6bae8ef7480b312c25e32c436b6502bf33c569b0b644b32634d47f9"
+    },
+    {
+      "path": "Sources/L337Core/AsteroidDebrisContact.swift",
+      "gitBlob": "a602ed92bc033d7d4e6bc3020b4f6967489b138b",
+      "bytes": 67617,
+      "sha256": "177deb873c8535117c5e7ef81a87948bd875b431eaf549496794a17cd756fcc6"
+    },
+    {
+      "path": "Sources/L337Core/FlightWorkScene.swift",
+      "gitBlob": "6f3f2b593afcee9474fb83b13c8dcb438c28c46d",
+      "bytes": 40557,
+      "sha256": "ddcb5572197852a0ba1b151916135406346baab807584088985b99715b959d20"
+    },
+    {
+      "path": "Sources/L337Core/NavalShips.swift",
+      "gitBlob": "d949b7d66a3cddd37cf3a83731115c5cf1fde47e",
+      "bytes": 1820,
+      "sha256": "d576b4576953351f74151a3db7d10c605e49205d64e7b737631b3f1f54c5ade7"
+    },
+    {
+      "path": "Sources/L337Core/ShipCatalogue.swift",
+      "gitBlob": "397dada10f448cc62040943d81e8a8a1026b1e97",
+      "bytes": 16533,
+      "sha256": "c432109fa323bee519114596af6269f59d8604853e231a616ffad2e9644d8ea5"
+    },
+    {
+      "path": "Sources/L337Core/NavalMissions.swift",
+      "gitBlob": "9244ec4440994f19edd7f5a2a00e8e5b5f04dde0",
+      "bytes": 8076,
+      "sha256": "207eb8e4ba0e4428e89ddebdcbd1c438aa44808ee9b36095a649a484d8a19bb0"
+    },
+    {
+      "path": "Sources/L337Core/LaserSpecification.swift",
+      "gitBlob": "d8da97cbc4e28bb8b7078d2a3e01abe3c62afd75",
+      "bytes": 2653,
+      "sha256": "7ef4750ec3c25ad224131dc52a145baa901fb1dac6b5b33a17c15d8cb00043e3"
+    },
+    {
+      "path": "Sources/L337Core/MiningWorkTool.swift",
+      "gitBlob": "50b8bda198d30637df9f34eeffc235efc484fbcc",
+      "bytes": 5278,
+      "sha256": "dd4f900b13f1c7cbaa0d34f44070d20e007ad138a0d393be9a02b2ddaa31e717"
+    }
+  ]
+}

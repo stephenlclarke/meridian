@@ -1,0 +1,91 @@
+{
+  "repository": "https://github.com/stephenlclarke/l337",
+  "commit": "0d8cc9ebe0018bf74b0d9fa10ef23b70339dd6b0",
+  "licence": "MIT",
+  "files": [
+    {
+      "path": "Sources/L337Core/NativeOriginalUtilityAuthority.swift",
+      "sha256": "5fcb4adb75bc32199921fe9c965f63e9b6298d0677bebac161a6fb3f6e5843aa"
+    },
+    {
+      "path": "Sources/L337Core/NativeStationRuntime.swift",
+      "sha256": "e909af017fd6d500be49066a365531037e4358896f872970dedf552c23981c1e"
+    },
+    {
+      "path": "Sources/L337Core/NativeUtilityBoard.swift",
+      "sha256": "4d784c0be015c6497642d427e007f106a8a116d3b23c2378916af6a2e947a813"
+    },
+    {
+      "path": "Sources/L337Core/NativeUtilityCommands.swift",
+      "sha256": "155a8958a8bb722d4b0dd2c8027eed5db99b03108ffa7fe4cd0e778478e1f381"
+    },
+    {
+      "path": "Sources/L337Core/NativeUtilityEngineer.swift",
+      "sha256": "efdebbdd70f07251d38855022f0ebb9b5b0b30659b86a7d717fdc08f43d10f5f"
+    },
+    {
+      "path": "Sources/L337Core/NativeUtilityEngineerRuntime.swift",
+      "sha256": "1582fea44b45d48016e8ad6debbcb58a98484dce1a659091201dfc6390e26f7b"
+    },
+    {
+      "path": "Sources/L337Core/NativeUtilityEngineerSave.swift",
+      "sha256": "45a57662c66635d1b2bee7f63f88d8bff076911d6ba7ad4da45f7b03937242a4"
+    },
+    {
+      "path": "Sources/L337Core/NativeUtilityState.swift",
+      "sha256": "6b251299c78a0c04c36ee5682cf093bd2b12892d09ec2ce1e8ec8116ec583c0c"
+    },
+    {
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-field-relief/manifest.toml",
+      "sha256": "eafcdc767bcc71a7cf562c17b25098e01f97fb015ed0c44a053f720fb17ea0c9"
+    },
+    {
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-field-relief/scripts/main.lua",
+      "sha256": "7a18547f33810434c18f61b4ce08c8a3f49e149793195b3778e4f7dff5881864"
+    },
+    {
+      "path": "Sources/L337Core/Resources/Ships/SH102.toml",
+      "sha256": "5fb83e357b6ea2b4134b77950f678d87aa4a5decf27689f5cf49f4e47db52bbe"
+    },
+    {
+      "path": "Sources/L337Core/WayfarerFieldRelief.swift",
+      "sha256": "3f377e07aea182c7fa7f1038e46208f5e59e0ef691e09a7b4fd58b9913d01d3d"
+    },
+    {
+      "path": "Sources/L337Core/WayfarerFieldReliefCommands.swift",
+      "sha256": "e7a4ca222e1e294e39887b9d5190b22a4785606121d1d42d74b8b3fb4074a388"
+    },
+    {
+      "path": "Sources/L337Core/WayfarerFieldReliefRetirement.swift",
+      "sha256": "adb383e4eec345dae9f35db761ce9df2cb75d6d09f88a2d5f5e012c2d59e128b"
+    },
+    {
+      "path": "Sources/L337Core/WayfarerFieldReliefSave.swift",
+      "sha256": "6863ac3bcbf9bba22ee9a3d37351ae31434430f5855c8a36d2139a977b5133dd"
+    },
+    {
+      "path": "Tests/L337CoreTests/NativeUtilityCustodyTests.swift",
+      "sha256": "d8d9c702792e9b7d5e904bb5e42dd523e1cd1601e63c8db9adea8d67e82fd77d"
+    },
+    {
+      "path": "Tests/L337CoreTests/NativeUtilityRuntimeTests.swift",
+      "sha256": "690c8acee910278e1bdb2161b466670f5ad63a5e500f3ab32c317b7ee2df209a"
+    },
+    {
+      "path": "Tests/L337CoreTests/WayfarerFieldReliefJourneyTests.swift",
+      "sha256": "d7de71be13ceede3d3c92427772e74caaed625242595e4d4348851877619ebbf"
+    },
+    {
+      "path": "Tests/L337CoreTests/WayfarerFieldReliefRetirementUnitTests.swift",
+      "sha256": "c7b1298fe431e4135ff8ac6da5366d700051c4f93e30087f8db49f7375aea0e5"
+    },
+    {
+      "path": "Tests/L337CoreTests/WayfarerFieldReliefTests.swift",
+      "sha256": "f0656e5e56625ad1a88ccf84857c7a9374f4651814c8b72c53636c9c7e3f762b"
+    },
+    {
+      "path": "docs/meridian/missions/gameplay/W04-FIELD-RELIEF.md",
+      "sha256": "31fb0a8f65be9036c1db8524fe48d7085e364549d93acb5db21efd5a04abed60"
+    }
+  ]
+}

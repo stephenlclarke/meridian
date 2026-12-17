@@ -1,0 +1,54 @@
+{
+  "definition": "l337.contract/identified-salvage",
+  "revision": "0d8cc9ebe0018bf74b0d9fa10ef23b70339dd6b0",
+  "pins": [
+    {
+      "path": "Sources/L337Core/NativeIdentifiedSalvage.swift",
+      "sha256": "eef12c0c7b61c7f91f8d6c202e144b59029da448bb300208078c21fa7f0e4c49"
+    },
+    {
+      "path": "Sources/L337Core/NativeIdentifiedSalvageBoard.swift",
+      "sha256": "064388176ad7b9acb6a7f974817d7de7114a7778b21ded01485e50bb09d893a5"
+    },
+    {
+      "path": "Sources/L337Core/NativeIdentifiedSalvageRecovery.swift",
+      "sha256": "d33c1418fa48c8df4cd52acb2eba2233421251cc8d1bd978c09fdbcd8f90e82f"
+    },
+    {
+      "path": "Sources/L337Core/NativeIdentifiedSalvageSave.swift",
+      "sha256": "c81d5479060763f926cfcf62d0381a373623875c1aefa23c6ae7a99d3d92bc47"
+    },
+    {
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-identified-salvage/manifest.toml",
+      "sha256": "5078140248d3b65b6edc85d6d9fb37b77ebf305933e644b7315c9d81eae25a74"
+    },
+    {
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-identified-salvage/scripts/main.lua",
+      "sha256": "739a4686f710c007ac834d85dad6414da32fc7333193fae97eba8f76ea1f7511"
+    },
+    {
+      "path": "Tests/L337CoreTests/NativeIdentifiedSalvageJourneyTests.swift",
+      "sha256": "0ae66e2f1c99c1dee0412221d1e0ea455ef66e51cc8de4d1e0fa36cc5043f9cc"
+    },
+    {
+      "path": "Tests/L337CoreTests/NativeIdentifiedSalvageRecoveryTests.swift",
+      "sha256": "148f7e5f5fe13bb40de0c8484f05e71d4c562c89fd8d106019fd1e30e886055c"
+    },
+    {
+      "path": "Tests/L337CoreTests/NativeIdentifiedSalvageSaveTests.swift",
+      "sha256": "0633e9a92b1e3816dc98c843e0d49844f1b29b6fddda8477f41d4b9de7304c79"
+    },
+    {
+      "path": "docs/gameplay-design/approved/G09-IDENTIFIED-SALVAGE-COMPLETE-JOURNEY-DRAFT-20261020.md",
+      "sha256": "d7fa601e21d9f1572827e3d42e227b2661a0ffa00431d7c8294f219fe0ba1178"
+    },
+    {
+      "path": "docs/gameplay-design/approved/G09-ROOT-APPROVAL-20261020.json",
+      "sha256": "67c90964d08224aa1692c6b9d380d1b359bd58054f8caaafa34e9a1bd112f2ed"
+    },
+    {
+      "path": "docs/meridian/missions/gameplay/G09-IDENTIFIED-SALVAGE.md",
+      "sha256": "a8e2155be9e82dada1645a4a44248e5178791def52a62d5a374fedf2fa090afd"
+    }
+  ]
+}

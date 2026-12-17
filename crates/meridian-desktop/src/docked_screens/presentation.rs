@@ -1,9 +1,9 @@
 use super::{
     ChartLayout, Context, Control, Frame, Hit, Ink, Key, Label, Line, Marker, ModelPreview,
-    ObjectRecord, OfferQuantity, PlanetPreview, RangeRing, Rect, Review, Screen, Stamp, Viewport,
-    controller::DockedScreens, money,
+    NavigationBody, ObjectRecord, OfferQuantity, PlanetPreview, RangeRing, Rect, Review, Screen,
+    Stamp, Viewport, controller::DockedScreens, money,
 };
-use meridian_core::station_services::CommodityId;
+use meridian_core::{navigation::SystemId, station_services::CommodityId};
 
 fn fit(text: &str, width: f64) -> String {
     text.chars()
@@ -72,14 +72,29 @@ fn wrapped(text: &str, columns: usize) -> Vec<String> {
     }
     result
 }
-pub(super) fn paragraphs(f: &mut Frame, lines: &[String], area: Rect, scroll: usize) {
+const PARAGRAPH_ROW_HEIGHT: f64 = 18.0;
+
+fn paragraph_rows(area: Rect) -> usize {
+    (area.height / PARAGRAPH_ROW_HEIGHT).floor() as usize
+}
+
+pub(super) fn paragraphs(f: &mut Frame, lines: &[String], area: Rect, scroll: usize) -> usize {
     let columns = (area.width / 7.5).floor() as usize;
     let rows: Vec<_> = lines.iter().flat_map(|s| wrapped(s, columns)).collect();
-    let count = (area.height / 18.0).floor() as usize;
-    let start = scroll.min(rows.len().saturating_sub(count.max(1)));
+    let count = paragraph_rows(area);
+    let last_page = rows.len().saturating_sub(count.max(1));
+    let start = scroll.min(last_page);
     for (i, text) in rows.iter().skip(start).take(count).enumerate() {
-        label(f, text, area.x, area.y + i as f64 * 18.0, Ink::White, area);
+        label(
+            f,
+            text,
+            area.x,
+            area.y + i as f64 * PARAGRAPH_ROW_HEIGHT,
+            Ink::White,
+            area,
+        );
     }
+    last_page
 }
 fn start(selected: usize, count: usize, length: usize) -> usize {
     selected
@@ -107,16 +122,30 @@ fn empty_frame(
         hovered: None,
         search_active: false,
         hits: Vec::new(),
+        navigation_inputs: Vec::new(),
+        fact_page_rows: 1,
+        fact_last_page: 0,
         model_bounds: None,
     }
+}
+
+pub(crate) enum CommanderDesk {
+    Standard,
+    Survey(meridian_core::SurveyReview),
+    Contribution,
+    Venn,
 }
 
 pub(crate) fn commander_frame(
     profile: &crate::profile::Profile,
     v: Viewport,
     notice: Option<&str>,
+    desk: CommanderDesk,
+    extraction: Option<meridian_core::ExtractionReview>,
+    pell: Option<meridian_core::PellReview>,
+    isolation: Option<meridian_core::IsolationReview>,
 ) -> Frame {
-    use meridian_core::{FlightMode, navigation::OriginalNavigation};
+    use meridian_core::{ExtractionAction, FlightMode, navigation::OriginalNavigation};
 
     let mut f = empty_frame(
         v,
@@ -128,6 +157,32 @@ pub(crate) fn commander_frame(
         0,
     );
     let canvas = v.canvas();
+    if matches!(desk, CommanderDesk::Venn) {
+        label(
+            &mut f,
+            "THE GLASS MERIDIAN",
+            16.0,
+            10.0,
+            Ink::Yellow,
+            canvas,
+        );
+        let lines = [
+            "Captain Elara Venn | Avenor main orbital",
+            "Three crews nearly died without either pilot making a navigation error. I need measurements, not a convenient suspect.",
+            "Read both certified Renas clock beacons. Keep the original recorder through the investigation.",
+            "The fee is 4,800 CR after Venn receives the complete evidence and the original recorder at Avenor.",
+            "Enter Confirm commission | B Back",
+        ];
+        let area = Rect::new(16.0, 56.0, v.width - 32.0, v.height - 64.0);
+        let mut y = area.y;
+        for line in lines {
+            for row in wrapped(line, (area.width / 7.5) as usize) {
+                label(&mut f, row, area.x, y, Ink::White, area);
+                y += 18.0;
+            }
+        }
+        return f;
+    }
     label(&mut f, "COMMANDER DETAILS", 16.0, 10.0, Ink::Yellow, canvas);
     f.lines.push(Line {
         from: [16.0, 45.0],
@@ -135,6 +190,108 @@ pub(crate) fn commander_frame(
         ink: Ink::Cyan,
         clip: canvas,
     });
+    use meridian_core::SurveyAction;
+    let survey_text = match desk {
+        CommanderDesk::Survey(review) => Some(match review.action() {
+            SurveyAction::Accept => (
+                "Consent to orbital survey",
+                "Fly to Renas. Target calibration-a, b and c in order. Hold each in front view for 12 seconds at 250 to 1,500 m. Return to Avenor to claim 730 CR.",
+            ),
+            SurveyAction::Receive => (
+                "Submit the orbital survey",
+                "Avenor will receive the three readings, pay 730 CR and record your family trace.",
+            ),
+            SurveyAction::Cancel => (
+                "Cancel the orbital survey",
+                "Withdraw permission and close this contract without payment.",
+            ),
+        }),
+        _ => None,
+    };
+    if matches!(desk, CommanderDesk::Contribution) {
+        let lines = [
+            "CEDAMAR STATION BOARD",
+            "Cedamar Orbital Relief Reserve",
+            "Donate 500 CR from your wallet.",
+            "The reserve acknowledges the transfer.",
+            "No cash reward, refund or standing benefit.",
+            "Enter Donate | X Decline this hour",
+            "B Back",
+        ];
+        for (index, text) in lines.into_iter().enumerate() {
+            label(
+                &mut f,
+                text,
+                16.0,
+                67.0 + index as f64 * 20.0,
+                Ink::White,
+                canvas,
+            );
+        }
+        return f;
+    }
+    use meridian_core::IsolationAction;
+    use meridian_core::PellAction;
+    let isolation_text=isolation.map(|review| match review.action{
+        IsolationAction::Borrow=>("Borrow Lerr's isolation programmer","Carry the original one-tonne programmer to Renas. Select each feeder with Tab. Face its enclosure at 50-150 m, within 2 degrees and 1 m/s. Press Return to review, then Return to arm. Hold for 20 seconds and verify zero flow for one more second. Return the same programmer to Avenor for 970 CR."),
+        IsolationAction::Return=>("Return Lerr's programmer","Return the original tool. Lerr pays 970 CR for both verified feeders. An ended job returns the tool unpaid."),
+        IsolationAction::EndUnpaid=>("End external isolation work","End the job unpaid. At Lerr's desk the original tool returns immediately. Elsewhere it stays in your hold until you return it to Lerr."),
+    });
+    let pell_text=pell.map(|review|match review.action{
+        PellAction::Accept=>("Identified salvage permission","Avenor reserves two tonnes for the PELL depot. In Renas, select each detached package near the wreck cradle with your salvage targeting module. Align the lower scoop and recover both originals. Return them to this depot for 880 CR."),
+        PellAction::Receive=>("Return PELL depot property","Deliver the surviving originals. A complete, undamaged batch pays 880 CR and records the family trace."),
+        PellAction::Cancel=>("Cancel PELL permission","Return held depot property and release the remaining reservation without payment."),
+    });
+    let extraction_text=extraction.map(|review| match review.action {
+            ExtractionAction::Accept => (
+                "Measured extraction permit",
+                "Reserve 12 hold tonnes for Avenor field 5, rock 0. Use your fitted mining targeting module and laser. Scoop the first twelve original fragments and take them to Renas for grading. Delivery pays 890 CR.",
+            ),
+            ExtractionAction::Process => (
+                "Grade twelve measured fragments",
+                "Renas will convert each original tonne into its own graded product. Deliver the twelve products separately at the receiving desk.",
+            ),
+            ExtractionAction::Receive => (
+                "Deliver graded products",
+                "Renas will take custody of the twelve products, pay 890 CR and record the family trace.",
+            ),
+            ExtractionAction::Return => (
+                "Return the extraction permit",
+                "Avenor will recover the remaining contract property and close the permit without payment.",
+            ),
+        });
+    if let Some((title, detail)) = isolation_text
+        .or(pell_text)
+        .or(extraction_text)
+        .or(survey_text)
+    {
+        label(&mut f, title, 16.0, 67.0, Ink::Yellow, canvas);
+        let rows = wrapped(detail, ((v.width - 32.0) / 7.5) as usize);
+        for (i, row) in rows.iter().enumerate() {
+            label(
+                &mut f,
+                row,
+                16.0,
+                93.0 + i as f64 * 18.0,
+                Ink::White,
+                canvas,
+            );
+        }
+        let bottom = 112.0 + rows.len() as f64 * 18.0;
+        label(
+            &mut f,
+            "Enter Confirm | B Back",
+            16.0,
+            bottom,
+            Ink::Cyan,
+            canvas,
+        );
+        if let Some(message) = notice {
+            label(&mut f, message, 16.0, bottom + 24.0, Ink::Orange, canvas);
+        }
+        return f;
+    }
+    let trade_lead = profile.playing() && profile.world.hollow_manifest_trade_lead();
     let controls = if !profile.playing() {
         label(
             &mut f,
@@ -163,7 +320,7 @@ pub(crate) fn commander_frame(
         let location = system.map_or_else(
             || "Unknown system".into(),
             |id| {
-                OriginalNavigation::bundled()
+                OriginalNavigation::for_galaxy(id.galaxy)
                     .and_then(|catalogue| catalogue.system(id))
                     .map_or_else(
                         |_| format!("Galaxy {} / System {}", id.galaxy, id.system),
@@ -172,6 +329,7 @@ pub(crate) fn commander_frame(
             },
         );
         let status = match (berth, snapshot.mode) {
+            (Some(_), _) if world.at_remote_utility() => "Docked at Dhole Haven utility",
             (Some(_), _) => "Docked at main station",
             (None, FlightMode::Launching) => "Launching",
             (None, FlightMode::Flight)
@@ -214,23 +372,149 @@ pub(crate) fn commander_frame(
                 canvas,
             );
         }
+        if trade_lead {
+            label(
+                &mut f,
+                "THE HOLLOW MANIFEST | Sale recorded",
+                16.0,
+                147.0,
+                Ink::Yellow,
+                canvas,
+            );
+            label(
+                &mut f,
+                "Narargan | Galaxy 2 unavailable",
+                16.0,
+                163.0,
+                Ink::White,
+                canvas,
+            );
+        }
         if berth.is_some() {
             label(
                 &mut f,
                 "1 Galaxy | 2 System | 3 Showroom | 4 Market | 5 Equipment",
                 16.0,
-                155.0,
+                if trade_lead { 181.0 } else { 155.0 },
                 Ink::Cyan,
                 canvas,
             );
-            "L Launch | I Mission details | 7 Trade goal | Ctrl+S Save | Ctrl+R Reload"
+            if world.review_mutual_contribution().is_some() {
+                "R Cedamar relief (500 CR) | L Launch | I Missions | 7 Trade goal"
+            } else if berth
+                .is_some_and(|dock| dock.system() == meridian_core::navigation::SystemId::AVENOR)
+            {
+                if world.wayfarer_induction_offer().is_some() {
+                    "W Wayfarer desk | V Captain Venn | L Launch | I Missions | 7 Trade goal"
+                } else {
+                    "V Captain Venn | L Launch | I Missions | 7 Trade goal"
+                }
+            } else {
+                "L Launch | I Mission details | 7 Trade goal | Ctrl+S Save | Ctrl+R Reload"
+            }
         } else {
             "Enter Resume flight | Ctrl+S Save | Ctrl+R Reload"
         }
     };
-    label(&mut f, controls, 16.0, 175.0, Ink::Cyan, canvas);
+    let controls_top = if trade_lead { 199.0 } else { 175.0 };
+    label(&mut f, controls, 16.0, controls_top, Ink::Cyan, canvas);
+    let mut notice_top = controls_top + 24.0;
+    if profile.playing() && !profile.is_medusa_preview() {
+        let world = &profile.world;
+        for (action, key) in [
+            (
+                IsolationAction::Borrow,
+                "Shift+V Review external isolation work",
+            ),
+            (
+                IsolationAction::Return,
+                "Shift+V Return original programmer",
+            ),
+            (
+                IsolationAction::EndUnpaid,
+                "Shift+Y Review ending isolation work",
+            ),
+        ] {
+            if world.review_isolation(action).is_some() {
+                label(&mut f, key, 16., notice_top, Ink::Cyan, canvas);
+                notice_top += 20.;
+            }
+        }
+        for (action, text) in [
+            (PellAction::Accept, "J Review identified salvage"),
+            (PellAction::Receive, "J Review PELL delivery"),
+            (PellAction::Cancel, "K Review unpaid PELL return"),
+        ] {
+            if world.review_pell(action).is_some() {
+                label(&mut f, text, 16., notice_top, Ink::Cyan, canvas);
+                notice_top += 20.;
+            }
+        }
+        if let Some(review) = world.next_extraction_review() {
+            let title = match review.action {
+                ExtractionAction::Accept => "M Review measured extraction permit",
+                ExtractionAction::Process => "M Review Renas grading",
+                ExtractionAction::Receive => "M Review product delivery",
+                ExtractionAction::Return => unreachable!(),
+            };
+            label(&mut f, title, 16.0, notice_top, Ink::Cyan, canvas);
+            notice_top += 20.0;
+        }
+        if world
+            .review_measured_extraction(ExtractionAction::Return)
+            .is_some()
+        {
+            label(
+                &mut f,
+                "U Review unpaid permit return",
+                16.0,
+                notice_top,
+                Ink::Cyan,
+                canvas,
+            );
+            notice_top += 20.0;
+        }
+        let survey_status = if world
+            .review_consented_survey(SurveyAction::Receive)
+            .is_some()
+        {
+            Some("Y Submit orbital survey | X Review cancellation")
+        } else if world
+            .review_consented_survey(SurveyAction::Accept)
+            .is_some()
+        {
+            Some("Y Review orbital survey permission")
+        } else if world
+            .review_consented_survey(SurveyAction::Cancel)
+            .is_some()
+        {
+            Some("X Review orbital survey cancellation")
+        } else {
+            world.survey_permission_hint()
+        };
+        if let Some(lost) = world.survey_unread_loss() {
+            label(
+                &mut f,
+                format!("Survey target {lost} lost. Return to Avenor to cancel."),
+                16.0,
+                notice_top,
+                Ink::Orange,
+                canvas,
+            );
+            notice_top += 20.0;
+        }
+        if let Some(status) = survey_status {
+            label(&mut f, status, 16.0, notice_top, Ink::Cyan, canvas);
+            notice_top += 20.0;
+        }
+    }
     if let Some(notice) = notice {
-        let area = Rect::new(16.0, 199.0, v.width - 32.0, v.height - 231.0);
+        let area = Rect::new(
+            16.0,
+            notice_top,
+            v.width - 32.0,
+            (v.height - notice_top - 32.0).max(0.0),
+        );
         for (index, row) in wrapped(notice, (area.width / 7.5) as usize)
             .into_iter()
             .enumerate()
@@ -262,8 +546,22 @@ pub(crate) fn commander_frame(
 
 pub(super) fn project(s: &DockedScreens, c: &Context<'_>, v: Viewport) -> Frame {
     let mut f = empty_frame(v, Some(s.screen), c.stamp, s.ui_revision);
+    if matches!(s.screen, Screen::Galaxy | Screen::System) {
+        f.navigation_inputs = c
+            .navigation_bodies
+            .iter()
+            .filter(|body| body.id.system == s.selected_world)
+            .cloned()
+            .collect();
+    }
     f.hovered = s.hovered;
     f.search_active = s.searching;
+    if let Some(card) = &s.benchmark
+        && c.world.current_dock_context().is_some()
+    {
+        card.project(&mut f);
+        return f;
+    }
     let canvas = v.canvas();
     label(
         &mut f,
@@ -511,7 +809,8 @@ fn chart(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
         layout.details.width,
         (layout.details.height - 25.0).max(0.0),
     );
-    paragraphs(f, &fields, details, s.scroll);
+    f.fact_page_rows = paragraph_rows(details).max(1) as i32;
+    f.fact_last_page = paragraphs(f, &fields, details, s.scroll);
     let search_button = Rect::new(layout.plot.x + 4.0, layout.plot.y + 4.0, 100.0, 21.0);
     button(f, "Find world", search_button, Control::Search, true, None);
     button(
@@ -541,7 +840,9 @@ fn chart(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
         "Plan route",
         Rect::new(info.x - 106.0, info.y, 102.0, 21.0),
         Control::Key(Key::Route),
-        c.route_targets.contains(&s.selected_world) && !c.paused,
+        (c.route_targets.contains(&s.selected_world)
+            || c.world.field_relief_route().contains(&s.selected_world))
+            && !c.paused,
         Some("This chart destination has no supported route or the game is paused"),
     );
     if s.searching {
@@ -673,12 +974,31 @@ fn world_details(s: &DockedScreens, c: &Context<'_>) -> Vec<String> {
             None => rows.push("Distance/routes unavailable across galaxies".into()),
         }
     }
-    rows.push(if c.route_targets.contains(&w.id) {
-        "Route available for review".into()
-    } else {
-        "Reference only: travel to this system is unavailable".into()
-    });
+    rows.push(
+        if c.route_targets.contains(&w.id) || c.world.field_relief_route().contains(&w.id) {
+            "Route available for review".into()
+        } else {
+            "Reference only: travel to this system is unavailable".into()
+        },
+    );
+    let mut destinations = c.navigation_bodies.iter().filter(|b| b.id.system == w.id);
+    if let Some(first) = destinations.next() {
+        rows.push(format!(
+            "Local destinations: {} (System tab)",
+            1 + destinations.count()
+        ));
+        rows.push(first.name.clone());
+        rows.push(position_text(first));
+    }
     rows
+}
+fn position_text(body: &NavigationBody) -> String {
+    if body.position_world.into_iter().all(f64::is_finite) {
+        let [x, y, z] = body.position_world;
+        format!("Local XYZ: {x:.0}, {y:.0}, {z:.0}")
+    } else {
+        "Station-local position unavailable".into()
+    }
 }
 fn system(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
     let full_body = f.viewport.body();
@@ -699,34 +1019,64 @@ fn system(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
         .iter()
         .filter(|b| b.id.system == s.selected_world)
         .collect();
-    let body_rows = (bodies.len().min(3) as f64) * 22.0 + if bodies.len() > 3 { 22.0 } else { 0.0 };
-    paragraphs(
-        f,
-        &world_details(s, c),
-        Rect::new(
-            body.x,
-            body.y,
-            body.width,
-            (body.height - 32.0 - body_rows).max(0.0),
-        ),
-        s.scroll,
+    let body_rows = (bodies.len().min(3) as f64) * 22.0
+        + if bodies.len() > 3 { 22.0 } else { 0.0 }
+        + if bodies.is_empty() { 0.0 } else { 22.0 };
+    let facts = Rect::new(
+        body.x,
+        body.y,
+        body.width,
+        (body.height - 32.0 - body_rows).max(0.0),
     );
-    let body_start = start(s.body_index, 3, bodies.len());
+    f.fact_page_rows = paragraph_rows(facts).max(1) as i32;
+    f.fact_last_page = paragraphs(f, &world_details(s, c), facts, s.scroll);
+    let binding = |key| {
+        c.bindings
+            .iter()
+            .find(|hint| hint.key == key)
+            .map(|hint| hint.label)
+    };
+    let selected = s.body_index.min(bodies.len().saturating_sub(1));
+    if let Some(target) = bodies.get(selected) {
+        let mut position = position_text(target);
+        if target.can_target
+            && !c.paused
+            && let Some(key) = binding(Key::BodyRoute)
+        {
+            position = format!("{position} | {key} cue");
+        }
+        label(
+            f,
+            position,
+            body.x,
+            body.y + body.height - 30.0 - body_rows,
+            Ink::Yellow,
+            body,
+        );
+    }
+    let body_start = start(selected, 3, bodies.len());
     for (index, target) in bodies.iter().skip(body_start).take(3).enumerate() {
         f.navigation_cues.push((*target).clone());
-        let text = target
+        let description = target
             .distance_world
             .filter(|d| d.is_finite() && *d >= 0.0)
             .map_or_else(
                 || target.name.clone(),
-                |d| format!("{}: {d:.0} world units", target.name),
+                |d| format!("{}: {d:.0} m", target.name),
             );
         button(
             f,
-            &text,
+            &format!(
+                "{} {description}",
+                if body_start + index == selected {
+                    ">"
+                } else {
+                    " "
+                }
+            ),
             Rect::new(
                 body.x,
-                body.y + body.height - 30.0 - body_rows + index as f64 * 22.0,
+                body.y + body.height - 8.0 - body_rows + index as f64 * 22.0,
                 body.width,
                 20.0,
             ),
@@ -736,9 +1086,12 @@ fn system(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
         );
     }
     if bodies.len() > 3 {
+        let button_title = |name: &str, key| {
+            binding(key).map_or_else(|| name.to_owned(), |hint| format!("{name} ({hint})"))
+        };
         button(
             f,
-            "Previous target",
+            &button_title("Prev target", Key::PreviousBody),
             Rect::new(
                 body.x,
                 body.y + body.height - 52.0,
@@ -751,7 +1104,7 @@ fn system(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
         );
         button(
             f,
-            "Next target",
+            &button_title("Next target", Key::NextBody),
             Rect::new(
                 body.x + body.width / 2.0,
                 body.y + body.height - 52.0,
@@ -763,12 +1116,99 @@ fn system(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
             None,
         );
     }
+    let local_service = c.world.current_dock_context().is_some_and(|dock| {
+        dock.system() == s.selected_world
+            && [SystemId::CEDAMAR, SystemId::CELALEN].contains(&dock.system())
+    });
+    let relief_site = c.world.current_dock_context().is_some_and(|dock| {
+        dock.system() == s.selected_world
+            && (dock.system() == SystemId::AVENOR || c.world.at_remote_utility())
+    });
+    let recorder_site = local_service && s.selected_world == SystemId::CEDAMAR;
+    if recorder_site {
+        button(
+            f,
+            "SENN recorder (O)",
+            Rect::new(body.x, body.y + body.height - 53., 166., 24.),
+            Control::Key(Key::RecorderDesk),
+            !c.paused,
+            None,
+        );
+        if c.world.recorder_permitted() {
+            button(
+                f,
+                "Cancel permit",
+                Rect::new(body.x + 170., body.y + body.height - 53., 125., 24.),
+                Control::Key(Key::CancelRecorder),
+                !c.paused,
+                None,
+            );
+        }
+    }
+    if relief_site {
+        button(
+            f,
+            "Field relief (U)",
+            Rect::new(body.x + 164.0, body.y + body.height - 26.0, 160.0, 24.0),
+            Control::Key(Key::ReliefDesk),
+            !c.paused,
+            None,
+        );
+    }
+    let width = if local_service {
+        ((body.width - 12.0) / 4.0).min(154.0)
+    } else {
+        160.0
+    };
+    if local_service {
+        button(
+            f,
+            "Seeds (I)",
+            Rect::new(
+                body.x + 3.0 * (width + 4.0),
+                body.y + body.height - 26.0,
+                width,
+                24.0,
+            ),
+            Control::Key(Key::Seeds),
+            !c.paused,
+            None,
+        );
+        button(
+            f,
+            "Repair (J)",
+            Rect::new(
+                body.x + 2.0 * (width + 4.0),
+                body.y + body.height - 26.0,
+                width,
+                24.0,
+            ),
+            Control::Key(Key::RepairDesk),
+            !c.paused,
+            None,
+        );
+        button(
+            f,
+            "Clinic (K)",
+            Rect::new(
+                body.x + width + 4.0,
+                body.y + body.height - 26.0,
+                width,
+                24.0,
+            ),
+            Control::Key(Key::Clinic),
+            !c.paused,
+            None,
+        );
+    }
     button(
         f,
         "Review route",
-        Rect::new(body.x, body.y + body.height - 26.0, 160.0, 24.0),
+        Rect::new(body.x, body.y + body.height - 26.0, width, 24.0),
         Control::Key(Key::Route),
-        c.route_targets.contains(&s.selected_world) && !c.paused,
+        (c.route_targets.contains(&s.selected_world)
+            || c.world.field_relief_route().contains(&s.selected_world))
+            && !c.paused,
         Some("This scene/route is not admitted or the game is paused"),
     );
 }
@@ -1318,7 +1758,12 @@ fn equipment(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
     };
     let contract_service = matches!(
         panel.selected_slot.as_str(),
-        "passenger-service" | "sealed-dispatch" | "bonded-freight"
+        "passenger-service"
+            | "sealed-dispatch"
+            | "bonded-freight"
+            | "orbital-outlook"
+            | "orbital-evacuation"
+            | "custody-rescue"
     );
     let mut lines = vec![
         row.group.clone(),

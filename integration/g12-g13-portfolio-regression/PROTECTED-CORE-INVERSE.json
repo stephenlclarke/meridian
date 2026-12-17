@@ -1,0 +1,16 @@
+{
+  "base": "337dfd96861f06026f1af00c84ef942803b67576",
+  "files": {
+    "flight/mining/tests.rs": {
+      "beforeSHA256": "621c30150124aae3c7fa2b98b058b622b3b938c1253e491b0c10d106080905e5",
+      "afterSHA256": "cf90e115b7036429790330c6faae800bc63baeb8a0c847e6c988fab5208a81c1",
+      "hunks": [
+        {
+          "offset": 42471,
+          "before": "",
+          "after": "#[test]\nfn measured_extraction_and_three_wayfarer_families_share_one_earned_hold() {\n    use crate::flight::solar::tests::{journey_by_clinic_corridor, journey_to_orbital};\n    use crate::{ClinicAction, ExtractionAction, RepairAction};\n\n    let bytes = include_bytes!(\n        \"../../../../../integration/g12-measured-extraction/renas-before-grading.meridian\"\n    );\n    let mut world = ok(World::from_save_bytes(bytes));\n    let process = some(world.review_measured_extraction(ExtractionAction::Process));\n    ok(world.publish_measured_extraction(process, |_| Ok::<_, String>(())));\n    let opening_hold = some(world.service_snapshot()).used_tonnes;\n    assert_eq!(world.measured_extraction_products().len(), 12);\n    ok(world.request_refuel(world.snapshot().tick));\n    for system in [91, 109, 61, 152, 98, 85] {\n        journey_by_clinic_corridor(&mut world, SystemId { galaxy: 0, system });\n    }\n\n    let repair = ok(world.review_repair(RepairAction::Collect));\n    ok(world.prepare_repair(repair)).commit();\n    let clinic = ok(world.review_clinic(ClinicAction::Collect));\n    ok(world.prepare_clinic(clinic)).commit();\n    assert_eq!(some(world.service_snapshot()).used_tonnes, opening_hold + 3);\n    assert_eq!(world.original_service_occupancy().1, 3);\n    assert!(world.review_clinic(ClinicAction::Collect).is_err());\n\n    let relief = some(world.review_mutual_contribution());\n    let cash = world.credits_tenths();\n    let saved = ok(world.save_bytes());\n    assert!(\n        world\n            .publish_mutual_contribution(relief, true, |_| -> Result<(), String> {\n                panic!(\"a fourth service cannot publish a contribution\")\n            })\n            .is_err()\n    );\n    assert_eq!(ok(world.save_bytes()), saved);\n    ok(world.publish_mutual_contribution(relief, false, |_| Ok::<_, String>(())));\n    let mut world = cold(&world);\n    assert_eq!(world.credits_tenths(), cash);\n    assert_eq!(world.mutual_contribution_count(), 0);\n    assert!(world.review_mutual_contribution().is_none());\n\n    journey_to_orbital(&mut world, SystemId::CELALEN, true);\n    for _ in 0..2 {\n        let handover = ok(world.review_clinic_desk());\n        ok(world.prepare_clinic(handover)).commit();\n    }\n    let seed = ok(world.review_seed_transfer(ClinicAction::Collect));\n    ok(world.prepare_clinic(seed)).commit();\n    let world = cold(&world);\n    assert_eq!(some(world.service_snapshot()).used_tonnes, opening_hold + 5);\n    assert_eq!(world.original_service_occupancy().1, 3);\n    let products = world.measured_extraction_products();\n    assert_eq!(products.len(), 12);\n    assert!(\n        products\n            .iter()\n            .all(|p| p.custody == crate::ExtractionCustody::Held)\n    );\n}\n\n"
+        }
+      ]
+    }
+  }
+}

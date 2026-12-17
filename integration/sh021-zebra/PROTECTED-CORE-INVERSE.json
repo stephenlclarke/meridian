@@ -1,0 +1,32 @@
+{
+  "base": "05d135103ca6f9cf86f8ed3661a36e148179752d",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "7f32f2219df318a39f2eb9231516b6a1bcae62a6f1124e63d630b1e0628f6087",
+      "afterSHA256": "d142884dbc628813cb6e842e44024a97145eb3a8507ceb5c5db86f0186994aa8",
+      "hunks": [
+        {
+          "offset": 685,
+          "before": "",
+          "after": "pub use goshawk_validation::ZebraApproachSnapshot;\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "702b2cc7b0aac3d994011eff387bca0b13bcb93217c528240b628a008f8f60c1",
+      "afterSHA256": "df45b0fef7bbaef2be19f9ff78ea3b4a129df67808bdc07a52f6d75e2da8b785",
+      "hunks": [
+        {
+          "offset": 2846,
+          "before": "",
+          "after": "pub mod zebra;\n"
+        },
+        {
+          "offset": 3025,
+          "before": "",
+          "after": "pub use flight::ZebraApproachSnapshot;\n"
+        }
+      ]
+    }
+  }
+}

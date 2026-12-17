@@ -140,13 +140,13 @@ fn validate(snapshot: Snapshot, belt: &BeltSnapshot) -> Result<(), String> {
         }
         ids |= 1 << ordinal;
     }
-    for (i, ore) in belt.pending_ore.iter().enumerate() {
+    for (i, ore) in belt.physical_ore.iter().enumerate() {
         if ore.id.asteroid().system() != nav.system
             || ore.quantity != 1
             || !finite(ore.position)
             || !finite(ore.velocity)
             || ore.vertices().into_iter().any(|p| !finite(p))
-            || belt.pending_ore[..i].iter().any(|old| old.id == ore.id)
+            || belt.physical_ore[..i].iter().any(|old| old.id == ore.id)
         {
             return Err("invalid physical ore fragment".into());
         }
@@ -212,7 +212,7 @@ pub fn append(
             }
         }
     }
-    for ore in &belt.pending_ore {
+    for ore in &belt.physical_ore {
         let vertices = ore.vertices();
         let base = match ore.commodity {
             meridian_core::station_services::CommodityId::Gold => [0.95, 0.65, 0.19],
@@ -220,7 +220,7 @@ pub fn append(
             meridian_core::station_services::CommodityId::Alloys => [0.46, 0.69, 0.78],
             _ => [0.68, 0.42, 0.26],
         };
-        for (index, face) in ASTEROID_FACES.into_iter().enumerate() {
+        for (index, face) in ore.faces().into_iter().enumerate() {
             let color = base.map(|v| v * (0.55 + 0.10 * (index % 4) as f32));
             for world in face.map(|i| vertices[i]) {
                 let view = camera

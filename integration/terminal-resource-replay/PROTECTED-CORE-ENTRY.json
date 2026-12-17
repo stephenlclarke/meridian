@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "id": "terminal-resource-replay",
+  "kind": "inverse",
+  "undoBefore": [
+    "equipment-solar-scoops",
+    "equipment-stock-ecm",
+    "equipment-stock-ecm-field",
+    "equipment-stock-shield",
+    "fleet-medusa-lasers",
+    "fleet-xyzzy-medusa",
+    "g09-identified-salvage",
+    "g11-external-isolation",
+    "mounted-laser-custody",
+    "mounted-naval-replay",
+    "ordinary-field-relief",
+    "ordinary-record-recovery",
+    "passenger-mission-composition",
+    "player-laser-fittings",
+    "retained-interception-clock",
+    "retained-mining-controls",
+    "scanner-preview"
+  ],
+  "undoAfter": [],
+  "manifest": "integration/terminal-resource-replay/PROTECTED-CORE-INVERSE.json",
+  "sha256": "7ae852f44df64209324e1951176ae427f6c9b49ccb25b8046031c9aea2b22ebd",
+  "base": "f31b296d11cfcde221ce82fb8b1f5af29573486e",
+  "label": "terminal physical resource replay"
+}

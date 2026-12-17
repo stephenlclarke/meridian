@@ -1,0 +1,72 @@
+{
+  "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+  "tree": "68fec574df12ddf74acb14747e0dd6839f478642",
+  "files": [
+    {
+      "path": "Sources/L337Core/NativeOrbitalOutlookJourney.swift",
+      "blob": "b333128140c38bc955321d896698d9af66d268fb",
+      "bytes": 13827,
+      "sha256": "17d97882fdedcb0813c88fc73121a00b7fb7fb626c4112346a6cedaf358f2dd9"
+    },
+    {
+      "path": "Sources/L337Core/NativeOrbitalOutlookJourneyBoard.swift",
+      "blob": "23f4c389e9bd73265227b0ce99e6892e68f19f1a",
+      "bytes": 20358,
+      "sha256": "5182d2afe08cb8067d6a4c2e57682a0b27baa4f7c76104e1ea5593d0e920d3b4"
+    },
+    {
+      "path": "Sources/L337Core/NativeOrbitalOutlookJourneySave.swift",
+      "blob": "012df83ba55cb7e9daf64615c333cdf8f98f6705",
+      "bytes": 25467,
+      "sha256": "5f585813b6c803139878d6062fe6626ff4d1aadc57c18a2918d5c5d226d30410"
+    },
+    {
+      "path": "Sources/L337Core/NativeOrbitalOutlookMarkerLoss.swift",
+      "blob": "8539e0055d2eea655d7f81f04c2234d468dc7c3a",
+      "bytes": 1350,
+      "sha256": "3f9ab4f137b6712cfdd2eca0392beb803ad8c12e38fe2734fe95c72294169c8b"
+    },
+    {
+      "path": "Sources/L337Core/NativeOrbitalOutlookScan.swift",
+      "blob": "8b680e27764a20290169c2ec0613a27dc4d39877",
+      "bytes": 25078,
+      "sha256": "98c175b03ed7abc15fdbbcc825c0d11938fc83b22ff49b79411fbe0efc1293c7"
+    },
+    {
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-orbital-outlook/manifest.toml",
+      "blob": "49d5b81ec662b9d0892c1129334ff22b63db4649",
+      "bytes": 2980,
+      "sha256": "c02de836274decdb293d54229a12ab676948ef91898970880f0cf2d876d0f3e8"
+    },
+    {
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-orbital-outlook/scripts/main.lua",
+      "blob": "548f882d17905db48ce8ded2173df5ceb679268f",
+      "bytes": 672,
+      "sha256": "62a29aa122e1d2f6f121aa5b4ee1be8534a63aa3361e3c20d691ad9140a776af"
+    },
+    {
+      "path": "Tests/L337CoreTests/NativeOrbitalOutlookJourneyTests.swift",
+      "blob": "039b36e85beb1310ed1211692fea8abe735d7c44",
+      "bytes": 15252,
+      "sha256": "393b5b72e29260f14a08cc8c2f759d1d5e4a1dbd99dfe32da72b9fd0bde2d43b"
+    },
+    {
+      "path": "Tests/L337CoreTests/NativeOrbitalOutlookMarkerLossTests.swift",
+      "blob": "f5a3076bc8f599e0289392a85ac3d21411a72b3d",
+      "bytes": 11922,
+      "sha256": "12c4eeebf2edc4d06ca2532dd18e9dca4143ccacf9a560d0669e5458a6476718"
+    },
+    {
+      "path": "Tests/L337CoreTests/NativeOrbitalOutlookScanTests.swift",
+      "blob": "5cc644d1c55223dd5ad23449b5d755ffa7a0674b",
+      "bytes": 24927,
+      "sha256": "b356ca2daf521c308854fdf7c6dc36cd5ad09c66ef58d84d2c31480caa05d7e4"
+    },
+    {
+      "path": "docs/meridian/missions/gameplay/G05-ORBITAL-OUTLOOK.md",
+      "blob": "4144131adf851d6dd7bd786e4a2217ddef027d41",
+      "bytes": 8685,
+      "sha256": "18127b62a30fd1298ab5c98915e65613922dc03a332bd986c32740a19c257db6"
+    }
+  ]
+}

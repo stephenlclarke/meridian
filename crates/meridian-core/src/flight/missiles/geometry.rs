@@ -42,7 +42,7 @@ fn cross(a: Vec3, b: Vec3) -> Vec3 {
         a.x * b.y - a.y * b.x,
     )
 }
-pub(super) fn pose(position: Vec3, direction: Vec3) -> Option<RigidPose> {
+pub(in crate::flight) fn pose(position: Vec3, direction: Vec3) -> Option<RigidPose> {
     let z = unit(direction)?;
     let up = if z.y.abs() > 0.99 {
         Vec3::new(1.0, 0.0, 0.0)

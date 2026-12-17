@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "c01-charter-trial",
+  "undoBefore": [
+    "c01-charter-bench",
+    "freight-cargo-bay-history",
+    "trade-lesson-review-repair"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/c01-charter-trial/PROTECTED-CORE-INVERSE.json",
+  "base": "4de52ee8d81a63b25aea1a7a67e45a9b43a658ec",
+  "label": "Charter three-channel repeater trial",
+  "sha256": "fb409d59ab48dc120b16b0a55fe990ae8ed2d96c25575f164d682a95abf14563"
+}

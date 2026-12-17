@@ -7,19 +7,45 @@ use meridian_core::{
     World,
     save::{MAX_SAVE_FILE_BYTES, MAX_SOLAR_HISTORY_BYTES},
 };
+use meridian_missions::{
+    MAX_FLIGHT_PUBLICATION_BYTES, Pack, decode_flight_publication, is_flight_publication,
+};
 use std::{io, path::PathBuf};
+
+mod mission_publication;
+use mission_publication::ProfileStore;
 
 pub(crate) const FREIGHT_SAVE_WARNING: &str = "Save sync failed. Check save.";
 pub struct Profile {
     pub world: World,
     pub session: Session,
-    store: Option<Store>,
+    store: Option<ProfileStore>,
     playing: bool,
     has_save: bool,
     new_armed: bool,
 }
 
 impl Profile {
+    pub(crate) fn collect_rescue_body(&mut self) -> Result<String, String> {
+        let store = self.store.as_ref().ok_or("No profile storage")?;
+        let (body, published) = self
+            .world
+            .publish_rescue_intake(|bytes| store.save(bytes, MAX_SAVE_FILE_BYTES))?;
+        self.has_save = true;
+        self.session.invalidate();
+        publication_message(
+            published,
+            format!(
+                "{} aboard. {}",
+                body.name(),
+                if body == meridian_core::RescueBody::EmergencyRecord {
+                    "Fly to Celalen for reception."
+                } else {
+                    "Return to Cedamar care."
+                }
+            ),
+        )
+    }
     pub(crate) fn open_medusa_preview(
         directory: PathBuf,
     ) -> Result<Self, Box<dyn std::error::Error>> {
@@ -32,7 +58,7 @@ impl Profile {
         Ok(Self {
             world,
             session: Session::default(),
-            store: Some(store),
+            store: Some(ProfileStore::new(store)),
             playing: true,
             has_save: saved.is_some(),
             new_armed: false,
@@ -75,7 +101,7 @@ impl Profile {
 
     pub fn open(directory: PathBuf) -> Result<Self, Box<dyn std::error::Error>> {
         let store = Store::open(directory)?;
-        let has_save = !matches!(store.load(MAX_SAVE_FILE_BYTES), Ok(None));
+        let has_save = !matches!(store.load(MAX_FLIGHT_PUBLICATION_BYTES), Ok(None));
         Self::with_store(store, has_save)
     }
 
@@ -83,7 +109,7 @@ impl Profile {
         Ok(Self {
             world: World::at_original_station()?,
             session: Session::default(),
-            store: Some(store),
+            store: Some(ProfileStore::new(store)),
             playing: false,
             has_save,
             new_armed: false,
@@ -95,7 +121,7 @@ impl Profile {
         seed: u64,
     ) -> Result<(Self, Option<String>), Box<dyn std::error::Error>> {
         let store = Store::open(directory)?;
-        let slot = store.load(MAX_SAVE_FILE_BYTES);
+        let slot = store.load(MAX_FLIGHT_PUBLICATION_BYTES);
         let mut profile = Self::with_store(store, !matches!(&slot, Ok(None)))?;
         let result = match slot {
             Ok(None) => profile.new_commander(seed).map(|_| ()),
@@ -113,13 +139,32 @@ impl Profile {
         let frame = world
             .mule_actor_snapshot()
             .ok_or("Missing actual Mule World scenario")?;
-        if world.mule_observer_pose(&frame).is_none()
-            || world.commander_id().is_some()
+        if world.mule_observer_pose(&frame).is_none() {
+            return Err("Invalid Mule validation observer".into());
+        }
+        Self::validation_profile(world)
+    }
+
+    #[cfg(feature = "medusa-contact-validation")]
+    pub(crate) fn medusa_validation(world: World) -> Result<Self, String> {
+        let frame = world
+            .medusa_validation_frame()
+            .ok_or("Missing Medusa contact trial")?;
+        if !world.medusa_validation_frame_is_current(&frame) {
+            return Err("Invalid Medusa contact trial publication".into());
+        }
+        Self::validation_profile(world)
+    }
+
+    fn validation_profile(world: World) -> Result<Self, String> {
+        if world.commander_id().is_some()
             || world.player_ship_id().is_some()
             || world.traffic_snapshot().is_some()
             || world.save_bytes().is_ok()
         {
-            return Err("Internal Mule scenario must have no commander, ordinary population or save authority".into());
+            return Err(
+                "Internal validation cannot have a commander, ordinary population or save".into(),
+            );
         }
         Ok(Self {
             world,
@@ -136,12 +181,84 @@ impl Profile {
     fn require_profile(&self) -> Result<(), String> {
         if self.is_internal_validation() {
             return Err(
-                "Internal Mule validation has no commander/profile/save or gameplay commands"
-                    .into(),
+                "Internal validation has no commander/profile/save or gameplay commands".into(),
             );
         }
         Ok(())
     }
+    pub(crate) fn collect_wayfarer_recorder(&mut self) -> Result<Option<String>, String> {
+        let Some(store) = self.store.as_ref() else {
+            return Ok(None);
+        };
+        let Some(published) = self.world.publish_wayfarer_recorder(|bytes| {
+            store
+                .save(bytes, MAX_SAVE_FILE_BYTES)
+                .map_err(|e| e.to_string())
+        })?
+        else {
+            return Ok(None);
+        };
+        self.has_save = true;
+        publication_message(
+            published,
+            "Original Cevilis recorder aboard (1 t). The two crew remain on their launch.".into(),
+        )
+        .map(Some)
+    }
+    pub(crate) fn confirm_wayfarer_commission(&mut self) -> Result<String, String> {
+        let review = self
+            .session
+            .c08_review
+            .take()
+            .ok_or("Review Senn’s commission first.")?;
+        let store = self
+            .store
+            .as_ref()
+            .ok_or("Open a writable commander save first.")?;
+        let action = review.action();
+        let published = self.world.confirm_wayfarer_induction(&review, |bytes| {
+            store
+                .save(bytes, MAX_SAVE_FILE_BYTES)
+                .map_err(|err| err.to_string())
+        })?;
+        self.has_save = true;
+        publication_message(
+            published,
+            match action {
+                meridian_core::InductionAction::AuthoriseUtility => "Enron authorised external maintenance. Its crew retains all three service kits.",
+                meridian_core::InductionAction::ReceiveCrew => "Enmadan received both crew and the recorder. The unused fuel escrow returned to Cevilis.",
+                meridian_core::InductionAction::EscortCrew => {
+                    "Cevilis registered the marked rescue launch and its two crew for Enmadan."
+                }
+                meridian_core::InductionAction::ReceiveArk => {
+                    "Lareria received the ark consignment. Original vault key returned."
+                }
+                meridian_core::InductionAction::RegisterArk => {
+                    "Original SH061 seed ark registered at Enlirin."
+                }
+                meridian_core::InductionAction::BorrowVaultKey => {
+                    "Enlirin's custodian has loaned you the original vault key for Lareria."
+                }
+                meridian_core::InductionAction::CollectCassette => {
+                    "Original failed Enmadan cassette aboard. Return it to Renas."
+                }
+                meridian_core::InductionAction::RepairAndReturn => {
+                    "Relay continuity restored. Enmadan received its original cassette."
+                }
+                meridian_core::InductionAction::Accept => {
+                    "Commission filed. Report to the Renas clinic."
+                }
+                meridian_core::InductionAction::Collect => {
+                    "Original sealed clinic sample aboard. Deliver it to Navidor."
+                }
+                meridian_core::InductionAction::Receive => {
+                    "Navidor received the sample. Continue to Enmadan."
+                }
+            }
+            .into(),
+        )
+    }
+
     pub fn playing(&self) -> bool {
         self.playing
     }
@@ -248,6 +365,9 @@ impl Profile {
             store.set_preserving_previous_save(self.has_save);
         }
         self.world = world;
+        if let Some(store) = &mut self.store {
+            store.script = None;
+        }
         self.session = Session::default();
         self.playing = true;
         self.new_armed = false;
@@ -256,16 +376,22 @@ impl Profile {
 
     pub fn continue_saved(&mut self) -> Result<(), String> {
         self.require_profile()?;
-        let missing = if self.is_medusa_preview() {
-            "No saved Medusa preview exists in this slot"
+        let (limit, missing) = if self.is_medusa_preview() {
+            (
+                MAX_SAVE_FILE_BYTES,
+                "No saved Medusa preview exists in this slot",
+            )
         } else {
-            "No saved commander exists in this save slot"
+            (
+                MAX_FLIGHT_PUBLICATION_BYTES,
+                "No saved commander exists in this save slot",
+            )
         };
         let bytes = self
             .store
             .as_ref()
             .ok_or("Internal validation has no profile storage")?
-            .load(MAX_SAVE_FILE_BYTES)
+            .load(limit)
             .map_err(|e| e.to_string())?
             .ok_or(missing)?;
         self.accept_save(&bytes)
@@ -274,11 +400,32 @@ impl Profile {
     fn accept_save(&mut self, bytes: &[u8]) -> Result<(), String> {
         if self.is_medusa_preview() {
             self.world = World::from_medusa_preview_save(bytes).map_err(|e| e.to_string())?;
-        } else if self.playing {
-            self.world.restore_bytes(bytes).map_err(|e| e.to_string())?;
+        } else if is_flight_publication(bytes) {
+            let store = self.store.as_mut().ok_or("No profile storage")?;
+            let pack = Pack::bundled_flight_reception().map_err(|e| e.to_string())?;
+            let (native, world, instance) =
+                decode_flight_publication(bytes, Some(&pack)).map_err(|e| e.to_string())?;
+            if self.playing {
+                self.world
+                    .restore_bytes(native)
+                    .map_err(|e| e.to_string())?;
+            } else {
+                self.world = world;
+            }
+            store.script = Some(instance);
         } else {
-            let world = World::from_save_bytes(bytes).map_err(|e| e.to_string())?;
-            self.world = world;
+            if self
+                .store
+                .as_ref()
+                .is_some_and(|store| store.script.is_some())
+            {
+                return Err("A bound mission requires its complete mission publication".into());
+            }
+            if self.playing {
+                self.world.restore_bytes(bytes).map_err(|e| e.to_string())?;
+            } else {
+                self.world = World::from_save_bytes(bytes).map_err(|e| e.to_string())?;
+            }
         }
         self.session = Session::from_world(&self.world);
         self.playing = true;
@@ -288,6 +435,295 @@ impl Profile {
             store.set_preserving_previous_save(false);
         }
         Ok(())
+    }
+
+    pub(crate) fn settle_contribution(
+        &mut self,
+        review: meridian_core::ContributionReview,
+        donate: bool,
+    ) -> Result<String, String> {
+        self.require_profile()?;
+        if !self.playing || self.is_medusa_preview() {
+            return Err("Ordinary commander required".into());
+        }
+        let store = self.store.as_ref().ok_or("Commander storage unavailable")?;
+        let published = self
+            .world
+            .publish_mutual_contribution(review, donate, |bytes| {
+                store.save(bytes, MAX_SAVE_FILE_BYTES)
+            })?;
+        self.has_save = true;
+        let message = if donate {
+            "Cedamar Orbital Relief Reserve acknowledged 500 CR. Family trace retained in your journal."
+        } else {
+            "Cedamar relief offer declined for this hour. No credits transferred."
+        };
+        publication_message(published, message.into())
+    }
+
+    pub(crate) fn clinic(&mut self, review: meridian_core::ClinicReview) -> Result<String, String> {
+        if review.is_seed_transfer() {
+            let result = match review.action {
+                meridian_core::ClinicAction::Collect => {
+                    "Lysa Verin released the seed lot. Fly to Cedamar."
+                }
+                meridian_core::ClinicAction::VerifyArrival(_) => {
+                    "Arrival verified. Review Oren Hale's acceptance."
+                }
+                meridian_core::ClinicAction::Receive(_) => {
+                    "Oren Hale received the original seed lot and paid 605 CR."
+                }
+            };
+            return self.publish_wayfarer(|world| world.prepare_clinic(review), result);
+        }
+        let result = match review.action {
+            meridian_core::ClinicAction::Collect => {
+                "Sample collected. Fly to Celalen with its seal intact."
+            }
+            meridian_core::ClinicAction::VerifyArrival(_) => {
+                "Arrival verified. Review the clinic handoff to settle."
+            }
+            meridian_core::ClinicAction::Receive(_) => {
+                "Clinic received the sample and paid 405 CR."
+            }
+        };
+        self.publish_wayfarer(|world| world.prepare_clinic(review), result)
+    }
+
+    pub(crate) fn recorder(
+        &mut self,
+        review: meridian_core::RecorderReview,
+    ) -> Result<String, String> {
+        let result = match review.action {
+            meridian_core::RecorderAction::Permit => {
+                "SENN authorised one original recorder at Celalen."
+            }
+            meridian_core::RecorderAction::Cancel => "SENN closed the permit without payment.",
+            meridian_core::RecorderAction::Receive => "SENN received CDR-001 and paid 650 CR.",
+        };
+        self.publish_wayfarer(|w| w.prepare_recorder(review), result)
+    }
+    pub(crate) fn publish_recorder_observation(&mut self) -> Result<String, String> {
+        let message = if self.world.recorder_identified() {
+            "CDR-001 aboard. Return to SENN at Cedamar."
+        } else {
+            "CDR-001 identified. Approach the scoop below the nose at 15 m/s or less."
+        };
+        self.publish_wayfarer(World::prepare_recorder_observation, message)
+    }
+    pub(crate) fn field_relief(
+        &mut self,
+        review: meridian_core::ReliefReview,
+    ) -> Result<String, String> {
+        use meridian_core::ReliefAction;
+        let message = match review.action {
+            ReliefAction::Collect => "Four original tonnes loaded for Dhole Haven.".into(),
+            ReliefAction::Return => "Avenor received the original materials back.".into(),
+            ReliefAction::Install => {
+                "Regulator installed. Return to the desk for engineer inspection.".into()
+            }
+            ReliefAction::Receive => format!(
+                "Engineer received the installation. Paid {} CR.",
+                review.payment_tenths / 10
+            ),
+        };
+        self.publish_wayfarer(|world| world.prepare_field_relief(review), &message)
+    }
+    pub(crate) fn repair_loan(
+        &mut self,
+        review: meridian_core::RepairReview,
+    ) -> Result<String, String> {
+        let result = match review.action {
+            meridian_core::RepairAction::Collect => {
+                "Original failed scoop controller loaded for transport."
+            }
+            meridian_core::RepairAction::Restore(_) => {
+                "Celalen workshop restored relay continuity. Return the original unit to Cedamar."
+            }
+            meridian_core::RepairAction::Return(_) => {
+                "The owner received the serviced controller and paid 610 CR."
+            }
+        };
+        self.publish_wayfarer(|world| world.prepare_repair(review), result)
+    }
+
+    fn publish_wayfarer(
+        &mut self,
+        prepare: impl for<'a> FnOnce(
+            &'a mut World,
+        ) -> Result<meridian_core::PreparedClinic<'a>, &'static str>,
+        result: &str,
+    ) -> Result<String, String> {
+        self.require_profile()?;
+        if !self.playing || self.is_medusa_preview() {
+            return Err("Open an ordinary commander to use this service".into());
+        }
+        let prepared = prepare(&mut self.world)?;
+        let published = self
+            .store
+            .as_ref()
+            .ok_or("Service needs profile storage")?
+            .save(prepared.bytes(), MAX_SAVE_FILE_BYTES)
+            .map_err(|e| format!("Service confirmation could not be saved: {e}"))?;
+        prepared.commit();
+        self.has_save = true;
+        self.session.invalidate();
+        publication_message(published, result.into())
+    }
+
+    pub(crate) fn settle_isolation(
+        &mut self,
+        review: meridian_core::IsolationReview,
+    ) -> Result<String, String> {
+        self.require_profile()?;
+        let store = self.store.as_ref().ok_or("Commander storage unavailable")?;
+        let publication = self
+            .world
+            .publish_isolation(review, |b| store.save(b, MAX_SAVE_FILE_BYTES))?;
+        self.has_save = true;
+        self.session.invalidate();
+        publication_message(
+            publication,
+            match review.action {
+                meridian_core::IsolationAction::Borrow => {
+                    "Lerr issued the original one-tonne programmer. Fly to Renas."
+                }
+                meridian_core::IsolationAction::Return if self.world.isolation_clue() => {
+                    "Both feeders verified. Lerr received the original programmer and paid 970 CR."
+                }
+                _ if self.world.isolation_cargo() > 0 => {
+                    "Job ended unpaid. Return the original programmer to Lerr in Avenor."
+                }
+                _ => "Lerr received the original programmer. No payment.",
+            }
+            .into(),
+        )
+    }
+    pub(crate) fn commit_feeder_transition(&mut self) -> Result<String, String> {
+        let store = self.store.as_ref().ok_or("Commander storage unavailable")?;
+        let publication = self
+            .world
+            .publish_isolation_transition(|b| store.save(b, MAX_SAVE_FILE_BYTES))?;
+        self.has_save = true;
+        self.session.invalidate();
+        publication_message(publication, "Renas feeder meter receipt saved.".into())
+    }
+    pub(crate) fn settle_pell(
+        &mut self,
+        review: meridian_core::PellReview,
+    ) -> Result<String, String> {
+        self.require_profile()?;
+        let store = self.store.as_ref().ok_or("Commander storage unavailable")?;
+        let publication = self
+            .world
+            .publish_pell(review, |bytes| store.save(bytes, MAX_SAVE_FILE_BYTES))?;
+        self.has_save = true;
+        self.session.invalidate();
+        publication_message(
+            publication,
+            match review.action {
+                meridian_core::PellAction::Accept => {
+                    "Depot permission recorded. Recover PELL-01 and PELL-02 in Renas."
+                }
+                meridian_core::PellAction::Receive if self.world.pell_clue() => {
+                    "Avenor received both originals and paid 880 CR. Family trace recorded."
+                }
+                _ => "Avenor closed the depot permission without payment.",
+            }
+            .into(),
+        )
+    }
+    pub(crate) fn collect_mined_ore(&mut self) -> Result<String, String> {
+        use meridian_core::mining::MiningError;
+        self.require_profile()?;
+        let store = self.store.as_ref().ok_or("Commander storage unavailable")?;
+        let result = self
+            .world
+            .publish_manual_ore_collection(|bytes| store.save(bytes, MAX_SAVE_FILE_BYTES));
+        let publication = result
+            .map_err(|error| match error {
+                MiningError::NoEligibleOreBody => {
+                    "Match speed and align the lower scoop aperture".into()
+                }
+                MiningError::NoScoops => "Fit fuel scoops".into(),
+                MiningError::HoldFull => "Cargo hold full".into(),
+                other => other.to_string(),
+            })?
+            .map_err(|error| error.to_string())?;
+        self.has_save = true;
+        self.session.invalidate();
+        publication_message(publication, "Ore collected".into())
+    }
+
+    pub(crate) fn collect_pell(&mut self) -> Result<String, String> {
+        self.require_profile()?;
+        let store = self.store.as_ref().ok_or("Commander storage unavailable")?;
+        let publication = self
+            .world
+            .publish_selected_pell_intake(|bytes| store.save(bytes, MAX_SAVE_FILE_BYTES))?;
+        self.has_save = true;
+        self.session.invalidate();
+        publication_message(publication, "PELL package secured in depot custody.".into())
+    }
+
+    pub(crate) fn settle_extraction(
+        &mut self,
+        review: meridian_core::ExtractionReview,
+    ) -> Result<String, String> {
+        use meridian_core::ExtractionAction;
+        self.require_profile()?;
+        if !self.playing || self.is_medusa_preview() {
+            return Err("Open an ordinary commander to use the mining office".into());
+        }
+        let store = self.store.as_ref().ok_or("Commander storage unavailable")?;
+        let publication = self
+            .world
+            .publish_measured_extraction(review, |bytes| store.save(bytes, MAX_SAVE_FILE_BYTES))?;
+        self.has_save = true;
+        self.session.invalidate();
+        let message = match review.action {
+            ExtractionAction::Accept => {
+                "Permit recorded. Mine field 5, rock 0 in Avenor and recover its twelve permitted fragments."
+            }
+            ExtractionAction::Process => {
+                "Renas graded twelve tonnes. Return to the receiving desk to deliver the products."
+            }
+            ExtractionAction::Receive => {
+                "Renas received the graded products and paid 890 CR. Family trace recorded."
+            }
+            ExtractionAction::Return => {
+                "Avenor closed the permit and recovered the surviving property."
+            }
+        };
+        publication_message(publication, message.into())
+    }
+
+    pub(crate) fn settle_survey(
+        &mut self,
+        review: meridian_core::SurveyReview,
+    ) -> Result<String, String> {
+        self.require_profile()?;
+        if !self.playing || self.is_medusa_preview() {
+            return Err("Open an ordinary commander to use the survey desk".into());
+        }
+        let store = self.store.as_ref().ok_or("Commander storage unavailable")?;
+        let publication = self
+            .world
+            .publish_consented_survey(review, |bytes| store.save(bytes, MAX_SAVE_FILE_BYTES))?;
+        self.has_save = true;
+        self.session.invalidate();
+        let message = match review.action() {
+            meridian_core::SurveyAction::Accept => {
+                "Permission recorded. Fly to Renas and read calibration-a, b and c in order."
+            }
+            meridian_core::SurveyAction::Receive => {
+                "Avenor received the survey. 730 CR paid and the family trace recorded."
+            }
+            meridian_core::SurveyAction::Cancel => {
+                "Avenor cancelled the survey permission. No fee paid."
+            }
+        };
+        publication_message(publication, message.into())
     }
 
     pub fn command(&mut self, action: Action) -> Result<String, String> {
@@ -394,6 +830,54 @@ impl Profile {
                         "Original record returned to the sender. No payment."
                     }
                 },
+                meridian_core::ModuleAction::Rescue(action) => match action {
+                    meridian_core::RescueAction::Accept => {
+                        "DAIN reserved two cabins and one tonne. Recover the Cedamar capsules one at a time."
+                    }
+                    meridian_core::RescueAction::ReceiveCapsule => {
+                        "The recovered survivor is in Cedamar care."
+                    }
+                    meridian_core::RescueAction::RequestReplies => {
+                        "Neri Voss and Ilan Rook have replied. Review each answer before boarding."
+                    }
+                    meridian_core::RescueAction::BoardBoth => {
+                        "Both survivors are aboard. Collect the original emergency record before flying to Celalen."
+                    }
+                    meridian_core::RescueAction::ReceiveAll => {
+                        "Celalen received both survivors and their record. 1,020 CR paid."
+                    }
+                    meridian_core::RescueAction::ReturnSafely => {
+                        "Cedamar closed the rescue and released the reservations."
+                    }
+                },
+                meridian_core::ModuleAction::OrbitalEvacuation(action) => match action {
+                    meridian_core::PassengerAction::RequestReplies => {
+                        "The four Avenor residents have replied. Review each reply before boarding."
+                    }
+                    meridian_core::PassengerAction::Board => {
+                        "Four residents aboard. Fly to Renas and present them to station care."
+                    }
+                    meridian_core::PassengerAction::Receive => {
+                        "Renas received all four residents. 1,065 CR paid."
+                    }
+                    meridian_core::PassengerAction::Cancel => {
+                        "All four residents are in Avenor care. Evacuation closed without payment."
+                    }
+                },
+                meridian_core::ModuleAction::OrbitalOutlook(action) => match action {
+                    meridian_core::PassengerAction::RequestReplies => {
+                        "SOREL recorded the current Orbital Outlook replies."
+                    }
+                    meridian_core::PassengerAction::Board => {
+                        "Both original passengers are aboard. Fly to Renas for the three views."
+                    }
+                    meridian_core::PassengerAction::Receive => {
+                        "Avenor care receipt saved. Orbital Outlook paid 870 CR."
+                    }
+                    meridian_core::PassengerAction::Cancel => {
+                        "Both original passengers returned to Avenor care. No fee paid."
+                    }
+                },
                 meridian_core::ModuleAction::Passenger(action) => match action {
                     meridian_core::PassengerAction::RequestReplies => {
                         "Mira Talen and Oren Vey have replied. Review their current passage status."
@@ -412,7 +896,7 @@ impl Profile {
             if self
                 .store
                 .as_ref()
-                .is_some_and(Store::preserving_previous_save)
+                .is_some_and(ProfileStore::preserving_previous_save)
                 && matches!(
                     command,
                     meridian_core::ModuleAction::Dispatch(
@@ -602,19 +1086,34 @@ impl Profile {
             );
         }
         if matches!(action, Action::Confirm)
-            && let Some(review) = self.session.pending_flight.take()
+            && let Some(review) = self.session.pending_defensive.take()
         {
             let prepared = self
                 .world
-                .prepare_flight_reception(review, self.world.snapshot().tick)
+                .prepare_defensive(review, self.world.snapshot().tick)
                 .map_err(|e| e.to_string())?;
             let published = self
                 .store
                 .as_ref()
-                .ok_or("Internal validation has no profile storage")?
+                .ok_or("A writable commander save is required")?
                 .save(prepared.bytes(), MAX_SAVE_FILE_BYTES)
-                .map_err(|e| format!("Flight lesson confirmation could not be saved: {e}"))?;
+                .map_err(|e| format!("Defensive flight confirmation could not be saved: {e}"))?;
             prepared.commit();
+            self.has_save = true;
+            return publication_message(
+                published,
+                "Defensive flight confirmed and saved. Shift+8 shows the course.".into(),
+            );
+        }
+        if matches!(action, Action::Confirm)
+            && let Some(review) = self.session.pending_flight.take()
+        {
+            let published = self
+                .store
+                .as_mut()
+                .ok_or("Internal validation has no profile storage")?
+                .confirm_flight(&mut self.world, review)
+                .map_err(|e| format!("Flight lesson confirmation could not be saved: {e}"))?;
             self.has_save = true;
             return match published {
                 SaveCommit::Published {
@@ -717,13 +1216,259 @@ impl Profile {
         prepared.commit();
         self.has_save = true;
         self.session.invalidate();
-        let message = if plan.is_some() {
-            "Route saved. Check the next leg before launching."
-        } else {
-            "Navigation route cleared."
-        };
+        let message =
+            if plan.is_some() && self.world.snapshot().mode == meridian_core::FlightMode::Flight {
+                "Route saved. Press J to jump to the next stop."
+            } else if plan.is_some() {
+                "Route saved. Check the next leg before launching."
+            } else {
+                "Navigation route cleared."
+            };
         // Publication happens before the optional directory sync warning.
         Ok(publication_message(published, message.into()).unwrap_or_else(|warning| warning))
+    }
+
+    pub(crate) fn charter_review_panel(
+        &self,
+    ) -> (
+        Option<meridian_core::CharterInquiryReview>,
+        crate::help::Panel,
+    ) {
+        let source = self
+            .world
+            .charter_mandate()
+            .map_or(meridian_core::CharterSource::GlassMeridian, |m| m.source());
+        self.charter_panel_for(source)
+    }
+    pub(crate) fn charter_panel_for(
+        &self,
+        source: meridian_core::CharterSource,
+    ) -> (
+        Option<meridian_core::CharterInquiryReview>,
+        crate::help::Panel,
+    ) {
+        use crate::help::Panel;
+        if !self.playing || self.store.is_none() || self.is_medusa_preview() {
+            return (
+                None,
+                Panel::charter_status("Open an ordinary commander profile first."),
+            );
+        }
+        if let Some(mandate) = self
+            .world
+            .charter_mandate()
+            .filter(|m| m.source() == source)
+        {
+            let location = mandate.host();
+            let mut panel =
+                Panel::charter_status(&format!("{} survey mandate recorded.", source.name()));
+            panel.lines.push(format!(
+                "Issuing station: G{:02}-S{:03}. Three archive challenges are bound.",
+                location.galaxy + 1,
+                location.system
+            ));
+            panel.lines.push(format!(
+                "Recorded measurements: {} of 3.",
+                self.world.charter_measured_receivers()
+            ));
+            if let Some(site) = self.world.charter_deployment_site() {
+                panel.lines.push(format!(
+                    "Survey site {}: {:.1} km from your ship. Three receivers on one orbital support.",
+                    site.index + 1,
+                    site.range_metres / 1000.0
+                ));
+            }
+            if let Some(reading) = self.world.charter_receiver_reading()
+                && let Some(reference) = self.world.charter_reference_pulse()
+            {
+                panel.lines.push(format!(
+                    "Receiver {} in forward sight at {:.0} m. Reference cycle {}.",
+                    reading.ordinal + 1,
+                    reading.surface_metres,
+                    reference.cycle
+                ));
+            }
+            if self.world.charter_measured_receivers() == 3
+                && let Some(reading) = self.world.charter_receiver_reading()
+                && let Some(heads) = self.world.charter_repeaters()
+            {
+                let head = heads[usize::from(reading.ordinal)];
+                panel.lines.push(format!(
+                    "Repeater {}: requested {}, applied {}. Left/right changes one detent.",
+                    reading.ordinal + 1,
+                    head.requested_detent,
+                    head.applied_detent
+                ));
+            }
+            if let Some(trace) = self.world.charter_journal_trace() {
+                panel
+                    .lines
+                    .push(format!("{} inquiry closed.", source.name()));
+                panel.push_wrapped(trace);
+            } else if let Ok(review) = self.world.review_charter_reception() {
+                panel.push_wrapped(if review.closing(){"Independent audit accepted the three records. Press Enter to close the inquiry and receive its source clue."}else{"The independent desk can check all three observations and the trial against the signed archive. Press Enter to submit."});
+                panel
+                    .lines
+                    .push("Original paid case: no case created or original loss recorded.".into());
+            } else if self.world.charter_trial_certified() {
+                panel.lines.push(
+                    "Repeaters certified. Return to the issuing station for independent review."
+                        .into(),
+                );
+            } else if let Some(count) = self.world.charter_trial_progress() {
+                panel.lines.push(format!(
+                    "Trial armed. Sight receiver {} for three complete reference cycles.",
+                    count + 1
+                ));
+            } else if self.world.charter_measured_receivers() == 3 {
+                panel.lines.push(
+                    "Archive offsets: 0, 45, 90 degrees. Sight receiver 1 and press T to arm."
+                        .into(),
+                );
+                if let Some(message) = self.world.charter_trial_message() {
+                    panel.lines.push(message.into());
+                }
+            }
+            if let Some(run) = self.world.charter_reference_exposure() {
+                panel.lines.push(format!(
+                    "Continuous sight {:.1} s. {}",
+                    f64::from(run.qualified_ticks) / 60.0,
+                    run.measured_period_ticks.map_or_else(
+                        || "Waiting for two reference pulses.".to_owned(),
+                        |ticks| format!("Observed reference period {:.2} s.", ticks as f64 / 60.0)
+                    )
+                ));
+            }
+            return (None, panel);
+        }
+        match self.world.review_charter_source(source) {
+            Ok(review) => (
+                Some(review),
+                Panel::charter_review(source, self.world.has_charter_case(source)),
+            ),
+            Err(reason) => (None, Panel::charter_unavailable(reason)),
+        }
+    }
+    pub(crate) fn turn_charter_repeater(&mut self, increase: bool) -> Result<String, String> {
+        self.require_profile()?;
+        let store = self
+            .store
+            .as_ref()
+            .ok_or("Choose a writable commander profile first.")?;
+        let published = self.world.turn_charter_repeater(increase, |bytes| {
+            store
+                .save(bytes, MAX_SAVE_FILE_BYTES)
+                .map_err(|e| e.to_string())
+        })?;
+        self.has_save = true;
+        self.session.invalidate();
+        publication_message(
+            published,
+            "Repeater control saved. The setting takes effect at the next reference pulse.".into(),
+        )
+    }
+
+    pub(crate) fn confirm_charter_reception(
+        &mut self,
+        review: meridian_core::CharterDeskReview,
+    ) -> Result<String, String> {
+        self.require_profile()?;
+        let store = self
+            .store
+            .as_ref()
+            .ok_or("Choose a writable commander profile first.")?;
+        let closing = review.closing();
+        let published = self.world.confirm_charter_reception(review, |bytes| {
+            store
+                .save(bytes, MAX_SAVE_FILE_BYTES)
+                .map_err(|e| e.to_string())
+        })?;
+        self.has_save = true;
+        self.session.invalidate();
+        publication_message(
+            published,
+            if closing {
+                "Inquiry closed. The source clue is in your journal."
+            } else {
+                "Audit filed by the independent charter officer."
+            }
+            .into(),
+        )
+    }
+    pub(crate) fn confirm_charter(
+        &mut self,
+        review: meridian_core::CharterInquiryReview,
+    ) -> Result<String, String> {
+        self.require_profile()?;
+        let store = self
+            .store
+            .as_ref()
+            .ok_or("Choose a writable commander profile first.")?;
+        let published = self.world.confirm_charter_inquiry(review, |bytes| {
+            store
+                .save(bytes, MAX_SAVE_FILE_BYTES)
+                .map_err(|e| format!("Charter request could not be saved: {e}"))
+        })?;
+        self.has_save = true;
+        self.session.invalidate();
+        publication_message(
+            published,
+            "Survey mandate saved. Three challenges are bound to this case.".into(),
+        )
+    }
+
+    pub(crate) fn review_venn(&self) -> Result<meridian_core::GlassMeridianReview, String> {
+        self.require_profile()?;
+        if !self.playing || self.store.is_none() {
+            return Err("Choose a writable commander save first.".into());
+        }
+        self.world.review_glass_meridian().map_err(str::to_owned)
+    }
+
+    pub(crate) fn accept_venn(
+        &mut self,
+        review: &meridian_core::GlassMeridianReview,
+    ) -> Result<String, String> {
+        let store = self
+            .store
+            .as_ref()
+            .ok_or("Choose a writable commander save first.")?;
+        let published = self
+            .world
+            .prepare_glass_meridian(review)?
+            .publish_with(|bytes| store.save(bytes, MAX_SAVE_FILE_BYTES))
+            .map_err(|e| e.to_string())?;
+        self.has_save = true;
+        self.session.invalidate();
+        Ok(publication_message(
+            published,
+            "Venn commission accepted. Read both certified Renas clocks.".into(),
+        )
+        .unwrap_or_else(|warning| warning))
+    }
+
+    pub(crate) fn identify_visible_ship(
+        &mut self,
+        actor: meridian_core::traffic::NpcSnapshot,
+        viewport: [u32; 2],
+    ) -> Result<Option<String>, String> {
+        let store = self.store.as_ref().ok_or("No commander storage")?;
+        let tick = self.world.snapshot().tick;
+        let Some(record) = self
+            .world
+            .prepare_visible_ship_in_view(actor.id, tick, viewport)
+            .map_err(|e| e.to_string())?
+        else {
+            return Ok(None);
+        };
+        let published = record
+            .publish_with(|bytes| store.save(bytes, MAX_SAVE_FILE_BYTES))
+            .map_err(|e| e.to_string())?;
+        self.has_save = true;
+        let message = format!("{} ship type identified and logged", actor.hull_id);
+        Ok(Some(
+            publication_message(published, message).unwrap_or_else(|warning| warning),
+        ))
     }
 
     pub fn save(&mut self) -> Result<String, String> {
@@ -858,7 +1603,18 @@ impl Profile {
             return lines;
         }
         if self.playing {
-            return self.session.lines(&self.world, active, notice);
+            let mut lines = self.session.lines(&self.world, active, notice);
+            if self
+                .world
+                .evacuation_passengers()
+                .is_some_and(|snapshot| snapshot.loss.is_some())
+            {
+                lines.push("REGISTERED EVACUATION | FOUR RESIDENTS LOST WITH THE SHIP".into());
+            }
+            if self.world.outlook_passengers_lost() {
+                lines.push("ORBITAL OUTLOOK | LYSA RENN AND TOVAN HALE LOST WITH THE SHIP".into());
+            }
+            return lines;
         }
         vec![
             "MERIDIAN".into(),
@@ -984,6 +1740,51 @@ pub(crate) mod tests {
     pub(super) fn action(profile: &mut Profile, value: Action) {
         profile.command(value).unwrap_or_else(|e| panic!("{e}"));
     }
+    #[test]
+    fn hollow_manifest_commander_details_reveal_lead_after_bulk_trade_and_continue() {
+        use crate::docked_screens::{CommanderDesk, Viewport, commander_frame};
+        use meridian_core::station_services::{CommodityId, CommodityTrade, TradeSide};
+
+        let directory = TestDirectory::new();
+        let mut profile = open(&directory.0);
+        assert!(
+            profile
+                .new_commander(18319)
+                .unwrap_or_else(|e| panic!("{e}"))
+        );
+        let viewport = Viewport::new(1280.0, 800.0).unwrap_or_else(|| panic!("valid viewport"));
+        let shows_lead = |profile: &Profile| {
+            commander_frame(
+                profile,
+                viewport,
+                None,
+                CommanderDesk::Standard,
+                None,
+                None,
+                None,
+            )
+            .labels
+            .iter()
+            .any(|label| label.text == "Narargan | Galaxy 2 unavailable")
+        };
+        let trade = |side| {
+            Action::CommodityTrade(CommodityTrade {
+                side,
+                commodity: CommodityId::Food,
+                quantity: 2,
+            })
+        };
+        assert!(!shows_lead(&profile));
+        action(&mut profile, trade(TradeSide::Buy));
+        assert!(!shows_lead(&profile));
+        action(&mut profile, trade(TradeSide::Sell));
+        assert!(shows_lead(&profile));
+        drop(profile);
+        let mut continued = open(&directory.0);
+        continued.continue_saved().unwrap_or_else(|e| panic!("{e}"));
+        assert!(shows_lead(&continued));
+    }
+
     pub(crate) fn solar_history_profile(directory: &TestDirectory) -> Profile {
         let mut profile = open(&directory.0);
         assert!(
@@ -1609,6 +2410,78 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn ordinary_field_relief_desk_publishes_once_and_rolls_back_failed_custody_changes() {
+        let directory = TestDirectory::new();
+        let mut profile = open(&directory.0);
+        assert!(
+            profile
+                .new_commander(19407)
+                .unwrap_or_else(|e| panic!("{e}"))
+        );
+        let review = profile
+            .world
+            .review_field_relief_desk()
+            .unwrap_or_else(|e| panic!("{e}"));
+        let cash = profile.world.credits_tenths();
+        profile
+            .field_relief(review.clone())
+            .unwrap_or_else(|e| panic!("{e}"));
+        assert!(profile.field_relief(review).is_err());
+        let held = profile
+            .world
+            .held_relief_materials()
+            .unwrap_or_else(|| panic!("missing issued materials"));
+        drop(profile);
+        let mut cold = open(&directory.0);
+        cold.continue_saved().unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(cold.world.held_relief_materials(), Some(held));
+        let review = cold
+            .world
+            .review_field_relief_desk()
+            .unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(review.action, meridian_core::ReliefAction::Return);
+        let destination = directory.0.join("commander.meridian");
+        let before_live = cold.world.save_bytes().unwrap_or_else(|e| panic!("{e}"));
+        let before_disk = fs::read(&destination).unwrap_or_else(|e| panic!("{e}"));
+        let retained = directory.0.join("retained");
+        fs::rename(&destination, &retained).unwrap_or_else(|e| panic!("{e}"));
+        fs::create_dir(&destination).unwrap_or_else(|e| panic!("{e}"));
+        assert!(cold.field_relief(review.clone()).is_err());
+        assert_eq!(cold.world.held_relief_materials(), Some(held));
+        assert_eq!(
+            cold.world.save_bytes().unwrap_or_else(|e| panic!("{e}")),
+            before_live
+        );
+        assert_eq!(
+            fs::read(&retained).unwrap_or_else(|e| panic!("{e}")),
+            before_disk
+        );
+        fs::remove_dir(&destination).unwrap_or_else(|e| panic!("{e}"));
+        fs::rename(retained, destination).unwrap_or_else(|e| panic!("{e}"));
+        cold.field_relief(review).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(cold.world.held_relief_materials(), None);
+        assert_eq!(cash, cold.world.credits_tenths());
+        let second = cold
+            .world
+            .review_field_relief_desk()
+            .unwrap_or_else(|e| panic!("{e}"));
+        cold.field_relief(second).unwrap_or_else(|e| panic!("{e}"));
+        assert!(
+            cold.world
+                .held_relief_materials()
+                .is_some_and(|units| units.iter().all(|u| !held.contains(u)))
+        );
+        let second_return = cold
+            .world
+            .review_field_relief_desk()
+            .unwrap_or_else(|e| panic!("{e}"));
+        cold.field_relief(second_return)
+            .unwrap_or_else(|e| panic!("{e}"));
+        assert!(cold.world.review_field_relief_desk().is_err());
+        assert!(!cold.world.field_relief_completed());
+    }
+
+    #[test]
     fn practice_publication_failure_preserves_the_live_world_and_does_not_consent() {
         let directory = TestDirectory::new();
         let mut profile = open(&directory.0);
@@ -1821,6 +2694,9 @@ pub(crate) mod tests {
 
 #[cfg(test)]
 mod flight_lesson_tests;
+
+#[cfg(test)]
+mod lua_publication_tests;
 
 pub(crate) fn freight_publication_message(published: SaveCommit, message: &str) -> String {
     match publication_message(published, format!("{message} Change saved.")) {

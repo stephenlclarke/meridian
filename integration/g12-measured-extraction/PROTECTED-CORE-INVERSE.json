@@ -1,0 +1,238 @@
+{
+  "base": "06d9c157be6ecb9beb47fa3f9a46e4c16f38333b",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "e0e873775ed62144f6c61d4da3c98048685c3918dcf569bcb699f673705f8668",
+      "afterSHA256": "101cc2d7f9381892409579f5e906d653cc103e9c73861fcabc1eda9504e182a4",
+      "hunks": [
+        {
+          "offset": 1308,
+          "before": "",
+          "after": "mod measured_extraction;\npub use measured_extraction::{\n    ExtractionAction, ExtractionCustody, ExtractionProduct, ExtractionReview,\n};\n"
+        },
+        {
+          "offset": 10637,
+          "before": "",
+          "after": "    extraction: Option<measured_extraction::State>,\n"
+        },
+        {
+          "offset": 13297,
+          "before": "",
+          "after": "            extraction: None,\n"
+        },
+        {
+          "offset": 41762,
+          "before": "",
+          "after": "        let previous_mining_system = self.combat_identity().map(|o| o.system);\n"
+        },
+        {
+          "offset": 49461,
+          "before": "",
+          "after": "        if let (Some(source), Some(nav)) = (previous_mining_system, navigation) {\n            self.observe_extraction_departure(source, nav.snapshot(0).system, next.tick);\n        }\n"
+        },
+        {
+          "offset": 50086,
+          "before": "",
+          "after": "        }\n        if let Some(s) = self.extraction.as_mut() {\n            s.observe_rotation(self.state.orientation, next.orientation);\n"
+        },
+        {
+          "offset": 51290,
+          "before": "",
+          "after": "        self.observe_extraction_hull_loss(next.tick);\n"
+        }
+      ]
+    },
+    "flight/emp/tests.rs": {
+      "beforeSHA256": "4fda4cd290ff9f7751c69e476d6c057fa7257d5a58372c76169b98185a7c57bf",
+      "afterSHA256": "c55e71a3966ce4c37f3e8db29315693ca9ca7c895d1eeff3ff1bab3fc9fbc3b4",
+      "hunks": [
+        {
+          "offset": 24415,
+          "before": "",
+          "after": "        extraction: w.extraction.clone(),\n"
+        }
+      ]
+    },
+    "flight/flight_reception.rs": {
+      "beforeSHA256": "c6aab27387ef5f1d2e1f4976b066fb242465bad44a01d109992e845e1bc2bac2",
+      "afterSHA256": "ac621a1825c329fccbee8f20ba4e980c3a5610acc0e26cca0819cf4f3a33d430",
+      "hunks": [
+        {
+          "offset": 8834,
+          "before": "",
+          "after": "        let (extraction_records, extraction_active) = self.extraction_occupancy();\n"
+        },
+        {
+          "offset": 9025,
+          "before": "",
+          "after": "                + extraction_records\n"
+        },
+        {
+          "offset": 9709,
+          "before": "",
+          "after": "                + extraction_active\n"
+        }
+      ]
+    },
+    "flight/mining.rs": {
+      "beforeSHA256": "0436871fdc85bd3fbaaf955a2bf44d59e5a40f48f3f826533f97122a968065b1",
+      "afterSHA256": "843859e3dcf7e0c748cd03414b1bdb8b91937674a8e0a2bc5ee0196d05ceed7d",
+      "hunks": [
+        {
+          "offset": 11287,
+          "before": "",
+          "after": "        let designated = selected == Some(contact.asteroid)\n            && self.mining_selected(contact.asteroid)\n            && self.extraction_fit_current();\n"
+        },
+        {
+          "offset": 12036,
+          "before": "",
+          "after": "        if released == 20\n            && contact.asteroid.original_field() == 5\n            && contact.asteroid.original_rock() == 0\n        {\n            self.extraction_source_work(emission, designated);\n        }\n"
+        },
+        {
+          "offset": 14286,
+          "before": "        match self.request_mining(tool, self.state.tick) {\n",
+          "after": "        match self.mine(tool, self.state.tick, Some(id)) {\n"
+        }
+      ]
+    },
+    "flight/mining/tests.rs": {
+      "beforeSHA256": "e6adbd424525571a04abbdc8a0fe7d4c3f29b3cfbf8d491fe83373ad89491d1d",
+      "afterSHA256": "4987ca4e70e9a1fed06ef7ea63f74f713530eed75aa5b3439e5de05f89fbf209",
+      "hunks": [
+        {
+          "offset": 28967,
+          "before": "",
+          "after": "\nfn measured_permit(seed: u64) -> World {\n    use crate::{ExtractionAction, ModuleKind, equipment::TargetingTier};\n    let (mut w, _) = paid(seed);\n    assert!(\n        w.review_measured_extraction(ExtractionAction::Accept)\n            .is_none()\n    );\n    for kind in [\n        ModuleKind::Targeting(TargetingTier::Basic),\n        ModuleKind::MiningTargeting,\n        ModuleKind::FuelScoops,\n    ] {\n        module(&mut w, ModuleAction::Purchase { kind });\n    }\n    let offer = some(w.review_measured_extraction(ExtractionAction::Accept));\n    let initial = ok(w.save_bytes());\n    assert!(\n        w.publish_measured_extraction(offer, |_| Err::<(), _>(\"disk full\"))\n            .is_err()\n    );\n    assert_eq!(ok(w.save_bytes()), initial);\n    ok(w.publish_measured_extraction(offer, |_| Ok::<_, String>(())));\n    assert_eq!(w.measured_extraction_counts(), Some((0, 0)));\n    assert!(\n        w.review_measured_extraction(ExtractionAction::Accept)\n            .is_none()\n    );\n    cold(&w)\n}\n\n#[test]\nfn measured_extraction_reserved_permit_can_be_returned_unpaid_after_cold_continue() {\n    use crate::ExtractionAction;\n    let mut w = measured_permit(12005);\n    let cash = w.credits_tenths();\n    let held = some(w.service_snapshot()).used_tonnes;\n    assert!(\n        w.review_measured_extraction(ExtractionAction::Receive)\n            .is_none()\n    );\n    let review = some(w.review_measured_extraction(ExtractionAction::Return));\n    ok(w.publish_measured_extraction(review, |_| Ok::<_, String>(())));\n    let w = cold(&w);\n    assert_eq!(w.credits_tenths(), cash);\n    assert_eq!(some(w.service_snapshot()).used_tonnes + 12, held);\n    assert!(!w.extraction_clue());\n    assert!(\n        w.review_measured_extraction(ExtractionAction::Return)\n            .is_none()\n    );\n}\n\n#[test]\nfn returning_measured_extraction_keeps_the_independent_field_relief_cargo_after_continue() {\n    use crate::ExtractionAction;\n    let mut world = measured_permit(12005);\n    let tick = world.snapshot().tick;\n    ok(world.request_refuel(tick));\n    let relief = ok(world.review_field_relief_desk());\n    ok(world.prepare_field_relief(relief)).commit();\n    let mut world = cold(&world);\n    let held = some(world.service_snapshot()).used_tonnes;\n    let cash = world.credits_tenths();\n    let extraction = some(world.review_measured_extraction(ExtractionAction::Return));\n    ok(world.publish_measured_extraction(extraction, |_| Ok::<_, String>(())));\n    let world = cold(&world);\n    assert_eq!(some(world.service_snapshot()).used_tonnes + 12, held);\n    assert_eq!(world.credits_tenths(), cash);\n    assert!(!world.extraction_clue());\n    assert_eq!(\n        ok(world.review_field_relief_desk()).action,\n        crate::flight::ReliefAction::Return\n    );\n}\n\nfn measured_approach(w: &mut World, point: impl Fn(&World) -> crate::docking::Vec3, scoop: bool) {\n    measured_approach_at(w, point, scoop, if scoop { 50.0 } else { 1100.0 });\n}\n\nfn measured_approach_at(\n    w: &mut World,\n    point: impl Fn(&World) -> crate::docking::Vec3,\n    scoop: bool,\n    stop_at: f64,\n) {\n    use crate::docking::Vec3;\n    for _ in 0..32000 {\n        let s = w.snapshot();\n        let p = some(flight_pose(s.position, s.orientation));\n        let q = point(w);\n        let delta = Vec3::new(q.x - p.position.x, q.y - p.position.y, q.z - p.position.z);\n        let d = delta.dot(delta).sqrt();\n        let local = p.orientation.inverse_coordinates(delta);\n        let pitch = local.y.atan2(local.x.hypot(local.z));\n        let yaw = local.x.atan2(local.z);\n        let aperture = scoop && d < 73.;\n        let angle = if aperture { 0.68 } else { 0.0 };\n\n        let speed = if yaw.abs() > 0.08 || pitch.abs() > 0.09 || aperture {\n            0.\n        } else {\n            ((d - stop_at).max(0.) * 0.65).sqrt().min(32.) as f32\n        };\n        if s.speed == 0.0\n            && if scoop {\n                aperture && (pitch + angle).abs() < 0.02 && yaw.abs() < 0.02\n            } else {\n                d < stop_at + 1. && local.x.hypot(local.y) < 0.5 && local.z > 0.\n            }\n        {\n            if scoop {\n                ok(w.step(FlightInput::default()));\n            }\n            return;\n        }\n        ok(w.step(FlightInput {\n            pitch: ((pitch + angle) / (0.7 / 60.)).clamp(-1., 1.) as f32,\n            yaw: (yaw / (0.65 / 60.)).clamp(-1., 1.) as f32,\n            throttle: ((speed - s.speed) / (9.1 / 60.)).clamp(-1., 1.),\n            ..FlightInput::default()\n        }));\n        assert_eq!(\n            w.snapshot().motion_refusal,\n            None,\n            \"distance {d}, scoop {scoop}\"\n        );\n    }\n    panic!(\n        \"could not approach actual target {:?} from {:?}\",\n        point(w),\n        w.snapshot().position\n    );\n}\n\nfn measured_release() -> World {\n    use crate::equipment::WorkTargetId;\n    let mut w = measured_permit(12005);\n    launch(&mut w);\n    stop(&mut w);\n    let body = some(w.mining_belt_snapshot()).bodies[4];\n    measured_approach(&mut w, |_| body.position, false);\n    designate(&mut w, WorkTargetId::Asteroid(body.id));\n    for _ in 0..5000 {\n        if some(w.mining_belt_snapshot()).bodies[4].extracted_units == 20 {\n            break;\n        }\n        ok(w.step(FlightInput::default()));\n    }\n    assert_eq!(\n        some(w.mining_belt_snapshot()).bodies[4].extracted_units,\n        20,\n        \"{:?}\",\n        w.automatic_work_status()\n    );\n    w.cancel_targeting();\n    w\n}\n\n#[test]\nfn measured_extraction_collects_twelve_originals_and_settles_once_at_renas() {\n    use crate::ExtractionAction;\n    let mut w = measured_release();\n    let issued = some(w.mining_belt_snapshot()).pending_ore;\n    let cash = w.credits_tenths();\n    for ore in issued.iter().take(12) {\n        measured_approach(&mut w, |w| some(w.mining_ore_target(ore.id)).position, true);\n        designate(&mut w, crate::equipment::WorkTargetId::Ore(ore.id));\n        if !w.pilot_operates_selected_tool() {\n            ok(w.toggle_scanner_assistance());\n        }\n        ok(w.request_manual_ore_collection());\n        w.cancel_targeting();\n        assert_eq!(\n            w.measured_extraction_counts(),\n            Some((u16::from(ore.id.fragment()) + 1, 0))\n        );\n        assert_eq!(\n            w.commodity_quantity(crate::station_services::CommodityId::Minerals),\n            Some(0)\n        );\n    }\n    let mut w = cold(&w);\n    ok(w.request_jump(SystemId::RENAS, w.snapshot().tick));\n    let ticks = some(some(w.snapshot().navigation).travel).remaining_ticks;\n    for _ in 0..ticks {\n        ok(w.step(FlightInput::default()));\n    }\n    dock(&mut w);\n    let process = some(w.review_measured_extraction(ExtractionAction::Process));\n    ok(w.publish_measured_extraction(process, |_| Ok::<_, String>(())));\n    let mut w = cold(&w);\n    assert_eq!(w.measured_extraction_counts(), Some((12, 12)));\n    let products = w.measured_extraction_products();\n    assert_eq!(products.len(), 12);\n    for (i, p) in products.iter().enumerate() {\n        assert_eq!(usize::from(p.input.fragment()), i);\n        assert_eq!(p.mass_kg, 1000);\n        assert_eq!(p.custody, crate::ExtractionCustody::Held);\n        assert!(\n            p.permission_revision < p.intake_revision && p.intake_revision < p.processing_revision\n        );\n    }\n    assert_eq!(w.credits_tenths(), cash);\n    let receive = some(w.review_measured_extraction(ExtractionAction::Receive));\n    ok(w.publish_measured_extraction(receive, |_| Ok::<_, String>(())));\n    let w = cold(&w);\n    assert_eq!(w.credits_tenths(), cash.map(|v| v + 8900));\n    assert!(w.extraction_clue());\n    assert!(\n        w.review_measured_extraction(ExtractionAction::Receive)\n            .is_none()\n    );\n}\n\n#[test]\nfn measured_extraction_partial_departure_preserves_raw_for_unpaid_return() {\n    use crate::ExtractionAction;\n    let mut w = measured_release();\n    let ore = some(w.mining_belt_snapshot()).pending_ore[0];\n    measured_approach(&mut w, |w| some(w.mining_ore_target(ore.id)).position, true);\n    ok(w.request_collect_mined_ore(w.snapshot().tick));\n    let full = some(w.service_snapshot()).used_tonnes;\n    ok(w.request_jump(SystemId::RENAS, w.snapshot().tick));\n    let ticks = some(some(w.snapshot().navigation).travel).remaining_ticks;\n    for _ in 0..ticks {\n        ok(w.step(FlightInput::default()));\n    }\n    dock(&mut w);\n    let mut w = cold(&w);\n    assert_eq!(some(w.service_snapshot()).used_tonnes + 11, full);\n    assert!(\n        w.review_measured_extraction(ExtractionAction::Process)\n            .is_none()\n    );\n    crate::flight::equipment::tests::journey(&mut w, SystemId::AVENOR);\n    let cash = w.credits_tenths();\n    let review = some(w.review_measured_extraction(ExtractionAction::Return));\n    ok(w.publish_measured_extraction(review, |_| Ok::<_, String>(())));\n    let w = cold(&w);\n    assert_eq!(some(w.service_snapshot()).used_tonnes + 12, full);\n    assert_eq!(w.credits_tenths(), cash);\n    assert!(!w.extraction_clue());\n}\n\n#[test]\nfn measured_extraction_unselected_terminal_work_releases_the_permit_without_goods() {\n    let mut w = measured_permit(12005);\n    let reserved = some(w.service_snapshot()).used_tonnes;\n    launch(&mut w);\n    stop(&mut w);\n    let source = some(w.mining_belt_snapshot()).bodies[4];\n    measured_approach(&mut w, |_| source.position, false);\n    while work(&mut w).extracted_units == 0 {\n        steps(&mut w, 18);\n    }\n    let w = cold(&w);\n    assert_eq!(some(w.service_snapshot()).used_tonnes + 12, reserved);\n    assert_eq!(w.measured_extraction_counts(), Some((0, 0)));\n    assert!(w.measured_extraction_products().is_empty());\n    assert_eq!(w.extraction_occupancy(), (1, 0));\n    assert!(!w.extraction_clue());\n}\n\n#[test]\nfn measured_extraction_collector_can_redock_and_relaunch_in_the_source_system() {\n    use crate::docking::Vec3;\n    let mut w = measured_release();\n    let ore = some(w.mining_belt_snapshot()).pending_ore[0];\n    measured_approach_at(&mut w, |_| Vec3::new(0., 0., 4200.), false, 3.);\n    // Align with the port before handing over to the physical docking controls.\n    let distance = some(flight_pose(w.snapshot().position, w.snapshot().orientation)).position;\n    measured_approach_at(\n        &mut w,\n        |_| Vec3::new(0., 0., 0.),\n        false,\n        distance.dot(distance).sqrt(),\n    );\n    for _ in 0..400 {\n        let axes = some(flight_pose(w.snapshot().position, w.snapshot().orientation)).orientation;\n        if axes.y.y > 0.99999 {\n            break;\n        }\n        let roll = (-axes.x.y).atan2(axes.y.y);\n        ok(w.step(FlightInput {\n            roll: (roll * 60.).clamp(-1., 1.) as f32,\n            ..FlightInput::default()\n        }));\n    }\n    dock(&mut w);\n    launch(&mut w);\n    stop(&mut w);\n    measured_approach(&mut w, |w| some(w.mining_ore_target(ore.id)).position, true);\n    designate(&mut w, crate::equipment::WorkTargetId::Ore(ore.id));\n    if !w.pilot_operates_selected_tool() {\n        ok(w.toggle_scanner_assistance());\n    }\n    ok(w.request_manual_ore_collection());\n    assert_eq!(cold(&w).measured_extraction_counts(), Some((1, 0)));\n}\n"
+        }
+      ]
+    },
+    "flight/modular.rs": {
+      "beforeSHA256": "38e95c5598d09f10da6eeeb16c3bee66655e1a075bb87ba773ab8bd2578b8785",
+      "afterSHA256": "8f11af95f6d6fe6ca616cb4427ad3112897284c2e816f9085c4671f740ec675e",
+      "hunks": [
+        {
+          "offset": 39069,
+          "before": "",
+          "after": "    pub(super) fn extraction_scoop_at(\n        &self,\n        revision: u64,\n        owner: u64,\n    ) -> Result<Option<u64>, SaveError> {\n        let ledger = self.ledger_at_revision(owner, revision)?;\n        Ok((|| {\n            ledger.fitted(ModuleSlot::Targeting)?;\n            ledger.fitted(ModuleSlot::MiningTargeting)?;\n            Some(ledger.fitted(ModuleSlot::UtilityFuelScoops)?.id)\n        })())\n    }\n    pub(super) fn extraction_fit_at(\n        &self,\n        revision: u64,\n        owner: u64,\n    ) -> Result<Option<[u64; 4]>, SaveError> {\n        let ledger = self.ledger_at_revision(owner, revision)?;\n        let items = (|| {\n            Some([\n                ledger.fitted(ModuleSlot::Targeting)?.id,\n                ledger.fitted(ModuleSlot::MiningTargeting)?.id,\n                ledger\n                    .fitted(ModuleSlot::FrontLaser)\n                    .filter(|i| i.kind == ModuleKind::MiningLaser)?\n                    .id,\n                ledger.fitted(ModuleSlot::UtilityFuelScoops)?.id,\n            ])\n        })();\n        Ok(items)\n    }\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "3e3f37a3d3a969001bc12fedc5cefdec1736ea119d1e40531f580069a8e7471e",
+      "afterSHA256": "8995dd6111dcff0d3e8db663ebaeaa3a9fcb6e791a91af9a851b5611260079b7",
+      "hunks": [
+        {
+          "offset": 21953,
+          "before": "",
+          "after": "        if let Some(s) = &self.extraction {\n            w.bytes.extend(b\"MG120002\");\n            s.encode_record(&mut w)?;\n        }\n"
+        },
+        {
+          "offset": 32281,
+          "before": "",
+          "after": "            extraction: None,\n"
+        },
+        {
+          "offset": 39429,
+          "before": "",
+          "after": "            tag = next_tag(&mut r)?;\n        }\n        if tag == Some(*b\"MG120002\") {\n            candidate.extraction = Some(super::measured_extraction::State::decode_record(&mut r)?);\n            tag = next_tag(&mut r)?;\n        } else if tag == Some(*b\"MG120001\") {\n            let start = r.consumed();\n            candidate.extraction = Some(super::measured_extraction::State::decode(&mut r)?);\n            let migrated = base_end - (r.consumed() - start)\n                + 2\n                + super::measured_extraction::SAVE_RECORD_BYTES;\n            if migrated + 8 + candidate.defensive.remaining_bytes() > MAX_SAVE_BYTES {\n                return Err(SaveError::TooLarge);\n            }\n"
+        },
+        {
+          "offset": 50551,
+          "before": "",
+          "after": "        if let Some(s) = &self.extraction {\n            s.validate(self)?;\n        }\n"
+        },
+        {
+          "offset": 50926,
+          "before": "                + self.record_recovery.reserved(),\n",
+          "after": "                + self.record_recovery.reserved()\n                + self.extraction.as_ref().map_or(0, |s| s.tonnes()),\n"
+        },
+        {
+          "offset": 54810,
+          "before": "                                + self.record_recovery.account_events().count() as u64,\n",
+          "after": "                                + self.record_recovery.account_events().count() as u64\n                                + self.extraction.as_ref().map_or(0, |s| s.revisions()),\n"
+        },
+        {
+          "offset": 55522,
+          "before": "",
+          "after": "                    .and_then(|income| {\n                        income.checked_add(self.extraction.as_ref().map_or(0, |s| s.income()))\n                    })\n"
+        }
+      ]
+    },
+    "flight/xyzzy.rs": {
+      "beforeSHA256": "69777e375c3323df82e1ca76dc216254ff9511a40956308847fcd9d80c47ddbd",
+      "afterSHA256": "d6fd4077bebbd760a579348bbec9fcd1c27a0220d6d880e6e16d3404f5a8d09b",
+      "hunks": [
+        {
+          "offset": 21343,
+          "before": "",
+          "after": "            && !self.extraction.as_ref().is_some_and(|s| s.tonnes() > 0)\n"
+        }
+      ]
+    },
+    "flight/xyzzy/history.rs": {
+      "beforeSHA256": "0fd04f5dca92c375f19b54824896b9dbe59b9f9539edef721c312af5037ec07d",
+      "afterSHA256": "5d885c87dfee2797b5f2cebe38d59dcacc508fc5a7b34f50618406872635fec6",
+      "hunks": [
+        {
+          "offset": 3583,
+          "before": "",
+          "after": "        events.extend(world.extraction.iter().flat_map(|s| s.events()));\n"
+        }
+      ]
+    },
+    "freight/g02/persistence.rs": {
+      "beforeSHA256": "89285b865e285ef4d516792242d8c572dfc00d070e65d6ec365f0f20e71fd39b",
+      "afterSHA256": "4f924fdc4cb30631646f8917736c8f9b90a906b4e4dbbe31b5ac5bba07cef133",
+      "hunks": [
+        {
+          "offset": 7859,
+          "before": "        clinic_tonnes: u16,\n",
+          "after": "        protected_tonnes: u16,\n"
+        },
+        {
+          "offset": 8337,
+          "before": "            || self.data.other_tonnes != clinic_tonnes\n",
+          "after": "            || self.data.other_tonnes != protected_tonnes\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "82ea5e06f23bbb189a4259acf6957aea38458e47f2b142e88ae49be88cb8098c",
+      "afterSHA256": "c97ec4e45285865d1daf10ed8bada32b31615b4fae1fb519424b22684e576d3c",
+      "hunks": [
+        {
+          "offset": 992,
+          "before": "",
+          "after": "pub use flight::{ExtractionAction, ExtractionCustody, ExtractionProduct, ExtractionReview};\n"
+        }
+      ]
+    },
+    "mining/ledger.rs": {
+      "beforeSHA256": "2f33f8740a19166af60e3446af08eaf4b5311efed0f0b3d1da4f7238ecb4910f",
+      "afterSHA256": "81d9fe14b391575b3b519ee85720c07e4f6d33f58793aa1c01d34cfca54da085",
+      "hunks": [
+        {
+          "offset": 1933,
+          "before": "",
+          "after": "    }\n    pub(crate) fn expiry_for(&self, id: super::AsteroidId) -> Option<(u64, u64)> {\n        self.expired\n            .get(usize::from(id.ordinal()))\n            .copied()\n            .flatten()\n"
+        }
+      ]
+    },
+    "mining/ore.rs": {
+      "beforeSHA256": "4ad087f1fb937062a6a7e38d6dc2370b871ad908c56ade706140f83e443a41f8",
+      "afterSHA256": "7e0e90ce91208dcf48caea66e64d8d8ccbc98352cb336e25eb24691459dda19a",
+      "hunks": [
+        {
+          "offset": 1394,
+          "before": "",
+          "after": "    }\n    pub(crate) fn measured_intake(self, pose: RigidPose, speed: f32, turn_rate: f64) -> bool {\n        let centre = pose.orientation.inverse_coordinates(Vec3::new(\n            self.position.x - pose.position.x,\n            self.position.y - pose.position.y,\n            self.position.z - pose.position.z,\n        ));\n        let velocity = add(\n            self.velocity,\n            scale(\n                pose.orientation.z,\n                -f64::from(speed * crate::station::DISTANCE_PER_SPEED_UNIT),\n            ),\n        );\n        let aperture_speed = velocity.dot(velocity).sqrt() + turn_rate * 45.0_f64.hypot(55.);\n        aperture_speed <= SCOOP_MAX_RELATIVE_SPEED\n            && centre.x.abs() <= 16.0\n            && (centre.y + 45.0).abs() <= 16.0\n            && (centre.z - 55.0).abs() <= 16.0\n            && self.scoop_admissible(pose, speed, true)\n"
+        },
+        {
+          "offset": 5884,
+          "before": "    fn fragment_at(&self, id: OreId, physical_tick: u64) -> Option<OreSnapshot> {\n",
+          "after": "    pub(crate) fn fragment_at(&self, id: OreId, physical_tick: u64) -> Option<OreSnapshot> {\n"
+        }
+      ]
+    }
+  }
+}

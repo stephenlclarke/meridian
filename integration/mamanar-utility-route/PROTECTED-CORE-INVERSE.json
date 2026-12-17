@@ -1,0 +1,26 @@
+{
+  "base": "3bb1f13da04126ce05e5d43fcf5f3ee91a2cf0c4",
+  "files": {
+    "navigation.rs": {
+      "beforeSHA256": "d2fef28fa46fc26871e15b9e07ef733bb1c7f1ec4f4a9136c5b366d5f0e4049e",
+      "afterSHA256": "3631caf92683bb9f9341293e08a8d6c1ab615dcae8f595517442c9d899c01492",
+      "hunks": [
+        {
+          "offset": 3151,
+          "before": "",
+          "after": "    pub const ORVIA: Self = Self {\n        galaxy: 0,\n        system: 128,\n    };\n    pub const MAMANAR: Self = Self {\n        galaxy: 0,\n        system: 237,\n    };\n"
+        },
+        {
+          "offset": 4333,
+          "before": "pub const CHART_DESTINATIONS: [SystemId; 14] = [\n",
+          "after": "pub const CHART_DESTINATIONS: [SystemId; 16] = [\n"
+        },
+        {
+          "offset": 4893,
+          "before": "",
+          "after": "    SystemId::ORVIA,\n    SystemId::MAMANAR,\n"
+        }
+      ]
+    }
+  }
+}

@@ -56,7 +56,7 @@
       "No substitution after a selection change or mixed-pane ordering",
       "640 x 360 actual station frame, both solo and Compare",
       "Minimum and mixed isolated models contain nonblack RGB with at least two logical pixels of own-pane clearance",
-      "Both mixed orders match independent original-hull draws, and all combined pixels equal the exact isolated RGB union, including the full-target gutter",
+      "Both mixed orders match independent original-hull draws, all combined pixels equal the exact isolated RGB union including the full-target gutter, and the first composite fails against the reversed independent references",
       "On the joined Mk II/Custom registry capture both mixed orders, a duplicate of each with front and upper poses, compare every isolated pane to an independent original draw and every combined target to the exact isolated union, then verify solo returns."
     ],
     "rgbVerifier": "crates/meridian-desktop/src/mule_render/showroom/minimum_rgb.rs",

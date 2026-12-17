@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "mamanar-utility-route",
+  "undoBefore": [
+    "cedamar-clinic-corridor",
+    "ordinary-cold-chain"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/mamanar-utility-route/PROTECTED-CORE-INVERSE.json",
+  "sha256": "0c7ec0c7212a9bc98ac178b2a32f45ad43532856a3f74cabf5b45bfa321d1bc5",
+  "base": "3bb1f13da04126ce05e5d43fcf5f3ee91a2cf0c4",
+  "label": "Mamanar main orbital chart route"
+}

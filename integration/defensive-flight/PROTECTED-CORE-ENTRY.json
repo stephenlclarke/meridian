@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "defensive-flight",
+  "undoBefore": [
+    "freight-cargo-bay-history",
+    "trade-lesson-review-repair",
+    "wayfarer-convoy-transport"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/defensive-flight/PROTECTED-CORE-INVERSE.json",
+  "sha256": "0adcab6efe898d7884dbb7efe7b2255e7f75783582acc7e0afc1ff2f802382e9",
+  "base": "fd79260004141f95127fcd24f48ef6c6f760a2c9",
+  "label": "Avenor defensive flight practice"
+}

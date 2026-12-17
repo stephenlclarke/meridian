@@ -1,0 +1,21 @@
+{
+  "platform": "native Windows MSVC",
+  "toolchain": "1.99.0",
+  "captureCommit": "f48f8cb1381abc9826d0f8949eca2c6079fae603",
+  "captureTree": "0e7d459a4a8a23664199a9fe0a3cfba7dbb97e9c",
+  "captureBase": "cdd657e4c1d9179bec020ae4d00e4765014b0cd5",
+  "captureArchiveSHA256": "5a63c078048dccd6a7fca31efe81514eea1e2b7ac9161bd800ea9845d1867beb",
+  "captureLogSHA256": "1e5fad8f6f6bcf5e28150119395aabe8ed3d2e90d8c85bcab36fd53063720e44",
+  "canonicalSHA256": {
+    "avenor-before-loan.meridian": "935ae27728178f0d1937201918fe91babc0c398757b7c5ed653cef26bf370294",
+    "avenor-before-return.meridian": "6ca2603d0c1bd630fc5adc7e66882cef49d7745fe9de91777b3d9f7b5f8a8b84",
+    "renas-primary-approach.meridian": "0fc58a0ee1f6051ee3573045289c909b46a175b47e663b6c545a02243fbfe68d",
+    "renas-reserve-approach.meridian": "7d4b940ef1c7f68feee6cd8ca6a85051a5449440f7b3313ead89765634cb62bc"
+  },
+  "nativeSHA256": {
+    "avenor-before-loan.meridian": "935ae27728178f0d1937201918fe91babc0c398757b7c5ed653cef26bf370294",
+    "avenor-before-return.meridian": "73572a7818ecad5a74f536bf274e8ff04b84f6934c09677e3d07ccec6c736755",
+    "renas-primary-approach.meridian": "d37c158d9313b51892d4de25c57ef49fadcceea3d24303f71fd0637304a9c0a7",
+    "renas-reserve-approach.meridian": "ffc15f6b50a2f520dbe5fffb3115d212f8d6c55be3a2e17b067424842cb75d1e"
+  }
+}

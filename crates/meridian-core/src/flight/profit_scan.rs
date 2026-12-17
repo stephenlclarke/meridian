@@ -1,4 +1,6 @@
 //! Read-only, bounded trade estimates for the actual station and directly reachable markets.
+mod benchmark;
+
 use super::World;
 use crate::navigation::{ROUTE_SYSTEMS, SystemId, TradeExportEstimate, route_hop};
 use crate::station_services::{

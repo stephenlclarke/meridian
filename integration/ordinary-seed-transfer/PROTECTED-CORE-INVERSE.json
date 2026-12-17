@@ -1,0 +1,116 @@
+{
+  "base": "0932784f19e88d233009c2449db9dc6c81042c94",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "48f174ca87e3e1639e2c219e41c810ca97d76559e0879c5f54d3d36e7cb238e9",
+      "afterSHA256": "8569b44e8c63c308a9085b86db3a9199cb2c7550b508b726bac6a90e75133e84",
+      "hunks": [
+        {
+          "offset": 9476,
+          "before": "",
+          "after": "    seeds: cold_chain::State,\n"
+        },
+        {
+          "offset": 11654,
+          "before": "",
+          "after": "            seeds: cold_chain::State::seeds(),\n"
+        },
+        {
+          "offset": 25776,
+          "before": "                        self.cold_chain.active() + self.repair_loop.active(),\n",
+          "after": "                        self.cold_chain.active() + self.seeds.active() + self.repair_loop.active(),\n"
+        }
+      ]
+    },
+    "flight/emp/tests.rs": {
+      "beforeSHA256": "701abd50a162ecab22412f2710feda1ef9f3a5f064e2ff81de6ade441da5b7ba",
+      "afterSHA256": "ad30bd42c0849490d516943b17b8152e2fc6f266664b7fbe4210b3dc50670519",
+      "hunks": [
+        {
+          "offset": 24899,
+          "before": "",
+          "after": "        seeds: decoded.seeds,\n"
+        }
+      ]
+    },
+    "flight/flight_reception.rs": {
+      "beforeSHA256": "cd98cec041d411d3d553cfd5354cf08dd4b1d7bf64d0a1be4f5364f590c14808",
+      "afterSHA256": "0a7d11516ad390c9e54e79f8596ae2ac95196433bce484e1f81fea060d4ee183",
+      "hunks": [
+        {
+          "offset": 8894,
+          "before": "",
+          "after": "                + self.seeds.issued()\n"
+        },
+        {
+          "offset": 9369,
+          "before": "                + usize::from(self.cold_chain.active() + self.repair_loop.active())\n",
+          "after": "                + usize::from(\n                    self.cold_chain.active() + self.seeds.active() + self.repair_loop.active(),\n                )\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "3efd619b4380194d8934a3ab57843387001c1bcb625f66ede5cc9678546af4f2",
+      "afterSHA256": "faf82926a8d3bf2f2e6739de9b530917112165da4396661397b4d1d31b5d72c2",
+      "hunks": [
+        {
+          "offset": 1378,
+          "before": "",
+          "after": "const SEED_EXTENSION: &[u8; 8] = b\"MSED0001\";\n"
+        },
+        {
+          "offset": 19982,
+          "before": "",
+          "after": "        if self.seeds.issued() > 0 {\n            w.bytes.extend(SEED_EXTENSION);\n            self.seeds.encode(&mut w);\n        }\n"
+        },
+        {
+          "offset": 29650,
+          "before": "",
+          "after": "            seeds: super::cold_chain::State::seeds(),\n"
+        },
+        {
+          "offset": 35112,
+          "before": "",
+          "after": "            tag = next_tag(&mut r)?;\n        }\n        if tag == Some(*SEED_EXTENSION) {\n            candidate.seeds = super::cold_chain::State::decode_seeds(&mut r)?;\n"
+        },
+        {
+          "offset": 45395,
+          "before": "",
+          "after": "        self.seeds.validate(self)?;\n"
+        },
+        {
+          "offset": 45599,
+          "before": "            self.cold_chain.active() + self.repair_loop.tonnes(),\n",
+          "after": "            self.cold_chain.active() + self.seeds.tonnes() + self.repair_loop.tonnes(),\n"
+        },
+        {
+          "offset": 49144,
+          "before": "                        revisions\n                            .checked_add(self.cold_chain.revisions() + self.repair_loop.revisions())\n",
+          "after": "                        revisions.checked_add(\n                            self.cold_chain.revisions()\n                                + self.seeds.revisions()\n                                + self.repair_loop.revisions(),\n                        )\n"
+        }
+      ]
+    },
+    "flight/xyzzy.rs": {
+      "beforeSHA256": "303b058feb02bb8c85e8be5430a7d8a7dac05244caf9c9be55672b11b4d84703",
+      "afterSHA256": "2bbc3f8cf39a62dbf1ef0cddec757fb5470a395d498e6cbd21092d857bcfa518",
+      "hunks": [
+        {
+          "offset": 21158,
+          "before": "",
+          "after": "            && self.seeds.active() == 0\n"
+        }
+      ]
+    },
+    "flight/xyzzy/history.rs": {
+      "beforeSHA256": "52287610a27f8c5a81649389ac8f4a4014098d7dc96c987ef4a805c59d4e90f5",
+      "afterSHA256": "4c76e3f5ba4ce57ef049ef04899e4279dc4db8b5ee4538fcf04adbf1d30168c4",
+      "hunks": [
+        {
+          "offset": 3701,
+          "before": "",
+          "after": "        events.extend(world.seeds.account_events());\n"
+        }
+      ]
+    }
+  }
+}

@@ -1,13 +1,23 @@
 //! Read-only qualification observer. Uses the real public World decoder, never a second codec.
 use meridian_core::{World, save::MAX_SAVE_FILE_BYTES};
+use meridian_missions::{
+    MAX_FLIGHT_PUBLICATION_BYTES, Pack, decode_flight_publication, is_flight_publication,
+};
 use std::{error::Error, fs::File, io::Read, path::Path};
 
-fn bounded_bytes(reader: impl Read) -> Result<Vec<u8>, Box<dyn Error>> {
-    let mut bytes = Vec::new();
+fn bounded_bytes(mut reader: impl Read) -> Result<Vec<u8>, Box<dyn Error>> {
+    let mut magic = [0; 8];
+    reader.read_exact(&mut magic)?;
+    let mut bytes = magic.to_vec();
+    let limit = if is_flight_publication(&magic) {
+        MAX_FLIGHT_PUBLICATION_BYTES
+    } else {
+        MAX_SAVE_FILE_BYTES
+    };
     reader
-        .take((MAX_SAVE_FILE_BYTES + 1) as u64)
+        .take((limit + 1 - magic.len()) as u64)
         .read_to_end(&mut bytes)?;
-    if bytes.len() > MAX_SAVE_FILE_BYTES {
+    if bytes.len() > limit {
         return Err("Commander file exceeds the current save bound".into());
     }
     Ok(bytes)
@@ -15,9 +25,15 @@ fn bounded_bytes(reader: impl Read) -> Result<Vec<u8>, Box<dyn Error>> {
 
 fn inspect(path: &Path) -> Result<String, Box<dyn Error>> {
     let bytes = bounded_bytes(File::open(path)?)?;
-    let world = World::from_save_bytes(&bytes)?;
+    let (native, world) = if is_flight_publication(&bytes) {
+        let pack = Pack::bundled_flight_reception()?;
+        let (native, world, _) = decode_flight_publication(&bytes, Some(&pack))?;
+        (native, world)
+    } else {
+        (bytes.as_slice(), World::from_save_bytes(&bytes)?)
+    };
     // Header access follows the complete semantic decoder, which has already checked its size.
-    let version = u16::from_le_bytes([bytes[8], bytes[9]]);
+    let version = u16::from_le_bytes([native[8], native[9]]);
     let commodities = meridian_core::station_services::CommodityId::ALL.map(|id| {
         (
             id,
@@ -108,6 +124,37 @@ mod tests {
         assert!(output.contains(&format!(
             "flight_resources={:?}\n",
             world.flight_resources_snapshot()
+        )));
+        assert_eq!(ok(fs::read(&path)), bytes);
+        assert_eq!(ok(fs::read_dir(&slot.0)).count(), 1);
+    }
+
+    #[test]
+    fn first_lesson_publication_exposes_the_real_world_without_writing() {
+        let slot = Slot::new();
+        let path = slot.0.join("commander.meridian");
+        let mut world = ok(World::new_commander(12005));
+        let pack = ok(Pack::bundled_flight_reception());
+        let mut script = meridian_missions::Instance::new(&pack);
+        let review =
+            ok(world.review_flight_reception(meridian_core::FlightReceptionAction::Accept, 0));
+        let prepared = ok(meridian_missions::prepare_flight_acceptance(
+            &mut world,
+            &mut script,
+            &pack,
+            review,
+            0,
+        ));
+        let bytes = ok(prepared.publish(|bytes| Ok(bytes.to_vec())));
+        ok(fs::write(&path, &bytes));
+        let output = ok(inspect(&path));
+        assert!(output.starts_with(&format!(
+            "saved_format={}\n",
+            meridian_core::save::SAVE_VERSION
+        )));
+        assert!(output.contains(&format!(
+            "flight_lesson={:?}\n",
+            world.flight_reception_snapshot()
         )));
         assert_eq!(ok(fs::read(&path)), bytes);
         assert_eq!(ok(fs::read_dir(&slot.0)).count(), 1);

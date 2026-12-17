@@ -1,0 +1,17 @@
+{
+  "name": "objc2",
+  "version": "0.5.2",
+  "authorsAsPublished": [
+    "Steven Sheldon",
+    "Mads Marquart <mads@marquart.dk>"
+  ],
+  "licenseAsPublished": "MIT",
+  "archiveSHA256": "46a785d4eeff09c14c487497c162e92766fbb3e4059a71840cecc03d9a50b804",
+  "upstreamVcs": {
+    "git": {
+      "sha1": "4fc083f1c6d6784577e38b0ee8dbd344481e2fd2"
+    },
+    "path_in_vcs": "crates/objc2"
+  },
+  "scope": "Published attribution preserved exactly. No invented author copyright year, replacement licence grant or representation that missing upstream notice files were present."
+}

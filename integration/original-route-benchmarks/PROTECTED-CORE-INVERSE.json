@@ -1,0 +1,37 @@
+{
+  "base": "043e958f00d72fd0c0854ec3444f86a6e9f8f63f",
+  "files": {
+    "navigation.rs": {
+      "beforeSHA256": "6180b71a7ecd7f619b47bd6678367c52fbd9ab27d8050c6ce7251690dd3cc12d",
+      "afterSHA256": "e2883ef2f13d1dbf97c5a2769d790054248ca48b74b8bad419626d9e6d408fdc",
+      "hunks": [
+        {
+          "offset": 443,
+          "before": "    ROUTE_SYSTEMS, RouteAlternative, RouteError, RoutePlan, RoutePreference, RouteProgress,\n    RouteStatus, RouteTradeLeg, TradeExportEstimate,\n",
+          "after": "    BenchmarkRoute, DirectTradeBenchmark, ROUTE_SYSTEMS, RouteAlternative, RouteError, RoutePlan,\n    RoutePreference, RouteProgress, RouteStatus, RouteTradeLeg, TradeBenchmark,\n    TradeExportEstimate,\n"
+        },
+        {
+          "offset": 649,
+          "before": "pub(crate) use route::{RouteEconomy, route_alternatives, route_feasible, route_hop};\n",
+          "after": "pub(crate) use route::{\n    RouteEconomy, TradeRouteScoring, route_alternatives, route_feasible, route_hop,\n    route_station_index, scoped_route_alternatives,\n};\n"
+        }
+      ]
+    },
+    "station_services.rs": {
+      "beforeSHA256": "eeb31793a937a12c3ebfda350086315b492737ad86f50ff8653f1e7c3818c82c",
+      "afterSHA256": "8fd39a51776d8016d23c3f8f0b3d0de6f2cb16287ea3fe95aeefc4121ba177b4",
+      "hunks": [
+        {
+          "offset": 754,
+          "before": "",
+          "after": "/// Immutable original bid prices for the already imported markets; not settlement quotes.\npub(crate) fn initial_bid_benchmarks() -> Result<[[u32; 17]; 3], Error> {\n    let food = read_seeds(SEEDS)?;\n    let commodities = commodities::read_market_seeds()?;\n    Ok(core::array::from_fn(|site| {\n        core::array::from_fn(|commodity| {\n            if commodity == 0 {\n                food[site].bid_tenths\n            } else {\n                commodities[site][commodity - 1].bid_tenths\n            }\n        })\n    }))\n}\n\n"
+        },
+        {
+          "offset": 1765,
+          "before": "    fn index(self) -> usize {\n",
+          "after": "    pub(crate) fn index(self) -> usize {\n"
+        }
+      ]
+    }
+  }
+}

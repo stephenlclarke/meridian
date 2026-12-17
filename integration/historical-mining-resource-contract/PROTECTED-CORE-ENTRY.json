@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "historical-mining-resource-contract",
+  "undoBefore": [],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/historical-mining-resource-contract/PROTECTED-CORE-INVERSE.json",
+  "sha256": "ad2ac032ac4f2f0775f5df8e9f5a9f6e250ca3662488888ff392bdd07fde6496",
+  "base": "68e700b7c4e5ae6c58d74d0b5aaabb848f4ff92c",
+  "label": "Original mining laser resource bounds test"
+}

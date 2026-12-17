@@ -65,13 +65,13 @@ fn partial_work_then_terminal_native_hit_releases_unique_pending_ore_and_no_carg
     let mut state = State::default();
     let original = some(state.body(0));
     let hit = component_stroke(&state, 0, 1, 2);
-    let (partial, released) = ok(state.prepare_work(hit));
+    let (partial, released) = ok(state.prepare_work(hit, OreGeometry::Authored));
     assert_eq!(released, 0);
     assert_eq!(some(partial.body(0)).remaining_energy, 50.0);
     assert!(partial.pending_ore(19).is_empty());
     state = partial;
     let hit = component_stroke(&state, 0, 2, 2);
-    let (depleted, released) = ok(state.prepare_work(hit));
+    let (depleted, released) = ok(state.prepare_work(hit, OreGeometry::Authored));
     assert_eq!(released, 1);
     assert_eq!(some(depleted.body(0)).remaining_energy, 0.0);
     let ore = depleted.pending_ore(37);
@@ -100,10 +100,86 @@ fn partial_work_then_terminal_native_hit_releases_unique_pending_ore_and_no_carg
 }
 
 #[test]
+fn ordinary_release_uses_original_cargo_surfaces_and_preserves_shape_on_continue() {
+    let original = State::default();
+    let hit = component_stroke(&original, 0, 1, 2);
+    let partial = ok(original.prepare_work(hit, OreGeometry::Native)).0;
+    assert_eq!(partial.native_releases, 0);
+    let hit = component_stroke(&partial, 0, 2, 2);
+    let native = ok(partial.prepare_work(hit.clone(), OreGeometry::Native)).0;
+    let authored = ok(partial.prepare_work(hit, OreGeometry::Authored)).0;
+    let ore = native.pending_ore(37)[0];
+    assert_eq!(ore.mass_kg(), 1000.0);
+    assert_eq!(
+        OreSnapshot {
+            commodity: CommodityId::Gold,
+            quantity: 7,
+            ..ore
+        }
+        .mass_kg(),
+        7.0
+    );
+    assert_eq!(
+        OreSnapshot {
+            commodity: CommodityId::GemStones,
+            quantity: 8,
+            ..ore
+        }
+        .mass_kg(),
+        0.008
+    );
+    assert_eq!(
+        ore.vertices(),
+        [
+            Vec3::new(0.0, 48.0, 0.0),
+            Vec3::new(-45.0, 0.0, 0.0),
+            Vec3::new(0.0, 0.0, -45.0),
+            Vec3::new(45.0, 0.0, 0.0),
+            Vec3::new(0.0, 0.0, 45.0),
+            Vec3::new(0.0, -40.0, 0.0),
+        ]
+        .map(|offset| add(ore.position, offset))
+    );
+    assert_eq!(
+        ore.faces(),
+        [
+            [0, 2, 1],
+            [0, 3, 2],
+            [0, 4, 3],
+            [0, 1, 4],
+            [5, 1, 2],
+            [5, 2, 3],
+            [5, 3, 4],
+            [5, 4, 1],
+        ]
+    );
+
+    let mut legacy_bytes = Writer::new();
+    authored.encode(&mut legacy_bytes);
+    let mut native_bytes = Writer::new();
+    native.encode(&mut native_bytes);
+    assert_eq!(legacy_bytes.bytes[1], 2);
+    assert_eq!(native_bytes.bytes[1], 0x82);
+    assert_eq!(native_bytes.bytes.len(), legacy_bytes.bytes.len() + 5);
+    let mut r = Reader::new(&native_bytes.bytes);
+    let continued = ok(State::decode(&mut r));
+    assert!(r.finished());
+    assert_eq!(continued.pending_ore(37), vec![ore]);
+    assert_ne!(authored.pending_ore(37)[0].vertices(), ore.vertices());
+    let mut forged = partial;
+    forged.native_releases = 1;
+    assert_eq!(forged.validate(), Err(INVALID));
+}
+
+#[test]
 fn moving_authored_shard_has_outward_faces_and_once_only_lower_forward_intake() {
     let mut state = State::default();
     for sequence in 1..=2 {
-        state = ok(state.prepare_work(component_stroke(&state, 0, sequence, 2))).0;
+        state = ok(state.prepare_work(
+            component_stroke(&state, 0, sequence, 2),
+            OreGeometry::Authored,
+        ))
+        .0;
     }
     let ore = state.pending_ore(97)[0];
     let vertices = ore.vertices();
@@ -153,6 +229,13 @@ fn moving_authored_shard_has_outward_faces_and_once_only_lower_forward_intake() 
     };
     let collected = ok(state.prepare_collection(receipt));
     assert!(collected.pending_ore(98).is_empty());
+    // A later collection cannot erase the shard from a prior orbital site survey.
+    assert!(collected.pending_ore_at(36, 36).is_empty());
+    assert_eq!(collected.pending_ore_at(96, 95), state.pending_ore(95));
+    assert!(collected.pending_ore_at(97, 97).is_empty());
+    let departed = state.prepare_departure(receipt.owner, SystemId::RENAS, 105);
+    assert_eq!(departed.pending_ore_at(104, 100), state.pending_ore(100));
+    assert!(departed.pending_ore_at(105, 100).is_empty());
     assert!(collected.prepare_collection(receipt).is_err());
     assert_eq!(
         collected.cargo_intakes().collect::<Vec<_>>(),
@@ -213,18 +296,21 @@ fn storage_refusal_precedes_terminal_work_and_actual_departure_does_not_replenis
         while some(state.body(ordinal)).remaining_energy > 0.0 {
             sequence += 1;
             let hit = component_stroke(&state, ordinal as u8, sequence, 2);
-            state = ok(state.prepare_work(hit)).0;
+            state = ok(state.prepare_work(hit, OreGeometry::Authored)).0;
         }
     }
     assert_eq!(state.pending_count(), 226);
     for _ in 0..7 {
         sequence += 1;
         let hit = component_stroke(&state, 10, sequence, 2);
-        state = ok(state.prepare_work(hit)).0;
+        state = ok(state.prepare_work(hit, OreGeometry::Authored)).0;
     }
     let before = state.clone();
     let refused = component_stroke(&state, 10, sequence + 1, 2);
-    assert_eq!(state.prepare_work(refused), Err(MiningError::ProofCapacity));
+    assert_eq!(
+        state.prepare_work(refused, OreGeometry::Authored),
+        Err(MiningError::ProofCapacity)
+    );
     assert_eq!(state, before);
     let owner = crate::CombatIdentity {
         owner: 99,
@@ -240,7 +326,7 @@ fn storage_refusal_precedes_terminal_work_and_actual_departure_does_not_replenis
         some(state.body(10)).remaining_energy
     );
     let hit = component_stroke(&departed, 10, sequence + 2, 4);
-    let (worked, released) = ok(departed.prepare_work(hit));
+    let (worked, released) = ok(departed.prepare_work(hit, OreGeometry::Authored));
     assert_eq!(released, 50);
     assert_eq!(worked.pending_count(), 50);
     ok(worked.validate());
@@ -250,11 +336,14 @@ fn retained_prefix_first_contact_cannot_change_a_body_contact_clock_or_duplicate
     let mut state = State::default();
     let mut hit = component_stroke(&state, 0, 1, 2);
     hit.contact.point.x += 1.0;
-    assert_eq!(state.prepare_work(hit), Err(MiningError::InvalidState));
+    assert_eq!(
+        state.prepare_work(hit, OreGeometry::Authored),
+        Err(MiningError::InvalidState)
+    );
     let hit = component_stroke(&state, 0, 1, 2);
-    state = ok(state.prepare_work(hit)).0;
+    state = ok(state.prepare_work(hit, OreGeometry::Authored)).0;
     let hit = component_stroke(&state, 0, 2, 2);
-    state = ok(state.prepare_work(hit)).0;
+    state = ok(state.prepare_work(hit, OreGeometry::Authored)).0;
     let mut encoded = Writer::new();
     state.encode(&mut encoded);
     let mut truncated = Reader::new(&encoded.bytes[..encoded.bytes.len() - 1]);
@@ -283,7 +372,7 @@ fn native_actor_envelope_and_step_prefix_keep_partial_rocks_solid_until_terminal
     ));
     for sequence in 1..=2 {
         let hit = component_stroke(&state, 0, sequence, 2);
-        state = ok(state.prepare_work(hit)).0;
+        state = ok(state.prepare_work(hit, OreGeometry::Authored)).0;
     }
     assert!(!state.at_step(37).segment_clear(a, b, 0.0));
     assert!(state.at_step(38).segment_clear(a, b, 40.0));

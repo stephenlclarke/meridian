@@ -1,13 +1,15 @@
-.PHONY: coverage-paths docs-check fmt fmt-check check test clippy assets-check ci run preview-plan preview-release
+.PHONY: coverage-paths docs-check fmt fmt-check check test clippy assets-check ci ci-rust ci-local ci-linux-vm run preview-plan preview-release
+
+PYTHON ?= python3
 
 docs-check:
 	markdownlint-cli2 "**/*.md"
 
 fmt:
-	cargo fmt --all
+	cargo fmt
 
 fmt-check:
-	cargo fmt --all -- --check
+	cargo fmt -- --check
 
 check:
 	cargo check --workspace --all-targets --locked
@@ -19,13 +21,21 @@ clippy:
 	cargo clippy --workspace --all-targets --locked -- -D warnings
 
 assets-check:
-	python3 -B -m unittest discover -s tools -p 'test_*.py' -v
+	"$(PYTHON)" -B -m unittest discover -s tools -p 'test_*.py' -v
 
 # Preserve raw measurements and bind filenames for Cargo-module Sonar sensors.
 coverage-paths:
-	python3 -B tools/coverage_paths.py --root "$(CURDIR)" --input coverage/python.xml --output coverage/python-sonar.xml
+	"$(PYTHON)" -B tools/coverage_paths.py --root "$(CURDIR)" --input coverage/python.xml --output coverage/python-sonar.xml
 
 ci: docs-check fmt-check assets-check check test clippy
+
+ci-rust: fmt-check check test clippy
+
+ci-local: docs-check ci-rust
+	PYTHON="$(PYTHON)" COVERAGE_LANE=python bash .github/scripts/collect_coverage.sh
+
+ci-linux-vm:
+	bash .github/scripts/local_linux_ci.sh
 
 run:
 	cargo run --locked -p meridian-desktop

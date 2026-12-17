@@ -1,0 +1,16 @@
+{
+  "base": "c179087a757f7aa37f1eb90d03fcc81db1119527",
+  "files": {
+    "flight/mining/tests.rs": {
+      "beforeSHA256": "5d151e9dd8cc2aaa90076522fa498afab27d4dd945b8e7b081f2e352d3dd39bd",
+      "afterSHA256": "c5b1a47df4109af8f60147a38246ad91f8d95f9a8e8c91a473f4bb5a4804cd38",
+      "hunks": [
+        {
+          "offset": 49332,
+          "before": "        assert_eq!(ok(w.save_bytes()), ok(recorded.save_bytes()), \"{name}\");\n",
+          "after": "        let expected = if cfg!(all(\n            target_os = \"windows\",\n            target_arch = \"x86_64\",\n            target_env = \"msvc\"\n        )) {\n            let native = {\n                match name {\n                \"avenor-before-loan.meridian\" => include_bytes!(\n                    \"../../../../../integration/g11-external-isolation/windows-x86_64-msvc/avenor-before-loan.meridian\"\n                ).as_slice(),\n                \"renas-primary-approach.meridian\" => include_bytes!(\n                    \"../../../../../integration/g11-external-isolation/windows-x86_64-msvc/renas-primary-approach.meridian\"\n                ).as_slice(),\n                \"renas-reserve-approach.meridian\" => include_bytes!(\n                    \"../../../../../integration/g11-external-isolation/windows-x86_64-msvc/renas-reserve-approach.meridian\"\n                ).as_slice(),\n                \"avenor-before-return.meridian\" => include_bytes!(\n                    \"../../../../../integration/g11-external-isolation/windows-x86_64-msvc/avenor-before-return.meridian\"\n                ).as_slice(),\n                _ => panic!(\"Unknown native checkpoint {name}\"),\n            }\n            };\n            ok(World::decode_saved_world(native))\n        } else {\n            recorded\n        };\n        assert_eq!(ok(w.save_bytes()), ok(expected.save_bytes()), \"{name}\");\n"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "id": "sh013-buffalo",
+  "undoBefore": [
+    "sh012-sable-liner"
+  ],
+  "undoAfter": [],
+  "kind": "declaration",
+  "module": "buffalo",
+  "before": "pub mod boar_transport;\n",
+  "after": "pub mod buzzard_mk_ii;\n"
+}

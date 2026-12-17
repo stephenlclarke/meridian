@@ -6,6 +6,8 @@ The Dell headless test on `200c0289` passed the paid mining journey, including c
 
 Press **Tab** to select the nearest scanner contact, including contacts behind you. Each press selects the nearest remaining contact. After the farthest, the cycle returns to the nearest. **Delete** releases the target. **F** switches between assisted and manual control while keeping the contact marked.
 
+With a targeting core and the matching module fitted, **Shift+M** cycles rocks and released ore. **Shift+V** cycles terminal wrecks with cargo left to recover. Both use scanner distance order and keep the current selection when there is no match.
+
 | Equipment or mode | What the pilot controls |
 | --- | --- |
 | Hand flight, with any fit | Steer, set speed, line up with the docking entrance or target, and operate the fitted tool. A scanner mark works without a computer. |
@@ -13,6 +15,8 @@ Press **Tab** to select the nearest scanner contact, including contacts behind y
 | Advanced targeting | The computer can also approach and hold position relative to a rock or salvage target. The pilot can operate the tool. |
 | Docking targeting and navigation computer | Selecting a station starts the docking approach. **N** also starts or cancels automatic docking. |
 | Mining or Salvage targeting module and work equipment | Selecting the corresponding contact starts the work sequence. Occupied cutter contact still requires confirmation. |
+
+With a targeting core fitted, press **Shift+F** to choose how much the computer does. The cockpit shows **Orientation only** when the computer is steering. Use the throttle and brake to set your distance. Operate the fitted tool yourself. Selecting a station in this mode keeps its bearing without starting docking. Press **Shift+F** again for the usual fitted functions. You can set this before selecting a contact. Changing the setting during manual flight keeps you in control until you engage assistance.
 
 Steering by hand takes over the current approach and keeps the scanner mark. Press **F** to resume assistance on that contact. **Delete** clears it. With Basic alignment, the pilot can still use the throttle. Identification adds legal status to the readout. Pirate targeting adds available cargo and route information. Military targeting adds shield and laser heat readings.
 

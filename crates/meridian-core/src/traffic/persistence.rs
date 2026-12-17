@@ -688,10 +688,15 @@ impl TrafficBeam {
                 item,
                 emission,
             } => {
-                w.u8(1);
+                w.u8(if self.mounted_pose.is_some() { 2 } else { 1 });
                 for n in [owner, hull, item, emission] {
                     w.u64(n);
                 }
+            }
+        }
+        if let Some(pose) = self.mounted_pose {
+            for word in pose {
+                w.u32(word);
             }
         }
         self.victim.encode(w);
@@ -705,17 +710,27 @@ impl TrafficBeam {
         w.u8(self.weapon.tag());
     }
     fn decode(r: &mut Reader<'_>, version: u16) -> Result<Self, SaveError> {
-        Ok(Self {
-            source: match r.u8()? {
-                0 => BeamSource::Npc(NpcId::decode(r)?),
-                1 => BeamSource::Player {
-                    owner: r.u64()?,
-                    hull: r.u64()?,
-                    item: r.u64()?,
-                    emission: r.u64()?,
-                },
-                _ => return Err(INVALID),
+        let tag = r.u8()?;
+        let source = match tag {
+            0 => BeamSource::Npc(NpcId::decode(r)?),
+            1 | 2 => BeamSource::Player {
+                owner: r.u64()?,
+                hull: r.u64()?,
+                item: r.u64()?,
+                emission: r.u64()?,
             },
+            _ => return Err(INVALID),
+        };
+        let mounted_pose = if tag == 2 && version >= 17 {
+            Some(r.array(|r| r.u32())?)
+        } else if tag == 2 {
+            return Err(INVALID);
+        } else {
+            None
+        };
+        Ok(Self {
+            source,
+            mounted_pose,
             victim: NpcId::decode(r)?,
             world_tick: r.u64()?,
             local_tick: r.u64()?,

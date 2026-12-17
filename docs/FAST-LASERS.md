@@ -31,6 +31,11 @@ These profiles keep energy capacity 380. Recharge is 7, 14, 21 or 28 hundredths 
 
 ## One resource journal and actual contacts
 
+With a Mining Laser fitted to the selected front mount, hold **Shift+Z** to fire
+it in combat. Use **Z** for mining and contextual work. Both actions use the
+same fitted item, energy pool and cooldown. Press **Delete** to release an
+automatic mining target before using the combat chord.
+
 The accepted NPC player's resource journal remains the only player-pool history. Its entries stay nine bytes: physical clock plus kind. Existing Berth/Pulse tags stay 0/1; new ordinary laser spends use tags 3 through 6. Mining work tags 32 through 43 are reserved for MC1's genuine sealed strokes and are not accepted by an empty or successful `None` adapter.
 
 Energy fitting changes obtain physical clocks from the actual retained berth events and paid fitting ledger. They do not store an arbitrary opening pool, synthetic checkpoint or second resource journal. Replay starts at the actual fresh-command birth resources, orders berth reception before missile damage, NPC Pulse damage and player laser spends, advances the historically fitted recharge rate and compares exact final energy, heat, cooldown and shields. Every laser spend must match the historical fitted profile; all spends and genuine consumed missile emissions must reconcile with the shared combat counter. There is no history truncation.
@@ -38,6 +43,9 @@ Energy fitting changes obtain physical clocks from the actual retained berth eve
 At basic recharge, the first three six-tick Beam shots leave energy 37900, 37842 and 37784 hundredths. Six ticks after the third, cooldown is zero but energy is still 37826. After 28 consecutive shots heat is 1238 fifths. Six ticks later firing refuses at 1232; another 33 cooling ticks reach 1199 and permit a shot to 1249. Ready does not imply full energy. The original Pulse-only scalar checks remain where applicable; actual fast history uses exact shared replay and the real quiet-anchor discharge history.
 
 The current World still chooses the first actual station, native NPC, projectile or practice contact. The caller supplies no ray, target, damage or accepted flag. Ordinary station receipts, NPC beam receipts and missile interceptions validate the historical owned item/profile. NPC receipts retain the actual weapon class, so equal-damage Pulse/Beam classes cannot substitute for one another during cold restore. NPC-owned firing remains the existing Pulse profile. Geometry, canonical native rays, original missile speed/lifetime, the combined 128 NPC proof limit and the ordinary 65,536-byte save-base limit remain unchanged. Growing candidates must fit the complete serialized envelope before publication.
+
+Resource replay accepts the physical tick that destroyed the ship. A later
+physical tick or berth cannot restore energy after destruction.
 
 ## Format and Root binding
 

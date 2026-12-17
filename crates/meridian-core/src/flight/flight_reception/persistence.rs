@@ -1,13 +1,10 @@
 use super::{
     Attempt, FLIGHT_RECEPTION_MAX_BERTH_RECORDS, Fit, FlightReceptionOutcome, FlightView, INVALID,
-    MAX_ACTIVE, MAX_RECORDS, Reader, Reading, Sample, SaveError, SavedNavigationSummary, SightBody,
-    State, Terminal, World, Writer, same_berth,
+    MAX_RECORDS, Reader, Reading, Sample, SaveError, SavedNavigationSummary, SightBody, State,
+    Terminal, World, Writer, same_berth,
 };
 use crate::docking::Vec3;
-use crate::flight::{
-    persistence::{read_flight, validate_flight, write_flight},
-    practice,
-};
+use crate::flight::persistence::{read_flight, validate_flight, write_flight};
 use crate::navigation::{DockContext, DockOrigin, SystemId};
 
 impl State {
@@ -53,31 +50,7 @@ impl State {
         &self,
         world: &World,
         nav: SavedNavigationSummary,
-        practice: Option<practice::Practice>,
-        history: &[practice::Practice],
     ) -> Result<(), SaveError> {
-        let (own_records, own_active) = self.occupancy();
-        let (t04_records, t04_active) = world.navigation_trade.occupancy();
-        let (contract_records, contract_active) = world
-            .modular
-            .contract_occupancy(world.dispatch_carrier_destroyed());
-        let records = own_records
-            + contract_records
-            + t04_records
-            + history.len()
-            + usize::from(practice.is_some())
-            + world
-                .freight_session
-                .as_ref()
-                .map_or(0, |s| s.state.retained_mission_records());
-        let active = own_active
-            + contract_active
-            + t04_active
-            + usize::from(practice.is_some_and(|p| !p.reception_is_terminal()))
-            + usize::from(world.active_freight_job().is_some());
-        if records > MAX_RECORDS || active > MAX_ACTIVE {
-            return Err(INVALID);
-        }
         let mut first_complete = None;
         for (i, a) in self.attempts.iter().copied().enumerate() {
             if self.attempts[..i]
@@ -249,7 +222,7 @@ impl Attempt {
         Ok(())
     }
 }
-fn validate_dock(
+pub(in crate::flight) fn validate_dock(
     d: DockContext,
     world: &World,
     nav: SavedNavigationSummary,

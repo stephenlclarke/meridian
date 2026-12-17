@@ -10,13 +10,27 @@ pub(crate) use journal::{
 };
 pub(crate) use persistence::SavedNavigationSummary;
 pub use route::{
-    ROUTE_SYSTEMS, RouteAlternative, RouteError, RoutePlan, RoutePreference, RouteProgress,
-    RouteStatus, RouteTradeLeg, TradeExportEstimate,
+    BenchmarkRoute, DirectTradeBenchmark, ROUTE_SYSTEMS, RouteAlternative, RouteError, RoutePlan,
+    RoutePreference, RouteProgress, RouteStatus, RouteTradeLeg, TradeBenchmark,
+    TradeExportEstimate,
 };
-pub(crate) use route::{RouteEconomy, route_alternatives, route_feasible, route_hop};
+pub(crate) use route::{
+    RouteEconomy, TradeRouteScoring, route_alternatives, route_feasible, route_hop,
+    route_station_index, scoped_route_alternatives,
+};
 use std::collections::VecDeque;
 
 const CATALOGUE: &[u8] = include_bytes!("../../../assets/legacy/g01.navigation");
+const GALAXY_CATALOGUES: [&[u8]; 8] = [
+    CATALOGUE,
+    include_bytes!("../../../assets/legacy/g02.navigation"),
+    include_bytes!("../../../assets/legacy/g03.navigation"),
+    include_bytes!("../../../assets/legacy/g04.navigation"),
+    include_bytes!("../../../assets/legacy/g05.navigation"),
+    include_bytes!("../../../assets/legacy/g06.navigation"),
+    include_bytes!("../../../assets/legacy/g07.navigation"),
+    include_bytes!("../../../assets/legacy/g08.navigation"),
+];
 pub const FUEL_CAPACITY: u16 = 130;
 pub const FUEL_STORAGE_UNIT_CAPACITY: u16 = 70;
 pub const MAX_FUEL_STORAGE_UNITS: u8 = 4;
@@ -88,6 +102,56 @@ pub struct SystemId {
     pub system: u16,
 }
 impl SystemId {
+    pub const ORVIA: Self = Self {
+        galaxy: 0,
+        system: 128,
+    };
+    pub const MAMANAR: Self = Self {
+        galaxy: 0,
+        system: 237,
+    };
+    pub const CEDAMAR: Self = Self {
+        galaxy: 0,
+        system: 85,
+    };
+    pub const CELALEN: Self = Self {
+        galaxy: 0,
+        system: 241,
+    };
+
+    pub const VERASEL: Self = Self {
+        galaxy: 0,
+        system: 69,
+    };
+    pub const RESARIA: Self = Self {
+        galaxy: 0,
+        system: 146,
+    };
+    pub const NAVIDOR: Self = Self {
+        galaxy: 0,
+        system: 164,
+    };
+    pub const ENMADAN: Self = Self {
+        galaxy: 0,
+        system: 0,
+    };
+    pub const ENLIRIN: Self = Self {
+        galaxy: 0,
+        system: 162,
+    };
+    pub const CEVILIS: Self = Self {
+        galaxy: 0,
+        system: 211,
+    };
+    pub const ENRON: Self = Self {
+        galaxy: 0,
+        system: 190,
+    };
+
+    pub const AELAVIA: Self = Self {
+        galaxy: 0,
+        system: 235,
+    };
     pub const LARERIA: Self = Self {
         galaxy: 0,
         system: 91,
@@ -102,6 +166,42 @@ impl SystemId {
         system: 185,
     };
 }
+
+/// Admitted physical destinations, including the stock-drive corridor from Lareria to Cedamar.
+/// Multi-stop market estimates continue to use their own original market catalogue.
+pub const CHART_DESTINATIONS: [SystemId; 19] = [
+    SystemId::AVENOR,
+    SystemId::RENAS,
+    SystemId::LARERIA,
+    SystemId {
+        galaxy: 0,
+        system: 109,
+    }, // Ilris
+    SystemId {
+        galaxy: 0,
+        system: 61,
+    }, // Cesarin
+    SystemId {
+        galaxy: 0,
+        system: 152,
+    }, // Vavetha
+    SystemId {
+        galaxy: 0,
+        system: 98,
+    }, // Celis
+    SystemId::CEDAMAR,
+    SystemId::CELALEN,
+    SystemId::NAVIDOR,
+    SystemId::ENMADAN,
+    SystemId::ENLIRIN,
+    SystemId::CEVILIS,
+    SystemId::ENRON,
+    SystemId::ORVIA,
+    SystemId::MAMANAR,
+    SystemId::AELAVIA,
+    SystemId::RESARIA,
+    SystemId::VERASEL,
+];
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct OriginalSystem {
@@ -134,8 +234,8 @@ impl fmt::Display for NavigationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::ContentMismatch => "navigation bytes differ from the original catalogue",
-            Self::InvalidCatalogue => "invalid original G01 catalogue",
-            Self::UnknownSystem => "system is outside the original G01 catalogue",
+            Self::InvalidCatalogue => "invalid original galaxy catalogue",
+            Self::UnknownSystem => "system is outside the selected original galaxy catalogue",
             Self::InvalidReach => "jump reach must be finite and positive",
             Self::InvalidDistance => "jump distance must be finite and nonnegative",
             Self::NoRoute => "no route within the supplied reach",
@@ -158,17 +258,28 @@ impl std::error::Error for NavigationError {}
 
 #[derive(Debug)]
 pub struct OriginalNavigation {
+    galaxy: u8,
     systems: Vec<OriginalSystem>,
 }
 impl OriginalNavigation {
     pub fn bundled() -> Result<Self, NavigationError> {
-        Self::from_bytes(CATALOGUE)
+        Self::for_galaxy(0)
+    }
+    /// Load pinned descriptive data for one galaxy. World owns travel admission.
+    pub fn for_galaxy(galaxy: u8) -> Result<Self, NavigationError> {
+        let bytes = GALAXY_CATALOGUES
+            .get(usize::from(galaxy))
+            .copied()
+            .ok_or(NavigationError::UnknownSystem)?;
+        Self::decode(galaxy, bytes)
     }
     pub fn from_bytes(input: &[u8]) -> Result<Self, NavigationError> {
         if input != CATALOGUE {
             return Err(NavigationError::ContentMismatch);
         }
-        let bytes = CATALOGUE;
+        Self::bundled()
+    }
+    fn decode(galaxy: u8, bytes: &'static [u8]) -> Result<Self, NavigationError> {
         if bytes.get(..10) != Some(b"MNAV0001\x00\x01".as_slice()) {
             return Err(NavigationError::InvalidCatalogue);
         }
@@ -198,10 +309,7 @@ impl OriginalNavigation {
                 return Err(NavigationError::InvalidCatalogue);
             }
             systems.push(OriginalSystem {
-                id: SystemId {
-                    galaxy: 0,
-                    system: id,
-                },
+                id: SystemId { galaxy, system: id },
                 name,
                 x_ly: x,
                 y_ly: y,
@@ -210,10 +318,10 @@ impl OriginalNavigation {
         if offset != bytes.len() {
             return Err(NavigationError::InvalidCatalogue);
         }
-        Ok(Self { systems })
+        Ok(Self { galaxy, systems })
     }
     pub fn system(&self, id: SystemId) -> Result<OriginalSystem, NavigationError> {
-        if id.galaxy != 0 {
+        if id.galaxy != self.galaxy {
             return Err(NavigationError::UnknownSystem);
         }
         self.systems
@@ -256,7 +364,7 @@ impl OriginalNavigation {
                 while node != from.system {
                     node = previous[usize::from(node)].ok_or(NavigationError::NoRoute)?;
                     path.push(SystemId {
-                        galaxy: 0,
+                        galaxy: self.galaxy,
                         system: node,
                     });
                 }
@@ -272,11 +380,11 @@ impl OriginalNavigation {
                 if !seen[usize::from(next)]
                     && self.distance_ly(
                         SystemId {
-                            galaxy: 0,
+                            galaxy: self.galaxy,
                             system: current,
                         },
                         SystemId {
-                            galaxy: 0,
+                            galaxy: self.galaxy,
                             system: next,
                         },
                     )? <= reach
@@ -347,6 +455,7 @@ impl PlayerShipId {
 pub enum DockOrigin {
     InitialStart,
     PhysicalEntry,
+    RemoteUtilityEntry,
 }
 
 /// A World-created binding, never reconstructed from a snapshot or caller-supplied location.
@@ -373,7 +482,11 @@ impl DockContext {
     }
     /// NativeMainStationDockReceipt uses actor entity1, distinct from SpaceBody index0.
     pub fn actor_entity(self) -> u64 {
-        1
+        if self.origin == DockOrigin::RemoteUtilityEntry {
+            2
+        } else {
+            1
+        }
     }
     pub fn visit(self) -> u64 {
         self.visit
@@ -387,8 +500,20 @@ impl DockContext {
     pub fn origin(self) -> DockOrigin {
         self.origin
     }
+    #[cfg(test)]
+    pub(crate) fn with_test_chronology(self, sequence: u64, tick: u64) -> Self {
+        Self {
+            sequence,
+            tick,
+            ..self
+        }
+    }
     pub fn station_class(self) -> &'static str {
-        "main-orbital"
+        if self.origin == DockOrigin::RemoteUtilityEntry {
+            "remote-utility-sh102-g0-s237"
+        } else {
+            "main-orbital"
+        }
     }
 }
 
@@ -490,6 +615,9 @@ impl NavigationState {
     pub(crate) fn owner(self) -> CommanderId {
         self.owner
     }
+    pub(crate) fn visit(self) -> u64 {
+        self.visit
+    }
     pub(crate) fn ship(self) -> PlayerShipId {
         self.ship
     }
@@ -502,6 +630,9 @@ impl NavigationState {
     pub(crate) fn drive_item_id(self) -> u64 {
         self.drive.item_ordinal
     }
+    // Destination and source IDs, countdown, fuel debit, visit, and bound starting drive.
+    pub(crate) const PENDING_PAYLOAD_BYTES: usize = 2 * 3 + 4 + 2 + 8 + 32;
+
     pub(crate) fn pending_timing(
         self,
         tick: u64,
@@ -593,6 +724,7 @@ impl NavigationState {
     }
     /// Advance a candidate only. World publishes flight and this state together after success.
     /// Returns the once-only fuel debit for this tick's actual hyperspace transition.
+    #[cfg(test)]
     pub(crate) fn step(
         &mut self,
         physical_entry: bool,
@@ -600,12 +732,31 @@ impl NavigationState {
         fuel: u16,
         fitted_drive: Option<(u64, DriveGrade)>,
     ) -> Result<Option<u16>, NavigationError> {
-        if physical_entry {
+        self.step_at_station(
+            physical_entry.then_some(DockOrigin::PhysicalEntry),
+            tick,
+            fuel,
+            fitted_drive,
+        )
+    }
+    pub(crate) fn step_at_station(
+        &mut self,
+        entry: Option<DockOrigin>,
+        tick: u64,
+        fuel: u16,
+        fitted_drive: Option<(u64, DriveGrade)>,
+    ) -> Result<Option<u16>, NavigationError> {
+        if let Some(origin) = entry {
+            if origin == DockOrigin::InitialStart
+                || (origin == DockOrigin::RemoteUtilityEntry && self.system != SystemId::MAMANAR)
+            {
+                return Err(NavigationError::WrongMode);
+            }
             self.dock_sequence = self
                 .dock_sequence
                 .checked_add(1)
                 .ok_or(NavigationError::SequenceExhausted)?;
-            self.dock = Some(self.context(tick, DockOrigin::PhysicalEntry));
+            self.dock = Some(self.context(tick, origin));
             self.pending = None; // Game.dock cancels the countdown without charging fuel.
             return Ok(None);
         }
@@ -657,6 +808,45 @@ impl NavigationState {
 mod tests {
     use super::*;
     use crate::{FlightInput, FlightMode, StepError, World};
+
+    #[test]
+    fn galaxy_two_catalogue_routes_only_among_its_pinned_systems() {
+        let catalogue = OriginalNavigation::for_galaxy(1).unwrap();
+        let system = |system| SystemId { galaxy: 1, system };
+        let narargan = system(120);
+        let haldator = system(182);
+        let durenran = system(34);
+        assert_eq!(catalogue.system(narargan).unwrap().name, "Narargan");
+        let distance = catalogue.distance_ly(haldator, durenran).unwrap();
+        assert!((distance - 6.872_417).abs() < 0.000_001);
+        assert_eq!(stock_jump_fuel_cost(distance), Ok(69));
+        let path = catalogue
+            .fewest_jumps(haldator, durenran, 5.0, 5.0)
+            .unwrap();
+        assert_eq!(path.first(), Some(&haldator));
+        assert_eq!(path.last(), Some(&durenran));
+        assert!(path.len() >= 3);
+        assert!(
+            path.windows(2)
+                .all(|leg| catalogue.distance_ly(leg[0], leg[1]).unwrap() <= 5.0)
+        );
+        assert_eq!(
+            catalogue.distance_ly(haldator, SystemId::AVENOR),
+            Err(NavigationError::UnknownSystem)
+        );
+        assert_eq!(
+            OriginalNavigation::bundled().unwrap().system(narargan),
+            Err(NavigationError::UnknownSystem)
+        );
+        assert!(matches!(
+            OriginalNavigation::for_galaxy(8),
+            Err(NavigationError::UnknownSystem)
+        ));
+        assert!(matches!(
+            OriginalNavigation::from_bytes(GALAXY_CATALOGUES[1]),
+            Err(NavigationError::ContentMismatch)
+        ));
+    }
 
     #[test]
     fn stock_drive_mass_lock_boundaries_and_spool_admission() {
@@ -938,6 +1128,42 @@ mod tests {
         assert_eq!(navigation(&world).fuel_units, 96);
         assert_eq!(world.credits_tenths(), Some(7200));
         assert!(world.snapshot().position[2] < 16000.0);
+    }
+
+    #[test]
+    fn station_log_counts_distinct_loaded_systems_and_survives_continue() {
+        assert_eq!(World::new().logged_main_station_systems(), None);
+        let mut world = launched(51);
+        assert_eq!(
+            world.logged_main_station_systems().unwrap(),
+            [SystemId::AVENOR]
+        );
+        world
+            .request_jump(SystemId::RENAS, world.snapshot().tick)
+            .unwrap();
+        assert_eq!(
+            world.logged_main_station_systems().unwrap(),
+            [SystemId::AVENOR]
+        );
+        for _ in 0..BASIC_SPOOL_TICKS {
+            world.step(FlightInput::default()).unwrap();
+        }
+        assert!(world.current_dock_context().is_none());
+        let systems = [SystemId::AVENOR, SystemId::RENAS];
+        assert_eq!(world.logged_main_station_systems().unwrap(), systems);
+        let mut restored = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+        assert_eq!(restored.logged_main_station_systems().unwrap(), systems);
+        jump(&mut restored, SystemId::AVENOR);
+        assert_eq!(restored.logged_main_station_systems().unwrap(), systems);
+        let navidor = SystemId {
+            galaxy: 0,
+            system: 164,
+        };
+        jump(&mut world, navidor);
+        let three = [SystemId::AVENOR, SystemId::RENAS, navidor];
+        assert_eq!(world.logged_main_station_systems().unwrap(), three);
+        let restored = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+        assert_eq!(restored.logged_main_station_systems().unwrap(), three);
     }
 
     #[test]

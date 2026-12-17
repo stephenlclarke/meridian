@@ -1,0 +1,71 @@
+{
+  "base": "91dd629742ca08d0a236adc39975f979c8607db9",
+  "files": {
+    "navigation.rs": {
+      "beforeSHA256": "fdd8466aca23dc52f06d4d4581a356961fdeb4793934cf709b591936c642d7f3",
+      "afterSHA256": "6180b71a7ecd7f619b47bd6678367c52fbd9ab27d8050c6ce7251690dd3cc12d",
+      "hunks": [
+        {
+          "offset": 791,
+          "before": "",
+          "after": "const GALAXY_CATALOGUES: [&[u8]; 8] = [\n    CATALOGUE,\n    include_bytes!(\"../../../assets/legacy/g02.navigation\"),\n    include_bytes!(\"../../../assets/legacy/g03.navigation\"),\n    include_bytes!(\"../../../assets/legacy/g04.navigation\"),\n    include_bytes!(\"../../../assets/legacy/g05.navigation\"),\n    include_bytes!(\"../../../assets/legacy/g06.navigation\"),\n    include_bytes!(\"../../../assets/legacy/g07.navigation\"),\n    include_bytes!(\"../../../assets/legacy/g08.navigation\"),\n];\n"
+        },
+        {
+          "offset": 6531,
+          "before": "            Self::InvalidCatalogue => \"invalid original G01 catalogue\",\n            Self::UnknownSystem => \"system is outside the original G01 catalogue\",\n",
+          "after": "            Self::InvalidCatalogue => \"invalid original galaxy catalogue\",\n            Self::UnknownSystem => \"system is outside the selected original galaxy catalogue\",\n"
+        },
+        {
+          "offset": 7918,
+          "before": "",
+          "after": "    galaxy: u8,\n"
+        },
+        {
+          "offset": 8052,
+          "before": "        Self::from_bytes(CATALOGUE)\n",
+          "after": "        Self::for_galaxy(0)\n    }\n    /// Load pinned descriptive data for one galaxy. World owns travel admission.\n    pub fn for_galaxy(galaxy: u8) -> Result<Self, NavigationError> {\n        let bytes = GALAXY_CATALOGUES\n            .get(usize::from(galaxy))\n            .copied()\n            .ok_or(NavigationError::UnknownSystem)?;\n        Self::decode(galaxy, bytes)\n"
+        },
+        {
+          "offset": 8601,
+          "before": "        let bytes = CATALOGUE;\n",
+          "after": "        Self::bundled()\n    }\n    fn decode(galaxy: u8, bytes: &'static [u8]) -> Result<Self, NavigationError> {\n"
+        },
+        {
+          "offset": 10009,
+          "before": "                id: SystemId {\n                    galaxy: 0,\n                    system: id,\n                },\n",
+          "after": "                id: SystemId { galaxy, system: id },\n"
+        },
+        {
+          "offset": 10264,
+          "before": "        Ok(Self { systems })\n",
+          "after": "        Ok(Self { galaxy, systems })\n"
+        },
+        {
+          "offset": 10391,
+          "before": "        if id.galaxy != 0 {\n",
+          "after": "        if id.galaxy != self.galaxy {\n"
+        },
+        {
+          "offset": 12080,
+          "before": "                        galaxy: 0,\n",
+          "after": "                        galaxy: self.galaxy,\n"
+        },
+        {
+          "offset": 12588,
+          "before": "                            galaxy: 0,\n",
+          "after": "                            galaxy: self.galaxy,\n"
+        },
+        {
+          "offset": 12744,
+          "before": "                            galaxy: 0,\n",
+          "after": "                            galaxy: self.galaxy,\n"
+        },
+        {
+          "offset": 25806,
+          "before": "",
+          "after": "\n    #[test]\n    fn galaxy_two_catalogue_routes_only_among_its_pinned_systems() {\n        let catalogue = OriginalNavigation::for_galaxy(1).unwrap();\n        let system = |system| SystemId { galaxy: 1, system };\n        let narargan = system(120);\n        let haldator = system(182);\n        let durenran = system(34);\n        assert_eq!(catalogue.system(narargan).unwrap().name, \"Narargan\");\n        let distance = catalogue.distance_ly(haldator, durenran).unwrap();\n        assert!((distance - 6.872_417).abs() < 0.000_001);\n        assert_eq!(stock_jump_fuel_cost(distance), Ok(69));\n        let path = catalogue\n            .fewest_jumps(haldator, durenran, 5.0, 5.0)\n            .unwrap();\n        assert_eq!(path.first(), Some(&haldator));\n        assert_eq!(path.last(), Some(&durenran));\n        assert!(path.len() >= 3);\n        assert!(\n            path.windows(2)\n                .all(|leg| catalogue.distance_ly(leg[0], leg[1]).unwrap() <= 5.0)\n        );\n        assert_eq!(\n            catalogue.distance_ly(haldator, SystemId::AVENOR),\n            Err(NavigationError::UnknownSystem)\n        );\n        assert_eq!(\n            OriginalNavigation::bundled().unwrap().system(narargan),\n            Err(NavigationError::UnknownSystem)\n        );\n        assert!(matches!(\n            OriginalNavigation::for_galaxy(8),\n            Err(NavigationError::UnknownSystem)\n        ));\n        assert!(matches!(\n            OriginalNavigation::from_bytes(GALAXY_CATALOGUES[1]),\n            Err(NavigationError::ContentMismatch)\n        ));\n    }\n"
+        }
+      ]
+    }
+  }
+}

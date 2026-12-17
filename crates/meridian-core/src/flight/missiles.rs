@@ -4,6 +4,7 @@ use super::{CombatIdentity, FlightMode, PracticeBeaconId, Snapshot, StepError, W
 use crate::docking::Vec3;
 use core::fmt;
 mod geometry;
+pub(super) use geometry::pose as sight_ray;
 mod npc;
 mod persistence;
 pub(super) struct RetainedBeam<'a> {
@@ -115,6 +116,7 @@ pub enum MissileContact {
         first_hit: bool,
     },
     Station,
+    UtilityStation,
     Player {
         front: bool,
     },
@@ -206,6 +208,7 @@ struct Motion {
 }
 #[derive(Debug, Clone, PartialEq)]
 struct Beam {
+    mounted_pose: Option<[u32; 7]>,
     shot: super::PulseShot,
     emission: u64,
     npc_scene: Option<crate::traffic::MissileScene>,
@@ -226,8 +229,47 @@ impl Default for State {
     }
 }
 impl State {
-    pub(super) fn laser_interceptions(&self) -> impl Iterator<Item = (u64, &super::PulseShot)> {
-        self.beams.iter().flatten().map(|b| (b.emission, &b.shot))
+    pub(super) fn laser_interceptions(
+        &self,
+    ) -> impl Iterator<Item = (u64, &super::PulseShot, Option<[u32; 7]>)> {
+        self.beams
+            .iter()
+            .flatten()
+            .map(|b| (b.emission, &b.shot, b.mounted_pose))
+    }
+
+    pub(super) fn laser_interception_clock(&self, emission: u64) -> Option<u64> {
+        let index = self
+            .beams
+            .iter()
+            .position(|beam| beam.as_ref().is_some_and(|beam| beam.emission == emission))?;
+        let projectile = self.projectiles.get(index)?.as_ref()?;
+        // A live projectile advances once for each physical tick in its visit.
+        projectile
+            .origin
+            .physical_tick
+            .checked_add(u64::from(projectile.age_ticks))
+    }
+    #[cfg(test)]
+    pub(super) fn relabel_intercepting_laser_for_test(
+        &mut self,
+        emission: u64,
+        item: u64,
+        strip_pose: bool,
+    ) -> bool {
+        let Some(beam) = self
+            .beams
+            .iter_mut()
+            .flatten()
+            .find(|beam| beam.emission == emission)
+        else {
+            return false;
+        };
+        beam.shot.fitted_item_id = item;
+        if strip_pose {
+            beam.mounted_pose = None;
+        }
+        true
     }
     pub(super) fn resource_emissions(&self) -> impl Iterator<Item = (u64, u64)> + '_ {
         self.projectiles
@@ -302,6 +344,7 @@ impl State {
         tick: u64,
         emission: u64,
         shot: super::PulseShot,
+        mounted_pose: Option<[u32; 7]>,
         npc_scene: crate::traffic::MissileScene,
     ) -> bool {
         let bodies = self.bodies();
@@ -311,6 +354,7 @@ impl State {
                 p.last_tick = tick;
                 p.intercepting_emission = Some(emission);
                 self.beams[usize::from(id.ordinal)] = Some(Beam {
+                    mounted_pose,
                     shot,
                     emission,
                     bodies,
@@ -439,9 +483,20 @@ impl World {
         {
             return Err(MissileError::NoLiveLock);
         }
-        self.missiles.lock = target.map(MissileTarget::Practice);
+        self.set_missile_lock(target.map(MissileTarget::Practice))
+    }
+
+    fn set_missile_lock(&mut self, lock: Option<MissileTarget>) -> Result<(), MissileError> {
+        let old_size = self.missiles.locked_payload_bytes();
+        let old = std::mem::replace(&mut self.missiles.lock, lock);
+        // A shorter lock cannot increase the combined save and arrival budget.
+        if self.missiles.locked_payload_bytes() > old_size && !self.ordinary_save_has_room(0) {
+            self.missiles.lock = old;
+            return Err(MissileError::SequenceExhausted);
+        }
         Ok(())
     }
+
     pub fn request_missile_arm(&mut self, armed: bool, tick: u64) -> Result<(), MissileError> {
         self.missile_command(tick)?;
         if armed
@@ -594,6 +649,7 @@ impl World {
             self.ecm = old_ecm;
             return Err(MissileError::SaveRefused);
         }
+        self.defensive_failure(super::DefensiveFailure::Discharge);
         Ok(origin)
     }
     pub(super) fn clear_missing_missile_lock(
@@ -793,6 +849,28 @@ fn projectile_point(
     }
 }
 
+fn utility_contact(
+    world: &World,
+    missiles: &State,
+    p: &ProjectileSnapshot,
+    index: usize,
+    (ray, travel): (crate::docking::RigidPose, f64),
+    clock: u64,
+    best: &mut Option<(f64, MissileContact)>,
+) -> Result<(), crate::station::StationError> {
+    if p.origin.owner.system == crate::navigation::SystemId::MAMANAR
+        && world.utility_birth.is_some()
+        && world.utility_energy_before(clock, missiles, index) > 0
+        && let Some(distance) = world
+            .station_data
+            .as_ref()
+            .ok_or(crate::station::StationError::InvalidPose)?
+            .utility_beam_distance(ray, travel)?
+    {
+        choose(best, distance, MissileContact::UtilityStation);
+    }
+    Ok(())
+}
 fn query_contact(
     world: &World,
     prepared: &PreparedStep,
@@ -813,6 +891,17 @@ fn query_contact(
         .beam_block_distance(station, ray.position, ray.orientation.z, travel)
         .map_err(|_| StepError::NonFiniteState)?;
     let mut best = station_distance.map(|d| (d, MissileContact::Station));
+    utility_contact(
+        world,
+        &prepared.missiles,
+        p,
+        index,
+        (ray, travel),
+        prepared.combat.physical_tick(),
+        &mut best,
+    )
+    .map_err(|_| StepError::NonFiniteState)?;
+    let station_distance = best.map(|(d, _)| d);
     if p.muzzle_cleared
         && prepared.pulse.alive()
         && let Some(d) = data
@@ -828,11 +917,11 @@ fn query_contact(
             },
         ));
     }
-    for other_index in 0..prepared.missiles.projectiles.len() {
+    for (other_index, other) in prepared.missiles.projectiles.iter().enumerate() {
         if other_index == index {
             continue;
         }
-        if let Some(other) = prepared.missiles.projectiles[other_index]
+        if let Some(other) = other
             && other.ended.is_none()
             && other.origin.owner.visit == p.origin.owner.visit
             && let Some(d) = mesh_distance(
@@ -935,7 +1024,9 @@ fn apply_contact(
                 )
                 .map_err(|_| StepError::NonFiniteState)?;
         }
-        MissileContact::Celestial(_) | MissileContact::Asteroid(_) => {}
+        MissileContact::Celestial(_)
+        | MissileContact::Asteroid(_)
+        | MissileContact::UtilityStation => {}
         MissileContact::Projectile(id) => {
             for other in prepared.missiles.projectiles.iter_mut().flatten() {
                 if other.origin.projectile == id && other.ended.is_none() {
@@ -953,6 +1044,7 @@ fn choose(best: &mut Option<(f64, MissileContact)>, distance: f64, contact: Miss
     fn order(contact: MissileContact) -> (u8, u64) {
         match contact {
             MissileContact::Station => (0, 0),
+            MissileContact::UtilityStation => (0, 3),
             MissileContact::Practice { id, .. } => (1, u64::from(id.ordinal())),
             MissileContact::Projectile(id) => (2, id.entity()),
             MissileContact::Player { .. } => (3, 0),

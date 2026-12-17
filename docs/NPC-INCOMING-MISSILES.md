@@ -1,0 +1,36 @@
+# Incoming NPC standard-missile prerequisite
+
+## Result of the original source audit
+
+Incoming standard missiles from the current hostile SH025 remain blocked before activation. The immutable original does not supply an admitted SH025 NPC ammunition birth or owned pylon issue. Its nine-missile performance value is capacity. Its separate one-missile project standard-fit field belongs to the player refit profile. Neither grants rounds to a current hostile actor.
+
+This is a source audit, not a compiler, unit-test or gameplay result. No runtime producer, stock, target variant, projectile, incoming hit, automatic ECM, reward or save migration is added. The current qualified Meridian SH025, its finite actors, native geometry, generated Pulse equipment, custody, damage and cold replay remain unchanged. The separate paid manual ECM component and physical-ore blocker retain their own exact source identities.
+
+## Exact original dependency chain
+
+[The source manifest](NPC-INCOMING-MISSILE-SOURCES.json) pins `a11fe16924d87d06021816f9037952afcbac08db`, its tree and the examined files. The separately sealed source packet also retains a complete 171-file ship mapping census and the original bytes.
+
+1. `NavalCombat.swift::navalTactics` considers a live hostile, non-EMP-disabled, non-mission actor only if it has actual `nativeNavalCombat` energy or distinct Blackjack ownership. It recharges the ordinary actor by one unit, checks hull energy at most half maximum, positive remaining rounds, `(randomByte() & 31) < remaining` and no ECM timer, then calls the actual NPC missile producer. The normal Game loop calls these tactics at its original eight-count cadence. Thargoid deployment is a different producer.
+2. `GameplayOrdnanceRuntime.swift::launchGameplayNPCMissile` stages a candidate, requires positive actual body rounds and successful real ordnance admission, then decrements one round. Admission resolves actual emitter/target identities, a living player target, native muzzle, real spawn allocation and a typed targeted-launch combat incident before publication. It does not turn hull capacity into ammunition.
+3. `Geometry.swift::SpaceBody.init` initializes body rounds from `hull.navalMissiles`. `NavalShips.swift` resolves that through `ShipCatalogue.nativeShip(hull)?.nativeCombat?.missiles`, falling back to zero. The ordinary ambient pirate's `.sidewinder` control archetype is not a current native binding. A complete census of all 171 original ship TOMLs finds only `.station`/SH028 and `.viper`/SH031 native mappings; neither SH025 nor `.sidewinder`/`.cobra` has one. The original naval-source test explicitly checks these missing bindings and refusal before body/ID mutation.
+4. `OriginalFleetR3Data.swift` and the SH025 TOML declare nine pylons. `L337-PLAYER-SH025` separately labels `new_refit_initial_missiles = 1` as a project choice. `NPCResources.stock` copies current energy, shields, heat and fuel; it issues no missile item or pylon. `NPCPersistenceSnapshot.currentCatalogueSourceIsValid` checks remaining rounds against capacity, which is validation rather than a birth grant.
+5. Original `GameplayAdmission` constructs the body and current numerical NPC pools but adds no generic SH025 missile issue. The special current Newt/Bison kit owner is explicitly bound to SH029/SH005. Blackjack and mission loadouts likewise retain separate source owners. They cannot provide stock or consent for the current ambient SH025.
+6. The original runtime-source implementation additionally rejects the full SH025 model because its triangulated face count exceeds 512. Its own frozen unit test asserts this rejection. That old implementation limit explains why an original ambient SH025 birth is not a positive witness; it does not revoke Meridian's separately qualified current geometry.
+
+Original ordnance tests that manually assign `body.missiles = 1` prove the numerical launch/depletion boundary only. An equipped Newt fixture is a different admitted owner. Neither is a source-qualified ammunition birth for Meridian's current hostile SH025.
+
+## Required source closure before implementation
+
+The missing prerequisite is a concrete current-SH025 NPC standard-missile hardware and finite ammunition birth contract. It must state the actual item/round identities, occupied pylons, provenance, finite initial issue or real paid acquisition, actual source owner and safe muzzle/actor admission. The initial count cannot be inferred from nine-pylon capacity, display role, the player refit profile, another hull's installed kit or manually edited test state. If this is a new Meridian birth policy, its authored nature and exact count/economic source need an explicit approved contract before activation.
+
+That contract must bind to the existing permanent `NpcId`, current system/visit, actual qualified SH025 and live actor state. It must define controller cadence and random draw ownership, source-accurate low-energy admission, recent-attack/player-target eligibility where required, electrical disablement, protection, geometry and atomic refusal. The original tactics do not impose the later defensive EMP recent-attack rule, so one cannot silently substitute the other controller.
+
+Only after that source closure should implementation add a typed `PlayerHull` target and an NPC-owned standard-missile origin, actual finite pylon debit and retained targeted-launch incident. It must reuse the existing native standard missile mesh/motion, safe first-contact ordering, finite range/lifetime, actual facing damage and one resource replay. NPC missile ordinals/emissions must remain distinct from player-owned attacks. A failed birth, actor death, disabled weapon, geometry refusal or full proof/save budget must retain stock and the complete World unchanged. Continue must preserve actual birth/depletion, never reissue ammunition.
+
+## Qualification criteria from the original audit
+
+After the source contract exists, one complete implementation/test/delta packet must precede independent G2 review. Root owns shared World, missile/resource/save and desktop joins. Existing G1 and Dell owners retain compiler/native execution; this audit launches none.
+
+Meaningful positive tests must use an actual actor birth with genuine owned rounds, real public player flight/cargo/aggression as the approved controller requires, a real autonomous launch, actual surface contact and exact shield/hull debit. Required negative cases include wrong/foreign actor or visit, no pylon/round, dead/disabled/protected source or target, occluded/unsafe geometry, stale controller state, exhausted receipt/save capacity and writer/publication failure. Require exact conservation and repeat/cold continuation, with no free round, substitute actor, bounty, pod, cargo, crew or consent. Corruption tests must reject orphan/duplicated/retargeted launches and detached player damage.
+
+Actual native incoming detection and manual ECM defence require that genuine producer first. Automatic ECM additionally needs the original real-threat detector and its own authorized auto-controller gate. Neither can be qualified by firing a player-owned practice missile or injecting an enemy flag. Existing player-to-NPC missile qualification remains scoped to its original behavior.

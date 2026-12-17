@@ -53,6 +53,8 @@ fn read_drive(r: &mut Reader<'_>) -> Result<StarterBasicDrive, SaveError> {
     })
 }
 impl DockContext {
+    pub(crate) const SAVE_BYTES: usize = 6 * size_of::<u64>() + size_of::<u16>() + 2;
+
     pub(crate) fn encode_save(&self, w: &mut Writer) {
         w.u64(self.owner.0);
         write_ship(w, self.ship);
@@ -63,6 +65,7 @@ impl DockContext {
         w.u8(match self.origin {
             DockOrigin::InitialStart => 0,
             DockOrigin::PhysicalEntry => 1,
+            DockOrigin::RemoteUtilityEntry => 2,
         });
     }
     pub(crate) fn decode_save(r: &mut Reader<'_>) -> Result<Self, SaveError> {
@@ -75,6 +78,7 @@ impl DockContext {
         let origin = match r.u8()? {
             0 => DockOrigin::InitialStart,
             1 => DockOrigin::PhysicalEntry,
+            2 if system == SystemId::MAMANAR => DockOrigin::RemoteUtilityEntry,
             _ => return Err(SaveError::InvalidEncoding),
         };
         Ok(Self {
@@ -209,6 +213,10 @@ impl NavigationState {
                         && self.visit == 1
                         && self.dock_sequence == 1
                         && dock.tick == 0 => {}
+                DockOrigin::RemoteUtilityEntry
+                    if dock.system == SystemId::MAMANAR
+                        && self.dock_sequence >= 2
+                        && dock.tick > 0 => {}
                 DockOrigin::PhysicalEntry if self.dock_sequence >= 2 && dock.tick > 0 => {}
                 _ => return Err(invalid),
             }

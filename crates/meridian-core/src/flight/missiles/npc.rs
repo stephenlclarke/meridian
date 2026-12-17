@@ -102,8 +102,7 @@ impl World {
         }) {
             return Err(MissileError::NoLiveLock);
         }
-        self.missiles.lock = target.map(MissileTarget::Npc);
-        Ok(())
+        self.set_missile_lock(target.map(MissileTarget::Npc))
     }
     pub(in crate::flight) fn validate_npc_missile_receipts(&self) -> Result<(), SaveError> {
         for p in self.missiles.projectiles.iter().flatten() {
@@ -415,6 +414,19 @@ impl State {
             (cleared, m.player_alive),
             INVALID,
         )?;
+        super::utility_contact(
+            world,
+            self,
+            &p,
+            i,
+            (ray, travel),
+            p.origin
+                .physical_tick
+                .checked_add(u64::from(p.age_ticks))
+                .ok_or(INVALID)?,
+            &mut best,
+        )
+        .map_err(|_| INVALID)?;
         if let Some(d) = player_contact {
             choose(
                 &mut best,

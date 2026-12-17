@@ -4,12 +4,12 @@ use crate::docking::{RigidPose, Vec3};
 use crate::navigation::{DockContext, DockOrigin, PlayerShipId, SavedNavigationSummary};
 use crate::save::{Reader, SaveError, Writer};
 
-mod persistence;
+pub(super) mod persistence;
 mod sight;
 
 pub const FLIGHT_RECEPTION_MAX_BERTH_RECORDS: usize = 16;
-const MAX_RECORDS: usize = 128;
-const MAX_ACTIVE: usize = 3;
+pub(super) const MAX_RECORDS: usize = 128;
+pub(super) const MAX_ACTIVE: usize = 3;
 const INVALID: SaveError =
     SaveError::InvalidState("T01 permission, approach or terminal chronology");
 
@@ -244,7 +244,14 @@ impl World {
         } else {
             self.flight_reception_admission(expected_tick)?;
         }
-        self.flight_reception.view = view;
+        if view != FlightView::Front {
+            self.interrupt_charter_observation();
+            self.clear_isolation_arm();
+        }
+        if self.flight_reception.view != view {
+            self.interrupt_orbital_reading();
+            self.flight_reception.view = view;
+        }
         Ok(())
     }
     fn flight_reception_admission(&self, tick: u64) -> Result<(), FlightReceptionError> {
@@ -261,15 +268,53 @@ impl World {
     }
     // Count each contract or lesson once through its owning service.
     pub(super) fn original_service_occupancy(&self) -> (usize, usize) {
-        let (records, active) = self.flight_reception.occupancy();
-        let (t04_records, t04_active) = self.navigation_trade.occupancy();
-        let (contract_records, contract_active) = self
-            .modular
-            .contract_occupancy(self.dispatch_carrier_destroyed());
-        let practice_count = self.practice_history.len() + usize::from(self.practice.is_some());
+        self.projected_service_occupancy(
+            &self.flight_reception,
+            self.practice,
+            &self.practice_history,
+            &self.navigation_trade,
+            &self.modular,
+        )
+    }
+    pub(super) fn projected_service_occupancy(
+        &self,
+        lesson: &State,
+        practice: Option<super::practice::Practice>,
+        history: &[super::practice::Practice],
+        trade: &super::navigation_trade::State,
+        modular: &super::modular::State,
+    ) -> (usize, usize) {
+        let (records, active) = lesson.occupancy();
+        let (t04_records, t04_active) = trade.occupancy();
+        let (contract_records, contract_active) =
+            modular.contract_occupancy(self.dispatch_carrier_destroyed());
+        let (defensive_records, defensive_active) = self.defensive.occupancy();
+        let (extraction_records, extraction_active) = self.extraction_occupancy();
+        let (pell_records, pell_active) = self.pell_occupancy();
+        let (isolation_records, isolation_active) = self.isolation_occupancy();
+        let practice_count = history.len() + usize::from(practice.is_some());
         (
             records
+                + pell_records
+                + extraction_records
+                + defensive_records
+                + self.cold_chain.issued()
+                + self.seeds.issued()
+                + self.repair_loop.issued()
                 + contract_records
+                + self.contribution.count() as usize
+                + usize::from(self.glass_meridian.is_some())
+                + self.field_relief.issued()
+                + self.record_recovery.issued()
+                + isolation_records
+                + usize::from(self.survey.is_some())
+                + usize::from(self.c08.sample.is_some())
+                + usize::from(self.c08.cassette.is_some())
+                + usize::from(self.c08.seed_key.is_some())
+                + usize::from(self.c08.ark.is_some())
+                + usize::from(self.c08.crew_log.is_some())
+                + self.warrant.occupancy().0
+                + usize::from(self.c08.utility.is_some())
                 + t04_records
                 + practice_count
                 + self
@@ -277,11 +322,28 @@ impl World {
                     .as_ref()
                     .map_or(0, |s| s.state.retained_mission_records()),
             active
+                + pell_active
+                + extraction_active
+                + defensive_active
+                + usize::from(
+                    self.cold_chain.active()
+                        + self.seeds.active()
+                        + self.repair_loop.active()
+                        + self.active_relief_missions()
+                        + self.record_recovery.reserved(),
+                )
                 + contract_active
+                + isolation_active
+                + usize::from(self.survey.as_ref().is_some_and(|s| s.active()))
+                + usize::from(self.c08.active_tonnes())
+                + self.warrant.occupancy().1
                 + t04_active
                 + usize::from(self.active_freight_job().is_some())
-                + usize::from(self.practice.is_some_and(|p| !p.reception_is_terminal())),
+                + usize::from(practice.is_some_and(|p| !p.reception_is_terminal())),
         )
+    }
+    pub(super) fn original_mission_has_record_capacity(&self) -> bool {
+        self.original_service_occupancy().0 < MAX_RECORDS
     }
     pub(super) fn original_service_has_capacity(&self) -> bool {
         let (records, active) = self.original_service_occupancy();

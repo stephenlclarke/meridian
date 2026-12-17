@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "c08-induction-admission",
+  "undoBefore": [
+    "wayfarer-induction-ports"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/c08-induction-admission/PROTECTED-CORE-INVERSE.json",
+  "sha256": "7164207b277d57ea937ac5be92b83bc99e6bf046aeda26f046e42c272f3f4920",
+  "base": "d91dc77254cb926ee491bb15e1d51446ffc1c808",
+  "label": "Original C08 development pack admission"
+}

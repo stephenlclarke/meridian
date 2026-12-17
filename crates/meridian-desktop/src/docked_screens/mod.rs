@@ -4,6 +4,7 @@ mod controller;
 pub(crate) mod emp;
 pub(crate) mod fuel_scoops;
 mod layout;
+mod mining_navigation;
 mod presentation;
 mod route;
 #[cfg(test)]
@@ -17,7 +18,10 @@ use meridian_core::{
     navigation::{RoutePlan, SystemId},
     station_services::CommodityId,
 };
-pub(crate) use presentation::commander_frame;
+#[cfg(test)]
+use mining_navigation::MINING_BELT_CUE_ORDINAL;
+pub(crate) use mining_navigation::mining_navigation_bodies;
+pub(crate) use presentation::{CommanderDesk, commander_frame};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Screen {
@@ -79,6 +83,7 @@ pub enum Key {
     LocalChart,
     MapColour,
     ProfitScan,
+    TradeBenchmark,
     NextGalaxy,
     PreviousGalaxy,
     CurrentLocation,
@@ -99,6 +104,12 @@ pub enum Key {
     Details,
     NextBody,
     PreviousBody,
+    Clinic,
+    ReliefDesk,
+    RecorderDesk,
+    CancelRecorder,
+    RepairDesk,
+    Seeds,
     BodyRoute,
 }
 #[derive(Debug, Clone, PartialEq)]
@@ -139,6 +150,11 @@ pub enum EquipmentOperation {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Request {
     Close,
+    ReviewClinic,
+    ReviewSeeds,
+    ReviewRelief,
+    ReviewRecorder(bool),
+    ReviewRepair,
     ReviewRoute(SystemId),
     SetNavigationRoute(RoutePlan),
     ClearNavigationRoute,
@@ -180,7 +196,7 @@ pub(crate) fn market_refuel_quote(world: &World) -> Option<MarketRefuelQuote> {
 }
 
 pub(crate) fn market_refuel_admission(world: &World) -> Result<(), &'static str> {
-    if world.commodity_quote(CommodityId::Food).is_none() {
+    if !world.station_refuelling_available() {
         return Err("Refuelling service unavailable");
     }
     if world.mission_snapshot().is_some_and(|m| m.paused) {
@@ -448,6 +464,9 @@ pub struct Frame {
     pub hovered: Option<Rect>,
     pub search_active: bool,
     pub(super) hits: Vec<Hit>,
+    pub(super) navigation_inputs: Vec<NavigationBody>,
+    pub(super) fact_page_rows: i32,
+    pub(super) fact_last_page: usize,
     pub(super) model_bounds: Option<Rect>,
 }
 impl Frame {

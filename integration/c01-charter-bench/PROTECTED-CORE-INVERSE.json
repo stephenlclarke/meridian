@@ -1,0 +1,63 @@
+{
+  "base": "b73344f1433ff8b338094357d13cdafbd59f426e",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "a5eea5a0410ae30167dddd1948b9212e504b2d89c41eb5fc09e8bb64624e6a4b",
+      "afterSHA256": "dcd4cddd435616d748311e82e023710dc8730108570e0f69fad8aee3247f51ec",
+      "hunks": [
+        {
+          "offset": 2097,
+          "before": "    CharterReceiverReading, CharterReferenceExposure, CharterReferencePulse, CharterSurveySite,\n",
+          "after": "    CharterReceiverReading, CharterReferenceExposure, CharterReferencePulse, CharterRepeater,\n    CharterSurveySite,\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "267947876bb8bfbb450f336cddac511c30cbccd6fd3ac91461cf001229b04fd4",
+      "afterSHA256": "2d15bc0ba398991963204c7d8e90ba611cccef0c724726ecdb4ac8c86018c3ec",
+      "hunks": [
+        {
+          "offset": 865,
+          "before": "",
+          "after": "const BENCH_MAGIC: &[u8; 8] = b\"MERC01B1\";\n"
+        },
+        {
+          "offset": 13378,
+          "before": "        w.bytes\n            .extend(if !self.charter_inquiry.measurements.is_empty() {\n                OBSERVATION_MAGIC\n            } else if self.charter_inquiry.deployment.is_some() {\n                DEPLOYMENT_MAGIC\n            } else if self.charter_mandate().is_some() {\n                CHARTER_MAGIC\n            } else {\n                MAGIC\n            });\n",
+          "after": "        w.bytes.extend(if !self.charter_inquiry.bench.is_empty() {\n            BENCH_MAGIC\n        } else if !self.charter_inquiry.measurements.is_empty() {\n            OBSERVATION_MAGIC\n        } else if self.charter_inquiry.deployment.is_some() {\n            DEPLOYMENT_MAGIC\n        } else if self.charter_mandate().is_some() {\n            CHARTER_MAGIC\n        } else {\n            MAGIC\n        });\n"
+        },
+        {
+          "offset": 16804,
+          "before": "",
+          "after": "                    if !self.charter_inquiry.bench.is_empty() {\n                        w.bytes.extend(BENCH_MAGIC);\n                        self.charter_inquiry.bench.encode(&mut w);\n                    }\n"
+        },
+        {
+          "offset": 19739,
+          "before": "        let observation_expected = &magic == OBSERVATION_MAGIC;\n",
+          "after": "        let bench_expected = &magic == BENCH_MAGIC;\n        let observation_expected = &magic == OBSERVATION_MAGIC || bench_expected;\n"
+        },
+        {
+          "offset": 28457,
+          "before": "",
+          "after": "        if bench_expected {\n            if tag != Some(*BENCH_MAGIC) {\n                return Err(SaveError::InvalidEncoding);\n            }\n            candidate.charter_inquiry.bench = super::charter_inquiry::Bench::decode(&mut r)?;\n            tag = next_tag(&mut r)?;\n        }\n"
+        },
+        {
+          "offset": 34029,
+          "before": "",
+          "after": "                self.charter_inquiry.bench.validate(self)?;\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "11f68f712b8d15119270734ff3c617933b3ea83b03a09f345054ef42c03c8e5e",
+      "afterSHA256": "327c9f215fac4e8b23ed92deea661bfcd1036ae9f05acf5285fd03a873ebaedc",
+      "hunks": [
+        {
+          "offset": 3443,
+          "before": "    CharterReceiverReading, CharterReferenceExposure, CharterReferencePulse, CharterSurveySite,\n",
+          "after": "    CharterReceiverReading, CharterReferenceExposure, CharterReferencePulse, CharterRepeater,\n    CharterSurveySite,\n"
+        }
+      ]
+    }
+  }
+}

@@ -164,6 +164,23 @@ class StockArchiveReplayTests(unittest.TestCase):
                     self.assertIn(call.kwargs["cwd"], (self.group_repo, self.legacy))
                     self.assertFalse(any(key.upper().startswith("GIT_") for key in call.kwargs["env"]))
 
+    def test_shallow_checkout_replays_only_digest_matched_committed_archive(self):
+        historical = verifier.GROUP_SOURCES["SH038"]["meridianRevision"]
+        commit_files(self.group_repo, {"separate-commit": b"Retain the original archives.\n"})
+        shallow = self.group_repo.parent / "shallow Meridian"
+        subprocess.run(["git", "clone", "--quiet", "--depth", "1", "--no-tags",
+                        self.group_repo.as_uri(), str(shallow)], check=True)
+        with self.assertRaises(subprocess.CalledProcessError):
+            verifier.git_bytes(shallow, "cat-file", "-e", f"{historical}^{{commit}}")
+        tampered = {"SH038.json": b'{"id":"SH038","detail":{"groups":[9]}}'}
+        (shallow / "SH038.json").write_bytes(tampered["SH038.json"])
+        with patch.object(verifier, "MERIDIAN_REPO", shallow):
+            for path in self.paths.values():
+                verifier.main([str(path), str(self.legacy)])
+            commit_files(shallow, tampered)
+            with self.assertRaisesRegex(ValueError, "Meridian group archive hash mismatch"):
+                verifier.main([str(self.paths["SH038"]), str(self.legacy)])
+
     def test_invalid_package_selection_does_not_read_or_run_git(self):
         canonical = self.paths["SH038"]
         other = canonical.parent / "elsewhere.json"

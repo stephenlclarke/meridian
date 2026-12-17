@@ -1,0 +1,388 @@
+{
+  "base": "fd79260004141f95127fcd24f48ef6c6f760a2c9",
+  "files": {
+    "docking.rs": {
+      "beforeSHA256": "2e052808d92789b2d329c4c87d21a41ce5f1241b2af403f73b751d2143e17619",
+      "afterSHA256": "b1c83da7153913ffdb1aa53f96fbddb848881be5f289e8118fe0c53358f98fc1",
+      "hunks": [
+        {
+          "offset": 1048,
+          "before": "    fn add(self, other: Self) -> Self {\n",
+          "after": "    pub(crate) fn add(self, other: Self) -> Self {\n"
+        },
+        {
+          "offset": 1178,
+          "before": "    fn subtract(self, other: Self) -> Self {\n",
+          "after": "    pub(crate) fn subtract(self, other: Self) -> Self {\n"
+        },
+        {
+          "offset": 1313,
+          "before": "    fn scale(self, value: f64) -> Self {\n",
+          "after": "    pub(crate) fn scale(self, value: f64) -> Self {\n"
+        },
+        {
+          "offset": 1438,
+          "before": "    fn length(self) -> f64 {\n",
+          "after": "    pub(crate) fn length(self) -> f64 {\n"
+        },
+        {
+          "offset": 1515,
+          "before": "    fn finite(self) -> bool {\n",
+          "after": "    pub(crate) fn finite(self) -> bool {\n"
+        },
+        {
+          "offset": 3376,
+          "before": "    fn system_point(self, point: Vec3) -> Vec3 {\n",
+          "after": "    pub(crate) fn system_point(self, point: Vec3) -> Vec3 {\n"
+        }
+      ]
+    },
+    "flight.rs": {
+      "beforeSHA256": "a004a005762b4472c106d59f5a7f625e8f5f8c2de2ee272c8e5f601ae86d7b9c",
+      "afterSHA256": "3f85cf17fe5c87c713204f62272d0ef6ac8ff821905859e139b416f75eb7e14c",
+      "hunks": [
+        {
+          "offset": 2249,
+          "before": "",
+          "after": "};\nmod defensive;\npub use defensive::{\n    DefensiveAction, DefensiveError, DefensiveFailure, DefensiveOutcome, DefensiveReview,\n    DefensiveSnapshot, PreparedDefensive,\n"
+        },
+        {
+          "offset": 10670,
+          "before": "",
+          "after": "    defensive: defensive::State,\n"
+        },
+        {
+          "offset": 13341,
+          "before": "",
+          "after": "            defensive: defensive::State::default(),\n"
+        },
+        {
+          "offset": 26203,
+          "before": "",
+          "after": "        self.defensive_launched();\n"
+        },
+        {
+          "offset": 27687,
+          "before": "",
+          "after": "        let defensive_before = self.defensive_before_step();\n"
+        },
+        {
+          "offset": 28942,
+          "before": "",
+          "after": "            self.advance_defensive(defensive_before);\n"
+        },
+        {
+          "offset": 47174,
+          "before": "            practice.after_step(self.state.mode, next, nav, data);\n",
+          "after": "            practice.after_step(\n                self.state.mode,\n                next,\n                nav,\n                data,\n                !self.defensive.beacons_live(),\n            );\n"
+        },
+        {
+          "offset": 48780,
+          "before": "",
+          "after": "        let released_emp = emp.state.release_count() != self.emp.release_count();\n"
+        },
+        {
+          "offset": 49434,
+          "before": "",
+          "after": "        if released_emp {\n            self.defensive_failure(DefensiveFailure::Discharge);\n        }\n        if let Some(hit) = self.combat.last_impact().filter(|h| h.tick == next.tick) {\n            self.defensive_ordinary_impact(hit);\n        }\n"
+        }
+      ]
+    },
+    "flight/combat.rs": {
+      "beforeSHA256": "f99ffb7df4ba84af9a572d7fbf55eb332b77d273cefe8136e9ac275aa9c2c1cd",
+      "afterSHA256": "a7fd7c4a292008d4ab71e23992c3873df1bd88ead7231b70157e2b4d08c973ce",
+      "hunks": [
+        {
+          "offset": 21836,
+          "before": "",
+          "after": "        if let Some(hit) = self.hit {\n            world.defensive_ordinary_impact(hit);\n        }\n"
+        }
+      ]
+    },
+    "flight/emp.rs": {
+      "beforeSHA256": "fae66cbc0f7068ffa6e8c8dc3e436268b852642054a56696b71c96254230271a",
+      "afterSHA256": "4b229468f9b3f0b551bb8fb33c1fb8486a7e83e21b9b052c4d64117e607e178b",
+      "hunks": [
+        {
+          "offset": 4074,
+          "before": "",
+          "after": "    pub(in crate::flight) fn release_count(&self) -> usize {\n        self.pulses.len()\n    }\n\n"
+        }
+      ]
+    },
+    "flight/emp/tests.rs": {
+      "beforeSHA256": "6a3716cc00e1eada38ef94e68426ee28015e2c575ed634fe011e851abf88430d",
+      "afterSHA256": "4fda4cd290ff9f7751c69e476d6c057fa7257d5a58372c76169b98185a7c57bf",
+      "hunks": [
+        {
+          "offset": 25696,
+          "before": "",
+          "after": "        defensive: w.defensive.clone(),\n"
+        }
+      ]
+    },
+    "flight/flight_reception.rs": {
+      "beforeSHA256": "65cd82f4a967706710198347972e6fb227a4634a98e4fa1d60820ae493fc1857",
+      "afterSHA256": "c6aab27387ef5f1d2e1f4976b066fb242465bad44a01d109992e845e1bc2bac2",
+      "hunks": [
+        {
+          "offset": 333,
+          "before": "mod persistence;\n",
+          "after": "pub(super) mod persistence;\n"
+        },
+        {
+          "offset": 8754,
+          "before": "",
+          "after": "        let (defensive_records, defensive_active) = self.defensive.occupancy();\n"
+        },
+        {
+          "offset": 8942,
+          "before": "",
+          "after": "                + defensive_records\n"
+        },
+        {
+          "offset": 9589,
+          "before": "",
+          "after": "                + defensive_active\n"
+        }
+      ]
+    },
+    "flight/flight_reception/persistence.rs": {
+      "beforeSHA256": "1c214a2acafb601ff8861241c80ec5b59e6b5a40be1dc69f65628c4717aeba7b",
+      "afterSHA256": "724114aeff0d01fbae93a46794de752309e886cd11fd19f2e7827ddf54d71606",
+      "hunks": [
+        {
+          "offset": 7649,
+          "before": "fn validate_dock(\n",
+          "after": "pub(in crate::flight) fn validate_dock(\n"
+        }
+      ]
+    },
+    "flight/mining.rs": {
+      "beforeSHA256": "f91fd3b962763761d4481d3fe0108bae803912f8c9fc1c5d2d33abd55495f52b",
+      "afterSHA256": "0436871fdc85bd3fbaaf955a2bf44d59e5a40f48f3f826533f97122a968065b1",
+      "hunks": [
+        {
+          "offset": 11994,
+          "before": "",
+          "after": "        self.defensive_failure(super::DefensiveFailure::Discharge);\n"
+        }
+      ]
+    },
+    "flight/mining/tests.rs": {
+      "beforeSHA256": "312104aedaff5325e04f7424d0987ff017ea97487e932248ff52e5d40e649ccc",
+      "afterSHA256": "e6adbd424525571a04abbdc8a0fe7d4c3f29b3cfbf8d491fe83373ad89491d1d",
+      "hunks": [
+        {
+          "offset": 2541,
+          "before": "",
+          "after": "}\npub(in crate::flight) fn earn_ore_fragment() -> crate::mining::OreSnapshot {\n    let (mut w, _) = paid(12005);\n    approach(&mut w);\n    assert_eq!(work(&mut w).extracted_units, 0);\n    steps(&mut w, 18);\n    assert_eq!(work(&mut w).extracted_units, 1);\n    some(w.mining_belt_snapshot()).pending_ore[0]\n"
+        }
+      ]
+    },
+    "flight/missiles.rs": {
+      "beforeSHA256": "52b79a851a571a2bab9019fa848c19285ec86d6b9da828764c8bcb0e6476066f",
+      "afterSHA256": "930b3408a19232876d16ec2ce848d5a87edc44be92cd1f056e7dfb55156bd3fd",
+      "hunks": [
+        {
+          "offset": 20368,
+          "before": "",
+          "after": "        self.defensive_failure(super::DefensiveFailure::Discharge);\n"
+        }
+      ]
+    },
+    "flight/mission.rs": {
+      "beforeSHA256": "c15e2c0431d24c2c6458a7eb505fc60b006167e537f25b898e639da2ccaa344d",
+      "afterSHA256": "fe826dbb64a9cb8e9a9f01acd853766b2ed1517e35f7d2ff81134febb9cebb9c",
+      "hunks": [
+        {
+          "offset": 7822,
+          "before": "",
+          "after": "            self.interrupt_defensive_observation();\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "8b838fa1f5d1d96b0d54811d54715082b0e6200dcc5f96caa79013a28e62a548",
+      "afterSHA256": "66ef60cfd40863d64492c8b750561b67d80b2a2f0a1d9c39ff8434343909b1ff",
+      "hunks": [
+        {
+          "offset": 1734,
+          "before": "",
+          "after": "const DEFENSIVE_V1: &[u8; 8] = b\"MT030001\";\nconst DEFENSIVE_EXTENSION: &[u8; 8] = b\"MT030002\";\n"
+        },
+        {
+          "offset": 6593,
+          "before": "        .map(|w| w.bytes.len() + 8)\n",
+          "after": "        .map(|w| w.bytes.len() + 8 + self.defensive.remaining_bytes())\n"
+        },
+        {
+          "offset": 8354,
+          "before": "        let flight_start = induction_prefix\n",
+          "after": "        let defensive_header = usize::from(!self.defensive.is_empty()) * DEFENSIVE_EXTENSION.len();\n        let flight_start = defensive_header\n            + induction_prefix\n"
+        },
+        {
+          "offset": 16223,
+          "before": "",
+          "after": "        if !self.defensive.is_empty() {\n            w.bytes.extend(DEFENSIVE_EXTENSION);\n        }\n"
+        },
+        {
+          "offset": 21652,
+          "before": "",
+          "after": "        if !self.defensive.is_empty() {\n            w.bytes.extend(DEFENSIVE_EXTENSION);\n            self.defensive.encode(&mut w);\n        }\n"
+        },
+        {
+          "offset": 22335,
+          "before": "        if w.bytes.len() + 8 > MAX_SAVE_BYTES {\n",
+          "after": "        if w.bytes.len() + 8 + self.defensive.remaining_bytes() > MAX_SAVE_BYTES {\n"
+        },
+        {
+          "offset": 26373,
+          "before": "",
+          "after": "            header.u64()?\n        } else {\n            fingerprint\n        };\n        let defensive_tag = fingerprint.to_le_bytes();\n        let has_defensive = defensive_tag == *DEFENSIVE_EXTENSION || defensive_tag == *DEFENSIVE_V1;\n        let fingerprint = if has_defensive {\n"
+        },
+        {
+          "offset": 32355,
+          "before": "",
+          "after": "            defensive: Default::default(),\n"
+        },
+        {
+          "offset": 38616,
+          "before": "",
+          "after": "        if has_defensive {\n            if tag != Some(defensive_tag) {\n                return Err(SaveError::InvalidEncoding);\n            }\n            candidate.defensive = super::defensive::State::decode(\n                &mut r,\n                defensive_tag == *DEFENSIVE_EXTENSION,\n                candidate.xyzzy_medusa_issue(),\n            )?;\n            tag = next_tag(&mut r)?;\n        }\n"
+        },
+        {
+          "offset": 40649,
+          "before": "",
+          "after": "        }\n        if base_end + 8 + candidate.defensive.remaining_bytes() > MAX_SAVE_BYTES {\n            return Err(SaveError::TooLarge);\n"
+        },
+        {
+          "offset": 47069,
+          "before": "",
+          "after": "        if self.defensive.beacons_live()\n            && practice.is_some_and(practice::Practice::has_live_beacons)\n        {\n            return Err(SaveError::InvalidState(\"two live practice ranges\"));\n        }\n        self.defensive.validate(self, nav)?;\n"
+        }
+      ]
+    },
+    "flight/practice.rs": {
+      "beforeSHA256": "a104e93013e8687e382a5ee34d5122807e712a5e65bdb5d9136b13a72e95b579",
+      "afterSHA256": "3342c2e73f4f8c9d9bbe6da139c3063515e69e8f378b470bdd0ddfd07dfe7e5b",
+      "hunks": [
+        {
+          "offset": 276,
+          "before": "mod geometry;\n",
+          "after": "pub(super) mod geometry;\n"
+        },
+        {
+          "offset": 690,
+          "before": "const OFFSETS: [Vec3; 3] = [\n",
+          "after": "pub(super) const OFFSETS: [Vec3; 3] = [\n"
+        },
+        {
+          "offset": 837,
+          "before": "const VOLUME_OFFSET: Vec3 = Vec3::new(0.0, 0.0, 1800.0);\nconst VOLUME_RADIUS: f64 = 650.0;\n",
+          "after": "pub(super) const VOLUME_OFFSET: Vec3 = Vec3::new(0.0, 0.0, 1800.0);\npub(super) const VOLUME_RADIUS: f64 = 650.0;\n"
+        },
+        {
+          "offset": 4263,
+          "before": "    fn pose(self) -> Option<RigidPose> {\n",
+          "after": "    pub(super) fn pose(self) -> Option<RigidPose> {\n"
+        },
+        {
+          "offset": 5238,
+          "before": "",
+          "after": "pub(super) fn inert_beacon(\n    dock: DockContext,\n    frame: RigidPose,\n    ordinal: usize,\n) -> PracticeBeaconSnapshot {\n    PracticeBeaconSnapshot {\n        id: PracticeBeaconId {\n            owner: dock.owner().seed(),\n            visit: dock.visit() + 1,\n            ordinal: ordinal as u8,\n        },\n        pose: geometry::beacon_pose(frame, ordinal),\n        hit: false,\n        flashing: false,\n        missile_hit: None,\n    }\n}\n"
+        },
+        {
+          "offset": 6685,
+          "before": "",
+          "after": "    pub(in crate::flight) fn has_live_beacons(self) -> bool {\n        self.active_range().is_some()\n    }\n"
+        },
+        {
+          "offset": 7165,
+          "before": "",
+          "after": "        range_available: bool,\n"
+        },
+        {
+          "offset": 7675,
+          "before": "        if self.range.is_none() && next.mode == FlightMode::Flight && nav.travel.is_none() {\n",
+          "after": "        if range_available\n            && self.range.is_none()\n            && next.mode == FlightMode::Flight\n            && nav.travel.is_none()\n        {\n"
+        },
+        {
+          "offset": 16222,
+          "before": "",
+          "after": "        if self.defensive.beacons_live() {\n            return Err(PracticeError::AlreadyConsented);\n        }\n"
+        }
+      ]
+    },
+    "flight/practice/geometry.rs": {
+      "beforeSHA256": "947cd63fa62530ec31bbeeb85f4fc2567056b22a391454d0b7f6a48e30bb8e77",
+      "afterSHA256": "0b55d3f056d49fa1e40a74998761995e887972b107b070630afb051edae77099",
+      "hunks": [
+        {
+          "offset": 166,
+          "before": "pub(super) fn beacon_pose(frame: RigidPose, ordinal: usize) -> RigidPose {\n",
+          "after": "pub(in crate::flight) fn beacon_pose(frame: RigidPose, ordinal: usize) -> RigidPose {\n"
+        },
+        {
+          "offset": 399,
+          "before": "pub(super) fn range_clear(\n",
+          "after": "pub(in crate::flight) fn range_clear(\n"
+        },
+        {
+          "offset": 1491,
+          "before": "pub(super) fn nearest_segment(\n",
+          "after": "pub(in crate::flight) fn nearest_segment(\n"
+        }
+      ]
+    },
+    "flight/weapons.rs": {
+      "beforeSHA256": "2f546938a4aa3d46c96239dafec2a2dd7972a5a5c86c054d8c2eba883984ff9f",
+      "afterSHA256": "9a98fb8620a339acb5c1afa1ea37168105bdb035178eb9b890c50b48c1bdd925",
+      "hunks": [
+        {
+          "offset": 27154,
+          "before": "",
+          "after": "        self.defensive_failure(super::DefensiveFailure::Discharge);\n"
+        }
+      ]
+    },
+    "flight/xyzzy.rs": {
+      "beforeSHA256": "218af61af4b604cfa6b7e327a05ff3eb71bc088e117a2d7d1b122121d9aeabe1",
+      "afterSHA256": "69777e375c3323df82e1ca76dc216254ff9511a40956308847fcd9d80c47ddbd",
+      "hunks": [
+        {
+          "offset": 33086,
+          "before": "",
+          "after": "            self.defensive_failure(super::DefensiveFailure::Interrupted);\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "77bfd22541a8757d9f746d5850058c33bf988c4d45524db84f1a7386cf2cab6c",
+      "afterSHA256": "82ea5e06f23bbb189a4259acf6957aea38458e47f2b142e88ae49be88cb8098c",
+      "hunks": [
+        {
+          "offset": 3974,
+          "before": "",
+          "after": "    DefensiveAction, DefensiveError, DefensiveFailure, DefensiveOutcome, DefensiveReview,\n    DefensiveSnapshot, MedusaPreviewFit, PlayerHullKind, PreparedDefensive,\n};\npub use flight::{\n"
+        },
+        {
+          "offset": 4357,
+          "before": "pub use flight::{MedusaPreviewFit, PlayerHullKind};\n",
+          "after": ""
+        }
+      ]
+    },
+    "station.rs": {
+      "beforeSHA256": "44901a5ae74aa5d0d9213a4fefd558d0b9cb0cb7a00258f2ccc676f9f761fc77",
+      "afterSHA256": "3d8a2506121f18600bd8192c794a514f9d519391d6b65d38c33251b39eaf4dbf",
+      "hunks": [
+        {
+          "offset": 7604,
+          "before": "",
+          "after": "    }\n    pub(crate) fn practice_station_vertices(\n        &self,\n        pose: RigidPose,\n    ) -> impl Iterator<Item = Vec3> + '_ {\n        self.station\n            .vertices\n            .iter()\n            .map(move |&v| pose.system_point(v))\n    }\n    pub(crate) fn practice_npc_vertices(&self, pose: RigidPose) -> impl Iterator<Item = Vec3> + '_ {\n        self.npc_geometry()\n            .hull\n            .vertices\n            .iter()\n            .map(move |&v| pose.system_point(v))\n"
+        }
+      ]
+    }
+  }
+}

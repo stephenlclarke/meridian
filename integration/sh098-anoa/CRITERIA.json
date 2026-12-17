@@ -164,7 +164,8 @@
       "python3 -B tools/verify_anoa.py | cmp - integration/sh098-anoa/CONTACT-RESULT.json",
       "python3 -B tools/measure_anoa.py | cmp - integration/sh098-anoa/SURFACE-FIT.json",
       "python3 -B tools/measure_anoa.py --directions | cmp - integration/sh098-anoa/CANDIDATE-FIT-LOCALIZATION.json",
-      "python3 -B tools/measure_anoa.py --reference-directions | cmp - integration/sh098-anoa/REFERENCE-FIT-LOCALIZATION.json"
+      "python3 -B tools/measure_anoa.py --reference-directions | cmp - integration/sh098-anoa/REFERENCE-FIT-LOCALIZATION.json",
+      "python3 -B tools/measure_anoa.py --fidelity | cmp - integration/sh098-anoa/CANDIDATE-FIDELITY.json"
     ],
     "host": "SteveMBA",
     "startedUtc": "2026-11-25T04:08:02Z",
@@ -180,6 +181,15 @@
       "trimesh": "5.2.1",
       "rtree": "1.4.1"
     },
+    "additionalVerifiedCommands": [
+      {
+        "command": "python3 -B tools/measure_anoa.py --fidelity | cmp - integration/sh098-anoa/CANDIDATE-FIDELITY.json",
+        "host": "Latitude7420, Ubuntu WSL2",
+        "python": "3.13.18",
+        "note": "Verified independently after the original authoring-host replay log.",
+        "sha256": "160cf2a71411eb6ef8b030f962ad4395462803a9b03bb7bf712825f4949caa45"
+      }
+    ],
     "originalCommit": "a1179a6bf8eb3f561e930a131e259dd67b7978ab",
     "historicalReplayPins": {
       "tools/measure_banteng_geometry.py": "4b7d8d5d972e30d93bebf7f422be71e415d6e4a9c4b622582ecf6e30a6bb9235",

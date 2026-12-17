@@ -8,6 +8,11 @@ mod capacity;
 const INVALID: SaveError = SaveError::InvalidState("player resource replay");
 // Nine encoded bytes per event, admitted against the existing whole-save budget.
 const MAX_EVENTS: usize = MAX_SAVE_BYTES / 9;
+// The event limit leaves this bit free. An extended count carries the
+// preserved prefix of earlier spends, before typed contact poses.
+const CONTACT_HISTORY: u16 = 1 << 15;
+// The original right Naval contact tag collided with the front Pulse tag.
+const RIGHT_NAVAL_CONTACT: u8 = 142;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
     Berth,
@@ -16,9 +21,17 @@ enum Kind {
     Pulse,
     Laser(super::OrdinaryWeapon),
     FacingLaser(super::FlightView, super::OrdinaryWeapon),
+    MountedContact(super::FlightView, super::OrdinaryWeapon, [u32; 7]),
+    UtilityStrike(super::FlightView, super::OrdinaryWeapon),
     Mining(u8),
 }
 impl Kind {
+    fn records_laser(self) -> bool {
+        matches!(
+            self,
+            Self::Pulse | Self::Laser(_) | Self::FacingLaser(..) | Self::MountedContact(..)
+        )
+    }
     fn is_berth(self) -> bool {
         matches!(self, Self::Berth | Self::EcmCancelledBerth)
     }
@@ -32,8 +45,14 @@ struct Event {
 pub(super) struct State {
     enabled: bool,
     events: Arc<Vec<Event>>,
+    legacy_contact_events: usize,
+    contact_history: bool,
 }
 struct LaserSpend {
+    utility: bool,
+    mounted_pose: Option<[u32; 7]>,
+    legacy_contact: bool,
+    facing: super::FlightView,
     emission: u64,
     clock: u64,
     weapon: super::OrdinaryWeapon,
@@ -58,6 +77,7 @@ impl State {
             return Err(());
         }
         let mut next = self.clone();
+        next.contact_history |= kind.records_laser();
         Arc::make_mut(&mut next.events).push(Event { clock, kind });
         Ok(next)
     }
@@ -84,19 +104,32 @@ impl State {
         clock: u64,
         weapon: super::OrdinaryWeapon,
         facing: super::FlightView,
+        utility: bool,
+        contact_pose: Option<super::Snapshot>,
     ) -> Result<Self, FireError> {
-        if facing == super::FlightView::Front {
+        if utility {
+            if !self.enabled || !weapon.is_laser() {
+                return Err(FireError::InvalidGeometry);
+            }
+            return self
+                .append(clock, Kind::UtilityStrike(facing, weapon))
+                .map_err(|()| FireError::SequenceExhausted);
+        }
+        if facing == super::FlightView::Front && contact_pose.is_none() {
             return self.laser(clock, weapon);
         }
         if !self.enabled || !weapon.is_laser() {
             return Err(FireError::InvalidGeometry);
         }
-        self.append(clock, Kind::FacingLaser(facing, weapon))
+        let kind = contact_pose.map_or(Kind::FacingLaser(facing, weapon), |pose| {
+            Kind::MountedContact(facing, weapon, mounted_pose(pose))
+        });
+        self.append(clock, kind)
             .map_err(|()| FireError::SequenceExhausted)
     }
     pub(super) fn has_rapid_spend(&self) -> bool {
         self.events.iter().any(|event| {
-            matches!(event.kind, Kind::Laser(weapon) | Kind::FacingLaser(_, weapon) if weapon.cooldown_ticks() == 6)
+            matches!(event.kind, Kind::Laser(weapon) | Kind::FacingLaser(_, weapon) | Kind::MountedContact(_, weapon, _) | Kind::UtilityStrike(_, weapon) if weapon.cooldown_ticks() == 6)
         })
     }
     pub(super) fn quiet_since(&self, tick: u64, anchor: u64, physical: u64) -> bool {
@@ -144,6 +177,18 @@ impl State {
         self.append(clock, Kind::Mining(body))
             .map_err(|()| FireError::SequenceExhausted)
     }
+    #[cfg(test)]
+    pub(super) fn remove_mining_spend_for_test(&mut self, clock: u64, body: u8) -> bool {
+        let Some(index) = self
+            .events
+            .iter()
+            .position(|event| event.clock == clock && event.kind == Kind::Mining(body))
+        else {
+            return false;
+        };
+        Arc::make_mut(&mut self.events).remove(index);
+        true
+    }
     pub(super) fn step(
         &self,
         opening: FlightMode,
@@ -171,7 +216,15 @@ impl State {
     }
     pub(super) fn encode(&self, w: &mut Writer) {
         w.bool(self.enabled);
-        w.u16(self.events.len() as u16);
+        let flag = if self.contact_history {
+            CONTACT_HISTORY
+        } else {
+            0
+        };
+        w.u16(self.events.len() as u16 | flag);
+        if self.contact_history {
+            w.u16(self.legacy_contact_events as u16);
+        }
         for event in self.events.iter() {
             w.u64(event.clock);
             w.u8(match event.kind {
@@ -179,24 +232,58 @@ impl State {
                 Kind::EcmCancelledBerth => 7,
                 Kind::EcmLocalFlight => 8,
                 Kind::Pulse => 1,
+                Kind::UtilityStrike(view, weapon) => {
+                    96 + 4 * weapon.tag()
+                        + if view == super::FlightView::Front {
+                            0
+                        } else {
+                            view.integral_tag(1)
+                        }
+                }
                 Kind::Laser(weapon) => weapon.tag() + 1,
                 // Keep the original three Naval tags for saves from the first hull issue.
                 Kind::FacingLaser(view, super::OrdinaryWeapon::FrontNavalLaser) => {
                     view.integral_tag(64)
                 }
                 Kind::FacingLaser(view, weapon) => view.integral_tag(67 + 3 * weapon.tag()),
+                Kind::MountedContact(
+                    super::FlightView::Right,
+                    super::OrdinaryWeapon::FrontNavalLaser,
+                    _,
+                ) => RIGHT_NAVAL_CONTACT,
+                Kind::MountedContact(super::FlightView::Front, weapon, _) => 136 + weapon.tag(),
+                Kind::MountedContact(view, weapon, _) => view.integral_tag(120 + 3 * weapon.tag()),
                 Kind::Mining(body) => 32 + body,
             });
+            if let Kind::MountedContact(_, _, bits) = event.kind {
+                for word in bits {
+                    w.u32(word);
+                }
+            }
         }
     }
     pub(super) fn decode(r: &mut Reader<'_>, version: u16) -> Result<Self, SaveError> {
         let enabled = r.bool()?;
-        let count = usize::from(r.u16()?);
+        let encoded_count = r.u16()?;
+        let contact_history = version >= 17 && encoded_count & CONTACT_HISTORY != 0;
+        let count = usize::from(if contact_history {
+            encoded_count & !CONTACT_HISTORY
+        } else {
+            encoded_count
+        });
+        let mut legacy_contact_events = if contact_history {
+            usize::from(r.u16()?)
+        } else {
+            0
+        };
+        if legacy_contact_events > count {
+            return Err(INVALID);
+        }
         if count > MAX_EVENTS {
             return Err(INVALID);
         }
         let mut events = Vec::with_capacity(count);
-        for _ in 0..count {
+        for index in 0..count {
             let clock = r.u64()?;
             let kind = match r.u8()? {
                 0 => Kind::Berth,
@@ -217,15 +304,142 @@ impl State {
                         super::OrdinaryWeapon::from_tag(offset / 3)?,
                     )
                 }
+                tag @ (96..=99 | 104..=119) if version >= 17 => {
+                    let n = tag - 96;
+                    let facing = match n % 4 {
+                        0 => super::FlightView::Front,
+                        i => super::medusa_lasers::INTEGRAL[usize::from(i - 1)],
+                    };
+                    Kind::UtilityStrike(facing, super::OrdinaryWeapon::from_tag(n / 4)?)
+                }
+                tag @ (120..=122 | 126..=142)
+                    if contact_history && index >= legacy_contact_events =>
+                {
+                    let (facing, weapon) = match tag {
+                        137 => (
+                            super::FlightView::Rear,
+                            super::OrdinaryWeapon::FrontNavalLaser.tag(),
+                        ),
+                        RIGHT_NAVAL_CONTACT => (
+                            super::FlightView::Right,
+                            super::OrdinaryWeapon::FrontNavalLaser.tag(),
+                        ),
+                        136..=141 => (super::FlightView::Front, tag - 136),
+                        _ => {
+                            let offset = tag - 120;
+                            (
+                                super::medusa_lasers::INTEGRAL[usize::from(offset % 3)],
+                                offset / 3,
+                            )
+                        }
+                    };
+                    Kind::MountedContact(
+                        facing,
+                        super::OrdinaryWeapon::from_tag(weapon)?,
+                        r.array(|r| r.u32())?,
+                    )
+                }
                 tag @ 32..=43 if version >= 16 => Kind::Mining(tag - 32),
                 _ => return Err(INVALID),
             };
+            if !contact_history && kind.records_laser() {
+                legacy_contact_events = index + 1;
+            }
             events.push(Event { clock, kind });
         }
         Ok(Self {
             enabled,
             events: Arc::new(events),
+            legacy_contact_events,
+            contact_history,
         })
+    }
+    /// Recover a right Naval contact written with the old front Pulse tag.
+    /// Only a retained contact for the same emission and exact right ray can
+    /// disambiguate it. The regular replay still verifies the fitted weapon,
+    /// receipts and resource pools.
+    pub(super) fn restore_legacy_right_naval(
+        &mut self,
+        traffic: &crate::traffic::State,
+        missiles: &super::missiles::State,
+    ) -> Result<(), SaveError> {
+        use super::{FlightView, OrdinaryWeapon};
+        use crate::traffic::BeamSource;
+
+        if !self.events.iter().any(|event| {
+            matches!(
+                event.kind,
+                Kind::MountedContact(FlightView::Front, OrdinaryWeapon::FrontPulseLaser, _)
+            )
+        }) {
+            return Ok(());
+        }
+        let beams: BTreeMap<_, _> = traffic
+            .beam_receipts()
+            .iter()
+            .filter_map(|beam| {
+                let BeamSource::Player { emission, .. } = beam.source else {
+                    return None;
+                };
+                (beam.weapon == OrdinaryWeapon::FrontNavalLaser)
+                    .then_some((emission, (beam.mounted_pose, beam.origin, beam.direction)))
+            })
+            .collect();
+        let interceptions: BTreeMap<_, _> = missiles
+            .laser_interceptions()
+            .map(|(emission, shot, pose)| (emission, (pose, shot.origin, shot.direction)))
+            .collect();
+        if beams.is_empty() && interceptions.is_empty() {
+            return Ok(());
+        }
+        let mut missile_spends: Vec<_> = missiles.resource_emissions().collect();
+        missile_spends.sort_unstable_by_key(|&(emission, _)| emission);
+        let mut spends = missile_spends.into_iter().peekable();
+        let mut emission = 1;
+        for event in Arc::make_mut(&mut self.events) {
+            if event.kind.is_berth() || event.kind == Kind::EcmLocalFlight {
+                continue;
+            }
+            emission = merge_missile_emissions(&mut spends, emission, event.clock)?;
+            if let Kind::MountedContact(FlightView::Front, OrdinaryWeapon::FrontPulseLaser, bits) =
+                event.kind
+                && let Some(&(Some(pose), origin, direction)) = beams
+                    .get(&emission)
+                    .or_else(|| interceptions.get(&emission))
+                && pose == bits
+            {
+                let [x, y, z, qx, qy, qz, qw] = bits.map(f32::from_bits);
+                if super::flight_pose([x, y, z], [qx, qy, qz, qw]).is_some_and(|body| {
+                    let ray = FlightView::Right.laser_ray(body);
+                    (ray.position, ray.orientation.z) == (origin, direction)
+                }) {
+                    event.kind = Kind::MountedContact(
+                        FlightView::Right,
+                        OrdinaryWeapon::FrontNavalLaser,
+                        bits,
+                    );
+                }
+            }
+            emission += 1;
+        }
+        Ok(())
+    }
+    #[cfg(test)]
+    pub(super) fn write_legacy_right_naval_tag_for_test(&mut self) {
+        use super::{FlightView, OrdinaryWeapon};
+        let event = Arc::make_mut(&mut self.events)
+            .iter_mut()
+            .find(|event| {
+                matches!(
+                    event.kind,
+                    Kind::MountedContact(FlightView::Right, OrdinaryWeapon::FrontNavalLaser, _)
+                )
+            })
+            .unwrap_or_else(|| panic!("missing actual right Naval contact"));
+        let Kind::MountedContact(_, _, pose) = event.kind else {
+            unreachable!()
+        };
+        event.kind = Kind::MountedContact(FlightView::Front, OrdinaryWeapon::FrontPulseLaser, pose);
     }
     fn sealed_spends(
         &self,
@@ -243,7 +457,7 @@ impl State {
         let mut berths = 1_u64;
         let mut events = Vec::with_capacity(self.events.len() + 128);
         let mut lasers = Vec::new();
-        for event in self.events.iter() {
+        for (index, event) in self.events.iter().enumerate() {
             if event.clock < prior
                 || event.clock == 0
                 || event.clock > end
@@ -284,7 +498,9 @@ impl State {
                             super::OrdinaryWeapon::FrontPulseLaser,
                         ),
                         Kind::Laser(weapon) => (super::FlightView::Front, weapon),
-                        Kind::FacingLaser(facing, weapon) => (facing, weapon),
+                        Kind::FacingLaser(facing, weapon)
+                        | Kind::MountedContact(facing, weapon, _)
+                        | Kind::UtilityStrike(facing, weapon) => (facing, weapon),
                         _ => return Err(INVALID),
                     };
                     let fitted = world
@@ -294,7 +510,15 @@ impl State {
                     if super::OrdinaryWeapon::from_module(fitted.kind) != Some(weapon) {
                         return Err(INVALID);
                     }
+                    let mounted_pose = match kind {
+                        Kind::MountedContact(_, _, bits) => Some(bits),
+                        _ => None,
+                    };
                     lasers.push(LaserSpend {
+                        utility: matches!(kind, Kind::UtilityStrike(..)),
+                        mounted_pose,
+                        legacy_contact: index < self.legacy_contact_events,
+                        facing,
                         emission: next_emission,
                         clock: event.clock,
                         weapon,
@@ -465,6 +689,9 @@ impl State {
             };
         }
         let end = world.combat.physical_tick();
+        if world.state.mode == FlightMode::Docked && self.berth_clock(dock_sequence) != Some(end) {
+            return Err(INVALID);
+        }
         let events = self.resource_events(world, dock_sequence)?;
         let pools = replay(&events, end)?;
         if pools.pulse != world.pulse || pools.shields != world.combat.shields() {
@@ -536,38 +763,135 @@ fn validate_laser_receipts(
         ordinary.clone(),
         player_beams.clone().map(|(_, _, emission)| emission),
     )?;
-    let mut practice_emissions = std::collections::BTreeSet::new();
-    for (tick, facing, emission) in world
+    let mut mission_emissions = std::collections::BTreeSet::new();
+    let practice_hits = world
         .practice
         .iter()
         .chain(&world.practice_history)
         .flat_map(|p| p.integral_hits())
-    {
+        .map(|(tick, facing, emission)| (tick, facing, emission, None));
+    let mission_hits = world
+        .outlook_laser_receipts()
+        .chain(world.survey_laser_receipts())
+        .chain(world.rescue_laser_receipts())
+        .map(|(tick, facing, emission, weapon)| (tick, facing, emission, Some(weapon)));
+    for (tick, facing, emission, expected_weapon) in practice_hits.chain(mission_hits) {
         let shot = spend(emission)?;
         if world.laser_fit_at_tick(facing, tick, emission) != Some((shot.item, shot.weapon))
+            || expected_weapon.is_some_and(|weapon| weapon != shot.weapon)
             || shot.clock > tick
             || end.checked_sub(shot.clock).ok_or(INVALID)?
                 > world.state.tick.checked_sub(tick).ok_or(INVALID)?
-            || !practice_emissions.insert(emission)
+            || !mission_emissions.insert(emission)
             || ordinary.clone().any(|hit| hit.emission == emission)
             || player_beams.clone().any(|(_, _, e)| e == emission)
             || world
                 .missiles
                 .laser_interceptions()
-                .any(|(e, _)| e == emission)
+                .any(|(e, _, _)| e == emission)
         {
             return Err(INVALID);
         }
     }
-    for (emission, receipt) in world.missiles.laser_interceptions() {
+    let mut recovery_emissions = std::collections::BTreeSet::new();
+    for (emission, clock, facing, weapon, item) in world
+        .pell
+        .iter()
+        .flat_map(super::identified_salvage::State::laser_contacts)
+        .chain(
+            world
+                .isolation
+                .iter()
+                .flat_map(super::isolation::State::laser_contacts),
+        )
+    {
+        let shot = spend(emission)?;
+        if !recovery_emissions.insert(emission)
+            || (shot.clock, shot.facing, shot.weapon, shot.item) != (clock, facing, weapon, item)
+            || mission_emissions.contains(&emission)
+            || ordinary.clone().any(|hit| hit.emission == emission)
+            || player_beams.clone().any(|(_, _, e)| e == emission)
+            || world
+                .missiles
+                .laser_interceptions()
+                .any(|(e, _, _)| e == emission)
+        {
+            return Err(INVALID);
+        }
+    }
+    let mut mounted_contacts = std::collections::BTreeSet::new();
+    for (emission, receipt, pose) in world.missiles.laser_interceptions() {
         let shot = spend(emission)?;
         if shot.item != receipt.fitted_item_id
+            || !checked_mounted_ray(shot, pose, receipt.origin, receipt.direction)
             || shot.clock > receipt.tick
             || end.checked_sub(shot.clock).ok_or(INVALID)?
                 > world.state.tick.checked_sub(receipt.tick).ok_or(INVALID)?
         {
             return Err(INVALID);
         }
+        if let Some(pose) = shot.mounted_pose
+            && (world.missiles.laser_interception_clock(emission) != Some(shot.clock)
+                || (receipt.tick == world.state.tick && pose != mounted_pose(world.state))
+                || !mounted_contacts.insert(emission))
+        {
+            return Err(INVALID);
+        }
+    }
+    for hit in world.mining.ore_strikes() {
+        let shot = spend(hit.emission)?;
+        let ray = hit.ray().ok_or(INVALID)?;
+        if (shot.clock, shot.facing, shot.weapon, shot.item)
+            != (hit.clock, hit.facing, hit.weapon, hit.item)
+            || !checked_mounted_ray(shot, Some(hit.pose), ray.position, ray.orientation.z)
+            || mission_emissions.contains(&hit.emission)
+            || recovery_emissions.contains(&hit.emission)
+            || ordinary
+                .clone()
+                .any(|impact| impact.emission == hit.emission)
+            || player_beams
+                .clone()
+                .any(|(_, _, emission)| emission == hit.emission)
+            || !mounted_contacts.insert(hit.emission)
+        {
+            return Err(INVALID);
+        }
+    }
+    if lasers.iter().filter(|shot| shot.utility).count()
+        != world.utility_condition.strikes().len() + world.record_recovery.strikes().len()
+    {
+        return Err(INVALID);
+    }
+    let mut used_emissions = std::collections::BTreeSet::new();
+    let mut scripted_facing = |emission, clock, weapon| {
+        let shot = spend(emission)?;
+        if !used_emissions.insert(emission)
+            || !shot.utility
+            || (shot.clock, shot.weapon) != (clock, weapon)
+            || mission_emissions.contains(&emission)
+            || recovery_emissions.contains(&emission)
+            || player_beams.clone().any(|(_, _, e)| e == emission)
+            || ordinary.clone().any(|hit| hit.emission == emission)
+            || world
+                .missiles
+                .laser_interceptions()
+                .any(|(e, _, _)| e == emission)
+        {
+            return Err(INVALID);
+        }
+        Ok(shot.facing)
+    };
+    for strike in world.utility_condition.strikes() {
+        strike.validate_ray(
+            world,
+            scripted_facing(strike.emission, strike.clock, strike.weapon)?,
+        )?;
+    }
+    for strike in world.record_recovery.strikes() {
+        strike.validate_ray(
+            world,
+            scripted_facing(strike.emission, strike.clock, strike.weapon)?,
+        )?;
     }
     for hit in ordinary {
         if hit.weapon.is_laser() {
@@ -586,13 +910,44 @@ fn validate_laser_receipts(
             .ok_or(INVALID)?;
         let since_shot = end.checked_sub(shot.clock).ok_or(INVALID)?;
         if (shot.weapon, shot.item) != (beam.weapon, item)
+            || !checked_mounted_ray(shot, beam.mounted_pose, beam.origin, beam.direction)
             || shot.clock > beam.world_tick
             || since_shot > elapsed
         {
             return Err(INVALID);
         }
+        if shot.mounted_pose.is_some() && !mounted_contacts.insert(emission) {
+            return Err(INVALID);
+        }
+    }
+    if mounted_contacts.len()
+        != lasers
+            .iter()
+            .filter(|shot| shot.mounted_pose.is_some())
+            .count()
+    {
+        return Err(INVALID);
     }
     Ok(())
+}
+
+fn checked_mounted_ray(
+    spend: &LaserSpend,
+    receipt_pose: Option<[u32; 7]>,
+    origin: crate::docking::Vec3,
+    direction: crate::docking::Vec3,
+) -> bool {
+    match (spend.mounted_pose, receipt_pose) {
+        (Some(spend_pose), Some(receipt_pose)) if spend_pose == receipt_pose => {
+            let [x, y, z, qx, qy, qz, qw] = spend_pose.map(f32::from_bits);
+            super::flight_pose([x, y, z], [qx, qy, qz, qw]).is_some_and(|body| {
+                let ray = spend.facing.laser_ray(body);
+                (ray.position, ray.orientation.z) == (origin, direction)
+            })
+        }
+        (None, None) => spend.legacy_contact,
+        _ => false,
+    }
 }
 
 // The active combat slot and a practice record may mirror the same station impact.
@@ -653,7 +1008,7 @@ fn replay(events: &[ResourceEvent], end: u64) -> Result<Pools, SaveError> {
             at.checked_sub(clock).ok_or(INVALID)?,
             recharge,
             capacity,
-        );
+        )?;
         match effect {
             Effect::Berth => {
                 pools.pulse.replay_berth(capacity);
@@ -711,31 +1066,82 @@ fn replay(events: &[ResourceEvent], end: u64) -> Result<Pools, SaveError> {
         end.checked_sub(clock).ok_or(INVALID)?,
         recharge,
         capacity,
-    );
+    )?;
     Ok(pools)
 }
-fn advance_with_rate(pools: &mut Pools, start: u64, elapsed: u64, recharge: u16, capacity: u16) {
+fn advance_with_rate(
+    pools: &mut Pools,
+    start: u64,
+    elapsed: u64,
+    recharge: u16,
+    capacity: u16,
+) -> Result<(), SaveError> {
+    if elapsed != 0 && !pools.pulse.alive() {
+        return Err(INVALID);
+    }
     pools
         .pulse
         .replay_advance_with_rate(start, elapsed, recharge, capacity);
     pools
         .shields
         .advance_for_hull(start, elapsed, capacity == super::weapons::MEDUSA_ENERGY);
+    Ok(())
 }
 
 #[cfg(test)]
 mod tests;
 
+#[test]
+fn mounted_contact_tags_keep_every_laser_and_facing_distinct() {
+    use super::{FlightView, OrdinaryWeapon};
+
+    for facing in [
+        FlightView::Front,
+        FlightView::Left,
+        FlightView::Right,
+        FlightView::Rear,
+    ] {
+        for weapon in [
+            OrdinaryWeapon::FrontPulseLaser,
+            OrdinaryWeapon::FrontMiningLaser,
+            OrdinaryWeapon::FrontBeamLaser,
+            OrdinaryWeapon::FrontMilitaryLaser,
+            OrdinaryWeapon::FrontNavalLaser,
+        ] {
+            let expected = State::fresh()
+                .append(1, Kind::MountedContact(facing, weapon, [0; 7]))
+                .unwrap_or_else(|()| panic!("one mounted contact fits"));
+            let mut writer = Writer::new();
+            expected.encode(&mut writer);
+            let mut reader = Reader::new(&writer.bytes);
+            assert_eq!(
+                State::decode(&mut reader, crate::save::SAVE_VERSION),
+                Ok(expected)
+            );
+            assert!(reader.finished());
+        }
+    }
+}
+
 #[cfg(test)]
 fn advance(pools: &mut Pools, elapsed: u64) {
-    advance_with_rate(
-        pools,
-        0,
-        elapsed,
-        7,
-        super::weapons::ENERGY_CAPACITY_HUNDREDTHS,
+    assert_eq!(
+        advance_with_rate(
+            pools,
+            0,
+            elapsed,
+            7,
+            super::weapons::ENERGY_CAPACITY_HUNDREDTHS
+        ),
+        Ok(())
     );
 }
 
 #[cfg(test)]
 mod rapid_energy_tests;
+
+pub(super) fn mounted_pose(pose: super::Snapshot) -> [u32; 7] {
+    let [x, y, z] = pose.position;
+    let [qx, qy, qz, qw] = pose.orientation;
+    [x, y, z, qx, qy, qz, qw].map(f32::to_bits)
+}

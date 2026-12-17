@@ -73,6 +73,8 @@ pub struct Pass {
     format: wgpu::TextureFormat,
     goshawk: [Option<showroom::Pass>; MAX_MODELS],
     goshawk_assets: [Option<(showroom::Hull, Arc<showroom::Assets>)>; MAX_MODELS],
+    #[cfg(all(test, target_os = "macos"))]
+    raw_showroom: bool,
     authored_passes: Vec<showroom::AuthoredPass>,
     authored_count: usize,
 }
@@ -256,10 +258,23 @@ impl Pass {
             format,
             goshawk: Default::default(),
             goshawk_assets: Default::default(),
+            #[cfg(all(test, target_os = "macos"))]
+            raw_showroom: false,
             authored_passes: Vec::new(),
             authored_count: 0,
         })
     }
+    #[cfg(all(test, target_os = "macos"))]
+    pub(crate) fn new_raw_showroom(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        format: wgpu::TextureFormat,
+    ) -> Result<Self, String> {
+        let mut pass = Self::new(device, queue, format)?;
+        pass.raw_showroom = true;
+        Ok(pass)
+    }
+
     pub fn prepare(
         &mut self,
         device: &wgpu::Device,
@@ -370,6 +385,11 @@ impl Pass {
             };
             if slot.is_none() {
                 let assets = original_asset(&mut self.goshawk_assets, &requested, hull, || {
+                    #[cfg(all(test, target_os = "macos"))]
+                    if self.raw_showroom {
+                        return showroom::Assets::new_raw(device, queue, self.format, hull)
+                            .map(Arc::new);
+                    }
                     showroom::Assets::new(device, queue, self.format, hull).map(Arc::new)
                 })?;
                 *slot = Some(showroom::Pass::from_assets(
@@ -425,7 +445,7 @@ impl Pass {
 #[cfg(test)]
 mod tests {
     use super::{MAX_MODELS, original_asset, retain_visible, showroom};
-    use showroom::Hull::{Custom, Explorer, Medusa, Mk2, PeregrineMkI, PeregrineMkIII};
+    use showroom::Hull::{Custom, Explorer, Medusa, Mk2, PeregrineMkI, PeregrineMkIII, Raven};
     use std::{cell::Cell, rc::Rc};
 
     struct Pane {
@@ -498,10 +518,23 @@ mod tests {
         assert_eq!(frame([Some(Custom), Some(Mk2)]), [Some(7), Some(8)]);
         assert_eq!(frame([Some(Mk2), Some(Custom)]), [Some(8), Some(7)]);
         assert_eq!(frame([Some(Custom), Some(Custom)]), [Some(7), Some(9)]);
+        assert_eq!(frame([Some(Raven), Some(Mk2)]), [Some(10), Some(11)]);
+        assert_eq!(frame([Some(Mk2), Some(Raven)]), [Some(11), Some(10)]);
+        assert_eq!(frame([Some(Raven), Some(Raven)]), [Some(10), Some(12)]);
+        assert_eq!(frame([Some(Raven), Some(Custom)]), [Some(10), Some(13)]);
         for hull in [Medusa, PeregrineMkI, PeregrineMkIII] {
             let duplicate = frame([Some(hull), Some(hull)]);
             assert_ne!(duplicate[0], duplicate[1]);
         }
+        assert_eq!(frame([None, None]), [None, None]);
+        let sable = showroom::Hull::SableLiner;
+        for sibling in [Mk2, Custom, Explorer] {
+            let [left, right] = frame([Some(sable), Some(sibling)]);
+            assert_ne!(left, right);
+            assert_eq!(frame([Some(sibling), Some(sable)]), [right, left]);
+        }
+        let [left, right] = frame([Some(sable), Some(sable)]);
+        assert_ne!(left, right);
         assert_eq!(frame([None, None]), [None, None]);
         assert_eq!(live.get(), 0);
     }

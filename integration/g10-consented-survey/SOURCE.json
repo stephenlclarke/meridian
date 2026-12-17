@@ -1,0 +1,66 @@
+{
+  "source": "l337.contract/consented-survey",
+  "upstream": "https://github.com/stephenlclarke/l337",
+  "pins": [
+    {
+      "commit": "0d8cc9ebe0018bf74b0d9fa10ef23b70339dd6b0",
+      "path": "Sources/L337Core/NativeOriginalSurvey.swift",
+      "sha256": "bb8a89fc50a2d383666dea45b94fe3ae78daf91ca2ad68be434a2cd15ad8948e"
+    },
+    {
+      "commit": "0d8cc9ebe0018bf74b0d9fa10ef23b70339dd6b0",
+      "path": "Sources/L337Core/NativeOriginalSurveyBoard.swift",
+      "sha256": "e175f68e496a5d423e170cca809190ebbec055aa44ccfcfd93d7b1b084491cd2"
+    },
+    {
+      "commit": "0d8cc9ebe0018bf74b0d9fa10ef23b70339dd6b0",
+      "path": "Sources/L337Core/NativeOriginalSurveyScan.swift",
+      "sha256": "e2549cfb8e7ff8973f21844400da2e73b1acc33baf2fe579ac25591eb155c6a6"
+    },
+    {
+      "commit": "0d8cc9ebe0018bf74b0d9fa10ef23b70339dd6b0",
+      "path": "Sources/L337Core/NativeOriginalSurveySave.swift",
+      "sha256": "276b7e607931bc74de551b58f0ecab2e16362e28aa6d12f7757a16dc7e36d542"
+    },
+    {
+      "commit": "0d8cc9ebe0018bf74b0d9fa10ef23b70339dd6b0",
+      "path": "Sources/L337Core/MissionNativeBridge.swift",
+      "sha256": "a7c71719be3cb854d9c6e81b2b078ca90a94a48682640252747da43c33ac422e"
+    },
+    {
+      "commit": "0d8cc9ebe0018bf74b0d9fa10ef23b70339dd6b0",
+      "path": "Sources/L337Core/GameplayRaycast.swift",
+      "sha256": "628bd40d7e5b4d561139939b8644179ed04f42c33d52202811e90c8f4fe62550"
+    },
+    {
+      "commit": "0d8cc9ebe0018bf74b0d9fa10ef23b70339dd6b0",
+      "path": "Sources/L337Core/ScriptNPCAssets.swift",
+      "sha256": "a193fde5df6b654a61a4c43bad6201f710c0956d574c9f378b0119020b10ea99"
+    },
+    {
+      "commit": "0d8cc9ebe0018bf74b0d9fa10ef23b70339dd6b0",
+      "path": "Sources/L337Core/Resources/Ships/SH040.toml",
+      "sha256": "510a2059ce49a7d902c11ca65303264afa8ee103cd1a9e9ad823dbe05fee816c"
+    },
+    {
+      "commit": "0d8cc9ebe0018bf74b0d9fa10ef23b70339dd6b0",
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-consented-survey/manifest.toml",
+      "sha256": "0a60028030e1423b2e0566dfe9484e7756c9c8fc332da4fec3a6267c156dc167"
+    },
+    {
+      "commit": "0d8cc9ebe0018bf74b0d9fa10ef23b70339dd6b0",
+      "path": "Sources/L337Core/Resources/ScriptPacks/l337-consented-survey/scripts/main.lua",
+      "sha256": "3eeda0d3899b237a136cc78609ca758e5070793371aa2114e9c152c379f6ba79"
+    },
+    {
+      "commit": "c70110b292077588a0855fb48127adfb1b611c9d",
+      "path": "docs/meridian/missions/gameplay/contracts/ux/G10-CONSENTED-SURVEY-COMPLETE-JOURNEY-APPROVED-HANDOFF-20261020.md",
+      "sha256": "ee76463452b88c8f3fcb50c19b9492784e47a869c4ecedaa751bd37e5050d43e"
+    },
+    {
+      "commit": "0d8cc9ebe0018bf74b0d9fa10ef23b70339dd6b0",
+      "path": "Sources/L337Core/NativeOriginalSurveyMarkerLoss.swift",
+      "sha256": "6284774295698f99fa28bb15d284bde6eeb373c96645a13cc87a4c4146be5fcd"
+    }
+  ]
+}

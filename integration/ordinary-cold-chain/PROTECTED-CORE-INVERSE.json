@@ -1,0 +1,267 @@
+{
+  "base": "4d915736fdc4fc18f9f4fa5dc90a630e128e2005",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "2159ec0839068d2695d6242718afe42ea5e0b608bde1fdc1a9046104569d2f74",
+      "afterSHA256": "4533f9dc59f1365fb4f7f2868ec244796888ea434870f99da6961a5dbc3a0b81",
+      "hunks": [
+        {
+          "offset": 3988,
+          "before": "",
+          "after": "mod cold_chain;\n"
+        },
+        {
+          "offset": 4024,
+          "before": "",
+          "after": "pub use cold_chain::{ClinicAction, ClinicReview, PreparedClinic};\n"
+        },
+        {
+          "offset": 9373,
+          "before": "",
+          "after": "    cold_chain: cold_chain::State,\n"
+        },
+        {
+          "offset": 11465,
+          "before": "",
+          "after": "            cold_chain: cold_chain::State::default(),\n"
+        },
+        {
+          "offset": 25351,
+          "before": "",
+          "after": "        }\n        if self.commander_account.as_ref().is_some_and(|a| {\n            a.revision() > u64::MAX - 3\n                && a.revision()\n                    .checked_add(u64::from(self.cold_chain.active()))\n                    .is_none()\n        }) {\n            return Err(StepError::TickOverflow);\n"
+        },
+        {
+          "offset": 43899,
+          "before": "",
+          "after": "        self.observe_clinic();\n"
+        }
+      ]
+    },
+    "flight/emp/tests.rs": {
+      "beforeSHA256": "e9760d3a6d814e8322d8751cd9337575dbc910d50a73092919ae286058e528a4",
+      "afterSHA256": "8f35bae38cd5d0693d0e9c0cc846b25d25e7e570b7688d89d09343c3cd700c1f",
+      "hunks": [
+        {
+          "offset": 24859,
+          "before": "",
+          "after": "        cold_chain: decoded.cold_chain,\n"
+        }
+      ]
+    },
+    "flight/flight_reception.rs": {
+      "beforeSHA256": "2371f1e78f3b96159c729a5c513c7fdc254df7fc6bfc6fcadb815e915f46475e",
+      "afterSHA256": "ff3cf0f6a34d7411a85ba6b959173c48a89dc0abfdfd84bb7dcd0d68a3ada9a8",
+      "hunks": [
+        {
+          "offset": 420,
+          "before": "const MAX_RECORDS: usize = 128;\nconst MAX_ACTIVE: usize = 3;\n",
+          "after": "pub(super) const MAX_RECORDS: usize = 128;\npub(super) const MAX_ACTIVE: usize = 3;\n"
+        },
+        {
+          "offset": 7986,
+          "before": "        let (records, active) = self.flight_reception.occupancy();\n        let (t04_records, t04_active) = self.navigation_trade.occupancy();\n        let (contract_records, contract_active) = self\n            .modular\n            .contract_occupancy(self.dispatch_carrier_destroyed());\n        let practice_count = self.practice_history.len() + usize::from(self.practice.is_some());\n",
+          "after": "        self.projected_service_occupancy(\n            &self.flight_reception,\n            self.practice,\n            &self.practice_history,\n            &self.navigation_trade,\n            &self.modular,\n        )\n    }\n    pub(super) fn projected_service_occupancy(\n        &self,\n        lesson: &State,\n        practice: Option<super::practice::Practice>,\n        history: &[super::practice::Practice],\n        trade: &super::navigation_trade::State,\n        modular: &super::modular::State,\n    ) -> (usize, usize) {\n        let (records, active) = lesson.occupancy();\n        let (t04_records, t04_active) = trade.occupancy();\n        let (contract_records, contract_active) =\n            modular.contract_occupancy(self.dispatch_carrier_destroyed());\n        let practice_count = history.len() + usize::from(practice.is_some());\n"
+        },
+        {
+          "offset": 8851,
+          "before": "",
+          "after": "                + self.cold_chain.issued()\n"
+        },
+        {
+          "offset": 9287,
+          "before": "",
+          "after": "                + usize::from(self.cold_chain.active())\n"
+        },
+        {
+          "offset": 9473,
+          "before": "                + usize::from(self.practice.is_some_and(|p| !p.reception_is_terminal())),\n",
+          "after": "                + usize::from(practice.is_some_and(|p| !p.reception_is_terminal())),\n"
+        }
+      ]
+    },
+    "flight/flight_reception/persistence.rs": {
+      "beforeSHA256": "71904e756c53212ee80743e96d999498e357c38321682553eedd52506efebd75",
+      "afterSHA256": "1c214a2acafb601ff8861241c80ec5b59e6b5a40be1dc69f65628c4717aeba7b",
+      "hunks": [
+        {
+          "offset": 112,
+          "before": "    MAX_ACTIVE, MAX_RECORDS, Reader, Reading, Sample, SaveError, SavedNavigationSummary, SightBody,\n    State, Terminal, World, Writer, same_berth,\n",
+          "after": "    MAX_RECORDS, Reader, Reading, Sample, SaveError, SavedNavigationSummary, SightBody, State,\n    Terminal, World, Writer, same_berth,\n"
+        },
+        {
+          "offset": 277,
+          "before": "use crate::flight::{\n    persistence::{read_flight, validate_flight, write_flight},\n    practice,\n};\n",
+          "after": "use crate::flight::persistence::{read_flight, validate_flight, write_flight};\n"
+        },
+        {
+          "offset": 1806,
+          "before": "        practice: Option<practice::Practice>,\n        history: &[practice::Practice],\n",
+          "after": ""
+        },
+        {
+          "offset": 1839,
+          "before": "        let (own_records, own_active) = self.occupancy();\n        let (t04_records, t04_active) = world.navigation_trade.occupancy();\n        let (contract_records, contract_active) = world\n            .modular\n            .contract_occupancy(world.dispatch_carrier_destroyed());\n        let records = own_records\n            + contract_records\n            + t04_records\n            + history.len()\n            + usize::from(practice.is_some())\n            + world\n                .freight_session\n                .as_ref()\n                .map_or(0, |s| s.state.retained_mission_records());\n        let active = own_active\n            + contract_active\n            + t04_active\n            + usize::from(practice.is_some_and(|p| !p.reception_is_terminal()))\n            + usize::from(world.active_freight_job().is_some());\n        if records > MAX_RECORDS || active > MAX_ACTIVE {\n            return Err(INVALID);\n        }\n",
+          "after": ""
+        }
+      ]
+    },
+    "flight/navigation_trade/persistence.rs": {
+      "beforeSHA256": "fa2d9b6d47a726647b48a1a0d71b85e848a5e0a2146dcc45372fa1c0476db243",
+      "afterSHA256": "ebcaa5fbb0a018cba71d69683231c682084badcbac17a3d82513cffc6da40244",
+      "hunks": [
+        {
+          "offset": 13,
+          "before": "    Attempt, Balance, Fit, Fuel, FuelAnchor, INVALID, Journey, MAX_ACTIVE, MAX_RECEIPTS,\n    MAX_RECORDS, NavigationTonneId, NavigationTradeOutcome as Outcome, Plan, Reader, SaveError,\n    State, Terminal, Trade, World, Writer, legal_tonne, same_carrier, site,\n",
+          "after": "    Attempt, Balance, Fit, Fuel, FuelAnchor, INVALID, Journey, MAX_RECEIPTS, MAX_RECORDS,\n    NavigationTonneId, NavigationTradeOutcome as Outcome, Plan, Reader, SaveError, State, Terminal,\n    Trade, World, Writer, legal_tonne, same_carrier, site,\n"
+        },
+        {
+          "offset": 772,
+          "before": "        t01: (usize, usize),\n        t02: (usize, usize),\n",
+          "after": ""
+        },
+        {
+          "offset": 805,
+          "before": "        let (contract_records, contract_active) = commerce\n            .modular\n            .contract_occupancy(world.dispatch_carrier_destroyed());\n        let records = self.attempts.len()\n            + contract_records\n            + usize::from(world.glass_meridian.is_some())\n            + world.mutual_contribution_count() as usize\n            + t01.0\n            + t02.0\n            + world\n                .freight_session\n                .as_ref()\n                .map_or(0, |s| s.state.retained_mission_records());\n        let active = usize::from(self.active().is_some())\n            + contract_active\n            + t01.1\n            + t02.1\n            + usize::from(world.active_freight_job().is_some());\n        if records > MAX_RECORDS || active > MAX_ACTIVE {\n            return Err(INVALID);\n        }\n",
+          "after": ""
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "8c17d185b7b8784b57f5fc99a135aabddf44f719d71e13c6ce046b418c331006",
+      "afterSHA256": "0a774dcba1409a4ea7914a76ee1a3bb463f6923d0a307e3ec53bab5acd861c20",
+      "hunks": [
+        {
+          "offset": 1330,
+          "before": "",
+          "after": "const CLINIC_EXTENSION: &[u8; 8] = b\"MCLN0001\";\n"
+        },
+        {
+          "offset": 19746,
+          "before": "",
+          "after": "        if self.cold_chain.issued() > 0 {\n            w.bytes.extend(CLINIC_EXTENSION);\n            self.cold_chain.encode(&mut w);\n        }\n"
+        },
+        {
+          "offset": 29221,
+          "before": "",
+          "after": "            cold_chain: super::cold_chain::State::default(),\n"
+        },
+        {
+          "offset": 34458,
+          "before": "",
+          "after": "            tag = next_tag(&mut r)?;\n        }\n        if tag == Some(*CLINIC_EXTENSION) {\n            candidate.cold_chain = super::cold_chain::State::decode(&mut r)?;\n"
+        },
+        {
+          "offset": 41682,
+          "before": "",
+          "after": "        // Use all candidate owners together before publishing or opening the save.\n        let (records, active) = self.projected_service_occupancy(\n            lesson,\n            practice,\n            history,\n            commerce.lesson,\n            commerce.modular,\n        );\n        if records > super::flight_reception::MAX_RECORDS\n            || active > super::flight_reception::MAX_ACTIVE\n        {\n            return Err(SaveError::InvalidState(\"original service capacity\"));\n        }\n"
+        },
+        {
+          "offset": 42572,
+          "before": "        lesson.validate(self, nav, practice, history)?;\n        commerce.lesson.validate(\n            self,\n            commerce,\n            nav,\n            lesson.occupancy(),\n            (\n                history.len() + usize::from(practice.is_some()),\n                usize::from(practice.is_some_and(|p| !p.reception_is_terminal())),\n            ),\n        )?;\n",
+          "after": "        lesson.validate(self, nav)?;\n        commerce.lesson.validate(self, commerce, nav)?;\n"
+        },
+        {
+          "offset": 44530,
+          "before": "        let domain = account.validate_saved_domain(&session.state, nav, session.epoch())?;\n",
+          "after": "        self.cold_chain.validate(self)?;\n        let domain = account.validate_saved_domain(\n            &session.state,\n            nav,\n            session.epoch(),\n            self.cold_chain.active(),\n        )?;\n"
+        },
+        {
+          "offset": 48148,
+          "before": "",
+          "after": "                    .and_then(|revisions| revisions.checked_add(self.cold_chain.revisions()))\n"
+        },
+        {
+          "offset": 48301,
+          "before": "                modular.contract_totals().0,\n",
+          "after": "                modular\n                    .passenger_totals()\n                    .0\n                    .checked_add(self.cold_chain.income())\n                    .ok_or(SaveError::SequenceExhausted)?,\n"
+        }
+      ]
+    },
+    "flight/practice/lifecycle.rs": {
+      "beforeSHA256": "71e65f42f1139861d564d24a399d821f4198fb35ae6c92b694ca10fa37625e3c",
+      "afterSHA256": "08f597c73c3f79a31a8fd9062ab6e1a4805b232c67bafbb7820b913c51825dcb",
+      "hunks": [
+        {
+          "offset": 8306,
+          "before": "    fn practice_occupancy(\n        &self,\n        current: Option<Practice>,\n        history: &[Practice],\n    ) -> (usize, usize) {\n        let (t01_records, t01_active) = self.flight_reception.occupancy();\n        let (t04_records, t04_active) = self.navigation_trade.occupancy();\n        let (contract_records, contract_active) = self\n            .modular\n            .contract_occupancy(self.dispatch_carrier_destroyed());\n        let records = self\n            .freight_session\n            .as_ref()\n            .map_or(0, |s| s.state.retained_mission_records());\n        let active = usize::from(self.active_freight_job().is_some())\n            + usize::from(current.is_some_and(|p| !p.reception_is_terminal()));\n        (\n            records\n                + usize::from(self.glass_meridian.is_some())\n                + history.len()\n                + usize::from(current.is_some())\n                + t01_records\n                + t04_records\n                + contract_records,\n            active + t01_active + t04_active + contract_active,\n        )\n    }\n",
+          "after": ""
+        },
+        {
+          "offset": 8572,
+          "before": "        let (records, active) = self.practice_occupancy(self.practice, &self.practice_history);\n",
+          "after": "        let (records, active) = self.original_service_occupancy();\n"
+        },
+        {
+          "offset": 10037,
+          "before": "        let (records, active) = self.practice_occupancy(self.practice, &self.practice_history);\n",
+          "after": "        let (records, active) = self.original_service_occupancy();\n"
+        },
+        {
+          "offset": 14399,
+          "before": "        let (records, active) = self.practice_occupancy(current, history);\n        if count > PRACTICE_MAX_OFFERS\n            || records > MAX_MISSION_RECORDS\n            || active > MAX_ACTIVE_SERVICES\n            || (!history.is_empty() && current.is_none())\n        {\n",
+          "after": "        if count > PRACTICE_MAX_OFFERS || (!history.is_empty() && current.is_none()) {\n"
+        }
+      ]
+    },
+    "flight/xyzzy.rs": {
+      "beforeSHA256": "1ed5f466fb9c5e05a10a388f435b2eba6f5a069a409f1271116e02848febad0f",
+      "afterSHA256": "0c3577eb8eac68c31643c9080e18177a712ba5281d2a7b90f73d59d60ec88742",
+      "hunks": [
+        {
+          "offset": 21113,
+          "before": "",
+          "after": "            && self.cold_chain.active() == 0\n"
+        }
+      ]
+    },
+    "flight/xyzzy/history.rs": {
+      "beforeSHA256": "15a3cd6104188086f80a1f1100d558276e30bc6a314fb2951a2f2f40b522e4f0",
+      "afterSHA256": "67e395d6a708165d8b14e64a5cc3a51d8fb066e6f10479cae130bc4fc9c1561e",
+      "hunks": [
+        {
+          "offset": 3643,
+          "before": "",
+          "after": "        events.extend(world.cold_chain.account_events());\n"
+        }
+      ]
+    },
+    "freight/g02.rs": {
+      "beforeSHA256": "a6ea764d18c543c6c7e7f80eaa47d1258bf9dfa1ff231c7763b58f2ec8844a49",
+      "afterSHA256": "303045c5f2684fac8f1db31e476d103cc133fc8dd0b280e56d8d138068202cf7",
+      "hunks": [
+        {
+          "offset": 9174,
+          "before": "",
+          "after": "    pub(crate) fn prepare_clinic_account(\n        &self,\n        held: u16,\n        reward: u32,\n        revision: u64,\n    ) -> Option<Self> {\n        let mut data = self.data;\n        data.credits = data.credits.checked_add(reward)?;\n        data.other_tonnes = held;\n        data.revision = revision;\n        Some(Self { data })\n    }\n    pub(crate) fn release_clinic_tonne(&mut self) -> u64 {\n        self.data.other_tonnes -= 1;\n        self.data.revision += 1;\n        self.data.revision\n    }\n"
+        }
+      ]
+    },
+    "freight/g02/persistence.rs": {
+      "beforeSHA256": "b9f2d7d8ab7f0efabae6b1b719282b729eebe30cde31def228c2ec04e3a17fa8",
+      "afterSHA256": "89285b865e285ef4d516792242d8c572dfc00d070e65d6ec365f0f20e71fd39b",
+      "hunks": [
+        {
+          "offset": 7859,
+          "before": "",
+          "after": "        clinic_tonnes: u16,\n"
+        },
+        {
+          "offset": 8334,
+          "before": "            || self.data.other_tonnes != 0\n",
+          "after": "            || self.data.other_tonnes != clinic_tonnes\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "26e8d50db396a1c6b5595bfb1d76359a377e70e390f1fcb70d97e352109aa5a0",
+      "afterSHA256": "5be7ab775265528a52bd494087c1de45c36c43b2595a022899799701c60b418b",
+      "hunks": [
+        {
+          "offset": 3651,
+          "before": "",
+          "after": "pub use flight::{ClinicAction, ClinicReview, PreparedClinic};\n"
+        }
+      ]
+    }
+  }
+}

@@ -30,23 +30,23 @@ impl Vec3 {
         self.x * other.x + self.y * other.y + self.z * other.z
     }
 
-    fn add(self, other: Self) -> Self {
+    pub(crate) fn add(self, other: Self) -> Self {
         Self::new(self.x + other.x, self.y + other.y, self.z + other.z)
     }
 
-    fn subtract(self, other: Self) -> Self {
+    pub(crate) fn subtract(self, other: Self) -> Self {
         Self::new(self.x - other.x, self.y - other.y, self.z - other.z)
     }
 
-    fn scale(self, value: f64) -> Self {
+    pub(crate) fn scale(self, value: f64) -> Self {
         Self::new(self.x * value, self.y * value, self.z * value)
     }
 
-    fn length(self) -> f64 {
+    pub(crate) fn length(self) -> f64 {
         self.dot(self).sqrt()
     }
 
-    fn finite(self) -> bool {
+    pub(crate) fn finite(self) -> bool {
         self.x.is_finite() && self.y.is_finite() && self.z.is_finite()
     }
 
@@ -107,7 +107,7 @@ impl RigidPose {
         self.position.finite() && self.orientation.is_valid_rotation()
     }
 
-    fn system_point(self, point: Vec3) -> Vec3 {
+    pub(crate) fn system_point(self, point: Vec3) -> Vec3 {
         self.position.add(self.orientation.apply(point))
     }
 }

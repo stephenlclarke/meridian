@@ -28,6 +28,44 @@ pub fn load_station() -> Result<Vec<Vertex>, String> {
     Ok(mesh)
 }
 
+pub fn load_remote_utility() -> Result<Vec<Vertex>, String> {
+    decode_mesh(include_bytes!("../../../assets/legacy/sh102.mesh"))
+}
+
+/// Build one ordered corner per original face corner in the station-local flight frame.
+pub fn senn_geometry(station: &[Vertex]) -> Result<(Vec<Vertex>, usize), String> {
+    use meridian_core::station::recovery::RecoveryModel;
+    let scene = meridian_core::CrewRecorderScene::deploy(RigidPose {
+        position: Vec3::new(0., 0., 0.),
+        orientation: Basis3::IDENTITY,
+    });
+    let mut vertices = station.to_vec();
+    let mut cradle_end = 0;
+    for (model, pose) in [
+        (RecoveryModel::SalamanderCradle, scene.cradle),
+        (RecoveryModel::MuskoxPackage, scene.recorder),
+    ] {
+        let mesh = model.mesh().ok_or("Missing original SENN geometry")?;
+        for (triangle, index) in mesh.triangles.iter().zip(&mesh.face_materials) {
+            let color = paint::linear(mesh.palette[*index].rgb);
+            for i in triangle {
+                let p = pose.orientation.apply(mesh.vertices[*i]);
+                vertices.push(Vertex {
+                    position: [
+                        (p.x + pose.position.x) as f32,
+                        (p.y + pose.position.y) as f32,
+                        (p.z + pose.position.z) as f32,
+                    ],
+                    color,
+                });
+            }
+        }
+        if model == RecoveryModel::SalamanderCradle {
+            cradle_end = vertices.len();
+        }
+    }
+    Ok((vertices, cradle_end))
+}
 /// Presentation borrows content and the authoritative station frame; it grants no admission.
 #[derive(Clone, Copy)]
 pub struct StationRender<'a> {
@@ -221,8 +259,101 @@ fn append_mesh(
     Ok(())
 }
 
+pub const CHARTER_VERTEX_COUNT: usize = 4 * 6 * 6;
+
+pub fn append_charter_apparatus(
+    snapshot: &Snapshot,
+    station: StationRender<'_>,
+    fixture: meridian_core::CharterApparatus,
+    output: &mut Vec<Vertex>,
+) -> Result<(), String> {
+    let camera = camera_for(snapshot, station)?;
+    for (member, face, points) in fixture.local_faces() {
+        let color = match (member, face) {
+            (0, _) => [0.48, 0.50, 0.54],
+            (_, 0) => [0.85, 0.68, 0.25],
+            _ => [0.55, 0.57, 0.60],
+        };
+        let vertices = [0, 1, 2, 0, 2, 3].map(|index| {
+            let p = points[index];
+            Vertex {
+                position: [p.x as f32, p.y as f32, p.z as f32],
+                color,
+            }
+        });
+        append_mesh(&vertices, fixture.frame(), &camera, output)?;
+    }
+    Ok(())
+}
+
 // Three closed cubes, with two triangles per face.
 pub const PRACTICE_VERTEX_COUNT: usize = 3 * 6 * 6;
+
+pub fn outlook_vertices() -> Result<&'static [Vertex], String> {
+    static GEOMETRY: std::sync::LazyLock<Result<Vec<Vertex>, String>> =
+        std::sync::LazyLock::new(|| newt_vertices(false));
+    GEOMETRY.as_deref().map_err(Clone::clone)
+}
+
+pub fn rescue_vertices() -> Result<&'static [Vertex], String> {
+    static GEOMETRY: std::sync::LazyLock<Result<Vec<Vertex>, String>> =
+        std::sync::LazyLock::new(|| newt_vertices(true));
+    GEOMETRY.as_deref().map_err(Clone::clone)
+}
+
+fn newt_vertices(calibrated: bool) -> Result<Vec<Vertex>, String> {
+    let raw = include_bytes!("../../../integration/sh040-newt-escape-pod/NEWT-STUDIO.json");
+    let hull = meridian_core::hull_package::HullPackage::from_json(raw)
+        .map_err(|error| error.to_string())?;
+    if hull.id() != "SH040" || hull.detail.triangles.len() != hull.face_materials.len() {
+        return Err("Outlook marker geometry does not match SH040".into());
+    }
+    let mut vertices = Vec::with_capacity(hull.detail.triangles.len() * 3);
+    for (triangle, material) in hull.detail.triangles.iter().zip(hull.face_materials) {
+        let rgb = hull
+            .materials
+            .get(material)
+            .ok_or("Missing Outlook marker material")?
+            .rgb;
+        for index in triangle {
+            let point = hull
+                .detail
+                .vertices
+                .get(*index)
+                .ok_or("Missing Outlook marker vertex")?;
+            vertices.push(Vertex {
+                position: point.map(|value| {
+                    (value
+                        * if calibrated {
+                            hull.metres_per_unit
+                        } else {
+                            1.0
+                        }) as f32
+                }),
+                color: rgb.map(|value| f32::from(value) / 255.0),
+            });
+        }
+    }
+    Ok(vertices)
+}
+
+pub fn append_newt_bodies(
+    vertices: &[Vertex],
+    snapshot: &Snapshot,
+    station: StationRender<'_>,
+    poses: impl Iterator<Item = meridian_core::docking::RigidPose>,
+    output: &mut Vec<Vertex>,
+) -> Result<(), String> {
+    let mut poses = poses.peekable();
+    if poses.peek().is_none() {
+        return Ok(());
+    }
+    let camera = camera_for(snapshot, station)?;
+    for pose in poses {
+        append_mesh(vertices, pose, &camera, output)?;
+    }
+    Ok(())
+}
 
 pub fn append_practice_beacons(
     snapshot: &Snapshot,
@@ -515,6 +646,60 @@ pub fn apply_flight_view(view: meridian_core::FlightView, vertices: &mut [Vertex
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn c01_charter_renderer_emits_four_closed_parts_from_admitted_scene() {
+        fn ok<T, E: std::fmt::Debug>(r: Result<T, E>) -> T {
+            r.unwrap_or_else(|e| panic!("{e:?}"))
+        }
+        let mut world = ok(meridian_core::World::new_commander(929));
+        let review = ok(world.review_charter_inquiry());
+        ok(world.confirm_charter_inquiry(review, |_| Ok(())));
+        ok(world.request_launch(world.snapshot().tick));
+        ok(world.step(meridian_core::FlightInput::default()));
+        let fixture = world
+            .charter_apparatus()
+            .unwrap_or_else(|| panic!("fixture"));
+        let snapshot = world.snapshot();
+        let vertices = ok(load_station());
+        let station = StationRender {
+            vertices: &vertices,
+            pose: snapshot.station.unwrap_or_else(|| panic!("station")),
+            port: world.station_port().unwrap_or_else(|| panic!("port")),
+            docked: false,
+            medusa_preview: false,
+        };
+        let mut frame = Vec::new();
+        ok(append_charter_apparatus(
+            &snapshot, station, fixture, &mut frame,
+        ));
+        assert_eq!(frame.len(), 144);
+        assert_eq!(
+            frame
+                .iter()
+                .filter(|v| v.color == [0.85, 0.68, 0.25])
+                .count(),
+            18
+        );
+        assert!(
+            frame
+                .iter()
+                .all(|v| v.position.iter().all(|x| x.is_finite()))
+        );
+    }
+
+    #[test]
+    fn custody_rescue_renders_every_original_corner_in_metres() {
+        let optics = super::outlook_vertices().unwrap_or_else(|error| panic!("{error}"));
+        let rescue = super::rescue_vertices().unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(rescue.len(), 416 * 3);
+        assert_eq!(rescue.len(), optics.len());
+        for (visual, body) in optics.iter().zip(rescue) {
+            assert_eq!(visual.color, body.color);
+            for (raw, metres) in visual.position.into_iter().zip(body.position) {
+                assert!((metres - raw * 60.0 / 19.0).abs() < 2e-7);
+            }
+        }
+    }
     #[test]
     fn actual_missile_renders_original_mesh_then_removes_ended_body() {
         let mut world =

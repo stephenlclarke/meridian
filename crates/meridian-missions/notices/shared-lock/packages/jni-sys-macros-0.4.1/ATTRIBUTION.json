@@ -1,0 +1,16 @@
+{
+  "name": "jni-sys-macros",
+  "version": "0.4.1",
+  "authorsAsPublished": [
+    "Robert Bragg <robert@sixbynine.org>"
+  ],
+  "licenseAsPublished": "MIT OR Apache-2.0",
+  "archiveSHA256": "38c0b942f458fe50cdac086d2f946512305e5631e720728f2a61aabcd47a6264",
+  "upstreamVcs": {
+    "git": {
+      "sha1": "64d77b7a5f119d7b55b4e2c169a4668067ff59e6"
+    },
+    "path_in_vcs": "jni-sys-macros"
+  },
+  "scope": "Published attribution preserved exactly. No invented author copyright year, replacement licence grant or representation that missing upstream notice files were present."
+}

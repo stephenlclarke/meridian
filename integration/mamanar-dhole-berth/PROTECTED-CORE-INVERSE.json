@@ -1,0 +1,222 @@
+{
+  "base": "48b20e06580df7cd7b6c74e41f395285524b3083",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "8569b44e8c63c308a9085b86db3a9199cb2c7550b508b726bac6a90e75133e84",
+      "afterSHA256": "1da9943f2e77c717731331b559c1b8da7ca559e589a3e383fed76939bf130a55",
+      "hunks": [
+        {
+          "offset": 4024,
+          "before": "",
+          "after": "mod remote_utility;\n"
+        },
+        {
+          "offset": 9461,
+          "before": "",
+          "after": "    utility_berths: remote_utility::Berths,\n"
+        },
+        {
+          "offset": 11664,
+          "before": "",
+          "after": "            utility_berths: Default::default(),\n"
+        },
+        {
+          "offset": 21910,
+          "before": "        self.station_data.as_ref().map(OriginalStationData::port)\n",
+          "after": "        let data = self.station_data.as_ref()?;\n        if self.at_remote_utility() {\n            Some(data.remote_utility_geometry().ok()?.port())\n        } else {\n            Some(data.port())\n        }\n    }\n\n    pub fn at_remote_utility(&self) -> bool {\n        self.current_dock_context()\n            .is_some_and(|dock| dock.origin() == crate::navigation::DockOrigin::RemoteUtilityEntry)\n"
+        },
+        {
+          "offset": 23572,
+          "before": "        let start = data.launch_start().map_err(|_| StepError::UnsafeLaunch)?;\n",
+          "after": "        let start = self\n            .launch_at_berth(data, self.current_dock_context())\n            .map_err(|_| StepError::UnsafeLaunch)?;\n"
+        },
+        {
+          "offset": 32660,
+          "before": "            if data.crosses_aperture(before, after) {\n                if !data.entry_clear(\n",
+          "after": "            use crate::station::remote_utility::Contact;\n            let utility = self\n                .navigation\n                .is_some_and(|n| n.snapshot(0).system == crate::navigation::SystemId::MAMANAR);\n            let contact = data\n                .station_contact(\n                    utility,\n"
+        },
+        {
+          "offset": 33181,
+          "before": "                ) {\n",
+          "after": "                )\n                .map_err(|_| StepError::InvalidMode)?;\n            match contact {\n                Contact::Enter(origin) => {\n                    let sweep = remote_utility::Sweep::capture(\n                        self.state,\n                        next,\n                        input.roll * roll_rate,\n                        angular_travel,\n                    );\n                    next.mode = FlightMode::Docked;\n                    next.speed = 0.0;\n                    return self.publish_station_step(\n                        next,\n                        Some(solar::Motion::Active(input)),\n                        Some((origin, sweep)),\n                    );\n                }\n                Contact::Obstruction | Contact::UnsafeEntry => {\n                    let (reason, kind) = if contact == Contact::Obstruction {\n                        (MotionRefusal::StationContact, solar::StopKind::Station)\n                    } else {\n                        (MotionRefusal::EntryConditions, solar::StopKind::Entry)\n                    };\n"
+        },
+        {
+          "offset": 34439,
+          "before": "                    stopped.motion_refusal = Some(MotionRefusal::EntryConditions);\n                    return self.publish_step(\n                        stopped,\n                        Some(solar::Motion::Stopped {\n                            input,\n                            kind: solar::StopKind::Entry,\n                        }),\n                    );\n",
+          "after": "                    stopped.motion_refusal = Some(reason);\n                    return self\n                        .publish_step(stopped, Some(solar::Motion::Stopped { input, kind }));\n"
+        },
+        {
+          "offset": 34642,
+          "before": "                next.mode = FlightMode::Docked;\n                next.speed = 0.0;\n            } else {\n                if !data.motion_clear(before, after, angular_travel) {\n                    let mut stopped = self.state;\n                    stopped.tick = next.tick;\n                    stopped.speed = 0.0;\n                    stopped.mode = FlightMode::Flight;\n                    stopped.motion_refusal = Some(MotionRefusal::StationContact);\n                    return self.publish_step(\n                        stopped,\n                        Some(solar::Motion::Stopped {\n                            input,\n                            kind: solar::StopKind::Station,\n                        }),\n                    );\n                }\n                next.mode = FlightMode::Flight;\n",
+          "after": "                Contact::Clear => next.mode = FlightMode::Flight,\n"
+        },
+        {
+          "offset": 35250,
+          "before": "",
+          "after": "        next: Snapshot,\n        motion: Option<solar::Motion>,\n    ) -> Result<(), StepError> {\n        self.publish_station_step(next, motion, None)\n    }\n    fn publish_station_step(\n        &mut self,\n"
+        },
+        {
+          "offset": 35521,
+          "before": "",
+          "after": "        entry_contact: Option<(crate::navigation::DockOrigin, remote_utility::Sweep)>,\n"
+        },
+        {
+          "offset": 36916,
+          "before": "                .step(entry, next.tick, account.fuel_tenths(), fitted_drive)\n",
+          "after": "                .step_at_station(\n                    entry_contact.map(|(origin, _)| origin),\n                    next.tick,\n                    account.fuel_tenths(),\n                    fitted_drive,\n                )\n"
+        },
+        {
+          "offset": 42707,
+          "before": "        if entry && !self.modular.has_berth_room() {\n",
+          "after": "        if (entry && !self.modular.has_berth_room())\n            || (entry_contact.is_some_and(|(origin, _)| {\n                origin == crate::navigation::DockOrigin::RemoteUtilityEntry\n            }) && !self.utility_berths.has_room())\n        {\n"
+        },
+        {
+          "offset": 45517,
+          "before": "",
+          "after": "            if let Some((crate::navigation::DockOrigin::RemoteUtilityEntry, sweep)) = entry_contact\n            {\n                self.utility_berths.record(dock, sweep);\n            }\n"
+        }
+      ]
+    },
+    "flight/damage/capacity.rs": {
+      "beforeSHA256": "6775979a7fc221c1f8df17c1e820a360eeea8aaeb23f27375409d0846e15753c",
+      "afterSHA256": "df8aeca4f8254065c986d46be4c6ce31c44a660b9279b6058e83e77617566c9b",
+      "hunks": [
+        {
+          "offset": 3259,
+          "before": "        if *damage == self.damage\n",
+          "after": "        let remote_entry = next.mode == FlightMode::Docked\n            && self.state.mode != FlightMode::Docked\n            && navigation\n                .and_then(NavigationState::dock)\n                .is_some_and(|d| d.origin() == crate::navigation::DockOrigin::RemoteUtilityEntry);\n        if !remote_entry\n            && *damage == self.damage\n"
+        },
+        {
+          "offset": 6404,
+          "before": "",
+          "after": "        if remote_entry {\n            total = total\n                .checked_add(self.utility_berths.entry_growth())\n                .ok_or(SaveError::TooLarge)?;\n        }\n"
+        }
+      ]
+    },
+    "flight/emp/tests.rs": {
+      "beforeSHA256": "ad30bd42c0849490d516943b17b8152e2fc6f266664b7fbe4210b3dc50670519",
+      "afterSHA256": "4f1d8ca28610508096c5b46d5fb57d7e2d9549a4c0e77454c9ad1b89fa7290e4",
+      "hunks": [
+        {
+          "offset": 24859,
+          "before": "",
+          "after": "        utility_berths: decoded.utility_berths,\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "faf82926a8d3bf2f2e6739de9b530917112165da4396661397b4d1d31b5d72c2",
+      "afterSHA256": "b425eb7ce8ab6bb4ecb23a4a6a1106ff4133bd93f47106636036811a9ff2bc34",
+      "hunks": [
+        {
+          "offset": 1378,
+          "before": "",
+          "after": "const UTILITY_BERTH_EXTENSION: &[u8; 8] = b\"MUTB0001\";\n"
+        },
+        {
+          "offset": 19895,
+          "before": "",
+          "after": "        if !self.utility_berths.is_empty() {\n            w.bytes.extend(UTILITY_BERTH_EXTENSION);\n            self.utility_berths.encode(&mut w);\n        }\n"
+        },
+        {
+          "offset": 29800,
+          "before": "",
+          "after": "            utility_berths: Default::default(),\n"
+        },
+        {
+          "offset": 35202,
+          "before": "",
+          "after": "            tag = next_tag(&mut r)?;\n        }\n        if tag == Some(*UTILITY_BERTH_EXTENSION) {\n            candidate.utility_berths = super::remote_utility::Berths::decode(&mut r)?;\n"
+        },
+        {
+          "offset": 45798,
+          "before": "",
+          "after": "        self.utility_berths.validate(self)?;\n"
+        }
+      ]
+    },
+    "navigation.rs": {
+      "beforeSHA256": "3631caf92683bb9f9341293e08a8d6c1ab615dcae8f595517442c9d899c01492",
+      "afterSHA256": "8e8d98553ddec61e93a6bee02bc73d9f20a3c15fa27797b849d83512a1f08eb1",
+      "hunks": [
+        {
+          "offset": 13434,
+          "before": "",
+          "after": "    RemoteUtilityEntry,\n"
+        },
+        {
+          "offset": 14203,
+          "before": "        1\n",
+          "after": "        if self.origin == DockOrigin::RemoteUtilityEntry {\n            2\n        } else {\n            1\n        }\n"
+        },
+        {
+          "offset": 14613,
+          "before": "        \"main-orbital\"\n",
+          "after": "        if self.origin == DockOrigin::RemoteUtilityEntry {\n            \"remote-utility-sh102-g0-s237\"\n        } else {\n            \"main-orbital\"\n        }\n"
+        },
+        {
+          "offset": 21461,
+          "before": "",
+          "after": "    #[cfg(test)]\n"
+        },
+        {
+          "offset": 21686,
+          "before": "        if physical_entry {\n",
+          "after": "        self.step_at_station(\n            physical_entry.then_some(DockOrigin::PhysicalEntry),\n            tick,\n            fuel,\n            fitted_drive,\n        )\n    }\n    pub(crate) fn step_at_station(\n        &mut self,\n        entry: Option<DockOrigin>,\n        tick: u64,\n        fuel: u16,\n        fitted_drive: Option<(u64, DriveGrade)>,\n    ) -> Result<Option<u16>, NavigationError> {\n        if let Some(origin) = entry {\n            if origin == DockOrigin::InitialStart\n                || (origin == DockOrigin::RemoteUtilityEntry && self.system != SystemId::MAMANAR)\n            {\n                return Err(NavigationError::WrongMode);\n            }\n"
+        },
+        {
+          "offset": 22515,
+          "before": "            self.dock = Some(self.context(tick, DockOrigin::PhysicalEntry));\n",
+          "after": "            self.dock = Some(self.context(tick, origin));\n"
+        }
+      ]
+    },
+    "navigation/persistence.rs": {
+      "beforeSHA256": "9ba7fa3ec75ba83b033b978e8f5a387fe0d9c38633c9f7f3ce7da31704ebcdc5",
+      "afterSHA256": "c324bfb74e08478fbddc4793faebf42b4a43293ae13249240c206cb3fbf53938",
+      "hunks": [
+        {
+          "offset": 1881,
+          "before": "",
+          "after": "            DockOrigin::RemoteUtilityEntry => 2,\n"
+        },
+        {
+          "offset": 2358,
+          "before": "",
+          "after": "            2 if system == SystemId::MAMANAR => DockOrigin::RemoteUtilityEntry,\n"
+        },
+        {
+          "offset": 7611,
+          "before": "",
+          "after": "                DockOrigin::RemoteUtilityEntry\n                    if dock.system == SystemId::MAMANAR\n                        && self.dock_sequence >= 2\n                        && dock.tick > 0 => {}\n"
+        }
+      ]
+    },
+    "station.rs": {
+      "beforeSHA256": "f071ad2aa560f3b72001354c2f8e127f95e34c89fa45ced2352ea4f5d220cfa9",
+      "afterSHA256": "44901a5ae74aa5d0d9213a4fefd558d0b9cb0cb7a00258f2ccc676f9f761fc77",
+      "hunks": [
+        {
+          "offset": 406,
+          "before": "",
+          "after": "pub mod remote_utility;\n"
+        },
+        {
+          "offset": 2410,
+          "before": "#[derive(Debug)]\n",
+          "after": "#[derive(Debug, Clone)]\n"
+        },
+        {
+          "offset": 7306,
+          "before": "",
+          "after": "    utility_geometry: std::sync::OnceLock<Result<Box<Self>, StationError>>,\n"
+        },
+        {
+          "offset": 9586,
+          "before": "",
+          "after": "            utility_geometry: std::sync::OnceLock::new(),\n"
+        }
+      ]
+    }
+  }
+}

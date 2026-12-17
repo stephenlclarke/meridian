@@ -1,0 +1,288 @@
+{
+  "base": "7c2998d69321baba8074fea44710af103ec5d27d",
+  "files": {
+    "equipment.rs": {
+      "beforeSHA256": "40442fbe168019db237fa1147c40a1ce184f1287d86ab4fa6bd3f4123738d74f",
+      "afterSHA256": "d4886cbe5f5110e144d07ff60ceb7a847570c8ce750a6d841acf31937a0f7c10",
+      "hunks": [
+        {
+          "offset": 2368,
+          "before": "",
+          "after": "    Feeder(crate::FeederId),\n"
+        },
+        {
+          "offset": 2540,
+          "before": "",
+          "after": "    IsolationContact,\n"
+        }
+      ]
+    },
+    "flight.rs": {
+      "beforeSHA256": "ebc5e0c509e56452d922848bbb7b8cb4de11808adfe3883dca9513fd99d8b4a3",
+      "afterSHA256": "0caf1958330a6d479608bfbca48b62f3a616ef28db6e3b3c41198a429f6b73f1",
+      "hunks": [
+        {
+          "offset": 1308,
+          "before": "",
+          "after": "mod isolation;\npub use isolation::{\n    Feeder, FeederActor, FeederId, FeederMeter, IsolationAction, IsolationProgrammer,\n    IsolationReview,\n};\n"
+        },
+        {
+          "offset": 10947,
+          "before": "",
+          "after": "    isolation: Option<isolation::State>,\n    isolation_session: isolation::Session,\n"
+        },
+        {
+          "offset": 13738,
+          "before": "",
+          "after": "            isolation: None,\n            isolation_session: Default::default(),\n"
+        },
+        {
+          "offset": 28775,
+          "before": "",
+          "after": "        let isolation_start = self.isolation_sample();\n"
+        },
+        {
+          "offset": 29447,
+          "before": "",
+          "after": "            self.advance_feeders(isolation_start);\n"
+        },
+        {
+          "offset": 35804,
+          "before": "                !self.pell_motion_clear(\n",
+          "after": "                !self.contract_sweep_clear(\n"
+        },
+        {
+          "offset": 36422,
+          "before": "                        kind: solar::StopKind::Pell,\n",
+          "after": "                        kind: solar::StopKind::ContractFixture,\n"
+        },
+        {
+          "offset": 52919,
+          "before": "",
+          "after": "        self.observe_programmer_loss();\n"
+        }
+      ]
+    },
+    "flight/damage.rs": {
+      "beforeSHA256": "877239c319b237ed6904130b535ebc923aca3aacbfbcad9cac351c5ec629db35",
+      "afterSHA256": "e2d2a6f819fb8c485e9077fce4727e1048402cd3a7d62d26cacb170d17bd8fdd",
+      "hunks": [
+        {
+          "offset": 22368,
+          "before": "",
+          "after": "    let mut recovery_emissions = std::collections::BTreeSet::new();\n"
+        },
+        {
+          "offset": 22591,
+          "before": "",
+          "after": "        .chain(\n            world\n                .isolation\n                .iter()\n                .flat_map(super::isolation::State::laser_contacts),\n        )\n"
+        },
+        {
+          "offset": 22797,
+          "before": "        if (shot.clock, shot.facing, shot.weapon, shot.item) != (clock, facing, weapon, item)\n",
+          "after": "        if !recovery_emissions.insert(emission)\n            || (shot.clock, shot.facing, shot.weapon, shot.item) != (clock, facing, weapon, item)\n"
+        }
+      ]
+    },
+    "flight/damage/capacity.rs": {
+      "beforeSHA256": "2410a9491fd1a2d7794a5b9eddfb81093661501a4368c1e0297e70ae15ca0551",
+      "afterSHA256": "61fd438dfaf9c8117fd2ef0097b7ed709f0cd0a0ebc3e8aa9c3f7f162e58e7ad",
+      "hunks": [
+        {
+          "offset": 3237,
+          "before": "",
+          "after": "        let feeder_growth = self.feeder_visit_growth(navigation);\n"
+        },
+        {
+          "offset": 3652,
+          "before": "",
+          "after": "            && feeder_growth == 0\n"
+        },
+        {
+          "offset": 5756,
+          "before": "",
+          "after": "        total = total\n            .checked_add(feeder_growth)\n            .ok_or(SaveError::TooLarge)?;\n"
+        }
+      ]
+    },
+    "flight/emp/tests.rs": {
+      "beforeSHA256": "d025a14f8e9a8b7c523b8a8f7032e9dd1d3649afe1a266d13e92e9d00644455b",
+      "afterSHA256": "d34ae5ca8dea115b153b7bc9587ee24f38488c456f560f0267a649a970caac5d",
+      "hunks": [
+        {
+          "offset": 24445,
+          "before": "",
+          "after": "        isolation: w.isolation.clone(),\n        isolation_session: w.isolation_session.clone(),\n"
+        }
+      ]
+    },
+    "flight/flight_reception.rs": {
+      "beforeSHA256": "eca6565b5f1bbfa56b96d185887c44ab0ffe1c40e8b286ab220e557c649e13e5",
+      "afterSHA256": "6c33fb5b68f2358fbffbf36474929c58986590e4cea5cb7af334d11b7ba4b06f",
+      "hunks": [
+        {
+          "offset": 7355,
+          "before": "",
+          "after": "            self.clear_isolation_arm();\n"
+        },
+        {
+          "offset": 9022,
+          "before": "",
+          "after": "        let (isolation_records, isolation_active) = self.isolation_occupancy();\n"
+        },
+        {
+          "offset": 9681,
+          "before": "",
+          "after": "                + isolation_records\n"
+        },
+        {
+          "offset": 10403,
+          "before": "",
+          "after": "                + isolation_active\n"
+        }
+      ]
+    },
+    "flight/mining/tests.rs": {
+      "beforeSHA256": "439a06b30c4e02f78bdf4220a32558464fa6dca69d2dc9cf0dc4861530e2589f",
+      "afterSHA256": "5d151e9dd8cc2aaa90076522fa498afab27d4dd945b8e7b081f2e352d3dd39bd",
+      "hunks": [
+        {
+          "offset": 48133,
+          "before": "",
+          "after": "\n#[test]\nfn external_isolation_opens_both_contacts_and_returns_the_same_programmer() {\n    use crate::{Feeder, IsolationAction, equipment::WorkTargetId};\n    let mut w = ok(World::new_commander(11105));\n    let credits = w.credits_tenths();\n    let before = ok(w.save_bytes());\n    let checkpoint = |name: &str, w: &World| {\n        let bytes: &[u8] = match name {\n            \"avenor-before-loan.meridian\" => include_bytes!(\n                \"../../../../../integration/g11-external-isolation/avenor-before-loan.meridian\"\n            ),\n            \"renas-primary-approach.meridian\" => include_bytes!(\n                \"../../../../../integration/g11-external-isolation/renas-primary-approach.meridian\"\n            ),\n            \"renas-reserve-approach.meridian\" => include_bytes!(\n                \"../../../../../integration/g11-external-isolation/renas-reserve-approach.meridian\"\n            ),\n            \"avenor-before-return.meridian\" => include_bytes!(\n                \"../../../../../integration/g11-external-isolation/avenor-before-return.meridian\"\n            ),\n            _ => panic!(\"unknown earned checkpoint\"),\n        };\n        let recorded = ok(World::decode_saved_world(bytes));\n        assert_eq!(ok(w.save_bytes()), ok(recorded.save_bytes()), \"{name}\");\n    };\n    checkpoint(\"avenor-before-loan.meridian\", &w);\n    let accept = some(w.review_isolation(IsolationAction::Borrow));\n    assert_eq!(ok(w.save_bytes()), before);\n    assert!(\n        w.publish_isolation(accept, |_| Err::<(), _>(\"disk full\"))\n            .is_err()\n    );\n    assert_eq!(ok(w.save_bytes()), before);\n    ok(w.publish_isolation(accept, |_| Ok::<_, String>(())));\n    let mut w = cold(&w);\n    assert_eq!(w.isolation_cargo(), 1);\n    launch(&mut w);\n    ok(w.request_jump(SystemId::RENAS, w.snapshot().tick));\n    let ticks = some(some(w.snapshot().navigation).travel).remaining_ticks;\n    steps(&mut w, ticks as usize);\n    stop(&mut w);\n    steps(&mut w, 126);\n    for role in [Feeder::Primary, Feeder::Reserve] {\n        let actor = some(w.feeder_actors().into_iter().find(|a| a.id.role == role));\n        let target = WorkTargetId::Feeder(actor.id);\n        let normal = actor.pose.orientation.z;\n        let q = actor.pose.position;\n        let staging = crate::docking::Vec3::new(\n            q.x - normal.x * 1300.,\n            q.y - normal.y * 1300.,\n            q.z - normal.z * 1300.,\n        );\n        measured_approach_at(&mut w, |_| staging, false, 20.);\n        measured_approach_at(&mut w, |_| actor.pose.position, false, 103.);\n        checkpoint(\n            match role {\n                Feeder::Primary => \"renas-primary-approach.meridian\",\n                Feeder::Reserve => \"renas-reserve-approach.meridian\",\n            },\n            &w,\n        );\n        let select = |w: &mut World| {\n            for _ in 0..128 {\n                if w.selected_work_target().is_some_and(|t| t.id == target) {\n                    return;\n                }\n                ok(w.cycle_scanner_target(w.snapshot().tick, [1280, 720]));\n            }\n            panic!(\"Missing original feeder in native scanner\");\n        };\n        select(&mut w);\n        ok(w.operate_isolation_programmer());\n        steps(&mut w, 10);\n        assert_eq!(some(w.feeder_meter(role)).work_ticks, 0);\n        ok(w.operate_isolation_programmer());\n        steps(&mut w, 600);\n        assert_eq!(some(w.feeder_meter(role)).work_ticks, 600);\n        w = cold(&w);\n        steps(&mut w, 60);\n        assert_eq!(some(w.feeder_meter(role)).work_ticks, 600);\n        select(&mut w);\n        ok(w.operate_isolation_programmer());\n        ok(w.operate_isolation_programmer());\n        steps(&mut w, 600);\n        assert!(w.isolation_transition_ready());\n        assert!(\n            w.publish_isolation_transition(|_| Err::<(), _>(\"disk full\"))\n                .is_err()\n        );\n        let prior = some(w.feeder_meter(role));\n        assert!(!prior.open);\n        steps(&mut w, 1);\n        assert_eq!(some(w.feeder_meter(role)).load, prior.load + 1);\n        ok(w.publish_isolation_transition(|_| Ok::<_, String>(())));\n        let opened = some(w.feeder_meter(role));\n        assert!(opened.open);\n        assert_eq!(opened.verification_ticks, 0);\n        steps(&mut w, 59);\n        assert!(!w.isolation_transition_ready());\n        steps(&mut w, 1);\n        assert!(w.isolation_transition_ready());\n        ok(w.publish_isolation_transition(|_| Ok::<_, String>(())));\n        let m = some(w.feeder_meter(role));\n        assert_eq!(m.load, opened.load);\n        assert_eq!(m.supply + m.load, 600000);\n        assert!(m.verified);\n        w = cold(&w);\n    }\n    assert!(w.review_isolation(IsolationAction::Return).is_none());\n    ok(w.request_jump(SystemId::AVENOR, w.snapshot().tick));\n    let ticks = some(some(w.snapshot().navigation).travel).remaining_ticks;\n    steps(&mut w, ticks as usize);\n    dock(&mut w);\n    checkpoint(\"avenor-before-return.meridian\", &w);\n    let review = some(w.review_isolation(IsolationAction::Return));\n    ok(w.publish_isolation(review, |_| Ok::<_, String>(())));\n    let w = cold(&w);\n    assert_eq!(w.credits_tenths(), credits.map(|n| n + 9700));\n    assert!(w.isolation_clue());\n    assert_eq!(\n        some(w.unwritten_route_clue_progress())\n            .earned\n            .iter()\n            .filter(|c| c.clue_id == \"isolation-work-family-trace\")\n            .count(),\n        1\n    );\n    assert_eq!(w.isolation_cargo(), 0);\n    assert!(w.review_isolation(IsolationAction::Return).is_none());\n}\n\nfn primary_feeder_approach() -> World {\n    let mut world = ok(World::from_save_bytes(include_bytes!(\n        \"../../../../../integration/g11-external-isolation/renas-primary-approach.meridian\"\n    )));\n    for _ in world.scanner_targets() {\n        ok(world.cycle_scanner_target(world.snapshot().tick, [1280, 720]));\n        if world.selected_work_target().is_some_and(|t|matches!(t.id,crate::equipment::WorkTargetId::Feeder(id) if id.role==crate::Feeder::Primary)){return world;}\n    }\n    panic!(\"No original primary feeder at the earned Renas approach\");\n}\n\n#[test]\nfn external_isolation_dry_contact_needs_mechanical_opening_and_later_meter() {\n    use crate::Feeder;\n    let mut w = primary_feeder_approach();\n    // A real pilot can wait 10,000 local seconds near an unarmed feeder. The\n    // production World test above verifies that one admitted tick calls this same meter.\n    // Run the real flight producer over physical steps, including the independent reserve.\n    let remaining = some(w.feeder_meter(Feeder::Primary)).supply;\n    steps(&mut w, remaining as usize);\n    for role in [Feeder::Primary, Feeder::Reserve] {\n        let m = some(w.feeder_meter(role));\n        assert_eq!((m.supply, m.load), (0, 600000));\n        assert!(!m.open && !m.verified);\n    }\n    assert!(!w.isolation_transition_ready());\n    ok(w.operate_isolation_programmer());\n    ok(w.operate_isolation_programmer());\n    steps(&mut w, 1200);\n    ok(w.publish_isolation_transition(|_| Ok::<_, String>(())));\n    assert_eq!(some(w.feeder_meter(Feeder::Primary)).verification_ticks, 0);\n    steps(&mut w, 60);\n    ok(w.publish_isolation_transition(|_| Ok::<_, String>(())));\n    let w = cold(&w);\n    assert!(some(w.feeder_meter(Feeder::Primary)).verified);\n    assert!(!some(w.feeder_meter(Feeder::Reserve)).verified);\n    assert!(!w.isolation_clue());\n}\n\n#[test]\nfn external_isolation_direct_hit_and_unpaid_return_preserve_actual_loan() {\n    use crate::{Feeder, IsolationAction};\n    let mut w = primary_feeder_approach();\n    let credits = w.credits_tenths();\n    for _ in 0..7 {\n        let shot = ok(w.request_fire_front_laser(w.snapshot().tick));\n        assert!(matches!(shot.contact,PulseContact::Feeder{id,..} if id.role==Feeder::Primary));\n        steps(&mut w, 120);\n    }\n    let mut w = cold(&w);\n    assert_eq!(w.isolation_cargo(), 1);\n    assert!(w.feeder_actors().is_empty());\n    assert!(!w.isolation_clue());\n    ok(w.request_jump(SystemId::AVENOR, w.snapshot().tick));\n    let t = some(some(w.snapshot().navigation).travel).remaining_ticks;\n    steps(&mut w, t as usize);\n    dock(&mut w);\n    let review = some(w.review_isolation(IsolationAction::Return));\n    ok(w.publish_isolation(review, |_| Ok::<_, String>(())));\n    let w = cold(&w);\n    assert_eq!(w.isolation_cargo(), 0);\n    assert_eq!(w.credits_tenths(), credits);\n    assert!(!w.isolation_clue());\n}\n\n#[test]\nfn external_isolation_ending_away_preserves_the_named_loan_until_lerr_receives_it() {\n    use crate::IsolationAction;\n    let mut w = primary_feeder_approach();\n    let loan = some(w.isolation_programmer());\n    assert_eq!(loan.definition, \"g11-isolation-programmer\");\n    let credits = w.credits_tenths();\n    let end = some(w.review_isolation(IsolationAction::EndUnpaid));\n    ok(w.publish_isolation(end, |_| Ok::<_, String>(())));\n    let mut w = cold(&w);\n    assert_eq!(w.isolation_programmer(), Some(loan));\n    assert!(w.review_isolation(IsolationAction::Return).is_none());\n    ok(w.request_jump(SystemId::AVENOR, w.snapshot().tick));\n    let remaining = some(some(w.snapshot().navigation).travel).remaining_ticks;\n    steps(&mut w, remaining as usize);\n    dock(&mut w);\n    assert_eq!(w.isolation_programmer(), Some(loan));\n    let review = some(w.review_isolation(IsolationAction::Return));\n    ok(w.publish_isolation(review, |_| Ok::<_, String>(())));\n    let w = cold(&w);\n    assert!(w.isolation_programmer().is_none());\n    assert_eq!(w.credits_tenths(), credits);\n    assert!(!w.isolation_clue());\n}\n"
+        }
+      ]
+    },
+    "flight/modular.rs": {
+      "beforeSHA256": "94694363307e010828e041c5c6fe5356524b1a8c90034524ce349b3e15e5eb4b",
+      "afterSHA256": "0f488d8a34c14cb2163169353282653563495c94778332a981c02e8b2e8c178b",
+      "hunks": [
+        {
+          "offset": 41065,
+          "before": "",
+          "after": "    }\n    pub(super) fn fitted_jump_reach_at(\n        &self,\n        owner: u64,\n        revision: u64,\n    ) -> Result<Option<f64>, SaveError> {\n        let ledger = self.ledger_at_revision(owner, revision)?;\n        Ok(ledger.drive().map(|_| ledger.jump_reach_ly()))\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "afc4b1137f5cace02692448a0905b39aafed4d2693140147ef7f8d8a2a265b27",
+      "afterSHA256": "7e278ec01823a4bbcb94f53a974954d838b9abaea40524e764cdf9df085a535e",
+      "hunks": [
+        {
+          "offset": 22211,
+          "before": "",
+          "after": "        if let Some(s) = &self.isolation {\n            w.bytes.extend(b\"MG110002\");\n            s.write(&mut w, self.navigation)?;\n        }\n"
+        },
+        {
+          "offset": 24935,
+          "before": "                    && bytes.windows(8).any(|window| window == b\"MG090001\") =>\n",
+          "after": "                    && bytes\n                        .windows(8)\n                        .any(|window| window == b\"MG090001\" || window == b\"MG110001\") =>\n"
+        },
+        {
+          "offset": 25243,
+          "before": "    fn decode_saved_world_with_stop(bytes: &[u8], legacy_pell: bool) -> Result<Self, SaveError> {\n",
+          "after": "    fn decode_saved_world_with_stop(\n        bytes: &[u8],\n        legacy_contract_stop: bool,\n    ) -> Result<Self, SaveError> {\n"
+        },
+        {
+          "offset": 26405,
+          "before": "        let legacy_stop = if legacy_pell {\n            super::solar::LegacyStop::Pell\n",
+          "after": "        let legacy_stop = if legacy_contract_stop {\n            super::solar::LegacyStop::ContractFixture\n"
+        },
+        {
+          "offset": 33483,
+          "before": "",
+          "after": "            isolation: None,\n            isolation_session: Default::default(),\n"
+        },
+        {
+          "offset": 41475,
+          "before": "        if legacy_pell\n            && (!old_pell_format || charter_expected || candidate.record_recovery.issued() != 0)\n        {\n            return Err(SaveError::InvalidEncoding);\n        }\n",
+          "after": ""
+        },
+        {
+          "offset": 41654,
+          "before": "",
+          "after": "        }\n        let old_isolation_format = tag == Some(*b\"MG110001\");\n        if old_isolation_format || tag == Some(*b\"MG110002\") {\n            candidate.isolation =\n                Some(super::isolation::State::read(&mut r, candidate.navigation)?);\n            tag = next_tag(&mut r)?;\n        }\n        if legacy_contract_stop\n            && (!(old_pell_format || old_isolation_format)\n                || charter_expected\n                || candidate.record_recovery.issued() != 0)\n        {\n            return Err(SaveError::InvalidEncoding);\n"
+        },
+        {
+          "offset": 52586,
+          "before": "",
+          "after": "        if let Some(s) = &self.isolation {\n            s.validate(self)?;\n        }\n"
+        },
+        {
+          "offset": 53249,
+          "before": "                + self.pell_tonnes(),\n",
+          "after": "                + self.pell_tonnes()\n                + self.isolation_cargo(),\n"
+        },
+        {
+          "offset": 57267,
+          "before": "",
+          "after": "                                + self\n                                    .isolation\n                                    .as_ref()\n                                    .map_or(0, |s| s.events().count() as u64)\n"
+        },
+        {
+          "offset": 58397,
+          "before": "",
+          "after": "                    })\n                    .and_then(|income| {\n                        income.checked_add(self.isolation.as_ref().map_or(0, |s| s.reward()))\n"
+        }
+      ]
+    },
+    "flight/weapons.rs": {
+      "beforeSHA256": "5529770eee5d27beea5d6c5f0be1b4df9318890d10173dbbb5a36591a2011d52",
+      "afterSHA256": "8d892ed1ca6acdc73ba4497e30c0930a2c162cd60557359e1baa9ca053c26234",
+      "hunks": [
+        {
+          "offset": 2135,
+          "before": "",
+          "after": "    Feeder {\n        id: crate::FeederId,\n        distance: f64,\n    },\n"
+        },
+        {
+          "offset": 17046,
+          "before": "",
+          "after": "        let feeder = self\n            .nearest_feeder(pose, solid.unwrap_or(PULSE_RANGE))\n            .filter(|(_, d)| solid.is_none_or(|s| *d < s));\n        let solid = feeder.map(|(_, d)| d).or(solid);\n"
+        },
+        {
+          "offset": 18306,
+          "before": "",
+          "after": "        }\n        if let Some((id, distance)) = feeder {\n            return Ok((practice, PulseContact::Feeder { id, distance }, distance));\n"
+        },
+        {
+          "offset": 27926,
+          "before": "",
+          "after": "        self.clear_isolation_arm();\n        if let PulseContact::Feeder { id, .. } = contact {\n            self.record_feeder_hit(id, emission, fitted_item_id, weapon, facing);\n        }\n"
+        }
+      ]
+    },
+    "flight/xyzzy.rs": {
+      "beforeSHA256": "95f2c5cf8dceff8aada40d5a6d11b4558bb21516608dc1262e0553287a1a0106",
+      "afterSHA256": "2d9af7c6bdfeefddbea70c6222679b5c93be015b12c7f45cd373f5ff7abe9c61",
+      "hunks": [
+        {
+          "offset": 21455,
+          "before": "",
+          "after": "            && self.isolation_cargo() == 0\n"
+        }
+      ]
+    },
+    "flight/xyzzy/history.rs": {
+      "beforeSHA256": "79b3893a856b569fb64f035dedc7745f2f13bef031618944ec61d9d167160011",
+      "afterSHA256": "f611e12f6b66963b528930a44a1611ff176cedd6173d9711705b94a8cc4d6a5d",
+      "hunks": [
+        {
+          "offset": 3583,
+          "before": "",
+          "after": "        events.extend(world.isolation.iter().flat_map(|s| s.events()));\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "bbd1510197370111d5f2bab05db6c55de69003f9da6dd72f17f5da07bf029a71",
+      "afterSHA256": "a86a2f9223a4f0e78787e8070527926b2414b25a67e8b8994fc98b7aea58d267",
+      "hunks": [
+        {
+          "offset": 1084,
+          "before": "",
+          "after": "pub use flight::{\n    Feeder, FeederActor, FeederId, FeederMeter, IsolationAction, IsolationProgrammer,\n    IsolationReview,\n};\n"
+        }
+      ]
+    }
+  }
+}

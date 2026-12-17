@@ -1,0 +1,353 @@
+{
+  "base": "d473defe70ae00cb71d40f282412c1ff8e4a7031",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "6c3465648a6d66546f15b045ea31f6a8a75d63296856665b02eb9c81bad58198",
+      "afterSHA256": "f3e7adbdfefbee2c5da4baa08c522fb6a479fa2820c8fa42cca6164832fc9e32",
+      "hunks": [
+        {
+          "offset": 20449,
+          "before": "        let center = station.pose.position;\n        let distance = (position[0] - center.x)\n            .hypot(position[1] - center.y)\n            .hypot(position[2] - center.z);\n",
+          "after": "        let distance_to = |center: crate::docking::Vec3| {\n            (position[0] - center.x)\n                .hypot(position[1] - center.y)\n                .hypot(position[2] - center.z)\n        };\n        let mut distance = distance_to(station.pose.position);\n        if self.current_utility_present() {\n            distance = distance.min(distance_to(crate::station::remote_utility::OFFSET));\n        }\n"
+        },
+        {
+          "offset": 21590,
+          "before": "        if !self.jump_journal.has_room() {\n",
+          "after": "        if !self.jump_journal.has_room() || !self.navigation_trade.has_jump_receipt_room() {\n"
+        },
+        {
+          "offset": 22733,
+          "before": "        self.check_ecm_command_capacity(&ecm, Some(navigation), journal_growth)\n            .map_err(|_| NavigationError::SequenceExhausted)?;\n",
+          "after": "        let cancelled_route = self.take_route_on_manual_jump(origin, target);\n        if self\n            .check_ecm_command_capacity(&ecm, Some(navigation), journal_growth)\n            .is_err()\n        {\n            if cancelled_route.is_some() {\n                self.navigation_route = cancelled_route;\n            }\n            return Err(NavigationError::SequenceExhausted);\n        }\n"
+        },
+        {
+          "offset": 23297,
+          "before": "        self.cancel_route_on_manual_jump(origin, target);\n",
+          "after": ""
+        },
+        {
+          "offset": 37579,
+          "before": "            if let Some(nav) = self.state.navigation\n",
+          "after": "            if let Some(owner) = self.combat_identity()\n"
+        },
+        {
+          "offset": 37683,
+          "before": "                    nav.system,\n",
+          "after": "                    owner.system,\n"
+        },
+        {
+          "offset": 39222,
+          "before": "            let utility = self.utility_energy_at(self.combat.physical_tick()) > 0\n                && self\n                    .navigation\n                    .is_some_and(|n| n.snapshot(0).system == crate::navigation::SystemId::MAMANAR);\n",
+          "after": "            let utility = self.current_utility_present();\n"
+        },
+        {
+          "offset": 51831,
+          "before": "        self.check_step_combat_capacity(\n            next,\n            navigation,\n            &prepared,\n            traffic.as_ref(),\n            (&damage, &mining, &emp.state, &ecm),\n            navigation_trade.as_ref(),\n        )\n        .map_err(|_| StepError::TickOverflow)?;\n        self.warrant\n            .step(\n                self.navigation.map(|n| n.snapshot(0)),\n                navigation.map(|n| n.snapshot(0)),\n                next,\n                motion,\n",
+          "after": "        // Launch increments the visit before this step. The local warrant scene\n        // only becomes active when the ship finishes the launch.\n        let previous_route = self\n            .navigation\n            .filter(|_| self.state.mode != FlightMode::Launching)\n            .map(|n| n.snapshot(0));\n        let next_route = navigation.map(|n| n.snapshot(0));\n        let warrant_growth = self\n            .warrant\n            .step_growth(previous_route, next_route, next, motion);\n        let capacity = |warrant_growth| {\n            self.check_step_combat_capacity(\n                (next, warrant_growth),\n                navigation,\n                &prepared,\n                traffic.as_ref(),\n                (&damage, &mining, &emp.state, &ecm),\n                navigation_trade.as_ref(),\n"
+        },
+        {
+          "offset": 52649,
+          "before": "            .map_err(|_| StepError::NonFiniteState)?;\n",
+          "after": "        };\n        if capacity(warrant_growth).is_ok() {\n            self.warrant\n                .step(previous_route, next_route, next, motion)\n                .map_err(|_| StepError::NonFiniteState)?;\n        } else if warrant_growth > 0 {\n            // Ordinary flight may continue after the warrant recorder runs out of space.\n            // The missed tick ends this sighting. Earlier witness history stays intact.\n            capacity(0).map_err(|_| StepError::TickOverflow)?;\n        } else {\n            return Err(StepError::TickOverflow);\n        }\n"
+        }
+      ]
+    },
+    "flight/damage/capacity.rs": {
+      "beforeSHA256": "61fd438dfaf9c8117fd2ef0097b7ed709f0cd0a0ebc3e8aa9c3f7f162e58e7ad",
+      "afterSHA256": "7ec1a2af2e176fd69686f28b9d8e08c2c514aa9e5a0b5fca5e9fc2cac872bf0c",
+      "hunks": [
+        {
+          "offset": 1885,
+          "before": "",
+          "after": "            .and_then(|n| n.checked_sub(self.pending_arrival_reserve(self.navigation, &self.ecm)))\n            .and_then(|n| {\n                n.checked_add(self.pending_arrival_reserve_for(\n                    self.navigation,\n                    &self.ecm,\n                    &self.mining,\n                    missiles,\n                ))\n            })\n"
+        },
+        {
+          "offset": 2431,
+          "before": "        next: Snapshot,\n",
+          "after": "        step: (Snapshot, usize),\n"
+        },
+        {
+          "offset": 2861,
+          "before": "",
+          "after": "        let (next, warrant_growth) = step;\n"
+        },
+        {
+          "offset": 3712,
+          "before": "        let remote_entry = next.mode == FlightMode::Docked\n            && self.state.mode != FlightMode::Docked\n",
+          "after": "        let physical_entry =\n            next.mode == FlightMode::Docked && self.state.mode != FlightMode::Docked;\n        let remote_entry = physical_entry\n"
+        },
+        {
+          "offset": 4043,
+          "before": "        if !remote_entry\n",
+          "after": "        if !physical_entry\n            && warrant_growth == 0\n"
+        },
+        {
+          "offset": 6269,
+          "before": "            .checked_add(feeder_growth)\n",
+          "after": "            .checked_sub(self.pending_arrival_reserve(self.navigation, &self.ecm))\n            .and_then(|n| {\n                n.checked_add(self.pending_arrival_reserve_for(\n                    navigation,\n                    ecm,\n                    mining,\n                    &prepared.missiles,\n                ))\n            })\n            .and_then(|n| n.checked_add(feeder_growth))\n            .and_then(|n| n.checked_add(warrant_growth))\n"
+        },
+        {
+          "offset": 6940,
+          "before": "        if self.state.mode != FlightMode::Docked\n            && next.mode == FlightMode::Docked\n            && let Some(dock) = navigation.and_then(NavigationState::dock)\n        {\n            total = total\n                .checked_add(size(|w| dock.encode_save(w)) + 8 + 8 + 1 + 8)\n                .ok_or(SaveError::TooLarge)?;\n",
+          "after": "        if physical_entry && let Some(dock) = navigation.and_then(NavigationState::dock) {\n            if self.freight_session.is_some() {\n                total = total\n                    .checked_add(crate::flight::mission::FreightSession::dock_roster_growth(\n                        dock,\n                    ))\n                    .ok_or(SaveError::TooLarge)?;\n            }\n"
+        },
+        {
+          "offset": 8259,
+          "before": "        if total > MAX_SAVE_BYTES {\n",
+          "after": "        let warrant_headroom = if warrant_growth > 0 {\n            crate::flight::warrant::RETURN_SAVE_HEADROOM\n        } else {\n            0\n        };\n        if total > MAX_SAVE_BYTES - warrant_headroom {\n"
+        }
+      ]
+    },
+    "flight/damage/tests.rs": {
+      "beforeSHA256": "0b96a3c5c98deb9982b3982b5892f73ef710627addfd13092e972d3bd05d9609",
+      "afterSHA256": "6311e1d5d1859a92e4644de23e05f127edc0da64a763d0730df94b724bcab8a2",
+      "hunks": [
+        {
+          "offset": 15210,
+          "before": "",
+          "after": "fn near_capacity_off_route_jump_uses_the_space_from_its_cancelled_route() {\n    use crate::navigation::{NavigationError, SystemId};\n\n    let mut world = ok(World::new_commander(12006));\n    let alternatives = ok(world.route_alternatives(SystemId::RENAS));\n    let plan = &alternatives[0].plan;\n    ok(world.prepare_navigation_route(Some(plan), 0)).commit();\n    crate::flight::practice::tests::launch(&mut world);\n    let tick = world.snapshot().tick;\n    let size = ok(world.encoded_current_size());\n    // Pad only the negative capacity fixture. This synthetic journal is never loaded as a save.\n    let count = (MAX_SAVE_BYTES - size - 20) / 9;\n    world.damage.events = Arc::new(vec![\n        Event {\n            clock: 1,\n            kind: Kind::Pulse\n        };\n        count\n    ]);\n    let remaining = MAX_SAVE_BYTES - ok(world.encoded_current_size());\n    assert!((20..29).contains(&remaining));\n\n    assert_eq!(\n        world.request_jump(SystemId::RENAS, tick),\n        Err(NavigationError::SequenceExhausted)\n    );\n    assert!(world.active_route_progress().is_some());\n    assert!(\n        world\n            .snapshot()\n            .navigation\n            .unwrap_or_else(|| panic!(\"navigation\"))\n            .travel\n            .is_none()\n    );\n    ok(world.request_jump(SystemId::NAVIDOR, tick));\n    assert!(world.active_route_progress().is_none());\n    assert!(ok(world.encoded_current_size()) <= MAX_SAVE_BYTES);\n}\n\n#[test]\nfn near_capacity_off_route_jump_preserves_the_route_if_the_arrival_receipt_cannot_fit() {\n    use crate::flight::NavigationTradeAction;\n    use crate::navigation::{NavigationError, SystemId};\n    use crate::station_services::{Command, CommodityId};\n\n    let mut world = ok(World::new_commander(12007));\n    for action in [\n        NavigationTradeAction::Accept,\n        NavigationTradeAction::Plan {\n            destination: SystemId::RENAS,\n            commodity: CommodityId::Food,\n        },\n    ] {\n        let review = ok(world.review_navigation_trade(action, world.snapshot().tick));\n        ok(world.step(crate::FlightInput::default()));\n        let tick = world.snapshot().tick;\n        ok(world.prepare_navigation_trade(review, tick)).commit();\n    }\n    let tick = world.snapshot().tick;\n    ok(world.request_station_service(Command::BuyCommodity(CommodityId::Food), tick));\n    let alternatives = ok(world.route_alternatives(SystemId::RENAS));\n    ok(world.prepare_navigation_route(Some(&alternatives[0].plan), tick)).commit();\n    crate::flight::practice::tests::launch(&mut world);\n    let size = ok(world.encoded_current_size());\n    let count = (MAX_SAVE_BYTES - size - 20) / 9;\n    // Pad only the negative capacity fixture, as in the successful off-route control.\n    world.damage.events = Arc::new(vec![\n        Event {\n            clock: 1,\n            kind: Kind::Pulse\n        };\n        count\n    ]);\n    let before = ok(world.unchecked_test_save());\n    let tick = world.snapshot().tick;\n    assert_eq!(\n        world.request_jump(SystemId::NAVIDOR, tick),\n        Err(NavigationError::SequenceExhausted)\n    );\n    assert!(world.active_route_progress().is_some());\n    assert_eq!(ok(world.unchecked_test_save()), before);\n}\n\n#[test]\nfn near_capacity_jump_accounts_for_mining_expiry_and_practice_retirement() {\n    use crate::flight::practice::tests::{consent, launch};\n    use crate::navigation::{BASIC_SPOOL_TICKS, CompletedJump, NavigationError, SystemId};\n\n    let mut practice = ok(World::new_commander(611));\n    consent(&mut practice);\n    launch(&mut practice);\n    assert!(\n        practice\n            .practice\n            .is_some_and(|range| range.has_live_beacons())\n    );\n    let mining = crate::flight::mining::tests::with_depleted_asteroid();\n    for mut world in [practice, mining] {\n        let growth = CompletedJump::ENCODED_SIZE + 2 * size_of::<u64>();\n        let size = ok(world.encoded_current_size());\n        let original = Arc::clone(&world.damage.events);\n        let count = (MAX_SAVE_BYTES - size - growth) / 9 + 1;\n        Arc::make_mut(&mut world.damage.events).extend(std::iter::repeat_n(\n            Event {\n                clock: 1,\n                kind: Kind::Pulse,\n            },\n            count,\n        ));\n        let tick = world.snapshot().tick;\n        let before = ok(world.unchecked_test_save());\n        assert_eq!(\n            world.request_jump(SystemId::RENAS, tick),\n            Err(NavigationError::SequenceExhausted)\n        );\n        assert_eq!(ok(world.unchecked_test_save()), before);\n\n        // Give this same boundary fixture room for the mandatory receipt. Its\n        // synthetic padding is removed before checking the actual recorded arrival.\n        Arc::make_mut(&mut world.damage.events).pop();\n        ok(world.request_jump(SystemId::RENAS, tick));\n        for _ in 0..BASIC_SPOOL_TICKS {\n            ok(world.step(crate::FlightInput::default()));\n        }\n        assert!(ok(world.encoded_current_size()) <= MAX_SAVE_BYTES);\n        world.damage.events = original;\n        assert!(\n            world.mining.expiry_receipts().next().is_some()\n                || world\n                    .practice\n                    .is_some_and(|range| range.missile_retired_at(world.snapshot().tick))\n        );\n        ok(world.save_bytes());\n    }\n}\n\n#[test]\nfn near_capacity_jump_credits_the_beacon_lock_released_on_arrival() {\n    use crate::flight::practice::tests::{consent, launch};\n    use crate::navigation::{BASIC_SPOOL_TICKS, SystemId};\n\n    let mut world = ok(World::new_commander(611));\n    consent(&mut world);\n    launch(&mut world);\n    let target = world\n        .practice_snapshot()\n        .and_then(|practice| practice.beacons)\n        .unwrap_or_else(|| panic!(\"live practice beacons\"))[0]\n        .id;\n    let tick = world.snapshot().tick;\n    ok(world.request_missile_lock(Some(target), tick));\n\n    let original = Arc::clone(&world.damage.events);\n    let room = crate::flight::NavigationState::PENDING_PAYLOAD_BYTES;\n    let padding = MAX_SAVE_BYTES - ok(world.encoded_current_size()) - room;\n    // The padding is synthetic. Wide contact rows add 28 bytes over a\n    // nine-byte pulse row, so they let this fixture hit the exact byte boundary.\n    let wide = padding % 9;\n    let narrow = (padding - 37 * wide) / 9;\n    let events = Arc::make_mut(&mut world.damage.events);\n    events.extend(std::iter::repeat_n(\n        Event {\n            clock: 1,\n            kind: Kind::MountedContact(\n                crate::FlightView::Front,\n                crate::OrdinaryWeapon::FrontPulseLaser,\n                [0; 7],\n            ),\n        },\n        wide,\n    ));\n    events.extend(std::iter::repeat_n(\n        Event {\n            clock: 1,\n            kind: Kind::Pulse,\n        },\n        narrow,\n    ));\n    assert_eq!(MAX_SAVE_BYTES - ok(world.encoded_current_size()), room);\n\n    ok(world.request_jump(SystemId::RENAS, tick));\n    assert_eq!(MAX_SAVE_BYTES - ok(world.encoded_current_size()), 0);\n\n    // Preflight a discharge candidate that invalidates its lock. Removing the\n    // 18-byte lock spends five bytes of arrival credit. A nine-byte event leaves four.\n    let mut damage = world.damage.clone();\n    Arc::make_mut(&mut damage.events).push(Event {\n        clock: 1,\n        kind: Kind::Pulse,\n    });\n    let mut missiles = world.missiles.clone();\n    world.clear_missing_missile_lock(&mut missiles, &world.traffic, world.practice, false);\n    assert_eq!(\n        world.check_fire_combat_capacity(\n            &world.traffic,\n            &damage,\n            &world.combat,\n            &world.pulse,\n            &missiles,\n            world.practice,\n        ),\n        Ok(4)\n    );\n\n    for _ in 0..BASIC_SPOOL_TICKS {\n        ok(world.step(crate::FlightInput::default()));\n    }\n    assert_eq!(world.missile_snapshot().and_then(|m| m.lock), None);\n    world.damage.events = original;\n    assert_eq!(\n        world\n            .snapshot()\n            .navigation\n            .map(|navigation| navigation.system),\n        Some(SystemId::RENAS)\n    );\n    ok(world.save_bytes());\n}\n\n#[test]\nfn near_capacity_jump_refuses_a_new_npc_lock_without_spending_the_arrival_reserve() {\n    use crate::flight::practice::tests::launch;\n    use crate::navigation::{BASIC_SPOOL_TICKS, SystemId};\n\n    let mut world = ok(World::new_commander(12005));\n    launch(&mut world);\n    crate::flight::missiles::tests::stop(&mut world);\n    crate::flight::missiles::tests::fly_axis(&mut world, 0, -600.0, 10.0);\n    let trader = loop {\n        if let Some(trader) = world.traffic_snapshot().and_then(|traffic| {\n            traffic\n                .actors\n                .into_iter()\n                .find(|actor| actor.population == crate::traffic::Population::Trader)\n        }) {\n            break trader.id;\n        }\n        assert!(world.snapshot().tick < 3000, \"trader should launch\");\n        ok(world.step(crate::FlightInput::default()));\n    };\n    let tick = world.snapshot().tick;\n    ok(world.request_jump(SystemId::RENAS, tick));\n    let count = (MAX_SAVE_BYTES - ok(world.encoded_current_size())) / 9;\n    let original = Arc::clone(&world.damage.events);\n    Arc::make_mut(&mut world.damage.events).extend(std::iter::repeat_n(\n        Event {\n            clock: 1,\n            kind: Kind::Pulse,\n        },\n        count,\n    ));\n    let before = ok(world.unchecked_test_save());\n    assert_eq!(\n        world.request_npc_missile_lock(Some(trader), tick),\n        Err(crate::MissileError::SequenceExhausted)\n    );\n    assert_eq!(ok(world.unchecked_test_save()), before);\n    for _ in 0..BASIC_SPOOL_TICKS {\n        ok(world.step(crate::FlightInput::default()));\n    }\n    world.damage.events = original;\n    assert_eq!(\n        world\n            .snapshot()\n            .navigation\n            .map(|navigation| navigation.system),\n        Some(SystemId::RENAS)\n    );\n    ok(world.save_bytes());\n}\n\n#[test]\n"
+        }
+      ]
+    },
+    "flight/mining/persistence.rs": {
+      "beforeSHA256": "f7d14577aa8ff54b38ec4f65b76bacb92d2cff706514830d5627c8b32bff865c",
+      "afterSHA256": "20d5c8513fb7a6ecd1b32a764f3fdadbb921a097d405711e88a6fa47f7852413",
+      "hunks": [
+        {
+          "offset": 772,
+          "before": "",
+          "after": "            .and_then(|n| n.checked_sub(self.pending_arrival_reserve(self.navigation, &self.ecm)))\n            .and_then(|n| {\n                n.checked_add(self.pending_arrival_reserve_for(\n                    self.navigation,\n                    &self.ecm,\n                    mining,\n                    &self.missiles,\n                ))\n            })\n"
+        }
+      ]
+    },
+    "flight/mining/tests.rs": {
+      "beforeSHA256": "78f17dad5cc68e72de85668471f58c8eb29617eb57b421a13c7c2abf69af9f3e",
+      "afterSHA256": "13d3878f9768394f1609bef403fa533e984a8dde17854f278f8e249b2a02914c",
+      "hunks": [
+        {
+          "offset": 31331,
+          "before": "",
+          "after": "pub(in crate::flight) fn with_depleted_asteroid() -> World {\n    let (mut world, _) = paid(12005);\n    approach(&mut world);\n    work(&mut world);\n    steps(&mut world, 18);\n    work(&mut world);\n    cold(&world)\n}\n\n"
+        },
+        {
+          "offset": 31649,
+          "before": "    let (mut w, _) = paid(12005);\n    approach(&mut w);\n    work(&mut w);\n    steps(&mut w, 18);\n    work(&mut w);\n    let mut w = cold(&w);\n",
+          "after": "    let mut w = with_depleted_asteroid();\n"
+        },
+        {
+          "offset": 66249,
+          "before": "        let expected = if cfg!(all(\n",
+          "after": "        macro_rules! captured {\n            ($directory:literal; $($name:literal),+) => {\n                match name {\n                    $($name => include_bytes!(concat!(\n                        \"../../../../../integration/g11-external-isolation/\",\n                        $directory, \"/\", $name\n                    )).as_slice(),)+\n                    _ => panic!(\"Unknown native checkpoint {name}\"),\n                }\n            };\n        }\n        macro_rules! platform_checkpoints {\n            ($directory:literal) => {\n                captured!(\n                    $directory;\n                    \"avenor-before-loan.meridian\",\n                    \"renas-primary-approach.meridian\",\n                    \"renas-reserve-approach.meridian\",\n                    \"avenor-before-return.meridian\"\n                )\n            };\n        }\n        let native = if cfg!(all(\n"
+        },
+        {
+          "offset": 67244,
+          "before": "            let native = {\n                match name {\n                \"avenor-before-loan.meridian\" => include_bytes!(\n                    \"../../../../../integration/g11-external-isolation/windows-x86_64-msvc/avenor-before-loan.meridian\"\n                ).as_slice(),\n                \"renas-primary-approach.meridian\" => include_bytes!(\n                    \"../../../../../integration/g11-external-isolation/windows-x86_64-msvc/renas-primary-approach.meridian\"\n                ).as_slice(),\n                \"renas-reserve-approach.meridian\" => include_bytes!(\n                    \"../../../../../integration/g11-external-isolation/windows-x86_64-msvc/renas-reserve-approach.meridian\"\n                ).as_slice(),\n                \"avenor-before-return.meridian\" => include_bytes!(\n                    \"../../../../../integration/g11-external-isolation/windows-x86_64-msvc/avenor-before-return.meridian\"\n                ).as_slice(),\n                _ => panic!(\"Unknown native checkpoint {name}\"),\n",
+          "after": "            Some(platform_checkpoints!(\"windows-x86_64-msvc\"))\n        } else if cfg!(all(target_os = \"linux\", target_env = \"gnu\")) {\n            match std::env::consts::ARCH {\n                \"aarch64\" => Some(platform_checkpoints!(\"linux-aarch64-gnu\")),\n                \"x86_64\" => Some(platform_checkpoints!(\"linux-x86_64-gnu\")),\n                _ => None,\n"
+        },
+        {
+          "offset": 67618,
+          "before": "            };\n            ok(World::decode_saved_world(native))\n        } else if cfg!(all(\n            target_os = \"linux\",\n            target_arch = \"aarch64\",\n            target_env = \"gnu\"\n        )) {\n            let native: &[u8] = match name {\n                \"avenor-before-loan.meridian\" => include_bytes!(\n                    \"../../../../../integration/g11-external-isolation/linux-aarch64-gnu/avenor-before-loan.meridian\"\n                ).as_slice(),\n                \"renas-primary-approach.meridian\" => include_bytes!(\n                    \"../../../../../integration/g11-external-isolation/linux-aarch64-gnu/renas-primary-approach.meridian\"\n                ).as_slice(),\n                \"renas-reserve-approach.meridian\" => include_bytes!(\n                    \"../../../../../integration/g11-external-isolation/linux-aarch64-gnu/renas-reserve-approach.meridian\"\n                ).as_slice(),\n                \"avenor-before-return.meridian\" => include_bytes!(\n                    \"../../../../../integration/g11-external-isolation/linux-aarch64-gnu/avenor-before-return.meridian\"\n                ).as_slice(),\n                _ => panic!(\"Unknown Linux checkpoint {name}\"),\n            };\n            ok(World::decode_saved_world(native))\n",
+          "after": ""
+        },
+        {
+          "offset": 67635,
+          "before": "            recorded\n",
+          "after": "            None\n"
+        },
+        {
+          "offset": 67663,
+          "before": "",
+          "after": "        let expected = native.map_or(recorded, |native| ok(World::decode_saved_world(native)));\n"
+        }
+      ]
+    },
+    "flight/missiles.rs": {
+      "beforeSHA256": "246aa8614e0b25e0b0ad836c5fa46d48efe98094297e7942f95de5fc92f77f8c",
+      "afterSHA256": "404646595fad295a243aff686c614834129f343271b60817488c28d8ddc39bb4",
+      "hunks": [
+        {
+          "offset": 15406,
+          "before": "        self.missiles.lock = target.map(MissileTarget::Practice);\n",
+          "after": "        self.set_missile_lock(target.map(MissileTarget::Practice))\n    }\n\n    fn set_missile_lock(&mut self, lock: Option<MissileTarget>) -> Result<(), MissileError> {\n        let old_size = self.missiles.locked_payload_bytes();\n        let old = std::mem::replace(&mut self.missiles.lock, lock);\n        // A shorter lock cannot increase the combined save and arrival budget.\n        if self.missiles.locked_payload_bytes() > old_size && !self.ordinary_save_has_room(0) {\n            self.missiles.lock = old;\n            return Err(MissileError::SequenceExhausted);\n        }\n"
+        },
+        {
+          "offset": 16005,
+          "before": "",
+          "after": "\n"
+        }
+      ]
+    },
+    "flight/missiles/npc.rs": {
+      "beforeSHA256": "d8f3e7a3653d5fe51d3581c60d4acc4d9d86f568e73c3b99c8840beb1f924d10",
+      "afterSHA256": "bb5411570b60921ae3f62238316601222e03ad80b7b2c689a8a3ba364559c9c4",
+      "hunks": [
+        {
+          "offset": 3803,
+          "before": "        self.missiles.lock = target.map(MissileTarget::Npc);\n        Ok(())\n",
+          "after": "        self.set_missile_lock(target.map(MissileTarget::Npc))\n"
+        }
+      ]
+    },
+    "flight/missiles/persistence.rs": {
+      "beforeSHA256": "e88879ef2a993aaaa6bbab71c5f166f2eeeb3276c0bb471a8bd7ea2a12fcc61b",
+      "afterSHA256": "ed8dc266554fa30b7da17199dd0847e72fb522e8e4dbb5cdb5ae76a24b9f19f3",
+      "hunks": [
+        {
+          "offset": 8104,
+          "before": "",
+          "after": "    fn encode_lock(w: &mut Writer, lock: Option<MissileTarget>, version: u16) {\n        w.option(lock.as_ref(), |w, target| write_target(w, *target, version));\n    }\n\n    pub(in crate::flight) fn locked_payload_bytes(&self) -> usize {\n        let mut writer = Writer::new();\n        Self::encode_lock(&mut writer, self.lock, 15);\n        writer.bytes.len() - 1 // The option marker is present even when unlocked.\n    }\n\n    pub(in crate::flight) fn cull_save_growth(&self) -> usize {\n        // Each live missile gains the terminal tag in its existing end option.\n        self.projectiles\n            .iter()\n            .flatten()\n            .filter(|p| p.ended.is_none())\n            .count()\n    }\n\n"
+        },
+        {
+          "offset": 13058,
+          "before": "        w.option(self.lock.as_ref(), |w, id| write_target(w, *id, version));\n",
+          "after": "        Self::encode_lock(w, self.lock, version);\n"
+        }
+      ]
+    },
+    "flight/missiles/tests/durable.rs": {
+      "beforeSHA256": "0720428944110497ef5ff2fba77e87ddd2d22bb627e9b1c55710ebddbd88756a",
+      "afterSHA256": "54f419cfccf725dbd4d2e74e03265b711737a9779b12f3a7a4929205f2c271a7",
+      "hunks": [
+        {
+          "offset": 14026,
+          "before": "",
+          "after": "    world\n        .request_missile_lock(None, world.snapshot().tick)\n        .unwrap();\n    // This actual last-tick launch adds exactly one arrival byte, the cull tag.\n    assert_eq!(\n        world.pending_arrival_reserve(world.navigation, &world.ecm),\n        world.pending_arrival_reserve_for(\n            world.navigation,\n            &world.ecm,\n            &world.mining,\n            &super::super::State::default(),\n        ) + 1\n    );\n"
+        }
+      ]
+    },
+    "flight/mission.rs": {
+      "beforeSHA256": "a7a2fa30844ad912e78c9fad6c85f45e52c049b86ed1c7ff921ebc7f72dbacb0",
+      "afterSHA256": "35f2ed143f11b8b54f9aae7ac9d862fb8fe036ebab52f690645749a542da0cc2",
+      "hunks": [
+        {
+          "offset": 4241,
+          "before": "        self.roster = dock.and_then(|dock| {\n            let (entity, definition) = match dock.system() {\n                SystemId::AVENOR => (2, ContactDefinition::Arlen),\n                SystemId::RENAS => (3, ContactDefinition::RenasUtilityCrew),\n                _ => return None,\n            };\n            Some(StationNpc {\n                dock,\n                actor: ActorId {\n                    entity,\n                    generation: epoch,\n                },\n                definition,\n                roster_revision: epoch,\n            })\n        });\n",
+          "after": "        self.roster = dock.and_then(|dock| Self::station_npc(dock, epoch));\n    }\n\n    fn station_npc(dock: DockContext, epoch: u64) -> Option<StationNpc> {\n        let (entity, definition) = match dock.system() {\n            SystemId::AVENOR => (2, ContactDefinition::Arlen),\n            SystemId::RENAS => (3, ContactDefinition::RenasUtilityCrew),\n            _ => return None,\n        };\n        Some(StationNpc {\n            dock,\n            actor: ActorId {\n                entity,\n                generation: epoch,\n            },\n            definition,\n            roster_revision: epoch,\n        })\n    }\n\n    pub(super) fn dock_roster_growth(dock: DockContext) -> usize {\n        let mut writer = crate::save::Writer::new();\n        if let Some(npc) = Self::station_npc(dock, 0) {\n            npc.encode(&mut writer);\n        }\n        writer.bytes.len()\n"
+        }
+      ]
+    },
+    "flight/mission/persistence.rs": {
+      "beforeSHA256": "f5d1fad1a7a8a3cbd2c1e4f5b75a3cabb8c604f86f0488ec79e7ad12bf2c108f",
+      "afterSHA256": "0997c7801c21bbabd73b51c4a666c36f76ba59dfb21316beb653e28807c0bc90",
+      "hunks": [
+        {
+          "offset": 143,
+          "before": "",
+          "after": "\nimpl StationNpc {\n    pub(super) fn encode(&self, w: &mut Writer) {\n        self.dock.encode_save(w);\n        w.u64(self.actor.entity);\n        w.u64(self.actor.generation);\n        w.u8(match self.definition {\n            ContactDefinition::Arlen => 0,\n            ContactDefinition::RenasUtilityCrew => 1,\n        });\n        w.u64(self.roster_revision);\n    }\n}\n"
+        },
+        {
+          "offset": 678,
+          "before": "        w.option(self.roster.as_ref(), |w, npc| {\n            npc.dock.encode_save(w);\n            w.u64(npc.actor.entity);\n            w.u64(npc.actor.generation);\n            w.u8(match npc.definition {\n                ContactDefinition::Arlen => 0,\n                ContactDefinition::RenasUtilityCrew => 1,\n            });\n            w.u64(npc.roster_revision);\n        });\n",
+          "after": "        w.option(self.roster.as_ref(), |w, npc| npc.encode(w));\n"
+        }
+      ]
+    },
+    "flight/navigation_trade.rs": {
+      "beforeSHA256": "a68bad2c619e787c40a7e93d3cfa5326a5cd0a280d2528932b483d7b2a42f19d",
+      "afterSHA256": "d8d7127efe86279d5a8024af83e6e3b9ae8745bd4a28624f9d95fbbec3aa1106",
+      "hunks": [
+        {
+          "offset": 9649,
+          "before": "",
+          "after": "    pub(super) fn next_journey_save_bytes(&self) -> usize {\n        const JOURNEY_BYTES: usize = 5 * size_of::<u64>() + 2 * 3 + 3 * size_of::<u16>();\n        JOURNEY_BYTES * usize::from(self.active().is_some_and(|attempt| attempt.buy.is_some()))\n    }\n\n    pub(super) fn has_jump_receipt_room(&self) -> bool {\n        self.active()\n            .is_none_or(|attempt| attempt.buy.is_none() || attempt.journeys.len() < MAX_RECEIPTS)\n    }\n\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "90badfa1f1c0b96177d6db726f55c0ce687d02e7d0cde1b0b8c28cb9b3243014",
+      "afterSHA256": "c1d2c47a19686971b33ccfa0970a4889391e9486d986c9eb44137d5e69435cd3",
+      "hunks": [
+        {
+          "offset": 12749,
+          "before": "        .map(|w| w.bytes.len() + 8 + self.defensive.remaining_bytes())\n",
+          "after": "        .map(|w| w.bytes.len() + 8 + self.ordinary_save_reserve())\n"
+        },
+        {
+          "offset": 12822,
+          "before": "",
+          "after": "    fn ordinary_save_reserve(&self) -> usize {\n        self.defensive.remaining_bytes()\n            + self.cold_chain.outcome_reserve_bytes()\n            + self.seeds.outcome_reserve_bytes()\n            + self.warrant.outcome_reserve_bytes()\n            + self.pending_arrival_reserve(self.navigation, &self.ecm)\n    }\n\n    /// A pending travel payload is replaced by the arrival receipts. Protect any\n    /// excess while the player can still make other save-growing commands.\n    pub(super) fn pending_arrival_reserve(\n        &self,\n        navigation: Option<NavigationState>,\n        ecm: &super::ecm::State,\n    ) -> usize {\n        self.pending_arrival_reserve_for(navigation, ecm, &self.mining, &self.missiles)\n    }\n\n    pub(super) fn pending_arrival_reserve_for(\n        &self,\n        navigation: Option<NavigationState>,\n        ecm: &super::ecm::State,\n        mining: &crate::mining::State,\n        missiles: &super::missiles::State,\n    ) -> usize {\n        let Some(nav) = navigation.map(|n| n.snapshot(0)) else {\n            return 0;\n        };\n        let Some(travel) = nav.travel else { return 0 };\n        let utility = usize::from(\n            travel.destination == crate::navigation::SystemId::MAMANAR\n                && self.utility_birth.is_none(),\n        ) * super::field_relief::Birth::EXTENSION_BYTES;\n        let receipts = crate::navigation::CompletedJump::ENCODED_SIZE\n            + self.navigation_trade.next_journey_save_bytes()\n            + ecm.jump_arrival_save_bytes(nav.visit)\n            + mining.departure_save_growth(nav.system, travel.destination)\n            + self\n                .practice\n                .map_or(0, practice::Practice::arrival_save_growth)\n            + missiles.cull_save_growth()\n            + utility;\n        // Arrival also clears the current visit's missile lock.\n        receipts.saturating_sub(\n            NavigationState::PENDING_PAYLOAD_BYTES + missiles.locked_payload_bytes(),\n        )\n    }\n\n    pub(super) fn ordinary_save_has_room(&self, growth: usize) -> bool {\n        self.encoded_current_size().is_ok_and(|size| {\n            crate::save::MAX_SAVE_BYTES\n                .checked_sub(size)\n                .is_some_and(|remaining| growth <= remaining)\n        })\n    }\n\n"
+        },
+        {
+          "offset": 34941,
+          "before": "        if w.bytes.len() + 8 + self.defensive.remaining_bytes() > MAX_SAVE_BYTES {\n",
+          "after": "        if w.bytes.len() + 8 + self.ordinary_save_reserve() > MAX_SAVE_BYTES {\n"
+        },
+        {
+          "offset": 53710,
+          "before": "            if migrated + 8 + candidate.defensive.remaining_bytes() > MAX_SAVE_BYTES {\n",
+          "after": "            if migrated + 8 + candidate.ordinary_save_reserve() > MAX_SAVE_BYTES {\n"
+        },
+        {
+          "offset": 60871,
+          "before": "        if base_end + 8 + candidate.defensive.remaining_bytes() > MAX_SAVE_BYTES {\n",
+          "after": "        if base_end + 8 + candidate.ordinary_save_reserve() > MAX_SAVE_BYTES {\n"
+        }
+      ]
+    },
+    "flight/practice.rs": {
+      "beforeSHA256": "3342c2e73f4f8c9d9bbe6da139c3063515e69e8f378b470bdd0ddfd07dfe7e5b",
+      "afterSHA256": "da9b5d52372fdb3af9a4d522fbe511e39cedeaa7da2a47a91254268e413dd2d3",
+      "hunks": [
+        {
+          "offset": 6997,
+          "before": "",
+          "after": "    fn can_retire(self) -> bool {\n        !self.reception_is_terminal() && self.retired.is_none()\n    }\n\n    pub(super) fn arrival_save_growth(self) -> usize {\n        // A retirement fills the existing option with its tick and visit.\n        usize::from(self.can_retire()) * 2 * size_of::<u64>()\n    }\n\n"
+        },
+        {
+          "offset": 7508,
+          "before": "        if self.reception_is_terminal() || self.retired.is_some() || opening == FlightMode::Docked {\n",
+          "after": "        if !self.can_retire() || opening == FlightMode::Docked {\n"
+        }
+      ]
+    },
+    "flight/weapons.rs": {
+      "beforeSHA256": "09eb087e91aec1c5a0d2e1e4ad1a23d28f92abf7ba1a96d94a6f2a9c23afef9f",
+      "afterSHA256": "1685a2aceaea31eb3397b1ea5371dd2c2c08b8ad12f4c615b9083d3e2c7d88d7",
+      "hunks": [
+        {
+          "offset": 31235,
+          "before": "        if matches!(contact, PulseContact::OutlookMarker { .. }) && !self.outlook_hit_has_room() {\n            return Err(FireError::SequenceExhausted);\n        }\n        if (matches!(contact, PulseContact::SurveyMarker { .. }) && !self.survey_hit_has_room())\n            || (matches!(contact, PulseContact::RescueBody { .. }) && !self.rescue_hit_has_room())\n        {\n",
+          "after": "        let receipt_fits = match contact {\n            PulseContact::OutlookMarker { .. } => self.outlook_hit_has_room(remaining),\n            PulseContact::SurveyMarker { .. } => self.survey_hit_has_room(remaining),\n            PulseContact::RescueBody { .. } => self.rescue_hit_has_room(remaining),\n            _ => true,\n        };\n        if !receipt_fits {\n"
+        }
+      ]
+    },
+    "mining/ledger.rs": {
+      "beforeSHA256": "ed06772cf3b7fcfe709c4456eff165b55e945b998e4eccbf61f2053c7fbe8bf4",
+      "afterSHA256": "1b598903f0481a3d0cd714300734c457a1b7cb3b64f77ebe5a67e2d89a222ed4",
+      "hunks": [
+        {
+          "offset": 4309,
+          "before": "",
+          "after": "    fn expiring_asteroids(\n        &self,\n        source: SystemId,\n        destination: SystemId,\n    ) -> impl Iterator<Item = usize> + '_ {\n        (self.enabled\n            && !self.strokes.is_empty()\n            && source == SystemId::AVENOR\n            && destination != source)\n            .then(|| self.bodies())\n            .into_iter()\n            .flatten()\n            .filter_map(|body| {\n                let slot = usize::from(body.id.ordinal);\n                (body.remaining_energy == 0.0 && self.expired[slot].is_none()).then_some(slot)\n            })\n    }\n\n    pub(crate) fn departure_save_growth(&self, source: SystemId, destination: SystemId) -> usize {\n        self.expiring_asteroids(source, destination).count() * 2 * size_of::<u64>()\n    }\n\n"
+        },
+        {
+          "offset": 5269,
+          "before": "        if self.enabled && source.system == SystemId::AVENOR && destination != source.system {\n            for body in self\n                .bodies()\n                .into_iter()\n                .filter(|b| b.remaining_energy == 0.0)\n            {\n                let slot = usize::from(body.id.ordinal);\n                if next.expired[slot].is_none() {\n                    next.expired[slot] = Some((tick, source.visit));\n                }\n            }\n",
+          "after": "        for slot in self.expiring_asteroids(source.system, destination) {\n            next.expired[slot] = Some((tick, source.visit));\n"
+        }
+      ]
+    },
+    "navigation.rs": {
+      "beforeSHA256": "e2883ef2f13d1dbf97c5a2769d790054248ca48b74b8bad419626d9e6d408fdc",
+      "afterSHA256": "18b18fac6b16a82992e4f067eb1ef8f494d05574369244c5aee6575e8b281ebe",
+      "hunks": [
+        {
+          "offset": 19577,
+          "before": "",
+          "after": "    // Destination and source IDs, countdown, fuel debit, visit, and bound starting drive.\n    pub(crate) const PENDING_PAYLOAD_BYTES: usize = 2 * 3 + 4 + 2 + 8 + 32;\n\n"
+        }
+      ]
+    },
+    "navigation/persistence.rs": {
+      "beforeSHA256": "c324bfb74e08478fbddc4793faebf42b4a43293ae13249240c206cb3fbf53938",
+      "afterSHA256": "9970da1bf7b549b375ae738473ae0d8741d40c182151502a6c7716bc4a3c34a8",
+      "hunks": [
+        {
+          "offset": 1522,
+          "before": "",
+          "after": "    pub(crate) const SAVE_BYTES: usize = 6 * size_of::<u64>() + size_of::<u16>() + 2;\n\n"
+        }
+      ]
+    }
+  }
+}

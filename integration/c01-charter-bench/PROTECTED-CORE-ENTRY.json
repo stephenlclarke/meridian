@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "c01-charter-bench",
+  "undoBefore": [
+    "c01-charter-observation",
+    "freight-cargo-bay-history",
+    "trade-lesson-review-repair"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/c01-charter-bench/PROTECTED-CORE-INVERSE.json",
+  "base": "b73344f1433ff8b338094357d13cdafbd59f426e",
+  "label": "Charter manual repeater controls",
+  "sha256": "20a2776a7deabe8b83c168f23310f64c4dafc2d255b6f2d308e85c2f5eaed08c"
+}

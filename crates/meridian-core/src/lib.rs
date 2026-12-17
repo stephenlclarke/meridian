@@ -16,6 +16,8 @@ pub mod barbary;
 pub mod baza_fighter;
 pub mod baza_mk_ii;
 pub mod boar_transport;
+pub mod buffalo;
+pub mod buffalo_mk2;
 pub mod buzzard_mk_ii;
 pub mod camel_rescue;
 pub mod carabao_freighter;
@@ -27,6 +29,7 @@ pub mod cavy_racer;
 pub mod celestial;
 pub mod chimango;
 pub mod condor;
+pub mod crow_prototype;
 pub mod docking;
 pub mod dzo;
 pub mod dzo_mk_ii;
@@ -41,8 +44,17 @@ pub mod falcon_mk_iii;
 pub mod falcon_mk_iv;
 pub mod falconet;
 mod flight;
+pub use flight::RescueBody;
+pub use flight::convoy;
+pub use flight::{ExtractionAction, ExtractionCustody, ExtractionProduct, ExtractionReview};
+pub use flight::{
+    Feeder, FeederActor, FeederId, FeederMeter, IsolationAction, IsolationProgrammer,
+    IsolationReview,
+};
+pub use flight::{PellAction, PellActor, PellActorId, PellBody, PellReview};
 pub mod freight;
 pub mod gaur_trader;
+pub mod gazelle;
 pub mod giraffe_liner;
 pub mod gopher;
 pub mod goshawk;
@@ -80,6 +92,8 @@ pub mod marmot_prospector;
 pub mod medusa;
 pub mod merlin;
 pub mod mining;
+pub mod mole_miner;
+pub mod mole_prospector;
 pub mod moose_clipper;
 pub mod morepork;
 pub mod mule;
@@ -87,6 +101,7 @@ pub mod muskox;
 pub mod navigation;
 pub mod okapi;
 pub mod onager;
+pub mod orbital_observation;
 pub mod oryx_voyager;
 pub mod osprey_patrol;
 pub mod osprey_scout;
@@ -100,9 +115,11 @@ pub mod peregrine_mk3;
 pub mod peregrine_mk_i;
 pub mod puma;
 pub mod rabbit_explorer;
+pub mod raven;
 pub mod razorback;
 pub mod reindeer_freighter;
 pub mod rhinoceros_trader;
+pub mod sable_liner;
 pub mod saiga;
 pub mod saker;
 pub mod save;
@@ -136,20 +153,46 @@ pub mod wolf_mk_ii;
 pub mod wolf_scout;
 pub mod wombat;
 pub mod yak;
+pub mod zebra;
 
+pub use flight::ContributionReview;
+pub use flight::GazelleApproachSnapshot;
 pub use flight::GoshawkCustomApproachSnapshot;
+pub use flight::MoleProspectorApproachSnapshot;
 pub use flight::PeregrineMkIApproachSnapshot;
 pub use flight::PreparedNavigationRoute;
+pub use flight::RavenApproachSnapshot;
 pub use flight::ShieldGrade;
+pub use flight::ZebraApproachSnapshot;
+pub use flight::record_recovery::geometry::Scene as CrewRecorderScene;
+pub use flight::record_recovery::{RecorderAction, RecorderLoss, RecorderReview};
+pub use flight::{
+    ArkFuelPurchase, ArkIdentity, ArkManifest, ArkStock, CevilisActor, CevilisRescue, CevilisRole,
+    CustodianFuelPurchase, InductionAction, InductionReview,
+};
+pub use flight::{
+    CharterApparatus, CharterAssignment, CharterChallenge, CharterDeskReview, CharterInquiryReview,
+    CharterMandate, CharterReceiverReading, CharterReferenceExposure, CharterReferencePulse,
+    CharterRepeater, CharterSource, CharterSurveySite,
+};
+pub use flight::{
+    ClinicAction, ClinicReview, PreparedClinic, ReliefAction, ReliefReview, RepairAction,
+    RepairReview,
+};
+pub use flight::{
+    DefensiveAction, DefensiveError, DefensiveFailure, DefensiveOutcome, DefensiveReview,
+    DefensiveSnapshot, MedusaPreviewFit, PlayerHullKind, PreparedDefensive,
+};
 pub use flight::{
     ECM_ENERGY_HUNDREDTHS, ECM_FIELD_TICKS, EcmActivation, EcmError, EcmSnapshot, EcmTermination,
     EcmTrigger, PreparedEcm,
 };
 pub use flight::{GoshawkApproachSnapshot, GoshawkApproachStatus};
-pub use flight::{MedusaPreviewFit, PlayerHullKind};
 pub use flight::{PreparedXyzzy, XyzzyAction, XyzzyError, XyzzyReview, XyzzySnapshot};
 pub use flight::{ProfitDestination, ProfitDetail};
+pub use flight::{SURVEY_TARGETS, SurveyAction, SurveyMarker, SurveyMarkerId, SurveyReview};
 pub use flight::{SolarScoopStatus, SolarSnapshot};
+pub use flight::{WarrantAction, WarrantActor, WarrantReview};
 
 pub mod stag_liner;
 
@@ -169,10 +212,12 @@ pub use flight::{
     PreparedPracticeConfirmation,
 };
 
+pub use flight::GlassMeridianReview;
 pub use flight::{
     CombatIdentity, CombatSnapshot, OrdinaryImpact, OrdinaryTarget, OrdinaryWeapon, PlayerCondition,
 };
 pub use flight::{OccupiedCutContact, OccupiedCutError, OccupiedCutReview, PreparedOccupiedCut};
+pub use flight::{OutlookMarker, OutlookMarkerId};
 pub use flight::{TargetFilter, TargetIdentity, TargetMode, TargetingSnapshot, TargetingViewport};
 
 pub use flight::{
@@ -200,11 +245,12 @@ pub use flight::{
 };
 
 pub use flight::{
-    CABIN_TONNES, CabinGrade, CabinStatus, FittedFuelScoops, FittedMiningTool, FuelScoopsSnapshot,
-    ModularEquipmentSnapshot, ModuleAction, ModuleError, ModuleKind, ModuleOffer, ModuleProvenance,
-    ModuleReview, ModuleSlot, OwnedModule, PASSAGE_CLUE_ID, PASSAGE_REWARD_TENTHS, PassageStatus,
-    PassageTerminalReceipt, PassengerAction, PassengerIdentity, PassengerJourneySnapshot,
-    PreparedModule,
+    CABIN_TONNES, CabinGrade, CabinStatus, EvacuationReply, EvacuationSnapshot, EvacuationTerminal,
+    FittedFuelScoops, FittedMiningTool, FuelScoopsSnapshot, ModularEquipmentSnapshot, ModuleAction,
+    ModuleError, ModuleKind, ModuleOffer, ModuleProvenance, ModuleReview, ModuleSlot, OwnedModule,
+    PASSAGE_CLUE_ID, PASSAGE_REWARD_TENTHS, PassageStatus, PassageTerminalReceipt, PassengerAction,
+    PassengerIdentity, PassengerJourneySnapshot, PassengerLossReceipt, PreparedModule,
+    RescueAction, RescueActor, RescueReply, RescueSnapshot,
 };
 
 pub use flight::{FlightResourcesSnapshot, FrontLaserSnapshot};
@@ -215,3 +261,5 @@ pub use flight::{
     EmpAxis, EmpChargePhase, EmpEquipmentAction, EmpEquipmentOffer, EmpEquipmentReview, EmpError,
     EmpGrades, EmpOrigin, EmpProvenance, EmpSnapshot, OwnedEmp, PreparedEmpEquipment,
 };
+
+pub mod ship_visibility;

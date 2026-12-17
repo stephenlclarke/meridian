@@ -52,6 +52,27 @@ impl std::error::Error for FireError {}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PulseContact {
+    Ore(crate::mining::OreBeamContact),
+    Feeder {
+        id: crate::FeederId,
+        distance: f64,
+    },
+    Pell {
+        id: crate::PellActorId,
+        distance: f64,
+    },
+    SurveyMarker {
+        id: super::SurveyMarkerId,
+        distance: f64,
+    },
+    RescueBody {
+        body: super::RescueBody,
+        distance: f64,
+    },
+    OutlookMarker {
+        id: super::OutlookMarkerId,
+        distance: f64,
+    },
     AsteroidBlocked {
         id: crate::mining::AsteroidId,
         distance: f64,
@@ -65,6 +86,13 @@ pub enum PulseContact {
         distance: f64,
     },
     Clear,
+    RecoveryActor {
+        recorder: bool,
+        distance: f64,
+    },
+    UtilityStation {
+        distance: f64,
+    },
     StationBlocked {
         distance: f64,
     },
@@ -401,6 +429,27 @@ impl World {
             .ok_or(FireError::InvalidGeometry)?
             .beam_block_distance(station, pose.position, pose.orientation.z, PULSE_RANGE)
             .map_err(|_| FireError::InvalidGeometry)?;
+        let remote = if self
+            .combat_identity()
+            .is_some_and(|id| id.system == crate::navigation::SystemId::MAMANAR)
+            && self
+                .remote_utility_energy_hundredths()
+                .is_some_and(|energy| energy > 0)
+        {
+            self.station_data
+                .as_ref()
+                .ok_or(FireError::InvalidGeometry)?
+                .utility_beam_distance(pose, PULSE_RANGE)
+                .map_err(|_| FireError::InvalidGeometry)?
+                .filter(|d| distance.is_none_or(|main| *d < main))
+        } else {
+            None
+        };
+        let distance = remote.or(distance);
+        let recovery = self
+            .recorder_laser_contact(pose, distance.unwrap_or(PULSE_RANGE))
+            .filter(|(_, d)| distance.is_none_or(|wall| *d < wall));
+        let distance = recovery.map(|(_, d)| d).or(distance);
         let npc = self
             .traffic_beam_contact(pose, PULSE_RANGE)
             .filter(|contact| distance.is_none_or(|station| contact.distance < station));
@@ -409,10 +458,30 @@ impl World {
             .mining_beam_contact(pose, PULSE_RANGE)
             .filter(|c| first.is_none_or(|d| c.distance < d));
         let solid = rock.map(|c| c.distance).or(first);
+        let ore = self
+            .ore_laser_contact(pose, solid.unwrap_or(PULSE_RANGE))
+            .filter(|contact| solid.is_none_or(|wall| contact.distance < wall));
+        let solid = ore.map(|contact| contact.distance).or(solid);
+        let pell = self
+            .nearest_pell(pose, solid.unwrap_or(PULSE_RANGE))
+            .filter(|(_, d)| solid.is_none_or(|wall| *d < wall));
+        let solid = pell.map(|(_, d)| d).or(solid);
+        let feeder = self
+            .nearest_feeder(pose, solid.unwrap_or(PULSE_RANGE))
+            .filter(|(_, d)| solid.is_none_or(|s| *d < s));
+        let solid = feeder.map(|(_, d)| d).or(solid);
         let projectile = self
             .nearest_missile(pose, solid.unwrap_or(PULSE_RANGE))
             .filter(|(_, d)| solid.is_none_or(|wall| *d < wall));
         let cap = projectile.map_or(PULSE_RANGE, |(_, d)| d);
+        let orbital = self
+            .nearest_orbital_marker(pose, cap)
+            .filter(|(_, _, d)| *d < cap && solid.is_none_or(|solid| *d < solid));
+        let cap = orbital.map_or(cap, |(_, _, d)| d);
+        let rescue = self
+            .nearest_rescue_body(pose, cap)
+            .filter(|(_, d)| *d < cap && solid.is_none_or(|wall| *d < wall));
+        let cap = rescue.map_or(cap, |(_, d)| d);
         let mut practice = self.practice;
         let hit = practice.as_mut().and_then(|p| {
             p.contact_limited(
@@ -435,12 +504,50 @@ impl World {
                 distance,
             ));
         }
+        if let Some((body, distance)) = rescue {
+            if !self.orbital_surface_unobstructed(pose, distance) {
+                return Err(FireError::InvalidGeometry);
+            }
+            return Ok((
+                practice,
+                PulseContact::RescueBody { body, distance },
+                distance,
+            ));
+        }
+        if let Some((identity, _, distance)) = orbital {
+            if !self.orbital_surface_unobstructed(pose, distance) {
+                return Err(FireError::InvalidGeometry);
+            }
+            let contact = match identity {
+                crate::TargetIdentity::Survey(id) => PulseContact::SurveyMarker { id, distance },
+                crate::TargetIdentity::Outlook(id) => PulseContact::OutlookMarker { id, distance },
+                _ => return Err(FireError::InvalidGeometry),
+            };
+            return Ok((practice, contact, distance));
+        }
         if let Some((id, distance)) = projectile {
             return Ok((
                 practice,
                 PulseContact::Projectile { id, distance },
                 distance,
             ));
+        }
+        if let Some((id, distance)) = feeder {
+            return Ok((practice, PulseContact::Feeder { id, distance }, distance));
+        }
+        if let Some((id, distance)) = pell {
+            return Ok((practice, PulseContact::Pell { id, distance }, distance));
+        }
+        if let Some(contact) = ore {
+            if !self.traffic_beam_celestial_clear(
+                contact.ore.asteroid().system(),
+                self.state.tick,
+                pose.position,
+                contact.point(pose),
+            ) {
+                return Err(FireError::InvalidGeometry);
+            }
+            return Ok((practice, PulseContact::Ore(contact), contact.distance));
         }
         if let Some(contact) = rock {
             if !self.traffic_beam_celestial_clear(
@@ -482,7 +589,13 @@ impl World {
         Ok((
             practice,
             distance.map_or(PulseContact::Clear, |distance| {
-                PulseContact::StationBlocked { distance }
+                if let Some((recorder, _)) = recovery {
+                    PulseContact::RecoveryActor { recorder, distance }
+                } else if remote.is_some() {
+                    PulseContact::UtilityStation { distance }
+                } else {
+                    PulseContact::StationBlocked { distance }
+                }
             }),
             distance.unwrap_or(PULSE_RANGE),
         ))
@@ -545,6 +658,24 @@ impl World {
     pub fn request_fire_front_laser(&mut self, expected_tick: u64) -> Result<PulseShot, FireError> {
         self.request_front_discharge(expected_tick, false)
     }
+    /// Contextual Mining Laser fallback. A clear ray leaves the weapon untouched.
+    pub fn request_fire_front_ore(&mut self, expected_tick: u64) -> Result<PulseShot, FireError> {
+        if expected_tick != self.state.tick
+            || self.selected_laser_view() != super::FlightView::Front
+        {
+            return Err(FireError::StaleCommand);
+        }
+        let pose = flight_pose(self.state.position, self.state.orientation)
+            .ok_or(FireError::InvalidGeometry)?;
+        if !matches!(
+            self.pulse_scene_facing(pose, super::FlightView::Front)?.1,
+            PulseContact::Ore(_)
+        ) {
+            return Err(FireError::InvalidGeometry);
+        }
+        self.request_front_discharge(expected_tick, false)
+    }
+
     pub fn request_fire_selected_laser(
         &mut self,
         expected_tick: u64,
@@ -611,7 +742,10 @@ impl World {
             contact,
         };
         let impact = self.prepare_pulse_impact(shot)?;
-        let traffic = self.prepare_traffic_pulse(shot, impact.emission())?;
+        let mounted_pose = self
+            .laser_contact_pose(contact)
+            .map(super::damage::mounted_pose);
+        let traffic = self.prepare_traffic_pulse(shot, impact.emission(), mounted_pose)?;
         let mut missiles = self.missiles.clone();
         if let PulseContact::Projectile { id, .. } = contact
             && !missiles.intercept(
@@ -619,6 +753,7 @@ impl World {
                 self.state.tick,
                 impact.emission(),
                 shot,
+                mounted_pose,
                 self.traffic.missile_scene(
                     self.combat_identity().ok_or(FireError::NoCommander)?.system,
                     self.state.tick,
@@ -639,13 +774,87 @@ impl World {
         if let Some(practice) = practice.as_mut() {
             practice.observe_discharge(self.state.tick);
         }
-        self.check_fire_combat_capacity(&traffic, damage, &combat, &pulse, &missiles, practice)
+        let utility = matches!(contact, PulseContact::UtilityStation { .. })
+            .then(|| {
+                super::field_relief::condition::Strike::current(
+                    self,
+                    impact.emission(),
+                    self.selected_fit().ok_or(FireError::NoFittedFrontLaser)?.1,
+                )
+            })
+            .transpose()?;
+        let remaining = self
+            .check_fire_combat_capacity(&traffic, damage, &combat, &pulse, &missiles, practice)
             .map_err(|_| FireError::SequenceExhausted)?;
+        let ore = if let PulseContact::Ore(contact) = contact {
+            Some(self.prepare_native_ore_strike(
+                contact,
+                shot,
+                impact.emission(),
+                weapon,
+                facing,
+                remaining,
+            )?)
+        } else {
+            None
+        };
+        if utility.is_some() && remaining < self.utility_condition.growth() {
+            return Err(FireError::SequenceExhausted);
+        }
+        let recovery = if let PulseContact::RecoveryActor { recorder, .. } = contact {
+            if remaining < super::record_recovery::loss::Strike::MAX_SAVE_GROWTH {
+                return Err(FireError::SequenceExhausted);
+            }
+            Some(super::record_recovery::loss::Strike::current(
+                self,
+                recorder,
+                impact.emission(),
+                self.selected_fit().ok_or(FireError::NoFittedFrontLaser)?.1,
+            )?)
+        } else {
+            None
+        };
+        let emission = impact.emission();
+        let receipt_fits = match contact {
+            PulseContact::OutlookMarker { .. } => self.outlook_hit_has_room(remaining),
+            PulseContact::SurveyMarker { .. } => self.survey_hit_has_room(remaining),
+            PulseContact::RescueBody { .. } => self.rescue_hit_has_room(remaining),
+            _ => true,
+        };
+        if !receipt_fits {
+            return Err(FireError::SequenceExhausted);
+        }
         impact.commit(self)?;
+        if let Some(mining) = ore {
+            self.mining = mining;
+        }
+        if let Some(s) = recovery {
+            self.record_recorder_strike(s);
+        }
+        if let Some(strike) = utility {
+            self.utility_condition.record(strike);
+        }
+        self.clear_isolation_arm();
+        if let PulseContact::Feeder { id, .. } = contact {
+            self.record_feeder_hit(id, emission, fitted_item_id, weapon, facing);
+        }
+        if let PulseContact::Pell { id, .. } = contact {
+            self.record_pell_hit(id, emission, fitted_item_id, weapon, facing);
+        }
         self.traffic = traffic;
         self.missiles = missiles;
         self.practice = practice;
+        if let PulseContact::SurveyMarker { id, .. } = contact {
+            self.record_survey_laser_hit(id, weapon, facing, emission);
+        }
+        if let PulseContact::RescueBody { body, .. } = contact {
+            self.record_rescue_hit(body, weapon, facing, emission);
+        }
+        if let PulseContact::OutlookMarker { id, .. } = contact {
+            self.record_outlook_laser_hit(id, weapon, facing, emission);
+        }
 
+        self.defensive_failure(super::DefensiveFailure::Discharge);
         Ok(shot)
     }
 }

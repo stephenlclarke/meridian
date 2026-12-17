@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "cedamar-clinic-corridor",
+  "undoBefore": [
+    "c01-charter-audit",
+    "equipment-flight-computer",
+    "equipment-fuel-storage",
+    "equipment-hyperspace-drive",
+    "equipment-stock-ecm",
+    "followup-trade-detail"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/cedamar-clinic-corridor/PROTECTED-CORE-INVERSE.json",
+  "sha256": "22f74a74b66e52ce2002e7086900237c2018ea44edbfb9adbf831f89c5f13d8a",
+  "base": "0f2da586557b4fea8283a0d0410d607f15477d9b",
+  "label": "cedamar clinic corridor"
+}

@@ -272,10 +272,20 @@ impl World {
         }
         Ok(Some((traffic, markets)))
     }
+    pub(super) fn laser_contact_pose(&self, contact: PulseContact) -> Option<super::Snapshot> {
+        let retained = match contact {
+            PulseContact::Npc { id, .. } => self.traffic.retains_player_hit(id),
+            PulseContact::Projectile { .. } | PulseContact::Ore(_) => true,
+            _ => false,
+        };
+        retained.then_some(self.state)
+    }
+
     pub(super) fn prepare_traffic_pulse(
         &self,
         shot: PulseShot,
         emission: u64,
+        mounted_pose: Option<[u32; 7]>,
     ) -> Result<traffic::State, FireError> {
         let PulseContact::Npc { id, distance } = shot.contact else {
             return Ok(self.traffic.clone());
@@ -298,6 +308,7 @@ impl World {
                     .as_ref()
                     .ok_or(FireError::InvalidGeometry)?,
                 traffic::PlayerBeamInput {
+                    mounted_pose,
                     weapon: self.selected_fit().ok_or(FireError::NoFittedFrontLaser)?.1,
                     system: owner.system,
                     source: BeamSource::Player {

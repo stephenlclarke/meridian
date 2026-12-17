@@ -1,5 +1,81 @@
 # Implementation and validation status
 
+The [local-first CI commands](DEVELOPMENT.md#local-first-ci) run the MacBook checks and Linux X11 coverage from a committed checkout. Native Windows qualification remains on the Dell.
+
+The [Convoy Watch charter inquiry](CHARTER-INQUIRY.md#convoy-watch) follows the three public archive references through physical survey, bench trial, station audit and clue closure. Each commander can retain this case alongside Glass Meridian through Continue.
+
+## Front Mining Laser combat control
+
+The desktop maps Shift+Z to the fitted front Mining Laser's combat command.
+Plain Z keeps its mining and contextual work controls. The callback test covers
+both routes with the same purchased item. Native validation is pending.
+
+## Terminal resource replay
+
+The save reducer now preserves destruction at the last physical tick and
+refuses later recharge or docking. The source includes separate missile and
+solar loss cases. Native validation for this change is pending.
+
+## The Hollow Manifest trade lead
+
+The source candidate shows the Narargan lead on Commander Details after the first committed ordinary sale. The same validated market history supplies the lead after Continue. The [C03 source and acceptance plan](meridian/missions/HOLLOW-MANIFEST.md) records the physical commission and later dependencies. Galaxy 2 navigation and the original Narargan main berth are the immediate blockers to starting the commission. Compiler and native checks for the lead are pending.
+
+## SH039 Vulture Mk III source and blocked derived candidate
+
+The archived Mk III native source contains 3,016 faces and the unchanged package is rejected by the 512-face limit. A separately identified 508-face original-point structural proposal passes the installed Studio export and all three opening and three solid controls. Independent measured surface bounds reveal a roughly 1.2 m maximum directed original-to-candidate visual difference and a certified archived native vertex more than 125 mm outside its rounded collision supports. The original remains preserved and the derived candidate is not admitted. Both support unions pass the fixed-yaw SH028 aligned crossing and retain the same original native lip-contact witness. No game execution or operative physical data is claimed. [Source and admission limits](VULTURE-MK3-GAMEPLAY-ENVELOPE.md)
+
+## Mole Prospector source candidate
+
+SH017 has its own original detailed Showroom, 83 local rounded collision pieces, independent SH028/tool-cradle fit and full source-surface evidence, and an adopted 116,421 kg engineering budget. The eight original detailed boring-head collars have their own bounded supports; the native candidate omits them and exceeds its exact face limit. Rust and native Metal execution, actual native collision, ordinary placement and acquisition remain pending. [SH017 evidence and acceptance](MOLE-PROSPECTOR-GAMEPLAY-ENVELOPE.md)
+
+## Mole Miner source and Showroom
+
+SH016 has its original slate-orange detailed preview, 203 source-local rounded supports and its own selected-model identity. The authored station solo and Compare checks retain exchange refusal and distinguish the Miner from the not-yet-registered SH017 Mole Prospector. Original geometry, stock engineering budget and native face-limit discrepancy remain separate from ordinary flight admission. Owned Rust and Metal execution remain pending. [SH016 source and Showroom](MOLE-MINER-GAMEPLAY-ENVELOPE.md)
+
+The [C01 charter desk](CHARTER-INQUIRY.md) issues a free survey mandate at a main orbital station. Its flight computer admits a clear orbital site and renders the receiver assembly. The ship can measure each of three receiver faces for 12 uninterrupted seconds. Continue restores completed observations and resets partial exposure. Eleven Mac CPU tests passed, including a new commander flying to the fixture and measuring all three receivers. Strict core and desktop Clippy passed. The bench accepts manual repeater settings and latches them on the next physical reference pulse. Its flight regression covers two control inputs, a refused save, Continue and the resulting one-second output delay. The commander can arm a three-channel trial and measure each repeater over three full cycles. A Mac CPU flight regression rejected an incorrect offset, then retained a corrected and certified trial through Continue. At the issuing main station, the independent desk checks the original archive correspondences and the physical trial. Separate confirmation closes the inquiry and records one source clue. Foreground flight acceptance and receiving after loss of the host station remain open.
+
+## Cedamar relief contribution
+
+After entering the Cedamar port, open Commander details and press R to review the relief reserve offer. A confirmed donation costs 500 CR. The first donation earns the mutual-contribution family clue. A donation uses one retained contract record and requires a free contract slot. Donations and declines consume the current simulation hour. Back leaves the offer open. The [earned Cedamar arrival](../integration/g13-mutual-contribution/cedamar-arrival.meridian) is a separate playable save captured from the core corridor regression. Copy it to an empty test profile as `commander.meridian` to try either decision with 2,571.9 CR.
+
+## Wayfarer Exchange destinations
+
+The development chart includes Navidor, Enmadan, Enlirin, Cevilis and Enron. Pilots can select each leg of the original C08 itinerary. A build with the original development pack admits an eligible commander to Senn’s commission at Avenor. The earned Mac CPU test confirmed the Renas pickup, cold Continue, failed-writer rollback and one physical Navidor handover. The one-tonne induction sample draws from Renas’s own stock and pays no fee at reception. The three focused W01 tests and strict core/desktop Clippy passed on the same tree. The Enmadan workshop issues its one original cassette after Navidor receiving. Renas services it and records its return to its original owner. Enlirin can issue the custodian’s one-tonne vault key after that return. The loan persists through Continue. A separately authenticated original pack permits registration of the SH061 ark, its forty seed units, six crew and fuel escrow. At Enlirin the registered ark can enter the physical station frame after launch. Its original detailed mesh renders from the flight camera and its rounded source hull blocks player movement. The ark travels through Resaria under its own drive, berths for custodian fuel, and continues to Lareria. The pilot can return the original key and release the intact consignment at the receiving cradle. The Cevilis work area admits the disabled tender, its separate two-person launch and the original one-tonne recorder. A fitted scoop can collect the recorder, and the carrier can register the launch’s escort route at the Cevilis orbital. Physical crew transit to Enmadan, ark loss, native foreground acceptance and final accreditation remain open. [Pilot route](WAYFARER-INDUCTION-PORTS.md)
+
+## Mission save and flight safeguards
+
+Recorder observations require active local flight in Celalen. Spooling a jump suspends those observations. A failed save leaves the recorder outside and flight can continue. Clinic and seed consignments retain the physical clock of each berth and reserve room for their automatic outcomes.
+
+Warrant encounters retain up to one hour of recorded local motion across the commander’s saved history. If the recording reaches its time or save-space limit, the current sighting ends and flight can continue. Earlier observations remain available to Continue.
+
+## Dhole Haven resident after station loss
+
+The native W04 replay fired 334 genuine pulse shots at Dhole Haven. The same resident remained registered through every nonfatal contact. At the fatal contact the resident's location became unobserved. The record identifies the original engineer, birth, visit, weapon emission and fatal physical tick. The contact and records survive a cold reload. Subsequent fire clears the destroyed station, and the original materials remain aboard without payment. This is a location and authority record. The source leaves the engineer's fate unknown. The separate successful station reception and its 940 CR payment retain their original acceptance on `b6733322`.
+
+## W06 development convoy
+
+The Mac core run on `a43df465` passed 880 tests. The owner's earned commander separated, physically rejoined and entered Navidor at tick 40,459. The lead and trail entered at 40,532 and 40,642. Each ship spent 75 fuel tenths and delivered its two original spares. The receiving account withheld the joint record until all three had docked.
+
+The three focused convoy tests passed on `2dc199fc`. The player save was opened in a fresh World after the first deposit and again after the second. Both replays rebuilt the escort observer from the earned opening and real pilot inputs. An incomplete journal and a commander who had since departed were refused. Strict core all-targets Clippy and all 115 protected source checks passed. This provides a physical replay for development. Ordinary profile publication, paid board admission, verified C08 accreditation, trusted product entitlement and funded settlement remain open.
+
+On `0672f139` four focused convoy tests passed. A lead carrier deposited its original two units at 8,255. The other ship suffered fatal solar exposure in Navidor at 10,062. The cold transport replay retained its exact pilot, cargo and terminal position and kept the lead's depot receipt. The flight uses the original system sun and the same cabin temperature calculation as the ordinary commander. The escort reports separation when either carrier is lost. Damage from hostile encounters and a native operator run remain open.
+
+## Mamanar main orbital
+
+A core regression flies an earned commander from Avenor through Navidor and Orvia to Mamanar, checks jump debits of 75, 89 and 74 tenths, docks at each main orbital and reopens the saved commander. A desktop chart regression covers destination selection. A second core regression flies from that main orbital to the separate Dhole Haven utility, checks physical entry and a cold relaunch from the utility, and rejects a missing remote berth record. The flight renderer loads the registered SH102 detailed shape. W04 carries four serialised materials in the actual hold. Two finite consignments feed two regulator sockets. Collect at Avenor, install at Dhole Haven, then confirm the engineer’s inspection separately. A three-leg route pays 940 CR. A core journey reopens the loaded and installed saves, settles once and retains its clue. Damage tests hit the source hull, confirm 10 energy per second from the first installed regulator and retain the destroyed station and original held materials after Continue. The original station has 5,000 energy and zero passive recharge. The paid W06 convoy requires its own entitlement and journey acceptance.
+
+## Cedamar clinic corridor
+
+The development chart admits individual stock-drive jumps between Lareria, Ilris, Cesarin, Vavetha, Celis, Cedamar and Celalen. A core regression follows the ordinary earned route from Renas, pays for two tanks and Fuel Scoops, flies each leg, docks through the physical port and reloads at every stop. The W02 repair desk lends two-tonne serialised scoop controllers for Celalen workshop service and original-owner return to Cedamar for 610 CR. The ordinary W01 clinic desk issues six finite samples at Cedamar. A separately confirmed Celalen reception pays 405 CR and records the first Cold-chain service clue. The W03 seed desk carries a numbered three-tonne lot from Custodian Lysa Verin at Celalen to Custodian Oren Hale at Cedamar. Acceptance pays 605 CR. [Pilot route](CEDAMAR-CLINIC-CORRIDOR.md)
+
+## Original Glass Meridian campaign
+
+The Rust candidate records actual system visits and durable ship-type observations for Captain Venn’s commission. The source inventory covers all nine stages. Navigation replay tests cover a three-system career, and focused simulator tests cover clear sight of original SH025 and SH001 actors, a refused writer and cold Continue. A paid-flight CPU rehearsal identified both ships, returned to Avenor after visits to three systems, and accepted Venn’s commission once. Cold Continue retained the case and 1,363.9 CR. A second repeatable scanner-eligible hull for careers past the Mule encounter remains unverified. Clock readings and the later campaign stages await implementation and native acceptance. [Campaign source and qualification](GLASS-MERIDIAN.md)
+
+## Defensive flight practice
+
+The development branch adds the optional T03 course at Avenor main orbital. The commander reviews consent, flies four measured phases and returns for a separate debrief. The first successful reception earns the defensive flight family trace with zero cash. See the [flight instructions and qualification scope](DEFENSIVE-FLIGHT.md).
+
 ## Published Preview 12
 
 Meridian `v0.12.0-preview.1` was published on 28 November 2026 at 04:10 UTC. Its annotated tag points to protected main `83ceae733d6e4f9cffc81c517fabb3eb7b39fba8`. All four public assets passed download verification. The Mac archive was compiled at the tagged commit. The Windows archive was compiled at `af8e64272e403d670d0a5f2f460ec07e4fc889ce`. Both revisions have Git tree `cc0d4d1caa4e69cc98db5498af91e834eb11e5e9`. All six exact-main CI jobs passed, including the Sonar quality gate. Sonar analysis `855e276d-b1f4-431a-9038-660dfd04b480` records the tagged commit as both revision and project version. [Release and checksums](https://github.com/stephenlclarke/meridian/releases/tag/v0.12.0-preview.1) · [Exact-main CI](https://github.com/stephenlclarke/meridian/actions/runs/46095731143)
@@ -10,9 +86,11 @@ Meridian `v0.12.0-preview.1` was published on 28 November 2026 at 04:10 UTC. Its
 | Final Windows archive | On the locked Dell, both launchers saved and cold-reopened separate profiles. Studio passed offline reference export and headless browser Help checks. The game windows remained in graphics initialisation and the Studio helper returned HTTP 503. Native gameplay, interactive Fleet refit, in-game Continue and a Showroom frame remain unverified. |
 | Earlier Linux visual run | Xvfb captures on `0eaf3fb8` showed the instrument footer, upper-right placement and fallback to the footer under target guidance. The later change at `af8e6427` affected one test assertion. |
 
-The [SH018 Onager](ONAGER-GAMEPLAY-ENVELOPE.md) core envelope uses both original meshes. Its source fixtures cover open channels, solid contacts and an offset sweep across the SH028 station lip. Stock Showroom rendering and ordinary flight admission remain open.
+The [SH018 Onager](ONAGER-GAMEPLAY-ENVELOPE.md) core envelope uses both original meshes. Its source fixtures cover open channels, solid contacts and an offset sweep across the SH028 station lip. The station Showroom loads a reproducible Studio package with those same 26 pieces. Ordinary flight admission remains open.
 
 The current desktop uses the [number row and Control shortcuts](../README.md#controls) for missiles, training, saves and fullscreen. Earlier qualification entries record the keys used by their named builds.
+
+The post-Preview 12 Aelavia candidate adds a TL17 Naval Energy Unit purchase at G01-S235. The [equipment ledger](EQUIPMENT-PLAYABLE.md#naval-energy-unit-at-aelavia) records the frozen source and the pilot acceptance flight. Native journey and platform checks are pending.
 
 PR #232 merged the flyable Medusa, Hull Studio, 115 selectable Showroom models and bulk trading. The local Mac build at `78bb0eba` passed Developer ID, notarisation and Gatekeeper checks for all three apps. The Medusa flight test retained its original hull, speed and expanded hold after a cold restart. Native Windows reproduced all 288 hull measurements across 104 hull directories. [Player guide](PREVIEW-RELEASES.md#fleet-medusa-and-hull-studio)
 
@@ -20,9 +98,23 @@ The scanner development branch adds distance-ordered Tab selection and manual de
 
 The [automatic work candidate](AUTOMATIC-WORK.md) uses the existing targets and fitted tools for approach, mining and salvage. Tab starts work with the required equipment. Delete clears the selection. Manual steering takes over while keeping the scanner mark. The target panel reports the current World operation. Dell passed the earned mining and cold Continue test at `200c0289`. The corrected earned salvage approach on Dell at `63fb125c` recovered all nine cargo units and preserved them through Continue. Combined native acceptance remains open.
 
+In flight, **Shift+R** previews routes supported by the fitted navigation computer. Confirm a route to save it before using **J** to jump. **Y** reads the fitted energy system, charge, capacity and recharge rate. [Flight controls](EQUIPMENT-PLAYABLE.md#plot-a-route-in-flight)
+
+The equipment development branch adds **Shift+F** to choose orientation-only scanner assistance. With a targeting core fitted, the computer faces the selected contact while the pilot controls speed, tools and docking. Gameplay and desktop checks cover the control. Native qualification is pending.
+
+The equipment development branch adds **Shift+M** for rocks and ore and **Shift+V** for wrecks with recoverable cargo. Each shortcut requires its matching targeting module and a fitted core. [Equipment controls](EQUIPMENT-PLAYABLE.md#salvage-contact-selection)
+
 The development save store explicitly unlocks on close. Dell Linux reproduced the cold-reopen failure during concurrent process startup and verified the fix while retaining exclusive access for a live owner.
 
 The Fleet XYZZY development change issues an SH171 Medusa to the ordinary commander slot through the testing menu. It includes a five-position missile rack, an expanded 32 t hold, fitted systems, and a test issue tied to the berth and account revision that survives Continue. [Equipment and acceptance scope](EQUIPMENT-PLAYABLE.md#fleet-xyzzy-medusa)
+
+## Measured Extraction
+
+The G09 core journey flies both physical PELL approaches and returns both packages to Avenor for 880 CR and one clue. A second journey destroys PELL-02 and returns the surviving controller for zero. [Player instructions and earned saves](../integration/g09-identified-salvage/README.md)
+
+Lerr lends a one-tonne programmer at Avenor for two original Renas feeder enclosures. Each requires 20 seconds of work and one later second of zero-flow verification. Return both receipts and the same tool to Avenor for 970 CR. [External isolation work](../integration/g11-external-isolation/README.md)
+
+The G12 contract uses Avenor field 5, rock 0 and the Renas main orbital. A continuous core regression earned the equipment from market trades, mined the selected source, scooped all twelve original fragments, entered Renas, graded the inputs and delivered the products. Cold Continue retained the 890 CR payment and clue. Separate tests covered an unpaid permit return and a partial departure with one surviving tonne. The desktop Commander callback covered review, Back, grading and receiving on earned profiles. [Player instructions](ASTEROID-MINING.md#measured-extraction-at-avenor)
 
 ## Ordinary cockpit viewport
 
@@ -64,9 +156,17 @@ The board initially kept row three selected when collection replaced the three o
 
 The signed Mac rehearsal at `d22632f2` passed five core and three desktop Dispatch tests and completed the ordinary journey from an empty test profile. A cold restart before travel retained the same original. The Renas receiver refused after physical entry and the wallet stayed at 720 CR. Physical entry at Lareria led to one 500 CR payment, one released tonne and one family trace. A third process confirmed the 1,220 CR balance and the single receipt after reopening the board. The signed executable ran directly within its staged app after LaunchServices refused the rehearsal launch. The combined Renas and Dispatch candidate still requires its own validation.
 
-## Passenger cabins and G04 source candidate
+## Passenger cabins and original passage candidates
 
-The [six paid passenger cabin layouts](PASSENGER-CABINS.md) use actual hold and equipment capacity. The original G04 finite pair requires separate current consent, two distinct private awake cabin reservations, physical Renas reception or Avenor cancellation, and durable settlement once. The source candidate includes focused core and desktop regressions but awaits owned compilation, review, hosted and native testing. General life-support damage, hull-loss custody and other passenger contracts are open.
+The [six paid passenger cabin layouts](PASSENGER-CABINS.md) use actual hold and equipment capacity. The original G04 finite pair requires separate current consent, two distinct private awake cabin reservations, physical Renas reception or Avenor cancellation, and durable settlement once. The source candidate includes focused core and desktop regressions but awaits owned compilation, review, hosted and native testing. General life-support damage remains open. The shared loss receipt covers carrier destruction.
+
+[G05 Three-view Orbital Outlook](ORBITAL-OUTLOOK.md) uses its own passenger batch, two cabin reservations, ordered views of three Renas markers, and a physical Avenor care receipt. The source candidate handles unread and completed marker loss after laser hits, and closes passenger custody after fatal hull loss. Mac focused tests at `c7785fcc` passed the marker outcomes, laser receipt validation and fatal solar approach. The unpaid return regression passed at `f53bd93d`. Full native play and shared G05/G10 targeting need separate acceptance.
+
+[G10 Consented orbital survey](CONSENTED-SURVEY.md) connects Avenor permission, three ordered Renas readings and the 730 CR Avenor reception. The Commander can cancel at Avenor. The earned journey test flies each approach with ordinary controls and cold-loads each complete reading.
+
+[G14 Registered orbital evacuation](ORBITAL-EVACUATION.md) supports the four original Avenor residents, separate awake cabins, consent, paid Renas care, unpaid Avenor care and carrier loss. G1 qualified the paid journey and cold Continue on Apple M5 Pro Metal at `0cd28f63`. Protected integration is pending.
+
+[G08 Consented custody rescue](../integration/g08-custody-rescue/README.md) adds two named Cedamar recoveries, separate consent and boarding, and reception of both survivors with their original emergency record at Celalen. Native application acceptance is pending.
 
 ## Medusa Showroom inspection
 
@@ -110,6 +210,8 @@ The development source still excludes 14 entries from the final SH099–SH170 in
 
 These are outstanding content requirements, not an admission or acquisition decision. No placeholder artwork is registered for them.
 
+The opt-in World contact fixture replays the isolated 512-face trial with the original SH025 observer and SH028 station. See the [World contact validation record](../integration/sh171-contact-trial/README.md) for the controls and separate native observation criteria. The fixture uses an isolated profile and leaves the production admission rules in force.
+
 ## Station chart best-profit scan source candidate
 
 The station Galaxy chart now offers a read-only P toggle for up to five positive, directly reachable trade estimates, with an explicit empty state. The scan uses current in-game stocks and quotes, unreserved cargo, wallet, fitted jump range and fuel. It adapts `Sources/EliteCore/ProfitScan.swift` from immutable Elite source `34790e313c0d6cf8be84fe74aaf8f2f228cd3b3f` to the admitted Meridian markets; unsupported markets and speculative multi-leg refuelling do not count. The toggle is session-local and local flight P remains pause. Authored core and desktop regressions cover finite trade bounds, reserved cargo, range/fuel exclusions, stable ranking, read-only saves and the chart input path. Compiler, CI and native qualification are pending.
@@ -125,6 +227,32 @@ The authored desktop integration routes generated launch and docking cues from a
 ## Goshawk Showroom preview
 
 Preview 10 is published for macOS arm64 and Windows x64. It includes the Goshawk Explorer in the ordinary station Showroom. The signed and notarized app was extracted and checked against the local installation, including all 483 files. Earlier Mac gameplay checks covered the Showroom on the source used for this build. Packaging verification did not include a new graphical launch. [Preview guide](PREVIEW-RELEASES.md)
+
+## Zebra source candidate
+
+SH021 has its own Showroom model, 48 collision supports and a controlled station approach. Its original engineering record gives a dry mass of 60,108 kg. Its 744-face native mesh exceeds the 512-face limit. The development branch preserves the original mesh and its open freight trench. The previous Zebra revision passed the Mac, WSL2 and Windows checks recorded in PR 83. Ordinary acquisition and native mesh qualification remain open. [SH021 source and acceptance](ZEBRA-GAMEPLAY-ENVELOPE.md)
+
+## Buffalo collision geometry
+
+The SH013 candidate uses 57 rounded supports derived from the corrected 76 m original. Source checks on the MacBook Air measured at least 1.65 m of clearance along both interdrum routes and reproduced contact with the station lip. Owned Rust verification and player-facing presentation are pending.
+
+The SH014 Buffalo Mk II source candidate retains 57 local supports and both original interdrum routes. The independent Air audit measured 2.211 m and 2.205 m of clearance and reproduced the original station lip contact. Three controlled core cases passed on Mac, WSL2 and native Windows on the earlier `9e3f304` source. The reconciled source awaits owned checks. Stock mass, ordinary placement and Showroom rendering remain open. [Buffalo Mk II source and evidence](BUFFALO-MK2-GAMEPLAY-ENVELOPE.md)
+
+## Raven source candidate
+
+SH015 Raven now has an original detailed Showroom source, 70 local rounded collision supports, original R3 contract and its adopted 57,064 kg dry engineering budget. Independent source certificates cover both input surfaces and the selected bilateral forebody and SH028 fit/contact witnesses. Rust, owned native Metal, exact native collision and ordinary placement/acquisition remain pending. This is not a published preview. [Raven source and acceptance evidence](RAVEN-GAMEPLAY-ENVELOPE.md)
+
+## Mole Miner source envelope candidate
+
+SH016 retains its 203 local rounded supports, tool aperture and collar grooves. The independent Air evidence records 39.731 m of clearance along the aligned SH028 approach and the offset lip contact. Three controlled core cases passed on Mac, WSL2 and native Windows at `0262e5d`; qualification of the reconciled source remains pending. Its original 1,100-face native mesh exceeds the 512-face exact-import limit. Stock runtime mass, ordinary placement and Showroom remain open. [Mole Miner source and evidence](MOLE-MINER-GAMEPLAY-ENVELOPE.md)
+
+## Sable Liner source and Showroom
+
+Meridian's SH012 Sable Liner Showroom source routes the original plum-gold detail with a 47-piece source-rounded shimmer. The raw visual keeps the original untextured face colours, maps and repeated UVs. The Showroom applies the display finish during upload. The Air passed the source check for all 13,488 corners. Selection, solo and Compare regressions are authored. Owned Rust and Metal qualification are pending, and stock mass remains unassigned. [SH012 source and Showroom](SABLE-LINER-GAMEPLAY-ENVELOPE.md)
+
+## Gazelle Explorer source candidate
+
+SH019 has its own original detailed Showroom, 37 rounded collision pieces including eight separate service-loop sectors, three independently certified open paths and direct metre calibration from the approved 304-face legacy native LOD. Original untextured glazing and emitter faces retain their material-only appearance. No registered SH019 mass, centre of mass or inertia was present in the frozen source. Rust and native Metal execution, Meridian exact native qualification and ordinary admission remain pending. [SH019 source and acceptance](GAZELLE-EXPLORER-GAMEPLAY-ENVELOPE.md)
 
 ## Commander startup and flight cockpit
 
@@ -156,9 +284,17 @@ includes both luminous recesses. The new World regression awaits owned
 execution. Ordinary placement and gameplay docking remain open.
 [Stock engineering](GOSHAWK-GAMEPLAY-ENVELOPE.md#adopted-stock-engineering)
 
+## Crow Prototype source envelope
+
+SH020 preserves the original 3,472-face detailed mesh and 952-face native mesh. Its 68 collision supports leave the fork open and define a controlled sweep against the SH028 station port. The native mesh exceeds the 512-face limit by 440 faces. Ordinary flight admission, stock Showroom inspection and runtime mass remain open. [Source geometry and clearance measurements](CROW-PROTOTYPE-GAMEPLAY-ENVELOPE.md)
+
 ## Stag Liner source envelope
 
 SH035 preserves the two original pearl-teal meshes and uses 26 local supports. SteveMBA verified seven routes, eight structural overlaps and the original SH028 offset lip contact. The full fit bounds are 705 mm detailed and 3,038 mm native. The installed signed Hull Studio exported the exact definition with all 26 groups and seven routes passing. The per-hull Rust contact tests and Showroom qualification remain pending. [Stag Liner source and evidence](STAG-LINER-GAMEPLAY-ENVELOPE.md)
+
+## Sable Liner source envelope candidate
+
+SH012 preserves the original plum-gold detailed and native geometry and 47 local rounded supports, including the open crescent. The independent Air evidence records the opening clearance, aligned SH028 crossing, and offset lip contact; the packed visual retains all 13,488 original detailed corners. Controlled Rust contact and renderer qualification of the reconciled source remain pending. [Sable Liner source and evidence](SABLE-LINER-GAMEPLAY-ENVELOPE.md)
 
 ## Saker source envelope
 

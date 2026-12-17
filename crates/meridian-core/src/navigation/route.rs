@@ -1,4 +1,4 @@
-//! Route planning over G01 stations with implemented travel, docking and refuelling.
+//! Route planning over G01 stations with implemented travel and docking.
 use super::{
     NavigationError, NavigationGrade, OriginalNavigation, PlayerShipId, SystemId,
     persistence::{read_system, write_system},
@@ -7,7 +7,12 @@ use super::{
 use crate::save::{Reader, SaveError, Writer};
 use crate::station_services::CommodityId;
 
-pub const ROUTE_SYSTEMS: [SystemId; 3] = [SystemId::AVENOR, SystemId::LARERIA, SystemId::RENAS];
+pub const ROUTE_SYSTEMS: [SystemId; 4] = [
+    SystemId::AVENOR,
+    SystemId::LARERIA,
+    SystemId::RENAS,
+    SystemId::AELAVIA,
+];
 const INVALID: SaveError = SaveError::InvalidState("navigation computer plan");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,6 +25,7 @@ pub enum RouteError {
     NoFeasibleRoute,
     StalePlan,
     DockRequired,
+    FlightUnavailable,
     Paused,
     Save(SaveError),
 }
@@ -34,6 +40,9 @@ impl core::fmt::Display for RouteError {
             Self::NoFeasibleRoute => "No feasible route with the current fuel and fitted drive",
             Self::StalePlan => "Route has changed; reopen the planner",
             Self::DockRequired => "Dock before setting or clearing a route",
+            Self::FlightUnavailable => {
+                "Route planning requires local flight with an available computer"
+            }
             Self::Paused => "Resume before changing the route",
             Self::Save(error) => return error.fmt(f),
         })
@@ -122,7 +131,8 @@ impl RoutePlan {
         let (origin_fuel, origin_storage_count) = super::unpack_fuel(reader.u16()?)?;
         let stop = reader.u8()?;
         let count = usize::from(reader.u8()?);
-        if !(2..=ROUTE_SYSTEMS.len()).contains(&count) || usize::from(stop) >= count {
+        // Plans contain a direct leg or one intermediate stop.
+        if !(2..=3).contains(&count) || usize::from(stop) >= count {
             return Err(INVALID);
         }
         let mut systems = Vec::with_capacity(count);
@@ -179,6 +189,36 @@ pub struct RouteTradeLeg {
     pub exports: Vec<TradeExportEstimate>,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct BenchmarkRoute {
+    pub preferences: Vec<RoutePreference>,
+    pub systems: Vec<SystemId>,
+    pub distance_ly: f64,
+    pub fuel_units: u16,
+    pub risk: f64,
+    pub gross_opportunities_tenths: u64,
+    pub best_carried_sale_tenths: u64,
+}
+
+/// Original initial-bid estimates. None of these rows carries trade or travel authority.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TradeBenchmark {
+    pub origin: SystemId,
+    pub target: SystemId,
+    pub direct: Option<DirectTradeBenchmark>,
+    pub routes: Vec<BenchmarkRoute>,
+    /// Independent best opportunities, before costs and without a shared cash budget.
+    pub legs: Vec<RouteTradeLeg>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DirectTradeBenchmark {
+    pub carried_delta_tenths: i128,
+    pub estimated_delta_tenths: i128,
+    pub unspent_cash_tenths: u64,
+    pub exports: Vec<TradeExportEstimate>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RouteStatus {
     Ready,
@@ -212,8 +252,28 @@ pub(crate) fn route_station_index(system: SystemId) -> Option<usize> {
         .position(|&candidate| candidate == system)
 }
 
-// Frozen L337 OriginalWorlds/catalogue.json at a11fe169, sorted like ROUTE_SYSTEMS.
-const HOSTILITY: [f64; ROUTE_SYSTEMS.len()] = [0.0, 0.1, 0.2];
+// Original G01 arrival exposure, in the same order as ROUTE_SYSTEMS.
+const ROUTE_EXPOSURE: &[u8; 2_570] = include_bytes!("../../../../assets/legacy/g01.route-exposure");
+
+const HOSTILITY: [f64; ROUTE_SYSTEMS.len()] = {
+    let mut values = [0.0; ROUTE_SYSTEMS.len()];
+    let mut index = 0;
+    while index < values.len() {
+        let system = ROUTE_SYSTEMS[index];
+        let offset = 10 + system.system as usize * 10;
+        let recorded = u16::from_le_bytes([ROUTE_EXPOSURE[offset], ROUTE_EXPOSURE[offset + 1]]);
+        assert!(system.galaxy == 0 && recorded == system.system);
+        let mut encoded = [0; 8];
+        let mut byte = 0;
+        while byte < encoded.len() {
+            encoded[byte] = ROUTE_EXPOSURE[offset + 2 + byte];
+            byte += 1;
+        }
+        values[index] = f64::from_le_bytes(encoded);
+        index += 1;
+    }
+    values
+};
 
 pub(crate) fn route_hop(
     catalogue: &OriginalNavigation,
@@ -233,6 +293,10 @@ pub(crate) fn route_feasible(
 ) -> bool {
     grade != NavigationGrade::Empty
         && path.windows(2).enumerate().all(|(index, hop)| {
+            // Future legs assume a station refill. Aelavia has a solar source only.
+            if index > 0 && hop[0] == SystemId::AELAVIA {
+                return false;
+            }
             let fuel = if index == 0 {
                 first_fuel
             } else {
@@ -251,7 +315,33 @@ pub(crate) fn route_alternatives(
     destination: SystemId,
     economy: &RouteEconomy,
 ) -> Result<Vec<RouteAlternative>, RouteError> {
-    if !ROUTE_SYSTEMS.contains(&origin) || !ROUTE_SYSTEMS.contains(&destination) {
+    scoped_route_alternatives(
+        catalogue,
+        template,
+        origin,
+        destination,
+        economy,
+        &ROUTE_SYSTEMS,
+        TradeRouteScoring::Live,
+    )
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TradeRouteScoring {
+    Live,
+    Historical,
+}
+
+pub(crate) fn scoped_route_alternatives(
+    catalogue: &OriginalNavigation,
+    template: &RoutePlan,
+    origin: SystemId,
+    destination: SystemId,
+    economy: &RouteEconomy,
+    scope: &[SystemId],
+    trade_scoring: TradeRouteScoring,
+) -> Result<Vec<RouteAlternative>, RouteError> {
+    if !scope.contains(&origin) || !scope.contains(&destination) {
         return Err(RouteError::UnsupportedSystem);
     }
     if destination == origin {
@@ -271,8 +361,9 @@ pub(crate) fn route_alternatives(
         return Err(RouteError::RefuelBeforePlanning);
     }
     let paths = std::iter::once(vec![origin, destination]).chain(
-        ROUTE_SYSTEMS
-            .into_iter()
+        scope
+            .iter()
+            .copied()
             .filter(|&via| via != origin && via != destination)
             .map(|via| vec![origin, via, destination]),
     );
@@ -299,7 +390,9 @@ pub(crate) fn route_alternatives(
         RoutePreference::BestCargoSale,
     ] {
         let eligible = candidates.iter().filter(|c| match preference {
-            RoutePreference::TradeOpportunities => c.trade_tenths > 0,
+            RoutePreference::TradeOpportunities => {
+                trade_scoring == TradeRouteScoring::Historical || c.trade_tenths > 0
+            }
             RoutePreference::BestCargoSale => route_station_index(destination)
                 .is_some_and(|index| c.cargo_sale_tenths > economy.sale[index]),
             _ => true,
@@ -309,6 +402,9 @@ pub(crate) fn route_alternatives(
         else {
             continue;
         };
+        if preference == RoutePreference::TradeOpportunities && chosen.trade_tenths == 0 {
+            continue;
+        }
         if let Some(existing) = result
             .iter_mut()
             .find(|candidate| candidate.plan == chosen.plan)

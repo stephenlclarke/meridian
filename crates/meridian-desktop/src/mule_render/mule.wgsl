@@ -1,5 +1,6 @@
 // Kept in lockstep with meridian_core::mule::MULE_PIECES by the shader layout test.
 const MULE_PIECES: u32 = 34u;
+const SOURCE_COLOUR: bool = false;
 struct Piece { range:vec4<u32>, low:vec4<f32>, high:vec4<f32> }
 struct Triangle { a:vec4<f32>, b:vec4<f32>, c:vec4<f32>, normal:vec4<f32> }
 struct Inputs {
@@ -39,6 +40,7 @@ struct Solid {
 }
 @fragment fn solid_fragment(v:Solid)->@location(0) vec4<f32> {
     let texel=textureSample(diffuse,repeat_sampler,v.uv,i32(min(v.layer,2u)));
+    if SOURCE_COLOUR && (v.layer==0xffffffffu || v.layer==3u) { return vec4<f32>(output_color(linear(v.color.rgb)),v.color.a); }
     if v.layer==0xffffffffu {
         let light=normalize(vec3<f32>(-0.3,0.5,-1.0));
         let shade=select(0.48+0.52*max(0.0,dot(normalize(v.normal),light)),1.0,v.emissive==1u);

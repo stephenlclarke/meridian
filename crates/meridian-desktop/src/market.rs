@@ -94,7 +94,8 @@ pub fn service_message(event: station_services::Event) -> Result<String, String>
             credited_tenths,
             ..
         } => ("Sold", commodity, credited_tenths),
-        station_services::Event::Refuelled { paid_tenths, .. } => {
+        station_services::Event::Refuelled { paid_tenths, .. }
+        | station_services::Event::OrbitalRefuelled { paid_tenths, .. } => {
             return Ok(format!(
                 "Paid {}.{} CR for fuel.",
                 paid_tenths / 10,

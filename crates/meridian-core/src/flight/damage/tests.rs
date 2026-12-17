@@ -160,6 +160,122 @@ fn rear_damage_and_true_berth_reset_are_exact_with_retained_weapon_cooldown() {
     assert!(actual.pulse.prepare_discharge().is_err());
 }
 #[test]
+fn elapsed_resource_replay_matches_fixed_ticks_on_both_hulls() {
+    use crate::FlightMode;
+    use crate::flight::weapons::{ENERGY_CAPACITY_HUNDREDTHS, MEDUSA_ENERGY};
+
+    for capacity in [ENERGY_CAPACITY_HUNDREDTHS, MEDUSA_ENERGY] {
+        let medusa = capacity == MEDUSA_ENERGY;
+        let mut full = Pools::default();
+        full.pulse.replay_berth(capacity);
+        let mut damaged = full;
+        damaged.pulse = ok(damaged
+            .pulse
+            .prepare_laser_discharge(crate::OrdinaryWeapon::FrontBeamLaser));
+        damaged.pulse.damage_energy(capacity - 201);
+        damaged.shields.refit(ShieldGrade::AdvancedII);
+        assert_eq!(damaged.shields.absorb(true, 16_000), 16_000);
+        assert_eq!(damaged.shields.absorb(false, 1_500), 1_500);
+
+        for opening in [full, damaged] {
+            for rate in [7, 14, 21, 28] {
+                let medusa_per_second = u64::from(rate / 7) * 470;
+                for start in [0, 1, 59, 61] {
+                    for elapsed in [0, 1, 5, 6, 18, 255, 10_000] {
+                        for berth in [false, true].into_iter().filter(|b| !b || elapsed != 0) {
+                            let mut fixed = opening;
+                            for tick in start..start + elapsed {
+                                let docking = berth && tick + 1 == start + elapsed;
+                                let next = if docking {
+                                    FlightMode::Docked
+                                } else {
+                                    FlightMode::Flight
+                                };
+                                let recharge = if medusa {
+                                    ((tick + 1) * medusa_per_second / 60
+                                        - tick * medusa_per_second / 60)
+                                        as u16
+                                } else {
+                                    rate
+                                };
+                                fixed
+                                    .pulse
+                                    .advance(FlightMode::Flight, next, recharge, capacity);
+                                if docking {
+                                    fixed.shields.fill();
+                                } else {
+                                    fixed.shields.advance_for_hull(tick, 1, medusa);
+                                }
+                            }
+
+                            let mut replayed = opening;
+                            ok(advance_with_rate(
+                                &mut replayed,
+                                start,
+                                elapsed,
+                                rate,
+                                capacity,
+                            ));
+                            if berth {
+                                replayed.pulse.replay_berth(capacity);
+                                replayed.shields.fill();
+                            }
+                            assert_eq!(
+                                replayed, fixed,
+                                "capacity {capacity}, rate {rate}, start {start}, elapsed {elapsed}, berth {berth}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn docked_resource_clock_cannot_advance_after_the_last_physical_berth() {
+    use crate::FlightMode;
+    use crate::flight::missiles::tests::dock;
+    use crate::flight::persistence::{combat_save_len, pulse_save_start};
+    use crate::flight::practice::tests::{launch, step};
+    use crate::navigation::SystemId;
+
+    let mut world = ok(World::new_commander(7806));
+    assert_eq!(world.combat.physical_tick(), 0);
+    launch(&mut world);
+    ok(world.request_jump(SystemId::RENAS, world.snapshot().tick));
+    for _ in 0..crate::navigation::BASIC_SPOOL_TICKS {
+        step(&mut world, 1);
+    }
+    dock(&mut world);
+    let berth_clock = world.combat.physical_tick();
+    assert!(berth_clock > 0);
+    let dock_tick = world.snapshot().tick;
+    step(&mut world, 3);
+    assert_eq!(world.snapshot().mode, FlightMode::Docked);
+    assert_eq!(world.snapshot().tick, dock_tick + 3);
+    assert_eq!(world.combat.physical_tick(), berth_clock);
+
+    let before = ok(world.save_bytes());
+    let restored = ok(World::decode_saved_world(&before));
+    assert_eq!(restored.combat.physical_tick(), berth_clock);
+    let combat_start = pulse_save_start(&world, &before) - combat_save_len(&world);
+    let clock_start = combat_start + 2 * size_of::<u64>();
+    let clock_end = clock_start + size_of::<u64>();
+    assert_eq!(&before[clock_start..clock_end], &berth_clock.to_le_bytes());
+
+    // Advance only the stored physical clock. At berth the pools are full and
+    // an elapsed replay would otherwise leave those numeric values unchanged.
+    let mut altered = before.clone();
+    altered[clock_start..clock_end].copy_from_slice(&(berth_clock + 1).to_le_bytes());
+    let end = altered.len() - size_of::<u64>();
+    let digest = crate::save::checksum(&altered[..end]);
+    altered[end..].copy_from_slice(&digest.to_le_bytes());
+    assert_eq!(world.restore_bytes(&altered), Err(INVALID));
+    assert_eq!(ok(world.save_bytes()), before);
+}
+
+#[test]
 fn hull_overkill_is_saturating_and_npc_cannot_emit_a_new_hit_on_dead_player() {
     let mut events = Vec::new();
     for sequence in 0..5 {
@@ -175,6 +291,10 @@ fn hull_overkill_is_saturating_and_npc_cannot_emit_a_new_hit_on_dead_player() {
     }
     let dead = ok(replay(&events, 1));
     assert!(!dead.pulse.alive());
+    assert_eq!(replay(&events, 2), Err(INVALID));
+    let mut later_berth = events.clone();
+    later_berth.push((2, 0, 0, Effect::Berth));
+    assert_eq!(replay(&later_berth, 2), Err(INVALID));
     events.push((
         1,
         2,
@@ -186,6 +306,13 @@ fn hull_overkill_is_saturating_and_npc_cannot_emit_a_new_hit_on_dead_player() {
     ));
     assert!(replay(&events, 1).is_err());
 }
+#[test]
+fn solar_death_freezes_the_last_physical_tick() {
+    let events = [(4, 4, 0, Effect::SolarFatal)];
+    assert!(!ok(replay(&events, 4)).pulse.alive());
+    assert_eq!(replay(&events, 5), Err(INVALID));
+}
+
 #[test]
 fn huge_elapsed_clock_is_saturating_without_per_tick_replay_and_bad_cadence_refuses() {
     let events = [(
@@ -299,6 +426,279 @@ fn whole_save_byte_limit_refuses_a_real_discharge_before_the_decode_event_bound(
     assert_eq!(world.traffic, traffic);
     assert_eq!(world.damage, damage);
 }
+#[test]
+fn near_capacity_off_route_jump_uses_the_space_from_its_cancelled_route() {
+    use crate::navigation::{NavigationError, SystemId};
+
+    let mut world = ok(World::new_commander(12006));
+    let alternatives = ok(world.route_alternatives(SystemId::RENAS));
+    let plan = &alternatives[0].plan;
+    ok(world.prepare_navigation_route(Some(plan), 0)).commit();
+    crate::flight::practice::tests::launch(&mut world);
+    let tick = world.snapshot().tick;
+    let size = ok(world.encoded_current_size());
+    // Pad only the negative capacity fixture. This synthetic journal is never loaded as a save.
+    let count = (MAX_SAVE_BYTES - size - 20) / 9;
+    world.damage.events = Arc::new(vec![
+        Event {
+            clock: 1,
+            kind: Kind::Pulse
+        };
+        count
+    ]);
+    let remaining = MAX_SAVE_BYTES - ok(world.encoded_current_size());
+    assert!((20..29).contains(&remaining));
+
+    assert_eq!(
+        world.request_jump(SystemId::RENAS, tick),
+        Err(NavigationError::SequenceExhausted)
+    );
+    assert!(world.active_route_progress().is_some());
+    assert!(
+        world
+            .snapshot()
+            .navigation
+            .unwrap_or_else(|| panic!("navigation"))
+            .travel
+            .is_none()
+    );
+    ok(world.request_jump(SystemId::NAVIDOR, tick));
+    assert!(world.active_route_progress().is_none());
+    assert!(ok(world.encoded_current_size()) <= MAX_SAVE_BYTES);
+}
+
+#[test]
+fn near_capacity_off_route_jump_preserves_the_route_if_the_arrival_receipt_cannot_fit() {
+    use crate::flight::NavigationTradeAction;
+    use crate::navigation::{NavigationError, SystemId};
+    use crate::station_services::{Command, CommodityId};
+
+    let mut world = ok(World::new_commander(12007));
+    for action in [
+        NavigationTradeAction::Accept,
+        NavigationTradeAction::Plan {
+            destination: SystemId::RENAS,
+            commodity: CommodityId::Food,
+        },
+    ] {
+        let review = ok(world.review_navigation_trade(action, world.snapshot().tick));
+        ok(world.step(crate::FlightInput::default()));
+        let tick = world.snapshot().tick;
+        ok(world.prepare_navigation_trade(review, tick)).commit();
+    }
+    let tick = world.snapshot().tick;
+    ok(world.request_station_service(Command::BuyCommodity(CommodityId::Food), tick));
+    let alternatives = ok(world.route_alternatives(SystemId::RENAS));
+    ok(world.prepare_navigation_route(Some(&alternatives[0].plan), tick)).commit();
+    crate::flight::practice::tests::launch(&mut world);
+    let size = ok(world.encoded_current_size());
+    let count = (MAX_SAVE_BYTES - size - 20) / 9;
+    // Pad only the negative capacity fixture, as in the successful off-route control.
+    world.damage.events = Arc::new(vec![
+        Event {
+            clock: 1,
+            kind: Kind::Pulse
+        };
+        count
+    ]);
+    let before = ok(world.unchecked_test_save());
+    let tick = world.snapshot().tick;
+    assert_eq!(
+        world.request_jump(SystemId::NAVIDOR, tick),
+        Err(NavigationError::SequenceExhausted)
+    );
+    assert!(world.active_route_progress().is_some());
+    assert_eq!(ok(world.unchecked_test_save()), before);
+}
+
+#[test]
+fn near_capacity_jump_accounts_for_mining_expiry_and_practice_retirement() {
+    use crate::flight::practice::tests::{consent, launch};
+    use crate::navigation::{BASIC_SPOOL_TICKS, CompletedJump, NavigationError, SystemId};
+
+    let mut practice = ok(World::new_commander(611));
+    consent(&mut practice);
+    launch(&mut practice);
+    assert!(
+        practice
+            .practice
+            .is_some_and(|range| range.has_live_beacons())
+    );
+    let mining = crate::flight::mining::tests::with_depleted_asteroid();
+    for mut world in [practice, mining] {
+        let growth = CompletedJump::ENCODED_SIZE + 2 * size_of::<u64>();
+        let size = ok(world.encoded_current_size());
+        let original = Arc::clone(&world.damage.events);
+        let count = (MAX_SAVE_BYTES - size - growth) / 9 + 1;
+        Arc::make_mut(&mut world.damage.events).extend(std::iter::repeat_n(
+            Event {
+                clock: 1,
+                kind: Kind::Pulse,
+            },
+            count,
+        ));
+        let tick = world.snapshot().tick;
+        let before = ok(world.unchecked_test_save());
+        assert_eq!(
+            world.request_jump(SystemId::RENAS, tick),
+            Err(NavigationError::SequenceExhausted)
+        );
+        assert_eq!(ok(world.unchecked_test_save()), before);
+
+        // Give this same boundary fixture room for the mandatory receipt. Its
+        // synthetic padding is removed before checking the actual recorded arrival.
+        Arc::make_mut(&mut world.damage.events).pop();
+        ok(world.request_jump(SystemId::RENAS, tick));
+        for _ in 0..BASIC_SPOOL_TICKS {
+            ok(world.step(crate::FlightInput::default()));
+        }
+        assert!(ok(world.encoded_current_size()) <= MAX_SAVE_BYTES);
+        world.damage.events = original;
+        assert!(
+            world.mining.expiry_receipts().next().is_some()
+                || world
+                    .practice
+                    .is_some_and(|range| range.missile_retired_at(world.snapshot().tick))
+        );
+        ok(world.save_bytes());
+    }
+}
+
+#[test]
+fn near_capacity_jump_credits_the_beacon_lock_released_on_arrival() {
+    use crate::flight::practice::tests::{consent, launch};
+    use crate::navigation::{BASIC_SPOOL_TICKS, SystemId};
+
+    let mut world = ok(World::new_commander(611));
+    consent(&mut world);
+    launch(&mut world);
+    let target = world
+        .practice_snapshot()
+        .and_then(|practice| practice.beacons)
+        .unwrap_or_else(|| panic!("live practice beacons"))[0]
+        .id;
+    let tick = world.snapshot().tick;
+    ok(world.request_missile_lock(Some(target), tick));
+
+    let original = Arc::clone(&world.damage.events);
+    let room = crate::flight::NavigationState::PENDING_PAYLOAD_BYTES;
+    let padding = MAX_SAVE_BYTES - ok(world.encoded_current_size()) - room;
+    // The padding is synthetic. Wide contact rows add 28 bytes over a
+    // nine-byte pulse row, so they let this fixture hit the exact byte boundary.
+    let wide = padding % 9;
+    let narrow = (padding - 37 * wide) / 9;
+    let events = Arc::make_mut(&mut world.damage.events);
+    events.extend(std::iter::repeat_n(
+        Event {
+            clock: 1,
+            kind: Kind::MountedContact(
+                crate::FlightView::Front,
+                crate::OrdinaryWeapon::FrontPulseLaser,
+                [0; 7],
+            ),
+        },
+        wide,
+    ));
+    events.extend(std::iter::repeat_n(
+        Event {
+            clock: 1,
+            kind: Kind::Pulse,
+        },
+        narrow,
+    ));
+    assert_eq!(MAX_SAVE_BYTES - ok(world.encoded_current_size()), room);
+
+    ok(world.request_jump(SystemId::RENAS, tick));
+    assert_eq!(MAX_SAVE_BYTES - ok(world.encoded_current_size()), 0);
+
+    // Preflight a discharge candidate that invalidates its lock. Removing the
+    // 18-byte lock spends five bytes of arrival credit. A nine-byte event leaves four.
+    let mut damage = world.damage.clone();
+    Arc::make_mut(&mut damage.events).push(Event {
+        clock: 1,
+        kind: Kind::Pulse,
+    });
+    let mut missiles = world.missiles.clone();
+    world.clear_missing_missile_lock(&mut missiles, &world.traffic, world.practice, false);
+    assert_eq!(
+        world.check_fire_combat_capacity(
+            &world.traffic,
+            &damage,
+            &world.combat,
+            &world.pulse,
+            &missiles,
+            world.practice,
+        ),
+        Ok(4)
+    );
+
+    for _ in 0..BASIC_SPOOL_TICKS {
+        ok(world.step(crate::FlightInput::default()));
+    }
+    assert_eq!(world.missile_snapshot().and_then(|m| m.lock), None);
+    world.damage.events = original;
+    assert_eq!(
+        world
+            .snapshot()
+            .navigation
+            .map(|navigation| navigation.system),
+        Some(SystemId::RENAS)
+    );
+    ok(world.save_bytes());
+}
+
+#[test]
+fn near_capacity_jump_refuses_a_new_npc_lock_without_spending_the_arrival_reserve() {
+    use crate::flight::practice::tests::launch;
+    use crate::navigation::{BASIC_SPOOL_TICKS, SystemId};
+
+    let mut world = ok(World::new_commander(12005));
+    launch(&mut world);
+    crate::flight::missiles::tests::stop(&mut world);
+    crate::flight::missiles::tests::fly_axis(&mut world, 0, -600.0, 10.0);
+    let trader = loop {
+        if let Some(trader) = world.traffic_snapshot().and_then(|traffic| {
+            traffic
+                .actors
+                .into_iter()
+                .find(|actor| actor.population == crate::traffic::Population::Trader)
+        }) {
+            break trader.id;
+        }
+        assert!(world.snapshot().tick < 3000, "trader should launch");
+        ok(world.step(crate::FlightInput::default()));
+    };
+    let tick = world.snapshot().tick;
+    ok(world.request_jump(SystemId::RENAS, tick));
+    let count = (MAX_SAVE_BYTES - ok(world.encoded_current_size())) / 9;
+    let original = Arc::clone(&world.damage.events);
+    Arc::make_mut(&mut world.damage.events).extend(std::iter::repeat_n(
+        Event {
+            clock: 1,
+            kind: Kind::Pulse,
+        },
+        count,
+    ));
+    let before = ok(world.unchecked_test_save());
+    assert_eq!(
+        world.request_npc_missile_lock(Some(trader), tick),
+        Err(crate::MissileError::SequenceExhausted)
+    );
+    assert_eq!(ok(world.unchecked_test_save()), before);
+    for _ in 0..BASIC_SPOOL_TICKS {
+        ok(world.step(crate::FlightInput::default()));
+    }
+    world.damage.events = original;
+    assert_eq!(
+        world
+            .snapshot()
+            .navigation
+            .map(|navigation| navigation.system),
+        Some(SystemId::RENAS)
+    );
+    ok(world.save_bytes());
+}
+
 #[test]
 fn byte_capacity_failed_native_npc_step_keeps_player_attacker_market_tick_and_receipts() {
     let mut world = ok(World::new_commander(12001));

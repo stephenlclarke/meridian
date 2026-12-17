@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "passenger-mission-composition",
+  "kind": "inverse",
+  "undoBefore": [
+    "freight-cargo-bay-history",
+    "freight-legacy-board-authority",
+    "g11-external-isolation",
+    "trade-lesson-review-repair"
+  ],
+  "undoAfter": [],
+  "manifest": "integration/passenger-mission-composition/PROTECTED-CORE-INVERSE.json",
+  "base": "abfb645d3113fd4484d162b41444bb87f3e3fd78",
+  "sha256": "6e2fe9a31da7a9344f20b41db947208e148791b1a9fef7b44b74caf715c2d572",
+  "label": "G05, G08, G10 and G14 protected source composition"
+}

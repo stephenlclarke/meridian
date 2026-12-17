@@ -4,7 +4,7 @@ use meridian_core::{
     TargetIdentity, TargetingViewport, World,
     docking::Vec3,
     equipment::{TargetingTier, WorkTargetId},
-    mining::{ASTEROID_FACES, AsteroidSnapshot, OreSnapshot},
+    mining::{AsteroidSnapshot, OreSnapshot},
     navigation::SystemId,
     station_services::{Command, CommodityId},
 };
@@ -254,31 +254,30 @@ fn verify_fragment(world: &World, rock: AsteroidSnapshot, ore: OreSnapshot) {
     assert!(ore.released_tick <= world.snapshot().tick);
     assert_eq!(ore.velocity, Vec3::new(0.0, 2.0, 3.0));
     assert_eq!(world.mining_collection_target(rock.id), Some(ore));
+    assert_eq!(ore.mass_kg(), 1000.0);
     let p = ore.position;
-    // The same approved Meridian six-vertex fragment consumed by the ordinary renderer.
-    // This verifies the projected body, not actual screen rendering.
     assert_eq!(
         ore.vertices(),
         [
-            Vec3::new(p.x + 7.0, p.y + 1.0, p.z - 2.0),
-            Vec3::new(p.x - 5.0, p.y - 1.0, p.z + 2.0),
-            Vec3::new(p.x + 1.0, p.y + 10.0, p.z + 1.0),
-            Vec3::new(p.x - 2.0, p.y - 6.0, p.z - 1.0),
-            Vec3::new(p.x + 2.0, p.y + 3.0, p.z + 6.0),
-            Vec3::new(p.x - 1.0, p.y, p.z - 8.0),
+            Vec3::new(p.x, p.y + 48.0, p.z),
+            Vec3::new(p.x - 45.0, p.y, p.z),
+            Vec3::new(p.x, p.y, p.z - 45.0),
+            Vec3::new(p.x + 45.0, p.y, p.z),
+            Vec3::new(p.x, p.y, p.z + 45.0),
+            Vec3::new(p.x, p.y - 40.0, p.z),
         ]
     );
     assert_eq!(
-        ASTEROID_FACES,
+        ore.faces(),
         [
-            [0, 2, 4],
-            [2, 1, 4],
-            [1, 3, 4],
-            [3, 0, 4],
-            [2, 0, 5],
-            [1, 2, 5],
-            [3, 1, 5],
-            [0, 3, 5]
+            [0, 2, 1],
+            [0, 3, 2],
+            [0, 4, 3],
+            [0, 1, 4],
+            [5, 1, 2],
+            [5, 2, 3],
+            [5, 3, 4],
+            [5, 4, 1],
         ]
     );
 }
@@ -490,8 +489,7 @@ fn verify_manual_marks_actual_released_fragment(mut world: World) {
     panic!("real paid branch never released the ore for manual marker regression");
 }
 
-#[test]
-fn earned_mining_select_once_delivers_one_real_ore_unit_and_retains_it_on_continue() {
+fn paid_mining_fit() -> (World, u64, u64) {
     let mut world = market_funded(ok(World::new_commander(16844)));
     let basic = ModuleKind::Targeting(TargetingTier::Basic);
     buy_fitted(
@@ -546,9 +544,105 @@ fn earned_mining_select_once_delivers_one_real_ore_unit_and_retains_it_on_contin
         tick,
     ));
     assert_eq!(ok(world.prepare_module(review, tick)).commit(), pulse.id);
+    (world, mining.id, pulse.id)
+}
+
+/// Explicit evidence-only exporter. It uses the passing public gameplay journey and
+/// refuses an existing path; ordinary test runs cannot create or touch profile files.
+#[test]
+#[ignore = "explicit isolated native verification checkpoint export"]
+fn stage_earned_mining_metal_checkpoints() {
+    use std::{fs, io::Write, path::PathBuf};
+    let root = PathBuf::from(some(std::env::var_os("MERIDIAN_MINING_CHECKPOINT_DIR")));
+    assert!(root.is_absolute(), "checkpoint directory must be absolute");
+    assert!(!ok(root.try_exists()), "checkpoint directory must be new");
+
+    let (mut world, _, pulse) = paid_mining_fit();
+    let cash = some(world.credits_tenths());
+    let rock = launch_mining(&mut world);
+    let held = some(world.commodity_quantity(rock.commodity));
+    let rock_id = WorkTargetId::Asteroid(rock.id);
+    select_scanner_work(&mut world, rock_id);
+    let mut stages: Vec<(&str, Vec<u8>, WorkTargetId)> = Vec::new();
+    for _ in 0..12000 {
+        ok(world.step(FlightInput::default()));
+        let belt = some(world.mining_belt_snapshot());
+        let source = belt.bodies[0];
+        if stages.is_empty()
+            && source.remaining_energy > 0.0
+            && source.remaining_energy < rock.energy
+        {
+            assert!(belt.pending_ore.is_empty());
+            stages.push(("pre-fracture", ok(world.save_bytes()), rock_id));
+        }
+        if let Some(fragment) = belt
+            .physical_ore
+            .iter()
+            .find(|ore| ore.id.asteroid() == rock.id)
+            .copied()
+        {
+            assert_eq!(stages.len(), 1);
+            assert_eq!(source.remaining_energy, 0.0);
+            assert_eq!(world.commodity_quantity(rock.commodity), Some(held));
+            verify_fragment(&world, rock, fragment);
+            stages.push((
+                "released-fragment",
+                ok(world.save_bytes()),
+                WorkTargetId::Ore(fragment.id),
+            ));
+            break;
+        }
+    }
+    assert_eq!(stages.len(), 2);
+
+    for (name, bytes, target) in &stages {
+        let mut cold = ok(World::from_save_bytes(bytes));
+        assert_eq!(cold.credits_tenths(), Some(cash));
+        assert_eq!(cold.commodity_quantity(rock.commodity), Some(held));
+        assert_eq!(cold.target_filter(), TargetFilter::Ships);
+        assert!(cold.targeting_snapshot().is_none());
+        assert!(cold.automatic_work_status().is_none());
+        assert_eq!(ok(cold.cycle_target_filter()), TargetFilter::Mining);
+        select_scanner_work(&mut cold, *target);
+        for _ in 0..12000 {
+            ok(cold.step(FlightInput::default()));
+            if cold.commodity_quantity(rock.commodity) == Some(held + 1) {
+                break;
+            }
+        }
+        assert_eq!(
+            cold.commodity_quantity(rock.commodity),
+            Some(held + 1),
+            "cold reselect failed for {name}: {:?}",
+            cold.automatic_work_status()
+        );
+        assert_eq!(cold.credits_tenths(), Some(cash));
+        assert!(some(cold.mining_belt_snapshot()).pending_ore.is_empty());
+        assert_eq!(some(cold.pulse_laser_snapshot()).fitted_item_id, pulse);
+    }
+
+    ok(fs::create_dir(&root));
+    for (name, bytes, _) in stages {
+        let directory = root.join(name);
+        ok(fs::create_dir(&directory));
+        let path = directory.join("commander.meridian");
+        let mut file = ok(fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path));
+        ok(file.write_all(&bytes));
+        ok(file.sync_all());
+        assert_eq!(ok(fs::read(&path)), bytes);
+        println!("Earned checkpoint {name}: {}", path.display());
+    }
+}
+
+#[test]
+fn earned_mining_select_once_delivers_one_real_ore_unit_and_retains_it_on_continue() {
+    let (mut world, mining, pulse) = paid_mining_fit();
     let paid_cash = world.credits_tenths();
     let paid_equipment = some(world.modular_equipment_snapshot());
-    assert_eq!(some(world.pulse_laser_snapshot()).fitted_item_id, pulse.id);
+    assert_eq!(some(world.pulse_laser_snapshot()).fitted_item_id, pulse);
     assert!(world.fitted_mining_tool().is_none());
 
     // Refusal and manual cancellation each start from the same paid fit.
@@ -556,11 +650,7 @@ fn earned_mining_select_once_delivers_one_real_ore_unit_and_retains_it_on_contin
     let docked_save = ok(world.save_bytes());
     verify_mining_contact_cycle(ok(World::from_save_bytes(&docked_save)));
     refuse_missing_scoops(ok(World::from_save_bytes(&docked_save)));
-    verify_manual_override(
-        ok(World::from_save_bytes(&docked_save)),
-        mining.id,
-        pulse.id,
-    );
+    verify_manual_override(ok(World::from_save_bytes(&docked_save)), mining, pulse);
     verify_manual_marks_actual_released_fragment(ok(World::from_save_bytes(&docked_save)));
 
     let rock = launch_mining(&mut world);
@@ -588,12 +678,22 @@ fn earned_mining_select_once_delivers_one_real_ore_unit_and_retains_it_on_contin
         assert_eq!(world.commodity_quantity(rock.commodity), Some(held));
         assert_eq!(world.credits_tenths(), paid_cash);
         if let Some(tool) = world.fitted_mining_tool() {
-            assert_eq!(tool.item, mining.id);
+            assert_eq!(tool.item, mining);
             witnessed_mining_tool = true;
         }
         let belt = some(world.mining_belt_snapshot());
-        if let Some(ore) = belt
+        if let Some(released) = belt
             .pending_ore
+            .iter()
+            .find(|ore| ore.released_tick == world.snapshot().tick)
+        {
+            assert_eq!(released.id.asteroid(), rock.id);
+            assert!(belt.physical_ore.is_empty());
+            assert!(world.mining_collection_target(rock.id).is_none());
+            assert_eq!(some(world.targeting_snapshot()).tracked_fragment, None);
+        }
+        if let Some(ore) = belt
+            .physical_ore
             .iter()
             .find(|ore| ore.id.asteroid() == rock.id)
             .copied()
@@ -607,7 +707,7 @@ fn earned_mining_select_once_delivers_one_real_ore_unit_and_retains_it_on_contin
                     .count(),
                 1
             );
-            assert_eq!(some(world.fitted_mining_tool()).item, mining.id);
+            assert_eq!(some(world.fitted_mining_tool()).item, mining);
             verify_fragment(&world, rock, ore);
             assert_eq!(
                 some(world.targeting_snapshot()).tracked_fragment,
@@ -650,7 +750,7 @@ fn earned_mining_select_once_delivers_one_real_ore_unit_and_retains_it_on_contin
     let retained_equipment = some(world.modular_equipment_snapshot());
     assert_eq!(retained_equipment.items, paid_equipment.items);
     assert!(retained_equipment.fit_revision > paid_equipment.fit_revision);
-    assert_eq!(some(world.pulse_laser_snapshot()).fitted_item_id, pulse.id);
+    assert_eq!(some(world.pulse_laser_snapshot()).fitted_item_id, pulse);
     assert!(world.fitted_mining_tool().is_none());
 
     let saved = ok(world.save_bytes());

@@ -71,6 +71,64 @@ impl World {
                         "sealed-dispatch-family-trace",
                     )
                 }),
+            self.earned_charter_clue(crate::CharterSource::ConvoyWatch)
+                .and_then(|r| {
+                    BaseClue::from_receipt(
+                        "l337.wayfarer-service/convoy-watch",
+                        "exchange-service-convoy-watch",
+                        r,
+                    )
+                }),
+            self.earned_charter_clue(crate::CharterSource::GlassMeridian)
+                .and_then(|r| BaseClue::from_receipt("l337.glass-meridian", "meridian-offset", r)),
+            (self.mutual_contribution_count() > 0).then_some(BaseClue::new(
+                "l337.contract/mutual-contribution",
+                "mutual-contribution-family-trace",
+            )),
+            self.recorder_complete().then_some(BaseClue::new(
+                "l337.wayfarer-service/record-recovery",
+                "exchange-service-record-recovery",
+            )),
+            self.field_relief_completed().then_some(BaseClue::new(
+                "l337.wayfarer-service/field-relief",
+                "exchange-service-field-relief",
+            )),
+            self.repair_loop_completed().then_some(BaseClue::new(
+                "l337.wayfarer-service/repair-loop",
+                "exchange-service-repair-loop",
+            )),
+            self.seed_transfer_completed().then_some(BaseClue::new(
+                "l337.wayfarer-service/seed-transfer",
+                "exchange-service-seed-transfer",
+            )),
+            self.clinic_family_completed().then_some(BaseClue::new(
+                "l337.wayfarer-service/cold-chain",
+                "exchange-service-cold-chain",
+            )),
+            self.defensive_snapshot().first_success.map(|_| {
+                BaseClue::new(
+                    "l337.training/defensive-flight",
+                    "defensive-flight-family-trace",
+                )
+            }),
+            self.isolation_clue().then_some(BaseClue::new(
+                "l337.contract/isolation-work",
+                "isolation-work-family-trace",
+            )),
+            self.pell_clue().then_some(BaseClue::new(
+                "l337.contract/identified-salvage",
+                "identified-salvage-family-trace",
+            )),
+            self.extraction_clue().then_some(BaseClue::new(
+                "l337.contract/measured-extraction",
+                "measured-extraction-family-trace",
+            )),
+            self.survey_receipt_earned().then(|| {
+                BaseClue::new(
+                    "l337.contract/consented-survey",
+                    "consented-survey-family-trace",
+                )
+            }),
             self.mission_snapshot()
                 .and_then(|snapshot| snapshot.freight.clue)
                 .map(|award| BaseClue::new(award.source_id(), award.clue_id())),
@@ -96,6 +154,37 @@ impl World {
                     BaseClue::from_receipt(
                         "l337.contract/cabin-journey",
                         "cabin-journey-family-trace",
+                        receipt.clue_id()?,
+                    )
+                }),
+            self.evacuation_passengers()
+                .and_then(|snapshot| snapshot.terminal)
+                .filter(|receipt| {
+                    receipt.dock.owner().seed() == owner && receipt.dock.ship().ordinal() == hull
+                })
+                .and_then(|receipt| {
+                    BaseClue::from_receipt(
+                        "l337.contract/orbital-evacuation",
+                        "orbital-evacuation-family-trace",
+                        receipt.clue_id()?,
+                    )
+                }),
+            self.custody_rescue()
+                .and_then(|snapshot| snapshot.clue)
+                .and_then(|receipt| {
+                    BaseClue::from_receipt(
+                        "l337.contract/custody-rescue",
+                        "custody-rescue-family-trace",
+                        receipt,
+                    )
+                }),
+            self.outlook_passengers()
+                .and_then(|snapshot| snapshot.clue)
+                .filter(|receipt| receipt.owner == owner && receipt.hull == hull)
+                .and_then(|receipt| {
+                    BaseClue::from_receipt(
+                        "l337.contract/orbital-outlook",
+                        "orbital-outlook-family-trace",
                         receipt.clue_id()?,
                     )
                 }),

@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "g09-identified-salvage",
+  "undoBefore": [
+    "freight-cargo-bay-history",
+    "freight-legacy-board-authority",
+    "g12-measured-extraction",
+    "trade-lesson-review-repair"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/g09-identified-salvage/PROTECTED-CORE-INVERSE.json",
+  "sha256": "71550c5704a3d59e6b6596ca7e63cb07fdd1e43ba9a6cd28896379ea47a00472",
+  "base": "670429cc6a895f829a17d04a4d17624b61bd46eb",
+  "label": "Identified salvage"
+}

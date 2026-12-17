@@ -24,6 +24,9 @@ pub enum Action {
     TradeLessonDetails,
     MarketTradeLesson(CommodityId),
     ChartTradeLesson(SystemId),
+    DefensiveReview,
+    DefensiveClose,
+    DefensiveDetails,
     ReviewFlightLesson,
     CancelFlightLesson,
     FlightLessonDetails,
@@ -101,8 +104,11 @@ impl MissionDetails {
 pub struct Session {
     job: Option<JobId>,
     pending: Option<(Review, Choice)>,
+    pub(crate) c08_review: Option<meridian_core::InductionReview>,
     pub(crate) pending_trade: Option<NavigationTradeReview>,
     show_trade_lesson: bool,
+    pub(crate) pending_defensive: Option<meridian_core::DefensiveReview>,
+    defensive_details: bool,
     pub(crate) pending_flight: Option<FlightReceptionReview>,
     show_flight_lesson: bool,
     pub(crate) pending_practice: Option<PracticeSelection>,
@@ -118,8 +124,11 @@ impl Default for Session {
         Self {
             job: None,
             pending: None,
+            c08_review: None,
             pending_trade: None,
             show_trade_lesson: false,
+            pending_defensive: None,
+            defensive_details: false,
             pending_flight: None,
             show_flight_lesson: false,
             pending_practice: None,
@@ -143,8 +152,11 @@ impl Session {
     }
 
     pub fn invalidate(&mut self) {
+        self.c08_review = None;
         self.pending_trade = None;
         self.show_trade_lesson = false;
+        self.pending_defensive = None;
+        self.defensive_details = false;
         self.pending_flight = None;
         self.show_flight_lesson = false;
         self.pending = None;
@@ -366,6 +378,9 @@ impl Session {
         if self.pending_trade.take().is_some() && matches!(action, Action::Back) {
             return Ok("Trade lesson review cancelled.".into());
         }
+        if self.pending_defensive.take().is_some() && matches!(action, Action::Back) {
+            return Ok("Defensive flight review cancelled".into());
+        }
         if self.pending_flight.take().is_some() && matches!(action, Action::Back) {
             return Ok("Flight lesson review cancelled.".into());
         }
@@ -398,6 +413,27 @@ impl Session {
                 }
                 self.show_trade_lesson = true;
                 Ok("Navigation and trade lesson. R reviews the next station action.".into())
+            }
+            Action::DefensiveDetails => {
+                self.invalidate();
+                self.defensive_details = true;
+                Ok("Defensive flight course".into())
+            }
+            Action::DefensiveReview | Action::DefensiveClose => {
+                self.invalidate();
+                let kind = if matches!(action, Action::DefensiveClose) {
+                    meridian_core::DefensiveAction::Close
+                } else if world.defensive_snapshot().active {
+                    meridian_core::DefensiveAction::Receive
+                } else {
+                    meridian_core::DefensiveAction::Accept
+                };
+                self.pending_defensive = Some(
+                    world
+                        .review_defensive(kind, world.snapshot().tick)
+                        .map_err(|e| e.to_string())?,
+                );
+                Ok(crate::defensive_lesson::title(kind).into())
             }
             Action::ReviewFlightLesson | Action::CancelFlightLesson => {
                 self.review_flight_lesson(world, action)
@@ -633,6 +669,16 @@ impl Session {
                 objective.available_source_units,
                 objective.completed_jobs
             ));
+            if let Some(systems) = world.logged_main_station_systems() {
+                lines.push(format!(
+                    "MAIN ORBITALS VISITED: {} | SHIP TYPES IDENTIFIED: {}",
+                    systems.len(),
+                    world.identified_ship_count()
+                ));
+            }
+            if world.glass_meridian_accepted() {
+                lines.push("VENN COMMISSION | Read both certified clocks at Renas.".into());
+            }
             if let Some(ledger) = world.practice_ledger_snapshot() {
                 let count = |outcome| {
                     ledger
@@ -873,6 +919,8 @@ impl Session {
     pub fn help_review(&self) -> Option<&'static str> {
         if self.pending_trade.is_some() {
             Some("Trade lesson review")
+        } else if self.pending_defensive.is_some() {
+            Some("Defensive flight review")
         } else if self.pending_flight.is_some() {
             Some("Flight lesson review")
         } else if self.pending_practice.is_some() {
@@ -887,6 +935,7 @@ impl Session {
     pub(crate) fn hud_panel_open(&self) -> bool {
         self.help_review().is_some()
             || self.show_trade_lesson
+            || self.defensive_details
             || self.show_flight_lesson
             || self.mission_details.is_some()
             || self.equipment_open
@@ -904,6 +953,7 @@ impl Session {
                 SystemId::AVENOR => "AVENOR",
                 SystemId::RENAS => "RENAS",
                 SystemId::LARERIA => "LARERIA",
+                SystemId::AELAVIA => "AELAVIA",
                 _ => "UNKNOWN SYSTEM",
             })
             .unwrap_or("NO COMMANDER");
@@ -940,6 +990,16 @@ impl Session {
             );
             return lines;
         }
+        if let Some(r) = self.pending_defensive {
+            lines.push(crate::defensive_lesson::title(r.action()).into());
+            append_paragraph(&mut lines, crate::defensive_lesson::terms(r.action()));
+            lines.push("Enter confirms and saves | B goes back".into());
+            return lines;
+        }
+        if self.defensive_details {
+            lines.extend(crate::defensive_lesson::details(world));
+            return lines;
+        }
         if self.append_flight_lesson_panel(world, &mut lines) {
             return lines;
         }
@@ -966,6 +1026,44 @@ impl Session {
                 append_paragraph(&mut lines, &error);
             }
             return lines;
+        }
+        for (serial, operation) in world.held_repair_units() {
+            let state = if operation.is_some() {
+                "relay restored | return to Cedamar"
+            } else {
+                "open relay | Celalen workshop"
+            };
+            lines.push(format!("Repair loan {serial} | 2 t | {state}"));
+        }
+        if let Some(units) = world.held_relief_materials() {
+            lines.push("Field relief | four original one-tonne materials".to_owned());
+            lines.push(format!(
+                "{:016x}  {:016x}  {:016x}  {:016x}",
+                units[0], units[1], units[2], units[3]
+            ));
+        }
+        if let Some(
+            meridian_core::station::remote_utility::ResidentLocation::UnobservedAfterStationLoss(_),
+        ) = world
+            .remote_utility_resident()
+            .map(|person| person.location)
+        {
+            lines.push("Dhole Haven lost | resident engineer unaccounted for".to_owned());
+            if world.held_relief_materials().is_some() {
+                lines.push("Return the four original materials at Avenor".to_owned());
+            }
+        }
+        if let Some((serial, ticks)) = world.oldest_seed_lot() {
+            lines.push(format!(
+                "Seed lot {serial} | Oren Hale, Cedamar | {} seconds remaining",
+                ticks.div_ceil(60)
+            ));
+        }
+        if let Some((serial, ticks)) = world.oldest_clinic_sample() {
+            lines.push(format!(
+                "Clinic sample {serial} | Celalen main orbital | {} seconds remaining",
+                ticks.div_ceil(60)
+            ));
         }
         append_missile_panel(world, snapshot.mode, &mut lines);
         if let Some(line) = practice_line(world) {

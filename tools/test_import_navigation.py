@@ -2,6 +2,7 @@
 import hashlib
 import importlib.util
 import json
+import math
 from pathlib import Path
 import struct
 import tempfile
@@ -39,8 +40,8 @@ class NavigationImportTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'hash mismatch'):
                 IMPORTER.read_blob(ROOT)
 
-    def test_packaged_g01_bytes_hash_names_coordinates_and_notice_match(self):
-        manifest = json.loads((ROOT / 'assets/legacy/navigation-manifest.json').read_text())
+    def read_packaged_galaxy(self, manifest_name):
+        manifest = json.loads((ROOT / 'assets/legacy' / manifest_name).read_text())
         raw = (ROOT / manifest['output']).read_bytes()
         self.assertEqual(manifest['sourceRevision'], IMPORTER.REVISION)
         self.assertEqual(manifest['sourceSHA256'], IMPORTER.SOURCE_SHA)
@@ -58,8 +59,43 @@ class NavigationImportTests(unittest.TestCase):
             self.assertEqual(identifier, expected)
             rows.append((name, x, y))
         self.assertEqual(offset, len(raw))
+        return manifest, rows
+
+    def test_packaged_g01_bytes_hash_names_coordinates_and_notice_match(self):
+        _, rows = self.read_packaged_galaxy('navigation-manifest.json')
         self.assertEqual(rows[7], ('Avenor', 52.4955, 51.0662))
         self.assertEqual(rows[185], ('Renas', 54.3368, 48.2497))
+
+    def test_packaged_g02_matches_pinned_bytes_and_hollow_manifest_route(self):
+        manifest, rows = self.read_packaged_galaxy('g02-navigation-manifest.json')
+        self.assertEqual(manifest['galaxy'], 1)
+        self.assertEqual(
+            manifest['outputSHA256'],
+            '6f9c58237f2d4d7defa95f674507537c95733bb14e25a3052112b67c65592f69',
+        )
+        self.assertEqual(rows[120], ('Narargan', 28.9949, 23.0154))
+        self.assertEqual(rows[113], ('Garrivek', 29.7449, 24.7129))
+        self.assertEqual(rows[27], ('Torenran', 28.0646, 21.378))
+        self.assertEqual(rows[182], ('Haldator', 31.6581, 21.0572))
+        self.assertEqual(rows[34], ('Durenran', 27.7887, 26.7368))
+        route = [120, 113, 27, 182, 34, 182, 113, 27, 120]
+        debits = [round(10 * math.dist(rows[a][1:], rows[b][1:])) for a, b in zip(route, route[1:])]
+        self.assertEqual(debits, [19, 37, 36, 69, 69, 41, 37, 19])
+
+    def test_each_galaxy_keeps_its_own_identity_and_original_world_names(self):
+        _, first = self.read_packaged_galaxy('navigation-manifest.json')
+        names = {row[0] for row in first}
+        for galaxy in range(1, 8):
+            with self.subTest(galaxy=galaxy):
+                label = f'g{galaxy + 1:02d}'
+                manifest, rows = self.read_packaged_galaxy(f'{label}-navigation-manifest.json')
+                self.assertEqual(manifest['galaxy'], galaxy)
+                self.assertEqual(manifest['output'], f'assets/legacy/{label}.navigation')
+                local_names = {row[0] for row in rows}
+                self.assertEqual(len(local_names), 256)
+                self.assertTrue(names.isdisjoint(local_names))
+                names.update(local_names)
+        self.assertEqual(len(names), 2048)
 
 
 if __name__ == '__main__':

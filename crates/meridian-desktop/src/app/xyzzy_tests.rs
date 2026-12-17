@@ -63,6 +63,59 @@ fn secret_menu_requires_explicit_chord_and_confirmation_and_cancel_never_grants(
 }
 
 #[test]
+fn legacy_xyzzy_catalogue_is_read_only_and_returns_to_the_same_action() {
+    let directory = TestDirectory::new();
+    let mut app = app(&directory);
+    let before = ok(app.game.world.save_bytes());
+    menu(&mut app);
+    press(&mut app, KeyCode::ArrowDown);
+    let current = app
+        .xyzzy
+        .as_ref()
+        .unwrap_or_else(|| panic!("menu"))
+        .action();
+    press(&mut app, KeyCode::KeyD);
+    let selected = app.xyzzy.as_ref().unwrap_or_else(|| panic!("catalogue"));
+    assert!(selected.catalogue_open());
+    let panel = selected.panel(&app.game.world, None);
+    assert_eq!(panel.title, "XYZZY legacy actions");
+    assert!(panel.lines.iter().any(|line| line.contains("1 / 36")));
+    press(&mut app, KeyCode::ArrowUp);
+    let selected = app.xyzzy.as_ref().unwrap_or_else(|| panic!("catalogue"));
+    assert!(
+        selected
+            .panel(&app.game.world, None)
+            .lines
+            .iter()
+            .any(|line| line.contains("36 / 36"))
+    );
+    press(&mut app, KeyCode::Enter);
+    press(&mut app, KeyCode::Enter);
+    assert!(
+        !app.xyzzy
+            .as_ref()
+            .unwrap_or_else(|| panic!("catalogue"))
+            .reviewing
+    );
+    assert_eq!(ok(app.game.world.save_bytes()), before);
+    assert!(!directory.0.join("commander.meridian").exists());
+
+    press(&mut app, KeyCode::Escape);
+    let menu = app
+        .xyzzy
+        .as_ref()
+        .unwrap_or_else(|| panic!("back to actions"));
+    assert!(!menu.catalogue_open());
+    assert_eq!(menu.action(), current);
+    press(&mut app, KeyCode::Enter);
+    press(&mut app, KeyCode::KeyD);
+    let review = app.xyzzy.as_ref().unwrap_or_else(|| panic!("same review"));
+    assert!(review.reviewing);
+    assert!(!review.catalogue_open());
+    assert_eq!(ok(app.game.world.save_bytes()), before);
+}
+
+#[test]
 fn actual_secret_menu_publishes_clarke_real_outfit_and_visible_provenance_then_cold_loads() {
     let directory = TestDirectory::new();
     let mut app = app(&directory);
@@ -667,7 +720,8 @@ fn paid_mining_fit_help_distinguishes_manual_tool_and_automatic_work() {
     }
     let panel = app.help_panel();
     let text = panel.lines.join("\n");
-    assert!(text.contains("Z Mine with Mining Laser | scoop ore | cut wreck | occupied review"));
+    assert!(text.contains("Z Mine / scoop / cut / occupied review"));
+    assert!(text.contains("Shift+Z Fire Mining Laser"));
     assert!(text.contains("F Manual/assist"));
     assert!(text.contains("Specialists auto-work"));
     assert!(!text.contains("no automatic pickup"));
@@ -797,13 +851,16 @@ fn sh171_lasers_held_fire_uses_the_ordinary_fleet_view_and_restores_the_mount() 
     ok(app.game.command(Action::Launch));
     ok(app.game.world.step(FlightInput::default()));
     let mut ids = std::collections::BTreeSet::new();
-    for view in [
-        meridian_core::FlightView::Rear,
-        meridian_core::FlightView::Left,
-        meridian_core::FlightView::Right,
-        meridian_core::FlightView::Front,
+    for (key, view) in [
+        (KeyCode::Digit1, meridian_core::FlightView::Rear),
+        (KeyCode::Digit2, meridian_core::FlightView::Left),
+        (KeyCode::Digit3, meridian_core::FlightView::Right),
+        (KeyCode::Digit0, meridian_core::FlightView::Front),
     ] {
-        ok(app.game.command(Action::SetFlightView(view)));
+        let routed =
+            press(&mut app, key).unwrap_or_else(|| panic!("flight view key was not routed"));
+        app.game_key(routed);
+        assert_eq!(app.game.world.selected_laser_view(), view);
         let fit = app
             .game
             .world
@@ -815,7 +872,7 @@ fn sh171_lasers_held_fire_uses_the_ordinary_fleet_view_and_restores_the_mount() 
             &mut app.game.world,
             FlightInput::default(),
             1,
-            true,
+            &mut super::FireIntent::Contextual,
             &mut shot,
             &mut None,
             || fired += 1,
@@ -835,4 +892,93 @@ fn sh171_lasers_held_fire_uses_the_ordinary_fleet_view_and_restores_the_mount() 
         }
     }
     assert_eq!(ids.len(), 4);
+}
+
+#[test]
+fn an_empty_medusa_mount_refuses_fire_without_spending_from_the_front_mount() {
+    use meridian_core::{FlightView, ModuleAction};
+
+    let directory = TestDirectory::new();
+    let mut app = app(&directory);
+    activate(&mut app);
+    for view in [FlightView::Rear, FlightView::Left, FlightView::Right] {
+        let world = &mut app.game.world;
+        let fit = world
+            .laser_mount_snapshot(view)
+            .unwrap_or_else(|| panic!("missing issued mount"));
+        let tick = world.snapshot().tick;
+        let review = ok(world.review_module(
+            ModuleAction::Store {
+                item: fit.fitted_item_id,
+            },
+            tick,
+        ));
+        ok(world.prepare_module(review, tick)).commit();
+    }
+    let front = app
+        .game
+        .world
+        .front_laser_snapshot()
+        .unwrap_or_else(|| panic!("missing front mount"));
+    ok(app.game.command(Action::Launch));
+    ok(app.game.world.step(FlightInput::default()));
+    assert_eq!(app.game.world.snapshot().mode, FlightMode::Flight);
+
+    for (key, view, help) in [
+        (
+            KeyCode::Digit1,
+            FlightView::Rear,
+            "Z: no laser fitted to REAR",
+        ),
+        (
+            KeyCode::Digit2,
+            FlightView::Left,
+            "Z: no laser fitted to LEFT",
+        ),
+        (
+            KeyCode::Digit3,
+            FlightView::Right,
+            "Z: no laser fitted to RIGHT",
+        ),
+    ] {
+        let routed =
+            press(&mut app, key).unwrap_or_else(|| panic!("flight view key was not routed"));
+        app.game_key(routed);
+        assert_eq!(app.game.world.selected_laser_view(), view);
+        assert!(app.help_panel().lines.iter().any(|line| line == help));
+        let bytes = ok(app.game.world.save_bytes());
+        let mut idle = ok(World::from_save_bytes(&bytes));
+        ok(idle.step(FlightInput::default()));
+        let mut shot = None;
+        let mut fired = 0;
+        ok(super::step_frame(
+            &mut app.game.world,
+            FlightInput::default(),
+            1,
+            &mut super::FireIntent::Contextual,
+            &mut shot,
+            &mut None,
+            || fired += 1,
+        ));
+        assert_eq!(fired, 0);
+        assert!(shot.is_none());
+        assert_eq!(
+            app.game.world.flight_resources_snapshot(),
+            idle.flight_resources_snapshot()
+        );
+        assert_eq!(app.game.world.front_laser_snapshot(), Some(front));
+    }
+
+    ok(app.game.save());
+    drop(app);
+    let mut reopened = open(&directory.0);
+    ok(reopened.continue_saved());
+    assert_eq!(reopened.world.selected_laser_view(), FlightView::Right);
+    assert!(reopened.world.selected_laser_snapshot().is_none());
+    ok(reopened.command(Action::SetFlightView(FlightView::Front)));
+    let tick = reopened.world.snapshot().tick;
+    assert_eq!(
+        ok(reopened.world.request_fire_selected_laser(tick)).fitted_item_id,
+        front.fitted_item_id,
+    );
 }

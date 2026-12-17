@@ -1,0 +1,8 @@
+{
+  "identifier": "MIT",
+  "sourceURL": "https://raw.githubusercontent.com/spdx/license-list-data/31846481de7ea17d92f2f46fad76abe58b2e9bb0/text/MIT.txt",
+  "sourceRevision": "31846481de7ea17d92f2f46fad76abe58b2e9bb0",
+  "sha256": "b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5",
+  "bytes": 1078,
+  "relationship": "SPDX canonical license template, unmodified, with template placeholders retained. Exact author attribution is separately preserved from each locked crate manifest. No copyright year or grant is fabricated."
+}

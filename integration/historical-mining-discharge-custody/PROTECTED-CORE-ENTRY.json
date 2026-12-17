@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "historical-mining-discharge-custody",
+  "undoBefore": [
+    "defensive-flight",
+    "fleet-medusa-contacts",
+    "g09-identified-salvage",
+    "g11-external-isolation",
+    "g11-native-checkpoint-replay",
+    "g12-measured-extraction",
+    "scanner-preview"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/historical-mining-discharge-custody/PROTECTED-CORE-INVERSE.json",
+  "base": "3976b0c484b27fe2edcf8c19ea46d4a84796aa60",
+  "sha256": "66a58d57af1758164cb6e2f044a0b082d7251bdb98ee8d519627e56670a64b49",
+  "label": "historical mining discharge custody regression"
+}

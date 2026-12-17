@@ -5,6 +5,10 @@ use super::{
 use crate::docked_screens::{ModelPreview, Orientation, Rect};
 use meridian_core::{
     docking::Basis3,
+    gazelle::{
+        GAZELLE_DETAILED_FACES, GAZELLE_DETAILED_SUPPORT_POINTS, GAZELLE_NATIVE_SUPPORT_POINTS,
+        GAZELLE_PIECES, GazelleHullSource,
+    },
     goshawk::{
         GOSHAWK_DETAILED_VERTICES, GOSHAWK_NATIVE_CANDIDATE_VERTICES, GOSHAWK_PIECES,
         GoshawkHullSource,
@@ -14,6 +18,11 @@ use meridian_core::{
         GoshawkCustomHullSource,
     },
     goshawk_mk2::{GOSHAWK_MK2_PIECES, GoshawkMk2HullSource},
+    mole_miner::{MOLE_MINER_PIECES, MoleMinerHullSource},
+    mole_prospector::{
+        MoleProspectorHullSource, PROSPECTOR_DETAILED_FACES, PROSPECTOR_DETAILED_VERTICES,
+        PROSPECTOR_NATIVE_VERTICES, PROSPECTOR_PIECES,
+    },
     mule::EnvelopeError,
     peregrine_mk_i::{
         PEREGRINE_I_DETAILED_FACES, PEREGRINE_I_DETAILED_VERTICES, PEREGRINE_I_NATIVE_VERTICES,
@@ -22,6 +31,15 @@ use meridian_core::{
     peregrine_mk3::{
         PEREGRINE_MK3_DETAILED_FACES, PEREGRINE_MK3_DETAILED_VERTICES,
         PEREGRINE_MK3_NATIVE_VERTICES, PEREGRINE_MK3_PIECES, PeregrineMk3HullSource,
+    },
+    raven::{
+        RAVEN_DETAILED_FACES, RAVEN_DETAILED_VERTICES, RAVEN_NATIVE_VERTICES, RAVEN_PIECES,
+        RavenHullSource,
+    },
+    sable_liner::{SABLE_LINER_PIECES, SableLinerHullSource},
+    zebra::{
+        ZEBRA_DETAILED_FACES, ZEBRA_DETAILED_VERTICES, ZEBRA_NATIVE_VERTICES, ZEBRA_PIECES,
+        ZebraHullSource,
     },
 };
 use std::sync::Arc;
@@ -32,7 +50,9 @@ pub(crate) use authored::{AuthoredFace, AuthoredPass, AuthoredVisual};
 mod medusa;
 mod player;
 mod visual_assets;
-pub(crate) use player::PlayerMedusaPass;
+pub(crate) use player::{FlightModel, FlightModelPass};
+#[cfg(feature = "medusa-contact-validation")]
+pub(crate) mod medusa_contact;
 
 pub(crate) const MEDUSA_GEOMETRY_KEY: &str = "assets/fleet/sh171/visual.bin";
 pub(crate) const GEOMETRY_KEY: &str = "assets/fleet/sh008/visual.bin";
@@ -44,12 +64,30 @@ const VISUAL_FNV: u64 = 0x7a17_0c0c_6cdc_d5fd;
 pub(crate) const CUSTOM_GEOMETRY_KEY: &str = "assets/fleet/sh010/visual.bin";
 const CUSTOM_VISUAL: &[u8] = include_bytes!("../../../../assets/fleet/sh010/visual.bin");
 const CUSTOM_VISUAL_FNV: u64 = 0xfe21_3755_8ea3_8ccb;
+pub(crate) const ZEBRA_GEOMETRY_KEY: &str = "assets/fleet/sh021/visual.bin";
+const ZEBRA_VISUAL: &[u8] = include_bytes!("../../../../assets/fleet/sh021/visual.bin");
+const ZEBRA_VISUAL_FNV: u64 = 0xd344_36cb_554f_1645;
 pub(crate) const PEREGRINE_I_GEOMETRY_KEY: &str = "assets/fleet/sh022/visual.bin";
 const PEREGRINE_I_VISUAL: &[u8] = include_bytes!("../../../../assets/fleet/sh022/visual.bin");
 const PEREGRINE_I_VISUAL_FNV: u64 = 0x0259_dab8_59ed_15d8;
+pub(crate) const RAVEN_GEOMETRY_KEY: &str = "assets/fleet/sh015/visual.bin";
+const RAVEN_VISUAL: &[u8] = include_bytes!("../../../../assets/fleet/sh015/visual.bin");
+const RAVEN_VISUAL_FNV: u64 = 0xcd73_dee3_aabb_2f76;
 pub(crate) const PEREGRINE_III_GEOMETRY_KEY: &str = "assets/fleet/sh023/visual.bin";
 const PEREGRINE_III_VISUAL: &[u8] = include_bytes!("../../../../assets/fleet/sh023/visual.bin");
 const PEREGRINE_III_VISUAL_FNV: u64 = 0x09d8_c8bd_7b6a_6a63;
+pub(crate) const MOLE_MINER_GEOMETRY_KEY: &str = "assets/fleet/sh016/visual.bin";
+const MOLE_MINER_VISUAL: &[u8] = include_bytes!("../../../../assets/fleet/sh016/visual.bin");
+const MOLE_MINER_VISUAL_FNV: u64 = 0xa991_ee15_43a5_1756;
+const MOLE_MINER_FACES: usize = 12_836;
+// Collar supports share boundary vertex rings, so these are membership slots, not distinct points.
+const MOLE_MINER_SOURCE_SLOTS: usize = 8_912;
+pub(crate) const PROSPECTOR_GEOMETRY_KEY: &str = "assets/fleet/sh017/visual.bin";
+const PROSPECTOR_VISUAL: &[u8] = include_bytes!("../../../../assets/fleet/sh017/visual.bin");
+const PROSPECTOR_VISUAL_FNV: u64 = 0xf2a8_36bd_3d89_c5f0;
+pub(crate) const SABLE_GEOMETRY_KEY: &str = "assets/fleet/sh012/visual.bin";
+const SABLE_SOURCE_POINT_SLOTS: usize = 2_576;
+pub(crate) const GAZELLE_GEOMETRY_KEY: &str = "assets/fleet/sh019/visual.bin";
 const EMPTY_PIECE: Piece = Piece {
     range: [0; 4],
     low: [0.0; 4],
@@ -61,8 +99,14 @@ pub(crate) enum Hull {
     Explorer,
     Mk2,
     Custom,
+    MoleMiner,
+    MoleProspector,
+    SableLiner,
+    Gazelle,
+    Zebra,
     Medusa,
     PeregrineMkI,
+    Raven,
     PeregrineMkIII,
 }
 
@@ -71,8 +115,14 @@ pub(crate) fn hull(model: &ModelPreview) -> Option<Hull> {
         ("SH008", GEOMETRY_KEY) => Some(Hull::Explorer),
         ("SH009", MK2_GEOMETRY_KEY) => Some(Hull::Mk2),
         ("SH010", CUSTOM_GEOMETRY_KEY) => Some(Hull::Custom),
+        ("SH016", MOLE_MINER_GEOMETRY_KEY) => Some(Hull::MoleMiner),
+        ("SH017", PROSPECTOR_GEOMETRY_KEY) => Some(Hull::MoleProspector),
+        ("SH012", SABLE_GEOMETRY_KEY) => Some(Hull::SableLiner),
+        ("SH019", GAZELLE_GEOMETRY_KEY) => Some(Hull::Gazelle),
+        ("SH021", ZEBRA_GEOMETRY_KEY) => Some(Hull::Zebra),
         ("SH171", MEDUSA_GEOMETRY_KEY) => Some(Hull::Medusa),
         ("SH022", PEREGRINE_I_GEOMETRY_KEY) => Some(Hull::PeregrineMkI),
+        ("SH015", RAVEN_GEOMETRY_KEY) => Some(Hull::Raven),
         ("SH023", PEREGRINE_III_GEOMETRY_KEY) => Some(Hull::PeregrineMkIII),
         _ => None,
     }
@@ -104,26 +154,61 @@ fn visual() -> Result<Vec<VisualVertex>, &'static str> {
     authenticated_visual(VISUAL, VISUAL_FNV, b"GOSHVIZ1", VERTICES)
 }
 
-fn shader(piece_count: usize) -> String {
-    include_str!("mule.wgsl").replacen(
-        "const MULE_PIECES: u32 = 34u;",
-        &format!("const MULE_PIECES: u32 = {piece_count}u;"),
-        1,
-    )
+fn shader(piece_count: usize, source_colour: bool) -> String {
+    include_str!("mule.wgsl")
+        .replacen(
+            "const MULE_PIECES: u32 = 34u;",
+            &format!("const MULE_PIECES: u32 = {piece_count}u;"),
+            1,
+        )
+        .replace(
+            "const SOURCE_COLOUR: bool = false;",
+            &format!("const SOURCE_COLOUR: bool = {source_colour};"),
+        )
 }
 
 impl Hull {
+    fn display_paint(self) -> bool {
+        self != Self::Zebra
+    }
+
     fn visual(self) -> Result<Vec<VisualVertex>, &'static str> {
         match self {
             Self::Explorer => visual_assets::load(GEOMETRY_KEY),
             Self::Mk2 => visual_assets::load(MK2_GEOMETRY_KEY),
             Self::Custom => visual_assets::load(CUSTOM_GEOMETRY_KEY),
+            Self::MoleMiner => authenticated_visual(
+                MOLE_MINER_VISUAL,
+                MOLE_MINER_VISUAL_FNV,
+                b"MOLEVIS1",
+                MOLE_MINER_FACES * 3,
+            ),
+            Self::MoleProspector => authenticated_visual(
+                PROSPECTOR_VISUAL,
+                PROSPECTOR_VISUAL_FNV,
+                b"SH017VZ1",
+                PROSPECTOR_DETAILED_FACES * 3,
+            ),
+            Self::SableLiner => visual_assets::load(SABLE_GEOMETRY_KEY),
+            Self::Gazelle => visual_assets::load(GAZELLE_GEOMETRY_KEY),
+            Self::Zebra => authenticated_visual(
+                ZEBRA_VISUAL,
+                ZEBRA_VISUAL_FNV,
+                b"SH021VZ1",
+                ZEBRA_DETAILED_FACES * 3,
+            ),
             Self::Medusa => medusa::visual(),
             Self::PeregrineMkI => authenticated_visual(
                 PEREGRINE_I_VISUAL,
                 PEREGRINE_I_VISUAL_FNV,
                 b"SH022VZ1",
                 PEREGRINE_I_DETAILED_FACES * 3,
+            ),
+            Self::Raven => authenticated_visual(
+                RAVEN_VISUAL,
+                RAVEN_VISUAL_FNV,
+                b"SH015VZ1",
+                RAVEN_DETAILED_FACES * 3,
             ),
             Self::PeregrineMkIII => authenticated_visual(
                 PEREGRINE_III_VISUAL,
@@ -139,8 +224,14 @@ impl Hull {
             Self::Explorer => GOSHAWK_PIECES,
             Self::Mk2 => GOSHAWK_MK2_PIECES,
             Self::Custom => CUSTOM_PIECES,
+            Self::MoleMiner => MOLE_MINER_PIECES,
+            Self::MoleProspector => PROSPECTOR_PIECES,
+            Self::SableLiner => SABLE_LINER_PIECES,
+            Self::Gazelle => GAZELLE_PIECES,
+            Self::Zebra => ZEBRA_PIECES,
             Self::Medusa => medusa::PIECES,
             Self::PeregrineMkI => PEREGRINE_I_PIECES,
+            Self::Raven => RAVEN_PIECES,
             Self::PeregrineMkIII => PEREGRINE_MK3_PIECES,
         }
     }
@@ -172,11 +263,59 @@ impl Hull {
                 .map_err(SupportError::Render)?;
                 Ok((triangles, pieces.to_vec()))
             }
+            Self::Zebra => {
+                let source = ZebraHullSource::bundled().map_err(SupportError::Source)?;
+                let (triangles, pieces) = support_mesh(
+                    source.pieces(),
+                    ZEBRA_DETAILED_VERTICES + ZEBRA_NATIVE_VERTICES,
+                )
+                .map_err(SupportError::Render)?;
+                Ok((triangles, pieces.to_vec()))
+            }
+            Self::MoleMiner => {
+                let source = MoleMinerHullSource::bundled().map_err(SupportError::Source)?;
+                let (triangles, pieces) = support_mesh(source.pieces(), MOLE_MINER_SOURCE_SLOTS)
+                    .map_err(SupportError::Render)?;
+                Ok((triangles, pieces.to_vec()))
+            }
+            Self::MoleProspector => {
+                let source = MoleProspectorHullSource::bundled().map_err(SupportError::Source)?;
+                let (triangles, pieces) = support_mesh(
+                    source.pieces(),
+                    PROSPECTOR_DETAILED_VERTICES + PROSPECTOR_NATIVE_VERTICES,
+                )
+                .map_err(SupportError::Render)?;
+                Ok((triangles, pieces.to_vec()))
+            }
+            Self::SableLiner => {
+                let source = SableLinerHullSource::bundled().map_err(SupportError::Source)?;
+                let (triangles, pieces) = support_mesh(source.pieces(), SABLE_SOURCE_POINT_SLOTS)
+                    .map_err(SupportError::Render)?;
+                Ok((triangles, pieces.to_vec()))
+            }
+            Self::Gazelle => {
+                let source = GazelleHullSource::bundled().map_err(SupportError::Source)?;
+                let (triangles, pieces) = support_mesh(
+                    source.pieces(),
+                    GAZELLE_DETAILED_SUPPORT_POINTS + GAZELLE_NATIVE_SUPPORT_POINTS,
+                )
+                .map_err(SupportError::Render)?;
+                Ok((triangles, pieces.to_vec()))
+            }
             Self::PeregrineMkI => {
                 let source = PeregrineMkIHullSource::bundled().map_err(SupportError::Source)?;
                 let (triangles, pieces) = support_mesh(
                     source.pieces(),
                     PEREGRINE_I_DETAILED_VERTICES + PEREGRINE_I_NATIVE_VERTICES,
+                )
+                .map_err(SupportError::Render)?;
+                Ok((triangles, pieces.to_vec()))
+            }
+            Self::Raven => {
+                let source = RavenHullSource::bundled().map_err(SupportError::Source)?;
+                let (triangles, pieces) = support_mesh(
+                    source.pieces(),
+                    RAVEN_DETAILED_VERTICES + RAVEN_NATIVE_VERTICES,
                 )
                 .map_err(SupportError::Render)?;
                 Ok((triangles, pieces.to_vec()))
@@ -337,9 +476,27 @@ impl Assets {
         format: wgpu::TextureFormat,
         hull: Hull,
     ) -> Result<Self, String> {
+        Self::new_with_display_paint(device, queue, format, hull, hull.display_paint())
+    }
+
+    #[cfg(all(test, target_os = "macos"))]
+    pub(crate) fn new_raw(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        format: wgpu::TextureFormat,
+        hull: Hull,
+    ) -> Result<Self, String> {
+        Self::new_with_display_paint(device, queue, format, hull, false)
+    }
+
+    fn new_with_display_paint(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        format: wgpu::TextureFormat,
+        hull: Hull,
+        display_paint: bool,
+    ) -> Result<Self, String> {
         let vertices = hull.visual()?;
-        let vertex_count =
-            u32::try_from(vertices.len()).map_err(|_| "Showroom visual count overflow")?;
         let (triangles, pieces, shimmer) = match hull.supports() {
             Ok((triangles, pieces)) => (triangles, pieces, true),
             Err(SupportError::Source(reason)) => return Err(reason.to_string()),
@@ -352,17 +509,42 @@ impl Assets {
                 )
             }
         };
+        Self::assemble(
+            device,
+            queue,
+            format,
+            hull,
+            vertices,
+            (triangles, pieces, shimmer),
+            display_paint,
+        )
+    }
+
+    fn assemble(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        format: wgpu::TextureFormat,
+        hull: Hull,
+        vertices: Vec<VisualVertex>,
+        (triangles, pieces, shimmer): (Vec<Triangle>, Vec<Piece>, bool),
+        display_paint: bool,
+    ) -> Result<Self, String> {
+        let vertex_count =
+            u32::try_from(vertices.len()).map_err(|_| "Showroom visual count overflow")?;
         let hardware = gpu::HardwareAssets::new(
             device,
             queue,
             format,
             gpu::Inputs {
-                shader: &shader(hull.piece_count()),
+                shader: &shader(
+                    pieces.len(),
+                    matches!(hull, Hull::SableLiner | Hull::Gazelle),
+                ),
                 uniform_size: (size_of::<Uniforms>() + pieces.len() * size_of::<Piece>()) as u64,
                 points: &triangles,
                 visual: &vertices,
                 authored_materials: false,
-                display_paint: true,
+                display_paint,
             },
         )?;
         Ok(Self {
@@ -478,7 +660,7 @@ impl Pass {
         render.set_viewport(x, y, width, height, 0.0, 1.0);
     }
 
-    fn draw_solid(&self, render: &mut wgpu::RenderPass<'_>) {
+    pub(crate) fn draw_solid(&self, render: &mut wgpu::RenderPass<'_>) {
         render.set_pipeline(&self.hardware.solid);
         render.set_bind_group(0, &self.hardware.group, &[]);
         render.set_vertex_buffer(0, self.hardware.vertices.slice(..));
@@ -495,6 +677,11 @@ impl Pass {
 }
 
 #[cfg(test)]
+mod material_witness;
+#[cfg(test)]
+mod mole_miner_tests;
+
+#[cfg(test)]
 mod minimum_qualification;
 
 #[cfg(test)]
@@ -506,6 +693,7 @@ mod metal_qualification;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use meridian_core::mule::SmoothPiece;
     use wgpu::naga::{self, ArraySize, TypeInner};
 
     fn ok<T, E: std::fmt::Debug>(result: Result<T, E>) -> T {
@@ -515,16 +703,24 @@ mod tests {
     #[test]
     fn goshawk_original_visual_and_all_local_supports_bind_to_the_shader() {
         check_variant(Hull::Explorer, 3484, GOSHAWK_PIECES);
+        let source = ok(GoshawkHullSource::bundled());
+        assert_local_supports(Hull::Explorer, source.pieces().as_ref());
     }
 
     #[test]
     fn goshawk_mk2_original_visual_and_73_local_supports_bind_to_the_shader() {
         check_variant(Hull::Mk2, 3532, GOSHAWK_MK2_PIECES);
         let source = ok(GoshawkMk2HullSource::bundled());
-        let (triangles, pieces) = ok(Hull::Mk2.supports());
-        assert_eq!(pieces.len(), 73);
+        assert_eq!(source.pieces().len(), 73);
+        assert_local_supports(Hull::Mk2, source.pieces().as_ref());
+    }
+
+    fn assert_local_supports(hull: Hull, originals: &[SmoothPiece]) {
+        let (triangles, pieces) = ok(hull.supports());
+        assert_eq!(pieces.len(), originals.len());
+        assert!(!triangles.is_empty());
         let mut first = 0;
-        for (rendered, original) in pieces.iter().zip(source.pieces().iter()) {
+        for (rendered, original) in pieces.iter().zip(originals) {
             assert_eq!(rendered.range[0], first);
             assert!(rendered.range[1] > 0);
             first += rendered.range[1];
@@ -541,6 +737,9 @@ mod tests {
         for (object, key, expected) in [
             ("SH008", GEOMETRY_KEY, Hull::Explorer),
             ("SH009", MK2_GEOMETRY_KEY, Hull::Mk2),
+            ("SH015", RAVEN_GEOMETRY_KEY, Hull::Raven),
+            ("SH012", SABLE_GEOMETRY_KEY, Hull::SableLiner),
+            ("SH019", GAZELLE_GEOMETRY_KEY, Hull::Gazelle),
             ("SH010", CUSTOM_GEOMETRY_KEY, Hull::Custom),
         ] {
             let mut model = ModelPreview {
@@ -550,7 +749,13 @@ mod tests {
                 orientation: Orientation::default(),
             };
             assert_eq!(hull(&model), Some(expected));
-            for other in [GEOMETRY_KEY, MK2_GEOMETRY_KEY, CUSTOM_GEOMETRY_KEY] {
+            for other in [
+                GEOMETRY_KEY,
+                MK2_GEOMETRY_KEY,
+                CUSTOM_GEOMETRY_KEY,
+                RAVEN_GEOMETRY_KEY,
+                SABLE_GEOMETRY_KEY,
+            ] {
                 if other != key {
                     model.geometry_key = other.into();
                     assert!(!matches(&model));
@@ -560,6 +765,151 @@ mod tests {
             model.geometry_key = key.into();
             assert!(!matches(&model));
         }
+    }
+
+    #[test]
+    fn raven_original_visual_and_all_local_supports_bind_to_its_own_shader() {
+        check_variant(Hull::Raven, RAVEN_DETAILED_FACES, RAVEN_PIECES);
+        assert!(authenticated_visual(RAVEN_VISUAL, VISUAL_FNV, b"GOSHVIZ1", VERTICES).is_err());
+        assert!(
+            authenticated_visual(
+                VISUAL,
+                RAVEN_VISUAL_FNV,
+                b"SH015VZ1",
+                RAVEN_DETAILED_FACES * 3,
+            )
+            .is_err()
+        );
+        assert!(
+            authenticated_visual(
+                RAVEN_VISUAL,
+                CUSTOM_VISUAL_FNV,
+                b"SH010VZ1",
+                CUSTOM_DETAILED_FACES * 3,
+            )
+            .is_err()
+        );
+        assert!(
+            authenticated_visual(
+                CUSTOM_VISUAL,
+                RAVEN_VISUAL_FNV,
+                b"SH015VZ1",
+                RAVEN_DETAILED_FACES * 3,
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn mole_miner_original_visual_and_203_supports_bind_to_the_shader() {
+        check_variant(Hull::MoleMiner, MOLE_MINER_FACES, MOLE_MINER_PIECES);
+    }
+
+    #[test]
+    fn mole_prospector_original_visual_and_all_local_supports_bind_to_its_own_shader() {
+        check_variant(
+            Hull::MoleProspector,
+            PROSPECTOR_DETAILED_FACES,
+            PROSPECTOR_PIECES,
+        );
+        assert!(
+            authenticated_visual(PROSPECTOR_VISUAL, VISUAL_FNV, b"GOSHVIZ1", VERTICES).is_err()
+        );
+        assert!(
+            authenticated_visual(
+                PROSPECTOR_VISUAL,
+                CUSTOM_VISUAL_FNV,
+                b"SH010VZ1",
+                CUSTOM_DETAILED_FACES * 3
+            )
+            .is_err()
+        );
+        assert!(
+            authenticated_visual(
+                CUSTOM_VISUAL,
+                PROSPECTOR_VISUAL_FNV,
+                b"SH017VZ1",
+                PROSPECTOR_DETAILED_FACES * 3
+            )
+            .is_err()
+        );
+        assert!(
+            authenticated_visual(
+                VISUAL,
+                PROSPECTOR_VISUAL_FNV,
+                b"SH017VZ1",
+                PROSPECTOR_DETAILED_FACES * 3
+            )
+            .is_err()
+        );
+        let mut model = ModelPreview {
+            object: "SH017".into(),
+            geometry_key: PROSPECTOR_GEOMETRY_KEY.into(),
+            bounds: Rect::new(0.0, 0.0, 256.0, 256.0),
+            orientation: Orientation::default(),
+        };
+        assert_eq!(hull(&model), Some(Hull::MoleProspector));
+        model.geometry_key = GEOMETRY_KEY.into();
+        assert!(!matches(&model));
+        model.object = "SH008".into();
+        assert_eq!(hull(&model), Some(Hull::Explorer));
+        model.geometry_key = PROSPECTOR_GEOMETRY_KEY.into();
+        assert!(!matches(&model));
+        model.object = "SH010".into();
+        assert!(!matches(&model));
+        model.geometry_key = CUSTOM_GEOMETRY_KEY.into();
+        assert_eq!(hull(&model), Some(Hull::Custom));
+        model.object = "SH017".into();
+        assert!(!matches(&model));
+        model.geometry_key = "assets/fleet/sh016/visual.bin".into();
+        assert!(!matches(&model));
+        model.object = "SH016".into();
+        model.geometry_key = PROSPECTOR_GEOMETRY_KEY.into();
+        assert!(!matches(&model));
+        assert!(
+            authenticated_visual(
+                PROSPECTOR_VISUAL,
+                PROSPECTOR_VISUAL_FNV,
+                b"SH016VZ1",
+                PROSPECTOR_DETAILED_FACES * 3,
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn sable_liner_original_visual_and_47_supports_bind_to_the_shader() {
+        check_variant(Hull::SableLiner, 4496, SABLE_LINER_PIECES);
+    }
+
+    #[test]
+    fn gazelle_original_visual_and_all_local_supports_bind_to_its_own_shader() {
+        check_variant(Hull::Gazelle, GAZELLE_DETAILED_FACES, GAZELLE_PIECES);
+    }
+
+    #[test]
+    fn gazelle_original_untextured_materials_use_only_its_shader_variant() {
+        // Keep the original test identity; the shared shader now recognizes both markers,
+        // while the decoder still admits only the Gazelle marker for the Gazelle format.
+        let faces = material_witness::material_faces(Hull::Gazelle);
+        assert_eq!(faces.len(), 1_216);
+        assert_eq!(
+            faces
+                .iter()
+                .filter(|(_, _, rgb)| *rgb == [116, 191, 204])
+                .count(),
+            960
+        );
+        assert_eq!(
+            faces
+                .iter()
+                .filter(|(_, _, rgb)| *rgb == [185, 235, 217])
+                .count(),
+            256
+        );
+        let source = shader(GAZELLE_PIECES, true);
+        assert!(source.contains("i32(min(v.layer,2u))"));
+        assert!(source.contains("v.layer==0xffffffffu || v.layer==3u"));
     }
 
     #[test]
@@ -583,6 +933,8 @@ mod tests {
     #[test]
     fn custom_original_visual_and_all_local_supports_bind_to_its_own_shader() {
         check_variant(Hull::Custom, CUSTOM_DETAILED_FACES, CUSTOM_PIECES);
+        let source = ok(GoshawkCustomHullSource::bundled());
+        assert_local_supports(Hull::Custom, source.pieces());
         assert!(authenticated_visual(CUSTOM_VISUAL, VISUAL_FNV, b"GOSHVIZ1", VERTICES).is_err());
         assert!(
             authenticated_visual(
@@ -749,6 +1101,72 @@ mod tests {
         );
     }
 
+    #[test]
+    fn zebra_original_visual_and_all_local_supports_bind_to_its_own_shader() {
+        check_variant(Hull::Zebra, ZEBRA_DETAILED_FACES, ZEBRA_PIECES);
+        assert!(authenticated_visual(ZEBRA_VISUAL, VISUAL_FNV, b"GOSHVIZ1", VERTICES).is_err());
+        assert!(
+            authenticated_visual(
+                ZEBRA_VISUAL,
+                CUSTOM_VISUAL_FNV,
+                b"SH010VZ1",
+                CUSTOM_DETAILED_FACES * 3
+            )
+            .is_err()
+        );
+        assert!(
+            authenticated_visual(
+                CUSTOM_VISUAL,
+                ZEBRA_VISUAL_FNV,
+                b"SH021VZ1",
+                ZEBRA_DETAILED_FACES * 3
+            )
+            .is_err()
+        );
+        assert!(
+            authenticated_visual(
+                VISUAL,
+                ZEBRA_VISUAL_FNV,
+                b"SH021VZ1",
+                ZEBRA_DETAILED_FACES * 3
+            )
+            .is_err()
+        );
+        let mut model = ModelPreview {
+            object: "SH021".into(),
+            geometry_key: ZEBRA_GEOMETRY_KEY.into(),
+            bounds: Rect::new(0.0, 0.0, 256.0, 256.0),
+            orientation: Orientation::default(),
+        };
+        assert_eq!(hull(&model), Some(Hull::Zebra));
+        model.geometry_key = GEOMETRY_KEY.into();
+        assert!(!matches(&model));
+        model.object = "SH008".into();
+        assert_eq!(hull(&model), Some(Hull::Explorer));
+        model.geometry_key = ZEBRA_GEOMETRY_KEY.into();
+        assert!(!matches(&model));
+        model.object = "SH010".into();
+        assert!(!matches(&model));
+        model.geometry_key = CUSTOM_GEOMETRY_KEY.into();
+        assert_eq!(hull(&model), Some(Hull::Custom));
+        model.object = "SH021".into();
+        assert!(!matches(&model));
+        model.geometry_key = "assets/fleet/sh020/visual.bin".into();
+        assert!(!matches(&model));
+        model.object = "SH020".into();
+        model.geometry_key = ZEBRA_GEOMETRY_KEY.into();
+        assert!(!matches(&model));
+        assert!(
+            authenticated_visual(
+                ZEBRA_VISUAL,
+                ZEBRA_VISUAL_FNV,
+                b"SH020VZ1",
+                ZEBRA_DETAILED_FACES * 3,
+            )
+            .is_err()
+        );
+    }
+
     fn check_variant(hull: Hull, face_count: usize, piece_count: usize) {
         let vertices = ok(hull.visual());
         assert_eq!(vertices.len(), face_count * 3);
@@ -774,7 +1192,10 @@ mod tests {
                 assert!((y * focal).abs() <= z);
             }
         }
-        let module = ok(naga::front::wgsl::parse_str(&shader(piece_count)));
+        let module = ok(naga::front::wgsl::parse_str(&shader(
+            piece_count,
+            matches!(hull, Hull::SableLiner | Hull::Gazelle),
+        )));
         ok(naga::valid::Validator::new(
             naga::valid::ValidationFlags::all(),
             naga::valid::Capabilities::empty(),

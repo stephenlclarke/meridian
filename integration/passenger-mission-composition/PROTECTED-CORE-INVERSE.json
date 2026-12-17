@@ -1,0 +1,615 @@
+{
+  "base": "abfb645d3113fd4484d162b41444bb87f3e3fd78",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "0caf1958330a6d479608bfbca48b62f3a616ef28db6e3b3c41198a429f6b73f1",
+      "afterSHA256": "a39476014be3798f3f8bfb07a31aeaad2afad8b83d1486ec19b0035a8040209a",
+      "hunks": [
+        {
+          "offset": 407,
+          "before": "",
+          "after": "mod custody_rescue;\npub use custody_rescue::RescueBody;\n"
+        },
+        {
+          "offset": 604,
+          "before": "",
+          "after": "pub(crate) mod consented_survey;\npub use consented_survey::{\n    SURVEY_TARGETS, SurveyAction, SurveyMarker, SurveyMarkerId, SurveyReview,\n};\n"
+        },
+        {
+          "offset": 3357,
+          "before": "",
+          "after": "pub use modular::outlook::{Marker as OutlookMarker, MarkerId as OutlookMarkerId};\n"
+        },
+        {
+          "offset": 3554,
+          "before": "    DispatchAction, DispatchOffer, DispatchRecord, DispatchTerminal, FittedFuelScoops,\n    FittedMiningTool, FuelScoopsSnapshot, ModularEquipmentSnapshot, ModuleAction, ModuleError,\n    ModuleKind, ModuleOffer, ModuleProvenance, ModuleReview, ModuleSlot, OwnedModule,\n    PASSAGE_CLUE_ID, PASSAGE_REWARD_TENTHS, PassageStatus, PassageTerminalReceipt, PassengerAction,\n    PassengerIdentity, PassengerJourneySnapshot, PreparedModule,\n",
+          "after": "    DispatchAction, DispatchOffer, DispatchRecord, DispatchTerminal, EvacuationReply,\n    EvacuationSnapshot, EvacuationTerminal, FittedFuelScoops, FittedMiningTool, FuelScoopsSnapshot,\n    ModularEquipmentSnapshot, ModuleAction, ModuleError, ModuleKind, ModuleOffer, ModuleProvenance,\n    ModuleReview, ModuleSlot, OwnedModule, PASSAGE_CLUE_ID, PASSAGE_REWARD_TENTHS, PassageStatus,\n    PassageTerminalReceipt, PassengerAction, PassengerIdentity, PassengerJourneySnapshot,\n    PassengerLossReceipt, PreparedModule, RescueAction, RescueActor, RescueReply, RescueSnapshot,\n"
+        },
+        {
+          "offset": 10458,
+          "before": "",
+          "after": "    survey: Option<consented_survey::State>,\n"
+        },
+        {
+          "offset": 11292,
+          "before": "",
+          "after": "    outlook_runtime: modular::outlook::Runtime,\n    rescue_motion: Option<(u64, f64)>,\n"
+        },
+        {
+          "offset": 13262,
+          "before": "",
+          "after": "            survey: None,\n"
+        },
+        {
+          "offset": 14137,
+          "before": "",
+          "after": "            outlook_runtime: modular::outlook::Runtime::default(),\n            rescue_motion: None,\n"
+        },
+        {
+          "offset": 27749,
+          "before": "",
+          "after": "        self.rescue_motion = None;\n"
+        },
+        {
+          "offset": 29711,
+          "before": "",
+          "after": "        let outlook = self.outlook_opening();\n        let survey = self.survey_opening();\n"
+        },
+        {
+          "offset": 30931,
+          "before": "",
+          "after": "            self.advance_outlook(outlook);\n            self.advance_survey(survey);\n"
+        },
+        {
+          "offset": 52654,
+          "before": "",
+          "after": "        self.rescue_motion = match motion {\n            Some(solar::Motion::Active(input))\n                if next.motion_refusal.is_none()\n                    && self.state.mode == FlightMode::Flight\n                    && next.mode == FlightMode::Flight\n                    && completed_leg.is_none() =>\n            {\n                let (_, _, pitch, yaw, roll) = self.player_hull_kind().flight_rates();\n                Some((\n                    next.tick,\n                    f64::from(\n                        input.pitch.abs() * pitch + input.yaw.abs() * yaw + input.roll.abs() * roll,\n                    ),\n                ))\n            }\n            _ => None,\n        };\n"
+        }
+      ]
+    },
+    "flight/damage.rs": {
+      "beforeSHA256": "e2d2a6f819fb8c485e9077fce4727e1048402cd3a7d62d26cacb170d17bd8fdd",
+      "afterSHA256": "fd04cd6847d378246c1e74b44a45086bdcd1fa8a182d2f124ed48c77101a10fc",
+      "hunks": [
+        {
+          "offset": 21469,
+          "before": "    let mut practice_emissions = std::collections::BTreeSet::new();\n    for (tick, facing, emission) in world\n",
+          "after": "    let mut mission_emissions = std::collections::BTreeSet::new();\n    let practice_hits = world\n"
+        },
+        {
+          "offset": 21681,
+          "before": "    {\n",
+          "after": "        .map(|(tick, facing, emission)| (tick, facing, emission, None));\n    let mission_hits = world\n        .outlook_laser_receipts()\n        .chain(world.survey_laser_receipts())\n        .chain(world.rescue_laser_receipts())\n        .map(|(tick, facing, emission, weapon)| (tick, facing, emission, Some(weapon)));\n    for (tick, facing, emission, expected_weapon) in practice_hits.chain(mission_hits) {\n"
+        },
+        {
+          "offset": 22217,
+          "before": "",
+          "after": "            || expected_weapon.is_some_and(|weapon| weapon != shot.weapon)\n"
+        },
+        {
+          "offset": 22453,
+          "before": "            || !practice_emissions.insert(emission)\n",
+          "after": "            || !mission_emissions.insert(emission)\n"
+        },
+        {
+          "offset": 23404,
+          "before": "            || practice_emissions.contains(&emission)\n",
+          "after": "            || mission_emissions.contains(&emission)\n"
+        },
+        {
+          "offset": 24653,
+          "before": "            || practice_emissions.contains(&emission)\n",
+          "after": "            || mission_emissions.contains(&emission)\n            || recovery_emissions.contains(&emission)\n"
+        }
+      ]
+    },
+    "flight/emp/equipment.rs": {
+      "beforeSHA256": "3c6741b5b698da92ae81a583c7170765c1e75e714c6e73185776f88efa6061f8",
+      "afterSHA256": "5fba6d76bb32b64b10e1916ad947889f80704fb5aedddb15ebfda4473fae3e55",
+      "hunks": [
+        {
+          "offset": 6346,
+          "before": "            .prepare_emp_equipment(price)\n",
+          "after": "            .prepare_debit(price)\n"
+        },
+        {
+          "offset": 8501,
+          "before": "            .prepare_emp_equipment(0)\n",
+          "after": "            .prepare_debit(0)\n"
+        }
+      ]
+    },
+    "flight/emp/tests.rs": {
+      "beforeSHA256": "d34ae5ca8dea115b153b7bc9587ee24f38488c456f560f0267a649a970caac5d",
+      "afterSHA256": "53101e849f60258497eab50a52613792879829c3080384fabde96f00cf945e8a",
+      "hunks": [
+        {
+          "offset": 24637,
+          "before": "",
+          "after": "        survey: w.survey.clone(),\n"
+        },
+        {
+          "offset": 25706,
+          "before": "",
+          "after": "        outlook_runtime: w.outlook_runtime.clone(),\n        rescue_motion: w.rescue_motion,\n"
+        }
+      ]
+    },
+    "flight/flight_reception.rs": {
+      "beforeSHA256": "6c33fb5b68f2358fbffbf36474929c58986590e4cea5cb7af334d11b7ba4b06f",
+      "afterSHA256": "31e9e3ebbd63cc3b4ca7e38a8a16f5abde058db6a972eb879aac52f9ccff2e36",
+      "hunks": [
+        {
+          "offset": 7405,
+          "before": "        self.flight_reception.view = view;\n",
+          "after": "        if self.flight_reception.view != view {\n            self.interrupt_orbital_reading();\n            self.flight_reception.view = view;\n        }\n"
+        },
+        {
+          "offset": 9825,
+          "before": "",
+          "after": "                + usize::from(self.survey.is_some())\n"
+        },
+        {
+          "offset": 10599,
+          "before": "",
+          "after": "                + usize::from(self.survey.as_ref().is_some_and(|s| s.active()))\n"
+        }
+      ]
+    },
+    "flight/mission.rs": {
+      "beforeSHA256": "fe826dbb64a9cb8e9a9f01acd853766b2ed1517e35f7d2ff81134febb9cebb9c",
+      "afterSHA256": "a7a2fa30844ad912e78c9fad6c85f45e52c049b86ed1c7ff921ebc7f72dbacb0",
+      "hunks": [
+        {
+          "offset": 7914,
+          "before": "            self.cancel_targeting();\n",
+          "after": "            // The selected observation freezes with the simulation. Other cockpit locks clear.\n            if self.selected_orbital_target().is_none() {\n                self.cancel_targeting();\n            }\n"
+        }
+      ]
+    },
+    "flight/modular.rs": {
+      "beforeSHA256": "0f488d8a34c14cb2163169353282653563495c94778332a981c02e8b2e8c178b",
+      "afterSHA256": "1d5b368ffcd8edb74a2729d3e257dcdaa508e67e5f07a16308926b7b92c26f78",
+      "hunks": [
+        {
+          "offset": 576,
+          "before": "",
+          "after": "mod evacuation;\n#[cfg(test)]\npub(in crate::flight) use evacuation::tests::funded as funded_passenger_world;\nmod rescue;\npub use rescue::{RescueAction, RescueActor, RescueReply, RescueSnapshot};\n"
+        },
+        {
+          "offset": 818,
+          "before": "",
+          "after": "pub(super) mod outlook;\nmod passenger_loss;\npub use evacuation::{EvacuationReply, EvacuationSnapshot, EvacuationTerminal};\n"
+        },
+        {
+          "offset": 1301,
+          "before": "",
+          "after": "pub use passenger_loss::PassengerLossReceipt;\n"
+        },
+        {
+          "offset": 1723,
+          "before": "",
+          "after": "const OUTLOOK_REQUEST_TAG: u8 = 40;\n"
+        },
+        {
+          "offset": 17205,
+          "before": "",
+          "after": "    OrbitalOutlook(PassengerAction),\n    OrbitalEvacuation(PassengerAction),\n    Rescue(RescueAction),\n"
+        },
+        {
+          "offset": 17540,
+          "before": "",
+          "after": "#[derive(Debug, Clone, Copy, PartialEq, Eq)]\nenum PassengerFamily {\n    Journey,\n    Outlook,\n    Evacuation,\n}\n\nimpl PassengerFamily {\n    fn reward(self) -> u32 {\n        match self {\n            Self::Journey => PASSAGE_REWARD_TENTHS,\n            Self::Outlook => outlook::REWARD_TENTHS,\n            Self::Evacuation => evacuation::REWARD_TENTHS,\n        }\n    }\n}\n\n"
+        },
+        {
+          "offset": 17929,
+          "before": "",
+          "after": "    fn passenger_action(self) -> Option<(PassengerAction, PassengerFamily)> {\n        match self {\n            Self::Passenger(action) => Some((action, PassengerFamily::Journey)),\n            Self::OrbitalOutlook(action) => Some((action, PassengerFamily::Outlook)),\n            Self::OrbitalEvacuation(action) => Some((action, PassengerFamily::Evacuation)),\n            _ => None,\n        }\n    }\n\n"
+        },
+        {
+          "offset": 21126,
+          "before": "",
+          "after": "    outlook: outlook::State,\n    rescue_flight: rescue::RescueFlight,\n"
+        },
+        {
+          "offset": 22690,
+          "before": "",
+          "after": "    outlook: cabins::Passage,\n    evacuation: evacuation::Evacuation,\n    rescue: rescue::Rescue,\n"
+        },
+        {
+          "offset": 23033,
+          "before": "            self.passage.reward() + self.dispatch.earnings + self.bonded.credited,\n            self.passage.events + self.dispatch.events + self.bonded.events,\n",
+          "after": "            self.dispatch.earnings + self.bonded.credited,\n            self.dispatch.events + self.bonded.events,\n"
+        },
+        {
+          "offset": 23264,
+          "before": "",
+          "after": "    }\n\n    pub(super) fn passenger_totals(&self) -> (u32, u64) {\n        (\n            self.passage.reward(PASSAGE_REWARD_TENTHS)\n                + self.outlook.reward(outlook::REWARD_TENTHS)\n                + self.evacuation.reward()\n                + self.rescue.reward(),\n            self.passage.events + self.outlook.events + self.evacuation.events + self.rescue.events,\n        )\n"
+        },
+        {
+          "offset": 36436,
+          "before": "                    if self.passage.occupied(item) {\n",
+          "after": "                    if self.passage.occupied(item)\n                        || self.outlook.occupied(item)\n                        || self.evacuation.occupied(item)\n                        || self.rescue.reserved(item)\n                    {\n"
+        },
+        {
+          "offset": 38843,
+          "before": "                ModuleAction::Passenger(action) => return self.apply_passage(event, action),\n",
+          "after": ""
+        },
+        {
+          "offset": 39025,
+          "before": "",
+          "after": "                ModuleAction::Rescue(action) => return self.apply_rescue(event, action),\n                ModuleAction::OrbitalEvacuation(action) => {\n                    return self.apply_evacuation(event, action);\n                }\n                ModuleAction::Passenger(action) => return self.apply_passage(event, action, false),\n                ModuleAction::OrbitalOutlook(action) => {\n                    return self.apply_passage(event, action, true);\n                }\n"
+        },
+        {
+          "offset": 43688,
+          "before": "",
+          "after": "\n    pub(super) fn survey_reach_at_revision(\n        &self,\n        owner: u64,\n        revision: u64,\n    ) -> Result<(f64, u16), SaveError> {\n        let ledger = self.ledger_at_revision(owner, revision)?;\n        ledger.drive().ok_or(INVALID)?;\n        Ok((\n            ledger.jump_reach_ly(),\n            crate::navigation::fuel_capacity(ledger.fuel_storage_count()),\n        ))\n    }\n    pub(super) fn survey_computer_at_account_revision(\n        &self,\n        owner: u64,\n        revision: u64,\n    ) -> Result<Option<u64>, SaveError> {\n        Ok(self\n            .ledger_at_revision(owner, revision)?\n            .fitted(ModuleSlot::Targeting)\n            .map(|item| item.id))\n    }\n    pub(super) fn survey_computer_at_tick(\n        &self,\n        owner: u64,\n        tick: u64,\n        visit: u64,\n    ) -> Option<(u64, u64)> {\n        let ledger = self.ledger_at(owner, tick, visit)?;\n        Some((ledger.fitted(ModuleSlot::Targeting)?.id, ledger.revision))\n    }\n"
+        },
+        {
+          "offset": 48516,
+          "before": "            } else if let ModuleAction::Passenger(action) = e.action {\n",
+          "after": "            } else if let ModuleAction::Rescue(action) = e.action {\n                match action {\n                    RescueAction::Accept\n                    | RescueAction::RequestReplies\n                    | RescueAction::BoardBoth => super::AccountEffect::ObserveFuel(\n                        cabins::receipt_fuel(e.item).ok_or(INVALID)?,\n                    ),\n                    RescueAction::ReceiveAll => super::AccountEffect::Reward(rescue::REWARD),\n                    _ => super::AccountEffect::Debit(0),\n                }\n            } else if let Some((action, family)) = e.action.passenger_action() {\n"
+        },
+        {
+          "offset": 49428,
+          "before": "                    PassengerAction::Receive => super::AccountEffect::Reward(PASSAGE_REWARD_TENTHS),\n",
+          "after": "                    PassengerAction::Receive => super::AccountEffect::Reward(family.reward()),\n                    PassengerAction::Cancel if family == PassengerFamily::Evacuation => {\n                        super::AccountEffect::ObserveFuel(\n                            cabins::receipt_fuel(e.item).ok_or(INVALID)?,\n                        )\n                    }\n"
+        },
+        {
+          "offset": 50794,
+          "before": "        let boarded = self\n            .events\n            .iter()\n            .any(|e| e.action == ModuleAction::Passenger(PassengerAction::Board));\n        let ended = self.events.iter().any(|e| {\n            matches!(\n                e.action,\n                ModuleAction::Passenger(PassengerAction::Receive | PassengerAction::Cancel)\n            )\n        });\n",
+          "after": "        let (passenger_records, passenger_active) = self.passenger_counts_at(u64::MAX);\n"
+        },
+        {
+          "offset": 51072,
+          "before": "            usize::from(boarded) + dispatch_records + bonded_records,\n            usize::from(boarded && !ended) + dispatch_active + usize::from(bonded_hold > 0),\n",
+          "after": "            passenger_records + dispatch_records + bonded_records,\n            if carrier_destroyed {\n                0\n            } else {\n                passenger_active\n            } + dispatch_active\n                + usize::from(bonded_hold > 0),\n"
+        },
+        {
+          "offset": 51343,
+          "before": "",
+          "after": "    pub(in crate::flight) fn evacuation_aboard_at(&self, revision: u64) -> bool {\n        self.events\n            .iter()\n            .rev()\n            .find_map(|event| match event.action {\n                ModuleAction::OrbitalEvacuation(action) if event.revision <= revision => {\n                    Some(action == PassengerAction::Board)\n                }\n                _ => None,\n            })\n            .unwrap_or(false)\n    }\n\n"
+        },
+        {
+          "offset": 51852,
+          "before": "        let mut aboard = false;\n",
+          "after": "        self.passenger_counts_at(revision).1 > 0\n    }\n\n    fn passenger_counts_at(&self, revision: u64) -> (usize, usize) {\n        let mut boarded = [false; 4];\n        let mut aboard = [false; 4];\n"
+        },
+        {
+          "offset": 52188,
+          "before": "            match event.action {\n                ModuleAction::Passenger(PassengerAction::Board) => aboard = true,\n                ModuleAction::Passenger(PassengerAction::Receive | PassengerAction::Cancel) => {\n                    aboard = false\n",
+          "after": "            if let ModuleAction::Rescue(action) = event.action {\n                match action {\n                    RescueAction::Accept => {\n                        boarded[3] = true;\n                        aboard[3] = true;\n                    }\n                    RescueAction::ReceiveAll | RescueAction::ReturnSafely => aboard[3] = false,\n                    _ => {}\n                }\n            }\n            match event.action.passenger_action() {\n                Some((PassengerAction::Board, family)) => {\n                    boarded[family as usize] = true;\n                    aboard[family as usize] = true;\n                }\n                Some((PassengerAction::Receive | PassengerAction::Cancel, family)) => {\n                    aboard[family as usize] = false\n"
+        },
+        {
+          "offset": 53034,
+          "before": "        aboard\n",
+          "after": "        (\n            boarded.into_iter().filter(|v| *v).count(),\n            aboard.into_iter().filter(|v| *v).count(),\n        )\n"
+        },
+        {
+          "offset": 55036,
+          "before": "",
+          "after": "        if !self.outlook.is_empty() {\n            let boarding = self\n                .events\n                .iter()\n                .find(|event| event.action == ModuleAction::OrbitalOutlook(PassengerAction::Board))\n                .ok_or(INVALID)?;\n            let visit = world.combat_identity().ok_or(INVALID)?.visit;\n            if !self.outlook.valid(\n                boarding.revision,\n                boarding.dock,\n                visit,\n                world.state.tick,\n                &world.jump_journal,\n            ) {\n                return Err(INVALID);\n            }\n        }\n"
+        },
+        {
+          "offset": 56780,
+          "before": "",
+          "after": "                super::ammunition::validate_physical_berth_event\n            } else if matches!(e.action, ModuleAction::Rescue(_)) {\n"
+        },
+        {
+          "offset": 62161,
+          "before": "",
+          "after": "            if let ModuleAction::Rescue(action) = e.action {\n                world\n                    .jump_journal\n                    .validate_passenger_berth(e.dock, e.tick)?;\n                if self.history.current_berth_at(e.tick) != Some(e.dock) {\n                    return Err(INVALID);\n                }\n                ledger\n                    .rescue\n                    .validate_context(world, *e, action)\n                    .map_err(|_| INVALID)?;\n            }\n"
+        },
+        {
+          "offset": 64758,
+          "before": "            if let ModuleAction::Passenger(action) = e.action {\n                world.jump_journal.validate_berth_at(e.dock, e.tick)?;\n",
+          "after": "            if let Some((action, family)) = e.action.passenger_action() {\n                if family == PassengerFamily::Journey {\n                    world.jump_journal.validate_berth_at(e.dock, e.tick)?;\n                } else {\n                    world\n                        .jump_journal\n                        .validate_passenger_berth(e.dock, e.tick)?;\n                }\n"
+        },
+        {
+          "offset": 65233,
+          "before": "",
+          "after": "                }\n                if family == PassengerFamily::Evacuation {\n                    if self.history.current_berth_at(e.tick) != Some(e.dock) {\n                        return Err(INVALID);\n                    }\n                    ledger\n                        .evacuation\n                        .validate_context(world, *e)\n                        .map_err(|_| INVALID)?;\n                }\n                if family == PassengerFamily::Outlook && action == PassengerAction::Receive {\n                    let (revision, boarding) = ledger.outlook.boarding().ok_or(INVALID)?;\n                    if !self.outlook.permits_receiving(\n                        revision,\n                        boarding,\n                        e.dock,\n                        &world.jump_journal,\n                    ) {\n                        return Err(INVALID);\n                    }\n"
+        },
+        {
+          "offset": 67367,
+          "before": "                        && (action == PassengerAction::Board || ledger.awake_cabin_count() >= 2)\n",
+          "after": "                        && (action == PassengerAction::Board\n                            || ledger.awake_cabin_count()\n                                >= if family == PassengerFamily::Evacuation {\n                                    4\n                                } else {\n                                    2\n                                })\n"
+        },
+        {
+          "offset": 74142,
+          "before": "",
+          "after": "        ledger.rescue.validate_captures(world)?;\n"
+        },
+        {
+          "offset": 80206,
+          "before": "            | (u32::from(!self.salvage.is_empty()) << 29);\n",
+          "after": "            | (u32::from(!self.salvage.is_empty()) << 29)\n            | (u32::from(!self.outlook.is_empty()) << 28);\n"
+        },
+        {
+          "offset": 80433,
+          "before": "",
+          "after": "                ModuleAction::Rescue(action) => w.u8(64 + action as u8),\n"
+        },
+        {
+          "offset": 84126,
+          "before": "",
+          "after": "                ModuleAction::OrbitalEvacuation(action) => w.u8(match action {\n                    PassengerAction::RequestReplies => 36,\n                    PassengerAction::Board => 37,\n                    PassengerAction::Receive => 38,\n                    PassengerAction::Cancel => 39,\n                }),\n                ModuleAction::OrbitalOutlook(action) => w.u8(match action {\n                    PassengerAction::RequestReplies => OUTLOOK_REQUEST_TAG,\n                    PassengerAction::Board => 33,\n                    PassengerAction::Receive => 34,\n                    PassengerAction::Cancel => 35,\n                }),\n"
+        },
+        {
+          "offset": 85151,
+          "before": "",
+          "after": "        if !self.outlook.is_empty() {\n            self.outlook.encode(w);\n        }\n        if self\n            .events\n            .iter()\n            .any(|e| e.action == ModuleAction::Rescue(RescueAction::Accept))\n        {\n            self.rescue_flight.write(w);\n        }\n"
+        },
+        {
+          "offset": 85751,
+          "before": "        let count = (raw_count & 0x1fff_ffff) as usize;\n",
+          "after": "        let count = (raw_count & 0x0fff_ffff) as usize;\n"
+        },
+        {
+          "offset": 86092,
+          "before": "                NAVAL_BERTH_TAG => Some(NavalBerth::decode_purchase(r, navigation).ok_or(INVALID)?),\n                21 => NavalBerth::decode_purchase(r, navigation),\n",
+          "after": "                // Both original branches used 32. An Outlook event's second word is\n                // the dock owner, whereas a naval receipt requires a paid item ID.\n                NAVAL_BERTH_TAG | 21 => NavalBerth::decode_purchase(r, navigation),\n"
+        },
+        {
+          "offset": 91165,
+          "before": "",
+          "after": "                36 => ModuleAction::OrbitalEvacuation(PassengerAction::RequestReplies),\n                37 => ModuleAction::OrbitalEvacuation(PassengerAction::Board),\n                38 => ModuleAction::OrbitalEvacuation(PassengerAction::Receive),\n                39 => ModuleAction::OrbitalEvacuation(PassengerAction::Cancel),\n                64..=69 => ModuleAction::Rescue(RescueAction::ALL[usize::from(tag - 64)]),\n                NAVAL_BERTH_TAG | OUTLOOK_REQUEST_TAG\n                    if !xyzzy\n                        && dock.owner() == navigation.owner()\n                        && dock.system() == SystemId::AVENOR\n                        && cabins::receipt_fuel(item).is_some() =>\n                {\n                    ModuleAction::OrbitalOutlook(PassengerAction::RequestReplies)\n                }\n                33 => ModuleAction::OrbitalOutlook(PassengerAction::Board),\n                34 => ModuleAction::OrbitalOutlook(PassengerAction::Receive),\n                35 => ModuleAction::OrbitalOutlook(PassengerAction::Cancel),\n"
+        },
+        {
+          "offset": 92960,
+          "before": "",
+          "after": "        let outlook = if raw_count & (1 << 28) != 0 {\n            outlook::State::decode(r)?\n        } else {\n            outlook::State::default()\n        };\n        let rescue_flight = if events\n            .iter()\n            .any(|e| e.action == ModuleAction::Rescue(RescueAction::Accept))\n        {\n            rescue::RescueFlight::read(r)?\n        } else {\n            Default::default()\n        };\n"
+        },
+        {
+          "offset": 93741,
+          "before": "",
+          "after": "            outlook,\n            rescue_flight,\n"
+        },
+        {
+          "offset": 103270,
+          "before": "",
+          "after": "            && !matches!(action, ModuleAction::Rescue(rescue) if rescue::station_allows_action(rescue, dock))\n"
+        },
+        {
+          "offset": 105742,
+          "before": "        if matches!(\n            action,\n            ModuleAction::Passenger(PassengerAction::Board)\n                | ModuleAction::Dispatch(DispatchAction::Collect(_))\n                | ModuleAction::Bonded(BondedAction::Accept(_))\n        ) && !self.original_service_has_capacity()\n",
+          "after": "        if (matches!(action.passenger_action(), Some((PassengerAction::Board, _)))\n            || matches!(\n                action,\n                ModuleAction::Rescue(RescueAction::Accept)\n                    | ModuleAction::Dispatch(DispatchAction::Collect(_))\n                    | ModuleAction::Bonded(BondedAction::Accept(_))\n            ))\n            && !self.original_service_has_capacity()\n"
+        },
+        {
+          "offset": 109165,
+          "before": "            ModuleAction::Passenger(action) => cabins::receipt_data(self, action)?,\n",
+          "after": "            ModuleAction::Rescue(action) => rescue::receipt_data(self, action)?,\n            ModuleAction::OrbitalEvacuation(action) => evacuation::receipt_data(self, action)?,\n            ModuleAction::Passenger(action) | ModuleAction::OrbitalOutlook(action) => {\n                cabins::receipt_data(self, action)?\n            }\n"
+        },
+        {
+          "offset": 109527,
+          "before": "        ledger.apply(\n            Event {\n                xyzzy: false,\n                action,\n                item,\n                dock,\n                tick,\n                revision: account.revision(),\n            },\n            0,\n        )?;\n",
+          "after": "        if action == ModuleAction::OrbitalOutlook(PassengerAction::Receive) {\n            let (revision, boarding) = ledger\n                .outlook\n                .boarding()\n                .ok_or(ModuleError::PassageConsent)?;\n            if !self\n                .modular\n                .outlook\n                .permits_receiving(revision, boarding, dock, &self.jump_journal)\n            {\n                return Err(ModuleError::PassageConsent);\n            }\n        }\n        let event = Event {\n            xyzzy: false,\n            action,\n            item,\n            dock,\n            tick,\n            revision: account.revision(),\n        };\n        if matches!(action, ModuleAction::OrbitalEvacuation(_)) {\n            ledger.evacuation.validate_context(self, event)?;\n        }\n        if let ModuleAction::Rescue(rescue) = action {\n            ledger.rescue.validate_context(self, event, rescue)?;\n        }\n        ledger.apply(event, 0)?;\n        if action == ModuleAction::OrbitalEvacuation(PassengerAction::RequestReplies)\n            && !ledger.evacuation.has_withdrawal_room()\n        {\n            return Err(ModuleError::Capacity);\n        }\n"
+        },
+        {
+          "offset": 113907,
+          "before": "",
+          "after": "                ModuleAction::Rescue(action) => rescue::receipt_data(self, action)?,\n                ModuleAction::OrbitalEvacuation(action) => evacuation::receipt_data(self, action)?,\n"
+        },
+        {
+          "offset": 115488,
+          "before": "                ModuleAction::Passenger(action) => cabins::receipt_data(self, action)?,\n",
+          "after": "                ModuleAction::Passenger(action) | ModuleAction::OrbitalOutlook(action) => {\n                    cabins::receipt_data(self, action)?\n                }\n"
+        },
+        {
+          "offset": 117222,
+          "before": "        let account = if let ModuleAction::Passenger(action) = review.action {\n            current.prepare_contract_action(\n                0,\n                if action == PassengerAction::Receive {\n                    PASSAGE_REWARD_TENTHS\n                } else {\n                    0\n                },\n            )\n",
+          "after": "        let account = if let ModuleAction::Rescue(action) = review.action {\n            current.prepare_passage_action(if action == RescueAction::ReceiveAll {\n                rescue::REWARD\n            } else {\n                0\n            })\n        } else if let Some((action, family)) = review.action.passenger_action() {\n            current.prepare_passage_action(if action == PassengerAction::Receive {\n                family.reward()\n            } else {\n                0\n            })\n"
+        },
+        {
+          "offset": 119898,
+          "before": "            item: match review.action {\n                ModuleAction::Passenger(_)\n                | ModuleAction::Dispatch(_)\n                | ModuleAction::Bonded(_) => 0,\n                _ => item,\n",
+          "after": "            item: if review.action.passenger_action().is_some()\n                || matches!(\n                    review.action,\n                    ModuleAction::Rescue(_) | ModuleAction::Dispatch(_) | ModuleAction::Bonded(_)\n                ) {\n                0\n            } else {\n                item\n"
+        }
+      ]
+    },
+    "flight/modular/tests.rs": {
+      "beforeSHA256": "8c3c51aacc3b7a6d92bec8ce89940af672a47dbda63ce5e7123186e3438dafaa",
+      "afterSHA256": "23cd732ab43511403d4e1ac0910696a1d730d70e5e2df6c7a40effbf5a275ee3",
+      "hunks": [
+        {
+          "offset": 33658,
+          "before": "",
+          "after": "\n#[test]\nfn legacy_outlook_request_tag_is_distinct_from_naval_berth_and_reencodes() {\n    let world = World::new_commander(18293).unwrap();\n    let navigation = world.navigation.unwrap();\n    let dock = world.current_dock_context().unwrap();\n    let mut state = State {\n        events: vec![Event {\n            action: ModuleAction::OrbitalOutlook(PassengerAction::RequestReplies),\n            item: cabins::pack_receipt(1, 130).unwrap(),\n            dock,\n            tick: dock.tick(),\n            revision: 1,\n            xyzzy: false,\n        }],\n        ..State::default()\n    };\n    state\n        .history\n        .activate(\n            &world,\n            world.commander_account.as_ref().unwrap(),\n            dock,\n            ModuleAction::OrbitalOutlook(PassengerAction::RequestReplies),\n        )\n        .unwrap();\n    let mut canonical = Writer::new();\n    state.encode(&mut canonical);\n    let mut legacy = canonical.bytes.clone();\n    assert_eq!(legacy[4], OUTLOOK_REQUEST_TAG);\n    legacy[4] = NAVAL_BERTH_TAG;\n    let mut reader = Reader::new(&legacy);\n    let restored = State::decode(&mut reader, SAVE_VERSION, navigation).unwrap();\n    assert!(reader.finished());\n    assert_eq!(restored, state);\n    let mut encoded = Writer::new();\n    restored.encode(&mut encoded);\n    assert_eq!(encoded.bytes, canonical.bytes);\n}\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "7e278ec01823a4bbcb94f53a974954d838b9abaea40524e764cdf9df085a535e",
+      "afterSHA256": "c6bcbd19ba2220d9665dd7f5b561a08838db66fdc244523bb9f4e59eb3b120d4",
+      "hunks": [
+        {
+          "offset": 21953,
+          "before": "",
+          "after": "        if let Some(s) = &self.survey {\n            w.bytes.extend(b\"MG100001\");\n            s.encode(&mut w);\n        }\n"
+        },
+        {
+          "offset": 32730,
+          "before": "",
+          "after": "            survey: None,\n"
+        },
+        {
+          "offset": 33493,
+          "before": "",
+          "after": "            outlook_runtime: super::modular::outlook::Runtime::default(),\n            rescue_motion: None,\n"
+        },
+        {
+          "offset": 40929,
+          "before": "",
+          "after": "            tag = next_tag(&mut r)?;\n        }\n        if tag == Some(*b\"MG100001\") {\n            candidate.survey = Some(super::consented_survey::State::decode(&mut r)?);\n"
+        },
+        {
+          "offset": 49012,
+          "before": "",
+          "after": "        if let Some(s) = &self.survey {\n            s.validate(self)?;\n        }\n"
+        },
+        {
+          "offset": 52128,
+          "before": "",
+          "after": "        modular.validate_passenger_hull_losses(self)?;\n"
+        },
+        {
+          "offset": 57231,
+          "before": "",
+          "after": "                    .and_then(|revisions| revisions.checked_add(modular.passenger_totals().1))\n"
+        },
+        {
+          "offset": 58134,
+          "before": "                                + self.pell.as_ref().map_or(0, |s| s.events().count() as u64),\n",
+          "after": "                                + self.pell.as_ref().map_or(0, |s| s.events().count() as u64)\n                                + self\n                                    .survey\n                                    .as_ref()\n                                    .map_or(0, |s| 1 + u64::from(s.received())),\n"
+        },
+        {
+          "offset": 58570,
+          "before": "                    .contract_totals()\n",
+          "after": "                    .passenger_totals()\n"
+        },
+        {
+          "offset": 58975,
+          "before": "",
+          "after": "                    .and_then(|income| income.checked_add(modular.contract_totals().0))\n"
+        },
+        {
+          "offset": 59510,
+          "before": "",
+          "after": "                    })\n                    .and_then(|income| {\n                        income.checked_add(if self.survey.as_ref().is_some_and(|s| s.received()) {\n                            super::consented_survey::REWARD\n                        } else {\n                            0\n                        })\n"
+        }
+      ]
+    },
+    "flight/weapons.rs": {
+      "beforeSHA256": "8d892ed1ca6acdc73ba4497e30c0930a2c162cd60557359e1baa9ca053c26234",
+      "afterSHA256": "53e8186fa906b3b5f148ab96a662c4dec6a352a0b38ad48dd2e1528158bad438",
+      "hunks": [
+        {
+          "offset": 2250,
+          "before": "",
+          "after": "        distance: f64,\n    },\n    SurveyMarker {\n        id: super::SurveyMarkerId,\n        distance: f64,\n    },\n    RescueBody {\n        body: super::RescueBody,\n        distance: f64,\n    },\n    OutlookMarker {\n        id: super::OutlookMarkerId,\n"
+        },
+        {
+          "offset": 17723,
+          "before": "",
+          "after": "        let orbital = self\n            .nearest_orbital_marker(pose, cap)\n            .filter(|(_, _, d)| *d < cap && solid.is_none_or(|solid| *d < solid));\n        let cap = orbital.map_or(cap, |(_, _, d)| d);\n        let rescue = self\n            .nearest_rescue_body(pose, cap)\n            .filter(|(_, d)| *d < cap && solid.is_none_or(|wall| *d < wall));\n        let cap = rescue.map_or(cap, |(_, d)| d);\n"
+        },
+        {
+          "offset": 18753,
+          "before": "",
+          "after": "        }\n        if let Some((body, distance)) = rescue {\n            if !self.orbital_surface_unobstructed(pose, distance) {\n                return Err(FireError::InvalidGeometry);\n            }\n            return Ok((\n                practice,\n                PulseContact::RescueBody { body, distance },\n                distance,\n            ));\n        }\n        if let Some((identity, _, distance)) = orbital {\n            if !self.orbital_surface_unobstructed(pose, distance) {\n                return Err(FireError::InvalidGeometry);\n            }\n            let contact = match identity {\n                crate::TargetIdentity::Survey(id) => PulseContact::SurveyMarker { id, distance },\n                crate::TargetIdentity::Outlook(id) => PulseContact::OutlookMarker { id, distance },\n                _ => return Err(FireError::InvalidGeometry),\n            };\n            return Ok((practice, contact, distance));\n"
+        },
+        {
+          "offset": 29290,
+          "before": "",
+          "after": "        if matches!(contact, PulseContact::OutlookMarker { .. }) && !self.outlook_hit_has_room() {\n            return Err(FireError::SequenceExhausted);\n        }\n        if (matches!(contact, PulseContact::SurveyMarker { .. }) && !self.survey_hit_has_room())\n            || (matches!(contact, PulseContact::RescueBody { .. }) && !self.rescue_hit_has_room())\n        {\n            return Err(FireError::SequenceExhausted);\n        }\n"
+        },
+        {
+          "offset": 30378,
+          "before": "",
+          "after": "        if let PulseContact::SurveyMarker { id, .. } = contact {\n            self.record_survey_laser_hit(id, weapon, facing, emission);\n        }\n        if let PulseContact::RescueBody { body, .. } = contact {\n            self.record_rescue_hit(body, weapon, facing, emission);\n        }\n        if let PulseContact::OutlookMarker { id, .. } = contact {\n            self.record_outlook_laser_hit(id, weapon, facing, emission);\n        }\n"
+        }
+      ]
+    },
+    "flight/xyzzy.rs": {
+      "beforeSHA256": "2d9af7c6bdfeefddbea70c6222679b5c93be015b12c7f45cd373f5ff7abe9c61",
+      "afterSHA256": "0481327b8d75c59a4ebd956ac724d5ba535aa287054970de49b3e4d19b6bb282",
+      "hunks": [
+        {
+          "offset": 5493,
+          "before": "",
+          "after": "    }\n    pub(super) fn unlimited_fuel_at(&self, revision: u64) -> bool {\n        self.records\n            .iter()\n            .rev()\n            .find(|r| r.revision <= revision)\n            .is_some_and(|r| r.unlimited_fuel)\n"
+        },
+        {
+          "offset": 16291,
+          "before": "",
+          "after": "            if r.action == XyzzyAction::ActivateMedusa\n                && !self.medusa_at(r.revision.saturating_sub(1))\n                && commerce.modular.evacuation_aboard_at(r.revision)\n            {\n                return Err(INVALID);\n            }\n"
+        },
+        {
+          "offset": 24834,
+          "before": "",
+          "after": "        }\n        if action == XyzzyAction::ActivateMedusa\n            && !self.xyzzy_medusa_active()\n            && self.modular.evacuation_aboard_at(account.revision())\n        {\n            return Err(XyzzyError::ActiveContractCustody);\n"
+        }
+      ]
+    },
+    "flight/xyzzy/history.rs": {
+      "beforeSHA256": "f611e12f6b66963b528930a44a1611ff176cedd6173d9711705b94a8cc4d6a5d",
+      "afterSHA256": "8cc1a62aba3de2f9379367ac5e1526175806f6d274efc764c12c42c2c53205e5",
+      "hunks": [
+        {
+          "offset": 3795,
+          "before": "",
+          "after": "        events.extend(world.survey.iter().flat_map(|s| s.account_events()));\n"
+        }
+      ]
+    },
+    "freight/g02.rs": {
+      "beforeSHA256": "5d44ea88235c044cdd6281e8adc1f35ff8b7182ba0b7937a6d55c5d123de39e0",
+      "afterSHA256": "d63455f1d6cbd0729dfc401116f192ab289b9d1c262866d71484718ac75a60d0",
+      "hunks": [
+        {
+          "offset": 13179,
+          "before": "",
+          "after": "\n    pub(crate) fn prepare_passage_action(&self, reward_tenths: u32) -> Result<Self, Error> {\n        self.prepare_contract_action(0, reward_tenths)\n    }\n"
+        },
+        {
+          "offset": 13404,
+          "before": "",
+          "after": "    }\n    pub(crate) fn prepare_survey_reward(&self) -> Result<Self, Error> {\n        let mut data = self.data;\n        data.revision = data\n            .revision\n            .checked_add(1)\n            .ok_or(Error::SequenceExhausted)?;\n        data.credits = data\n            .credits\n            .checked_add(crate::flight::consented_survey::REWARD)\n            .ok_or(Error::CreditOverflow)?;\n        Ok(Self { data })\n"
+        },
+        {
+          "offset": 14981,
+          "before": "    pub(crate) fn prepare_emp_equipment(&self, paid: u32) -> Result<Self, Error> {\n",
+          "after": "    pub(crate) fn prepare_debit(&self, paid: u32) -> Result<Self, Error> {\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "a86a2f9223a4f0e78787e8070527926b2414b25a67e8b8994fc98b7aea58d267",
+      "afterSHA256": "68be2c2fcbcf6d44e95a410169bd0ae1e47f97bfe658fa38739bfde673d396b9",
+      "hunks": [
+        {
+          "offset": 968,
+          "before": "",
+          "after": "pub use flight::RescueBody;\n"
+        },
+        {
+          "offset": 2247,
+          "before": "",
+          "after": "pub mod orbital_observation;\n"
+        },
+        {
+          "offset": 4847,
+          "before": "",
+          "after": "pub use flight::{SURVEY_TARGETS, SurveyAction, SurveyMarker, SurveyMarkerId, SurveyReview};\n"
+        },
+        {
+          "offset": 6085,
+          "before": "",
+          "after": "pub use flight::{OutlookMarker, OutlookMarkerId};\n"
+        },
+        {
+          "offset": 7392,
+          "before": "    CABIN_TONNES, CabinGrade, CabinStatus, FittedFuelScoops, FittedMiningTool, FuelScoopsSnapshot,\n    ModularEquipmentSnapshot, ModuleAction, ModuleError, ModuleKind, ModuleOffer, ModuleProvenance,\n    ModuleReview, ModuleSlot, OwnedModule, PASSAGE_CLUE_ID, PASSAGE_REWARD_TENTHS, PassageStatus,\n    PassageTerminalReceipt, PassengerAction, PassengerIdentity, PassengerJourneySnapshot,\n    PreparedModule,\n",
+          "after": "    CABIN_TONNES, CabinGrade, CabinStatus, EvacuationReply, EvacuationSnapshot, EvacuationTerminal,\n    FittedFuelScoops, FittedMiningTool, FuelScoopsSnapshot, ModularEquipmentSnapshot, ModuleAction,\n    ModuleError, ModuleKind, ModuleOffer, ModuleProvenance, ModuleReview, ModuleSlot, OwnedModule,\n    PASSAGE_CLUE_ID, PASSAGE_REWARD_TENTHS, PassageStatus, PassageTerminalReceipt, PassengerAction,\n    PassengerIdentity, PassengerJourneySnapshot, PassengerLossReceipt, PreparedModule,\n    RescueAction, RescueActor, RescueReply, RescueSnapshot,\n"
+        }
+      ]
+    },
+    "navigation/journal.rs": {
+      "beforeSHA256": "58567b5ac656fbb41bb9fde6171b3cd35c570f81a54fa36d758749c4c1690721",
+      "afterSHA256": "634dca944bffa2ec269cd2ec8811ef44a064425b9b61c4f06c5878bf117b079d",
+      "hunks": [
+        {
+          "offset": 10952,
+          "before": "",
+          "after": "    fn legs_between_berths(&self, from: DockContext, to: DockContext) -> Option<&[CompletedJump]> {\n        let prefix =\n            |dock: DockContext| usize::try_from(dock.visit().checked_sub(dock.sequence())?).ok();\n        self.legs.get(prefix(from)?..prefix(to)?)\n    }\n\n    /// Account revisions of occupied direct jumps between the offered and receiving orbitals.\n    pub(crate) fn direct_leg_revisions(\n        &self,\n        from: DockContext,\n        to: DockContext,\n    ) -> impl Iterator<Item = u64> + '_ {\n        self.legs_between_berths(from, to)\n            .into_iter()\n            .flatten()\n            .filter(move |leg| {\n                leg.source == from.system() && leg.destination == to.system() && leg.debit > 0\n            })\n            .map(|leg| leg.account_revision)\n    }\n\n"
+        },
+        {
+          "offset": 13414,
+          "before": "",
+          "after": "\n    pub(crate) fn matches_docked_route(\n        &self,\n        from: DockContext,\n        to: DockContext,\n        path: &[SystemId],\n    ) -> bool {\n        let Some(legs) = self.legs_between_berths(from, to) else {\n            return false;\n        };\n        path.first() == Some(&from.system())\n            && path.last() == Some(&to.system())\n            && legs.len() + 1 == path.len()\n            && legs\n                .iter()\n                .zip(path.windows(2))\n                .all(|(leg, hop)| leg.source == hop[0] && leg.destination == hop[1])\n    }\n\n"
+        }
+      ]
+    }
+  }
+}

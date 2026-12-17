@@ -1,3 +1,4 @@
+pub mod convoy;
 pub(crate) mod emp;
 pub use emp::{
     EmpAxis, EmpChargePhase, EmpEquipmentAction, EmpEquipmentOffer, EmpEquipmentReview, EmpError,
@@ -9,14 +10,24 @@ pub use ecm::{
     EcmTrigger, PreparedEcm,
 };
 mod celestial;
+mod custody_rescue;
+pub use custody_rescue::RescueBody;
 mod medusa_preview;
 pub use medusa_preview::{MedusaPreviewFit, PlayerHullKind};
 mod solar;
 pub use solar::{SolarScoopStatus, SolarSnapshot};
+pub(crate) mod consented_survey;
+pub use consented_survey::{
+    SURVEY_TARGETS, SurveyAction, SurveyMarker, SurveyMarkerId, SurveyReview,
+};
 mod damage;
 mod goshawk_validation;
+pub use goshawk_validation::GazelleApproachSnapshot;
 pub use goshawk_validation::GoshawkCustomApproachSnapshot;
+pub use goshawk_validation::MoleProspectorApproachSnapshot;
 pub use goshawk_validation::PeregrineMkIApproachSnapshot;
+pub use goshawk_validation::RavenApproachSnapshot;
+pub use goshawk_validation::ZebraApproachSnapshot;
 pub use goshawk_validation::{GoshawkApproachSnapshot, GoshawkApproachStatus};
 mod mining;
 mod mule_renas;
@@ -28,6 +39,17 @@ mod navigation_trade;
 mod route;
 pub use route::PreparedNavigationRoute;
 mod auto_docking;
+mod isolation;
+pub use isolation::{
+    Feeder, FeederActor, FeederId, FeederMeter, IsolationAction, IsolationProgrammer,
+    IsolationReview,
+};
+mod identified_salvage;
+pub use identified_salvage::{PellAction, PellActor, PellActorId, PellBody, PellReview};
+mod measured_extraction;
+pub use measured_extraction::{
+    ExtractionAction, ExtractionCustody, ExtractionProduct, ExtractionReview,
+};
 mod occupied_salvage;
 mod targeting;
 mod traffic;
@@ -43,6 +65,17 @@ pub use occupied_salvage::{
 pub use targeting::{
     TargetFilter, TargetIdentity, TargetMode, TargetingSnapshot, TargetingViewport,
 };
+mod charter_inquiry;
+pub use charter_inquiry::{
+    CharterApparatus, CharterAssignment, CharterChallenge, CharterDeskReview, CharterInquiryReview,
+    CharterMandate, CharterReceiverReading, CharterReferenceExposure, CharterReferencePulse,
+    CharterRepeater, CharterSource, CharterSurveySite,
+};
+mod defensive;
+pub use defensive::{
+    DefensiveAction, DefensiveError, DefensiveFailure, DefensiveOutcome, DefensiveReview,
+    DefensiveSnapshot, PreparedDefensive,
+};
 mod flight_reception;
 pub use flight_reception::{
     FLIGHT_RECEPTION_MAX_BERTH_RECORDS, FlightReceptionAction, FlightReceptionAttemptSnapshot,
@@ -50,13 +83,15 @@ pub use flight_reception::{
     FlightReceptionSnapshot, FlightReceptionTrace, FlightView, PreparedFlightReception,
 };
 mod modular;
+pub use modular::outlook::{Marker as OutlookMarker, MarkerId as OutlookMarkerId};
 pub use modular::{
     BondedAction, BondedOffer, BondedRecord, BondedUnit, CABIN_TONNES, CabinGrade, CabinStatus,
-    DispatchAction, DispatchOffer, DispatchRecord, DispatchTerminal, FittedFuelScoops,
-    FittedMiningTool, FuelScoopsSnapshot, ModularEquipmentSnapshot, ModuleAction, ModuleError,
-    ModuleKind, ModuleOffer, ModuleProvenance, ModuleReview, ModuleSlot, OwnedModule,
-    PASSAGE_CLUE_ID, PASSAGE_REWARD_TENTHS, PassageStatus, PassageTerminalReceipt, PassengerAction,
-    PassengerIdentity, PassengerJourneySnapshot, PreparedModule,
+    DispatchAction, DispatchOffer, DispatchRecord, DispatchTerminal, EvacuationReply,
+    EvacuationSnapshot, EvacuationTerminal, FittedFuelScoops, FittedMiningTool, FuelScoopsSnapshot,
+    ModularEquipmentSnapshot, ModuleAction, ModuleError, ModuleKind, ModuleOffer, ModuleProvenance,
+    ModuleReview, ModuleSlot, OwnedModule, PASSAGE_CLUE_ID, PASSAGE_REWARD_TENTHS, PassageStatus,
+    PassageTerminalReceipt, PassengerAction, PassengerIdentity, PassengerJourneySnapshot,
+    PassengerLossReceipt, PreparedModule, RescueAction, RescueActor, RescueReply, RescueSnapshot,
 };
 mod ammunition;
 mod missiles;
@@ -78,7 +113,19 @@ pub use combat::{
 pub use shield::ShieldGrade;
 mod equipment;
 pub use equipment::{EquipmentPreparationError, PreparedEquipment};
+pub(crate) mod mutual_contribution;
+pub use mutual_contribution::ContributionReview;
+mod cold_chain;
+mod field_relief;
+mod glass_meridian;
+pub mod record_recovery;
+mod remote_utility;
+pub use field_relief::{ReliefAction, ReliefReview};
+mod repair_loop;
+pub use cold_chain::{ClinicAction, ClinicReview, PreparedClinic};
+pub use repair_loop::{RepairAction, RepairReview};
 mod mission;
+pub use glass_meridian::GlassMeridianReview;
 mod persistence;
 mod practice;
 pub use practice::{
@@ -88,8 +135,13 @@ pub use practice::{
     PracticeReceptionSnapshot, PracticeReview, PracticeSnapshot, PracticeStatus, PracticeTrace,
     PreparedPracticeConfirmation,
 };
+mod c08_induction;
 mod profit_scan;
 mod services;
+pub use c08_induction::{
+    ArkFuelPurchase, ArkIdentity, ArkManifest, ArkStock, CevilisActor, CevilisRescue, CevilisRole,
+    CustodianFuelPurchase, InductionAction, InductionReview,
+};
 pub use profit_scan::{ProfitDestination, ProfitDetail};
 mod medusa_lasers;
 mod weapons;
@@ -192,12 +244,18 @@ impl fmt::Display for StepError {
 
 impl std::error::Error for StepError {}
 
+pub(crate) mod warrant;
+pub use warrant::{WarrantAction, WarrantActor, WarrantReview};
+
 /// One owner mutates World; callers receive small immutable presentation values.
 #[derive(Debug)]
 pub struct World {
+    warrant: warrant::State,
     state: Snapshot,
     traffic: crate::traffic::State,
     targeting: targeting::State,
+    discovery: targeting::discovery::State,
+    glass_meridian: Option<glass_meridian::Permission>,
     auto_docking: Option<auto_docking::Phase>,
     goshawk_validation: Option<goshawk_validation::Approach>,
     mule_validation: Option<crate::traffic::mule_validation::State>,
@@ -211,8 +269,19 @@ pub struct World {
     navigation_catalogue: Option<OriginalNavigation>,
     navigation: Option<NavigationState>,
     navigation_route: Option<crate::navigation::RoutePlan>,
+    contribution: mutual_contribution::State,
+    survey: Option<consented_survey::State>,
     jump_journal: crate::navigation::JumpJournal,
     commander_account: Option<CommanderAccount>,
+    utility_berths: remote_utility::Berths,
+    utility_birth: Option<field_relief::Birth>,
+    utility_condition: field_relief::condition::Condition,
+    cold_chain: cold_chain::State,
+    seeds: cold_chain::State,
+    recorder_pending: Option<record_recovery::observations::Interval>,
+    record_recovery: record_recovery::State,
+    field_relief: field_relief::State,
+    repair_loop: repair_loop::State,
     freight_session: Option<mission::FreightSession>,
     station_markets: Option<crate::station_services::StationMarkets>,
     pulse: weapons::PulseResources,
@@ -220,11 +289,21 @@ pub struct World {
     missiles: missiles::State,
     ammunition: ammunition::State,
     modular: modular::State,
+    outlook_runtime: modular::outlook::Runtime,
+    rescue_motion: Option<(u64, f64)>,
     xyzzy: xyzzy::State,
     emp: emp::State,
     ecm: ecm::State,
+    extraction: Option<measured_extraction::State>,
+    isolation: Option<isolation::State>,
+    isolation_session: isolation::Session,
+    pell: Option<identified_salvage::State>,
     occupied_salvage: occupied_salvage::State,
+    c08: c08_induction::State,
     navigation_trade: navigation_trade::State,
+    charter_inquiry: charter_inquiry::State,
+    defensive: defensive::State,
+    other_charter: charter_inquiry::State,
     flight_reception: flight_reception::State,
     practice: Option<practice::Practice>,
     practice_history: Vec<practice::Practice>,
@@ -252,6 +331,9 @@ impl World {
             },
             traffic: crate::traffic::State::default(),
             targeting: targeting::State::default(),
+            warrant: Default::default(),
+            discovery: Default::default(),
+            glass_meridian: None,
             auto_docking: None,
             goshawk_validation: None,
             mule_validation: None,
@@ -265,8 +347,19 @@ impl World {
             navigation_catalogue: None,
             navigation: None,
             navigation_route: None,
+            contribution: mutual_contribution::State::default(),
+            survey: None,
             jump_journal: crate::navigation::JumpJournal::default(),
             commander_account: None,
+            utility_berths: Default::default(),
+            utility_birth: None,
+            utility_condition: Default::default(),
+            cold_chain: cold_chain::State::default(),
+            seeds: cold_chain::State::seeds(),
+            recorder_pending: None,
+            record_recovery: Default::default(),
+            field_relief: Default::default(),
+            repair_loop: repair_loop::State::default(),
             freight_session: None,
             station_markets: None,
             pulse: weapons::PulseResources::default(),
@@ -274,11 +367,21 @@ impl World {
             missiles: missiles::State::default(),
             ammunition: ammunition::State::default(),
             modular: modular::State::default(),
+            outlook_runtime: modular::outlook::Runtime::default(),
+            rescue_motion: None,
             xyzzy: xyzzy::State::default(),
             emp: emp::State::default(),
             ecm: ecm::State::default(),
+            extraction: None,
+            pell: None,
+            isolation: None,
+            isolation_session: Default::default(),
             occupied_salvage: occupied_salvage::State::default(),
+            c08: Default::default(),
             navigation_trade: navigation_trade::State::default(),
+            charter_inquiry: charter_inquiry::State::default(),
+            defensive: defensive::State::default(),
+            other_charter: Default::default(),
             flight_reception: flight_reception::State::default(),
             practice: None,
             practice_history: Vec::new(),
@@ -415,10 +518,15 @@ impl World {
             .station
             .ok_or(NavigationError::StationUnavailable)?;
         let position = self.state.position.map(f64::from);
-        let center = station.pose.position;
-        let distance = (position[0] - center.x)
-            .hypot(position[1] - center.y)
-            .hypot(position[2] - center.z);
+        let distance_to = |center: crate::docking::Vec3| {
+            (position[0] - center.x)
+                .hypot(position[1] - center.y)
+                .hypot(position[2] - center.z)
+        };
+        let mut distance = distance_to(station.pose.position);
+        if self.current_utility_present() {
+            distance = distance.min(distance_to(crate::station::remote_utility::OFFSET));
+        }
         let account = self
             .commander_account
             .as_ref()
@@ -441,7 +549,7 @@ impl World {
             reach,
             drive,
         )?;
-        if !self.jump_journal.has_room() {
+        if !self.jump_journal.has_room() || !self.navigation_trade.has_jump_receipt_room() {
             return Err(NavigationError::SequenceExhausted);
         }
         let owner = self.combat_identity().ok_or(NavigationError::WrongMode)?;
@@ -469,14 +577,21 @@ impl World {
             .ecm
             .prepare_departure(owner, ecm_start)
             .map_err(|_| NavigationError::SequenceExhausted)?;
-        self.check_ecm_command_capacity(&ecm, Some(navigation), journal_growth)
-            .map_err(|_| NavigationError::SequenceExhausted)?;
+        let cancelled_route = self.take_route_on_manual_jump(origin, target);
+        if self
+            .check_ecm_command_capacity(&ecm, Some(navigation), journal_growth)
+            .is_err()
+        {
+            if cancelled_route.is_some() {
+                self.navigation_route = cancelled_route;
+            }
+            return Err(NavigationError::SequenceExhausted);
+        }
         if let Some(start) = ecm_start {
             self.jump_journal.append_ecm_start(start);
         }
         self.navigation = Some(navigation);
         self.ecm = ecm;
-        self.cancel_route_on_manual_jump(origin, target);
         Ok(())
     }
 
@@ -517,7 +632,17 @@ impl World {
     }
 
     pub fn station_port(&self) -> Option<&crate::docking::DockingPort> {
-        self.station_data.as_ref().map(OriginalStationData::port)
+        let data = self.station_data.as_ref()?;
+        if self.at_remote_utility() {
+            Some(data.remote_utility_geometry().ok()?.port())
+        } else {
+            Some(data.port())
+        }
+    }
+
+    pub fn at_remote_utility(&self) -> bool {
+        self.current_dock_context()
+            .is_some_and(|dock| dock.origin() == crate::navigation::DockOrigin::RemoteUtilityEntry)
     }
 
     /// Stage the source-derived safe exterior spawn, then normal ticks finish launch.
@@ -546,7 +671,9 @@ impl World {
             return Err(StepError::InvalidMode);
         }
         let data = self.station_data.as_ref().ok_or(StepError::InvalidMode)?;
-        let start = data.launch_start().map_err(|_| StepError::UnsafeLaunch)?;
+        let start = self
+            .launch_at_berth(data, self.current_dock_context())
+            .map_err(|_| StepError::UnsafeLaunch)?;
         let mut next = self.state;
         next.position = start.position;
         next.orientation = start.orientation;
@@ -578,16 +705,25 @@ impl World {
             .ecm
             .prepare_launch(self, navigation)
             .map_err(|_| StepError::TickOverflow)?;
-        self.check_ecm_command_capacity(&ecm, navigation, 0)
+        let naval_growth = self
+            .modular
+            .naval_launch_growth(self.current_dock_context());
+        self.check_ecm_command_capacity(&ecm, navigation, naval_growth.unwrap_or(0))
             .map_err(|_| StepError::TickOverflow)?;
         if let Some(account) = &mut self.commander_account {
             account.record_departure_legality();
         }
+        if naval_growth.is_some() {
+            self.modular.record_naval_launch(expected_tick);
+        }
+        self.pell_rotation(self.state.orientation, next.orientation);
+        self.rescue_motion = None;
         self.state = next;
         self.navigation = navigation;
         self.ecm = ecm;
         self.missiles.berth();
         self.mule_renas = mule_renas;
+        self.defensive_launched();
         if let Some((session, epoch)) = self.freight_session.as_mut().zip(mission_epoch) {
             session.publish_launch(epoch);
         }
@@ -603,19 +739,41 @@ impl World {
         if self.is_paused() {
             return Err(StepError::Paused);
         }
+        if self.commander_account.as_ref().is_some_and(|a| {
+            let pending_loss_revisions = u64::from(self.cold_chain.active())
+                + u64::from(self.seeds.active())
+                + u64::from(self.repair_loop.active())
+                + u64::from(self.field_relief.active())
+                + u64::from(self.record_recovery.reserved())
+                + u64::from(self.c08.active_tonnes());
+            a.revision().checked_add(pending_loss_revisions).is_none()
+        }) {
+            return Err(StepError::TickOverflow);
+        }
         input.validate()?;
         if let Some(result) = self.controlled_hull_step(input) {
             return result;
         }
+        let defensive_before = self.defensive_before_step();
+        let isolation_start = self.isolation_sample();
         let previous_targeting = self.targeting.clone();
         let previous_docking = self.auto_docking;
         let occupied_motion = self.occupied_motion_opening();
+        let outlook = self.outlook_opening();
+        let survey = self.survey_opening();
         let input = self.flight_computer_input(input);
+        let input = if self.emp.electrical_disabled() {
+            FlightInput::default()
+        } else {
+            input
+        };
+        let opening_receiver = self.charter_exposure_endpoint();
         let result = self.step_flight(input);
         if result.is_err() {
             self.targeting = previous_targeting;
             self.auto_docking = previous_docking;
         } else {
+            self.advance_feeders(isolation_start);
             self.occupied_salvage.before_motion = occupied_motion;
             if self.state.mode != FlightMode::Flight || self.state.motion_refusal.is_some() {
                 self.cancel_targeting();
@@ -623,17 +781,18 @@ impl World {
             }
             // A stop releases guidance and returns temporarily selected equipment on
             // the accepted tick, including when no further flight input follows.
+            self.admit_mined_ore();
+            self.admit_charter_site();
             self.advance_selected_work();
+            self.advance_charter_exposure(opening_receiver, input);
+            self.advance_defensive(defensive_before);
+            self.advance_outlook(outlook);
+            self.advance_survey(survey);
         }
         result
     }
 
     fn step_flight(&mut self, input: FlightInput) -> Result<(), StepError> {
-        let input = if self.emp.electrical_disabled() {
-            FlightInput::default()
-        } else {
-            input
-        };
         if self.combat_snapshot().is_some_and(|s| s.player.destroyed) {
             return Err(StepError::InvalidMode);
         }
@@ -711,6 +870,28 @@ impl World {
                 };
                 return self.publish_step(stopped, Some(solar::Motion::Stopped { input, kind }));
             }
+            if self.navigation.is_some_and(|nav| {
+                self.induction_actor_blocks_motion(
+                    nav.snapshot(0).system,
+                    next.tick,
+                    data,
+                    before,
+                    after,
+                    angular_travel,
+                )
+            }) {
+                let mut stopped = self.state;
+                stopped.tick = next.tick;
+                stopped.speed = 0.0;
+                stopped.motion_refusal = Some(MotionRefusal::NpcContact);
+                return self.publish_step(
+                    stopped,
+                    Some(solar::Motion::Stopped {
+                        input,
+                        kind: solar::StopKind::Ark,
+                    }),
+                );
+            }
             if !self.mining_motion_clear(before, after, angular_travel) {
                 let mut stopped = self.state;
                 stopped.tick = next.tick;
@@ -724,45 +905,111 @@ impl World {
                     }),
                 );
             }
-            if data.crosses_aperture(before, after) {
-                if !data.entry_clear(
+            if self
+                .charter_fixtures()
+                .into_iter()
+                .flatten()
+                .any(|fixture| !fixture.motion_clear(data, before, after, angular_travel))
+            {
+                let mut stopped = self.state;
+                stopped.tick = next.tick;
+                stopped.speed = 0.0;
+                stopped.motion_refusal = Some(MotionRefusal::CharterFixtureContact);
+                return self.publish_step(
+                    stopped,
+                    Some(solar::Motion::Stopped {
+                        input,
+                        kind: solar::StopKind::CharterFixture,
+                    }),
+                );
+            }
+            if let Some(owner) = self.combat_identity()
+                && !self.recorder_motion_clear(
+                    owner.system,
+                    next.tick,
+                    data,
+                    before,
+                    after,
+                    angular_travel,
+                )
+            {
+                let mut stopped = self.state;
+                stopped.tick = next.tick;
+                stopped.speed = 0.;
+                stopped.motion_refusal = Some(MotionRefusal::NpcContact);
+                return self.publish_step(
+                    stopped,
+                    Some(solar::Motion::Stopped {
+                        input,
+                        kind: solar::StopKind::RecoveryActor,
+                    }),
+                );
+            }
+            if self.combat_identity().is_some_and(|owner| {
+                !self.contract_sweep_clear(
+                    data,
+                    owner.system,
+                    self.state.tick,
+                    before,
+                    after,
+                    angular_travel,
+                )
+            }) {
+                let mut stopped = self.state;
+                stopped.tick = next.tick;
+                stopped.speed = 0.0;
+                stopped.motion_refusal = Some(MotionRefusal::NpcContact);
+                return self.publish_step(
+                    stopped,
+                    Some(solar::Motion::Stopped {
+                        input,
+                        kind: solar::StopKind::ContractFixture,
+                    }),
+                );
+            }
+            use crate::station::remote_utility::Contact;
+            let utility = self.current_utility_present();
+            let contact = data
+                .station_contact(
+                    utility,
                     before,
                     after,
                     f64::from(next.speed * DISTANCE_PER_SPEED_UNIT),
                     f64::from(input.roll * roll_rate),
                     angular_travel,
-                ) {
+                )
+                .map_err(|_| StepError::InvalidMode)?;
+            match contact {
+                Contact::Enter(origin) => {
+                    let sweep = remote_utility::Sweep::capture(
+                        self.state,
+                        next,
+                        input.roll * roll_rate,
+                        angular_travel,
+                    );
+                    next.mode = FlightMode::Docked;
+                    next.speed = 0.0;
+                    return self.publish_station_step(
+                        next,
+                        Some(solar::Motion::Active(input)),
+                        Some((origin, sweep)),
+                    );
+                }
+                Contact::Obstruction | Contact::UnsafeEntry => {
+                    let (reason, kind) = if contact == Contact::Obstruction {
+                        (MotionRefusal::StationContact, solar::StopKind::Station)
+                    } else {
+                        (MotionRefusal::EntryConditions, solar::StopKind::Entry)
+                    };
                     let mut stopped = self.state;
                     stopped.tick = next.tick;
                     stopped.speed = 0.0;
                     stopped.mode = FlightMode::Flight;
-                    stopped.motion_refusal = Some(MotionRefusal::EntryConditions);
-                    return self.publish_step(
-                        stopped,
-                        Some(solar::Motion::Stopped {
-                            input,
-                            kind: solar::StopKind::Entry,
-                        }),
-                    );
+                    stopped.motion_refusal = Some(reason);
+                    return self
+                        .publish_step(stopped, Some(solar::Motion::Stopped { input, kind }));
                 }
-                next.mode = FlightMode::Docked;
-                next.speed = 0.0;
-            } else {
-                if !data.motion_clear(before, after, angular_travel) {
-                    let mut stopped = self.state;
-                    stopped.tick = next.tick;
-                    stopped.speed = 0.0;
-                    stopped.mode = FlightMode::Flight;
-                    stopped.motion_refusal = Some(MotionRefusal::StationContact);
-                    return self.publish_step(
-                        stopped,
-                        Some(solar::Motion::Stopped {
-                            input,
-                            kind: solar::StopKind::Station,
-                        }),
-                    );
-                }
-                next.mode = FlightMode::Flight;
+                Contact::Clear => next.mode = FlightMode::Flight,
             }
         }
         self.publish_step(next, Some(solar::Motion::Active(input)))
@@ -782,9 +1029,18 @@ impl World {
 
     fn publish_step(
         &mut self,
-        mut next: Snapshot,
+        next: Snapshot,
         motion: Option<solar::Motion>,
     ) -> Result<(), StepError> {
+        self.publish_station_step(next, motion, None)
+    }
+    fn publish_station_step(
+        &mut self,
+        mut next: Snapshot,
+        motion: Option<solar::Motion>,
+        entry_contact: Option<(crate::navigation::DockOrigin, remote_utility::Sweep)>,
+    ) -> Result<(), StepError> {
+        let recorder_start = self.recorder_sample(false);
         let flight_reception_start = self.flight_reception_start();
         let mut navigation = self.navigation;
         let mut mission_epoch = None;
@@ -815,7 +1071,12 @@ impl World {
                 None
             };
             let arrival_debit = state
-                .step(entry, next.tick, account.fuel_tenths(), fitted_drive)
+                .step_at_station(
+                    entry_contact.map(|(origin, _)| origin),
+                    next.tick,
+                    account.fuel_tenths(),
+                    fitted_drive,
+                )
                 .map_err(|_| StepError::NonFiniteState)?;
             if entry || arrival_debit.is_some() {
                 mission_epoch = self
@@ -863,6 +1124,7 @@ impl World {
                 next.motion_refusal = None;
             }
         }
+        let previous_mining_system = self.combat_identity().map(|o| o.system);
         let mining = match (self.combat_identity(), navigation) {
             (Some(source), Some(nav)) => {
                 self.mining
@@ -958,9 +1220,52 @@ impl World {
         if let Some((traffic, _)) = &mut traffic {
             *traffic = prepared.traffic.clone();
         }
+        let mut utility_birth = self.utility_birth;
+        if completed_leg.is_some()
+            && let Some(nav) = navigation.map(|state| state.snapshot(0))
+            && nav.system == crate::navigation::SystemId::MAMANAR
+            && self.utility_energy_at(self.combat.physical_tick()) > 0
+        {
+            let data = self
+                .station_data
+                .as_ref()
+                .ok_or(StepError::NonFiniteState)?;
+            let anchor = next.station.ok_or(StepError::NonFiniteState)?.pose.position;
+            let system = self
+                .navigation_catalogue
+                .as_ref()
+                .ok_or(StepError::NonFiniteState)?
+                .system(nav.system)
+                .map_err(|_| StepError::NonFiniteState)?;
+            let sky = crate::celestial::scene(system, nav.visit, next.tick, anchor);
+            let [x, y, z] = next.position.map(f64::from);
+            if !data
+                .accepts_utility_population(
+                    anchor,
+                    sky,
+                    crate::docking::Vec3::new(x, y, z),
+                    prepared.traffic.snapshot(nav.system),
+                )
+                .map_err(|_| StepError::NonFiniteState)?
+            {
+                return Err(StepError::NonFiniteState);
+            }
+            if utility_birth.is_none() {
+                utility_birth = Some(field_relief::Birth::admitted(
+                    self.commander_id().ok_or(StepError::NonFiniteState)?.seed(),
+                    nav.visit,
+                    next.tick,
+                    prepared.combat.physical_tick(),
+                ));
+            }
+        }
         let navigation_trade =
             self.prepare_navigation_trade_step(navigation, planned_debit, next.tick)?;
-        if entry && !self.modular.has_berth_room() {
+        if (entry && !self.modular.has_berth_room())
+            || (entry_contact.is_some_and(|(origin, _)| {
+                origin == crate::navigation::DockOrigin::RemoteUtilityEntry
+            }) && !self.utility_berths.has_room())
+        {
             return Err(StepError::TickOverflow);
         }
         let ecm = self
@@ -976,17 +1281,45 @@ impl World {
         if let (Some(practice), Some(nav), Some(data)) =
             (&mut prepared.practice, navigation, &self.station_data)
         {
-            practice.after_step(self.state.mode, next, nav, data);
+            practice.after_step(
+                self.state.mode,
+                next,
+                nav,
+                data,
+                !self.defensive.beacons_live(),
+            );
         }
-        self.check_step_combat_capacity(
-            next,
-            navigation,
-            &prepared,
-            traffic.as_ref(),
-            (&damage, &mining, &emp.state, &ecm),
-            navigation_trade.as_ref(),
-        )
-        .map_err(|_| StepError::TickOverflow)?;
+        // Launch increments the visit before this step. The local warrant scene
+        // only becomes active when the ship finishes the launch.
+        let previous_route = self
+            .navigation
+            .filter(|_| self.state.mode != FlightMode::Launching)
+            .map(|n| n.snapshot(0));
+        let next_route = navigation.map(|n| n.snapshot(0));
+        let warrant_growth = self
+            .warrant
+            .step_growth(previous_route, next_route, next, motion);
+        let capacity = |warrant_growth| {
+            self.check_step_combat_capacity(
+                (next, warrant_growth),
+                navigation,
+                &prepared,
+                traffic.as_ref(),
+                (&damage, &mining, &emp.state, &ecm),
+                navigation_trade.as_ref(),
+            )
+        };
+        if capacity(warrant_growth).is_ok() {
+            self.warrant
+                .step(previous_route, next_route, next, motion)
+                .map_err(|_| StepError::NonFiniteState)?;
+        } else if warrant_growth > 0 {
+            // Ordinary flight may continue after the warrant recorder runs out of space.
+            // The missed tick ends this sighting. Earlier witness history stays intact.
+            capacity(0).map_err(|_| StepError::TickOverflow)?;
+        } else {
+            return Err(StepError::TickOverflow);
+        }
         if let Some(debit) = planned_debit {
             self.commander_account
                 .as_mut()
@@ -1008,14 +1341,19 @@ impl World {
         if let Some(navigation_trade) = navigation_trade {
             self.navigation_trade = navigation_trade;
         }
+        self.utility_birth = utility_birth;
         self.traffic = prepared.traffic;
         self.missiles = prepared.missiles;
         self.combat = prepared.combat;
         self.pulse = prepared.pulse;
         self.damage = damage;
         self.solar = solar;
+        let released_emp = emp.state.release_count() != self.emp.release_count();
         self.emp = emp.state;
         self.ecm = ecm;
+        if let (Some(source), Some(nav)) = (previous_mining_system, navigation) {
+            self.observe_extraction_departure(source, nav.snapshot(0).system, next.tick);
+        }
         self.mining = mining;
         self.practice = prepared.practice;
         if let Some(account) = &mut self.commander_account {
@@ -1026,16 +1364,68 @@ impl World {
             next.position = [0.0; 3];
             next.orientation = [0.0, 0.0, 0.0, 1.0];
         }
+        if let Some(s) = self.extraction.as_mut() {
+            s.observe_rotation(self.state.orientation, next.orientation);
+        }
+        self.pell_rotation(self.state.orientation, next.orientation);
+        self.rescue_motion = match motion {
+            Some(solar::Motion::Active(input))
+                if next.motion_refusal.is_none()
+                    && self.state.mode == FlightMode::Flight
+                    && next.mode == FlightMode::Flight
+                    && completed_leg.is_none() =>
+            {
+                let (_, _, pitch, yaw, roll) = self.player_hull_kind().flight_rates();
+                Some((
+                    next.tick,
+                    f64::from(
+                        input.pitch.abs() * pitch + input.yaw.abs() * yaw + input.roll.abs() * roll,
+                    ),
+                ))
+            }
+            _ => None,
+        };
         self.state = next;
         self.navigation = navigation;
+        if released_emp {
+            self.defensive_failure(DefensiveFailure::Discharge);
+        }
+        if let Some(hit) = self.combat.last_impact().filter(|h| h.tick == next.tick) {
+            self.defensive_ordinary_impact(hit);
+        }
         if entry && let Some(dock) = navigation.and_then(NavigationState::dock) {
+            if let Some((crate::navigation::DockOrigin::RemoteUtilityEntry, sweep)) = entry_contact
+            {
+                self.utility_berths.record(dock, sweep);
+            }
             self.modular.record_berth(dock);
         }
         if entry || completed_leg.is_some() {
             self.reconcile_navigation_route(entry);
         }
         self.refresh_deferred_renas_mule();
+        self.observe_clinic();
+        self.observe_repair_loan_loss();
+        self.observe_relief_carrier_loss();
+        self.observe_recorder_loss();
+        self.observe_recorder(recorder_start, motion);
+        self.observe_c08_clinic();
+        self.observe_enlirin_ark();
+        self.advance_ark_drive();
+        self.advance_ark_opening();
+        self.advance_ark_motion();
+        self.try_ark_arrival();
+        self.advance_ark_berth();
+        self.try_ark_fuel_purchase();
+        self.try_ark_relaunch();
+        self.advance_ark_egress();
+        self.observe_cevilis_custodian();
+        self.sample_cevilis_recorder(motion);
+        self.advance_rescue_flight();
         self.observe_flight_reception(flight_reception_start);
+        self.observe_extraction_hull_loss(next.tick);
+        self.observe_pell_hull_loss();
+        self.observe_programmer_loss();
         if let Some((session, epoch)) = self.freight_session.as_mut().zip(mission_epoch) {
             session.rebind_dock(navigation.and_then(NavigationState::dock), epoch);
         }

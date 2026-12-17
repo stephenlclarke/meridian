@@ -126,6 +126,13 @@ impl State {
             refusal: None,
         })
     }
+    pub(crate) fn renas_id(owner: u64) -> NpcId {
+        NpcId {
+            profile: owner,
+            system: SystemId::RENAS,
+            serial: u8::MAX - 1,
+        }
+    }
     pub(crate) fn renas_encounter(
         owner: u64,
         generation: u64,
@@ -133,8 +140,7 @@ impl State {
         pose: RigidPose,
     ) -> Result<Self, crate::station::StationError> {
         let mut state = Self::new(owner, source, pose, 0.0, false)?;
-        state.actor.id.system = SystemId::RENAS;
-        state.actor.id.serial = u8::MAX - 1;
+        state.actor.id = Self::renas_id(owner);
         state.actor.phase = NpcPhase::Outbound;
         state.generation = generation;
         Ok(state)

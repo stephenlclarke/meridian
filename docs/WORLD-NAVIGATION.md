@@ -6,7 +6,11 @@ Status: source and seven Rust tests authored; Rust execution and native UI accep
 
 ## Reference and content
 
-All legacy reads use immutable `a11fe16924d87d06021816f9037952afcbac08db`, tree `68fec574df12ddf74acb14747e0dd6839f478642`. No human working files or player saves are read. `tools/import_navigation.py` extracts only the fixed catalogue Git blob, disables external diff/text conversion, validates its exact SHA-256 and emits the original 256 G01 IDs, names and Cartesian LY coordinates. The importer treats the source repository as a working directory, never an option or an arbitrary blob selector. The output hash, source hash and retained MIT notice are in `assets/legacy/navigation-manifest.json`.
+All legacy reads use immutable `a11fe16924d87d06021816f9037952afcbac08db`, tree `68fec574df12ddf74acb14747e0dd6839f478642`. No human working files or player saves are read. `tools/import_navigation.py` extracts only the fixed catalogue Git blob, disables external diff/text conversion and validates its exact SHA-256. It emits 256 original IDs, names and Cartesian LY coordinates per galaxy. The importer treats the source repository as a working directory, never an option or an arbitrary blob selector.
+
+The existing G01 output and [manifest](../assets/legacy/navigation-manifest.json) retain their exact bytes. The seven other manifests bind each asset to its own galaxy index and record the hash and retained MIT notice. The [G02 data](../assets/legacy/g02-navigation-manifest.json) verifies the Hollow Manifest's Narargan, Garrivek, Torenran, Haldator and Durenran coordinates. The World still admits G01 travel only. Access beyond G01 requires the Galactic Hyperdrive transition and durable travel, equipment and station history. The complete descriptive catalogue preserves the original eight-galaxy cycle for the return to G01.
+
+The fuel service candidate uses that existing main berth and account path at Navidor in G01. In the Market screen, **F** buys only missing fuel at the actual physical berth. It uses the established rate of 0.2 CR per tenth of a light-year. The prospective save retains the full berth, fuel and payment and validates their travel history on Continue. The same fuel-only admission covers the five named G02 case ports once the player can actually reach them. Commodity offers continue to use their existing registered markets. The current source has a public-route regression for Navidor. Compiler and native qualification are pending.
 
 | Source at the pinned revision | Preserved rule |
 | --- | --- |
@@ -52,3 +56,22 @@ The source binding is the original `MainStationGeometry.swift` SH028 mesh and po
 The public funded test covers the stock refusal, actual paid fitting, airborne service refusal, charged flight, physical Lareria entry, cold Continue, paid refill, unchanged equipment/resource identities, finite Food purchase and charged return through a real Avenor berth. The desktop route review uses the same fitted range and fuel limits. Source and tests are authored. Compilation and native acceptance for the Lareria journey remain pending.
 
 SH025's original R3 utility list excludes `auxiliaryFuelTank`, so ordinary Fuel Storage does not fit this hull. Solar scooping requires an eligible source body. This increment reuses the existing station mesh, physics and port and introduces no celestial geometry, additional NPC or mission contact.
+
+## Original route exposure
+
+The route planner reads the original G01 arrival exposure for each admitted station. The [source manifest](../assets/legacy/route-exposure-manifest.json) pins the original catalogue and all 256 imported values. Admission, fuel checks and market estimates follow the existing route rules.
+
+## Historical trade benchmark
+
+The original route preview at `bacc89ca891273444295d079656080bff1ff8b1e`
+compares current asks with initial bids for Avenor, Renas and Lareria. The
+core benchmark uses those same imported bids and the current fitted reach and
+fuel. It reports the direct estimate from the current wallet and sellable
+cargo, and scores reachable alternatives with the original route weights.
+
+Each leg lists its own best opportunity. Paying for one leg does not fund
+another estimate. The estimates exclude fuel and fees, and later stops assume
+a paid refill. The benchmark is read-only. The live profit scan and ordinary
+route and trade commands continue to use current prices. Press **G** on the
+Galaxy or System chart for the selected destination. Use **Page Up** and
+**Page Down** to scroll. **Enter** or **B** closes the panel.

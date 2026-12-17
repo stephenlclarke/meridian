@@ -1,0 +1,423 @@
+{
+  "base": "aa41eec01fd793ec77d7b3e79185e92fdd5c671e",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "d99a4866a00a411e33359d9b239c9aa0885974cdc62a79b0c88fec4add2698e9",
+      "afterSHA256": "6c3465648a6d66546f15b045ea31f6a8a75d63296856665b02eb9c81bad58198",
+      "hunks": [
+        {
+          "offset": 31118,
+          "before": "",
+          "after": "            self.admit_mined_ore();\n"
+        }
+      ]
+    },
+    "flight/damage.rs": {
+      "beforeSHA256": "688319fe8cf1344aa7537eeef9080d0a3c5090404685210d3069e643b72efa59",
+      "afterSHA256": "b894d523b1b33440a97108f17ffa10b94d3b8e5ffd2db153c9ee1ad3d6401d94",
+      "hunks": [
+        {
+          "offset": 32893,
+          "before": "",
+          "after": "    for hit in world.mining.ore_strikes() {\n        let shot = spend(hit.emission)?;\n        let ray = hit.ray().ok_or(INVALID)?;\n        if (shot.clock, shot.facing, shot.weapon, shot.item)\n            != (hit.clock, hit.facing, hit.weapon, hit.item)\n            || !checked_mounted_ray(shot, Some(hit.pose), ray.position, ray.orientation.z)\n            || mission_emissions.contains(&hit.emission)\n            || recovery_emissions.contains(&hit.emission)\n            || ordinary\n                .clone()\n                .any(|impact| impact.emission == hit.emission)\n            || player_beams\n                .clone()\n                .any(|(_, _, emission)| emission == hit.emission)\n            || !mounted_contacts.insert(hit.emission)\n        {\n            return Err(INVALID);\n        }\n    }\n"
+        }
+      ]
+    },
+    "flight/mining.rs": {
+      "beforeSHA256": "0206a4db8a8a50a81aa44877652eb5eb3fc2c693730c1a2efc1631f8dc26c35f",
+      "afterSHA256": "4c5ab2508a7284268f834202f5ad61a1081e195733b58369f0ecdd0a0aa90bae",
+      "hunks": [
+        {
+          "offset": 274,
+          "before": "    belt_destination,\n",
+          "after": "    OreGeometry, belt_destination,\n"
+        },
+        {
+          "offset": 345,
+          "before": "",
+          "after": "mod admission;\nmod beam;\n"
+        },
+        {
+          "offset": 880,
+          "before": "",
+          "after": "    pub(in crate::flight) fn active_mining_ore(&self) -> Vec<crate::mining::OreSnapshot> {\n        let Some(owner) = self.combat_identity() else {\n            return Vec::new();\n        };\n        if owner.system != SystemId::AVENOR || self.state.mode == FlightMode::Docked {\n            return Vec::new();\n        }\n        self.mining\n            .physical_ore_at(self.state.tick, self.combat.physical_tick(), owner.visit)\n            .collect()\n    }\n\n"
+        },
+        {
+          "offset": 2112,
+          "before": "",
+          "after": "            physical_ore: self.active_mining_ore(),\n"
+        },
+        {
+          "offset": 11992,
+          "before": "        let (mining, released) = self.mining.prepare_work(stroke)?;\n",
+          "after": "        let geometry = if self.extraction_reserves_mining_source(contact.asteroid) {\n            OreGeometry::Authored\n        } else {\n            OreGeometry::Native\n        };\n        let (mining, released) = self.mining.prepare_work(stroke, geometry)?;\n"
+        }
+      ]
+    },
+    "flight/mining/persistence.rs": {
+      "beforeSHA256": "cecbfe4c749486cd531b06f9fbab4038bbc31910cfa9c733023774333d88b9e6",
+      "afterSHA256": "f7d14577aa8ff54b38ec4f65b76bacb92d2cff706514830d5627c8b32bff865c",
+      "hunks": [
+        {
+          "offset": 1202,
+          "before": "",
+          "after": "        self.validate_mined_ore_admissions()?;\n        self.validate_ore_strike_scenes()?;\n"
+        }
+      ]
+    },
+    "flight/mining/tests.rs": {
+      "beforeSHA256": "cf90e115b7036429790330c6faae800bc63baeb8a0c847e6c988fab5208a81c1",
+      "afterSHA256": "78f17dad5cc68e72de85668471f58c8eb29617eb57b421a13c7c2abf69af9f3e",
+      "hunks": [
+        {
+          "offset": 4599,
+          "before": "",
+          "after": "fn paid_native_ore_admits_after_a_real_tick_and_retains_terminal_beam_loss() {\n    let (mut world, _) = paid(12005);\n    approach(&mut world);\n    work(&mut world);\n    steps(&mut world, 18);\n    let terminal = work(&mut world);\n    let belt = some(world.mining_belt_snapshot());\n    let ore = belt.pending_ore[0];\n    assert_eq!(ore.mass_kg(), 1000.0);\n    assert!(belt.physical_ore.is_empty());\n    assert!(world.mining_ore_target(ore.id).is_none());\n    let tick = world.snapshot().tick;\n    ok(world.request_pause(true, tick));\n    assert_eq!(\n        world.step(FlightInput::default()),\n        Err(crate::StepError::Paused)\n    );\n    assert!(world.mining_ore_target(ore.id).is_none());\n    ok(world.request_pause(false, tick));\n    steps(&mut world, 1);\n    assert!(world.mining_ore_target(ore.id).is_some());\n    steps(&mut world, 17);\n\n    let cash = world.credits_tenths();\n    for index in 0..2 {\n        let ore = some(world.mining_ore_target(ore.id));\n        aim_at(&mut world, ore.position);\n        let shot = ok(world.request_fire_front_ore(world.snapshot().tick));\n        let PulseContact::Ore(contact) = shot.contact else {\n            panic!(\n                \"the fitted beam did not hit original ore: {:?}\",\n                shot.contact\n            );\n        };\n        assert_eq!(contact.ore, ore.id);\n        assert!(contact.face < 8);\n        assert_eq!(world.mining.ore_strikes().len(), index + 1);\n        assert_eq!(world.credits_tenths(), cash);\n        assert_eq!(world.commodity_quantity(terminal.commodity), Some(0));\n        let strike = some(world.mining.ore_strikes().last()).clone();\n        assert!(world.mining.prepare_ore_strike(strike).is_err());\n        world = cold(&world);\n        if index == 0 {\n            assert!(world.mining_ore_target(ore.id).is_some());\n            steps(&mut world, 18);\n        }\n    }\n    assert!(world.mining_ore_target(ore.id).is_none());\n    assert!(some(world.mining_belt_snapshot()).pending_ore.is_empty());\n    assert!(some(world.mining_belt_snapshot()).physical_ore.is_empty());\n    let source = ok(world.save_bytes());\n    world.mining = world.mining.without_last_ore_strike_for_test();\n    assert!(world.save_bytes().is_err());\n    ok(world.restore_bytes(&source));\n    assert!(world.mining_ore_target(ore.id).is_none());\n}\n\n#[test]\n"
+        },
+        {
+          "offset": 10884,
+          "before": "    if manual {\n        let ore = some(world.mining_collection_target(shot.contact.asteroid));\n        designate(&mut world, WorkTargetId::Ore(ore.id));\n        assert_eq!(\n            world.request_manual_ore_collection(),\n            Err(MiningError::NoEligibleOreBody)\n        );\n    }\n",
+          "after": ""
+        },
+        {
+          "offset": 11229,
+          "before": "",
+          "after": "\n    assert!(\n        world\n            .mining_collection_target(shot.contact.asteroid)\n            .is_none()\n    );\n    steps(&mut world, 1);\n    if manual {\n        let ore = some(world.mining_collection_target(shot.contact.asteroid));\n        designate(&mut world, WorkTargetId::Ore(ore.id));\n        assert_eq!(\n            world.request_manual_ore_collection(),\n            Err(MiningError::NoEligibleOreBody)\n        );\n    }\n"
+        },
+        {
+          "offset": 13668,
+          "before": "            world.request_manual_ore_collection()\n",
+          "after": "            let before = ok(world.save_bytes());\n            match world.publish_manual_ore_collection(|_| Err::<(), _>(\"fixture writer refusal\")) {\n                Ok(Err(\"fixture writer refusal\")) => {\n                    assert_eq!(ok(world.save_bytes()), before);\n                    let published =\n                        ok(ok(world.publish_manual_ore_collection(|bytes| {\n                            Ok::<_, ()>(bytes.to_vec())\n                        })));\n                    assert_eq!(ok(world.save_bytes()), published);\n                    Ok(())\n                }\n                Ok(_) => panic!(\"refused writer was treated as successful\"),\n                Err(error) => Err(error),\n            }\n"
+        },
+        {
+          "offset": 36380,
+          "before": "    candidate.mining = ok(opening.prepare_work(hit)).0;\n",
+          "after": "    candidate.mining = ok(opening.prepare_work(hit, OreGeometry::Authored)).0;\n"
+        },
+        {
+          "offset": 40433,
+          "before": "            .prepare_work(hit))\n",
+          "after": "            .prepare_work(hit, OreGeometry::Authored))\n"
+        }
+      ]
+    },
+    "flight/traffic.rs": {
+      "beforeSHA256": "cf4d3e0b814f111a1500edd995714e6d0096b11050ea9ff6987d56fd605754a4",
+      "afterSHA256": "35355d1721cd9a3d7c673c5a3a75e10550ab1c834ebc01151168b20615bde8b7",
+      "hunks": [
+        {
+          "offset": 11335,
+          "before": "            PulseContact::Projectile { .. } => true,\n",
+          "after": "            PulseContact::Projectile { .. } | PulseContact::Ore(_) => true,\n"
+        }
+      ]
+    },
+    "flight/weapons.rs": {
+      "beforeSHA256": "1203c0766329e18e76c733fbf4a39644d69ac2af332fd977c03f6e57ba2ed277",
+      "afterSHA256": "09eb087e91aec1c5a0d2e1e4ad1a23d28f92abf7ba1a96d94a6f2a9c23afef9f",
+      "hunks": [
+        {
+          "offset": 2135,
+          "before": "",
+          "after": "    Ore(crate::mining::OreBeamContact),\n"
+        },
+        {
+          "offset": 17132,
+          "before": "",
+          "after": "        let ore = self\n            .ore_laser_contact(pose, solid.unwrap_or(PULSE_RANGE))\n            .filter(|contact| solid.is_none_or(|wall| contact.distance < wall));\n        let solid = ore.map(|contact| contact.distance).or(solid);\n"
+        },
+        {
+          "offset": 20447,
+          "before": "",
+          "after": "        }\n        if let Some(contact) = ore {\n            if !self.traffic_beam_celestial_clear(\n                contact.ore.asteroid().system(),\n                self.state.tick,\n                pose.position,\n                contact.point(pose),\n            ) {\n                return Err(FireError::InvalidGeometry);\n            }\n            return Ok((practice, PulseContact::Ore(contact), contact.distance));\n"
+        },
+        {
+          "offset": 24974,
+          "before": "",
+          "after": "    /// Contextual Mining Laser fallback. A clear ray leaves the weapon untouched.\n    pub fn request_fire_front_ore(&mut self, expected_tick: u64) -> Result<PulseShot, FireError> {\n        if expected_tick != self.state.tick\n            || self.selected_laser_view() != super::FlightView::Front\n        {\n            return Err(FireError::StaleCommand);\n        }\n        let pose = flight_pose(self.state.position, self.state.orientation)\n            .ok_or(FireError::InvalidGeometry)?;\n        if !matches!(\n            self.pulse_scene_facing(pose, super::FlightView::Front)?.1,\n            PulseContact::Ore(_)\n        ) {\n            return Err(FireError::InvalidGeometry);\n        }\n        self.request_front_discharge(expected_tick, false)\n    }\n\n"
+        },
+        {
+          "offset": 30193,
+          "before": "",
+          "after": "        let ore = if let PulseContact::Ore(contact) = contact {\n            Some(self.prepare_native_ore_strike(\n                contact,\n                shot,\n                impact.emission(),\n                weapon,\n                facing,\n                remaining,\n            )?)\n        } else {\n            None\n        };\n"
+        },
+        {
+          "offset": 31698,
+          "before": "",
+          "after": "        if let Some(mining) = ore {\n            self.mining = mining;\n        }\n"
+        }
+      ]
+    },
+    "mining.rs": {
+      "beforeSHA256": "9b91c21045f2eb465154e69f532d95c4b9f460801336833b2c035a8ffce251e9",
+      "afterSHA256": "39681d05fbea432a73ec174bce81f269222c137e68956c2efcadb978f2c4a0d0",
+      "hunks": [
+        {
+          "offset": 242,
+          "before": "",
+          "after": "mod admission;\nmod beam;\npub(crate) use admission::{Admission, MAX_LIVE_ORE};\npub use beam::OreBeamContact;\npub(crate) use beam::OreStrike;\n"
+        },
+        {
+          "offset": 610,
+          "before": "",
+          "after": "pub(crate) use ore::OreGeometry;\n"
+        },
+        {
+          "offset": 6581,
+          "before": "",
+          "after": "    pub physical_ore: Vec<OreSnapshot>,\n"
+        },
+        {
+          "offset": 7465,
+          "before": "",
+          "after": "    native_releases: u16,\n    admissions: Arc<Vec<Admission>>,\n    ore_strikes: Arc<Vec<OreStrike>>,\n"
+        },
+        {
+          "offset": 7796,
+          "before": "",
+          "after": "            native_releases: 0,\n            admissions: Arc::new(Vec::new()),\n            ore_strikes: Arc::new(Vec::new()),\n"
+        }
+      ]
+    },
+    "mining/ledger.rs": {
+      "beforeSHA256": "81d9fe14b391575b3b519ee85720c07e4f6d33f58793aa1c01d34cfca54da085",
+      "afterSHA256": "ed06772cf3b7fcfe709c4456eff165b55e945b998e4eccbf61f2053c7fbe8bf4",
+      "hunks": [
+        {
+          "offset": 170,
+          "before": "    MiningError, RigidPose, SaveError, State, SystemId, finite,\n",
+          "after": "    MiningError, OreGeometry, RigidPose, SaveError, State, SystemId, finite,\n"
+        },
+        {
+          "offset": 954,
+          "before": "",
+          "after": "            && self.native_releases == other.native_releases\n            && Arc::ptr_eq(&self.admissions, &other.admissions)\n            && Arc::ptr_eq(&self.ore_strikes, &other.ore_strikes)\n"
+        },
+        {
+          "offset": 1698,
+          "before": "",
+          "after": "            native_releases: self.native_releases,\n            admissions: Arc::clone(&self.admissions),\n            ore_strikes: Arc::clone(&self.ore_strikes),\n"
+        },
+        {
+          "offset": 2288,
+          "before": "",
+          "after": "            native_releases: self.native_releases,\n            admissions: Arc::clone(&self.admissions),\n            ore_strikes: Arc::clone(&self.ore_strikes),\n"
+        },
+        {
+          "offset": 2801,
+          "before": "    pub(crate) fn prepare_work(&self, stroke: MiningStroke) -> Result<(Self, u8), MiningError> {\n",
+          "after": "    pub(crate) fn prepare_work(\n        &self,\n        stroke: MiningStroke,\n        geometry: OreGeometry,\n    ) -> Result<(Self, u8), MiningError> {\n"
+        },
+        {
+          "offset": 4059,
+          "before": "",
+          "after": "        if released > 0 && geometry == OreGeometry::Native {\n            candidate.native_releases |= 1 << stroke.contact.asteroid.ordinal;\n        }\n"
+        },
+        {
+          "offset": 5226,
+          "before": "",
+          "after": "                && self.native_releases == 0\n                && self.admissions.is_empty()\n                && self.ore_strikes.is_empty()\n"
+        },
+        {
+          "offset": 5948,
+          "before": "",
+          "after": "            native_releases: self.native_releases,\n            admissions: Arc::clone(&self.admissions),\n            ore_strikes: Arc::clone(&self.ore_strikes),\n"
+        },
+        {
+          "offset": 8863,
+          "before": "",
+          "after": "        if self.native_releases >> BELT_BODY_COUNT != 0 {\n            return Err(INVALID);\n        }\n"
+        },
+        {
+          "offset": 9029,
+          "before": "",
+          "after": "            if self.native_releases & (1 << slot) != 0 && self.terminal_stroke(slot).is_none() {\n                return Err(INVALID);\n            }\n"
+        },
+        {
+          "offset": 9469,
+          "before": "",
+          "after": "        self.validate_admissions()?;\n        self.validate_ore_strikes()?;\n"
+        }
+      ]
+    },
+    "mining/ore.rs": {
+      "beforeSHA256": "7e0e90ce91208dcf48caea66e64d8d8ccbc98352cb336e25eb24691459dda19a",
+      "afterSHA256": "6c49790191e1b2c4e75183dbf598bb656156c7f188abae8aaf0f75725c830622",
+      "hunks": [
+        {
+          "offset": 221,
+          "before": "use crate::{CombatIdentity, station_services::CargoIntake};\n",
+          "after": "use crate::{\n    CombatIdentity,\n    station_services::{CargoIntake, CargoUnit},\n};\n"
+        },
+        {
+          "offset": 325,
+          "before": "",
+          "after": "\nconst ORE_CARGO_VERTICES: [Vec3; 6] = [\n    Vec3::new(0.0, 48.0, 0.0),\n    Vec3::new(-45.0, 0.0, 0.0),\n    Vec3::new(0.0, 0.0, -45.0),\n    Vec3::new(45.0, 0.0, 0.0),\n    Vec3::new(0.0, 0.0, 45.0),\n    Vec3::new(0.0, -40.0, 0.0),\n];\nconst ORE_CARGO_FACES: [[usize; 3]; 8] = [\n    [0, 2, 1],\n    [0, 3, 2],\n    [0, 4, 3],\n    [0, 1, 4],\n    [5, 1, 2],\n    [5, 2, 3],\n    [5, 3, 4],\n    [5, 4, 1],\n];\n/// Save-compatible shape used by each terminal release.\n#[derive(Debug, Clone, Copy, PartialEq, Eq)]\npub(crate) enum OreGeometry {\n    Authored,\n    Native,\n}\n"
+        },
+        {
+          "offset": 1071,
+          "before": "    asteroid: AsteroidId,\n    fragment: u8,\n",
+          "after": "    pub(super) asteroid: AsteroidId,\n    pub(super) fragment: u8,\n"
+        },
+        {
+          "offset": 1538,
+          "before": "",
+          "after": "    pub(crate) geometry: OreGeometry,\n"
+        },
+        {
+          "offset": 1597,
+          "before": "    /// World vertices shared by the Meridian fragment mesh and full-aperture scoop checks.\n",
+          "after": "    /// World vertices for the geometry assigned when the rock was depleted.\n"
+        },
+        {
+          "offset": 1715,
+          "before": "        [\n            Vec3::new(7.0, 1.0, -2.0),\n            Vec3::new(-5.0, -1.0, 2.0),\n            Vec3::new(1.0, 10.0, 1.0),\n            Vec3::new(-2.0, -6.0, -1.0),\n            Vec3::new(2.0, 3.0, 6.0),\n            Vec3::new(-1.0, 0.0, -8.0),\n        ]\n        .map(|offset| add(self.position, offset))\n",
+          "after": "        let local = match self.geometry {\n            OreGeometry::Native => ORE_CARGO_VERTICES,\n            OreGeometry::Authored => [\n                Vec3::new(7.0, 1.0, -2.0),\n                Vec3::new(-5.0, -1.0, 2.0),\n                Vec3::new(1.0, 10.0, 1.0),\n                Vec3::new(-2.0, -6.0, -1.0),\n                Vec3::new(2.0, 3.0, 6.0),\n                Vec3::new(-1.0, 0.0, -8.0),\n            ],\n        };\n        local.map(|offset| add(self.position, offset))\n    }\n    /// Physical cargo mass in the original commodity's native unit.\n    pub fn mass_kg(self) -> f64 {\n        let kilograms_per_unit = match self.commodity.unit() {\n            CargoUnit::Tonne => 1000.0,\n            CargoUnit::Kilogram => 1.0,\n            CargoUnit::Gram => 0.001,\n        };\n        f64::from(self.quantity) * kilograms_per_unit\n    }\n\n    pub fn faces(self) -> [[usize; 3]; 8] {\n        match self.geometry {\n            OreGeometry::Native => ORE_CARGO_FACES,\n            OreGeometry::Authored => super::ASTEROID_FACES,\n        }\n"
+        },
+        {
+          "offset": 3381,
+          "before": "        aperture_speed <= SCOOP_MAX_RELATIVE_SPEED\n",
+          "after": "        self.geometry == OreGeometry::Authored\n            && aperture_speed <= SCOOP_MAX_RELATIVE_SPEED\n"
+        },
+        {
+          "offset": 4728,
+          "before": "            && self.vertices().into_iter().all(|p| {\n                let point = displacement(p);\n                point.dot(pose.orientation.y) < 0.0\n                    && point.dot(pose.orientation.z) > 0.0\n                    && point.dot(point) < SCOOP_DISTANCE * SCOOP_DISTANCE\n            })\n",
+          "after": "            && (self.geometry == OreGeometry::Native\n                || self.vertices().into_iter().all(|p| {\n                    let point = displacement(p);\n                    point.dot(pose.orientation.y) < 0.0\n                        && point.dot(pose.orientation.z) > 0.0\n                        && point.dot(point) < SCOOP_DISTANCE * SCOOP_DISTANCE\n                }))\n"
+        },
+        {
+          "offset": 5959,
+          "before": "",
+          "after": "            .saturating_sub(self.unexpired_ore_losses())\n"
+        },
+        {
+          "offset": 6414,
+          "before": "        let mut ore = Vec::with_capacity(self.pending_count());\n",
+          "after": "        self.released_ore_at(world_tick, physical_tick)\n            .into_iter()\n            .filter(|ore| !self.ore_destroyed(ore.id, world_tick))\n            .collect()\n    }\n\n    pub(super) fn released_ore_at(&self, world_tick: u64, physical_tick: u64) -> Vec<OreSnapshot> {\n        let mut ore = Vec::new();\n"
+        },
+        {
+          "offset": 9203,
+          "before": "",
+          "after": "            geometry: if self.native_releases & (1 << id.asteroid.ordinal) == 0 {\n                OreGeometry::Authored\n            } else {\n                OreGeometry::Native\n            },\n"
+        },
+        {
+          "offset": 11893,
+          "before": "",
+          "after": "                || (ore.geometry == OreGeometry::Native\n                    && !self.admitted_at(\n                        receipt.id,\n                        receipt.world_tick,\n                        receipt.physical_tick,\n                        Some(receipt.owner.visit),\n                    ))\n                || self.ore_destroyed(receipt.id, receipt.world_tick)\n"
+        }
+      ]
+    },
+    "mining/persistence.rs": {
+      "beforeSHA256": "5db46cbb51bfcff28ee37ee5a4e29a23cf814102bc72ca8ad1530e3482a839bd",
+      "afterSHA256": "1d678b3a66b07db64860a246cac81a896edf8ce13d8344a6f613342c31dc80ee",
+      "hunks": [
+        {
+          "offset": 157,
+          "before": "",
+          "after": "// The previous bounded stroke count never used its high bit.\nconst NATIVE_GEOMETRY_FLAG: u8 = 0x80;\nconst _: () = assert!(BELT_BODY_COUNT * 8 < NATIVE_GEOMETRY_FLAG as usize);\n\n"
+        },
+        {
+          "offset": 1188,
+          "before": "        w.u8(self.strokes.len() as u8);\n",
+          "after": "        let count = self.strokes.len() as u8;\n        w.u8(if self.native_releases == 0 {\n            count\n        } else {\n            count | NATIVE_GEOMETRY_FLAG\n        });\n"
+        },
+        {
+          "offset": 2447,
+          "before": "",
+          "after": "        if self.native_releases != 0 {\n            w.u16(self.native_releases);\n            self.encode_admissions(w);\n            self.encode_ore_strikes(w);\n        }\n"
+        },
+        {
+          "offset": 2919,
+          "before": "        let count = usize::from(r.u8()?);\n",
+          "after": "        let layout = r.u8()?;\n        let count = usize::from(layout & !NATIVE_GEOMETRY_FLAG);\n"
+        },
+        {
+          "offset": 4756,
+          "before": "",
+          "after": "        let (native_releases, admissions, ore_strikes) = if layout & NATIVE_GEOMETRY_FLAG != 0 {\n            let mask = r.u16()?;\n            if mask == 0 {\n                return Err(INVALID);\n            }\n            (\n                mask,\n                Self::decode_admissions(r)?,\n                Self::decode_ore_strikes(r)?,\n            )\n        } else {\n            (0, Arc::new(Vec::new()), Arc::new(Vec::new()))\n        };\n"
+        },
+        {
+          "offset": 5347,
+          "before": "",
+          "after": "            native_releases,\n            admissions,\n            ore_strikes,\n"
+        }
+      ]
+    },
+    "mining/tests.rs": {
+      "beforeSHA256": "d87edca6817d6381cfdf12ccf095b4127d6db9cc5f435839075f0f32734340d8",
+      "afterSHA256": "91ab27b897f6ba5d010575e155b433c356b80a37ea771d57bd6a7d0e6c874034",
+      "hunks": [
+        {
+          "offset": 2519,
+          "before": "    let (partial, released) = ok(state.prepare_work(hit));\n",
+          "after": "    let (partial, released) = ok(state.prepare_work(hit, OreGeometry::Authored));\n"
+        },
+        {
+          "offset": 2811,
+          "before": "    let (depleted, released) = ok(state.prepare_work(hit));\n",
+          "after": "    let (depleted, released) = ok(state.prepare_work(hit, OreGeometry::Authored));\n"
+        },
+        {
+          "offset": 3751,
+          "before": "",
+          "after": "fn ordinary_release_uses_original_cargo_surfaces_and_preserves_shape_on_continue() {\n    let original = State::default();\n    let hit = component_stroke(&original, 0, 1, 2);\n    let partial = ok(original.prepare_work(hit, OreGeometry::Native)).0;\n    assert_eq!(partial.native_releases, 0);\n    let hit = component_stroke(&partial, 0, 2, 2);\n    let native = ok(partial.prepare_work(hit.clone(), OreGeometry::Native)).0;\n    let authored = ok(partial.prepare_work(hit, OreGeometry::Authored)).0;\n    let ore = native.pending_ore(37)[0];\n    assert_eq!(ore.mass_kg(), 1000.0);\n    assert_eq!(\n        OreSnapshot {\n            commodity: CommodityId::Gold,\n            quantity: 7,\n            ..ore\n        }\n        .mass_kg(),\n        7.0\n    );\n    assert_eq!(\n        OreSnapshot {\n            commodity: CommodityId::GemStones,\n            quantity: 8,\n            ..ore\n        }\n        .mass_kg(),\n        0.008\n    );\n    assert_eq!(\n        ore.vertices(),\n        [\n            Vec3::new(0.0, 48.0, 0.0),\n            Vec3::new(-45.0, 0.0, 0.0),\n            Vec3::new(0.0, 0.0, -45.0),\n            Vec3::new(45.0, 0.0, 0.0),\n            Vec3::new(0.0, 0.0, 45.0),\n            Vec3::new(0.0, -40.0, 0.0),\n        ]\n        .map(|offset| add(ore.position, offset))\n    );\n    assert_eq!(\n        ore.faces(),\n        [\n            [0, 2, 1],\n            [0, 3, 2],\n            [0, 4, 3],\n            [0, 1, 4],\n            [5, 1, 2],\n            [5, 2, 3],\n            [5, 3, 4],\n            [5, 4, 1],\n        ]\n    );\n\n    let mut legacy_bytes = Writer::new();\n    authored.encode(&mut legacy_bytes);\n    let mut native_bytes = Writer::new();\n    native.encode(&mut native_bytes);\n    assert_eq!(legacy_bytes.bytes[1], 2);\n    assert_eq!(native_bytes.bytes[1], 0x82);\n    assert_eq!(native_bytes.bytes.len(), legacy_bytes.bytes.len() + 5);\n    let mut r = Reader::new(&native_bytes.bytes);\n    let continued = ok(State::decode(&mut r));\n    assert!(r.finished());\n    assert_eq!(continued.pending_ore(37), vec![ore]);\n    assert_ne!(authored.pending_ore(37)[0].vertices(), ore.vertices());\n    let mut forged = partial;\n    forged.native_releases = 1;\n    assert_eq!(forged.validate(), Err(INVALID));\n}\n\n#[test]\n"
+        },
+        {
+          "offset": 6121,
+          "before": "        state = ok(state.prepare_work(component_stroke(&state, 0, sequence, 2))).0;\n",
+          "after": "        state = ok(state.prepare_work(\n            component_stroke(&state, 0, sequence, 2),\n            OreGeometry::Authored,\n        ))\n        .0;\n"
+        },
+        {
+          "offset": 10683,
+          "before": "            state = ok(state.prepare_work(hit)).0;\n",
+          "after": "            state = ok(state.prepare_work(hit, OreGeometry::Authored)).0;\n"
+        },
+        {
+          "offset": 10921,
+          "before": "        state = ok(state.prepare_work(hit)).0;\n",
+          "after": "        state = ok(state.prepare_work(hit, OreGeometry::Authored)).0;\n"
+        },
+        {
+          "offset": 11094,
+          "before": "    assert_eq!(state.prepare_work(refused), Err(MiningError::ProofCapacity));\n",
+          "after": "    assert_eq!(\n        state.prepare_work(refused, OreGeometry::Authored),\n        Err(MiningError::ProofCapacity)\n    );\n"
+        },
+        {
+          "offset": 11764,
+          "before": "    let (worked, released) = ok(departed.prepare_work(hit));\n",
+          "after": "    let (worked, released) = ok(departed.prepare_work(hit, OreGeometry::Authored));\n"
+        },
+        {
+          "offset": 12181,
+          "before": "    assert_eq!(state.prepare_work(hit), Err(MiningError::InvalidState));\n",
+          "after": "    assert_eq!(\n        state.prepare_work(hit, OreGeometry::Authored),\n        Err(MiningError::InvalidState)\n    );\n"
+        },
+        {
+          "offset": 12348,
+          "before": "    state = ok(state.prepare_work(hit)).0;\n",
+          "after": "    state = ok(state.prepare_work(hit, OreGeometry::Authored)).0;\n"
+        },
+        {
+          "offset": 12463,
+          "before": "    state = ok(state.prepare_work(hit)).0;\n",
+          "after": "    state = ok(state.prepare_work(hit, OreGeometry::Authored)).0;\n"
+        },
+        {
+          "offset": 13708,
+          "before": "        state = ok(state.prepare_work(hit)).0;\n",
+          "after": "        state = ok(state.prepare_work(hit, OreGeometry::Authored)).0;\n"
+        }
+      ]
+    },
+    "station.rs": {
+      "beforeSHA256": "3d8a2506121f18600bd8192c794a514f9d519391d6b65d38c33251b39eaf4dbf",
+      "afterSHA256": "154351423d5489e0a5882c1f76033d5e503ace32e1ac4788a0132cb66287ff1b",
+      "hunks": [
+        {
+          "offset": 7412,
+          "before": "",
+          "after": "    /// Admit the original axis-aligned cargo surface only outside the station bounds.\n    pub(crate) fn translating_ore_spawn_clear(&self, position: Vec3) -> bool {\n        finite(position)\n            && (position.x + 45.0 < self.station.minimum.x\n                || position.x - 45.0 > self.station.maximum.x\n                || position.y + 48.0 < self.station.minimum.y\n                || position.y - 40.0 > self.station.maximum.y\n                || position.z + 45.0 < self.station.minimum.z\n                || position.z - 45.0 > self.station.maximum.z)\n    }\n\n"
+        }
+      ]
+    }
+  }
+}

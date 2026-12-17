@@ -1,0 +1,138 @@
+{
+  "hull": "SH016 Mole Miner",
+  "status": "AUTHORED_CONTROLLED_SOURCE_AND_SHOWROOM;OWNED_RUST_AND_NATIVE_PENDING",
+  "source": "assets/fleet/sh016/SOURCE-GEOMETRY.json",
+  "geometryTests": [
+    "mole_miner_original_faces_belong_to_complete_local_supports",
+    "mole_miner_tooling_aperture_collar_clearances_and_solid_heads",
+    "mole_miner_original_station_aligned_motion_and_offset_lip_contact"
+  ],
+  "originalVisualCorners": {
+    "detailed": 38508,
+    "native": 3300
+  },
+  "showroom": {
+    "ship": "SH016",
+    "geometryKey": "assets/fleet/sh016/visual.bin",
+    "visualMagic": "MOLEVIS1",
+    "detailedFaces": 12836,
+    "detailedVisualSha256": "17beb44f344808ea9379331f186424c26de105c5bb72c3226e038fa9a9322059",
+    "detailedVisualFnv64": "a991ee1543a51756",
+    "retainedNativeVisualSha256": "c61ab51f973d68b7ce53c2713ebe1510e519c10f59499da8479f58fcd4949b0b",
+    "nativeVisualScope": "Retained original reference; not the Showroom model and not admitted as a 512-face compliant hull.",
+    "textureFaceCounts": [476, 0, 12360],
+    "emissiveFaces": 208,
+    "supportPieces": 203,
+    "supportMembershipSlots": 8912,
+    "shimmerAlpha": 0.018,
+    "selection": "Ordinary station Showroom search Mole Miner; exact SH016 ID/key required; SH017 Mole Prospector uses its own registered model. SH025 or pinned sibling Compare baseline, synchronized pose, solo, exchange refused and no commander save mutation.",
+    "portableTests": [
+      "selecting_mole_miner_routes_its_original_preview_without_granting_exchange",
+      "mole_prospector_selection_does_not_fall_back_to_mole_miner",
+      "mole_miner_model_key_never_matches_mole_prospector_or_other_hulls",
+      "mole_miner_authentication_refuses_native_mutated_and_sibling_visuals",
+      "mole_miner_visual_keeps_original_corners_winding_and_slate_orange_materials",
+      "mole_miner_203_shimmer_support_ranges_match_original_membership",
+      "mole_miner_original_visual_and_203_supports_bind_to_the_shader",
+      "original_mole_miner_fits_minimum_station_showroom_solo_and_compare",
+      "own_pane_and_full_union_reject_black_gutter_wrong_pane_and_rgb",
+      "mole_siblings_refuse_crossed_collision_and_equal_length_visual_sources",
+      "mole_siblings_pin_actual_station_compare_in_both_orders_and_duplicates"
+    ],
+    "macOnly": {
+      "metal_mole_miner_same_pose_shimmer": "MERIDIAN_SH016_EVIDENCE_DIR",
+      "metal_mole_miner_minimum_showroom_model_pass": "MERIDIAN_SH016_MINIMUM_DIR",
+      "metal_mole_miner_cache_switching": "MERIDIAN_SH016_CACHE_DIR",
+      "metal_mole_sibling_cache_orders": "MERIDIAN_SH016_SH017_CACHE_DIR"
+    },
+    "nativeRgbContract": "Actual 640x360 minimum frame, each isolated pane nonblack and at least two logical pixels inside its bounds, direct original equality and exact full-target RGB union including black gutters. Mixed two orders and duplicate Miner with independent orientations are renderer-only fixtures.",
+    "minimumAndCacheReceipts": ["model-panes.tsv", "rgb-measurements.tsv", "isolated and direct PPM images"],
+    "outsideScope": ["Native face-budget compliance", "Stock engineering assignment", "Ordinary flight or ownership admission", "Exchange or fabrication authorization", "GPU timing"],
+    "siblingJoin": {
+      "minerParent": "de9b0c60defb6de4606d4ac723d15159a137d3e6",
+      "prospectorParent": "69507b672b79823c499e37bfc872845a423bf747",
+      "prospectorDetailedVisualSha256": "9c1946393e4e308f22c6092152bfd795d995909ec4bdd33ad4930d1ff392257f",
+      "prospectorSupportPieces": 83,
+      "evidence": "Actual station Pin Baseline both sibling orders and duplicate pairs; duplicate front/upper poses are renderer-only. Independent references, full-target exact union, black gutter and solo return. Owned combined execution required; prior parent runs are not evidence for this join."
+    }
+  },
+  "originalTextures": {
+    "assets/fleet/sh001/l337-patrol-diffuse.rgba": {
+      "bytes": 4194304,
+      "sha256": "9699517d12b4fbbb28746e00bed9ee65c19a098d14402b1d5160280c6f6bfc54",
+      "source": "Sources/L337Core/Resources/OriginalShipTextures/l337-patrol-diffuse.rgba",
+      "license": "MIT"
+    },
+    "assets/fleet/sh001/l337-strike-diffuse.rgba": {
+      "bytes": 4194304,
+      "sha256": "e56f149228caf90237a652d720ae549768bde1056af3d903dc8a5c243ad26e97",
+      "source": "Sources/L337Core/Resources/OriginalShipTextures/l337-strike-diffuse.rgba",
+      "license": "MIT"
+    },
+    "assets/fleet/sh001/l337-service-details.rgba": {
+      "bytes": 4194304,
+      "sha256": "35edd84f6ce527195dd8a9bcc039521a6efc5aa2333452bbbc30217b8372103d",
+      "source": "Sources/L337Core/Resources/OriginalShipTextures/l337-service-details.rgba",
+      "license": "MIT"
+    }
+  },
+  "nativeFaceCompliance": {
+    "sourceFaces": 1100,
+    "contractMaximum": 512,
+    "state": "ORIGINAL_EXCEEDS_CONTRACT_LIMIT"
+  },
+  "physicalEngineering": {
+    "legacyDryMassKg": 119801,
+    "status": "SOURCE_BUDGET_ONLY_NO_RUNTIME_ASSIGNMENT"
+  },
+  "air": {
+    "hostname": "SteveMBA",
+    "topologyUtc": "2026-11-19T08:07:50Z",
+    "fitStartUtc": "2026-11-19T08:15:18Z",
+    "fitEndUtc": "2026-11-19T08:15:51Z",
+    "witnessStartUtc": "2026-11-19T08:19:53Z",
+    "witnessEndUtc": "2026-11-19T08:19:55Z",
+    "reports": {
+      "SURFACE-FIT.json": "5e5aa252fc565cb3220d74255d230b827d200f194e6f7d741afa06a904aff75d",
+      "CONTACT-RESULT.json": "8522caf59a8f1bbce3fb9455170d6935ab4891914e134accddfb18423d19323e",
+      "ORIGINAL-DIFFERENCE.json": "df26f01647a63a4e23147c156e16647de35d8b550b30fcbc4d33036ac7b63fc3"
+    }
+  },
+  "independentReplay": {
+    "tools": {
+      "tools/archived_hull_geometry.py": "6e382e112f55d1bee3de07a85dae64742888cf62d1400dcc4fa3027593d9913d",
+      "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6",
+      "tools/hull_fit_replay.py": "9517df0b9465872f06000fa9837a300f8f41f58e6295d6896c2b3372464ba6e7",
+      "tools/hull_contact_replay.py": "c800a3d3daa85ad9c6d16c287516464b867a99dd850bfe5093067f92015e4189",
+      "tools/hull_contact_geometry.py": "07606202e6a298ad375a7504991fe6fb93da6a07f9b5cc4a22167bd570b07839",
+      "tools/measure_mole_miner_air.py": "bf25dcb432e2740483051bee66de0dca1c4ba804d3bf49f74eebd971036f716f",
+      "tools/measure_goshawk_surface_fit.py": "5407ef1e5fad41810aa95444ca1338fe33a91e5c9857dcb752b4e4cf2fca6d0b",
+      "tools/prepare_mole_miner_geometry.py": "0e798ede2c0b51c679ce350aa01ba7767ab8114d75f3fe76dea2a0d586855772",
+      "tools/verify_mole_miner_geometry.py": "a56c96721d0f2de8566d9a27bfef4b6cd80cc4c0dba0eda18310674cb10447c2",
+      "tools/encode_goshawk_visual.py": "9e524e9a32a237d71d212c8b5c34ecf12cde5a8e08885b1d03991b95c278f61c",
+      "tools/import_goshawk_envelope_source.py": "14b530725629ee3eaa5b3fd69f01fe00fe371564a1a52cb398d3969142db977e"
+    },
+    "fixtures": {
+      "integration/sh016-mole-miner/FIXTURES.json": "ddfc9d6db07bf51ed33c3383acb3afbd9d4d4791edfc3366959c3417855b444e"
+    },
+    "reproduce": [
+      "python3 -B tools/measure_mole_miner_air.py | cmp - integration/sh016-mole-miner/SURFACE-FIT.json",
+      "python3 -B tools/measure_mole_miner_air.py --difference | cmp - integration/sh016-mole-miner/ORIGINAL-DIFFERENCE.json",
+      "python3 -B tools/verify_mole_miner_geometry.py | cmp - integration/sh016-mole-miner/CONTACT-RESULT.json"
+    ],
+    "fitDependencies": {
+      "python": "3.14.3 (assertions enabled)",
+      "numpy": "2.5.5",
+      "scipy": "1.18.1",
+      "trimesh": "5.2.1",
+      "rtree": "1.4.1"
+    },
+    "hostContactPython": "3.14.3",
+    "byteReplay": {
+      "hostname": "SteveMBA",
+      "startedUtc": "2026-11-19T08:23:18Z",
+      "finishedUtc": "2026-11-19T08:23:52Z",
+      "logSha256": "aeab1a682a01386264a1789d99faa2a2ac2690e531cda565323ae60dc68420c9"
+    }
+  }
+}

@@ -1,0 +1,132 @@
+{
+  "base": "13e0001e024595f72974303005f1de037a2ab2f4",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "b865396b0903844869313f98652b43dd31bfdce3cccc563269f942b044f51012",
+      "afterSHA256": "d2e673aeee708b4a590f7dfe9e239564f0b14ccbdeaa6f1e7afe1f09e8ddf5cf",
+      "hunks": [
+        {
+          "offset": 3903,
+          "before": "",
+          "after": "pub(crate) mod mutual_contribution;\npub use mutual_contribution::ContributionReview;\n"
+        },
+        {
+          "offset": 8922,
+          "before": "",
+          "after": "    contribution: mutual_contribution::State,\n"
+        },
+        {
+          "offset": 10845,
+          "before": "",
+          "after": "            contribution: mutual_contribution::State::default(),\n"
+        }
+      ]
+    },
+    "flight/emp/tests.rs": {
+      "beforeSHA256": "9b5eaecdd644a7c2a376c4f902f8171303bea103a18e40971bf11da5c47bffd2",
+      "afterSHA256": "a4f9c7c5ea83e2cca94d5370b975b2e4b864cbb44f03445719d25e47df97714c",
+      "hunks": [
+        {
+          "offset": 24605,
+          "before": "",
+          "after": "        contribution: w.contribution.clone(),\n"
+        }
+      ]
+    },
+    "flight/flight_reception.rs": {
+      "beforeSHA256": "5ce38e2bdd107b5318f7b1a4dc0eed1eaec3f0a3ed1a12b057c7f05c58ff950b",
+      "afterSHA256": "3cbb34e64790a8e3a5dd532809359a94c174ea66d5989301974b2cabedd66a2e",
+      "hunks": [
+        {
+          "offset": 8412,
+          "before": "",
+          "after": "                + self.contribution.count() as usize\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "466acb9837070c66219051f6531d62b9335bdbeebc0dda94a0a276dcf1514848",
+      "afterSHA256": "a5062f078e498b5eb5110ab5110f54debf78cb4c658fefd9d201a1daa41f3d95",
+      "hunks": [
+        {
+          "offset": 1425,
+          "before": "",
+          "after": "const CONTRIBUTION_EXTENSION: &[u8; 8] = b\"MG130001\";\n"
+        },
+        {
+          "offset": 18280,
+          "before": "",
+          "after": "        if !self.contribution.is_empty() {\n            w.bytes.extend(CONTRIBUTION_EXTENSION);\n            self.contribution.encode(&mut w);\n        }\n"
+        },
+        {
+          "offset": 26298,
+          "before": "",
+          "after": "            contribution: super::mutual_contribution::State::default(),\n"
+        },
+        {
+          "offset": 31391,
+          "before": "            tag = None;\n",
+          "after": "            tag = next_tag(&mut r)?;\n        }\n        if tag == Some(*CONTRIBUTION_EXTENSION) {\n            candidate.contribution = super::mutual_contribution::State::decode(&mut r)?;\n            tag = next_tag(&mut r)?;\n"
+        },
+        {
+          "offset": 42149,
+          "before": "",
+          "after": "        self.contribution.validate(self)?;\n"
+        },
+        {
+          "offset": 42851,
+          "before": "                ammunition\n                    .paid\n",
+          "after": "                (self.contribution.count() * super::mutual_contribution::DONATION_TENTHS)\n                    .checked_add(ammunition.paid)\n                    .ok_or(SaveError::InvalidState(\"contribution total\"))?\n"
+        },
+        {
+          "offset": 43397,
+          "before": "",
+          "after": "                    .checked_add(u64::from(self.contribution.count()))\n                    .ok_or(SaveError::SequenceExhausted)?\n"
+        }
+      ]
+    },
+    "flight/xyzzy/history.rs": {
+      "beforeSHA256": "91105891c92295f62eeaa6607023da17bc6d4586e968a4624c20695c8098c0c5",
+      "afterSHA256": "15a3cd6104188086f80a1f1100d558276e30bc6a314fb2951a2f2f40b522e4f0",
+      "hunks": [
+        {
+          "offset": 431,
+          "before": "",
+          "after": "    Contribution { before: u32 },\n"
+        },
+        {
+          "offset": 3523,
+          "before": "",
+          "after": "        events.extend(world.contribution.account_events());\n"
+        },
+        {
+          "offset": 5218,
+          "before": "",
+          "after": "                AccountEffect::Contribution { before } => {\n                    if cash != before {\n                        return Err(INVALID);\n                    }\n                    cash = cash\n                        .checked_sub(crate::flight::mutual_contribution::DONATION_TENTHS)\n                        .ok_or(INVALID)?;\n                }\n"
+        }
+      ]
+    },
+    "freight/g02.rs": {
+      "beforeSHA256": "be707a9a6b2d4836a0e66b4932991f91c097fdb7ae4ca049c6dfe185de3cd46e",
+      "afterSHA256": "a36eefdfb03ee49f7ef788b09f114a82ef607e610530af023beb911133e92df5",
+      "hunks": [
+        {
+          "offset": 12110,
+          "before": "",
+          "after": "        Ok(Self { data })\n    }\n    pub(crate) fn prepare_contribution(&self) -> Result<Self, Error> {\n        let mut data = self.data;\n        data.credits = data\n            .credits\n            .checked_sub(crate::flight::mutual_contribution::DONATION_TENTHS)\n            .ok_or(Error::InsufficientFunds)?;\n        data.revision = data\n            .revision\n            .checked_add(1)\n            .ok_or(Error::SequenceExhausted)?;\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "bd2a8782c1622d06f261d1e14c5275643bf60e0439d59ba0e8a3a1644ed7101c",
+      "afterSHA256": "8a90df6bdc874f47bb647f707a73632e34b3f01e773ce8d9253c568d54625692",
+      "hunks": [
+        {
+          "offset": 2998,
+          "before": "",
+          "after": "pub use flight::ContributionReview;\n"
+        }
+      ]
+    }
+  }
+}

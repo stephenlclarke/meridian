@@ -1,0 +1,230 @@
+{
+  "base": "4146ee9ef37fca78cb55f7374d366e06b33581f1",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "a39476014be3798f3f8bfb07a31aeaad2afad8b83d1486ec19b0035a8040209a",
+      "afterSHA256": "85665a1486d3f8abf5dcadcf773da6a044eb49c76275714b8927323160d76d59",
+      "hunks": [
+        {
+          "offset": 5831,
+          "before": "pub use c08_induction::InductionReview;\n",
+          "after": "pub use c08_induction::{\n    ArkFuelPurchase, ArkIdentity, ArkManifest, ArkStock, CevilisActor, CevilisRescue, CevilisRole,\n    CustodianFuelPurchase, InductionAction, InductionReview,\n};\n"
+        },
+        {
+          "offset": 28928,
+          "before": "            a.revision() > u64::MAX - 3\n                && a.revision()\n                    .checked_add(u64::from(\n                        self.cold_chain.active()\n                            + self.seeds.active()\n                            + self.repair_loop.active()\n                            + self.field_relief.active()\n                            + self.record_recovery.reserved(),\n                    ))\n                    .is_none()\n",
+          "after": "            let pending_loss_revisions = u64::from(self.cold_chain.active())\n                + u64::from(self.seeds.active())\n                + u64::from(self.repair_loop.active())\n                + u64::from(self.field_relief.active())\n                + u64::from(self.record_recovery.reserved())\n                + u64::from(self.c08.active_tonnes());\n            a.revision().checked_add(pending_loss_revisions).is_none()\n"
+        },
+        {
+          "offset": 34765,
+          "before": "",
+          "after": "            }\n            if self.navigation.is_some_and(|nav| {\n                self.induction_actor_blocks_motion(\n                    nav.snapshot(0).system,\n                    next.tick,\n                    data,\n                    before,\n                    after,\n                    angular_travel,\n                )\n            }) {\n                let mut stopped = self.state;\n                stopped.tick = next.tick;\n                stopped.speed = 0.0;\n                stopped.motion_refusal = Some(MotionRefusal::NpcContact);\n                return self.publish_step(\n                    stopped,\n                    Some(solar::Motion::Stopped {\n                        input,\n                        kind: solar::StopKind::Ark,\n                    }),\n                );\n"
+        },
+        {
+          "offset": 55249,
+          "before": "",
+          "after": "        self.observe_c08_clinic();\n        self.observe_enlirin_ark();\n        self.advance_ark_drive();\n        self.advance_ark_opening();\n        self.advance_ark_motion();\n        self.try_ark_arrival();\n        self.advance_ark_berth();\n        self.try_ark_fuel_purchase();\n        self.try_ark_relaunch();\n        self.advance_ark_egress();\n        self.observe_cevilis_custodian();\n        self.sample_cevilis_recorder(motion);\n        self.advance_rescue_flight();\n"
+        }
+      ]
+    },
+    "flight/flight_reception.rs": {
+      "beforeSHA256": "31e9e3ebbd63cc3b4ca7e38a8a16f5abde058db6a972eb879aac52f9ccff2e36",
+      "afterSHA256": "87ce6331bb38af0ddc21d3c8675924b936eaa8446f02b4b1f9df9e639718a0b0",
+      "hunks": [
+        {
+          "offset": 9878,
+          "before": "",
+          "after": "                + usize::from(self.c08.sample.is_some())\n                + usize::from(self.c08.cassette.is_some())\n                + usize::from(self.c08.seed_key.is_some())\n                + usize::from(self.c08.ark.is_some())\n                + usize::from(self.c08.crew_log.is_some())\n"
+        },
+        {
+          "offset": 10967,
+          "before": "",
+          "after": "                + usize::from(self.c08.active_tonnes())\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "c6bcbd19ba2220d9665dd7f5b561a08838db66fdc244523bb9f4e59eb3b120d4",
+      "afterSHA256": "9d6c2338a44b249200ee90dd5e25987e19d707825d1571073c1be7333f742094",
+      "hunks": [
+        {
+          "offset": 671,
+          "before": "",
+          "after": "const INDUCTION_RESCUE_FLIGHT: &[u8; 8] = b\"MERIND19\";\nconst INDUCTION_RESCUE: &[u8; 8] = b\"MERIND18\";\nconst INDUCTION_RECORDER: &[u8; 8] = b\"MERIND17\";\nconst INDUCTION_CREW_LOG: &[u8; 8] = b\"MERIND16\";\nconst INDUCTION_ARK_ONWARD: &[u8; 8] = b\"MERIND15\";\nconst INDUCTION_ARK_EGRESS: &[u8; 8] = b\"MERIND14\";\nconst INDUCTION_ARK_RELAUNCH: &[u8; 8] = b\"MERIND13\";\nconst INDUCTION_ARK_FUEL: &[u8; 8] = b\"MERIND12\";\nconst INDUCTION_ARK_BERTH: &[u8; 8] = b\"MERIND11\";\nconst INDUCTION_ARK_ARRIVAL: &[u8; 8] = b\"MERIND10\";\nconst INDUCTION_ARK_MOTION: &[u8; 8] = b\"MERIND09\";\nconst INDUCTION_ARK_OPENING: &[u8; 8] = b\"MERIND08\";\nconst INDUCTION_ARK_CHARGE: &[u8; 8] = b\"MERIND07\";\nconst INDUCTION_ARK_BODY: &[u8; 8] = b\"MERIND06\";\nconst INDUCTION_ARK: &[u8; 8] = b\"MERIND05\";\nconst INDUCTION_KEY: &[u8; 8] = b\"MERIND04\";\nconst INDUCTION_CASSETTE: &[u8; 8] = b\"MERIND03\";\nconst INDUCTION_SAMPLE: &[u8; 8] = b\"MERIND02\";\n"
+        },
+        {
+          "offset": 1633,
+          "before": "",
+          "after": "\nfn induction_stage(magic: &[u8; 8]) -> bool {\n    matches!(\n        magic,\n        INDUCTION_RESCUE_FLIGHT\n            | INDUCTION_RESCUE\n            | INDUCTION_RECORDER\n            | INDUCTION_CREW_LOG\n            | INDUCTION_ARK_ONWARD\n            | INDUCTION_ARK_EGRESS\n            | INDUCTION_ARK_RELAUNCH\n            | INDUCTION_ARK_FUEL\n            | INDUCTION_ARK_BERTH\n            | INDUCTION_ARK_ARRIVAL\n            | INDUCTION_ARK_MOTION\n            | INDUCTION_ARK_OPENING\n            | INDUCTION_ARK_CHARGE\n            | INDUCTION_ARK_BODY\n            | INDUCTION_ARK\n            | INDUCTION_KEY\n            | INDUCTION_CASSETTE\n            | INDUCTION_SAMPLE\n            | INDUCTION_COMMISSION\n    )\n}\n"
+        },
+        {
+          "offset": 16542,
+          "before": "",
+          "after": "        let induction_stage = if self.c08.rescue_flight.started() {\n            INDUCTION_RESCUE_FLIGHT\n        } else if self.c08.rescue.is_some() {\n            INDUCTION_RESCUE\n        } else if self.c08.recorder.is_some() {\n            INDUCTION_RECORDER\n        } else if self.c08.crew_log.is_some() {\n            INDUCTION_CREW_LOG\n        } else if self.c08.final_leg.started() {\n            INDUCTION_ARK_ONWARD\n        } else if !self.c08.ark_egress.empty() {\n            INDUCTION_ARK_EGRESS\n        } else if self.c08.ark_relaunch.is_some() {\n            INDUCTION_ARK_RELAUNCH\n        } else if self.c08.ark_purchase.is_some() {\n            INDUCTION_ARK_FUEL\n        } else if !self.c08.first_leg.course.empty() {\n            INDUCTION_ARK_BERTH\n        } else if self.c08.first_leg.arrival.is_some() {\n            INDUCTION_ARK_ARRIVAL\n        } else if !self.c08.first_leg.motion.empty() {\n            INDUCTION_ARK_MOTION\n        } else if self.c08.first_leg.opening.is_some() {\n            INDUCTION_ARK_OPENING\n        } else if self.c08.first_leg.charge.is_some() {\n            INDUCTION_ARK_CHARGE\n        } else if self.c08.ark_body.is_some() {\n            INDUCTION_ARK_BODY\n        } else if self.c08.ark.is_some() {\n            INDUCTION_ARK\n        } else if self.c08.seed_key.is_some() {\n            INDUCTION_KEY\n        } else if self.c08.cassette.is_some() {\n            INDUCTION_CASSETTE\n        } else if self.c08.sample.is_some() {\n            INDUCTION_SAMPLE\n        } else if self.c08.commission.is_some() {\n            INDUCTION_COMMISSION\n        } else {\n            MAGIC\n        };\n"
+        },
+        {
+          "offset": 18766,
+          "before": "        } else if self.c08.commission.is_some() {\n            INDUCTION_COMMISSION\n",
+          "after": ""
+        },
+        {
+          "offset": 18783,
+          "before": "            MAGIC\n",
+          "after": "            induction_stage\n"
+        },
+        {
+          "offset": 18960,
+          "before": "        // and use a second tag for the commission. Single-mission saves keep their original encoding.\n",
+          "after": "        // and use a second tag for the C08 stage. Single-mission saves keep their original encoding.\n"
+        },
+        {
+          "offset": 19141,
+          "before": "            w.bytes.extend(INDUCTION_COMMISSION);\n",
+          "after": "            w.bytes.extend(induction_stage);\n"
+        },
+        {
+          "offset": 25939,
+          "before": "",
+          "after": "            if let Some(sample) = self.c08.sample {\n                sample.encode(&mut w);\n            }\n            if let Some(cassette) = self.c08.cassette {\n                cassette.encode(&mut w);\n            }\n            if let Some(key) = self.c08.seed_key {\n                key.encode(&mut w);\n            }\n            if let Some(ark) = &self.c08.ark {\n                ark.encode(&mut w);\n            }\n            if let Some(body) = self.c08.ark_body {\n                body.encode(&mut w);\n            }\n            if self.c08.first_leg.opening.is_some() || !self.c08.first_leg.motion.empty() {\n                w.option(self.c08.first_leg.charge.as_ref(), |w, c| c.encode(w));\n            } else if let Some(charge) = self.c08.first_leg.charge {\n                charge.encode(&mut w);\n            }\n            if !self.c08.first_leg.motion.empty() {\n                w.option(self.c08.first_leg.opening.as_ref(), |w, o| o.encode(w));\n                self.c08.first_leg.motion.encode(&mut w)?;\n                if let Some(arrival) = self.c08.first_leg.arrival {\n                    arrival.encode(&mut w);\n                    if !self.c08.first_leg.course.empty() {\n                        self.c08.first_leg.course.encode(&mut w)?;\n                        if let Some(sale) = self.c08.ark_purchase {\n                            sale.encode(&mut w);\n                            if let Some(launch) = self.c08.ark_relaunch {\n                                launch.encode(&mut w);\n                                if !self.c08.ark_egress.empty() {\n                                    self.c08.ark_egress.encode(&mut w)?;\n                                    if self.c08.final_leg.started() {\n                                        self.c08.final_leg.encode(&mut w)?;\n                                        if let Some(log) = self.c08.crew_log {\n                                            log.encode(&mut w);\n                                            w.option(self.c08.crew_admission.as_ref(), |w, a| {\n                                                a.encode(w)\n                                            });\n                                            if let Some(row) = self.c08.recorder {\n                                                row.encode(&mut w);\n                                                if let Some(escort) = &self.c08.rescue {\n                                                    escort.encode(&mut w);\n                                                    if self.c08.rescue_flight.started() {\n                                                        self.encode_rescue_journey(&mut w)?;\n                                                    }\n                                                }\n                                            }\n                                        }\n                                    }\n                                }\n                            }\n                        }\n                    }\n                }\n            } else if let Some(opening) = self.c08.first_leg.opening {\n                opening.encode(&mut w);\n            }\n"
+        },
+        {
+          "offset": 32742,
+          "before": "        let induction_only = &magic == INDUCTION_COMMISSION;\n        let legacy_stop = if legacy_contract_stop {\n            super::solar::LegacyStop::ContractFixture\n        } else if charter_expected {\n            super::solar::LegacyStop::CharterFixture\n        } else {\n            super::solar::LegacyStop::Recorder\n        };\n",
+          "after": "        let induction_only = induction_stage(&magic);\n"
+        },
+        {
+          "offset": 33235,
+          "before": "        let combined_induction = charter_expected && first.to_le_bytes() == *INDUCTION_COMMISSION;\n        let induction = induction_only || combined_induction;\n",
+          "after": "        let combined_induction = charter_expected && induction_stage(&first.to_le_bytes());\n        let induction_magic = if combined_induction {\n            first.to_le_bytes()\n        } else {\n            magic\n        };\n        let rescue_flight = &induction_magic == INDUCTION_RESCUE_FLIGHT;\n        let rescue = rescue_flight || &induction_magic == INDUCTION_RESCUE;\n        let recorder = rescue || &induction_magic == INDUCTION_RECORDER;\n        let crew_log = recorder || &induction_magic == INDUCTION_CREW_LOG;\n        let onward = crew_log || &induction_magic == INDUCTION_ARK_ONWARD;\n        let egress = onward || &induction_magic == INDUCTION_ARK_EGRESS;\n        let relaunch = egress || &induction_magic == INDUCTION_ARK_RELAUNCH;\n        let sale = relaunch || &induction_magic == INDUCTION_ARK_FUEL;\n        let berth = sale || &induction_magic == INDUCTION_ARK_BERTH;\n        let arrival = berth || &induction_magic == INDUCTION_ARK_ARRIVAL;\n        let motion = arrival || &induction_magic == INDUCTION_ARK_MOTION;\n        let opening = motion || &induction_magic == INDUCTION_ARK_OPENING;\n        let charge = opening || &induction_magic == INDUCTION_ARK_CHARGE;\n        let ark_body = charge || &induction_magic == INDUCTION_ARK_BODY;\n        let ark = ark_body || &induction_magic == INDUCTION_ARK;\n        let key = ark || &induction_magic == INDUCTION_KEY;\n        let cassette = key || &induction_magic == INDUCTION_CASSETTE;\n        let sample = &induction_magic == INDUCTION_SAMPLE || cassette;\n        let induction = &induction_magic == INDUCTION_COMMISSION || sample;\n        let legacy_stop = if legacy_contract_stop {\n            super::solar::LegacyStop::ContractFixture\n        } else if charter_expected {\n            super::solar::LegacyStop::CharterFixture\n        } else if ark_body {\n            super::solar::LegacyStop::Ark\n        } else {\n            super::solar::LegacyStop::Recorder\n        };\n"
+        },
+        {
+          "offset": 50844,
+          "before": "",
+          "after": "            if sample {\n                candidate.c08.sample =\n                    Some(super::c08_induction::clinic::Consignment::decode(&mut r)?);\n            }\n            if cassette {\n                candidate.c08.cassette =\n                    Some(super::c08_induction::clinic::Consignment::decode(&mut r)?);\n            }\n            if key {\n                candidate.c08.seed_key =\n                    Some(super::c08_induction::clinic::Consignment::decode(&mut r)?);\n            }\n            if ark {\n                candidate.c08.ark = Some(super::c08_induction::ark::Registration::decode(&mut r)?);\n            }\n            if ark_body {\n                candidate.c08.ark_body =\n                    Some(super::c08_induction::ark_body::Admission::decode(&mut r)?);\n            }\n            if charge && (!opening || r.bool()?) {\n                candidate.c08.first_leg.charge =\n                    Some(super::c08_induction::ark_drive::Charge::decode(&mut r)?);\n            }\n            if opening && (!motion || r.bool()?) {\n                candidate.c08.first_leg.opening =\n                    Some(super::c08_induction::ark_passage::Opening::decode(&mut r)?);\n            }\n            if motion {\n                candidate.c08.first_leg.motion =\n                    super::c08_induction::ark_motion::Motion::decode(&mut r)?;\n            }\n            if arrival {\n                candidate.c08.first_leg.arrival =\n                    Some(super::c08_induction::ark_arrival::Arrival::decode(&mut r)?);\n            }\n            if berth {\n                candidate.c08.first_leg.course =\n                    super::c08_induction::ark_berth::Course::decode(&mut r, &candidate)?;\n            }\n            if sale {\n                candidate.c08.ark_purchase = Some(\n                    super::c08_induction::ark_fuel::Purchase::decode(&mut r, &candidate)?,\n                );\n                if relaunch {\n                    candidate.validate_active_ark_leg()?;\n                    candidate.c08.ark_relaunch = Some(\n                        super::c08_induction::ark_relaunch::Relaunch::decode(&mut r, &candidate)?,\n                    );\n                }\n            }\n            if egress {\n                candidate.c08.ark_egress =\n                    super::c08_induction::ark_motion::Motion::decode(&mut r)?;\n                candidate.validate_ark_egress()?;\n                if onward {\n                    candidate.decode_final_ark_leg(&mut r)?;\n                    if crew_log {\n                        candidate.c08.crew_log =\n                            Some(super::c08_induction::crew_log::Registration::decode(\n                                &mut r, &candidate,\n                            )?);\n                        if r.bool()? {\n                            let admission = super::c08_induction::crew_log::Registration::decode(\n                                &mut r, &candidate,\n                            )?;\n                            if !candidate\n                                .c08\n                                .crew_log\n                                .is_some_and(|first| admission.follows(first))\n                            {\n                                return Err(SaveError::InvalidState(\"C08 Cevilis local admission\"));\n                            }\n                            candidate.c08.crew_admission = Some(admission);\n                        }\n                        if recorder {\n                            candidate.c08.recorder =\n                                Some(super::c08_induction::recorder::Capture::decode(\n                                    &mut r, &candidate,\n                                )?);\n                            if rescue {\n                                candidate.c08.rescue =\n                                    Some(super::c08_induction::rescue::Escort::decode(\n                                        &mut r, &candidate,\n                                    )?);\n                                if rescue_flight {\n                                    candidate.decode_rescue_journey(&mut r)?;\n                                }\n                            }\n                        }\n                    }\n                }\n            }\n"
+        },
+        {
+          "offset": 55119,
+          "before": "        if tag.is_some()\n",
+          "after": "        if (!candidate.pulse.alive()\n            && candidate.c08.recorder.is_some_and(|r| r.lost.is_none())\n            && candidate.c08.crew_received.is_none())\n            || tag.is_some()\n"
+        },
+        {
+          "offset": 61188,
+          "before": "",
+          "after": "            if let Some(sample) = self.c08.sample {\n                sample.validate(commission, self)?;\n                if let Some(cassette) = self.c08.cassette {\n                    cassette.validate_workshop(sample, self)?;\n                    if let Some(key) = self.c08.seed_key {\n                        key.validate_key(cassette, self)?;\n                        if let Some(ark) = &self.c08.ark {\n                            ark.validate(key, self)?;\n                            if let Some(body) = self.c08.ark_body {\n                                body.validate(ark, self)?;\n                                self.validate_active_ark_leg()?;\n                            }\n                        }\n                    }\n                }\n            }\n"
+        },
+        {
+          "offset": 66794,
+          "before": "                + self.isolation_cargo(),\n",
+          "after": "                + self.isolation_cargo()\n                + self.c08.active_tonnes(),\n"
+        },
+        {
+          "offset": 71453,
+          "before": "",
+          "after": "                    })\n                    .and_then(|revisions| {\n                        revisions.checked_add(self.c08.mass_events().count() as u64)\n"
+        }
+      ]
+    },
+    "flight/services.rs": {
+      "beforeSHA256": "82e618ae3b000d5da57e7185dbff23037ca0f2b0e1a028f464a86aef28d573a9",
+      "afterSHA256": "553d11a52030a7d2c3fd8c9955605e85ccfbad5bd36970089cd5a5dbe62ee625",
+      "hunks": [
+        {
+          "offset": 860,
+          "before": "        if !cfg!(c08_original_development_pack)\n            || self.current_dock_context()?.system() != SystemId::AVENOR\n        {\n",
+          "after": "        if !cfg!(c08_original_development_pack) {\n"
+        },
+        {
+          "offset": 945,
+          "before": "",
+          "after": "        let station = self.current_dock_context()?.system();\n"
+        },
+        {
+          "offset": 1049,
+          "before": "            return Some(\"Senn: Commission filed. Report to the Renas clinic.\");\n",
+          "after": "            if station == SystemId::ENMADAN\n                && self.wayfarer_rescue_berth() == Some(SystemId::ENMADAN)\n            {\n                return Some(if self.c08.crew_received.is_some() {\n                    \"Enmadan received both crew and their original recorder.\"\n                } else {\n                    \"Enmadan receiving: review the two crew and their original recorder.\"\n                });\n            }\n            if station == SystemId::CEVILIS\n                && cfg!(c08_original_crew_log_pack)\n                && self.c08.recorder.is_some_and(|r| r.lost.is_none())\n            {\n                return Some(if self.c08.rescue.is_some() {\n                    \"Rescue escort registered for Enmadan.\"\n                } else {\n                    \"Cevilis custodian: review the marked rescue launch escort.\"\n                });\n            }\n            if ![\n                SystemId::AVENOR,\n                SystemId::RENAS,\n                SystemId::NAVIDOR,\n                SystemId::ENMADAN,\n                SystemId::ENLIRIN,\n                SystemId::LARERIA,\n            ]\n            .contains(&station)\n            {\n                return None;\n            }\n            if station == SystemId::ENLIRIN\n                && self.c08.seed_key.is_none()\n                && self\n                    .c08\n                    .cassette\n                    .and_then(super::c08_induction::clinic::Consignment::received)\n                    .is_some()\n            {\n                return Some(\"Enlirin seed custodian: review the one-tonne vault key loan.\");\n            }\n            if self.wayfarer_ark_returned_escrow_tenths().is_some() {\n                return self.wayfarer_vault_key_state();\n            }\n            if station == SystemId::LARERIA && self.ark_ready_at_lareria() {\n                return Some(\n                    \"Lareria receiving: review the registered ark and original loaned key.\",\n                );\n            }\n            if self.c08.ark.is_some() {\n                return Some(\"Enlirin\u2019s seed ark is registered for Lareria.\");\n            }\n            return Some(\n                self.wayfarer_vault_key_state()\n                    .or_else(|| self.wayfarer_workshop_state())\n                    .or_else(|| self.wayfarer_clinic_state())\n                    .unwrap_or(\"Senn: Commission filed. Report to the Renas clinic.\"),\n            );\n        }\n        if station != SystemId::AVENOR {\n            return None;\n"
+        }
+      ]
+    },
+    "flight/xyzzy.rs": {
+      "beforeSHA256": "0481327b8d75c59a4ebd956ac724d5ba535aa287054970de49b3e4d19b6bb282",
+      "afterSHA256": "3303f19242872f5f57052cbb211a070126184a55d52247fc3b4a750a662a4718",
+      "hunks": [
+        {
+          "offset": 21979,
+          "before": "",
+          "after": "            && self.c08.active_tonnes() == 0\n"
+        }
+      ]
+    },
+    "flight/xyzzy/history.rs": {
+      "beforeSHA256": "8cc1a62aba3de2f9379367ac5e1526175806f6d274efc764c12c42c2c53205e5",
+      "afterSHA256": "70bca58494ee0b3a2879e42ac6454e7a836fbd8d0770227d98e6a5b125c19577",
+      "hunks": [
+        {
+          "offset": 4225,
+          "before": "",
+          "after": "        events.extend(world.c08.account_events());\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "68be2c2fcbcf6d44e95a410169bd0ae1e47f97bfe658fa38739bfde673d396b9",
+      "afterSHA256": "993582a4bd5ea42b76e64adb444f2c1060d50e96a1a6bb3cbdd8ea90cbf447f0",
+      "hunks": [
+        {
+          "offset": 3499,
+          "before": "pub use flight::InductionReview;\n",
+          "after": ""
+        },
+        {
+          "offset": 3893,
+          "before": "",
+          "after": "pub use flight::{\n    ArkFuelPurchase, ArkIdentity, ArkManifest, ArkStock, CevilisActor, CevilisRescue, CevilisRole,\n    CustodianFuelPurchase, InductionAction, InductionReview,\n};\n"
+        }
+      ]
+    },
+    "navigation.rs": {
+      "beforeSHA256": "939e7048c30f397a2816ce5045155b3f3c38fff870c88ddc117103505bf1bc76",
+      "afterSHA256": "fdd8466aca23dc52f06d4d4581a356961fdeb4793934cf709b591936c642d7f3",
+      "hunks": [
+        {
+          "offset": 3485,
+          "before": "",
+          "after": "    pub const VERASEL: Self = Self {\n        galaxy: 0,\n        system: 69,\n    };\n    pub const RESARIA: Self = Self {\n        galaxy: 0,\n        system: 146,\n    };\n"
+        },
+        {
+          "offset": 4584,
+          "before": "pub const CHART_DESTINATIONS: [SystemId; 17] = [\n",
+          "after": "pub const CHART_DESTINATIONS: [SystemId; 19] = [\n"
+        },
+        {
+          "offset": 5211,
+          "before": "",
+          "after": "    SystemId::RESARIA,\n    SystemId::VERASEL,\n"
+        }
+      ]
+    },
+    "navigation/journal.rs": {
+      "beforeSHA256": "634dca944bffa2ec269cd2ec8811ef44a064425b9b61c4f06c5878bf117b079d",
+      "afterSHA256": "e61e269d99bb2ad7e3ce5b24dbd98caa5db6a7be06d006c1e6b1db6b90b9a08d",
+      "hunks": [
+        {
+          "offset": 8089,
+          "before": "",
+          "after": "    }\n\n    /// The original calendar advances by d\u00b2 hours on each completed original-world jump.\n    pub(crate) fn travel_seconds_between(\n        &self,\n        clock: u64,\n        end_clock: u64,\n        catalogue: &super::OriginalNavigation,\n    ) -> Option<f64> {\n        self.legs\n            .iter()\n            .filter(|leg| leg.physical_tick > clock && leg.physical_tick <= end_clock)\n            .try_fold(0.0, |total, leg| {\n                let distance = catalogue.distance_ly(leg.source, leg.destination).ok()?;\n                Some(total + distance.powi(2) * 3600.0)\n            })\n"
+        }
+      ]
+    },
+    "traffic.rs": {
+      "beforeSHA256": "c8944252923b893b0edd9177ae89bcc94fff19ca3cb3c4936bb5c87aeeb81474",
+      "afterSHA256": "bc594b2956b47b3e4dd056f2b245f0c70ed51425868cf973af3be6638e355fd0",
+      "hunks": [
+        {
+          "offset": 14674,
+          "before": "",
+          "after": "    pub(crate) fn drive_mass_locked(&self, system: SystemId, centre: Vec3, distance: f64) -> bool {\n        self.actors.iter().flatten().any(|actor| {\n            actor.id.system == system\n                && actor.solid()\n                && segment_distance(centre, centre, actor.position) < distance\n        })\n    }\n"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,336 @@
+{
+  "base": "ccf3c624b0a26197e3a85b40f5cf347850cf3c08",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "85665a1486d3f8abf5dcadcf773da6a044eb49c76275714b8927323160d76d59",
+      "afterSHA256": "d99a4866a00a411e33359d9b239c9aa0885974cdc62a79b0c88fec4add2698e9",
+      "hunks": [
+        {
+          "offset": 2802,
+          "before": "    CharterRepeater, CharterSurveySite,\n",
+          "after": "    CharterRepeater, CharterSource, CharterSurveySite,\n"
+        },
+        {
+          "offset": 9649,
+          "before": "",
+          "after": "pub(crate) mod warrant;\npub use warrant::{WarrantAction, WarrantActor, WarrantReview};\n\n"
+        },
+        {
+          "offset": 9855,
+          "before": "",
+          "after": "    warrant: warrant::State,\n"
+        },
+        {
+          "offset": 12110,
+          "before": "",
+          "after": "    other_charter: charter_inquiry::State,\n"
+        },
+        {
+          "offset": 12932,
+          "before": "",
+          "after": "            warrant: Default::default(),\n"
+        },
+        {
+          "offset": 15144,
+          "before": "",
+          "after": "            other_charter: Default::default(),\n"
+        },
+        {
+          "offset": 36396,
+          "before": "                .charter_apparatus()\n                .is_some_and(|fixture| !fixture.motion_clear(data, before, after, angular_travel))\n",
+          "after": "                .charter_fixtures()\n                .into_iter()\n                .flatten()\n                .any(|fixture| !fixture.motion_clear(data, before, after, angular_travel))\n"
+        },
+        {
+          "offset": 51785,
+          "before": "",
+          "after": "        self.warrant\n            .step(\n                self.navigation.map(|n| n.snapshot(0)),\n                navigation.map(|n| n.snapshot(0)),\n                next,\n                motion,\n            )\n            .map_err(|_| StepError::NonFiniteState)?;\n"
+        }
+      ]
+    },
+    "flight/emp/tests.rs": {
+      "beforeSHA256": "53101e849f60258497eab50a52613792879829c3080384fabde96f00cf945e8a",
+      "afterSHA256": "a56efca27093ba62c52a1f61ede86b429e39a65ada6aefbdad4c225bc4a1c022",
+      "hunks": [
+        {
+          "offset": 24076,
+          "before": "",
+          "after": "        warrant: w.warrant.clone(),\n"
+        },
+        {
+          "offset": 26066,
+          "before": "",
+          "after": "        other_charter: decoded.other_charter,\n"
+        }
+      ]
+    },
+    "flight/flight_reception.rs": {
+      "beforeSHA256": "87ce6331bb38af0ddc21d3c8675924b936eaa8446f02b4b1f9df9e639718a0b0",
+      "afterSHA256": "4e79087d5547090a03c7c7a98c8e3346ad2e6a4e21cbf98986d2f89a03afc3b8",
+      "hunks": [
+        {
+          "offset": 10166,
+          "before": "",
+          "after": "                + self.warrant.occupancy().0\n                + usize::from(self.c08.utility.is_some())\n"
+        },
+        {
+          "offset": 11126,
+          "before": "",
+          "after": "                + self.warrant.occupancy().1\n"
+        }
+      ]
+    },
+    "flight/mining/tests.rs": {
+      "beforeSHA256": "bf39830491d24bf26f6455ce76133bc9ebe35230d5c75d7305755b9cbe3e3adc",
+      "afterSHA256": "621c30150124aae3c7fa2b98b058b622b3b938c1253e491b0c10d106080905e5",
+      "hunks": [
+        {
+          "offset": 61488,
+          "before": "",
+          "after": "        } else if cfg!(all(\n            target_os = \"linux\",\n            target_arch = \"aarch64\",\n            target_env = \"gnu\"\n        )) {\n            let native: &[u8] = match name {\n                \"avenor-before-loan.meridian\" => include_bytes!(\n                    \"../../../../../integration/g11-external-isolation/linux-aarch64-gnu/avenor-before-loan.meridian\"\n                ).as_slice(),\n                \"renas-primary-approach.meridian\" => include_bytes!(\n                    \"../../../../../integration/g11-external-isolation/linux-aarch64-gnu/renas-primary-approach.meridian\"\n                ).as_slice(),\n                \"renas-reserve-approach.meridian\" => include_bytes!(\n                    \"../../../../../integration/g11-external-isolation/linux-aarch64-gnu/renas-reserve-approach.meridian\"\n                ).as_slice(),\n                \"avenor-before-return.meridian\" => include_bytes!(\n                    \"../../../../../integration/g11-external-isolation/linux-aarch64-gnu/avenor-before-return.meridian\"\n                ).as_slice(),\n                _ => panic!(\"Unknown Linux checkpoint {name}\"),\n            };\n            ok(World::decode_saved_world(native))\n"
+        }
+      ]
+    },
+    "flight/missiles.rs": {
+      "beforeSHA256": "22053128d267b9a0500fb464f3cf27d6e19ac45ac6da29920dccf56ca862fca5",
+      "afterSHA256": "246aa8614e0b25e0b0ad836c5fa46d48efe98094297e7942f95de5fc92f77f8c",
+      "hunks": [
+        {
+          "offset": 31518,
+          "before": "    for other_index in 0..prepared.missiles.projectiles.len() {\n",
+          "after": "    for (other_index, other) in prepared.missiles.projectiles.iter().enumerate() {\n"
+        },
+        {
+          "offset": 31667,
+          "before": "        if let Some(other) = prepared.missiles.projectiles[other_index]\n",
+          "after": "        if let Some(other) = other\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "34a60b7e865cd62198b0c58dc5c6b057661ff70b1b5f64ccc6fe2f136e510e9d",
+      "afterSHA256": "90badfa1f1c0b96177d6db726f55c0ce687d02e7d0cde1b0b8c28cb9b3243014",
+      "hunks": [
+        {
+          "offset": 671,
+          "before": "",
+          "after": "const INDUCTION_UTILITY: &[u8; 8] = b\"MERIND20\";\n"
+        },
+        {
+          "offset": 1758,
+          "before": "        INDUCTION_RESCUE_FLIGHT\n",
+          "after": "        INDUCTION_UTILITY\n            | INDUCTION_RESCUE_FLIGHT\n"
+        },
+        {
+          "offset": 2668,
+          "before": "",
+          "after": "const PORTFOLIO_MAGIC: &[u8; 8] = b\"MERCHP01\";\n"
+        },
+        {
+          "offset": 3034,
+          "before": "",
+          "after": "const WARRANT_EXTENSION: &[u8; 8] = b\"MG060001\";\n"
+        },
+        {
+          "offset": 7930,
+          "before": "",
+          "after": "}\nconst CHARTER_STAGES: [&[u8; 8]; 7] = [\n    CHARTER_MAGIC,\n    DEPLOYMENT_MAGIC,\n    OBSERVATION_MAGIC,\n    BENCH_MAGIC,\n    TRIAL_MAGIC,\n    AUDIT_MAGIC,\n    CLOSED_MAGIC,\n];\nfn charter_tag(case: &super::charter_inquiry::State) -> &'static [u8; 8] {\n    if case.closed.is_some() {\n        CLOSED_MAGIC\n    } else if case.audit.is_some() {\n        AUDIT_MAGIC\n    } else if case.proof.is_some() {\n        TRIAL_MAGIC\n    } else if !case.bench.is_empty() {\n        BENCH_MAGIC\n    } else if !case.measurements.is_empty() {\n        OBSERVATION_MAGIC\n    } else if case.deployment.is_some() {\n        DEPLOYMENT_MAGIC\n    } else if case.mandate.is_some() {\n        CHARTER_MAGIC\n    } else {\n        MAGIC\n    }\n}\nfn encode_charter(case: &super::charter_inquiry::State, w: &mut Writer) {\n    if let Some(mandate) = case.mandate {\n        w.bytes.extend(CHARTER_MAGIC);\n        mandate.encode(w);\n        if let Some(deployment) = &case.deployment {\n            w.bytes.extend(DEPLOYMENT_MAGIC);\n            deployment.encode(w);\n            if !case.measurements.is_empty() {\n                w.bytes.extend(OBSERVATION_MAGIC);\n                case.measurements.encode(w);\n                if !case.bench.is_empty() {\n                    w.bytes.extend(BENCH_MAGIC);\n                    case.bench.encode(w);\n                    if let Some(proof) = &case.proof {\n                        w.bytes.extend(TRIAL_MAGIC);\n                        proof.encode(w);\n                        if let Some(a) = case.audit {\n                            w.bytes.extend(AUDIT_MAGIC);\n                            a.encode(w);\n                        }\n                        if let Some(c) = case.closed {\n                            w.bytes.extend(CLOSED_MAGIC);\n                            c.encode(w);\n                        }\n                    }\n                }\n            }\n        }\n    }\n}\nfn next_tag(reader: &mut Reader<'_>) -> Result<Option<[u8; 8]>, SaveError> {\n    if reader.finished() {\n        Ok(None)\n    } else {\n        Ok(Some(reader.fixed::<8>()?))\n    }\n}\nfn decode_charter(\n    case: &mut super::charter_inquiry::State,\n    magic: &[u8; 8],\n    mut tag: Option<[u8; 8]>,\n    r: &mut Reader<'_>,\n) -> Result<Option<[u8; 8]>, SaveError> {\n    let closed_expected = magic == CLOSED_MAGIC;\n    let audit_expected = magic == AUDIT_MAGIC || closed_expected;\n    let trial_expected = magic == TRIAL_MAGIC || audit_expected;\n    let bench_expected = magic == BENCH_MAGIC || trial_expected;\n    let observation_expected = magic == OBSERVATION_MAGIC || bench_expected;\n    let deployment_expected = magic == DEPLOYMENT_MAGIC || observation_expected;\n    let charter_expected = magic == CHARTER_MAGIC || deployment_expected;\n    if !charter_expected || tag != Some(*CHARTER_MAGIC) {\n        return Err(SaveError::InvalidEncoding);\n    }\n    case.mandate = Some(super::CharterMandate::decode(r)?);\n    tag = next_tag(r)?;\n    if deployment_expected {\n        if tag != Some(*DEPLOYMENT_MAGIC) {\n            return Err(SaveError::InvalidEncoding);\n        }\n        case.deployment = Some(super::charter_inquiry::Deployment::decode(r)?);\n        tag = next_tag(r)?;\n    }\n    if observation_expected {\n        if tag != Some(*OBSERVATION_MAGIC) {\n            return Err(SaveError::InvalidEncoding);\n        }\n        case.measurements = super::charter_inquiry::Measurements::decode(r)?;\n        tag = next_tag(r)?;\n    }\n    if bench_expected {\n        if tag != Some(*BENCH_MAGIC) {\n            return Err(SaveError::InvalidEncoding);\n        }\n        case.bench = super::charter_inquiry::Bench::decode(r)?;\n        tag = next_tag(r)?;\n    }\n    if trial_expected {\n        if tag != Some(*TRIAL_MAGIC) {\n            return Err(SaveError::InvalidEncoding);\n        }\n        case.proof = Some(super::charter_inquiry::Proof::decode(r)?);\n        tag = next_tag(r)?;\n    }\n    if audit_expected {\n        if tag != Some(*AUDIT_MAGIC) {\n            return Err(SaveError::InvalidEncoding);\n        }\n        case.audit = Some(super::charter_inquiry::Reception::decode(r)?);\n        tag = next_tag(r)?;\n    }\n    if closed_expected {\n        if tag != Some(*CLOSED_MAGIC) {\n            return Err(SaveError::InvalidEncoding);\n        }\n        case.closed = Some(super::charter_inquiry::Reception::decode(r)?);\n        tag = next_tag(r)?;\n    }\n    Ok(tag)\n"
+        },
+        {
+          "offset": 21071,
+          "before": "        let induction_stage = if self.c08.rescue_flight.started() {\n",
+          "after": "        let induction_stage = if self.c08.utility.is_some() {\n            INDUCTION_UTILITY\n        } else if self.c08.rescue_flight.started() {\n"
+        },
+        {
+          "offset": 22770,
+          "before": "        w.bytes.extend(if self.charter_inquiry.closed.is_some() {\n            CLOSED_MAGIC\n        } else if self.charter_inquiry.audit.is_some() {\n            AUDIT_MAGIC\n        } else if self.charter_inquiry.proof.is_some() {\n            TRIAL_MAGIC\n        } else if !self.charter_inquiry.bench.is_empty() {\n            BENCH_MAGIC\n        } else if !self.charter_inquiry.measurements.is_empty() {\n            OBSERVATION_MAGIC\n        } else if self.charter_inquiry.deployment.is_some() {\n            DEPLOYMENT_MAGIC\n        } else if self.charter_mandate().is_some() {\n            CHARTER_MAGIC\n",
+          "after": "        let primary = charter_tag(&self.charter_inquiry);\n        let paired = self.other_charter.mandate.is_some();\n        w.bytes.extend(if paired {\n            PORTFOLIO_MAGIC\n        } else if primary == MAGIC {\n            induction_stage\n"
+        },
+        {
+          "offset": 23032,
+          "before": "            induction_stage\n",
+          "after": "            primary\n"
+        },
+        {
+          "offset": 26200,
+          "before": "        if let Some(mandate) = self.charter_mandate() {\n            w.bytes.extend(CHARTER_MAGIC);\n            mandate.encode(&mut w);\n            if let Some(deployment) = &self.charter_inquiry.deployment {\n                w.bytes.extend(DEPLOYMENT_MAGIC);\n                deployment.encode(&mut w);\n                if !self.charter_inquiry.measurements.is_empty() {\n                    w.bytes.extend(OBSERVATION_MAGIC);\n                    self.charter_inquiry.measurements.encode(&mut w);\n                    if !self.charter_inquiry.bench.is_empty() {\n                        w.bytes.extend(BENCH_MAGIC);\n                        self.charter_inquiry.bench.encode(&mut w);\n                        if let Some(proof) = &self.charter_inquiry.proof {\n                            w.bytes.extend(TRIAL_MAGIC);\n                            proof.encode(&mut w);\n                            if let Some(a) = self.charter_inquiry.audit {\n                                w.bytes.extend(AUDIT_MAGIC);\n                                a.encode(&mut w);\n                            }\n                            if let Some(c) = self.charter_inquiry.closed {\n                                w.bytes.extend(CLOSED_MAGIC);\n                                c.encode(&mut w);\n                            }\n                        }\n                    }\n                }\n",
+          "after": "        if paired {\n            w.bytes.extend(PORTFOLIO_MAGIC);\n            for case in [&self.charter_inquiry, &self.other_charter] {\n                w.bytes.extend(charter_tag(case));\n                encode_charter(case, &mut w);\n"
+        },
+        {
+          "offset": 26447,
+          "before": "",
+          "after": "        } else {\n            encode_charter(&self.charter_inquiry, &mut w);\n"
+        },
+        {
+          "offset": 28147,
+          "before": "",
+          "after": "        }\n        if !self.warrant.empty() {\n            w.bytes.extend(WARRANT_EXTENSION);\n            self.warrant.encode(&mut w);\n"
+        },
+        {
+          "offset": 31887,
+          "before": "",
+          "after": "                                                        if let Some(auth) = self.c08.utility {\n                                                            auth.encode(&mut w)\n                                                        }\n"
+        },
+        {
+          "offset": 35789,
+          "before": "        let closed_expected = &magic == CLOSED_MAGIC;\n        let audit_expected = &magic == AUDIT_MAGIC || closed_expected;\n        let trial_expected = &magic == TRIAL_MAGIC || audit_expected;\n        let bench_expected = &magic == BENCH_MAGIC || trial_expected;\n        let observation_expected = &magic == OBSERVATION_MAGIC || bench_expected;\n        let deployment_expected = &magic == DEPLOYMENT_MAGIC || observation_expected;\n        let charter_expected = &magic == CHARTER_MAGIC || deployment_expected;\n        let induction_only = induction_stage(&magic);\n        if &magic != MAGIC && !charter_expected && !induction_only {\n",
+          "after": "        let charter_expected = &magic == PORTFOLIO_MAGIC || CHARTER_STAGES.contains(&&magic);\n        if &magic != MAGIC && !charter_expected && !induction_stage(&magic) {\n"
+        },
+        {
+          "offset": 36555,
+          "before": "        let rescue_flight = &induction_magic == INDUCTION_RESCUE_FLIGHT;\n",
+          "after": "        let utility = &induction_magic == INDUCTION_UTILITY;\n        let rescue_flight = utility || &induction_magic == INDUCTION_RESCUE_FLIGHT;\n"
+        },
+        {
+          "offset": 42873,
+          "before": "",
+          "after": "            warrant: Default::default(),\n"
+        },
+        {
+          "offset": 44926,
+          "before": "",
+          "after": "            other_charter: Default::default(),\n"
+        },
+        {
+          "offset": 46333,
+          "before": "        let next_tag = |reader: &mut Reader<'_>| {\n            if reader.finished() {\n                Ok(None)\n            } else {\n                reader\n                    .fixed::<8>()\n                    .map(Some)\n                    .map_err(|_| SaveError::InvalidEncoding)\n            }\n        };\n",
+          "after": ""
+        },
+        {
+          "offset": 47002,
+          "before": "        if charter_expected {\n            if tag != Some(*CHARTER_MAGIC) {\n",
+          "after": "        if &magic == PORTFOLIO_MAGIC {\n            if tag != Some(*PORTFOLIO_MAGIC) {\n"
+        },
+        {
+          "offset": 47158,
+          "before": "            candidate.charter_inquiry.mandate = Some(super::CharterMandate::decode(&mut r)?);\n            tag = next_tag(&mut r)?;\n        }\n        if deployment_expected {\n            if tag != Some(*DEPLOYMENT_MAGIC) {\n",
+          "after": "            let stage = r.fixed::<8>()?;\n            let first = next_tag(&mut r)?;\n            tag = decode_charter(&mut candidate.charter_inquiry, &stage, first, &mut r)?;\n            let stage = tag.ok_or(SaveError::InvalidEncoding)?;\n            let first = next_tag(&mut r)?;\n            tag = decode_charter(&mut candidate.other_charter, &stage, first, &mut r)?;\n            if candidate.charter_mandate().map(|m| m.source())\n                == candidate.other_charter.mandate.map(|m| m.source())\n            {\n"
+        },
+        {
+          "offset": 47745,
+          "before": "            candidate.charter_inquiry.deployment =\n                Some(super::charter_inquiry::Deployment::decode(&mut r)?);\n            tag = next_tag(&mut r)?;\n        }\n        if observation_expected {\n            if tag != Some(*OBSERVATION_MAGIC) {\n                return Err(SaveError::InvalidEncoding);\n            }\n            candidate.charter_inquiry.measurements =\n                super::charter_inquiry::Measurements::decode(&mut r)?;\n            tag = next_tag(&mut r)?;\n        }\n        if bench_expected {\n            if tag != Some(*BENCH_MAGIC) {\n                return Err(SaveError::InvalidEncoding);\n            }\n            candidate.charter_inquiry.bench = super::charter_inquiry::Bench::decode(&mut r)?;\n            tag = next_tag(&mut r)?;\n        }\n        if trial_expected {\n            if tag != Some(*TRIAL_MAGIC) {\n                return Err(SaveError::InvalidEncoding);\n            }\n            candidate.charter_inquiry.proof = Some(super::charter_inquiry::Proof::decode(&mut r)?);\n            tag = next_tag(&mut r)?;\n        }\n        if audit_expected {\n            if tag != Some(*AUDIT_MAGIC) {\n                return Err(SaveError::InvalidEncoding);\n            }\n            candidate.charter_inquiry.audit =\n                Some(super::charter_inquiry::Reception::decode(&mut r)?);\n            tag = next_tag(&mut r)?;\n        }\n        if closed_expected {\n            if tag != Some(*CLOSED_MAGIC) {\n                return Err(SaveError::InvalidEncoding);\n            }\n            candidate.charter_inquiry.closed =\n                Some(super::charter_inquiry::Reception::decode(&mut r)?);\n            tag = next_tag(&mut r)?;\n",
+          "after": "        } else if charter_expected {\n            tag = decode_charter(&mut candidate.charter_inquiry, &magic, tag, &mut r)?;\n"
+        },
+        {
+          "offset": 50246,
+          "before": "",
+          "after": "            tag = next_tag(&mut r)?;\n        }\n        if tag == Some(*WARRANT_EXTENSION) {\n            candidate.warrant = super::warrant::State::decode(&mut r)?;\n            candidate.restore_warrant_motion()?;\n"
+        },
+        {
+          "offset": 56980,
+          "before": "",
+          "after": "                                    if utility {\n                                        candidate.c08.utility = Some(\n                                            super::c08_induction::utility::Authorization::decode(\n                                                &mut r, &candidate,\n                                            )?,\n                                        )\n                                    }\n"
+        },
+        {
+          "offset": 58767,
+          "before": "        candidate.validate_saved_world(\n",
+          "after": "        let nav = candidate.validate_saved_world(\n"
+        },
+        {
+          "offset": 59025,
+          "before": "",
+          "after": "        if candidate.other_charter.mandate.is_some() {\n            std::mem::swap(&mut candidate.charter_inquiry, &mut candidate.other_charter);\n            candidate.validate_charter_case(nav)?;\n            std::mem::swap(&mut candidate.charter_inquiry, &mut candidate.other_charter);\n        }\n"
+        },
+        {
+          "offset": 60985,
+          "before": "    ) -> Result<(), SaveError> {\n",
+          "after": "    ) -> Result<crate::navigation::SavedNavigationSummary, SaveError> {\n"
+        },
+        {
+          "offset": 61514,
+          "before": "",
+          "after": "        self.warrant.validate(self)?;\n"
+        },
+        {
+          "offset": 62952,
+          "before": "            && self.charter_apparatus().is_none()\n",
+          "after": "            && self.charter_fixtures().iter().all(Option::is_none)\n"
+        },
+        {
+          "offset": 63077,
+          "before": "                \"C01 fixture contact without apparatus\",\n",
+          "after": "                \"charter fixture contact without apparatus\",\n"
+        },
+        {
+          "offset": 63164,
+          "before": "        if let Some(mandate) = self.charter_mandate() {\n            mandate.validate(self, nav)?;\n            if let Some(deployment) = &self.charter_inquiry.deployment {\n                deployment.validate(self, mandate)?;\n                self.charter_inquiry.measurements.validate(self)?;\n                self.charter_inquiry.bench.validate(self)?;\n                if let Some(proof) = &self.charter_inquiry.proof {\n                    proof.validate(self)?;\n                    if let Some(a) = self.charter_inquiry.audit {\n                        a.validate(self, false)?;\n                    }\n                    if let Some(c) = self.charter_inquiry.closed {\n                        c.validate(self, true)?;\n                    }\n                }\n            }\n        }\n",
+          "after": "        self.validate_charter_case(nav)?;\n"
+        },
+        {
+          "offset": 72560,
+          "before": "                    .checked_add(u64::from(self.contribution.count()))\n",
+          "after": "                    .checked_add(self.warrant.revisions())\n                    .and_then(|n| n.checked_add(u64::from(self.contribution.count())))\n"
+        },
+        {
+          "offset": 75676,
+          "before": "",
+          "after": "                    .and_then(|income| income.checked_add(self.warrant.rewards()))\n"
+        },
+        {
+          "offset": 76622,
+          "before": "",
+          "after": "        }\n        Ok(nav)\n    }\n\n    fn validate_charter_case(\n        &self,\n        nav: crate::navigation::SavedNavigationSummary,\n    ) -> Result<(), SaveError> {\n        if let Some(mandate) = self.charter_mandate() {\n            mandate.validate(self, nav)?;\n            if let Some(deployment) = &self.charter_inquiry.deployment {\n                deployment.validate(self, mandate)?;\n                self.charter_inquiry.measurements.validate(self)?;\n                self.charter_inquiry.bench.validate(self)?;\n                if let Some(proof) = &self.charter_inquiry.proof {\n                    proof.validate(self)?;\n                    if let Some(a) = self.charter_inquiry.audit {\n                        a.validate(self, false)?;\n                    }\n                    if let Some(c) = self.charter_inquiry.closed {\n                        c.validate(self, true)?;\n                    }\n                }\n            }\n"
+        }
+      ]
+    },
+    "flight/services.rs": {
+      "beforeSHA256": "08f785dfd389c1292f97d9d3994541acdcc017a87f086b2171272de5bd2b1d4f",
+      "afterSHA256": "8a1032ac3a77337cddc81c39246d403820aca2f5522d112d72a63cb572c41806",
+      "hunks": [
+        {
+          "offset": 1357,
+          "before": "",
+          "after": "            if station == SystemId::ENRON\n                && cfg!(c08_original_utility_pack)\n                && self.c08.crew_received.is_some()\n            {\n                return Some(if self.c08.utility.is_some() {\n                    \"The Enron crew has assigned its three service kits.\"\n                } else {\n                    \"Enron utility crew: review maintenance of three external controls.\"\n                });\n            }\n"
+        }
+      ]
+    },
+    "flight/xyzzy/history.rs": {
+      "beforeSHA256": "70bca58494ee0b3a2879e42ac6454e7a836fbd8d0770227d98e6a5b125c19577",
+      "afterSHA256": "ae23f7277d97f94007610963593253c02604f5f13c013ffaf228cbd824fe0048",
+      "hunks": [
+        {
+          "offset": 3872,
+          "before": "",
+          "after": "        events.extend(world.warrant.account_events());\n"
+        }
+      ]
+    },
+    "freight/g02.rs": {
+      "beforeSHA256": "add6fb7c5ceb37a109495bdee3915c0faddbad33c13bcef7e03f87f6ea84e60c",
+      "afterSHA256": "3869b6c47fb9cf90379295d93c16f73990bb373b851462388d908a9ec54b5036",
+      "hunks": [
+        {
+          "offset": 12138,
+          "before": "",
+          "after": "    }\n    pub(crate) fn prepare_warrant_action(&self, reported: bool) -> Result<Self, Error> {\n        self.prepare_contract_action(\n            0,\n            if reported {\n                crate::flight::warrant::PAYMENT_TENTHS\n            } else {\n                0\n            },\n        )\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "993582a4bd5ea42b76e64adb444f2c1060d50e96a1a6bb3cbdd8ea90cbf447f0",
+      "afterSHA256": "bad2106d331f3290c2374ea8b041d3a52633f4f19ed54742a75919f14a5c63fc",
+      "hunks": [
+        {
+          "offset": 4285,
+          "before": "    CharterRepeater, CharterSurveySite,\n",
+          "after": "    CharterRepeater, CharterSource, CharterSurveySite,\n"
+        },
+        {
+          "offset": 5153,
+          "before": "",
+          "after": "pub use flight::{WarrantAction, WarrantActor, WarrantReview};\n"
+        }
+      ]
+    },
+    "traffic.rs": {
+      "beforeSHA256": "9e8129cfba056970e08036b2e663da2fe29c578d660988de7c1b05f75700f56e",
+      "afterSHA256": "f9038c9718b5258241e3ac8c100138bd4521b1a5dd13aa7dad66c8ae4d3b0fc4",
+      "hunks": [
+        {
+          "offset": 4035,
+          "before": "",
+          "after": "    pub(crate) fn warrant(owner: u64, ordinal: usize) -> Option<Self> {\n        let ordinal = u8::try_from(ordinal).ok()?;\n        (ordinal < 128).then_some(Self {\n            profile: owner,\n            system: SystemId::RENAS,\n            serial: 16 + ordinal,\n        })\n    }\n\n"
+        }
+      ]
+    }
+  }
+}

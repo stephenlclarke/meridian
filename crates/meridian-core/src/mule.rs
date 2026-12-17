@@ -1,6 +1,8 @@
 //! SH001 source binding and a distinct conservative smooth gameplay enclosure.
 //! This never grants hull ownership, equipment, crew, damage, EMP or salvage authority.
 mod geometry;
+#[cfg(feature = "medusa-contact-validation")]
+pub mod medusa_validation;
 use crate::docking::{Basis3, DockingPort, RigidPose, StationPose, Vec3};
 pub use geometry::{EnvelopeRayContact, SmoothPiece};
 use geometry::{add, finite, sub, valid_pose};
@@ -209,20 +211,7 @@ impl MuleHullSource {
         direction: Vec3,
         range: f64,
     ) -> Result<EnvelopeRayContact, EnvelopeError> {
-        let mut nearest = EnvelopeRayContact::Clear;
-        for piece in self.pieces.iter() {
-            let contact = piece.ray_contact(pose, origin, direction, range)?;
-            if let Some(distance) = contact.lower_bound()
-                && (nearest
-                    .lower_bound()
-                    .is_none_or(|current| distance < current)
-                    || (nearest.lower_bound() == Some(distance)
-                        && matches!(contact, EnvelopeRayContact::Uncertain { .. })))
-            {
-                nearest = contact;
-            }
-        }
-        Ok(nearest)
+        rounded_ray_contact(self.pieces.as_ref(), pose, origin, direction, range)
     }
 
     /// Every piece must have a strict separating certificate for every native station triangle.
@@ -320,6 +309,29 @@ fn source_vertex(bytes: &[u8], index: usize) -> Result<Vec3, EnvelopeError> {
         return Err(EnvelopeError::InvalidContent);
     }
     Ok(point)
+}
+
+pub(crate) fn rounded_ray_contact(
+    pieces: &[SmoothPiece],
+    pose: RigidPose,
+    origin: Vec3,
+    direction: Vec3,
+    range: f64,
+) -> Result<EnvelopeRayContact, EnvelopeError> {
+    let mut nearest = EnvelopeRayContact::Clear;
+    for piece in pieces {
+        let contact = piece.ray_contact(pose, origin, direction, range)?;
+        if let Some(distance) = contact.lower_bound()
+            && (nearest
+                .lower_bound()
+                .is_none_or(|current| distance < current)
+                || (nearest.lower_bound() == Some(distance)
+                    && matches!(contact, EnvelopeRayContact::Uncertain { .. })))
+        {
+            nearest = contact;
+        }
+    }
+    Ok(nearest)
 }
 
 #[cfg(test)]

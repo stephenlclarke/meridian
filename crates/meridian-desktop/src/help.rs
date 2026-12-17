@@ -2,6 +2,9 @@
 use crate::docked_screens::Screen;
 use meridian_core::unwritten_route::ClueProgress;
 
+pub(crate) const CLUE_JOURNAL: &str = "The Unwritten Route - Clue Journal";
+pub(crate) const CHARTER_INQUIRY: &str = "Orbital charter desk";
+pub(crate) const WAYFARER_INDUCTION: &str = "Wayfarer induction";
 pub(crate) const FLIGHT_STATUS: &str = "Flight status";
 pub(crate) const FLIGHT_CONTROLS: &str = "Flight controls";
 
@@ -77,10 +80,41 @@ impl Panel {
             }
         }
         Self {
-            title: "The Unwritten Route - Clue Journal".into(),
+            title: CLUE_JOURNAL.into(),
             lines,
-            footer: "Escape / Shift+J Close journal",
+            footer: "I Glass Meridian | V Convoy Watch | Escape Close journal",
         }
+    }
+
+    pub fn charter_status(message: &str) -> Self {
+        let mut panel = Self::new(CHARTER_INQUIRY, &[message]);
+        panel.footer = "Escape Close";
+        panel
+    }
+
+    pub fn charter_unavailable(message: &str) -> Self {
+        Self::new("Charter intake unavailable", &[message])
+    }
+
+    pub fn charter_review(source: meridian_core::CharterSource, resume: bool) -> Self {
+        let mut panel = Self::new(
+            CHARTER_INQUIRY,
+            &[
+                &format!(
+                    "{} the free {} continuity inquiry.",
+                    if resume { "Resume" } else { "Request" },
+                    source.name()
+                ),
+                "The charter desk issues a survey mandate for three archive challenges.",
+                "The mandate uses no hold space. Opening the case pays no fee or clue.",
+            ],
+        );
+        panel.footer = if resume {
+            "Enter Resume case | Escape Cancel"
+        } else {
+            "Enter Request mandate | Escape Cancel"
+        };
+        panel
     }
 
     pub fn title() -> Self {
@@ -94,7 +128,127 @@ impl Panel {
         )
     }
 
-    pub fn commander(has_berth: bool) -> Self {
+    pub fn wayfarer_commission(
+        action: Option<meridian_core::InductionAction>,
+        status: Option<&str>,
+    ) -> Self {
+        use meridian_core::InductionAction;
+        match action {
+            Some(InductionAction::AuthoriseUtility) => {
+                return Self::new(
+                    WAYFARER_INDUCTION,
+                    &[
+                        "Enron utility crew requests maintenance at the inlet, buffer and return.",
+                        "Each module has one crew-owned repair kit. Enter authorises the work. Escape cancels.",
+                    ],
+                );
+            }
+            Some(InductionAction::ReceiveCrew) => {
+                return Self::new(
+                    WAYFARER_INDUCTION,
+                    &[
+                        "Enmadan receiving has the marked launch and both original crew.",
+                        "Enter hands over the recorder and returns the unused fuel funds to the Cevilis custodian.",
+                        "Escape keeps the recorder aboard.",
+                    ],
+                );
+            }
+            Some(InductionAction::EscortCrew) => {
+                return Self::new(
+                    WAYFARER_INDUCTION,
+                    &[
+                        "Cevilis rescue escort to Enmadan",
+                        "Two crew aboard the original Okapi. Its tank holds 13 LY and its custodian has 1,000 CR for fuel.",
+                        "Enter authorises the route. Escape leaves the launch at Cevilis.",
+                    ],
+                );
+            }
+            Some(InductionAction::ReceiveArk) => {
+                return Self::new(
+                    WAYFARER_INDUCTION,
+                    &[
+                        "Lareria holds the registered ark, forty seed tonnes and its six crew.",
+                        "Enter confirms receiving and returns the loaned vault key and unused custodian funds.",
+                        "Escape leaves the key aboard.",
+                    ],
+                );
+            }
+            Some(InductionAction::RegisterArk) => {
+                return Self::new(
+                    WAYFARER_INDUCTION,
+                    &[
+                        "Register the custodian's original Saiga for the Lareria route.",
+                        "The ark carries 40 seed tonnes and six crew. Its fuel escrow holds 1,000 CR.",
+                        "Enter reserves this ark. Escape leaves its stock with the custodian.",
+                    ],
+                );
+            }
+            Some(InductionAction::BorrowVaultKey) => {
+                return Self::new(
+                    WAYFARER_INDUCTION,
+                    &[
+                        "The workshop return is recorded. The custodian offers one original vault key.",
+                        "The key occupies 1 t and remains on loan for the Lareria ark reception.",
+                        "The ark carries its own seed stores and crew.",
+                        "Enter accepts the loan. Escape leaves the key with its custodian.",
+                    ],
+                );
+            }
+            Some(InductionAction::CollectCassette) => {
+                return Self::new(
+                    WAYFARER_INDUCTION,
+                    &[
+                        "Enmadan workshop: original 1 t cassette. Diagnosis: FAILED, open relay.",
+                        "Carry this owner's cassette to the Renas repair desk. It carries no fee.",
+                        "Enter takes the failed unit. Escape leaves it at Enmadan.",
+                    ],
+                );
+            }
+            Some(InductionAction::RepairAndReturn) => {
+                return Self::new(
+                    WAYFARER_INDUCTION,
+                    &[
+                        "Renas repair desk: the Enmadan cassette has an open relay.",
+                        "Enter services the original unit and records its return to its owner.",
+                        "Escape leaves it aboard in its current condition.",
+                    ],
+                );
+            }
+            Some(InductionAction::Collect) => {
+                return Self::new(
+                    WAYFARER_INDUCTION,
+                    &[
+                        "Renas clinic offers its original sealed 1 t sample and cooling unit.",
+                        "Receiver: Navidor main orbital clinic. No fee is due at delivery.",
+                        "The 1,800-second cooling allowance starts at confirmed pickup.",
+                        "Only armed flight spends the allowance. At zero the sample is spoiled.",
+                        "Enter takes the sample. Escape leaves it with the clinic.",
+                    ],
+                );
+            }
+            Some(InductionAction::Receive) => {
+                return Self::new(
+                    WAYFARER_INDUCTION,
+                    &[
+                        "Navidor clinic has identified the original sample and its working cooler.",
+                        "Enter hands the sample to the clinic. Escape retains it aboard.",
+                    ],
+                );
+            }
+            _ => {}
+        }
+        let lines = [
+            "Senn offers the Wayfarer network induction.",
+            "First job: collect the sealed 1 t sample at Renas and deliver it to Navidor.",
+            "The cooling unit allows 30 minutes of armed flight after pickup.",
+            "Preparation is untimed. Pausing preserves the remaining allowance.",
+            "Induction pays 7,600 CR only at final accreditation.",
+            status.unwrap_or("Enter accepts the commission. Escape leaves the offer open."),
+        ];
+        Self::new(WAYFARER_INDUCTION, &lines)
+    }
+
+    pub fn commander(has_berth: bool, wayfarer_offer: Option<&str>) -> Self {
         let mut panel = Self::new(
             "Commander details",
             &[
@@ -110,12 +264,21 @@ impl Panel {
             panel.lines.push(
                 "Shift+1/2 Lesson review/cancel | Shift+3/4/5 Gunnery review/receive/close".into(),
             );
+            panel
+                .lines
+                .push("Shift+6/7/8 Defensive flight review/close/course".into());
             panel.lines.insert(
                 1,
                 "1 Galaxy | 2 System | 3 Showroom | 4 Market | 5 Equipment".into(),
             );
         } else {
             panel.lines.insert(0, "Enter Resume flight".into());
+        }
+        if let Some(offer) = wayfarer_offer {
+            panel.lines.push(offer.into());
+            panel
+                .lines
+                .push("W Review Senn’s Wayfarer commission".into());
         }
         panel
     }
@@ -135,6 +298,19 @@ impl Panel {
         }
         panel
     }
+    pub(crate) fn push_wrapped(&mut self, line: &str) {
+        let mut row = String::new();
+        for word in line.split_whitespace() {
+            if row.len() + 1 + word.len() > MAX_COLUMNS {
+                self.lines.push(std::mem::take(&mut row));
+            }
+            if !row.is_empty() {
+                row.push(' ');
+            }
+            row.push_str(word);
+        }
+        self.lines.push(row);
+    }
     pub(crate) fn flight_status(
         world: &meridian_core::World,
         last_notice: Option<&str>,
@@ -150,17 +326,7 @@ impl Panel {
             .into_iter()
             .chain(crate::session::Session::flight_status(world))
         {
-            let mut row = String::new();
-            for word in line.split_whitespace() {
-                if row.len() + 1 + word.len() > MAX_COLUMNS {
-                    panel.lines.push(std::mem::take(&mut row));
-                }
-                if !row.is_empty() {
-                    row.push(' ');
-                }
-                row.push_str(word);
-            }
-            panel.lines.push(row);
+            panel.push_wrapped(&line);
         }
         panel
     }
@@ -172,13 +338,13 @@ impl Panel {
                 "N Start or cancel auto-docking | 0 Front | 1 Rear | 2 Left | 3 Right view",
                 "T Lock selected ship for missiles | 8 Next missile target | 9 Arm / safe",
                 "= Launch | - Safe/clear | K ECM (22) | Hold U 10 seconds: EMP; release cancels",
+                "Shift+R Routes | Y Energy | Occupied: Enter/Escape | Tab marks without core",
                 "J Jump | Shift+J Clue Journal | P Pause | Shift+4 Reception | Shift+5 Close",
-                "Shift+1 Flight lesson | Shift+2 Cancel | C Lesson details",
-                "Tab Next scanner target (no core: mark) | F Manual/assist | Delete Release",
-                "Shift+M Next rock or ore (fitted targeting core + Mining Targeting Module)",
+                "Shift+1 Flight lesson | Shift+2 Cancel | C Lesson details | Shift+8 T03 course",
+                "Tab Next scanner target | F Manual/assist | Shift+F Face only | Delete Release",
+                "Shift+M Rock/ore | Shift+V Wreck cargo | Fit core + matching targeting module",
                 "Basic aligns | Advanced approaches | Docking+nav docks | Specialists auto-work",
-                "I Mission details | Shift+I Target details | Occupied: Enter/Escape",
-                "Shift+3 Gunnery review | 7 Trade goal | At berth: R from goal to review",
+                "I Mission details | Shift+I Target details | Shift+3 Gunnery | 7 Trade goal",
                 "Ctrl+S Save | Ctrl+R Reload | Ctrl+Enter Fullscreen | Escape Save/Quit",
             ],
         );
@@ -188,7 +354,7 @@ impl Panel {
                 || "Z: no fitted front laser | scoop ore | cut wreck | occupied review".into(),
                 |weapon| {
                     if weapon == "Mining Laser" {
-                        "Z Mine with Mining Laser | scoop ore | cut wreck | occupied review".into()
+                        "Z Mine / scoop / cut / occupied review | Shift+Z Fire Mining Laser".into()
                     } else {
                         format!("Z Fire fitted {weapon} | scoop ore | cut wreck | occupied review")
                     }
@@ -212,10 +378,11 @@ impl Panel {
             &[
                 "L Launch | F Buy fuel | P Pause",
                 "T Select crew | R Review interaction | I Mission details",
-                "V Review deliveries | X Review abandonment",
+                "V Review deliveries | X Review abandonment | Shift+I Charter desk",
                 "Enter Confirm review | B Cancel review",
                 "Shift+1 Flight lesson | Shift+2 Cancel | C Lesson details",
                 "Shift+5 Close practice | Shift+4 Reception | Shift+3 Practice review",
+                "Shift+6/7/8 Defensive flight review/close/course",
                 "7 Trade goal | R from goal to review | 6 Review cancellation",
                 "Ctrl+S Save | Ctrl+R Reload | Ctrl+Enter Fullscreen | Escape Save/Quit",
             ],
@@ -223,6 +390,18 @@ impl Panel {
         panel.navigation();
         panel.review(review, "After help: B cancels; Escape saves and quits");
         panel
+    }
+
+    pub(crate) fn trade_benchmark() -> Self {
+        Self::new(
+            "Historical trade benchmark",
+            &[
+                "Page Up / Page Down or Up / Down Scroll",
+                "Enter / B / Escape / G Back to chart",
+                "Reopen G to refresh current asks and stock.",
+                "Route and market controls are available after closing the card.",
+            ],
+        )
     }
 
     pub fn station(screen: Screen, review: Option<&str>, search: bool, details: bool) -> Self {
@@ -235,6 +414,7 @@ impl Panel {
                     "H types into an active search; ? opens help",
                     "R Review route | 7 Trade destination | L Local chart | Home Current location",
                     "P Toggle best-profit scan | Route D trade details",
+                    "G Historical trade benchmark",
                     "[ / ] Previous / next galaxy | Drag Pan | Wheel Zoom",
                 ],
             ),
@@ -243,7 +423,9 @@ impl Panel {
                 &[
                     "Up / Down Select route | Enter / R Review route",
                     "Route D Trade details | Page Up / Down Scroll | B Back",
-                    "Physical-body chart routing is unavailable",
+                    "G Historical trade benchmark",
+                    "M / N Browse local targets | T Select mining cue",
+                    "The cue shows a position. It does not steer the ship.",
                     "Home Current location | Wheel Scroll",
                 ],
             ),
@@ -267,6 +449,7 @@ impl Panel {
                     "F Refuel actual tank at the displayed price",
                     "7 Trade lesson for selected goods | R from goal to review",
                     "Trade confirmation uses the current price and native unit",
+                    "Shift+I Glass Meridian inquiry | Shift+V Convoy Watch inquiry",
                 ],
             ),
             Screen::Equipment => (
@@ -325,6 +508,18 @@ impl Panel {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn c08_vault_key_review_preserves_the_enter_confirmation_panel() {
+        let panel =
+            Panel::wayfarer_commission(Some(meridian_core::InductionAction::BorrowVaultKey), None);
+        assert_eq!(panel.title, WAYFARER_INDUCTION);
+        assert!(
+            panel
+                .lines
+                .iter()
+                .any(|s| s.contains("Enter accepts the loan"))
+        );
+    }
     #[test]
     fn clue_journal_displays_earned_names_and_hides_the_later_instruction_until_complete() {
         use meridian_core::unwritten_route::BaseClue;
@@ -424,6 +619,12 @@ mod tests {
     }
     #[test]
     fn flight_describes_the_current_fitted_weapon_and_station_help_avoids_flight_controls() {
+        assert!(
+            Panel::flight(Some("Mining Laser"), None)
+                .lines
+                .iter()
+                .any(|line| line.contains("Shift+Z Fire Mining Laser"))
+        );
         let flight = Panel::flight(Some("MINING"), None);
         assert!(
             flight

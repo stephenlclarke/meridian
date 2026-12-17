@@ -1,6 +1,6 @@
 //! Actual World station admission and the sole account/market transaction.
 use super::{MissionError, World};
-use crate::navigation::SystemId;
+use crate::navigation::{DockContext, DockOrigin, SystemId};
 use crate::station_services::{
     self as services, CommodityId, CommodityQuote, FoodQuote, MarketSite, ServiceFacts,
 };
@@ -16,6 +16,123 @@ pub struct ServiceSnapshot {
 }
 
 impl World {
+    /// Read-only lead for the first authored Hollow Manifest prerequisite.
+    pub fn hollow_manifest_trade_lead(&self) -> bool {
+        self.station_markets
+            .as_ref()
+            .and_then(services::StationMarkets::first_sale_revision)
+            .is_some()
+    }
+
+    /// Show Senn’s commission prerequisites at the actual Avenor berth in an
+    /// authenticated development build. This read neither reserves cargo nor records acceptance.
+    pub fn wayfarer_induction_offer(&self) -> Option<&'static str> {
+        if !cfg!(c08_original_development_pack) {
+            return None;
+        }
+        let station = self.current_dock_context()?.system();
+        if self.c08.commission.is_some() {
+            if station == SystemId::ENRON
+                && cfg!(c08_original_utility_pack)
+                && self.c08.crew_received.is_some()
+            {
+                return Some(if self.c08.utility.is_some() {
+                    "The Enron crew has assigned its three service kits."
+                } else {
+                    "Enron utility crew: review maintenance of three external controls."
+                });
+            }
+            if station == SystemId::ENMADAN
+                && self.wayfarer_rescue_berth() == Some(SystemId::ENMADAN)
+            {
+                return Some(if self.c08.crew_received.is_some() {
+                    "Enmadan received both crew and their original recorder."
+                } else {
+                    "Enmadan receiving: review the two crew and their original recorder."
+                });
+            }
+            if station == SystemId::CEVILIS
+                && cfg!(c08_original_crew_log_pack)
+                && self.c08.recorder.is_some_and(|r| r.lost.is_none())
+            {
+                return Some(if self.c08.rescue.is_some() {
+                    "Rescue escort registered for Enmadan."
+                } else {
+                    "Cevilis custodian: review the marked rescue launch escort."
+                });
+            }
+            if ![
+                SystemId::AVENOR,
+                SystemId::RENAS,
+                SystemId::NAVIDOR,
+                SystemId::ENMADAN,
+                SystemId::ENLIRIN,
+                SystemId::LARERIA,
+            ]
+            .contains(&station)
+            {
+                return None;
+            }
+            if station == SystemId::ENLIRIN
+                && self.c08.seed_key.is_none()
+                && self
+                    .c08
+                    .cassette
+                    .and_then(super::c08_induction::clinic::Consignment::received)
+                    .is_some()
+            {
+                return Some("Enlirin seed custodian: review the one-tonne vault key loan.");
+            }
+            if self.wayfarer_ark_returned_escrow_tenths().is_some() {
+                return self.wayfarer_vault_key_state();
+            }
+            if station == SystemId::LARERIA && self.ark_ready_at_lareria() {
+                return Some(
+                    "Lareria receiving: review the registered ark and original loaned key.",
+                );
+            }
+            if self.c08.ark.is_some() {
+                return Some("Enlirin’s seed ark is registered for Lareria.");
+            }
+            return Some(
+                self.wayfarer_vault_key_state()
+                    .or_else(|| self.wayfarer_workshop_state())
+                    .or_else(|| self.wayfarer_clinic_state())
+                    .unwrap_or("Senn: Commission filed. Report to the Renas clinic."),
+            );
+        }
+        if station != SystemId::AVENOR {
+            return None;
+        }
+        if self
+            .station_markets
+            .as_ref()?
+            .first_sale_revision()
+            .is_none()
+            && self.mission_snapshot()?.freight.completed_jobs == 0
+        {
+            return Some("Wayfarer induction: complete a freight job or sell a commodity.");
+        }
+        let space = self.service_snapshot()?;
+        if space.used_tonnes >= space.hold_capacity_tonnes {
+            return Some("Wayfarer induction: free one tonne for the clinic sample.");
+        }
+        Some("Wayfarer induction: eligible for Senn’s Renas to Navidor commission.")
+    }
+
+    pub fn station_refuelling_available(&self) -> bool {
+        self.current_dock_context()
+            .is_some_and(|dock| service_site(dock.system()).is_some())
+            || self.fuel_only_berth().is_some()
+    }
+
+    pub(super) fn fuel_only_berth(&self) -> Option<DockContext> {
+        self.current_dock_context().filter(|dock| {
+            dock.origin() == DockOrigin::PhysicalEntry
+                && services::fuels_without_market(dock.system())
+        })
+    }
+
     pub fn commodity_quote(&self, id: CommodityId) -> Option<CommodityQuote> {
         let site = service_site(self.current_dock_context()?.system())?;
         Some(self.station_markets.as_ref()?.commodity_quote(site, id))
@@ -117,6 +234,99 @@ mod tests {
     fn action(world: &mut World, command: Command) -> Result<Event, MissionError> {
         world.request_station_service(command, world.snapshot().tick)
     }
+
+    #[test]
+    fn orbital_refuel_requires_physical_navidor_berth_and_keeps_the_paid_receipt() {
+        let navidor = SystemId {
+            galaxy: 0,
+            system: 164,
+        };
+        let mut world = World::new_commander(1408).unwrap();
+        crate::flight::equipment::tests::journey(&mut world, navidor);
+        let berth = world.current_dock_context().unwrap();
+        let tick = world.snapshot().tick;
+        assert_eq!(berth.system(), navidor);
+        assert_eq!(berth.origin(), DockOrigin::PhysicalEntry);
+        assert!(world.station_refuelling_available());
+        assert_eq!(world.commodity_quote(CommodityId::Food), None);
+        assert_eq!(
+            action(&mut world, Command::BuyFood),
+            Err(MissionError::Service(Error::UnsupportedStation))
+        );
+        let before = world.save_bytes().unwrap();
+
+        let candidate = world
+            .prepare_station_service(Command::RefillFuel, tick)
+            .unwrap();
+        assert_eq!(
+            candidate.event(),
+            Event::OrbitalRefuelled {
+                berth,
+                tick,
+                added_fuel_tenths: 75,
+                paid_tenths: 150
+            }
+        );
+        let staged = World::from_save_bytes(candidate.bytes()).unwrap();
+        assert_eq!(staged.snapshot().navigation.unwrap().fuel_units, 130);
+        assert_eq!(staged.credits_tenths(), Some(7050));
+        drop(candidate);
+        assert_eq!(world.save_bytes().unwrap(), before);
+
+        assert_eq!(world.request_refuel(tick), Ok(150));
+        let mut continued = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+        assert_eq!(continued.snapshot(), world.snapshot());
+        assert_eq!(continued.credits_tenths(), Some(7050));
+        assert_eq!(continued.request_refuel(tick), Ok(0));
+        continued.request_launch(tick).unwrap();
+        assert!(!continued.station_refuelling_available());
+        assert_eq!(continued.request_refuel(tick), Err(MissionError::NotDocked));
+    }
+    #[test]
+    fn hollow_manifest_lead_requires_committed_trade_and_survives_continue() {
+        let mut world = World::new_commander(1406).unwrap();
+        assert!(!world.hollow_manifest_trade_lead());
+        action(&mut world, Command::BuyFood).unwrap();
+        assert!(!world.hollow_manifest_trade_lead());
+
+        let before = world.save_bytes().unwrap();
+        let credits = world.credits_tenths().unwrap();
+        let clues = world.unwritten_route_clue_progress().unwrap().earned;
+        let tick = world.snapshot().tick;
+        let trade = services::CommodityTrade {
+            commodity: CommodityId::Food,
+            side: services::TradeSide::Sell,
+            quantity: 1,
+        };
+        let writer_failed = world
+            .prepare_commodity_trade(trade, tick)
+            .unwrap()
+            .publish_with(|_| Err("storage refused the write"));
+        assert_eq!(writer_failed, Err("storage refused the write"));
+        assert_eq!(world.save_bytes().unwrap(), before);
+        assert!(!world.hollow_manifest_trade_lead());
+
+        let Event::SoldFood {
+            credited_tenths, ..
+        } = action(&mut world, Command::SellFood).unwrap()
+        else {
+            panic!("expected ordinary food sale");
+        };
+        assert_eq!(world.credits_tenths(), Some(credits + credited_tenths));
+        assert!(world.hollow_manifest_trade_lead());
+        let loaded = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+        assert!(loaded.hollow_manifest_trade_lead());
+        assert_eq!(
+            loaded.unwritten_route_clue_progress().unwrap().earned,
+            clues
+        );
+        assert!(
+            !World::new_commander(1407)
+                .unwrap()
+                .hollow_manifest_trade_lead()
+        );
+    }
+
     fn freight(world: &mut World, command: g02::Command) -> Result<g02::Event, MissionError> {
         world.request_freight(command, world.snapshot().tick)
     }
@@ -214,6 +424,68 @@ mod tests {
             g02::Event::Accepted { job, units } => (job, units),
             event => panic!("expected original allocation, got {event:?}"),
         }
+    }
+
+    #[test]
+    fn c08_original_pack_avenor_offer_uses_real_trade_history_and_survives_continue() {
+        let mut world = World::new_commander(936).unwrap();
+        let pending = cfg!(c08_original_development_pack)
+            .then_some("Wayfarer induction: complete a freight job or sell a commodity.");
+        let eligible = cfg!(c08_original_development_pack)
+            .then_some("Wayfarer induction: eligible for Senn’s Renas to Navidor commission.");
+        assert_eq!(world.wayfarer_induction_offer(), pending);
+        action(&mut world, Command::BuyFood).unwrap();
+        assert_eq!(world.wayfarer_induction_offer(), pending);
+        action(&mut world, Command::SellFood).unwrap();
+        assert_eq!(world.wayfarer_induction_offer(), eligible);
+        let bytes = world.save_bytes().unwrap();
+        let cold = World::from_save_bytes(&bytes).unwrap();
+        assert_eq!(cold.wayfarer_induction_offer(), eligible);
+    }
+
+    #[test]
+    fn c08_commission_requires_real_admission_and_separate_durable_consent() {
+        let mut world = World::new_commander(936).unwrap();
+        assert!(world.review_wayfarer_induction().is_err());
+        action(&mut world, Command::BuyFood).unwrap();
+        action(&mut world, Command::SellFood).unwrap();
+        if !cfg!(c08_original_development_pack) {
+            assert!(world.review_wayfarer_induction().is_err());
+            return;
+        }
+        let review = world.review_wayfarer_induction().unwrap();
+        let before = world.save_bytes().unwrap();
+        assert!(
+            world
+                .confirm_wayfarer_induction(&review, |_| Err::<(), _>("writer".into()))
+                .is_err()
+        );
+        assert_eq!(world.save_bytes().unwrap(), before);
+        action(&mut world, Command::BuyFood).unwrap();
+        assert!(
+            world
+                .confirm_wayfarer_induction(&review, |_| Ok(()))
+                .is_err()
+        );
+        let current = world.review_wayfarer_induction().unwrap();
+        let wallet = world.credits_tenths();
+        let saved = world
+            .confirm_wayfarer_induction(&current, |bytes| Ok(bytes.to_vec()))
+            .unwrap();
+        let cold = World::from_save_bytes(&saved).unwrap();
+        assert!(cold.review_wayfarer_induction().is_err());
+        assert_eq!(
+            cold.wayfarer_induction_offer(),
+            Some("Senn: Commission filed. Report to the Renas clinic.")
+        );
+        assert_eq!(cold.credits_tenths(), wallet);
+        assert_eq!(cold.service_snapshot(), world.service_snapshot());
+        assert!(
+            cold.unwritten_route_clue_progress()
+                .unwrap()
+                .earned
+                .is_empty()
+        );
     }
 
     #[test]

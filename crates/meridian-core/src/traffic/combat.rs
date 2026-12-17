@@ -219,6 +219,7 @@ impl State {
                 .dot(sub(actor.position, target.position))
                 >= 0.0;
             let beam = TrafficBeam {
+                mounted_pose: None,
                 weapon: crate::flight::OrdinaryWeapon::FrontPulseLaser,
                 source: BeamSource::Npc(actor.id),
                 victim: target.id,
@@ -237,12 +238,19 @@ impl State {
         }
         Ok(())
     }
+    pub(crate) fn retains_player_hit(&self, id: super::NpcId) -> bool {
+        self.actor_index(id)
+            .and_then(|i| self.actors[i])
+            .is_some_and(|actor| actor.phase != NpcPhase::Destroyed)
+    }
+
     pub(crate) fn prepare_player_hit(
         &self,
         data: &OriginalStationData,
         input: PlayerBeamInput,
     ) -> Result<Self, TrafficError> {
         let PlayerBeamInput {
+            mounted_pose,
             weapon,
             system,
             source,
@@ -256,7 +264,7 @@ impl State {
             .actor_index(contact.id)
             .ok_or(TrafficError::InvalidState)?;
         let victim = next.actors[index].ok_or(TrafficError::InvalidState)?;
-        if victim.phase == NpcPhase::Destroyed {
+        if !self.retains_player_hit(victim.id) {
             return Ok(next);
         }
         if self.receipt_count() >= MAX_TRAFFIC_SHOTS {
@@ -277,6 +285,7 @@ impl State {
             .dot(sub(origin, victim.position))
             >= 0.0;
         next.apply_hit(TrafficBeam {
+            mounted_pose,
             weapon,
             source,
             victim: contact.id,

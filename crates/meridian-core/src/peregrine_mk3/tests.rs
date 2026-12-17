@@ -1,4 +1,4 @@
-use super::{MEMBERSHIP, PeregrineMk3HullSource, VERTICES, decode_point};
+use super::{MEMBERSHIP, PeregrineMk3HullSource, VERTICES, decode_point, native_ray_distance};
 use crate::OriginalStationData;
 use crate::docking::{Basis3, RigidPose, Vec3};
 use crate::mule::EnvelopeError;
@@ -139,4 +139,18 @@ fn peregrine_mk3_original_sh028_aligned_crossing_clears_before_offset_native_lip
     assert!(station.peregrine_mk3_motion_clear(&hull, before, before, 0.0));
     assert!(!station.peregrine_mk3_motion_clear(&hull, before, after, 0.0));
     Ok(())
+}
+
+#[test]
+fn warrant_shell_requires_contact_on_the_registered_native_mesh() {
+    let actor = translated(0., 3000.);
+    let mut ray = translated(0., 0.);
+    assert!(native_ray_distance(ray, actor, 3050.).is_none());
+    ray.position.y = 1.0;
+    let distance = native_ray_distance(ray, actor, 3050.)
+        .unwrap_or_else(|| panic!("expected physical contact"));
+    assert!((2979.0..3021.0).contains(&distance));
+    assert!(native_ray_distance(ray, actor, distance - 0.01).is_none());
+    assert!(native_ray_distance(translated(18., 0.), actor, 3050.).is_none());
+    assert!(native_ray_distance(ray, translated(0., -3000.), 3050.).is_none());
 }

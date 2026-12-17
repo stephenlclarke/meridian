@@ -293,18 +293,22 @@ impl Range {
 }
 
 impl RecordedPose {
-    fn encode(self, w: &mut Writer) {
+    pub(in crate::flight) fn encode(self, w: &mut Writer) {
         for value in self.position.into_iter().chain(self.orientation) {
             w.f32(value);
         }
     }
-    fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
+    pub(in crate::flight) fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
         Ok(Self {
             position: r.array(|r| r.f32())?,
             orientation: r.array(|r| r.f32())?,
         })
     }
-    fn checked_pose_at(self, tick: u64, flight: Snapshot) -> Result<RigidPose, SaveError> {
+    pub(in crate::flight) fn checked_pose_at(
+        self,
+        tick: u64,
+        flight: Snapshot,
+    ) -> Result<RigidPose, SaveError> {
         if tick == flight.tick
             && (self.position.map(f32::to_bits) != flight.position.map(f32::to_bits)
                 || self.orientation.map(f32::to_bits) != flight.orientation.map(f32::to_bits))

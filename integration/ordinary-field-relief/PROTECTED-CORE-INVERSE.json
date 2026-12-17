@@ -1,0 +1,415 @@
+{
+  "base": "603e613ed3a5bae7b944ffc1138d76702ee6a059",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "1da9943f2e77c717731331b559c1b8da7ca559e589a3e383fed76939bf130a55",
+      "afterSHA256": "2747abe5834a7f7baca03c37f4d830c5cf338f28bf14130bcd2ac8e659529196",
+      "hunks": [
+        {
+          "offset": 4004,
+          "before": "",
+          "after": "mod field_relief;\n"
+        },
+        {
+          "offset": 4062,
+          "before": "",
+          "after": "pub use field_relief::{ReliefAction, ReliefReview};\n"
+        },
+        {
+          "offset": 9575,
+          "before": "",
+          "after": "    utility_birth: Option<field_relief::Birth>,\n    utility_condition: field_relief::condition::Condition,\n"
+        },
+        {
+          "offset": 9747,
+          "before": "",
+          "after": "    field_relief: field_relief::State,\n"
+        },
+        {
+          "offset": 11928,
+          "before": "",
+          "after": "            utility_birth: None,\n            utility_condition: Default::default(),\n"
+        },
+        {
+          "offset": 12113,
+          "before": "",
+          "after": "            field_relief: Default::default(),\n"
+        },
+        {
+          "offset": 26624,
+          "before": "                        self.cold_chain.active() + self.seeds.active() + self.repair_loop.active(),\n",
+          "after": "                        self.cold_chain.active()\n                            + self.seeds.active()\n                            + self.repair_loop.active()\n                            + self.field_relief.active(),\n"
+        },
+        {
+          "offset": 33176,
+          "before": "            let utility = self\n                .navigation\n                .is_some_and(|n| n.snapshot(0).system == crate::navigation::SystemId::MAMANAR);\n",
+          "after": "            let utility = self.utility_energy_at(self.combat.physical_tick()) > 0\n                && self\n                    .navigation\n                    .is_some_and(|n| n.snapshot(0).system == crate::navigation::SystemId::MAMANAR);\n"
+        },
+        {
+          "offset": 43131,
+          "before": "",
+          "after": "        let mut utility_birth = self.utility_birth;\n        if completed_leg.is_some()\n            && let Some(nav) = navigation.map(|state| state.snapshot(0))\n            && nav.system == crate::navigation::SystemId::MAMANAR\n            && self.utility_energy_at(self.combat.physical_tick()) > 0\n        {\n            let data = self\n                .station_data\n                .as_ref()\n                .ok_or(StepError::NonFiniteState)?;\n            let anchor = next.station.ok_or(StepError::NonFiniteState)?.pose.position;\n            let system = self\n                .navigation_catalogue\n                .as_ref()\n                .ok_or(StepError::NonFiniteState)?\n                .system(nav.system)\n                .map_err(|_| StepError::NonFiniteState)?;\n            let sky = crate::celestial::scene(system, nav.visit, next.tick, anchor);\n            let [x, y, z] = next.position.map(f64::from);\n            if !data\n                .accepts_utility_population(\n                    anchor,\n                    sky,\n                    crate::docking::Vec3::new(x, y, z),\n                    prepared.traffic.snapshot(nav.system),\n                )\n                .map_err(|_| StepError::NonFiniteState)?\n            {\n                return Err(StepError::NonFiniteState);\n            }\n            if utility_birth.is_none() {\n                utility_birth = Some(field_relief::Birth::admitted(\n                    self.commander_id().ok_or(StepError::NonFiniteState)?.seed(),\n                    nav.visit,\n                    next.tick,\n                    prepared.combat.physical_tick(),\n                ));\n            }\n        }\n"
+        },
+        {
+          "offset": 46841,
+          "before": "",
+          "after": "        self.utility_birth = utility_birth;\n"
+        },
+        {
+          "offset": 48221,
+          "before": "",
+          "after": "        self.observe_relief_carrier_loss();\n"
+        }
+      ]
+    },
+    "flight/combat.rs": {
+      "beforeSHA256": "5f92c364072a6a09e986fa7f182e8103f51a66e3681e3fe2c9839b558d661eac",
+      "afterSHA256": "b3383ba6cf70a9d77f0dac1484ef04be1b95baec16bf1f379921037b1057b5ff",
+      "hunks": [
+        {
+          "offset": 19418,
+          "before": "            damage: self\n                .damage\n                .facing_laser(self.combat.physical_tick(), fitted.1, facing)?,\n",
+          "after": "            damage: self.damage.facing_laser(\n                self.combat.physical_tick(),\n                fitted.1,\n                facing,\n                matches!(shot.contact, PulseContact::UtilityStation { .. }),\n            )?,\n"
+        }
+      ]
+    },
+    "flight/damage.rs": {
+      "beforeSHA256": "0f6740131740217f20035eb4d2269a67a7bbb3c4fa587b47e4c0fa81e817cc37",
+      "afterSHA256": "894a82de3dc8cce8d6625728b7c11d284f002a94cca9945f39365d309b59f925",
+      "hunks": [
+        {
+          "offset": 784,
+          "before": "",
+          "after": "    UtilityStrike(super::FlightView, super::OrdinaryWeapon),\n"
+        },
+        {
+          "offset": 1215,
+          "before": "",
+          "after": "    utility: bool,\n    facing: super::FlightView,\n"
+        },
+        {
+          "offset": 2696,
+          "before": "",
+          "after": "        utility: bool,\n"
+        },
+        {
+          "offset": 2754,
+          "before": "",
+          "after": "        if utility {\n            if !self.enabled || !weapon.is_laser() {\n                return Err(FireError::InvalidGeometry);\n            }\n            return self\n                .append(clock, Kind::UtilityStrike(facing, weapon))\n                .map_err(|()| FireError::SequenceExhausted);\n        }\n"
+        },
+        {
+          "offset": 3492,
+          "before": "            matches!(event.kind, Kind::Laser(weapon) | Kind::FacingLaser(_, weapon) if weapon.cooldown_ticks() == 6)\n",
+          "after": "            matches!(event.kind, Kind::Laser(weapon) | Kind::FacingLaser(_, weapon) | Kind::UtilityStrike(_, weapon) if weapon.cooldown_ticks() == 6)\n"
+        },
+        {
+          "offset": 6532,
+          "before": "",
+          "after": "                Kind::UtilityStrike(view, weapon) => {\n                    96 + 4 * weapon.tag()\n                        + if view == super::FlightView::Front {\n                            0\n                        } else {\n                            view.integral_tag(1)\n                        }\n                }\n"
+        },
+        {
+          "offset": 8584,
+          "before": "",
+          "after": "                }\n                tag @ (96..=99 | 104..=119) if version >= 17 => {\n                    let n = tag - 96;\n                    let facing = match n % 4 {\n                        0 => super::FlightView::Front,\n                        i => super::medusa_lasers::INTEGRAL[usize::from(i - 1)],\n                    };\n                    Kind::UtilityStrike(facing, super::OrdinaryWeapon::from_tag(n / 4)?)\n"
+        },
+        {
+          "offset": 11704,
+          "before": "                        Kind::FacingLaser(facing, weapon) => (facing, weapon),\n",
+          "after": "                        Kind::FacingLaser(facing, weapon) | Kind::UtilityStrike(facing, weapon) => {\n                            (facing, weapon)\n                        }\n"
+        },
+        {
+          "offset": 12350,
+          "before": "",
+          "after": "                        utility: matches!(kind, Kind::UtilityStrike(..)),\n                        facing,\n"
+        },
+        {
+          "offset": 22758,
+          "before": "",
+          "after": "    if lasers.iter().filter(|shot| shot.utility).count() != world.utility_condition.strikes().len()\n    {\n        return Err(INVALID);\n    }\n    for strike in world.utility_condition.strikes() {\n        let shot = spend(strike.emission)?;\n        if !shot.utility\n            || (shot.clock, shot.weapon) != (strike.clock, strike.weapon)\n            || practice_emissions.contains(&strike.emission)\n            || player_beams.clone().any(|(_, _, e)| e == strike.emission)\n            || ordinary.clone().any(|hit| hit.emission == strike.emission)\n            || world\n                .missiles\n                .laser_interceptions()\n                .any(|(e, _)| e == strike.emission)\n        {\n            return Err(INVALID);\n        }\n        strike.validate_ray(world, shot.facing)?;\n    }\n"
+        }
+      ]
+    },
+    "flight/damage/capacity.rs": {
+      "beforeSHA256": "df8aeca4f8254065c986d46be4c6ce31c44a660b9279b6058e83e77617566c9b",
+      "afterSHA256": "2410a9491fd1a2d7794a5b9eddfb81093661501a4368c1e0297e70ae15ca0551",
+      "hunks": [
+        {
+          "offset": 1344,
+          "before": "    ) -> Result<(), SaveError> {\n",
+          "after": "    ) -> Result<usize, SaveError> {\n"
+        },
+        {
+          "offset": 1426,
+          "before": "            return Ok(());\n",
+          "after": "            return Ok(MAX_SAVE_BYTES);\n"
+        },
+        {
+          "offset": 1927,
+          "before": "        if total > MAX_SAVE_BYTES {\n            return Err(SaveError::TooLarge);\n        }\n        Ok(())\n",
+          "after": "        MAX_SAVE_BYTES.checked_sub(total).ok_or(SaveError::TooLarge)\n"
+        },
+        {
+          "offset": 6582,
+          "before": "",
+          "after": "            if self.utility_birth.is_none()\n                && navigation\n                    .is_some_and(|n| n.snapshot(0).system == crate::navigation::SystemId::MAMANAR)\n            {\n                total = total\n                    .checked_add(super::super::field_relief::Birth::EXTENSION_BYTES)\n                    .ok_or(SaveError::TooLarge)?;\n            }\n"
+        }
+      ]
+    },
+    "flight/emp/tests.rs": {
+      "beforeSHA256": "4f1d8ca28610508096c5b46d5fb57d7e2d9549a4c0e77454c9ad1b89fa7290e4",
+      "afterSHA256": "afa8625293aaa1eaf5cb62fc0fb0c12052497bd0cbcb20fe2cda7509072f8951",
+      "hunks": [
+        {
+          "offset": 24859,
+          "before": "",
+          "after": "        field_relief: Default::default(),\n"
+        },
+        {
+          "offset": 24949,
+          "before": "",
+          "after": "        utility_birth: decoded.utility_birth,\n        utility_condition: decoded.utility_condition,\n"
+        }
+      ]
+    },
+    "flight/flight_reception.rs": {
+      "beforeSHA256": "0a7d11516ad390c9e54e79f8596ae2ac95196433bce484e1f81fea060d4ee183",
+      "afterSHA256": "b3d96db13f4e26b2779da8f7287b2d511a586cf7553e721790e02b569e5fe604",
+      "hunks": [
+        {
+          "offset": 9125,
+          "before": "",
+          "after": "                + self.field_relief.issued()\n"
+        },
+        {
+          "offset": 9445,
+          "before": "                    self.cold_chain.active() + self.seeds.active() + self.repair_loop.active(),\n",
+          "after": "                    self.cold_chain.active()\n                        + self.seeds.active()\n                        + self.repair_loop.active()\n                        + self.active_relief_missions(),\n"
+        }
+      ]
+    },
+    "flight/missiles.rs": {
+      "beforeSHA256": "55d496a1934f716e9e54a8d2a759b5f1b077f6eab882414bdcd6c4b6e5d42f56",
+      "afterSHA256": "52b79a851a571a2bab9019fa848c19285ec86d6b9da828764c8bcb0e6476066f",
+      "hunks": [
+        {
+          "offset": 3783,
+          "before": "",
+          "after": "    UtilityStation,\n"
+        },
+        {
+          "offset": 27926,
+          "before": "",
+          "after": "fn utility_contact(\n    world: &World,\n    missiles: &State,\n    p: &ProjectileSnapshot,\n    index: usize,\n    (ray, travel): (crate::docking::RigidPose, f64),\n    clock: u64,\n    best: &mut Option<(f64, MissileContact)>,\n) -> Result<(), crate::station::StationError> {\n    if p.origin.owner.system == crate::navigation::SystemId::MAMANAR\n        && world.utility_birth.is_some()\n        && world.utility_energy_before(clock, missiles, index) > 0\n        && let Some(distance) = world\n            .station_data\n            .as_ref()\n            .ok_or(crate::station::StationError::InvalidPose)?\n            .utility_beam_distance(ray, travel)?\n    {\n        choose(best, distance, MissileContact::UtilityStation);\n    }\n    Ok(())\n}\n"
+        },
+        {
+          "offset": 29420,
+          "before": "",
+          "after": "    utility_contact(\n        world,\n        &prepared.missiles,\n        p,\n        index,\n        (ray, travel),\n        prepared.combat.physical_tick(),\n        &mut best,\n    )\n    .map_err(|_| StepError::NonFiniteState)?;\n    let station_distance = best.map(|(d, _)| d);\n"
+        },
+        {
+          "offset": 33987,
+          "before": "        MissileContact::Celestial(_) | MissileContact::Asteroid(_) => {}\n",
+          "after": "        MissileContact::Celestial(_)\n        | MissileContact::Asteroid(_)\n        | MissileContact::UtilityStation => {}\n"
+        },
+        {
+          "offset": 34781,
+          "before": "",
+          "after": "            MissileContact::UtilityStation => (0, 3),\n"
+        }
+      ]
+    },
+    "flight/missiles/npc.rs": {
+      "beforeSHA256": "aa20026bae75d1aab74d3793f942d6ed7bcaf5442ed6c85dd909f1e6f7fbb175",
+      "afterSHA256": "d8f3e7a3653d5fe51d3581c60d4acc4d9d86f568e73c3b99c8840beb1f924d10",
+      "hunks": [
+        {
+          "offset": 15528,
+          "before": "",
+          "after": "        super::utility_contact(\n            world,\n            self,\n            &p,\n            i,\n            (ray, travel),\n            p.origin\n                .physical_tick\n                .checked_add(u64::from(p.age_ticks))\n                .ok_or(INVALID)?,\n            &mut best,\n        )\n        .map_err(|_| INVALID)?;\n"
+        }
+      ]
+    },
+    "flight/missiles/persistence.rs": {
+      "beforeSHA256": "6f3d5edb38bb8932b8e70e7e8c45bc5185276cfd33f7b3d636f6dedecc9f8f2d",
+      "afterSHA256": "84fedd1f313db79cfeecd807cd24b7dc6ed0252dd1356c4a20e98055988710f3",
+      "hunks": [
+        {
+          "offset": 4762,
+          "before": "",
+          "after": "        MissileContact::UtilityStation => w.u8(7),\n"
+        },
+        {
+          "offset": 5698,
+          "before": "",
+          "after": "        7 => MissileContact::UtilityStation,\n"
+        },
+        {
+          "offset": 38979,
+          "before": "        let (station, mut best, player_contact) = retained_solid_contact(\n",
+          "after": "        let (_, mut best, player_contact) = retained_solid_contact(\n"
+        },
+        {
+          "offset": 39243,
+          "before": "",
+          "after": "        super::utility_contact(\n            world,\n            self,\n            &p,\n            i,\n            (ray, travel),\n            p.origin\n                .physical_tick\n                .checked_add(u64::from(p.age_ticks))\n                .ok_or(INVALID)?,\n            &mut best,\n        )\n        .map_err(|_| INVALID)?;\n        let station = best.map(|(d, _)| d);\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "b425eb7ce8ab6bb4ecb23a4a6a1106ff4133bd93f47106636036811a9ff2bc34",
+      "afterSHA256": "d24ccf64afaa8fdd689216e59e76015eec8a936b05b63dfe1cbd805e1ebf1694",
+      "hunks": [
+        {
+          "offset": 1330,
+          "before": "",
+          "after": "const RELIEF_EXTENSION: &[u8; 8] = b\"MFRL0001\";\n"
+        },
+        {
+          "offset": 1426,
+          "before": "",
+          "after": "const UTILITY_HITS_EXTENSION: &[u8; 8] = b\"MUHI0001\";\nconst UTILITY_BIRTH_EXTENSION: &[u8; 8] = b\"MUBR0001\";\n"
+        },
+        {
+          "offset": 20208,
+          "before": "",
+          "after": "        if let Some(birth) = self.utility_birth {\n            w.bytes.extend(UTILITY_BIRTH_EXTENSION);\n            birth.encode(&mut w);\n        }\n        if !self.utility_condition.strikes().is_empty() {\n            w.bytes.extend(UTILITY_HITS_EXTENSION);\n            self.utility_condition.encode(&mut w);\n        }\n"
+        },
+        {
+          "offset": 20788,
+          "before": "",
+          "after": "        }\n        if self.field_relief.issued() > 0 {\n            w.bytes.extend(RELIEF_EXTENSION);\n            self.field_relief.encode(&mut w);\n"
+        },
+        {
+          "offset": 30469,
+          "before": "",
+          "after": "            utility_birth: None,\n            utility_condition: Default::default(),\n"
+        },
+        {
+          "offset": 30668,
+          "before": "",
+          "after": "            field_relief: Default::default(),\n"
+        },
+        {
+          "offset": 36185,
+          "before": "",
+          "after": "        if tag == Some(*UTILITY_BIRTH_EXTENSION) {\n            candidate.utility_birth = Some(super::field_relief::Birth::decode(&mut r)?);\n            tag = next_tag(&mut r)?;\n        }\n        if tag == Some(*UTILITY_HITS_EXTENSION) {\n            candidate.utility_condition =\n                super::field_relief::condition::Condition::decode(&mut r)?;\n            tag = next_tag(&mut r)?;\n        }\n"
+        },
+        {
+          "offset": 36877,
+          "before": "",
+          "after": "            tag = next_tag(&mut r)?;\n        }\n        if tag == Some(*RELIEF_EXTENSION) {\n            candidate.field_relief = super::field_relief::State::decode(&mut r)?;\n"
+        },
+        {
+          "offset": 47169,
+          "before": "",
+          "after": "        self.utility_condition.validate(self)?;\n        if let Some(birth) = self.utility_birth {\n            birth.validate(self)?;\n        }\n"
+        },
+        {
+          "offset": 47431,
+          "before": "",
+          "after": "        self.field_relief.validate(self)?;\n"
+        },
+        {
+          "offset": 47600,
+          "before": "            self.cold_chain.active() + self.seeds.tonnes() + self.repair_loop.tonnes(),\n",
+          "after": "            self.cold_chain.active()\n                + self.seeds.tonnes()\n                + self.repair_loop.tonnes()\n                + self.field_relief.tonnes(),\n"
+        },
+        {
+          "offset": 51382,
+          "before": "                                + self.repair_loop.revisions(),\n",
+          "after": "                                + self.repair_loop.revisions()\n                                + self.field_relief.account_events().count() as u64,\n"
+        },
+        {
+          "offset": 51758,
+          "before": "                        self.cold_chain.income() + self.seeds.income() + self.repair_loop.income(),\n",
+          "after": "                        self.cold_chain.income()\n                            + self.seeds.income()\n                            + self.repair_loop.income()\n                            + self.field_relief.income(),\n"
+        }
+      ]
+    },
+    "flight/weapons.rs": {
+      "beforeSHA256": "db52526dec15f5da559cb6b25e3635b870854af13e85b7716044ff3bcf345034",
+      "afterSHA256": "d5a7917316c7380d651f5576722113e6bf31885a784b19d05d3f3d36e7a291ce",
+      "hunks": [
+        {
+          "offset": 2392,
+          "before": "",
+          "after": "    UtilityStation {\n        distance: f64,\n    },\n"
+        },
+        {
+          "offset": 15305,
+          "before": "",
+          "after": "        let remote = if self\n            .combat_identity()\n            .is_some_and(|id| id.system == crate::navigation::SystemId::MAMANAR)\n            && self\n                .remote_utility_energy_hundredths()\n                .is_some_and(|energy| energy > 0)\n        {\n            self.station_data\n                .as_ref()\n                .ok_or(FireError::InvalidGeometry)?\n                .utility_beam_distance(pose, PULSE_RANGE)\n                .map_err(|_| FireError::InvalidGeometry)?\n                .filter(|d| distance.is_none_or(|main| *d < main))\n        } else {\n            None\n        };\n        let distance = remote.or(distance);\n"
+        },
+        {
+          "offset": 18784,
+          "before": "                PulseContact::StationBlocked { distance }\n",
+          "after": "                if remote.is_some() {\n                    PulseContact::UtilityStation { distance }\n                } else {\n                    PulseContact::StationBlocked { distance }\n                }\n"
+        },
+        {
+          "offset": 25168,
+          "before": "        self.check_fire_combat_capacity(&traffic, damage, &combat, &pulse, &missiles, practice)\n",
+          "after": "        let utility = matches!(contact, PulseContact::UtilityStation { .. })\n            .then(|| {\n                super::field_relief::condition::Strike::current(\n                    self,\n                    impact.emission(),\n                    self.selected_fit().ok_or(FireError::NoFittedFrontLaser)?.1,\n                )\n            })\n            .transpose()?;\n        let remaining = self\n            .check_fire_combat_capacity(&traffic, damage, &combat, &pulse, &missiles, practice)\n"
+        },
+        {
+          "offset": 25721,
+          "before": "",
+          "after": "        if utility.is_some() && remaining < self.utility_condition.growth() {\n            return Err(FireError::SequenceExhausted);\n        }\n"
+        },
+        {
+          "offset": 25893,
+          "before": "",
+          "after": "        if let Some(strike) = utility {\n            self.utility_condition.record(strike);\n        }\n"
+        }
+      ]
+    },
+    "flight/xyzzy.rs": {
+      "beforeSHA256": "2bbc3f8cf39a62dbf1ef0cddec757fb5470a395d498e6cbd21092d857bcfa518",
+      "afterSHA256": "349e8d55908c164e1ee0a50455d17e2037a33eee6b190828e41593961641a163",
+      "hunks": [
+        {
+          "offset": 21244,
+          "before": "",
+          "after": "            && self.field_relief.active() == 0\n"
+        }
+      ]
+    },
+    "flight/xyzzy/history.rs": {
+      "beforeSHA256": "4c76e3f5ba4ce57ef049ef04899e4279dc4db8b5ee4538fcf04adbf1d30168c4",
+      "afterSHA256": "5a83c4ec4fd4a1ca13ad924ff186e684a6256f67ac891232ccd421a3937a5676",
+      "hunks": [
+        {
+          "offset": 3813,
+          "before": "",
+          "after": "        events.extend(world.field_relief.account_events());\n"
+        },
+        {
+          "offset": 5308,
+          "before": "",
+          "after": "            }\n            if !world\n                .field_relief\n                .accepts_opening_fuel(event.revision, fuel)\n            {\n                return Err(INVALID);\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "701dc8e207663fa54dcfc9a0681cc576dfd545cf2d1d9323e225ae022d51595c",
+      "afterSHA256": "c49cb9dea5e022c1a5c0183f218e95d07bc8b33efb5b27720c96a4d6a4026eb1",
+      "hunks": [
+        {
+          "offset": 3651,
+          "before": "pub use flight::{ClinicAction, ClinicReview, PreparedClinic, RepairAction, RepairReview};\n",
+          "after": "pub use flight::{\n    ClinicAction, ClinicReview, PreparedClinic, ReliefAction, ReliefReview, RepairAction,\n    RepairReview,\n};\n"
+        }
+      ]
+    },
+    "navigation/journal.rs": {
+      "beforeSHA256": "99a8e8a8bbfab45f8ebb0f1dad75b33c226b37a5bf51c631fdcb8ee5869b5486",
+      "afterSHA256": "001b317b069ccac4228e81f8cc203c54d1eb56aa38a99e60fe876e68840d2ba3",
+      "hunks": [
+        {
+          "offset": 11935,
+          "before": "",
+          "after": "    pub(crate) fn local_flight_ticks(&self, target: SystemId, start: u64, end: u64) -> u64 {\n        if start >= end {\n            return 0;\n        }\n        let mut elapsed = 0;\n        let mut system = SystemId::AVENOR;\n        let mut cursor = start;\n        for leg in self.legs.iter().take_while(|leg| leg.physical_tick <= end) {\n            if leg.physical_tick > cursor {\n                if system == target {\n                    elapsed += leg.physical_tick - cursor;\n                }\n                cursor = leg.physical_tick;\n            }\n            system = leg.destination;\n        }\n        elapsed + if system == target { end - cursor } else { 0 }\n    }\n"
+        }
+      ]
+    }
+  }
+}

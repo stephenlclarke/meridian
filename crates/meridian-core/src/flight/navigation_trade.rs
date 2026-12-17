@@ -346,6 +346,16 @@ impl State {
     fn active(&self) -> Option<&Attempt> {
         self.attempts.last().filter(|a| a.terminal.is_none())
     }
+    pub(super) fn next_journey_save_bytes(&self) -> usize {
+        const JOURNEY_BYTES: usize = 5 * size_of::<u64>() + 2 * 3 + 3 * size_of::<u16>();
+        JOURNEY_BYTES * usize::from(self.active().is_some_and(|attempt| attempt.buy.is_some()))
+    }
+
+    pub(super) fn has_jump_receipt_room(&self) -> bool {
+        self.active()
+            .is_none_or(|attempt| attempt.buy.is_none() || attempt.journeys.len() < MAX_RECEIPTS)
+    }
+
     pub(super) fn occupancy(&self) -> (usize, usize) {
         (self.attempts.len(), usize::from(self.active().is_some()))
     }

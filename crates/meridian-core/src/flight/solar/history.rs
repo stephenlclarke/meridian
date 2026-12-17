@@ -61,7 +61,7 @@ fn decode_log<T: Clone, const N: usize>(
 }
 
 impl MotionFrame {
-    fn encode(self, w: &mut Writer) {
+    pub(in crate::flight) fn encode(self, w: &mut Writer) {
         for value in self
             .position
             .into_iter()
@@ -71,7 +71,7 @@ impl MotionFrame {
             w.f32(value);
         }
     }
-    fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
+    pub(in crate::flight) fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
         Ok(Self {
             position: r.array(|r| r.f32())?,
             orientation: r.array(|r| r.f32())?,
@@ -92,7 +92,7 @@ impl MotionFrame {
     }
 }
 impl Anchor {
-    fn encode(self, w: &mut Writer) {
+    pub(in crate::flight) fn encode(self, w: &mut Writer) {
         w.u8(self.system.galaxy);
         w.u16(self.system.system);
         w.u64(self.visit);
@@ -100,7 +100,7 @@ impl Anchor {
         w.u64(self.clock);
         self.frame.encode(w);
     }
-    fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
+    pub(in crate::flight) fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
         Ok(Self {
             system: SystemId {
                 galaxy: r.u8()?,
@@ -112,7 +112,7 @@ impl Anchor {
             frame: MotionFrame::decode(r)?,
         })
     }
-    fn validate(self, world: &World) -> Result<(), SaveError> {
+    pub(in crate::flight) fn validate(self, world: &World) -> Result<(), SaveError> {
         let nav = world.navigation.ok_or(INVALID)?.snapshot(0);
         let end = world.combat.physical_tick();
         if self.visit < 2
@@ -136,15 +136,7 @@ impl Anchor {
         let (origin, clock) = if let Some(arrival) = arrival {
             ([0.0_f32, 0.0, 16000.0], arrival)
         } else {
-            (
-                world
-                    .station_at_visit(self.visit)
-                    .ok_or(INVALID)?
-                    .launch_start()
-                    .map_err(|_| INVALID)?
-                    .position,
-                berth,
-            )
+            (world.historic_launch_start(self.visit)?.position, berth)
         };
         if clock < berth
             || world
@@ -190,6 +182,10 @@ impl Motion {
                 StopKind::Asteroid => 5,
                 StopKind::Station => 6,
                 StopKind::Entry => 7,
+                StopKind::CharterFixture => 8,
+                StopKind::RecoveryActor => 9,
+                StopKind::ContractFixture => 10,
+                StopKind::Ark => 11,
             },
         };
         let input = self.input();
@@ -200,6 +196,13 @@ impl Motion {
         w.bool(input.brake);
     }
     pub(in crate::flight) fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
+        Self::decode_with_legacy_stop(r, LegacyStop::CharterFixture)
+    }
+
+    pub(in crate::flight) fn decode_with_legacy_stop(
+        r: &mut Reader<'_>,
+        legacy_stop: LegacyStop,
+    ) -> Result<Self, SaveError> {
         let tag = r.u8()?;
         let input = FlightInput {
             pitch: r.f32()?,
@@ -219,6 +222,15 @@ impl Motion {
             5 => StopKind::Asteroid,
             6 => StopKind::Station,
             7 => StopKind::Entry,
+            8 => match legacy_stop {
+                LegacyStop::CharterFixture => StopKind::CharterFixture,
+                LegacyStop::Recorder => StopKind::RecoveryActor,
+                LegacyStop::ContractFixture => StopKind::ContractFixture,
+                LegacyStop::Ark => StopKind::Ark,
+            },
+            9 => StopKind::RecoveryActor,
+            10 => StopKind::ContractFixture,
+            11 => StopKind::Ark,
             _ => return Err(INVALID),
         };
         Ok(Self::Stopped { input, kind })
@@ -295,6 +307,21 @@ pub(in crate::flight) fn replay_launch_step(
                 },
                 FlightMode::Launching,
             )
+        } else if world.induction_actor_blocks_motion(
+            owner.system,
+            tick,
+            data,
+            before,
+            after,
+            angular,
+        ) {
+            (
+                Motion::Stopped {
+                    input,
+                    kind: StopKind::Ark,
+                },
+                FlightMode::Launching,
+            )
         } else if !world.mining_motion_clear_at_step(
             data,
             owner.system,
@@ -310,34 +337,73 @@ pub(in crate::flight) fn replay_launch_step(
                 },
                 FlightMode::Launching,
             )
-        } else if data.crosses_aperture(before, after) {
-            if data.entry_clear(
-                before,
-                after,
-                f64::from(attempted.speed * super::super::DISTANCE_PER_SPEED_UNIT),
-                f64::from(input.roll * roll_rate),
-                angular,
-            ) {
-                (Motion::Active(input), FlightMode::Docked)
-            } else {
-                (
+        } else if world
+            .charter_fixtures_at(owner.system, opening.tick)
+            .into_iter()
+            .flatten()
+            .any(|fixture| !fixture.motion_clear(data, before, after, angular))
+        {
+            (
+                Motion::Stopped {
+                    input,
+                    kind: StopKind::CharterFixture,
+                },
+                FlightMode::Launching,
+            )
+        } else if !world.recorder_motion_clear(owner.system, tick, data, before, after, angular) {
+            (
+                Motion::Stopped {
+                    input,
+                    kind: StopKind::RecoveryActor,
+                },
+                FlightMode::Launching,
+            )
+        } else if !world.contract_sweep_clear(
+            data,
+            owner.system,
+            opening.tick,
+            before,
+            after,
+            angular,
+        ) {
+            (
+                Motion::Stopped {
+                    input,
+                    kind: StopKind::ContractFixture,
+                },
+                FlightMode::Launching,
+            )
+        } else {
+            use crate::station::remote_utility::Contact;
+            match data
+                .station_contact(
+                    owner.system == crate::navigation::SystemId::MAMANAR
+                        && world.utility_alive_at_world_tick(opening.tick),
+                    before,
+                    after,
+                    f64::from(attempted.speed * super::super::DISTANCE_PER_SPEED_UNIT),
+                    f64::from(input.roll * roll_rate),
+                    angular,
+                )
+                .map_err(|_| INVALID)?
+            {
+                Contact::Enter(_) => (Motion::Active(input), FlightMode::Docked),
+                Contact::UnsafeEntry => (
                     Motion::Stopped {
                         input,
                         kind: StopKind::Entry,
                     },
                     FlightMode::Flight,
-                )
+                ),
+                Contact::Obstruction => (
+                    Motion::Stopped {
+                        input,
+                        kind: StopKind::Station,
+                    },
+                    FlightMode::Flight,
+                ),
+                Contact::Clear => (Motion::Active(input), FlightMode::Flight),
             }
-        } else if !data.motion_clear(before, after, angular) {
-            (
-                Motion::Stopped {
-                    input,
-                    kind: StopKind::Station,
-                },
-                FlightMode::Flight,
-            )
-        } else {
-            (Motion::Active(input), FlightMode::Flight)
         };
     if motion != expected {
         return Err(INVALID);
@@ -443,18 +509,50 @@ pub(super) fn replay_motion<'a>(
         input.pitch.abs() * pitch_rate + input.yaw.abs() * yaw_rate + input.roll.abs() * roll_rate,
     ) * f64::from(super::super::FIXED_DELTA_SECONDS);
     let next_tick = anchor.tick.checked_add(1).ok_or(INVALID)?;
+    let ark_blocked = || {
+        world.induction_actor_blocks_motion(anchor.system, next_tick, data, before, after, angular)
+    };
     let asteroid_clear = || {
         world.mining_motion_clear_at_step(data, anchor.system, next_tick, before, after, angular)
     };
-    let crosses = || data.crosses_aperture(before, after);
-    let station_clear = || data.motion_clear(before, after, angular);
+    let recovery_clear =
+        || world.contract_sweep_clear(data, anchor.system, anchor.tick, before, after, angular);
+    let fixture_clear = || {
+        world
+            .charter_fixtures_at(anchor.system, anchor.tick)
+            .into_iter()
+            .flatten()
+            .all(|fixture| fixture.motion_clear(data, before, after, angular))
+    };
+    use crate::station::remote_utility::Contact;
+    let contact = data
+        .station_contact(
+            anchor.system == crate::navigation::SystemId::MAMANAR
+                && world.utility_admitted_by(anchor.tick)
+                && world.utility_energy_at(anchor.clock) > 0,
+            before,
+            after,
+            f64::from(attempted.speed * super::super::DISTANCE_PER_SPEED_UNIT),
+            f64::from(input.roll * roll_rate),
+            angular,
+        )
+        .map_err(|_| INVALID)?;
     let mule_blocked = || {
         world
             .historic_renas_mule_motion_blocked(mule, before, after, angular)
             .map_err(|_| INVALID)
     };
+    let recorder_clear =
+        || world.recorder_motion_clear(anchor.system, next_tick, data, before, after, angular);
     let Motion::Stopped { kind, .. } = motion else {
-        if crosses() || !station_clear() || !asteroid_clear() || mule_blocked()? {
+        if contact != Contact::Clear
+            || !asteroid_clear()
+            || !fixture_clear()
+            || mule_blocked()?
+            || ark_blocked()
+            || !recorder_clear()
+            || !recovery_clear()
+        {
             return Err(INVALID);
         }
         return Ok(attempted);
@@ -476,19 +574,33 @@ pub(super) fn replay_motion<'a>(
                 .validate_missile_scene(s, world.state.tick, data)?;
             !s.player_motion_clear(before.position, after.position, data.player_npc_clearance())
         }
+        StopKind::RecoveryActor => {
+            asteroid_clear() && fixture_clear() && !mule_blocked()? && !recorder_clear()
+        }
         StopKind::Mule => mule_blocked()?,
+        StopKind::Ark => ark_blocked(),
         StopKind::Asteroid => !asteroid_clear(),
-        StopKind::Station => asteroid_clear() && !crosses() && !station_clear(),
+        StopKind::ContractFixture => {
+            asteroid_clear()
+                && fixture_clear()
+                && recorder_clear()
+                && !mule_blocked()?
+                && !recovery_clear()
+        }
+        StopKind::CharterFixture => asteroid_clear() && !mule_blocked()? && !fixture_clear(),
+        StopKind::Station => {
+            asteroid_clear()
+                && fixture_clear()
+                && recorder_clear()
+                && recovery_clear()
+                && contact == Contact::Obstruction
+        }
         StopKind::Entry => {
             asteroid_clear()
-                && crosses()
-                && !data.entry_clear(
-                    before,
-                    after,
-                    f64::from(attempted.speed * super::super::DISTANCE_PER_SPEED_UNIT),
-                    f64::from(input.roll * roll_rate),
-                    angular,
-                )
+                && fixture_clear()
+                && recorder_clear()
+                && recovery_clear()
+                && contact == Contact::UnsafeEntry
         }
     };
     if !justified {
@@ -578,7 +690,10 @@ impl State {
         });
         Ok(())
     }
-    pub(in crate::flight) fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
+    pub(in crate::flight) fn decode(
+        r: &mut Reader<'_>,
+        legacy_stop: LegacyStop,
+    ) -> Result<Self, SaveError> {
         let legacy_origin = r.option(Anchor::decode)?;
         let runs = decode_log(r, RUN_BYTES, |r| {
             Ok(Run {
@@ -587,7 +702,7 @@ impl State {
                 first_fuel: r.u16()?,
                 capacity: r.u16()?,
                 item: r.u64()?,
-                motion: Motion::decode(r)?,
+                motion: Motion::decode_with_legacy_stop(r, legacy_stop)?,
                 steps: r.u16()?,
             })
         })?;
@@ -850,5 +965,67 @@ impl State {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod stop_codec_tests {
+    use super::*;
+
+    #[test]
+    fn recorder_charter_contract_and_ark_stop_tags_keep_distinct_meanings() {
+        let input = FlightInput::default();
+        let recovery = Motion::Stopped {
+            input,
+            kind: StopKind::RecoveryActor,
+        };
+        let charter = Motion::Stopped {
+            input,
+            kind: StopKind::CharterFixture,
+        };
+        let mut writer = Writer::new();
+        recovery.encode(&mut writer);
+        assert_eq!(writer.bytes[0], 9);
+        assert_eq!(
+            Motion::decode(&mut Reader::new(&writer.bytes)),
+            Ok(recovery)
+        );
+
+        writer.bytes[0] = 8;
+        assert_eq!(Motion::decode(&mut Reader::new(&writer.bytes)), Ok(charter));
+        assert_eq!(
+            Motion::decode_with_legacy_stop(&mut Reader::new(&writer.bytes), LegacyStop::Recorder),
+            Ok(recovery),
+        );
+        let pell = Motion::Stopped {
+            input,
+            kind: StopKind::ContractFixture,
+        };
+        assert_eq!(
+            Motion::decode_with_legacy_stop(
+                &mut Reader::new(&writer.bytes),
+                LegacyStop::ContractFixture
+            ),
+            Ok(pell),
+        );
+        let mut writer = Writer::new();
+        pell.encode(&mut writer);
+        assert_eq!(writer.bytes[0], 10);
+        assert_eq!(Motion::decode(&mut Reader::new(&writer.bytes)), Ok(pell));
+
+        let ark = Motion::Stopped {
+            input,
+            kind: StopKind::Ark,
+        };
+        let mut writer = Writer::new();
+        ark.encode(&mut writer);
+        assert_eq!(writer.bytes[0], 11);
+        assert_eq!(Motion::decode(&mut Reader::new(&writer.bytes)), Ok(ark));
+
+        writer.bytes[0] = 8;
+        assert_eq!(
+            Motion::decode_with_legacy_stop(&mut Reader::new(&writer.bytes), LegacyStop::Ark),
+            Ok(ark),
+        );
     }
 }

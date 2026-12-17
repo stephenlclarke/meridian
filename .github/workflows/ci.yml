@@ -55,15 +55,8 @@ jobs:
       !cancelled() &&
       (github.event_name != 'workflow_dispatch' || inputs.coverage_trial == 'normal')
     name: Rust (${{ matrix.os }})
-    # This one-job runner is reserved for Renas #235. Keep the required check name.
-    runs-on: >-
-      ${{ needs.changes.outputs.meridian_docs_only == 'true' && 'ubuntu-latest' ||
-          matrix.os == 'macos-latest' &&
-          github.event_name == 'pull_request' &&
-          github.event.pull_request.number == 235 &&
-          github.event.pull_request.head.repo.full_name == github.repository &&
-          github.event.pull_request.head.ref == 'feat/post12-mission-progression' &&
-          'meridian-renas-235-6c4d2f' || matrix.os }}
+    # Public PRs stay on GitHub runners. Use make ci-local for the MacBook lane.
+    runs-on: ${{ needs.changes.outputs.meridian_docs_only == 'true' && 'ubuntu-latest' || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
@@ -79,17 +72,14 @@ jobs:
       - name: Install Linux window dependencies
         if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libx11-dev libwayland-dev libasound2-dev pkg-config
-      - name: Use Rust from the disposable macOS guest
-        if: needs.changes.outputs.meridian_docs_only != 'true' && runner.environment == 'self-hosted'
-        shell: bash
-        run: printf '%s\n' "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - name: Install pinned Rust toolchain
         if: needs.changes.outputs.meridian_docs_only != 'true'
         shell: bash
         run: rustup toolchain install 1.99.0 --profile minimal --component rustfmt --component clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         if: needs.changes.outputs.meridian_docs_only != 'true'
-      - run: cargo fmt --all -- --check
+      # Format the complete default workspace without rewriting pinned path dependencies.
+      - run: cargo fmt -- --check
         if: needs.changes.outputs.meridian_docs_only != 'true'
       - run: cargo check --workspace --all-targets --locked
         if: needs.changes.outputs.meridian_docs_only != 'true'
@@ -97,16 +87,17 @@ jobs:
         if: needs.changes.outputs.meridian_docs_only != 'true'
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
         if: needs.changes.outputs.meridian_docs_only != 'true'
+      # Coverage reports already runs the full Python suite on Linux.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        if: needs.changes.outputs.meridian_docs_only != 'true'
+        if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os != 'Linux'
         with:
           python-version: '3.13'
       - name: Install pinned scientific test dependencies
-        if: needs.changes.outputs.meridian_docs_only != 'true'
+        if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os != 'Linux'
         run: |
           python -m pip install --require-hashes --only-binary :all: -r .github/requirements-geometry-ci.txt
       - run: python -B -m unittest discover -s tools -p 'test_*.py' -v
-        if: needs.changes.outputs.meridian_docs_only != 'true'
+        if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os != 'Linux'
 
   docs:
     if: github.event_name != 'workflow_dispatch' || inputs.coverage_trial == 'normal'
