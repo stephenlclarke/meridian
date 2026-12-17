@@ -323,12 +323,7 @@ impl World {
         navigation: Option<NavigationState>,
         ecm: &super::ecm::State,
     ) -> usize {
-        self.pending_arrival_reserve_for(
-            navigation,
-            ecm,
-            &self.mining,
-            self.missiles.locked_payload_bytes(),
-        )
+        self.pending_arrival_reserve_for(navigation, ecm, &self.mining, &self.missiles)
     }
 
     pub(super) fn pending_arrival_reserve_for(
@@ -336,7 +331,7 @@ impl World {
         navigation: Option<NavigationState>,
         ecm: &super::ecm::State,
         mining: &crate::mining::State,
-        lock_payload_bytes: usize,
+        missiles: &super::missiles::State,
     ) -> usize {
         let Some(nav) = navigation.map(|n| n.snapshot(0)) else {
             return 0;
@@ -353,9 +348,12 @@ impl World {
             + self
                 .practice
                 .map_or(0, practice::Practice::arrival_save_growth)
+            + missiles.cull_save_growth()
             + utility;
         // Arrival also clears the current visit's missile lock.
-        receipts.saturating_sub(NavigationState::PENDING_PAYLOAD_BYTES + lock_payload_bytes)
+        receipts.saturating_sub(
+            NavigationState::PENDING_PAYLOAD_BYTES + missiles.locked_payload_bytes(),
+        )
     }
 
     pub(super) fn ordinary_save_has_room(&self, growth: usize) -> bool {

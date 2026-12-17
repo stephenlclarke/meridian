@@ -23,7 +23,7 @@ impl World {
                     self.navigation,
                     &self.ecm,
                     mining,
-                    self.missiles.locked_payload_bytes(),
+                    &self.missiles,
                 ))
             })
             .ok_or(SaveError::TooLarge)?;

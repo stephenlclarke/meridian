@@ -610,6 +610,28 @@ fn near_capacity_jump_credits_the_beacon_lock_released_on_arrival() {
 
     ok(world.request_jump(SystemId::RENAS, tick));
     assert_eq!(MAX_SAVE_BYTES - ok(world.encoded_current_size()), 0);
+
+    // Preflight a discharge candidate that invalidates its lock. Removing the
+    // 18-byte lock spends five bytes of arrival credit. A nine-byte event leaves four.
+    let mut damage = world.damage.clone();
+    Arc::make_mut(&mut damage.events).push(Event {
+        clock: 1,
+        kind: Kind::Pulse,
+    });
+    let mut missiles = world.missiles.clone();
+    world.clear_missing_missile_lock(&mut missiles, &world.traffic, world.practice, false);
+    assert_eq!(
+        world.check_fire_combat_capacity(
+            &world.traffic,
+            &damage,
+            &world.combat,
+            &world.pulse,
+            &missiles,
+            world.practice,
+        ),
+        Ok(4)
+    );
+
     for _ in 0..BASIC_SPOOL_TICKS {
         ok(world.step(crate::FlightInput::default()));
     }

@@ -241,13 +241,18 @@ impl State {
     }
 
     pub(in crate::flight) fn locked_payload_bytes(&self) -> usize {
-        Self::lock_payload_bytes(self.lock)
+        let mut writer = Writer::new();
+        Self::encode_lock(&mut writer, self.lock, 15);
+        writer.bytes.len() - 1 // The option marker is present even when unlocked.
     }
 
-    pub(super) fn lock_payload_bytes(lock: Option<MissileTarget>) -> usize {
-        let mut writer = Writer::new();
-        Self::encode_lock(&mut writer, lock, 15);
-        writer.bytes.len() - 1 // The option marker is present even when unlocked.
+    pub(in crate::flight) fn cull_save_growth(&self) -> usize {
+        // Each live missile gains the terminal tag in its existing end option.
+        self.projectiles
+            .iter()
+            .flatten()
+            .filter(|p| p.ended.is_none())
+            .count()
     }
 
     /// A frozen historical scene is bound to real launch/end custody. It is not a

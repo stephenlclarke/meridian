@@ -55,6 +55,15 @@ impl World {
             .encoded_current_size()?
             .checked_sub(old)
             .and_then(|n| n.checked_add(new))
+            .and_then(|n| n.checked_sub(self.pending_arrival_reserve(self.navigation, &self.ecm)))
+            .and_then(|n| {
+                n.checked_add(self.pending_arrival_reserve_for(
+                    self.navigation,
+                    &self.ecm,
+                    &self.mining,
+                    missiles,
+                ))
+            })
             .ok_or(SaveError::TooLarge)?;
         MAX_SAVE_BYTES.checked_sub(total).ok_or(SaveError::TooLarge)
     }
@@ -165,7 +174,7 @@ impl World {
                     navigation,
                     ecm,
                     mining,
-                    prepared.missiles.locked_payload_bytes(),
+                    &prepared.missiles,
                 ))
             })
             .and_then(|n| n.checked_add(feeder_growth))

@@ -487,16 +487,13 @@ impl World {
     }
 
     fn set_missile_lock(&mut self, lock: Option<MissileTarget>) -> Result<(), MissileError> {
-        let old = self.missiles.locked_payload_bytes()
-            + self.pending_arrival_reserve(self.navigation, &self.ecm);
-        let payload = State::lock_payload_bytes(lock);
-        let new = payload
-            + self.pending_arrival_reserve_for(self.navigation, &self.ecm, &self.mining, payload);
-        let growth = new.saturating_sub(old);
-        if growth > 0 && !self.ordinary_save_has_room(growth) {
+        let old_size = self.missiles.locked_payload_bytes();
+        let old = std::mem::replace(&mut self.missiles.lock, lock);
+        // A shorter lock cannot increase the combined save and arrival budget.
+        if self.missiles.locked_payload_bytes() > old_size && !self.ordinary_save_has_room(0) {
+            self.missiles.lock = old;
             return Err(MissileError::SequenceExhausted);
         }
-        self.missiles.lock = lock;
         Ok(())
     }
 
