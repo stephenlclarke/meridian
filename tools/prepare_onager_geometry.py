@@ -2,12 +2,12 @@
 import argparse
 import hashlib
 import json
-import math
 from pathlib import Path
 import struct
 import tomllib
 
 from encode_goshawk_visual import TEXTURES
+from hull_source_replay import encode_visual, source_bounds
 from import_goshawk_envelope_source import components, pin
 
 
@@ -71,21 +71,6 @@ def authenticate(folder):
     return detail, native
 
 
-def source_bounds(mesh, counts):
-    coords, faces = mesh['vertices'], mesh['faces']
-    require((len(coords), len(faces)) == counts[:2], 'wrong original source counts')
-    require(mesh['license'] == mesh['appearanceLicense'] == 'MIT'
-            and mesh['paletteName'] == 'ochre-steel', 'wrong appearance provenance')
-    require([item['asset'] for item in mesh['textures']] == TEXTURES
-            and all(t['repeat'] and t['license'] == 'MIT' for t in mesh['textures']),
-            'wrong original shared maps')
-    require(all(len(p) == 3 and all(math.isfinite(v) for v in p) for p in coords),
-            'invalid original coordinates')
-    require(all(len(f) == len(set(f)) == 3 and all(type(i) is int and 0 <= i < len(coords) for i in f)
-                for f in faces), 'invalid original triangle')
-    return [[func(axis) for axis in zip(*coords, strict=True)] for func in (min, max)]
-
-
 def owners(mesh, labels, counts, slots):
     groups = components(mesh)
     require(len(groups) == counts[2], 'wrong original component count')
@@ -98,30 +83,10 @@ def owners(mesh, labels, counts, slots):
     return bytes(assigned)
 
 
-def encode_visual(mesh):
-    faces = mesh['faces']
-    data = bytearray(struct.pack('<8sII', VISUAL_MAGIC, 3 * len(faces), 56))
-    for face, material_number, mapping in zip(faces, mesh['faceMaterials'], mesh['faceTextures'], strict=True):
-        points = [mesh['vertices'][i] for i in face]
-        ax, ay, az = (b - a for a, b in zip(points[0], points[1], strict=True))
-        bx, by, bz = (b - a for a, b in zip(points[0], points[2], strict=True))
-        normal = (ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx)
-        length = math.sqrt(sum(v * v for v in normal))
-        slot = mapping['texture']
-        require(length > 0 and math.isfinite(length) and -1 <= slot < len(TEXTURES),
-                'invalid Onager visual face')
-        material = mesh['materials'][material_number]
-        rgba = ((material['colour'] >> shift & 255) / 255 for shift in (24, 16, 8, 0))
-        color = list(rgba)
-        n = [v / length for v in normal]
-        for p, uv in zip(points, mapping['uv'], strict=True):
-            data.extend(struct.pack('<12fII', *p, *n, *color, *uv, slot & UNMAPPED, int(material['emissive'])))
-    return bytes(data)
-
-
 def prepare(folder):
     detail, native = authenticate(folder)
-    detail_bounds, native_bounds = source_bounds(detail, DETAIL), source_bounds(native, NATIVE)
+    detail_bounds = source_bounds(detail, DETAIL, 'ochre-steel')
+    native_bounds = source_bounds(native, NATIVE, 'ochre-steel')
     require(detail_bounds == [[-10.2, -5.4, -16.59], [10.2, 8.16, 14.5]]
             and native_bounds == [[-10.2, -5.4, -16.59], [10.2, 8.06, 14.5]],
             'changed authored metre envelope')
@@ -139,8 +104,8 @@ def prepare(folder):
         'source-triangles.bin': b''.join(struct.pack('<3I', *face) for face in faces),
         'source-piece-membership.bin': memberships,
         'PIECES.json': document({'pieces': names, 'roundingMetres': .02}),
-        'visual.bin': encode_visual(detail),
-        'native-visual.bin': encode_visual(native),
+        'visual.bin': encode_visual(detail, VISUAL_MAGIC, 'invalid Onager visual face'),
+        'native-visual.bin': encode_visual(native, VISUAL_MAGIC, 'invalid Onager visual face'),
     }
     output['SOURCE-GEOMETRY.json'] = document({
         'id': 'SH018', 'name': 'Onager', 'legacyRevision': LEGACY,
