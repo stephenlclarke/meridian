@@ -1280,8 +1280,13 @@ impl World {
                 !self.defensive.beacons_live(),
             );
         }
+        let previous_route = self.navigation.map(|n| n.snapshot(0));
+        let next_route = navigation.map(|n| n.snapshot(0));
+        let warrant_growth = self
+            .warrant
+            .step_growth(previous_route, next_route, next, motion);
         self.check_step_combat_capacity(
-            next,
+            (next, warrant_growth),
             navigation,
             &prepared,
             traffic.as_ref(),
@@ -1290,12 +1295,7 @@ impl World {
         )
         .map_err(|_| StepError::TickOverflow)?;
         self.warrant
-            .step(
-                self.navigation.map(|n| n.snapshot(0)),
-                navigation.map(|n| n.snapshot(0)),
-                next,
-                motion,
-            )
+            .step(previous_route, next_route, next, motion)
             .map_err(|_| StepError::NonFiniteState)?;
         if let Some(debit) = planned_debit {
             self.commander_account

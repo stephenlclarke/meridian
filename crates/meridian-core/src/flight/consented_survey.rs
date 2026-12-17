@@ -117,14 +117,29 @@ impl State {
         let owner = world.commander_id().ok_or(INVALID)?.seed();
         let hull = p.dock.ship().ordinal();
         let validate_dock = |dock: DockContext, tick: u64| {
+            let nav = world.navigation.ok_or(INVALID)?;
             if dock.system() != SystemId::AVENOR
-                || dock.owner().seed() != owner
-                || dock.ship().owner() != dock.owner()
+                || dock.owner() != nav.owner()
+                || dock.ship() != nav.ship()
                 || dock.tick() > tick
                 || tick > world.state.tick
-                || dock.sequence() > world.navigation.ok_or(INVALID)?.dock_sequence()
+                || dock.sequence() > nav.dock_sequence()
+                || world.modular.rejects_historical_berth(dock)
+                || world
+                    .current_dock_context()
+                    .is_some_and(|now| now.sequence() == dock.sequence() && now != dock)
             {
                 return Err(INVALID);
+            }
+            match dock.origin() {
+                DockOrigin::InitialStart
+                    if dock.sequence() == 1 && dock.visit() == 1 && dock.tick() == 0 => {}
+                DockOrigin::PhysicalEntry
+                    if dock.sequence() > 1
+                        && dock.tick() > 0
+                        && (!world.damage.enabled()
+                            || world.damage.berth_clock(dock.sequence()).is_some()) => {}
+                _ => return Err(INVALID),
             }
             world.jump_journal.validate_passenger_berth(dock, tick)
         };
@@ -322,7 +337,7 @@ impl World {
     pub fn review_consented_survey(&self, action: SurveyAction) -> Option<SurveyReview> {
         let session = self.station_command_admission(self.state.tick).ok()?;
         let dock = self.current_dock_context()?;
-        if dock.system() != SystemId::AVENOR {
+        if dock.system() != SystemId::AVENOR || dock.origin() == DockOrigin::RemoteUtilityEntry {
             return None;
         }
         let account = self.commander_account.as_ref()?;
@@ -527,11 +542,9 @@ impl World {
             .flat_map(|survey| survey.hits.laser_receipts())
     }
 
-    pub(super) fn survey_hit_has_room(&self) -> bool {
+    pub(super) fn survey_hit_has_room(&self, remaining: usize) -> bool {
         self.survey.as_ref().is_some_and(|s| s.hits.has_room())
-            && self
-                .encoded_current_size()
-                .is_ok_and(|n| n <= crate::save::MAX_SAVE_BYTES - 65)
+            && remaining >= MarkerImpacts::HIT_SAVE_BYTES
     }
     pub(super) fn record_survey_laser_hit(
         &mut self,
@@ -617,12 +630,17 @@ impl World {
             let Some(first) = s.first.take() else {
                 return;
             };
-            s.readings.push(Reading {
+            let reading = Reading {
                 key,
                 window,
                 first,
                 last,
-            });
+            };
+            if self.ordinary_save_has_room(7 * size_of::<u64>() + 1 + 2 * Sample::SAVE_BYTES)
+                && let Some(s) = self.survey.as_mut()
+            {
+                s.readings.push(reading);
+            }
         } else if s.clock.elapsed_ticks() == 1 {
             s.first = start.map(|v| v.1);
         } else if s.clock.elapsed_ticks() == 0 {

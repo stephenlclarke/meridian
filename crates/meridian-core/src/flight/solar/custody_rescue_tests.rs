@@ -73,57 +73,41 @@ fn earned_checkpoint(name: &str) -> &'static [u8] {
     }
 }
 fn checkpoint(name: &str, w: &World) {
+    macro_rules! captured {
+        ($directory:literal; $($name:literal),+) => {
+            match name {
+                $($name => include_bytes!(concat!(
+                    "../../../../../integration/g08-custody-rescue/",
+                    $directory, "/", $name, ".meridian"
+                )).as_slice(),)+
+                _ => panic!("Unknown native checkpoint {name}"),
+            }
+        };
+    }
+    macro_rules! platform_checkpoints {
+        ($directory:literal) => {
+            captured!(
+                $directory;
+                "cedamar-before-accept",
+                "neri-approach",
+                "ilan-approach",
+                "cedamar-before-boarding",
+                "record-approach",
+                "celalen-before-reception"
+            )
+        };
+    }
     let expected = if cfg!(all(
         target_os = "windows",
         target_arch = "x86_64",
         target_env = "msvc"
     )) {
-        match name {
-            "cedamar-before-accept" => include_bytes!(
-                "../../../../../integration/g08-custody-rescue/windows-x86_64-msvc/cedamar-before-accept.meridian"
-            ).as_slice(),
-            "neri-approach" => include_bytes!(
-                "../../../../../integration/g08-custody-rescue/windows-x86_64-msvc/neri-approach.meridian"
-            ).as_slice(),
-            "ilan-approach" => include_bytes!(
-                "../../../../../integration/g08-custody-rescue/windows-x86_64-msvc/ilan-approach.meridian"
-            ).as_slice(),
-            "cedamar-before-boarding" => include_bytes!(
-                "../../../../../integration/g08-custody-rescue/windows-x86_64-msvc/cedamar-before-boarding.meridian"
-            ).as_slice(),
-            "record-approach" => include_bytes!(
-                "../../../../../integration/g08-custody-rescue/windows-x86_64-msvc/record-approach.meridian"
-            ).as_slice(),
-            "celalen-before-reception" => include_bytes!(
-                "../../../../../integration/g08-custody-rescue/windows-x86_64-msvc/celalen-before-reception.meridian"
-            ).as_slice(),
-            _ => panic!("Unknown native checkpoint {name}"),
-        }
-    } else if cfg!(all(
-        target_os = "linux",
-        target_arch = "aarch64",
-        target_env = "gnu"
-    )) {
-        match name {
-            "cedamar-before-accept" => include_bytes!(
-                "../../../../../integration/g08-custody-rescue/linux-aarch64-gnu/cedamar-before-accept.meridian"
-            ).as_slice(),
-            "neri-approach" => include_bytes!(
-                "../../../../../integration/g08-custody-rescue/linux-aarch64-gnu/neri-approach.meridian"
-            ).as_slice(),
-            "ilan-approach" => include_bytes!(
-                "../../../../../integration/g08-custody-rescue/linux-aarch64-gnu/ilan-approach.meridian"
-            ).as_slice(),
-            "cedamar-before-boarding" => include_bytes!(
-                "../../../../../integration/g08-custody-rescue/linux-aarch64-gnu/cedamar-before-boarding.meridian"
-            ).as_slice(),
-            "record-approach" => include_bytes!(
-                "../../../../../integration/g08-custody-rescue/linux-aarch64-gnu/record-approach.meridian"
-            ).as_slice(),
-            "celalen-before-reception" => include_bytes!(
-                "../../../../../integration/g08-custody-rescue/linux-aarch64-gnu/celalen-before-reception.meridian"
-            ).as_slice(),
-            _ => panic!("Unknown Linux checkpoint {name}"),
+        platform_checkpoints!("windows-x86_64-msvc")
+    } else if cfg!(all(target_os = "linux", target_env = "gnu")) {
+        match std::env::consts::ARCH {
+            "aarch64" => platform_checkpoints!("linux-aarch64-gnu"),
+            "x86_64" => platform_checkpoints!("linux-x86_64-gnu"),
+            _ => earned_checkpoint(name),
         }
     } else {
         earned_checkpoint(name)

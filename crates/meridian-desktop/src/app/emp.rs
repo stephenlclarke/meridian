@@ -54,6 +54,15 @@ impl App {
             if self.keys.contains(&KeyCode::KeyZ) {
                 self.held_fire_intent = fire;
             }
+            if self.game.world.isolation_transition_ready() {
+                match self.game.commit_feeder_transition() {
+                    Ok(message) => self.notice.set(message),
+                    Err(message) => {
+                        self.notice.warn(message);
+                        break;
+                    }
+                }
+            }
             if !self.publish_pending_recorder() {
                 break;
             }

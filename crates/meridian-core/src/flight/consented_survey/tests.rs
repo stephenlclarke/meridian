@@ -100,6 +100,15 @@ fn survey_flies_three_physical_observations_and_pays_only_after_reception() {
     let mut altered = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
     altered.survey.as_mut().unwrap().permission.fuel -= 1;
     assert!(altered.save_bytes().is_err());
+    let mut forged = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    let survey = forged.survey.as_mut().unwrap();
+    let mut berth = Writer::new();
+    survey.permission.dock.encode_save(&mut berth);
+    // The dock commander and the carrier owner still match.
+    let ordinal = survey.permission.dock.ship().ordinal() + 1;
+    berth.bytes[16..24].copy_from_slice(&ordinal.to_le_bytes());
+    survey.permission.dock = DockContext::decode_save(&mut Reader::new(&berth.bytes)).unwrap();
+    assert_eq!(forged.save_bytes(), Err(INVALID));
     let mut cancelled = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
     settle(&mut cancelled, SurveyAction::Cancel);
     assert_eq!(cancelled.credits_tenths(), Some(cash));

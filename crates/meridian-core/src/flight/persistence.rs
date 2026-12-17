@@ -308,6 +308,14 @@ impl World {
         )
         .map(|w| w.bytes.len() + 8 + self.defensive.remaining_bytes())
     }
+    pub(super) fn ordinary_save_has_room(&self, growth: usize) -> bool {
+        self.encoded_current_size().is_ok_and(|size| {
+            crate::save::MAX_SAVE_BYTES
+                .checked_sub(size)
+                .is_some_and(|remaining| growth <= remaining)
+        })
+    }
+
     /// Return a complete checked memory save. The host must atomically publish these bytes itself.
     pub fn save_bytes(&self) -> Result<Vec<u8>, SaveError> {
         self.save_bytes_with_practice(self.practice)

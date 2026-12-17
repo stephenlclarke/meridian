@@ -815,12 +815,13 @@ impl World {
             None
         };
         let emission = impact.emission();
-        if matches!(contact, PulseContact::OutlookMarker { .. }) && !self.outlook_hit_has_room() {
-            return Err(FireError::SequenceExhausted);
-        }
-        if (matches!(contact, PulseContact::SurveyMarker { .. }) && !self.survey_hit_has_room())
-            || (matches!(contact, PulseContact::RescueBody { .. }) && !self.rescue_hit_has_room())
-        {
+        let receipt_fits = match contact {
+            PulseContact::OutlookMarker { .. } => self.outlook_hit_has_room(remaining),
+            PulseContact::SurveyMarker { .. } => self.survey_hit_has_room(remaining),
+            PulseContact::RescueBody { .. } => self.rescue_hit_has_room(remaining),
+            _ => true,
+        };
+        if !receipt_fits {
             return Err(FireError::SequenceExhausted);
         }
         impact.commit(self)?;

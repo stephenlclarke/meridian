@@ -227,6 +227,7 @@ impl World {
     ) -> Result<CharterInquiryReview, &'static str> {
         let dock = self
             .current_dock_context()
+            .filter(|dock| dock.origin() != DockOrigin::RemoteUtilityEntry)
             .ok_or("Visit a main orbital station to request an inquiry.")?;
         if self.is_paused()
             || self.medusa_preview_fit.is_some()

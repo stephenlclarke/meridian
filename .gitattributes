@@ -1,3 +1,6 @@
+# Original mission pack resources are authenticated by their raw bytes.
+crates/meridian-mission-content/packs/** -text
+
 # Elephant source preparation and replay use exact LF bytes.
 tools/measure_elephant.py text eol=lf
 tools/prepare_elephant.py text eol=lf
@@ -762,10 +765,10 @@ integration/c01-charter-inquiry/recovery-policy.json -text
 
 integration/g13-mutual-contribution/cedamar-arrival.meridian -text
 integration/g11-external-isolation/enclosure.json -text
-integration/g11-external-isolation/*.meridian -text
+integration/g11-external-isolation/**/*.meridian -text
 integration/g10-consented-survey/*.meridian -text
 
-integration/g08-custody-rescue/*.meridian -text
+integration/g08-custody-rescue/**/*.meridian -text
 assets/fleet/sh038/** -text
 integration/sh038-vulture-mk2/*.json text eol=lf
 

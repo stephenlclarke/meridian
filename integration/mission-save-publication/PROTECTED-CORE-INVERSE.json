@@ -1,0 +1,74 @@
+{
+  "base": "d473defe70ae00cb71d40f282412c1ff8e4a7031",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "6c3465648a6d66546f15b045ea31f6a8a75d63296856665b02eb9c81bad58198",
+      "afterSHA256": "f96a5a30ff6bfe76744034164191251d6a107430cdb529d462c28ea668a9832c",
+      "hunks": [
+        {
+          "offset": 51538,
+          "before": "",
+          "after": "        let previous_route = self.navigation.map(|n| n.snapshot(0));\n        let next_route = navigation.map(|n| n.snapshot(0));\n        let warrant_growth = self\n            .warrant\n            .step_growth(previous_route, next_route, next, motion);\n"
+        },
+        {
+          "offset": 51831,
+          "before": "            next,\n",
+          "after": "            (next, warrant_growth),\n"
+        },
+        {
+          "offset": 52112,
+          "before": "            .step(\n                self.navigation.map(|n| n.snapshot(0)),\n                navigation.map(|n| n.snapshot(0)),\n                next,\n                motion,\n            )\n",
+          "after": "            .step(previous_route, next_route, next, motion)\n"
+        }
+      ]
+    },
+    "flight/damage/capacity.rs": {
+      "beforeSHA256": "61fd438dfaf9c8117fd2ef0097b7ed709f0cd0a0ebc3e8aa9c3f7f162e58e7ad",
+      "afterSHA256": "73fdf52303fa4f3e72054209d6e37d0402e14685c7607f08586e2eb8a42113d3",
+      "hunks": [
+        {
+          "offset": 2074,
+          "before": "        next: Snapshot,\n",
+          "after": "        step: (Snapshot, usize),\n"
+        },
+        {
+          "offset": 2504,
+          "before": "",
+          "after": "        let (next, warrant_growth) = step;\n"
+        },
+        {
+          "offset": 3666,
+          "before": "",
+          "after": "            && warrant_growth == 0\n"
+        },
+        {
+          "offset": 5905,
+          "before": "",
+          "after": "            .and_then(|n| n.checked_add(warrant_growth))\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "90badfa1f1c0b96177d6db726f55c0ce687d02e7d0cde1b0b8c28cb9b3243014",
+      "afterSHA256": "41ac9b2b421a25cfaa715a9186ee8b0fb110942506d9ada0fd62f615e4a1a182",
+      "hunks": [
+        {
+          "offset": 12826,
+          "before": "",
+          "after": "    pub(super) fn ordinary_save_has_room(&self, growth: usize) -> bool {\n        self.encoded_current_size().is_ok_and(|size| {\n            crate::save::MAX_SAVE_BYTES\n                .checked_sub(size)\n                .is_some_and(|remaining| growth <= remaining)\n        })\n    }\n\n"
+        }
+      ]
+    },
+    "flight/weapons.rs": {
+      "beforeSHA256": "09eb087e91aec1c5a0d2e1e4ad1a23d28f92abf7ba1a96d94a6f2a9c23afef9f",
+      "afterSHA256": "1685a2aceaea31eb3397b1ea5371dd2c2c08b8ad12f4c615b9083d3e2c7d88d7",
+      "hunks": [
+        {
+          "offset": 31235,
+          "before": "        if matches!(contact, PulseContact::OutlookMarker { .. }) && !self.outlook_hit_has_room() {\n            return Err(FireError::SequenceExhausted);\n        }\n        if (matches!(contact, PulseContact::SurveyMarker { .. }) && !self.survey_hit_has_room())\n            || (matches!(contact, PulseContact::RescueBody { .. }) && !self.rescue_hit_has_room())\n        {\n",
+          "after": "        let receipt_fits = match contact {\n            PulseContact::OutlookMarker { .. } => self.outlook_hit_has_room(remaining),\n            PulseContact::SurveyMarker { .. } => self.survey_hit_has_room(remaining),\n            PulseContact::RescueBody { .. } => self.rescue_hit_has_room(remaining),\n            _ => true,\n        };\n        if !receipt_fits {\n"
+        }
+      ]
+    }
+  }
+}

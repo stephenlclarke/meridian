@@ -27,6 +27,13 @@ struct Sortie {
     opening: MotionFrame,
     motions: Vec<(Motion, u32)>,
 }
+#[derive(Clone, Copy)]
+enum Step {
+    Idle,
+    Continue(Motion),
+    Admit,
+}
+
 #[derive(Clone, Default, Debug)]
 pub(super) struct Encounter {
     sorties: Arc<Vec<Sortie>>,
@@ -82,16 +89,36 @@ impl Sortie {
             .iter()
             .try_fold(self.tick, |t, (_, steps)| t.checked_add(u64::from(*steps)))
     }
+    fn extends_run(&self, motion: Motion) -> bool {
+        self.motions
+            .last()
+            .is_some_and(|&(last, count)| last == motion && count < u32::MAX)
+    }
+
     fn record(&mut self, motion: Motion) {
-        if let Some((last, count)) = self.motions.last_mut()
-            && *last == motion
-            && *count < u32::MAX
+        if self.extends_run(motion)
+            && let Some((_, count)) = self.motions.last_mut()
         {
             *count += 1;
         } else {
             self.motions.push((motion, 1));
         }
     }
+    fn encode(&self, w: &mut Writer) {
+        w.u64(self.visit);
+        w.u64(self.tick);
+        self.opening.encode(w);
+        w.u16(self.motions.len() as u16);
+        for &(motion, count) in &self.motions {
+            Self::encode_run(w, motion, count);
+        }
+    }
+
+    fn encode_run(w: &mut Writer, motion: Motion, count: u32) {
+        motion.encode(w);
+        w.u32(count);
+    }
+
     fn replay(&self, body: &mut Body, hull: PlayerHullKind, stop: u64) -> Result<(), SaveError> {
         let mut player = self.opening;
         let mut tick = self.tick;
@@ -109,6 +136,50 @@ impl Sortie {
     }
 }
 impl Encounter {
+    fn next_step(
+        &self,
+        prev_entered: bool,
+        visit: u64,
+        next: Snapshot,
+        motion: Option<Motion>,
+    ) -> Step {
+        if next.mode != FlightMode::Flight {
+            return Step::Idle;
+        }
+        if self.sorties.last().is_some_and(|s| s.visit == visit) {
+            return motion
+                .filter(|_| prev_entered)
+                .map_or(Step::Idle, Step::Continue);
+        }
+        Step::Admit
+    }
+
+    pub(super) fn step_growth(
+        &self,
+        prev_entered: bool,
+        visit: u64,
+        next: Snapshot,
+        motion: Option<Motion>,
+    ) -> usize {
+        let mut writer = Writer::new();
+        match self.next_step(prev_entered, visit, next, motion) {
+            Step::Admit => Sortie {
+                visit,
+                tick: next.tick,
+                opening: next.into(),
+                motions: Vec::new(),
+            }
+            .encode(&mut writer),
+            Step::Continue(motion)
+                if self.sorties.last().is_some_and(|s| !s.extends_run(motion)) =>
+            {
+                Sortie::encode_run(&mut writer, motion, 1);
+            }
+            _ => {}
+        }
+        writer.bytes.len()
+    }
+
     pub(super) fn step(
         &mut self,
         prev_entered: bool,
@@ -116,31 +187,31 @@ impl Encounter {
         next: Snapshot,
         motion: Option<Motion>,
     ) -> Result<(), SaveError> {
-        if next.mode != FlightMode::Flight {
+        let step = self.next_step(prev_entered, visit, next, motion);
+        if matches!(step, Step::Idle) {
             return Ok(());
         }
         let frame = MotionFrame::from(next);
         let player = frame.pose().ok_or(INVALID)?;
-        let sorties = Arc::make_mut(&mut self.sorties);
-        if let Some(s) = sorties.last_mut()
-            && s.visit == visit
-            && prev_entered
-        {
-            let Some(motion) = motion else {
-                return Ok(());
-            };
-            s.record(motion);
-            self.current.as_mut().ok_or(INVALID)?.advance(player);
-        } else if sorties.last().is_none_or(|s| s.visit != visit) {
-            if self.current.is_none() {
-                self.current = Some(Body::admitted(player));
+        match step {
+            Step::Continue(motion) => {
+                let body = self.current.as_mut().ok_or(INVALID)?;
+                Arc::make_mut(&mut self.sorties)
+                    .last_mut()
+                    .ok_or(INVALID)?
+                    .record(motion);
+                body.advance(player);
             }
-            sorties.push(Sortie {
-                visit,
-                tick: next.tick,
-                opening: frame,
-                motions: vec![],
-            });
+            Step::Admit => {
+                self.current.get_or_insert_with(|| Body::admitted(player));
+                Arc::make_mut(&mut self.sorties).push(Sortie {
+                    visit,
+                    tick: next.tick,
+                    opening: frame,
+                    motions: Vec::new(),
+                });
+            }
+            Step::Idle => {}
         }
         Ok(())
     }
@@ -163,14 +234,7 @@ impl Encounter {
     pub(super) fn encode(&self, w: &mut Writer) {
         w.u16(self.sorties.len() as u16);
         for s in self.sorties.iter() {
-            w.u64(s.visit);
-            w.u64(s.tick);
-            s.opening.encode(w);
-            w.u16(s.motions.len() as u16);
-            for &(motion, count) in &s.motions {
-                motion.encode(w);
-                w.u32(count);
-            }
+            s.encode(w);
         }
     }
     pub(super) fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
@@ -294,5 +358,44 @@ impl World {
             self.warrant.issues[index].encounter.current = issue.encounter.validate(self, issue)?;
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::FlightInput;
+
+    #[test]
+    fn preflight_matches_wire_growth_for_admission_contiguous_and_changed_controls() {
+        let mut encounter = Encounter::default();
+        let encoded_len = |encounter: &Encounter| {
+            let mut wire = Writer::new();
+            encounter.encode(&mut wire);
+            wire.bytes.len()
+        };
+        let mut next = World::new_commander(9012)
+            .unwrap_or_else(|error| panic!("{error:?}"))
+            .snapshot();
+        next.mode = FlightMode::Flight;
+        let idle = Motion::Active(FlightInput::default());
+        let turned = Motion::Active(FlightInput {
+            yaw: 0.25,
+            ..FlightInput::default()
+        });
+        for (same_visit, motion, expected) in [
+            (false, None, 50),
+            (true, Some(idle), 22),
+            (true, Some(idle), 0),
+            (true, Some(turned), 22),
+        ] {
+            let start = encoded_len(&encounter);
+            next.tick += 1;
+            assert_eq!(encounter.step_growth(same_visit, 3, next, motion), expected);
+            encounter
+                .step(same_visit, 3, next, motion)
+                .unwrap_or_else(|error| panic!("{error:?}"));
+            assert_eq!(encoded_len(&encounter) - start, expected);
+        }
     }
 }

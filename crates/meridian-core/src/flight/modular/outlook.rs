@@ -63,6 +63,8 @@ pub(in crate::flight) struct Sample {
 }
 
 impl Sample {
+    pub(in crate::flight) const SAVE_BYTES: usize = 7 * size_of::<u32>();
+
     pub(in crate::flight) fn capture(world: &World) -> Self {
         Self {
             position: world.state.position.map(f32::to_bits),
@@ -140,6 +142,9 @@ impl Hit {
 pub(in crate::flight) struct MarkerImpacts(Vec<Hit>);
 
 impl MarkerImpacts {
+    pub(in crate::flight) const HIT_SAVE_BYTES: usize =
+        4 * size_of::<u64>() + 3 + Sample::SAVE_BYTES;
+
     pub(in crate::flight) fn has_room(&self) -> bool {
         self.0.len() < MAX_HITS
     }
@@ -464,11 +469,14 @@ impl World {
         self.modular.outlook.hits.laser_receipts()
     }
 
-    pub(in crate::flight) fn outlook_hit_has_room(&self) -> bool {
+    pub(in crate::flight) fn outlook_hit_has_room(&self, remaining: usize) -> bool {
         self.modular.outlook.hits.has_room()
-            && self
-                .encoded_current_size()
-                .is_ok_and(|size| size <= crate::save::MAX_SAVE_BYTES - 65)
+            && remaining >= MarkerImpacts::HIT_SAVE_BYTES + self.outlook_header_growth()
+    }
+
+    fn outlook_header_growth(&self) -> usize {
+        // Neither count is encoded until the first hit or reading.
+        2 * usize::from(self.modular.outlook.is_empty())
     }
 
     pub(crate) fn nearest_outlook_marker(
@@ -602,13 +610,17 @@ impl World {
             .is_some()
             && let (Some((key, first, _)), Some((_, last))) = (state.first.take(), end)
         {
-            self.modular.outlook.readings.push(Reading {
-                revision: key.id.boarding_revision,
-                visit: key.visit,
-                end: tick,
-                first,
-                last,
-            });
+            let growth =
+                3 * size_of::<u64>() + 2 * Sample::SAVE_BYTES + self.outlook_header_growth();
+            if self.ordinary_save_has_room(growth) {
+                self.modular.outlook.readings.push(Reading {
+                    revision: key.id.boarding_revision,
+                    visit: key.visit,
+                    end: tick,
+                    first,
+                    last,
+                });
+            }
         }
     }
 }

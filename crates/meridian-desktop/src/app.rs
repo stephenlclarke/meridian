@@ -826,6 +826,7 @@ impl App {
 
     fn reset_input(&mut self) {
         self.isolation_review = None;
+        self.survey_review = None;
         self.pell_review = None;
         self.extraction_review = None;
         self.contribution_review = None;
@@ -1715,12 +1716,6 @@ impl App {
         } else {
             Ok(None)
         };
-        if self.game.world.isolation_transition_ready() {
-            match self.game.commit_feeder_transition() {
-                Ok(m) => self.notice.set(m),
-                Err(e) => self.notice.warn(e),
-            }
-        }
         if active && result.is_ok() && !self.modal_open() {
             self.observe_selected_ship();
         }

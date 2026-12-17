@@ -1746,53 +1746,44 @@ fn external_isolation_opens_both_contacts_and_returns_the_same_programmer() {
             _ => panic!("unknown earned checkpoint"),
         };
         let recorded = ok(World::decode_saved_world(bytes));
-        let expected = if cfg!(all(
+        macro_rules! captured {
+            ($directory:literal; $($name:literal),+) => {
+                match name {
+                    $($name => include_bytes!(concat!(
+                        "../../../../../integration/g11-external-isolation/",
+                        $directory, "/", $name
+                    )).as_slice(),)+
+                    _ => panic!("Unknown native checkpoint {name}"),
+                }
+            };
+        }
+        macro_rules! platform_checkpoints {
+            ($directory:literal) => {
+                captured!(
+                    $directory;
+                    "avenor-before-loan.meridian",
+                    "renas-primary-approach.meridian",
+                    "renas-reserve-approach.meridian",
+                    "avenor-before-return.meridian"
+                )
+            };
+        }
+        let native = if cfg!(all(
             target_os = "windows",
             target_arch = "x86_64",
             target_env = "msvc"
         )) {
-            let native = {
-                match name {
-                "avenor-before-loan.meridian" => include_bytes!(
-                    "../../../../../integration/g11-external-isolation/windows-x86_64-msvc/avenor-before-loan.meridian"
-                ).as_slice(),
-                "renas-primary-approach.meridian" => include_bytes!(
-                    "../../../../../integration/g11-external-isolation/windows-x86_64-msvc/renas-primary-approach.meridian"
-                ).as_slice(),
-                "renas-reserve-approach.meridian" => include_bytes!(
-                    "../../../../../integration/g11-external-isolation/windows-x86_64-msvc/renas-reserve-approach.meridian"
-                ).as_slice(),
-                "avenor-before-return.meridian" => include_bytes!(
-                    "../../../../../integration/g11-external-isolation/windows-x86_64-msvc/avenor-before-return.meridian"
-                ).as_slice(),
-                _ => panic!("Unknown native checkpoint {name}"),
+            Some(platform_checkpoints!("windows-x86_64-msvc"))
+        } else if cfg!(all(target_os = "linux", target_env = "gnu")) {
+            match std::env::consts::ARCH {
+                "aarch64" => Some(platform_checkpoints!("linux-aarch64-gnu")),
+                "x86_64" => Some(platform_checkpoints!("linux-x86_64-gnu")),
+                _ => None,
             }
-            };
-            ok(World::decode_saved_world(native))
-        } else if cfg!(all(
-            target_os = "linux",
-            target_arch = "aarch64",
-            target_env = "gnu"
-        )) {
-            let native: &[u8] = match name {
-                "avenor-before-loan.meridian" => include_bytes!(
-                    "../../../../../integration/g11-external-isolation/linux-aarch64-gnu/avenor-before-loan.meridian"
-                ).as_slice(),
-                "renas-primary-approach.meridian" => include_bytes!(
-                    "../../../../../integration/g11-external-isolation/linux-aarch64-gnu/renas-primary-approach.meridian"
-                ).as_slice(),
-                "renas-reserve-approach.meridian" => include_bytes!(
-                    "../../../../../integration/g11-external-isolation/linux-aarch64-gnu/renas-reserve-approach.meridian"
-                ).as_slice(),
-                "avenor-before-return.meridian" => include_bytes!(
-                    "../../../../../integration/g11-external-isolation/linux-aarch64-gnu/avenor-before-return.meridian"
-                ).as_slice(),
-                _ => panic!("Unknown Linux checkpoint {name}"),
-            };
-            ok(World::decode_saved_world(native))
         } else {
-            recorded
+            None
         };
+        let expected = native.map_or(recorded, |native| ok(World::decode_saved_world(native)));
         assert_eq!(ok(w.save_bytes()), ok(expected.save_bytes()), "{name}");
     };
     checkpoint("avenor-before-loan.meridian", &w);

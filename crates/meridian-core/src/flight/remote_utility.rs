@@ -146,7 +146,7 @@ impl Berths {
                 || dock.system() != SystemId::MAMANAR
                 || Some(dock.owner()) != world.commander_id()
                 || Some(dock.ship()) != world.player_ship_id()
-                || world.modular.rejects_utility_berth(dock)
+                || world.modular.rejects_historical_berth(dock)
                 || dock.tick() > world.state.tick
                 || dock.visit() <= prior.0
                 || dock.sequence() <= prior.1

@@ -70,6 +70,26 @@ pub(super) struct State {
 }
 
 impl State {
+    pub(super) fn step_growth(
+        &self,
+        previous: Option<crate::navigation::NavigationSnapshot>,
+        current: Option<crate::navigation::NavigationSnapshot>,
+        next: super::Snapshot,
+        motion: Option<super::solar::Motion>,
+    ) -> usize {
+        let Some(issue) = self.issues.last().filter(|i| i.close.is_none()) else {
+            return 0;
+        };
+        let Some(nav) = current.filter(|n| n.system == SystemId::RENAS) else {
+            return 0;
+        };
+        issue.encounter.step_growth(
+            previous.is_some_and(|n| n.visit == nav.visit),
+            nav.visit,
+            next,
+            motion,
+        )
+    }
     pub(super) fn step(
         &mut self,
         previous: Option<crate::navigation::NavigationSnapshot>,

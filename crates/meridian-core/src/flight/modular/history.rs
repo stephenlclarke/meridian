@@ -341,7 +341,7 @@ impl State {
     pub(in crate::flight) fn history_active(&self) -> bool {
         self.history.active()
     }
-    pub(in crate::flight) fn rejects_utility_berth(&self, dock: DockContext) -> bool {
+    pub(in crate::flight) fn rejects_historical_berth(&self, dock: DockContext) -> bool {
         self.history
             .berths
             .first()

@@ -3091,13 +3091,16 @@ fn external_isolation_commander_reviews_and_cockpit_meter_survive_cold_continue(
     );
     app.game_key(KeyCode::Enter);
     app.game_key(KeyCode::Enter);
-    for _ in 20..1200 {
+    for _ in 20..1199 {
         ok(app.game.world.step(Default::default()));
     }
-    ok(app.game.commit_feeder_transition());
+    let before_open = app.game.world.snapshot().tick;
+    ok(app.step_emp_frame(Default::default(), 2));
+    assert_eq!(app.game.world.snapshot().tick, before_open + 2);
     drop(app);
     let mut p = open(&directory.0);
     ok(p.continue_saved());
+    assert_eq!(p.world.snapshot().tick, before_open + 1);
     let m = p
         .world
         .feeder_meter(Feeder::Primary)
@@ -3134,6 +3137,11 @@ fn survey_commander_reviews_and_publishes_the_earned_avenor_save() {
         let frame = ok(app.docked_frame(10.0, |_| Some([640., 480.])))
             .unwrap_or_else(|| panic!("Commander screen"));
         assert!(frame.labels.iter().any(|label| label.text == title));
+        assert!(app.survey_review.is_some());
+        app.reset_input();
+        assert!(app.survey_review.is_none());
+        assert_eq!(ok(std::fs::read(&slot)), bytes);
+        assert!(app.commander_key(KeyCode::KeyY));
         assert!(app.commander_key(KeyCode::KeyB));
         assert_eq!(ok(std::fs::read(&slot)), bytes);
         assert!(app.commander_key(KeyCode::KeyY));

@@ -14,6 +14,10 @@ Fly back to Avenor and enter the port. In Commander details press **Shift+V**, t
 
 The continuous Rust regression drives a fresh stock commander and compares the save bytes at each checkpoint. Use a copy in an isolated profile.
 
+Ubuntu x86-64 uses the saves from the same test journey on Ubuntu 26.04.1
+with Rust 1.99.0. The [capture run](https://github.com/stephenlclarke/meridian/actions/runs/50087341049)
+verified all checkpoints by decoding and encoding them again.
+
 | Save | Position in the journey |
 | --- | --- |
 | `avenor-before-loan.meridian` | At Avenor before borrowing the programmer |

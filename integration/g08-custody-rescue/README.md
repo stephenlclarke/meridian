@@ -16,6 +16,10 @@ The frozen definition names both people and fixes the source, receiver, three st
 
 The continuous Rust test starts a stock commander, pays for the fittings, visits each port and compares six saves to the committed bytes. Open a copy in an isolated profile.
 
+Ubuntu x86-64 uses the saves from the same test journey on Ubuntu 26.04.1
+with Rust 1.99.0. The [capture run](https://github.com/stephenlclarke/meridian/actions/runs/50087341049)
+verified all checkpoints by decoding and encoding them again.
+
 | Save | Next action |
 | --- | --- |
 | `cedamar-before-accept.meridian` | Review DAIN’s incident at the source station. |

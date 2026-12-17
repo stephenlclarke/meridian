@@ -60,7 +60,7 @@ impl World {
     }
     pub(in crate::flight) fn check_step_combat_capacity(
         &self,
-        next: Snapshot,
+        step: (Snapshot, usize),
         navigation: Option<NavigationState>,
         prepared: &missiles::PreparedStep,
         traffic: Option<&(traffic::State, StationMarkets)>,
@@ -72,6 +72,7 @@ impl World {
         ),
         trade: Option<&navigation_trade::State>,
     ) -> Result<(), SaveError> {
+        let (next, warrant_growth) = step;
         let (damage, mining, emp, ecm) = resources;
         if self.commander_account.is_none() {
             return Ok(());
@@ -93,6 +94,7 @@ impl World {
                 .and_then(NavigationState::dock)
                 .is_some_and(|d| d.origin() == crate::navigation::DockOrigin::RemoteUtilityEntry);
         if !remote_entry
+            && warrant_growth == 0
             && *damage == self.damage
             && feeder_growth == 0
             && mining.unchanged_since(&self.mining)
@@ -157,6 +159,7 @@ impl World {
             .ok_or(SaveError::TooLarge)?;
         total = total
             .checked_add(feeder_growth)
+            .and_then(|n| n.checked_add(warrant_growth))
             .ok_or(SaveError::TooLarge)?;
         // A physical entry adds the actual supported main-station roster. The existing
         // airborne roster is absent. Rebinding changes no freight state or variable ID size.

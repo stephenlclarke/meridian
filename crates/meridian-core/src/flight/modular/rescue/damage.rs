@@ -125,11 +125,9 @@ impl World {
             .iter()
             .map(|h| (h.tick, h.facing, h.emission, h.weapon))
     }
-    pub(in crate::flight) fn rescue_hit_has_room(&self) -> bool {
-        self.modular.rescue_flight.damage.0.len() < LIMIT
-            && self
-                .encoded_current_size()
-                .is_ok_and(|n| n <= crate::save::MAX_SAVE_BYTES - 55)
+    pub(in crate::flight) fn rescue_hit_has_room(&self, remaining: usize) -> bool {
+        const HIT_SAVE_BYTES: usize = 3 * size_of::<u64>() + 3 + Sample::SAVE_BYTES;
+        self.modular.rescue_flight.damage.0.len() < LIMIT && remaining >= HIT_SAVE_BYTES
     }
     pub(in crate::flight) fn nearest_rescue_body(
         &self,
