@@ -3,7 +3,7 @@ import contextlib
 import hashlib
 from io import StringIO
 import json
-from math import hypot
+from math import hypot, sqrt
 from pathlib import Path
 import runpy
 import shutil
@@ -14,8 +14,12 @@ import tomllib
 import unittest
 from unittest import mock
 
+import measure_onager_air as air
 import prepare_onager_geometry as onager
 import verify_onager_geometry as proof
+from hull_contact_geometry import inside_y, lip_intersection, separating_planes
+from measure_goshawk_surface_fit import integer_source
+from vulture_mk_i_exact_fit import squared_distance
 
 
 class TestOnagerSources(unittest.TestCase):
@@ -98,14 +102,68 @@ class TestOnagerSources(unittest.TestCase):
     def test_controls_refuse_wrong_edges_and_missing_separation(self):
         lip = [(0, 0, 0), (4, 0, 0), (0, 4, 0)]
         with self.assertRaisesRegex(ValueError, 'no strict source lip crossing'):
-            proof.lip_intersection(lip, (0, 1, 0), 3, (1, -1))
+            lip_intersection(lip, (0, 1, 0), 3, (1, -1))
         top = [[(0, 1, 0), (4, 1, 0), (0, 1, 4)]]
         with self.assertRaisesRegex(ValueError, 'parity ray hit a source edge'):
-            proof.inside_y((0, 0, 0), top)
+            inside_y((0, 0, 0), top)
         with self.assertRaisesRegex(ValueError, 'left the source volume'):
-            proof.inside_y((1, 0, 1), top)
+            inside_y((1, 0, 1), top)
         with self.assertRaisesRegex(ValueError, 'misses a separating plane'):
-            proof.separating_planes([[(0, 0, 0), (2, 0, 0)]], [(1, 0, 0)], [(1, 0, 0)])
+            separating_planes([[(0, 0, 0), (2, 0, 0)]], [(1, 0, 0)], [(1, 0, 0)])
+
+    def fit_report(self, *arguments):
+        output = StringIO()
+        with mock.patch.object(sys, 'argv', [air.__file__, *arguments]), contextlib.redirect_stdout(output):
+            air.main()
+        return output.getvalue().encode()
+
+    def test_fit_driver_retains_each_committed_surface_bound(self):
+        expected = json.loads((proof.INTEGRATION / 'SURFACE-FIT.json').read_bytes())
+        measured = json.loads(self.fit_report())
+        self.assertEqual(measured['hull'], expected['hull'])
+        self.assertEqual(measured['nominalPaddingMetres'], expected['nominalPaddingMetres'])
+        # Nearest-point tie breaking can select an equally distant witness on another
+        # platform. Check the measured distance and the independently certified bounds.
+        self.assertEqual(list(measured['summary']), list(expected['summary']))
+        for lod, summary in measured['summary'].items():
+            reference = expected['summary'][lod]
+            self.assertEqual(summary['fullUpperMillimetres'], reference['fullUpperMillimetres'])
+            self.assertEqual(summary['largestSample']['certifiedLowerMillimetres'],
+                             reference['largestSample']['certifiedLowerMillimetres'])
+        for piece, reference in zip(measured['pieces'], expected['pieces'], strict=True):
+            with self.subTest(piece=reference['piece']):
+                self.assertEqual(piece['piece'], reference['piece'])
+                self.assertEqual(piece['exposedSamples'], reference['exposedSamples'])
+                comparisons = piece['sourceComparisons']
+                self.assertEqual(list(comparisons), list(reference['sourceComparisons']))
+                for lod, fit in comparisons.items():
+                    pinned = reference['sourceComparisons'][lod]
+                    self.assertEqual(fit['fullPieceSurfaceUpperMillimetres'],
+                                     pinned['fullPieceSurfaceUpperMillimetres'])
+                    self.assertAlmostEqual(fit['largestExposedSample']['metres'],
+                                           pinned['largestExposedSample']['metres'], delta=1e-12)
+
+    def test_original_difference_driver_certifies_the_same_separation(self):
+        expected = json.loads((proof.INTEGRATION / 'ORIGINAL-DIFFERENCE.json').read_bytes())
+        measured = json.loads(self.fit_report('--difference'))
+        vertices, _, _, meshes = air.load()
+        exact, scale, triangles = integer_source(vertices, meshes)
+        details = range(onager.DETAIL[0])
+        natives = range(details.stop, details.stop + onager.NATIVE[0])
+        self.assertEqual(list(measured), list(expected))
+        for lod, opposite in (('detailed', natives), ('native', details)):
+            with self.subTest(lod=lod):
+                row = measured[lod]
+                reference = expected[lod]
+                vertex, face = row['mandatoryOppositeSourceVertex'], row['nearestFace']
+                self.assertIn(vertex, opposite)
+                self.assertIn(face, range(len(triangles[lod])))
+                self.assertEqual(row['strictLowerMillimetres'], reference['strictLowerMillimetres'])
+                self.assertAlmostEqual(row['sampledMetres'], reference['sampledMetres'], delta=1e-12)
+                # The reported face may vary at a tie. Check its distance with integer geometry.
+                numerator, denominator = squared_distance(exact[vertex], triangles[lod][face])
+                self.assertAlmostEqual(sqrt(numerator / denominator) / scale,
+                                       row['sampledMetres'], delta=1e-12)
 
     def test_fit_contact_and_numerical_helper_pins(self):
         criteria = json.loads((proof.INTEGRATION / 'CRITERIA.json').read_bytes())
