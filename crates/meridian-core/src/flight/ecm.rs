@@ -379,7 +379,11 @@ impl World {
         extra_save_bytes: usize,
     ) -> Result<(), SaveError> {
         let feeder_growth = self.feeder_visit_growth(navigation);
-        if *candidate == self.ecm && extra_save_bytes == 0 && feeder_growth == 0 {
+        if navigation == self.navigation
+            && *candidate == self.ecm
+            && extra_save_bytes == 0
+            && feeder_growth == 0
+        {
             return Ok(());
         }
         let navigation_size = |navigation: Option<super::NavigationState>| {

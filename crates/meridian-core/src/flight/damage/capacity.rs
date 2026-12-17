@@ -194,7 +194,12 @@ impl World {
                 .checked_add(crate::navigation::CompletedJump::ENCODED_SIZE)
                 .ok_or(SaveError::TooLarge)?;
         }
-        if total > MAX_SAVE_BYTES {
+        let warrant_headroom = if warrant_growth > 0 {
+            crate::flight::warrant::RETURN_SAVE_HEADROOM
+        } else {
+            0
+        };
+        if total > MAX_SAVE_BYTES - warrant_headroom {
             return Err(SaveError::TooLarge);
         }
         Ok(())

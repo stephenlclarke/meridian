@@ -39,7 +39,7 @@
     },
     "flight/damage/capacity.rs": {
       "beforeSHA256": "61fd438dfaf9c8117fd2ef0097b7ed709f0cd0a0ebc3e8aa9c3f7f162e58e7ad",
-      "afterSHA256": "73fdf52303fa4f3e72054209d6e37d0402e14685c7607f08586e2eb8a42113d3",
+      "afterSHA256": "6bdde6ca08443b01953aad59881fc4c4aaf7917fc3290021f5bd00ebe8346f4f",
       "hunks": [
         {
           "offset": 2074,
@@ -60,6 +60,11 @@
           "offset": 5905,
           "before": "",
           "after": "            .and_then(|n| n.checked_add(warrant_growth))\n"
+        },
+        {
+          "offset": 7455,
+          "before": "        if total > MAX_SAVE_BYTES {\n",
+          "after": "        let warrant_headroom = if warrant_growth > 0 {\n            crate::flight::warrant::RETURN_SAVE_HEADROOM\n        } else {\n            0\n        };\n        if total > MAX_SAVE_BYTES - warrant_headroom {\n"
         }
       ]
     },

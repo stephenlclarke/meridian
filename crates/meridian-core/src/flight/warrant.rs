@@ -11,6 +11,9 @@ const INVALID: SaveError = SaveError::InvalidState("verified hostile warrant");
 const RECORD_LIMIT: usize = 128;
 // A complete save retains at most one active flight hour of warrant actor motion.
 const REPLAY_STEP_LIMIT: u64 = 60 * 60 * 60;
+// Leave room for a Renas berth and relaunch, the return jump and the Avenor
+// berth even if optional motion has filled the rest of the ordinary save.
+pub(super) const RETURN_SAVE_HEADROOM: usize = 640;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WarrantAction {
@@ -426,5 +429,52 @@ mod tests {
         let mut wire = Writer::new();
         w.warrant.issues[1].open.encode(&mut wire);
         assert_eq!(w.warrant.outcome_reserve_bytes(), wire.bytes.len() + 1);
+    }
+
+    #[test]
+    fn near_capacity_warrant_relaunch_leaves_room_to_return_and_withdraw() {
+        let bytes =
+            include_bytes!("../../../../integration/g06-verified-warrant/veteran-avenor.meridian");
+        let mut w = World::from_save_bytes(bytes).unwrap();
+        let issue = w.review_warrant(WarrantAction::Accept).unwrap();
+        w.publish_warrant(issue, |_| Ok::<_, String>(())).unwrap();
+        travel(&mut w, SystemId::RENAS);
+        assert!(w.warrant_actor().is_some());
+        for tick in 0..(crate::save::MAX_SAVE_BYTES / 22 + 1) {
+            w.step(crate::FlightInput {
+                roll: if tick % 2 == 0 { 0.002 } else { -0.002 },
+                ..Default::default()
+            })
+            .unwrap();
+            if w.warrant_actor().is_none() {
+                break;
+            }
+        }
+        assert!(w.warrant_actor().is_none());
+        let remaining = crate::save::MAX_SAVE_BYTES - w.encoded_current_size().unwrap();
+        assert!((RETURN_SAVE_HEADROOM..RETURN_SAVE_HEADROOM + 22).contains(&remaining));
+
+        super::super::missiles::tests::dock(&mut w);
+        super::super::practice::tests::launch(&mut w);
+        assert!(w.warrant_actor().is_none());
+        w.request_jump(SystemId::AVENOR, w.snapshot().tick).unwrap();
+        // The pending return cut must still fit the same ordinary save.
+        w.save_bytes().unwrap();
+        let duration = w
+            .snapshot()
+            .navigation
+            .unwrap()
+            .travel
+            .unwrap()
+            .remaining_ticks;
+        for _ in 0..duration {
+            w.step(crate::FlightInput::default()).unwrap();
+        }
+        super::super::missiles::tests::dock(&mut w);
+        let withdraw = w.review_warrant(WarrantAction::Withdraw).unwrap();
+        w.publish_warrant(withdraw, |_| Ok::<_, String>(()))
+            .unwrap();
+        let cold = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();
+        assert!(cold.review_warrant(WarrantAction::Withdraw).is_none());
     }
 }
