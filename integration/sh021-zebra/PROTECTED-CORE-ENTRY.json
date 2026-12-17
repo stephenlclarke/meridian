@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "sh021-zebra",
+  "undoBefore": [
+    "sh018-onager",
+    "sh020-crow-prototype",
+    "sh009-goshawk-mk2",
+    "player-laser-fittings",
+    "sh170-caracara-mk-ii",
+    "bonded-freight",
+    "sh026-harrier",
+    "sh027-ibex",
+    "sh029-okapi",
+    "sh032-panther-explorer",
+    "sh037-vulture-mk-i"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/sh021-zebra/PROTECTED-CORE-INVERSE.json",
+  "sha256": "6e7e5312b652a902083419188b2f1cab57339ea86b4b63bdca3db3be457169be",
+  "base": "05d135103ca6f9cf86f8ed3661a36e148179752d",
+  "label": "Zebra controlled approach and hull"
+}

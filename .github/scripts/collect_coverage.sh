@@ -5,7 +5,7 @@ set -euo pipefail
 # Relative source paths in .coveragerc let us combine both coverage databases.
 mkdir -p coverage
 run_python_suite() {
-  python -B -m coverage run --parallel-mode -m unittest discover -s tools -p 'test_*.py' -v
+  COVERAGE_CORE=sysmon python -B -m coverage run --parallel-mode -m unittest discover -s tools -p 'test_*.py' -v
 }
 
 run_rust_suite() {
