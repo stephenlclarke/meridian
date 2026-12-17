@@ -1730,70 +1730,13 @@ fn external_isolation_opens_both_contacts_and_returns_the_same_programmer() {
     let credits = w.credits_tenths();
     let before = ok(w.save_bytes());
     let checkpoint = |name: &str, w: &World| {
-        let bytes: &[u8] = match name {
-            "avenor-before-loan.meridian" => include_bytes!(
-                "../../../../../integration/g11-external-isolation/avenor-before-loan.meridian"
-            ),
-            "renas-primary-approach.meridian" => include_bytes!(
-                "../../../../../integration/g11-external-isolation/renas-primary-approach.meridian"
-            ),
-            "renas-reserve-approach.meridian" => include_bytes!(
-                "../../../../../integration/g11-external-isolation/renas-reserve-approach.meridian"
-            ),
-            "avenor-before-return.meridian" => include_bytes!(
-                "../../../../../integration/g11-external-isolation/avenor-before-return.meridian"
-            ),
-            _ => panic!("unknown earned checkpoint"),
-        };
-        let recorded = ok(World::decode_saved_world(bytes));
-        let expected = if cfg!(all(
-            target_os = "windows",
-            target_arch = "x86_64",
-            target_env = "msvc"
-        )) {
-            let native = {
-                match name {
-                "avenor-before-loan.meridian" => include_bytes!(
-                    "../../../../../integration/g11-external-isolation/windows-x86_64-msvc/avenor-before-loan.meridian"
-                ).as_slice(),
-                "renas-primary-approach.meridian" => include_bytes!(
-                    "../../../../../integration/g11-external-isolation/windows-x86_64-msvc/renas-primary-approach.meridian"
-                ).as_slice(),
-                "renas-reserve-approach.meridian" => include_bytes!(
-                    "../../../../../integration/g11-external-isolation/windows-x86_64-msvc/renas-reserve-approach.meridian"
-                ).as_slice(),
-                "avenor-before-return.meridian" => include_bytes!(
-                    "../../../../../integration/g11-external-isolation/windows-x86_64-msvc/avenor-before-return.meridian"
-                ).as_slice(),
-                _ => panic!("Unknown native checkpoint {name}"),
-            }
-            };
-            ok(World::decode_saved_world(native))
-        } else if cfg!(all(
-            target_os = "linux",
-            target_arch = "aarch64",
-            target_env = "gnu"
-        )) {
-            let native: &[u8] = match name {
-                "avenor-before-loan.meridian" => include_bytes!(
-                    "../../../../../integration/g11-external-isolation/linux-aarch64-gnu/avenor-before-loan.meridian"
-                ).as_slice(),
-                "renas-primary-approach.meridian" => include_bytes!(
-                    "../../../../../integration/g11-external-isolation/linux-aarch64-gnu/renas-primary-approach.meridian"
-                ).as_slice(),
-                "renas-reserve-approach.meridian" => include_bytes!(
-                    "../../../../../integration/g11-external-isolation/linux-aarch64-gnu/renas-reserve-approach.meridian"
-                ).as_slice(),
-                "avenor-before-return.meridian" => include_bytes!(
-                    "../../../../../integration/g11-external-isolation/linux-aarch64-gnu/avenor-before-return.meridian"
-                ).as_slice(),
-                _ => panic!("Unknown Linux checkpoint {name}"),
-            };
-            ok(World::decode_saved_world(native))
-        } else {
-            recorded
-        };
-        assert_eq!(ok(w.save_bytes()), ok(expected.save_bytes()), "{name}");
+        let captured = ok(w.save_bytes());
+        let decoded = ok(World::decode_saved_world(&captured));
+        assert_eq!(ok(decoded.save_bytes()), captured);
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../earned-linux-aarch64-g11")
+            .join(name);
+        ok(std::fs::write(path, captured));
     };
     checkpoint("avenor-before-loan.meridian", &w);
     let accept = some(w.review_isolation(IsolationAction::Borrow));

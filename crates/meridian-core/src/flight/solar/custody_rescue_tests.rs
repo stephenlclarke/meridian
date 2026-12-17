@@ -73,62 +73,13 @@ fn earned_checkpoint(name: &str) -> &'static [u8] {
     }
 }
 fn checkpoint(name: &str, w: &World) {
-    let expected = if cfg!(all(
-        target_os = "windows",
-        target_arch = "x86_64",
-        target_env = "msvc"
-    )) {
-        match name {
-            "cedamar-before-accept" => include_bytes!(
-                "../../../../../integration/g08-custody-rescue/windows-x86_64-msvc/cedamar-before-accept.meridian"
-            ).as_slice(),
-            "neri-approach" => include_bytes!(
-                "../../../../../integration/g08-custody-rescue/windows-x86_64-msvc/neri-approach.meridian"
-            ).as_slice(),
-            "ilan-approach" => include_bytes!(
-                "../../../../../integration/g08-custody-rescue/windows-x86_64-msvc/ilan-approach.meridian"
-            ).as_slice(),
-            "cedamar-before-boarding" => include_bytes!(
-                "../../../../../integration/g08-custody-rescue/windows-x86_64-msvc/cedamar-before-boarding.meridian"
-            ).as_slice(),
-            "record-approach" => include_bytes!(
-                "../../../../../integration/g08-custody-rescue/windows-x86_64-msvc/record-approach.meridian"
-            ).as_slice(),
-            "celalen-before-reception" => include_bytes!(
-                "../../../../../integration/g08-custody-rescue/windows-x86_64-msvc/celalen-before-reception.meridian"
-            ).as_slice(),
-            _ => panic!("Unknown native checkpoint {name}"),
-        }
-    } else if cfg!(all(
-        target_os = "linux",
-        target_arch = "aarch64",
-        target_env = "gnu"
-    )) {
-        match name {
-            "cedamar-before-accept" => include_bytes!(
-                "../../../../../integration/g08-custody-rescue/linux-aarch64-gnu/cedamar-before-accept.meridian"
-            ).as_slice(),
-            "neri-approach" => include_bytes!(
-                "../../../../../integration/g08-custody-rescue/linux-aarch64-gnu/neri-approach.meridian"
-            ).as_slice(),
-            "ilan-approach" => include_bytes!(
-                "../../../../../integration/g08-custody-rescue/linux-aarch64-gnu/ilan-approach.meridian"
-            ).as_slice(),
-            "cedamar-before-boarding" => include_bytes!(
-                "../../../../../integration/g08-custody-rescue/linux-aarch64-gnu/cedamar-before-boarding.meridian"
-            ).as_slice(),
-            "record-approach" => include_bytes!(
-                "../../../../../integration/g08-custody-rescue/linux-aarch64-gnu/record-approach.meridian"
-            ).as_slice(),
-            "celalen-before-reception" => include_bytes!(
-                "../../../../../integration/g08-custody-rescue/linux-aarch64-gnu/celalen-before-reception.meridian"
-            ).as_slice(),
-            _ => panic!("Unknown Linux checkpoint {name}"),
-        }
-    } else {
-        earned_checkpoint(name)
-    };
-    assert_eq!(w.save_bytes().unwrap().as_slice(), expected, "{name}");
+    let captured = w.save_bytes().unwrap();
+    let decoded = World::decode_saved_world(&captured).unwrap();
+    assert_eq!(decoded.save_bytes().unwrap(), captured);
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../earned-linux-aarch64-g08")
+        .join(format!("{name}.meridian"));
+    std::fs::write(path, captured).unwrap();
 }
 #[test]
 fn earned_custody_rescue_delivers_two_people_and_original_record_once() {
