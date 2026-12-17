@@ -24,6 +24,7 @@ struct Body {
 struct Sortie {
     visit: u64,
     tick: u64,
+    end_tick: u64,
     opening: MotionFrame,
     motions: Vec<(Motion, u32)>,
 }
@@ -84,18 +85,14 @@ impl Body {
     }
 }
 impl Sortie {
-    fn end(&self) -> Option<u64> {
-        self.motions
-            .iter()
-            .try_fold(self.tick, |t, (_, steps)| t.checked_add(u64::from(*steps)))
-    }
     fn extends_run(&self, motion: Motion) -> bool {
         self.motions
             .last()
             .is_some_and(|&(last, count)| last == motion && count < u32::MAX)
     }
 
-    fn record(&mut self, motion: Motion) {
+    fn record(&mut self, motion: Motion, tick: u64) {
+        self.end_tick = tick;
         if self.extends_run(motion)
             && let Some((_, count)) = self.motions.last_mut()
         {
@@ -146,12 +143,13 @@ impl Encounter {
         if next.mode != FlightMode::Flight {
             return Step::Idle;
         }
-        if self.sorties.last().is_some_and(|s| s.visit == visit) {
-            return motion
-                .filter(|_| prev_entered)
-                .map_or(Step::Idle, Step::Continue);
+        match self.sorties.last().filter(|s| s.visit == visit) {
+            Some(sortie) if prev_entered && sortie.end_tick.checked_add(1) == Some(next.tick) => {
+                motion.map_or(Step::Idle, Step::Continue)
+            }
+            None if !prev_entered => Step::Admit,
+            _ => Step::Idle,
         }
-        Step::Admit
     }
 
     pub(super) fn step_growth(
@@ -166,6 +164,7 @@ impl Encounter {
             Step::Admit => Sortie {
                 visit,
                 tick: next.tick,
+                end_tick: next.tick,
                 opening: next.into(),
                 motions: Vec::new(),
             }
@@ -186,10 +185,10 @@ impl Encounter {
         visit: u64,
         next: Snapshot,
         motion: Option<Motion>,
-    ) -> Result<(), SaveError> {
+    ) -> Result<bool, SaveError> {
         let step = self.next_step(prev_entered, visit, next, motion);
         if matches!(step, Step::Idle) {
-            return Ok(());
+            return Ok(false);
         }
         let frame = MotionFrame::from(next);
         let player = frame.pose().ok_or(INVALID)?;
@@ -199,7 +198,7 @@ impl Encounter {
                 Arc::make_mut(&mut self.sorties)
                     .last_mut()
                     .ok_or(INVALID)?
-                    .record(motion);
+                    .record(motion, next.tick);
                 body.advance(player);
             }
             Step::Admit => {
@@ -207,19 +206,20 @@ impl Encounter {
                 Arc::make_mut(&mut self.sorties).push(Sortie {
                     visit,
                     tick: next.tick,
+                    end_tick: next.tick,
                     opening: frame,
                     motions: Vec::new(),
                 });
             }
             Step::Idle => {}
         }
-        Ok(())
+        Ok(matches!(step, Step::Continue(_)))
     }
     fn historical(&self, world: &World, visit: u64, tick: u64) -> Option<Body> {
         let mut body = None;
         for s in self.sorties.iter() {
             let value = body.get_or_insert(Body::admitted(s.opening.pose()?));
-            let end = s.end()?;
+            let end = s.end_tick;
             if s.visit == visit {
                 if !(s.tick..=end).contains(&tick) {
                     return None;
@@ -237,12 +237,13 @@ impl Encounter {
             s.encode(w);
         }
     }
-    pub(super) fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
+    pub(super) fn decode(r: &mut Reader<'_>, remaining_steps: &mut u64) -> Result<Self, SaveError> {
         let mut sorties = vec![];
         for _ in 0..r.u16()? {
             let visit = r.u64()?;
             let tick = r.u64()?;
             let opening = MotionFrame::decode(r)?;
+            let mut end_tick = tick;
             let mut motions = vec![];
             for _ in 0..r.u16()? {
                 let m = Motion::decode(r)?;
@@ -250,11 +251,14 @@ impl Encounter {
                 if n == 0 {
                     return Err(INVALID);
                 }
+                *remaining_steps = remaining_steps.checked_sub(u64::from(n)).ok_or(INVALID)?;
+                end_tick = end_tick.checked_add(u64::from(n)).ok_or(INVALID)?;
                 motions.push((m, n));
             }
             sorties.push(Sortie {
                 visit,
                 tick,
+                end_tick,
                 opening,
                 motions,
             });
@@ -269,7 +273,7 @@ impl Encounter {
         let mut prior_visit = issue.open.dock.visit();
         let mut body = None;
         for s in self.sorties.iter() {
-            let end = s.end().ok_or(INVALID)?;
+            let end = s.end_tick;
             if s.visit <= prior_visit
                 || s.tick <= last
                 || end > w.state.tick
@@ -310,8 +314,11 @@ impl World {
         if owner.system != SystemId::RENAS
             || self.state.mode != FlightMode::Flight
             || issue.close.is_some()
-            || issue.encounter.sorties.last()?.visit != owner.visit
         {
+            return None;
+        }
+        let sortie = issue.encounter.sorties.last()?;
+        if sortie.visit != owner.visit || sortie.end_tick != self.state.tick {
             return None;
         }
         let body = issue.encounter.current?;
@@ -397,5 +404,29 @@ mod tests {
                 .unwrap_or_else(|error| panic!("{error:?}"));
             assert_eq!(encoded_len(&encounter) - start, expected);
         }
+    }
+
+    #[test]
+    fn compressed_warrant_motion_cannot_exceed_the_shared_replay_budget() {
+        let mut wire = Writer::new();
+        wire.u16(1);
+        let motion = Motion::Active(FlightInput::default());
+        Sortie {
+            visit: 3,
+            tick: 20,
+            end_tick: 20 + u64::from(u32::MAX),
+            opening: MotionFrame {
+                position: [0.0; 3],
+                speed: 0.0,
+                orientation: [0.0, 0.0, 0.0, 1.0],
+            },
+            motions: vec![(motion, u32::MAX)],
+        }
+        .encode(&mut wire);
+        let mut remaining = super::super::REPLAY_STEP_LIMIT;
+        assert!(matches!(
+            Encounter::decode(&mut Reader::new(&wire.bytes), &mut remaining),
+            Err(INVALID)
+        ));
     }
 }

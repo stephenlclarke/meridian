@@ -250,7 +250,22 @@ impl World {
             None,
         )
     }
+    pub(in crate::flight) fn current_utility_present(&self) -> bool {
+        self.combat_identity()
+            .is_some_and(|owner| owner.system == SystemId::MAMANAR)
+            && self
+                .remote_utility_energy_hundredths()
+                .is_some_and(|hp| hp > 0)
+    }
+
+    pub(in crate::flight) fn utility_admitted_by(&self, tick: u64) -> bool {
+        self.utility_birth.is_some_and(|birth| birth.tick() <= tick)
+    }
+
     pub(in crate::flight) fn utility_alive_at_world_tick(&self, tick: u64) -> bool {
+        if !self.utility_admitted_by(tick) {
+            return false;
+        }
         // Structural loss is permanent; the only event that can reach zero is a physical hit.
         let latest_laser = self
             .utility_condition

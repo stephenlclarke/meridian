@@ -28,6 +28,8 @@ impl Contact {
             || self.tick > world.state.tick
             || self.clock > self.tick
             || self.clock > world.combat.physical_tick()
+            || (world.damage.enabled()
+                && world.damage.berth_clock(self.dock.sequence()) != Some(self.clock))
             || world
                 .jump_journal
                 .visit_origin(self.dock.visit())

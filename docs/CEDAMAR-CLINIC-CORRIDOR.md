@@ -34,4 +34,8 @@ From Avenor, select Navidor (G01-S164), then Orvia (G01-S128), then Mamanar (G01
 
 Launch from Mamanar’s main orbital and fly 6 km along the negative Y axis to Dhole Haven. Approach its positive-Z door from outside. Align with the station’s up axis, level the ship and cross the opening below 144 m/s. The physical check uses the 512-face installed mesh and the current carrier. The remote berth appears as **Docked at Dhole Haven utility**. Continue restores that berth, and Launch departs from its own door.
 
+Dhole Haven applies the fitted drive’s mass lock while the utility is intact.
+If you Continue an older commander already in Mamanar, leave the system and
+jump back to admit the utility and its engineer.
+
 The core regression flies this route with an earned SH025. It checks the cold berth and departure. Field-relief property, engineer inspection and payment require separate service acceptance. The existing station Showroom has its own inspection evidence.

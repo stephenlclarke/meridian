@@ -528,6 +528,7 @@ pub(super) fn replay_motion<'a>(
     let contact = data
         .station_contact(
             anchor.system == crate::navigation::SystemId::MAMANAR
+                && world.utility_admitted_by(anchor.tick)
                 && world.utility_energy_at(anchor.clock) > 0,
             before,
             after,

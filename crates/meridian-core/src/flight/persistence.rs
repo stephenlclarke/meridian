@@ -306,8 +306,14 @@ impl World {
             &self.flight_reception,
             &Commerce::current(self),
         )
-        .map(|w| w.bytes.len() + 8 + self.defensive.remaining_bytes())
+        .map(|w| w.bytes.len() + 8 + self.ordinary_save_reserve())
     }
+    fn ordinary_save_reserve(&self) -> usize {
+        self.defensive.remaining_bytes()
+            + self.cold_chain.outcome_reserve_bytes()
+            + self.seeds.outcome_reserve_bytes()
+    }
+
     pub(super) fn ordinary_save_has_room(&self, growth: usize) -> bool {
         self.encoded_current_size().is_ok_and(|size| {
             crate::save::MAX_SAVE_BYTES
@@ -842,7 +848,7 @@ impl World {
             }
         }
         // The checksum remains part of the original fixed ordinary budget.
-        if w.bytes.len() + 8 + self.defensive.remaining_bytes() > MAX_SAVE_BYTES {
+        if w.bytes.len() + 8 + self.ordinary_save_reserve() > MAX_SAVE_BYTES {
             return Err(SaveError::TooLarge);
         }
         Ok(w)
@@ -1279,7 +1285,7 @@ impl World {
             let migrated = base_end - (r.consumed() - start)
                 + 2
                 + super::measured_extraction::SAVE_RECORD_BYTES;
-            if migrated + 8 + candidate.defensive.remaining_bytes() > MAX_SAVE_BYTES {
+            if migrated + 8 + candidate.ordinary_save_reserve() > MAX_SAVE_BYTES {
                 return Err(SaveError::TooLarge);
             }
             tag = next_tag(&mut r)?;
@@ -1437,7 +1443,7 @@ impl World {
             solar.initialize_legacy_origin(&candidate)?;
             candidate.solar = solar;
         }
-        if base_end + 8 + candidate.defensive.remaining_bytes() > MAX_SAVE_BYTES {
+        if base_end + 8 + candidate.ordinary_save_reserve() > MAX_SAVE_BYTES {
             return Err(SaveError::TooLarge);
         }
         let nav = candidate.validate_saved_world(

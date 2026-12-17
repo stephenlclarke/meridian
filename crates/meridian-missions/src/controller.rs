@@ -256,9 +256,20 @@ impl PendingTransition {
     pub fn candidate(&self) -> &Instance {
         &self.candidate
     }
+    fn matches_storage(&self, current: &Instance) -> bool {
+        self.before == *current
+            && self.before.data.same_wire_value(&current.data)
+            && self
+                .before
+                .pending
+                .iter()
+                .zip(&current.pending)
+                .all(|(before, now)| before.value.same_wire_value(&now.value))
+    }
+
     /// Storage-only commit. A dialogue proposal requires the real native adapter, never this method.
     pub fn commit_storage(self, current: &mut Instance) -> Result<(), Error> {
-        if *current != self.before {
+        if !self.matches_storage(current) {
             return Err(Error::Stale);
         }
         if self
@@ -278,7 +289,7 @@ impl PendingTransition {
         current: &mut Instance,
         publish: impl FnOnce(&[u8]) -> Result<(), Error>,
     ) -> Result<(), Error> {
-        if *current != self.before {
+        if !self.matches_storage(current) {
             return Err(Error::Stale);
         }
         if self
@@ -324,4 +335,29 @@ fn parse_action(command: Value, pack: &Pack) -> Result<Action, Error> {
     } else {
         Action::DialogueOffer(text.to_owned())
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn signed_zero_does_not_bind_another_instances_storage_transition() {
+        let pack = Pack::bundled_flight_reception().unwrap_or_else(|error| panic!("{error:?}"));
+        let mut before = Instance::new(&pack);
+        before.data = Value::map([("zero", Value::Number(-0.0))]);
+        let transition = || PendingTransition {
+            before: before.clone(),
+            candidate: before.clone(),
+            actions: Vec::new(),
+        };
+        let mut other = before.clone();
+        other.data = Value::map([("zero", Value::Number(0.0))]);
+        assert_eq!(transition().commit_storage(&mut other), Err(Error::Stale));
+        assert_eq!(
+            transition().publish_storage(&mut other, |_| panic!("stale publisher ran")),
+            Err(Error::Stale)
+        );
+        assert!(transition().commit_storage(&mut before.clone()).is_ok());
+    }
 }

@@ -17,6 +17,22 @@ pub enum Value {
     Map(BTreeMap<String, Value>),
 }
 impl Value {
+    pub(crate) fn same_wire_value(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Number(a), Self::Number(b)) => a.to_bits() == b.to_bits(),
+            (Self::Array(a), Self::Array(b)) => {
+                a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.same_wire_value(b))
+            }
+            (Self::Map(a), Self::Map(b)) => {
+                a.len() == b.len()
+                    && a.iter()
+                        .zip(b)
+                        .all(|((a_key, a), (b_key, b))| a_key == b_key && a.same_wire_value(b))
+            }
+            _ => self == other,
+        }
+    }
+
     pub fn map(entries: impl IntoIterator<Item = (impl Into<String>, Value)>) -> Self {
         Self::Map(entries.into_iter().map(|(k, v)| (k.into(), v)).collect())
     }

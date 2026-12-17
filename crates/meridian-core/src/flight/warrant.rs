@@ -9,6 +9,8 @@ pub use encounter::WarrantActor;
 pub const PAYMENT_TENTHS: u32 = 11_200;
 const INVALID: SaveError = SaveError::InvalidState("verified hostile warrant");
 const RECORD_LIMIT: usize = 128;
+// A complete save retains at most one active flight hour of warrant actor motion.
+const REPLAY_STEP_LIMIT: u64 = 60 * 60 * 60;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WarrantAction {
@@ -67,6 +69,7 @@ struct Issue {
 #[derive(Clone, Default, Debug)]
 pub(super) struct State {
     issues: Vec<Issue>,
+    motion_steps: u64,
 }
 
 impl State {
@@ -77,6 +80,9 @@ impl State {
         next: super::Snapshot,
         motion: Option<super::solar::Motion>,
     ) -> usize {
+        if self.motion_steps >= REPLAY_STEP_LIMIT {
+            return 0;
+        }
         let Some(issue) = self.issues.last().filter(|i| i.close.is_none()) else {
             return 0;
         };
@@ -97,18 +103,24 @@ impl State {
         next: super::Snapshot,
         motion: Option<super::solar::Motion>,
     ) -> Result<(), SaveError> {
+        if self.motion_steps >= REPLAY_STEP_LIMIT {
+            return Ok(());
+        }
         let Some(issue) = self.issues.last_mut().filter(|i| i.close.is_none()) else {
             return Ok(());
         };
         let Some(nav) = current.filter(|n| n.system == SystemId::RENAS) else {
             return Ok(());
         };
-        issue.encounter.step(
+        if issue.encounter.step(
             previous.is_some_and(|n| n.visit == nav.visit),
             nav.visit,
             next,
             motion,
-        )
+        )? {
+            self.motion_steps += 1;
+        }
+        Ok(())
     }
     pub(super) fn empty(&self) -> bool {
         self.issues.is_empty()
@@ -160,10 +172,11 @@ impl State {
         if !(1..=RECORD_LIMIT).contains(&count) {
             return Err(INVALID);
         }
+        let mut remaining_steps = REPLAY_STEP_LIMIT;
         let issues = (0..count)
             .map(|_| {
                 Ok(Issue {
-                    encounter: encounter::Encounter::decode(r)?,
+                    encounter: encounter::Encounter::decode(r, &mut remaining_steps)?,
                     open: Posting::decode(r)?,
                     laser: r.u64()?,
                     fuel: r.u16()?,
@@ -171,7 +184,10 @@ impl State {
                 })
             })
             .collect::<Result<_, SaveError>>()?;
-        Ok(Self { issues })
+        Ok(Self {
+            issues,
+            motion_steps: REPLAY_STEP_LIMIT - remaining_steps,
+        })
     }
     pub(super) fn validate(&self, world: &World) -> Result<(), SaveError> {
         let mut previous = None;

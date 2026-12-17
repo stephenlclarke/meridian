@@ -1354,10 +1354,30 @@ fn earned_mamanar_main(with_materials: bool) -> World {
 #[test]
 fn mamanar_remote_utility_requires_a_separate_physical_entry_and_relaunches_at_its_own_berth() {
     let mut world = earned_mamanar_main(false);
+    let mut legacy = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    legacy.utility_birth = None;
+    let legacy = World::from_save_bytes(&legacy.save_bytes().unwrap()).unwrap();
+    assert!(!legacy.current_utility_present());
+    assert!(legacy.remote_utility_resident().is_none());
+
     fly_to_remote_utility(&mut world);
     launch(&mut world);
     assert_eq!(world.snapshot().position[1], -6000.0);
-    World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    let mut cold = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+
+    // Isolate the command boundary around the admitted utility. These positions
+    // exercise the distance check only and never enter persisted flight history.
+    let tick = cold.snapshot().tick;
+    cold.state.position = [0.0, -6000.0, 100.0];
+    assert_eq!(
+        cold.request_jump(SystemId::CELALEN, tick),
+        Err(crate::navigation::NavigationError::MassLocked)
+    );
+    cold.state.position[2] = 601.0;
+    assert_ne!(
+        cold.request_jump(SystemId::CELALEN, tick),
+        Err(crate::navigation::NavigationError::MassLocked)
+    );
 }
 fn fly_to_remote_utility(world: &mut World) {
     let main = world.current_dock_context().unwrap();
@@ -1591,7 +1611,7 @@ fn senn_permit_binds_paid_fit_and_reserves_one_tonne_across_continue() {
     cancelled.prepare_recorder(review).unwrap().commit();
     assert_eq!(cancelled.service_snapshot().unwrap().used_tonnes, before);
     assert!(cancelled.review_recorder(RecorderAction::Permit).is_err());
-    journey_by_clinic_corridor(&mut w, SystemId::CELALEN);
+    journey_to_orbital(&mut w, SystemId::CELALEN, true);
     assert!(w.review_recorder(RecorderAction::Cancel).is_err());
     launch(&mut w);
     assert!(w.recorder_encounter().is_some());
@@ -1619,11 +1639,22 @@ fn senn_permit_binds_paid_fit_and_reserves_one_tonne_across_continue() {
         "recorder scan pose {:?}",
         w.snapshot()
     );
+    let before_discard = w.save_bytes().unwrap();
     drop(w.prepare_recorder_observation().unwrap());
-    assert!(!w.recorder_identified());
+    w.discard_recorder_observation();
+    assert_eq!(w.save_bytes().unwrap(), before_discard);
+    assert!(!w.recorder_observation_pending() && !w.recorder_identified());
+    w.step(FlightInput::default()).unwrap();
     w.prepare_recorder_observation().unwrap().commit();
     assert!(w.recorder_identified() && !w.recorder_aboard());
     w = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();
+    let mut departing = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();
+    departing
+        .request_jump(SystemId::CEDAMAR, departing.snapshot().tick)
+        .unwrap();
+    assert!(departing.recorder_encounter().is_none());
+    departing.step(FlightInput::default()).unwrap();
+    assert!(!departing.recorder_observation_pending() && !departing.recorder_aboard());
     let mut lost = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();
     let cash_before_loss = lost.credits_tenths();
     for _ in 0..7 {

@@ -1,3 +1,7 @@
+# The shared-lock catalogue pins the workspace lock and member manifests.
+Cargo.lock text eol=lf
+/crates/meridian-*/Cargo.toml text eol=lf
+
 # Original mission pack resources are authenticated by their raw bytes.
 crates/meridian-mission-content/packs/** -text
 
@@ -762,6 +766,7 @@ integration/sh009-goshawk-mk2/*.json text eol=lf
 tools/measure_sh009_air.py text eol=lf
 integration/c01-charter-inquiry/charter-archive-observations.json -text
 integration/c01-charter-inquiry/recovery-policy.json -text
+integration/w06-charter-inquiry/REGISTERED-MODEL.json -text
 
 integration/g13-mutual-contribution/cedamar-arrival.meridian -text
 integration/g11-external-isolation/enclosure.json -text

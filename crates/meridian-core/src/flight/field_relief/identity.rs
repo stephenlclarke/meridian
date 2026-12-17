@@ -40,6 +40,10 @@ impl Birth {
     pub(super) fn clock(self) -> u64 {
         self.clock
     }
+
+    pub(super) fn tick(self) -> u64 {
+        self.tick
+    }
     pub(in crate::flight) const EXTENSION_BYTES: usize = 8 + 4 * 8;
     pub(in crate::flight) fn admitted(owner: u64, visit: u64, tick: u64, clock: u64) -> Self {
         Self {

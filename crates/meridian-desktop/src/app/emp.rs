@@ -106,7 +106,8 @@ impl App {
                 true
             }
             Err(message) => {
-                self.notice.set(message);
+                self.game.world.discard_recorder_observation();
+                self.notice.warn(message);
                 false
             }
         }

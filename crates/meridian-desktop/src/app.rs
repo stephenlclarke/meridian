@@ -2524,7 +2524,7 @@ impl App {
                                 .game
                                 .world
                                 .remote_utility_energy_hundredths()
-                                .is_none_or(|hp| hp > 0),
+                                .is_some_and(|hp| hp > 0),
                             remote_dock,
                             pose,
                             port,

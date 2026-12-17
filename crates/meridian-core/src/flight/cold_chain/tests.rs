@@ -29,6 +29,10 @@ fn ordinary_clinic_custody_and_reception_survive_earned_flight_and_continue() {
     journey_by_clinic_corridor(&mut world, SystemId::CELALEN);
     assert!(world.review_clinic(ClinicAction::Receive(1)).is_err());
     let original_pickup = world.cold_chain.samples[0].pickup;
+    assert_eq!(world.cold_chain.outcome_reserve_bytes(), 48);
+    world.cold_chain.samples[0].pickup.clock += 1;
+    assert!(world.save_bytes().is_err());
+    world.cold_chain.samples[0].pickup = original_pickup;
     world.cold_chain.samples[0].pickup.dock = world.current_dock_context().unwrap();
     assert!(world.save_bytes().is_err());
     world.cold_chain.samples[0].pickup = original_pickup;

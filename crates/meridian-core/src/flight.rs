@@ -518,10 +518,15 @@ impl World {
             .station
             .ok_or(NavigationError::StationUnavailable)?;
         let position = self.state.position.map(f64::from);
-        let center = station.pose.position;
-        let distance = (position[0] - center.x)
-            .hypot(position[1] - center.y)
-            .hypot(position[2] - center.z);
+        let distance_to = |center: crate::docking::Vec3| {
+            (position[0] - center.x)
+                .hypot(position[1] - center.y)
+                .hypot(position[2] - center.z)
+        };
+        let mut distance = distance_to(station.pose.position);
+        if self.current_utility_present() {
+            distance = distance.min(distance_to(crate::station::remote_utility::OFFSET));
+        }
         let account = self
             .commander_account
             .as_ref()
@@ -911,9 +916,9 @@ impl World {
                     }),
                 );
             }
-            if let Some(nav) = self.state.navigation
+            if let Some(owner) = self.combat_identity()
                 && !self.recorder_motion_clear(
-                    nav.system,
+                    owner.system,
                     next.tick,
                     data,
                     before,
@@ -956,10 +961,7 @@ impl World {
                 );
             }
             use crate::station::remote_utility::Contact;
-            let utility = self.utility_energy_at(self.combat.physical_tick()) > 0
-                && self
-                    .navigation
-                    .is_some_and(|n| n.snapshot(0).system == crate::navigation::SystemId::MAMANAR);
+            let utility = self.current_utility_present();
             let contact = data
                 .station_contact(
                     utility,
@@ -1285,18 +1287,27 @@ impl World {
         let warrant_growth = self
             .warrant
             .step_growth(previous_route, next_route, next, motion);
-        self.check_step_combat_capacity(
-            (next, warrant_growth),
-            navigation,
-            &prepared,
-            traffic.as_ref(),
-            (&damage, &mining, &emp.state, &ecm),
-            navigation_trade.as_ref(),
-        )
-        .map_err(|_| StepError::TickOverflow)?;
-        self.warrant
-            .step(previous_route, next_route, next, motion)
-            .map_err(|_| StepError::NonFiniteState)?;
+        let capacity = |warrant_growth| {
+            self.check_step_combat_capacity(
+                (next, warrant_growth),
+                navigation,
+                &prepared,
+                traffic.as_ref(),
+                (&damage, &mining, &emp.state, &ecm),
+                navigation_trade.as_ref(),
+            )
+        };
+        if capacity(warrant_growth).is_ok() {
+            self.warrant
+                .step(previous_route, next_route, next, motion)
+                .map_err(|_| StepError::NonFiniteState)?;
+        } else if warrant_growth > 0 {
+            // Ordinary flight may continue after the warrant recorder runs out of space.
+            // The missed tick ends this sighting. Earlier witness history stays intact.
+            capacity(0).map_err(|_| StepError::TickOverflow)?;
+        } else {
+            return Err(StepError::TickOverflow);
+        }
         if let Some(debit) = planned_debit {
             self.commander_account
                 .as_mut()

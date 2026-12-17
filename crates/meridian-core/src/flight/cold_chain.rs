@@ -101,6 +101,11 @@ impl State {
     pub(super) fn active(&self) -> u16 {
         self.samples.iter().filter(|s| s.end.is_none()).count() as u16
     }
+    /// A lost sample retains one clock and one revision beyond the existing outcome tag.
+    pub(super) fn outcome_reserve_bytes(&self) -> usize {
+        2 * size_of::<u64>() * usize::from(self.active())
+    }
+
     pub(super) fn issued(&self) -> usize {
         self.samples.len()
     }

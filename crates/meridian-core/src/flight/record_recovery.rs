@@ -414,6 +414,11 @@ impl World {
                 .recorder_sample(true)
                 .is_some_and(|s| self.recorder_pending.is_some_and(|i| i.end == s))
     }
+    /// Discard an unpublished physical interval after the host's save writer refuses it.
+    pub fn discard_recorder_observation(&mut self) {
+        self.recorder_pending = None;
+    }
+
     pub fn prepare_recorder_observation(&mut self) -> Result<PreparedClinic<'_>, &'static str> {
         if !self.recorder_observation_pending() {
             return Err("Fly the next recorder observation");
@@ -441,7 +446,9 @@ impl World {
             || identity.visit <= p.issue.contact.dock.visit()
             || identity.owner != p.issue.contact.dock.owner().seed()
             || self.player_ship_id()? != p.issue.contact.dock.ship()
-            || self.state.navigation.is_some_and(|n| n.travel.is_some())
+            || self
+                .navigation
+                .is_some_and(|n| n.snapshot(0).travel.is_some())
         {
             return None;
         }
