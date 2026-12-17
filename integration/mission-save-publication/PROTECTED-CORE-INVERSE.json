@@ -48,6 +48,37 @@
         }
       ]
     },
+    "flight/mining/tests.rs": {
+      "beforeSHA256": "78f17dad5cc68e72de85668471f58c8eb29617eb57b421a13c7c2abf69af9f3e",
+      "afterSHA256": "1ec78305f877564e911a2ae772c3471fb4a4922f4f910279786e57624ded369e",
+      "hunks": [
+        {
+          "offset": 66132,
+          "before": "        let expected = if cfg!(all(\n",
+          "after": "        macro_rules! captured {\n            ($directory:literal; $($name:literal),+) => {\n                match name {\n                    $($name => include_bytes!(concat!(\n                        \"../../../../../integration/g11-external-isolation/\",\n                        $directory, \"/\", $name\n                    )).as_slice(),)+\n                    _ => panic!(\"Unknown native checkpoint {name}\"),\n                }\n            };\n        }\n        macro_rules! platform_checkpoints {\n            ($directory:literal) => {\n                captured!(\n                    $directory;\n                    \"avenor-before-loan.meridian\",\n                    \"renas-primary-approach.meridian\",\n                    \"renas-reserve-approach.meridian\",\n                    \"avenor-before-return.meridian\"\n                )\n            };\n        }\n        let native = if cfg!(all(\n"
+        },
+        {
+          "offset": 67127,
+          "before": "            let native = {\n                match name {\n                \"avenor-before-loan.meridian\" => include_bytes!(\n                    \"../../../../../integration/g11-external-isolation/windows-x86_64-msvc/avenor-before-loan.meridian\"\n                ).as_slice(),\n                \"renas-primary-approach.meridian\" => include_bytes!(\n                    \"../../../../../integration/g11-external-isolation/windows-x86_64-msvc/renas-primary-approach.meridian\"\n                ).as_slice(),\n                \"renas-reserve-approach.meridian\" => include_bytes!(\n                    \"../../../../../integration/g11-external-isolation/windows-x86_64-msvc/renas-reserve-approach.meridian\"\n                ).as_slice(),\n                \"avenor-before-return.meridian\" => include_bytes!(\n                    \"../../../../../integration/g11-external-isolation/windows-x86_64-msvc/avenor-before-return.meridian\"\n                ).as_slice(),\n                _ => panic!(\"Unknown native checkpoint {name}\"),\n",
+          "after": "            Some(platform_checkpoints!(\"windows-x86_64-msvc\"))\n        } else if cfg!(all(target_os = \"linux\", target_env = \"gnu\")) {\n            match std::env::consts::ARCH {\n                \"aarch64\" => Some(platform_checkpoints!(\"linux-aarch64-gnu\")),\n                \"x86_64\" => Some(platform_checkpoints!(\"linux-x86_64-gnu\")),\n                _ => None,\n"
+        },
+        {
+          "offset": 67501,
+          "before": "            };\n            ok(World::decode_saved_world(native))\n        } else if cfg!(all(\n            target_os = \"linux\",\n            target_arch = \"aarch64\",\n            target_env = \"gnu\"\n        )) {\n            let native: &[u8] = match name {\n                \"avenor-before-loan.meridian\" => include_bytes!(\n                    \"../../../../../integration/g11-external-isolation/linux-aarch64-gnu/avenor-before-loan.meridian\"\n                ).as_slice(),\n                \"renas-primary-approach.meridian\" => include_bytes!(\n                    \"../../../../../integration/g11-external-isolation/linux-aarch64-gnu/renas-primary-approach.meridian\"\n                ).as_slice(),\n                \"renas-reserve-approach.meridian\" => include_bytes!(\n                    \"../../../../../integration/g11-external-isolation/linux-aarch64-gnu/renas-reserve-approach.meridian\"\n                ).as_slice(),\n                \"avenor-before-return.meridian\" => include_bytes!(\n                    \"../../../../../integration/g11-external-isolation/linux-aarch64-gnu/avenor-before-return.meridian\"\n                ).as_slice(),\n                _ => panic!(\"Unknown Linux checkpoint {name}\"),\n            };\n            ok(World::decode_saved_world(native))\n",
+          "after": ""
+        },
+        {
+          "offset": 67518,
+          "before": "            recorded\n",
+          "after": "            None\n"
+        },
+        {
+          "offset": 67546,
+          "before": "",
+          "after": "        let expected = native.map_or(recorded, |native| ok(World::decode_saved_world(native)));\n"
+        }
+      ]
+    },
     "flight/persistence.rs": {
       "beforeSHA256": "90badfa1f1c0b96177d6db726f55c0ce687d02e7d0cde1b0b8c28cb9b3243014",
       "afterSHA256": "41ac9b2b421a25cfaa715a9186ee8b0fb110942506d9ada0fd62f615e4a1a182",
