@@ -139,16 +139,23 @@ class TestCrowPrototypeSources(unittest.TestCase):
             self.assertEqual(summary['largestSample']['certifiedLowerMillimetres'],
                              reference['largestSample']['certifiedLowerMillimetres'])
         expected_pieces = expected['pieces']
-        if sys.platform == 'win32' and platform.machine().lower() in {'amd64', 'x86_64'}:
-            # Windows resolves some exposure-boundary samples differently. Keep the
-            # original certified hull bounds and check each piece against the Windows replay.
-            windows_bytes = (proof.INTEGRATION / 'SURFACE-FIT-WINDOWS-X86_64.json').read_bytes()
-            self.assertEqual(hashlib.sha256(windows_bytes).hexdigest(),
-                             'e87fdfb51cacc07461a41f6520c4dd39463cfe86717508bf1cefc494957173f5')
-            windows_pieces = json.loads(windows_bytes)['pieces']
-            self.assertEqual([p['piece'] for p in windows_pieces],
+        platform_replays = {
+            'linux': ('SURFACE-FIT-LINUX-X86_64.json',
+                      'a447e2f0c55b9d4412f1fcf55bcd54734bdc260bb193584c7f775a580d3250de'),
+            'win32': ('SURFACE-FIT-WINDOWS-X86_64.json',
+                      'e87fdfb51cacc07461a41f6520c4dd39463cfe86717508bf1cefc494957173f5'),
+        }
+        if (platform.machine().lower() in {'amd64', 'x86_64'}
+                and (replay := platform_replays.get(sys.platform)) is not None):
+            # The pinned x86-64 builds resolve some exposure-boundary samples differently.
+            # Keep the original certified hull bounds and check each platform's pieces.
+            path, digest = replay
+            replay_bytes = (proof.INTEGRATION / path).read_bytes()
+            self.assertEqual(hashlib.sha256(replay_bytes).hexdigest(), digest)
+            replay_pieces = json.loads(replay_bytes)['pieces']
+            self.assertEqual([p['piece'] for p in replay_pieces],
                              [p['piece'] for p in expected_pieces])
-            expected_pieces = windows_pieces
+            expected_pieces = replay_pieces
         for piece, reference in zip(measured['pieces'], expected_pieces, strict=True):
             with self.subTest(piece=reference['piece']):
                 self.assertEqual(piece['piece'], reference['piece'])

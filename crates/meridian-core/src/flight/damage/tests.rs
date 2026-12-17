@@ -565,6 +565,67 @@ fn near_capacity_jump_accounts_for_mining_expiry_and_practice_retirement() {
 }
 
 #[test]
+fn near_capacity_jump_credits_the_beacon_lock_released_on_arrival() {
+    use crate::flight::practice::tests::{consent, launch};
+    use crate::navigation::{BASIC_SPOOL_TICKS, SystemId};
+
+    let mut world = ok(World::new_commander(611));
+    consent(&mut world);
+    launch(&mut world);
+    let target = world
+        .practice_snapshot()
+        .and_then(|practice| practice.beacons)
+        .unwrap_or_else(|| panic!("live practice beacons"))[0]
+        .id;
+    let tick = world.snapshot().tick;
+    ok(world.request_missile_lock(Some(target), tick));
+
+    let original = Arc::clone(&world.damage.events);
+    let room = crate::flight::NavigationState::PENDING_PAYLOAD_BYTES;
+    let padding = MAX_SAVE_BYTES - ok(world.encoded_current_size()) - room;
+    // The padding is synthetic. Wide contact rows add 28 bytes over a
+    // nine-byte pulse row, so they let this fixture hit the exact byte boundary.
+    let wide = padding % 9;
+    let narrow = (padding - 37 * wide) / 9;
+    let events = Arc::make_mut(&mut world.damage.events);
+    events.extend(std::iter::repeat_n(
+        Event {
+            clock: 1,
+            kind: Kind::MountedContact(
+                crate::FlightView::Front,
+                crate::OrdinaryWeapon::FrontPulseLaser,
+                [0; 7],
+            ),
+        },
+        wide,
+    ));
+    events.extend(std::iter::repeat_n(
+        Event {
+            clock: 1,
+            kind: Kind::Pulse,
+        },
+        narrow,
+    ));
+    assert_eq!(MAX_SAVE_BYTES - ok(world.encoded_current_size()), room);
+
+    ok(world.request_jump(SystemId::RENAS, tick));
+    assert_eq!(MAX_SAVE_BYTES - ok(world.encoded_current_size()), 0);
+    for _ in 0..BASIC_SPOOL_TICKS {
+        ok(world.step(crate::FlightInput::default()));
+    }
+    assert_eq!(world.missile_snapshot().and_then(|m| m.lock), None);
+    world.damage.events = original;
+    assert_eq!(
+        world
+            .snapshot()
+            .navigation
+            .map(|navigation| navigation.system),
+        Some(SystemId::RENAS)
+    );
+    ok(world.save_bytes());
+}
+
+#[test]
 fn near_capacity_jump_refuses_a_new_npc_lock_without_spending_the_arrival_reserve() {
     use crate::flight::practice::tests::launch;
     use crate::navigation::{BASIC_SPOOL_TICKS, SystemId};

@@ -19,10 +19,11 @@ impl World {
             .and_then(|n| n.checked_add(new.bytes.len()))
             .and_then(|n| n.checked_sub(self.pending_arrival_reserve(self.navigation, &self.ecm)))
             .and_then(|n| {
-                n.checked_add(self.pending_arrival_reserve_for_mining(
+                n.checked_add(self.pending_arrival_reserve_for(
                     self.navigation,
                     &self.ecm,
                     mining,
+                    self.missiles.locked_payload_bytes(),
                 ))
             })
             .ok_or(SaveError::TooLarge)?;

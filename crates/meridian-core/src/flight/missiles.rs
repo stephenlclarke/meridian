@@ -487,8 +487,12 @@ impl World {
     }
 
     fn set_missile_lock(&mut self, lock: Option<MissileTarget>) -> Result<(), MissileError> {
-        let growth =
-            State::lock_save_size(lock).saturating_sub(State::lock_save_size(self.missiles.lock));
+        let old = self.missiles.locked_payload_bytes()
+            + self.pending_arrival_reserve(self.navigation, &self.ecm);
+        let payload = State::lock_payload_bytes(lock);
+        let new = payload
+            + self.pending_arrival_reserve_for(self.navigation, &self.ecm, &self.mining, payload);
+        let growth = new.saturating_sub(old);
         if growth > 0 && !self.ordinary_save_has_room(growth) {
             return Err(MissileError::SequenceExhausted);
         }

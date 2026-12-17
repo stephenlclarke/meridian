@@ -240,10 +240,14 @@ impl State {
         w.option(lock.as_ref(), |w, target| write_target(w, *target, version));
     }
 
-    pub(super) fn lock_save_size(lock: Option<MissileTarget>) -> usize {
+    pub(in crate::flight) fn locked_payload_bytes(&self) -> usize {
+        Self::lock_payload_bytes(self.lock)
+    }
+
+    pub(super) fn lock_payload_bytes(lock: Option<MissileTarget>) -> usize {
         let mut writer = Writer::new();
         Self::encode_lock(&mut writer, lock, 15);
-        writer.bytes.len()
+        writer.bytes.len() - 1 // The option marker is present even when unlocked.
     }
 
     /// A frozen historical scene is bound to real launch/end custody. It is not a

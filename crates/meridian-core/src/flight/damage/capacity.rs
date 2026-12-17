@@ -161,7 +161,12 @@ impl World {
         total = total
             .checked_sub(self.pending_arrival_reserve(self.navigation, &self.ecm))
             .and_then(|n| {
-                n.checked_add(self.pending_arrival_reserve_for_mining(navigation, ecm, mining))
+                n.checked_add(self.pending_arrival_reserve_for(
+                    navigation,
+                    ecm,
+                    mining,
+                    prepared.missiles.locked_payload_bytes(),
+                ))
             })
             .and_then(|n| n.checked_add(feeder_growth))
             .and_then(|n| n.checked_add(warrant_growth))
