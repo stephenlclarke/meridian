@@ -1282,7 +1282,12 @@ impl World {
                 !self.defensive.beacons_live(),
             );
         }
-        let previous_route = self.navigation.map(|n| n.snapshot(0));
+        // Launch increments the visit before this step. The local warrant scene
+        // only becomes active when the ship finishes the launch.
+        let previous_route = self
+            .navigation
+            .filter(|_| self.state.mode != FlightMode::Launching)
+            .map(|n| n.snapshot(0));
         let next_route = navigation.map(|n| n.snapshot(0));
         let warrant_growth = self
             .warrant

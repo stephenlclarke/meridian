@@ -1652,8 +1652,10 @@ fn senn_permit_binds_paid_fit_and_reserves_one_tonne_across_continue() {
     departing
         .request_jump(SystemId::CEDAMAR, departing.snapshot().tick)
         .unwrap();
-    assert!(departing.recorder_encounter().is_none());
+    assert!(departing.recorder_encounter().is_some());
+    assert!(departing.recorder_sample(false).is_none());
     departing.step(FlightInput::default()).unwrap();
+    assert!(departing.recorder_encounter().is_some());
     assert!(!departing.recorder_observation_pending() && !departing.recorder_aboard());
     let mut lost = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();
     let cash_before_loss = lost.credits_tenths();

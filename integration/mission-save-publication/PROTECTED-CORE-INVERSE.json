@@ -3,7 +3,7 @@
   "files": {
     "flight.rs": {
       "beforeSHA256": "6c3465648a6d66546f15b045ea31f6a8a75d63296856665b02eb9c81bad58198",
-      "afterSHA256": "fad4846c5bc404bf8120a7eab0a2a3061718666c3912a25d93003b99040f5f78",
+      "afterSHA256": "6b04438f468d22feb401c1a3cc68b436170d6cf3c6f81ad7060671ab24d1753b",
       "hunks": [
         {
           "offset": 20449,
@@ -28,10 +28,10 @@
         {
           "offset": 51592,
           "before": "        self.check_step_combat_capacity(\n            next,\n            navigation,\n            &prepared,\n            traffic.as_ref(),\n            (&damage, &mining, &emp.state, &ecm),\n            navigation_trade.as_ref(),\n        )\n        .map_err(|_| StepError::TickOverflow)?;\n        self.warrant\n            .step(\n                self.navigation.map(|n| n.snapshot(0)),\n                navigation.map(|n| n.snapshot(0)),\n                next,\n                motion,\n",
-          "after": "        let previous_route = self.navigation.map(|n| n.snapshot(0));\n        let next_route = navigation.map(|n| n.snapshot(0));\n        let warrant_growth = self\n            .warrant\n            .step_growth(previous_route, next_route, next, motion);\n        let capacity = |warrant_growth| {\n            self.check_step_combat_capacity(\n                (next, warrant_growth),\n                navigation,\n                &prepared,\n                traffic.as_ref(),\n                (&damage, &mining, &emp.state, &ecm),\n                navigation_trade.as_ref(),\n"
+          "after": "        // Launch increments the visit before this step. The local warrant scene\n        // only becomes active when the ship finishes the launch.\n        let previous_route = self\n            .navigation\n            .filter(|_| self.state.mode != FlightMode::Launching)\n            .map(|n| n.snapshot(0));\n        let next_route = navigation.map(|n| n.snapshot(0));\n        let warrant_growth = self\n            .warrant\n            .step_growth(previous_route, next_route, next, motion);\n        let capacity = |warrant_growth| {\n            self.check_step_combat_capacity(\n                (next, warrant_growth),\n                navigation,\n                &prepared,\n                traffic.as_ref(),\n                (&damage, &mining, &emp.state, &ecm),\n                navigation_trade.as_ref(),\n"
         },
         {
-          "offset": 52171,
+          "offset": 52410,
           "before": "            .map_err(|_| StepError::NonFiniteState)?;\n",
           "after": "        };\n        if capacity(warrant_growth).is_ok() {\n            self.warrant\n                .step(previous_route, next_route, next, motion)\n                .map_err(|_| StepError::NonFiniteState)?;\n        } else if warrant_growth > 0 {\n            // Ordinary flight may continue after the warrant recorder runs out of space.\n            // The missed tick ends this sighting. Earlier witness history stays intact.\n            capacity(0).map_err(|_| StepError::TickOverflow)?;\n        } else {\n            return Err(StepError::TickOverflow);\n        }\n"
         }
@@ -96,7 +96,7 @@
     },
     "flight/persistence.rs": {
       "beforeSHA256": "90badfa1f1c0b96177d6db726f55c0ce687d02e7d0cde1b0b8c28cb9b3243014",
-      "afterSHA256": "3f9a9322065289ea6f0b98166aacca2581d21e4079284e210b508501422459b9",
+      "afterSHA256": "377c3f3f711349dd0c57ac43df2a23d66283743c466d227e7654373cb3f79aee",
       "hunks": [
         {
           "offset": 12749,
@@ -106,20 +106,20 @@
         {
           "offset": 12822,
           "before": "",
-          "after": "    fn ordinary_save_reserve(&self) -> usize {\n        self.defensive.remaining_bytes()\n            + self.cold_chain.outcome_reserve_bytes()\n            + self.seeds.outcome_reserve_bytes()\n    }\n\n    pub(super) fn ordinary_save_has_room(&self, growth: usize) -> bool {\n        self.encoded_current_size().is_ok_and(|size| {\n            crate::save::MAX_SAVE_BYTES\n                .checked_sub(size)\n                .is_some_and(|remaining| growth <= remaining)\n        })\n    }\n\n"
+          "after": "    fn ordinary_save_reserve(&self) -> usize {\n        self.defensive.remaining_bytes()\n            + self.cold_chain.outcome_reserve_bytes()\n            + self.seeds.outcome_reserve_bytes()\n            + self.warrant.outcome_reserve_bytes()\n    }\n\n    pub(super) fn ordinary_save_has_room(&self, growth: usize) -> bool {\n        self.encoded_current_size().is_ok_and(|size| {\n            crate::save::MAX_SAVE_BYTES\n                .checked_sub(size)\n                .is_some_and(|remaining| growth <= remaining)\n        })\n    }\n\n"
         },
         {
-          "offset": 33168,
+          "offset": 33219,
           "before": "        if w.bytes.len() + 8 + self.defensive.remaining_bytes() > MAX_SAVE_BYTES {\n",
           "after": "        if w.bytes.len() + 8 + self.ordinary_save_reserve() > MAX_SAVE_BYTES {\n"
         },
         {
-          "offset": 51937,
+          "offset": 51988,
           "before": "            if migrated + 8 + candidate.defensive.remaining_bytes() > MAX_SAVE_BYTES {\n",
           "after": "            if migrated + 8 + candidate.ordinary_save_reserve() > MAX_SAVE_BYTES {\n"
         },
         {
-          "offset": 59098,
+          "offset": 59149,
           "before": "        if base_end + 8 + candidate.defensive.remaining_bytes() > MAX_SAVE_BYTES {\n",
           "after": "        if base_end + 8 + candidate.ordinary_save_reserve() > MAX_SAVE_BYTES {\n"
         }
@@ -133,6 +133,17 @@
           "offset": 31235,
           "before": "        if matches!(contact, PulseContact::OutlookMarker { .. }) && !self.outlook_hit_has_room() {\n            return Err(FireError::SequenceExhausted);\n        }\n        if (matches!(contact, PulseContact::SurveyMarker { .. }) && !self.survey_hit_has_room())\n            || (matches!(contact, PulseContact::RescueBody { .. }) && !self.rescue_hit_has_room())\n        {\n",
           "after": "        let receipt_fits = match contact {\n            PulseContact::OutlookMarker { .. } => self.outlook_hit_has_room(remaining),\n            PulseContact::SurveyMarker { .. } => self.survey_hit_has_room(remaining),\n            PulseContact::RescueBody { .. } => self.rescue_hit_has_room(remaining),\n            _ => true,\n        };\n        if !receipt_fits {\n"
+        }
+      ]
+    },
+    "navigation/persistence.rs": {
+      "beforeSHA256": "c324bfb74e08478fbddc4793faebf42b4a43293ae13249240c206cb3fbf53938",
+      "afterSHA256": "9970da1bf7b549b375ae738473ae0d8741d40c182151502a6c7716bc4a3c34a8",
+      "hunks": [
+        {
+          "offset": 1522,
+          "before": "",
+          "after": "    pub(crate) const SAVE_BYTES: usize = 6 * size_of::<u64>() + size_of::<u16>() + 2;\n\n"
         }
       ]
     }

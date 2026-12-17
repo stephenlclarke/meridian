@@ -312,6 +312,7 @@ impl World {
         self.defensive.remaining_bytes()
             + self.cold_chain.outcome_reserve_bytes()
             + self.seeds.outcome_reserve_bytes()
+            + self.warrant.outcome_reserve_bytes()
     }
 
     pub(super) fn ordinary_save_has_room(&self, growth: usize) -> bool {

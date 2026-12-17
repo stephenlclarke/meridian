@@ -66,7 +66,7 @@
   "undoAfter": [],
   "kind": "inverse",
   "manifest": "integration/mission-save-publication/PROTECTED-CORE-INVERSE.json",
-  "sha256": "fa83a4fd4181eaa02697634e3251c64424fc3a4985f63f173ad4f88abb534795",
+  "sha256": "f614f1a3ec43c5c8d32857f46cc4a5f4d4cdfee72653bf8f5361ae84ae49abfb",
   "base": "d473defe70ae00cb71d40f282412c1ff8e4a7031",
   "label": "Mission save publication and per-tick capacity checks"
 }

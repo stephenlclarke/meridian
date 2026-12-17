@@ -446,9 +446,6 @@ impl World {
             || identity.visit <= p.issue.contact.dock.visit()
             || identity.owner != p.issue.contact.dock.owner().seed()
             || self.player_ship_id()? != p.issue.contact.dock.ship()
-            || self
-                .navigation
-                .is_some_and(|n| n.snapshot(0).travel.is_some())
         {
             return None;
         }

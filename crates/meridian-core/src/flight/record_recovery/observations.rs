@@ -155,6 +155,9 @@ impl World {
             || p.cancel.is_some()
             || self.is_paused()
             || self.emp.electrical_disabled()
+            || self
+                .navigation
+                .is_some_and(|nav| nav.snapshot(0).travel.is_some())
         {
             return None;
         }

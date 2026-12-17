@@ -131,6 +131,10 @@ impl State {
             usize::from(self.issues.last().is_some_and(|i| i.close.is_none())),
         )
     }
+    pub(super) fn outcome_reserve_bytes(&self) -> usize {
+        // The existing outcome tag needs room for the terminal posting and paid flag.
+        (DockContext::SAVE_BYTES + 2 * size_of::<u64>() + 1) * self.occupancy().1
+    }
     pub(super) fn rewards(&self) -> u32 {
         self.issues
             .iter()
@@ -229,6 +233,8 @@ impl World {
         match action {
             WarrantAction::Accept => {
                 if active
+                    || self.warrant.motion_steps >= REPLAY_STEP_LIMIT
+                    || self.warrant.issues.len() >= RECORD_LIMIT
                     || !self.original_service_has_capacity()
                     || self.modular_front()?.kind.laser_profile().is_none()
                     || self.jump_reach_ly()? < 3.364975176728651
@@ -344,6 +350,16 @@ mod tests {
         );
         w = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();
         assert_eq!(w.warrant_actor(), Some(seen));
+
+        super::super::missiles::tests::dock(&mut w);
+        assert!(w.warrant_actor().is_none());
+        super::super::practice::tests::launch(&mut w);
+        let relaunched = w.warrant_actor().unwrap();
+        assert_eq!(relaunched.id, seen.id);
+        assert!(w.snapshot().navigation.unwrap().visit > visit);
+        w = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();
+        assert_eq!(w.warrant_actor(), Some(relaunched));
+
         w.request_jump(SystemId::AVENOR, w.snapshot().tick).unwrap();
         let duration = w
             .snapshot()
@@ -398,10 +414,17 @@ mod tests {
             w.publish_warrant(withdraw, |_| Ok::<_, String>(()))
                 .is_err()
         );
+        // The recorded motion from older issues still counts after withdrawal.
+        w.warrant.motion_steps = REPLAY_STEP_LIMIT;
+        assert!(w.review_warrant(WarrantAction::Accept).is_none());
+        w.warrant.motion_steps = 0;
         let second = w.review_warrant(WarrantAction::Accept).unwrap();
         w.publish_warrant(second, |_| Ok::<_, String>(())).unwrap();
         assert!(w.warrant.issues[1].open.revision > first);
         assert_eq!(w.warrant.occupancy(), (2, 1));
         assert_eq!(w.credits_tenths(), cash);
+        let mut wire = Writer::new();
+        w.warrant.issues[1].open.encode(&mut wire);
+        assert_eq!(w.warrant.outcome_reserve_bytes(), wire.bytes.len() + 1);
     }
 }

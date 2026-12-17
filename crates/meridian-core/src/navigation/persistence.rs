@@ -53,6 +53,8 @@ fn read_drive(r: &mut Reader<'_>) -> Result<StarterBasicDrive, SaveError> {
     })
 }
 impl DockContext {
+    pub(crate) const SAVE_BYTES: usize = 6 * size_of::<u64>() + size_of::<u16>() + 2;
+
     pub(crate) fn encode_save(&self, w: &mut Writer) {
         w.u64(self.owner.0);
         write_ship(w, self.ship);
