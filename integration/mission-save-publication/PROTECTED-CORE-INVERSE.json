@@ -3,7 +3,7 @@
   "files": {
     "flight.rs": {
       "beforeSHA256": "6c3465648a6d66546f15b045ea31f6a8a75d63296856665b02eb9c81bad58198",
-      "afterSHA256": "6b04438f468d22feb401c1a3cc68b436170d6cf3c6f81ad7060671ab24d1753b",
+      "afterSHA256": "effc1a704115d1d2f94eb42b8b57d05ae5b996eeae1864e2cc5700846f17d2a5",
       "hunks": [
         {
           "offset": 20449,
@@ -11,27 +11,37 @@
           "after": "        let distance_to = |center: crate::docking::Vec3| {\n            (position[0] - center.x)\n                .hypot(position[1] - center.y)\n                .hypot(position[2] - center.z)\n        };\n        let mut distance = distance_to(station.pose.position);\n        if self.current_utility_present() {\n            distance = distance.min(distance_to(crate::station::remote_utility::OFFSET));\n        }\n"
         },
         {
-          "offset": 37340,
+          "offset": 22683,
+          "before": "        self.check_ecm_command_capacity(&ecm, Some(navigation), journal_growth)\n            .map_err(|_| NavigationError::SequenceExhausted)?;\n",
+          "after": "        let cancelled_route = self.take_route_on_manual_jump(origin, target);\n        if self\n            .check_ecm_command_capacity(&ecm, Some(navigation), journal_growth)\n            .is_err()\n        {\n            if cancelled_route.is_some() {\n                self.navigation_route = cancelled_route;\n            }\n            return Err(NavigationError::SequenceExhausted);\n        }\n"
+        },
+        {
+          "offset": 23247,
+          "before": "        self.cancel_route_on_manual_jump(origin, target);\n",
+          "after": ""
+        },
+        {
+          "offset": 37529,
           "before": "            if let Some(nav) = self.state.navigation\n",
           "after": "            if let Some(owner) = self.combat_identity()\n"
         },
         {
-          "offset": 37444,
+          "offset": 37633,
           "before": "                    nav.system,\n",
           "after": "                    owner.system,\n"
         },
         {
-          "offset": 38983,
+          "offset": 39172,
           "before": "            let utility = self.utility_energy_at(self.combat.physical_tick()) > 0\n                && self\n                    .navigation\n                    .is_some_and(|n| n.snapshot(0).system == crate::navigation::SystemId::MAMANAR);\n",
           "after": "            let utility = self.current_utility_present();\n"
         },
         {
-          "offset": 51592,
+          "offset": 51781,
           "before": "        self.check_step_combat_capacity(\n            next,\n            navigation,\n            &prepared,\n            traffic.as_ref(),\n            (&damage, &mining, &emp.state, &ecm),\n            navigation_trade.as_ref(),\n        )\n        .map_err(|_| StepError::TickOverflow)?;\n        self.warrant\n            .step(\n                self.navigation.map(|n| n.snapshot(0)),\n                navigation.map(|n| n.snapshot(0)),\n                next,\n                motion,\n",
           "after": "        // Launch increments the visit before this step. The local warrant scene\n        // only becomes active when the ship finishes the launch.\n        let previous_route = self\n            .navigation\n            .filter(|_| self.state.mode != FlightMode::Launching)\n            .map(|n| n.snapshot(0));\n        let next_route = navigation.map(|n| n.snapshot(0));\n        let warrant_growth = self\n            .warrant\n            .step_growth(previous_route, next_route, next, motion);\n        let capacity = |warrant_growth| {\n            self.check_step_combat_capacity(\n                (next, warrant_growth),\n                navigation,\n                &prepared,\n                traffic.as_ref(),\n                (&damage, &mining, &emp.state, &ecm),\n                navigation_trade.as_ref(),\n"
         },
         {
-          "offset": 52410,
+          "offset": 52599,
           "before": "            .map_err(|_| StepError::NonFiniteState)?;\n",
           "after": "        };\n        if capacity(warrant_growth).is_ok() {\n            self.warrant\n                .step(previous_route, next_route, next, motion)\n                .map_err(|_| StepError::NonFiniteState)?;\n        } else if warrant_growth > 0 {\n            // Ordinary flight may continue after the warrant recorder runs out of space.\n            // The missed tick ends this sighting. Earlier witness history stays intact.\n            capacity(0).map_err(|_| StepError::TickOverflow)?;\n        } else {\n            return Err(StepError::TickOverflow);\n        }\n"
         }
@@ -65,6 +75,17 @@
           "offset": 7455,
           "before": "        if total > MAX_SAVE_BYTES {\n",
           "after": "        let warrant_headroom = if warrant_growth > 0 {\n            crate::flight::warrant::RETURN_SAVE_HEADROOM\n        } else {\n            0\n        };\n        if total > MAX_SAVE_BYTES - warrant_headroom {\n"
+        }
+      ]
+    },
+    "flight/damage/tests.rs": {
+      "beforeSHA256": "0b96a3c5c98deb9982b3982b5892f73ef710627addfd13092e972d3bd05d9609",
+      "afterSHA256": "82be10168dd31bd81247eb26f757f88288c5b3088da16951991db5d179984dc6",
+      "hunks": [
+        {
+          "offset": 15210,
+          "before": "",
+          "after": "fn near_capacity_off_route_jump_uses_the_space_from_its_cancelled_route() {\n    use crate::navigation::{NavigationError, SystemId};\n\n    let mut world = ok(World::new_commander(12006));\n    let alternatives = ok(world.route_alternatives(SystemId::RENAS));\n    let plan = &alternatives[0].plan;\n    ok(world.prepare_navigation_route(Some(plan), 0)).commit();\n    crate::flight::practice::tests::launch(&mut world);\n    let tick = world.snapshot().tick;\n    let size = ok(world.encoded_current_size());\n    // Pad only the negative capacity fixture. This synthetic journal is never loaded as a save.\n    let count = (MAX_SAVE_BYTES - size - 20) / 9;\n    world.damage.events = Arc::new(vec![\n        Event {\n            clock: 1,\n            kind: Kind::Pulse\n        };\n        count\n    ]);\n    let remaining = MAX_SAVE_BYTES - ok(world.encoded_current_size());\n    assert!((20..29).contains(&remaining));\n\n    assert_eq!(\n        world.request_jump(SystemId::RENAS, tick),\n        Err(NavigationError::SequenceExhausted)\n    );\n    assert!(world.active_route_progress().is_some());\n    assert!(\n        world\n            .snapshot()\n            .navigation\n            .unwrap_or_else(|| panic!(\"navigation\"))\n            .travel\n            .is_none()\n    );\n    ok(world.request_jump(SystemId::NAVIDOR, tick));\n    assert!(world.active_route_progress().is_none());\n    assert!(ok(world.encoded_current_size()) <= MAX_SAVE_BYTES);\n}\n\n#[test]\n"
         }
       ]
     },

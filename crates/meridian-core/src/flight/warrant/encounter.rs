@@ -133,6 +133,10 @@ impl Sortie {
     }
 }
 impl Encounter {
+    pub(super) fn has_arrival(&self) -> bool {
+        !self.sorties.is_empty()
+    }
+
     fn next_step(
         &self,
         prev_entered: bool,

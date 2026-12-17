@@ -427,6 +427,47 @@ fn whole_save_byte_limit_refuses_a_real_discharge_before_the_decode_event_bound(
     assert_eq!(world.damage, damage);
 }
 #[test]
+fn near_capacity_off_route_jump_uses_the_space_from_its_cancelled_route() {
+    use crate::navigation::{NavigationError, SystemId};
+
+    let mut world = ok(World::new_commander(12006));
+    let alternatives = ok(world.route_alternatives(SystemId::RENAS));
+    let plan = &alternatives[0].plan;
+    ok(world.prepare_navigation_route(Some(plan), 0)).commit();
+    crate::flight::practice::tests::launch(&mut world);
+    let tick = world.snapshot().tick;
+    let size = ok(world.encoded_current_size());
+    // Pad only the negative capacity fixture. This synthetic journal is never loaded as a save.
+    let count = (MAX_SAVE_BYTES - size - 20) / 9;
+    world.damage.events = Arc::new(vec![
+        Event {
+            clock: 1,
+            kind: Kind::Pulse
+        };
+        count
+    ]);
+    let remaining = MAX_SAVE_BYTES - ok(world.encoded_current_size());
+    assert!((20..29).contains(&remaining));
+
+    assert_eq!(
+        world.request_jump(SystemId::RENAS, tick),
+        Err(NavigationError::SequenceExhausted)
+    );
+    assert!(world.active_route_progress().is_some());
+    assert!(
+        world
+            .snapshot()
+            .navigation
+            .unwrap_or_else(|| panic!("navigation"))
+            .travel
+            .is_none()
+    );
+    ok(world.request_jump(SystemId::NAVIDOR, tick));
+    assert!(world.active_route_progress().is_none());
+    assert!(ok(world.encoded_current_size()) <= MAX_SAVE_BYTES);
+}
+
+#[test]
 fn byte_capacity_failed_native_npc_step_keeps_player_attacker_market_tick_and_receipts() {
     let mut world = ok(World::new_commander(12001));
     ok(world.request_station_service(crate::station_services::Command::BuyFood, 0));

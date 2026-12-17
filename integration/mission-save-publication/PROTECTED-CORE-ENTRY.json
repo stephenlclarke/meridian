@@ -13,6 +13,7 @@
     "c08-commission",
     "c08-induction-continuation",
     "defensive-flight",
+    "docked-resource-clock",
     "equipment-flight-computer",
     "equipment-fuel-storage",
     "equipment-hyperspace-drive",
@@ -49,6 +50,7 @@
     "ordinary-seed-transfer",
     "passenger-mission-composition",
     "player-laser-fittings",
+    "rapid-laser-replay-regressions",
     "rapid-resource-replay",
     "retained-mining-controls",
     "scanner-preview",
@@ -60,13 +62,14 @@
     "sh021-zebra",
     "sh171-medusa-preview",
     "showroom-studio-followup",
+    "terminal-resource-replay",
     "trade-lesson-review-repair",
     "wayfarer-convoy-transport"
   ],
   "undoAfter": [],
   "kind": "inverse",
   "manifest": "integration/mission-save-publication/PROTECTED-CORE-INVERSE.json",
-  "sha256": "da9f3f42135237941507cbcaa85914c018643b70bacf18610a4d9ae79eaaf37c",
+  "sha256": "58688ec53c9206cc62153464824a6e43604d4020705f39c1eafad2d4bd0b970f",
   "base": "d473defe70ae00cb71d40f282412c1ff8e4a7031",
   "label": "Mission save publication and per-tick capacity checks"
 }

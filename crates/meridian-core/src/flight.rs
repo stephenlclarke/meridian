@@ -577,14 +577,21 @@ impl World {
             .ecm
             .prepare_departure(owner, ecm_start)
             .map_err(|_| NavigationError::SequenceExhausted)?;
-        self.check_ecm_command_capacity(&ecm, Some(navigation), journal_growth)
-            .map_err(|_| NavigationError::SequenceExhausted)?;
+        let cancelled_route = self.take_route_on_manual_jump(origin, target);
+        if self
+            .check_ecm_command_capacity(&ecm, Some(navigation), journal_growth)
+            .is_err()
+        {
+            if cancelled_route.is_some() {
+                self.navigation_route = cancelled_route;
+            }
+            return Err(NavigationError::SequenceExhausted);
+        }
         if let Some(start) = ecm_start {
             self.jump_journal.append_ecm_start(start);
         }
         self.navigation = Some(navigation);
         self.ecm = ecm;
-        self.cancel_route_on_manual_jump(origin, target);
         Ok(())
     }
 

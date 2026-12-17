@@ -234,11 +234,18 @@ impl World {
         })
     }
 
-    pub(super) fn cancel_route_on_manual_jump(&mut self, origin: SystemId, target: SystemId) {
-        if self.navigation_route.as_ref().is_some_and(|plan| {
+    pub(super) fn take_route_on_manual_jump(
+        &mut self,
+        origin: SystemId,
+        target: SystemId,
+    ) -> Option<RoutePlan> {
+        let off_route = self.navigation_route.as_ref().is_some_and(|plan| {
             plan.current_system() != origin || plan.next_system() != Some(target)
-        }) {
-            self.navigation_route = None;
+        });
+        if off_route {
+            self.navigation_route.take()
+        } else {
+            None
         }
     }
 

@@ -11,9 +11,19 @@ const INVALID: SaveError = SaveError::InvalidState("verified hostile warrant");
 const RECORD_LIMIT: usize = 128;
 // A complete save retains at most one active flight hour of warrant actor motion.
 const REPLAY_STEP_LIMIT: u64 = 60 * 60 * 60;
-// Leave room for a Renas berth and relaunch, the return jump and the Avenor
-// berth even if optional motion has filled the rest of the ordinary save.
-pub(super) const RETURN_SAVE_HEADROOM: usize = 640;
+// A clean Renas relaunch can retain a command scene with all four traffic actors.
+const ECM_LAUNCH_SAMPLE: usize = 18 + 29 + crate::traffic::MAX_TRAFFIC_ACTORS * 109;
+// Navigation, freight and modular history each retain the dock, and freight retains the roster.
+const BERTH_SAVE_BYTES: usize = 3 * DockContext::SAVE_BYTES + 25;
+// Two visits with their fixed fields and option tags, three closures and the ECM departure.
+const ECM_RETURN_BYTES: usize = 2 * 54 + 2 + 18 + 17 + 18 + 26 + ECM_LAUNCH_SAMPLE;
+// Keep both berths, two dock events and the launch event, pending travel and the arrival journals.
+pub(super) const RETURN_SAVE_HEADROOM: usize = 2 * BERTH_SAVE_BYTES
+    + 3 * 9
+    + 52
+    + crate::navigation::CompletedJump::ENCODED_SIZE
+    + 38
+    + ECM_RETURN_BYTES;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WarrantAction {
@@ -92,6 +102,9 @@ impl State {
         let Some(nav) = current.filter(|n| n.system == SystemId::RENAS) else {
             return 0;
         };
+        if previous.is_none() && !issue.encounter.has_arrival() {
+            return 0;
+        }
         issue.encounter.step_growth(
             previous.is_some_and(|n| n.visit == nav.visit),
             nav.visit,
@@ -115,6 +128,9 @@ impl State {
         let Some(nav) = current.filter(|n| n.system == SystemId::RENAS) else {
             return Ok(());
         };
+        if previous.is_none() && !issue.encounter.has_arrival() {
+            return Ok(());
+        }
         if issue.encounter.step(
             previous.is_some_and(|n| n.visit == nav.visit),
             nav.visit,
@@ -433,9 +449,17 @@ mod tests {
 
     #[test]
     fn near_capacity_warrant_relaunch_leaves_room_to_return_and_withdraw() {
-        let bytes =
-            include_bytes!("../../../../integration/g06-verified-warrant/veteran-avenor.meridian");
-        let mut w = World::from_save_bytes(bytes).unwrap();
+        use crate::{CabinGrade, ModuleAction, ModuleKind};
+        let mut w = super::super::modular::funded_passenger_world();
+        for kind in [ModuleKind::Ecm, ModuleKind::Cabin(CabinGrade::Economy)] {
+            let tick = w.snapshot().tick;
+            let purchase = w
+                .review_module(ModuleAction::Purchase { kind }, tick)
+                .unwrap();
+            w.prepare_module(purchase, tick).unwrap().commit();
+        }
+        assert!(w.fitted_ecm().is_some());
+        assert!(w.modular.history_active());
         let issue = w.review_warrant(WarrantAction::Accept).unwrap();
         w.publish_warrant(issue, |_| Ok::<_, String>(())).unwrap();
         travel(&mut w, SystemId::RENAS);
@@ -456,6 +480,13 @@ mod tests {
 
         super::super::missiles::tests::dock(&mut w);
         super::super::practice::tests::launch(&mut w);
+        let owner = w.combat_identity().unwrap();
+        let scene = w.traffic.missile_scene(
+            owner.system,
+            w.snapshot().tick,
+            crate::traffic::SceneStage::Command(w.combat.emissions),
+        );
+        assert!(!scene.bodies.is_empty());
         assert!(w.warrant_actor().is_none());
         w.request_jump(SystemId::AVENOR, w.snapshot().tick).unwrap();
         // The pending return cut must still fit the same ordinary save.
@@ -476,5 +507,26 @@ mod tests {
             .unwrap();
         let cold = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();
         assert!(cold.review_warrant(WarrantAction::Withdraw).is_none());
+    }
+
+    #[test]
+    fn relaunch_cannot_replace_an_unrecorded_first_arrival() {
+        let mut w = World::new_commander(18134).unwrap();
+        let issue = w.review_warrant(WarrantAction::Accept).unwrap();
+        w.publish_warrant(issue, |_| Ok::<_, String>(())).unwrap();
+        travel(&mut w, SystemId::RENAS);
+        // Isolate the valid save shape left when the byte gate declines the first sighting.
+        w.warrant.issues[0].encounter = Default::default();
+        assert!(w.warrant_actor().is_none());
+        let mut w = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();
+        super::super::missiles::tests::dock(&mut w);
+        super::super::practice::tests::launch(&mut w);
+        assert!(w.warrant_actor().is_none());
+        assert!(
+            World::from_save_bytes(&w.save_bytes().unwrap())
+                .unwrap()
+                .warrant_actor()
+                .is_none()
+        );
     }
 }
