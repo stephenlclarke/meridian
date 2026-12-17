@@ -468,6 +468,50 @@ fn near_capacity_off_route_jump_uses_the_space_from_its_cancelled_route() {
 }
 
 #[test]
+fn near_capacity_off_route_jump_preserves_the_route_if_the_arrival_receipt_cannot_fit() {
+    use crate::flight::NavigationTradeAction;
+    use crate::navigation::{NavigationError, SystemId};
+    use crate::station_services::{Command, CommodityId};
+
+    let mut world = ok(World::new_commander(12007));
+    for action in [
+        NavigationTradeAction::Accept,
+        NavigationTradeAction::Plan {
+            destination: SystemId::RENAS,
+            commodity: CommodityId::Food,
+        },
+    ] {
+        let review = ok(world.review_navigation_trade(action, world.snapshot().tick));
+        ok(world.step(crate::FlightInput::default()));
+        let tick = world.snapshot().tick;
+        ok(world.prepare_navigation_trade(review, tick)).commit();
+    }
+    let tick = world.snapshot().tick;
+    ok(world.request_station_service(Command::BuyCommodity(CommodityId::Food), tick));
+    let alternatives = ok(world.route_alternatives(SystemId::RENAS));
+    ok(world.prepare_navigation_route(Some(&alternatives[0].plan), tick)).commit();
+    crate::flight::practice::tests::launch(&mut world);
+    let size = ok(world.encoded_current_size());
+    let count = (MAX_SAVE_BYTES - size - 20) / 9;
+    // Pad only the negative capacity fixture, as in the successful off-route control.
+    world.damage.events = Arc::new(vec![
+        Event {
+            clock: 1,
+            kind: Kind::Pulse
+        };
+        count
+    ]);
+    let before = ok(world.unchecked_test_save());
+    let tick = world.snapshot().tick;
+    assert_eq!(
+        world.request_jump(SystemId::NAVIDOR, tick),
+        Err(NavigationError::SequenceExhausted)
+    );
+    assert!(world.active_route_progress().is_some());
+    assert_eq!(ok(world.unchecked_test_save()), before);
+}
+
+#[test]
 fn byte_capacity_failed_native_npc_step_keeps_player_attacker_market_tick_and_receipts() {
     let mut world = ok(World::new_commander(12001));
     ok(world.request_station_service(crate::station_services::Command::BuyFood, 0));

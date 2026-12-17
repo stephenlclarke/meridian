@@ -137,6 +137,10 @@ impl State {
     pub(super) fn activations(&self) -> &[EcmActivation] {
         &self.activations
     }
+    pub(super) fn jump_arrival_save_bytes(&self, visit: u64) -> usize {
+        self.local.jump_arrival_save_bytes(visit)
+    }
+
     pub(super) fn encoded_len(&self) -> usize {
         if self.is_empty() {
             0
@@ -399,6 +403,8 @@ impl World {
             .and_then(|n| n.checked_add(candidate.encoded_len()))
             .and_then(|n| n.checked_sub(navigation_size(self.navigation)))
             .and_then(|n| n.checked_add(navigation_size(navigation)))
+            .and_then(|n| n.checked_sub(self.pending_arrival_reserve(self.navigation, &self.ecm)))
+            .and_then(|n| n.checked_add(self.pending_arrival_reserve(navigation, candidate)))
             .and_then(|n| n.checked_add(extra_save_bytes))
             .and_then(|n| n.checked_add(feeder_growth))
             .ok_or(SaveError::TooLarge)?;

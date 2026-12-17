@@ -630,6 +630,9 @@ impl NavigationState {
     pub(crate) fn drive_item_id(self) -> u64 {
         self.drive.item_ordinal
     }
+    // Destination and source IDs, countdown, fuel debit, visit, and bound starting drive.
+    pub(crate) const PENDING_PAYLOAD_BYTES: usize = 2 * 3 + 4 + 2 + 8 + 32;
+
     pub(crate) fn pending_timing(
         self,
         tick: u64,

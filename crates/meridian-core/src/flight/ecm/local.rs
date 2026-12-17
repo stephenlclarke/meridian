@@ -135,6 +135,9 @@ impl Local {
         spool: u32,
         before_jump: Option<u16>,
     ) -> Result<(), SaveError> {
+        if self.visits.len() >= MAX_VISITS {
+            return Err(SaveError::TooLarge);
+        }
         let visit = self.current_mut(owner).ok_or(INVALID)?;
         if visit.departure.is_some() {
             return Err(INVALID);
@@ -148,6 +151,17 @@ impl Local {
         });
         Ok(())
     }
+    pub(super) fn jump_arrival_save_bytes(&self, visit: u64) -> usize {
+        // The source visit gains a terminal tag, tick and clock. The new visit
+        // retains its identity, item, birth and three empty option tags.
+        const CLOSURE_BYTES: usize = 1 + 2 * size_of::<u64>();
+        const VISIT_BYTES: usize = 6 * size_of::<u64>() + 3 + 3;
+        (CLOSURE_BYTES + VISIT_BYTES)
+            * usize::from(self.visits.last().is_some_and(|v| {
+                v.owner.visit == visit && v.departure.is_some() && v.closure.is_none()
+            }))
+    }
+
     pub(super) fn step(
         &mut self,
         world: &World,

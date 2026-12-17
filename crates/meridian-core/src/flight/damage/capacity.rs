@@ -88,12 +88,13 @@ impl World {
         let journal_grows = navigation.map(NavigationState::jump_sequence)
             != self.navigation.map(NavigationState::jump_sequence);
         let feeder_growth = self.feeder_visit_growth(navigation);
-        let remote_entry = next.mode == FlightMode::Docked
-            && self.state.mode != FlightMode::Docked
+        let physical_entry =
+            next.mode == FlightMode::Docked && self.state.mode != FlightMode::Docked;
+        let remote_entry = physical_entry
             && navigation
                 .and_then(NavigationState::dock)
                 .is_some_and(|d| d.origin() == crate::navigation::DockOrigin::RemoteUtilityEntry);
-        if !remote_entry
+        if !physical_entry
             && warrant_growth == 0
             && *damage == self.damage
             && feeder_growth == 0
@@ -158,15 +159,14 @@ impl World {
             .and_then(|n| n.checked_add(new))
             .ok_or(SaveError::TooLarge)?;
         total = total
-            .checked_add(feeder_growth)
+            .checked_sub(self.pending_arrival_reserve(self.navigation, &self.ecm))
+            .and_then(|n| n.checked_add(self.pending_arrival_reserve(navigation, ecm)))
+            .and_then(|n| n.checked_add(feeder_growth))
             .and_then(|n| n.checked_add(warrant_growth))
             .ok_or(SaveError::TooLarge)?;
         // A physical entry adds the actual supported main-station roster. The existing
         // airborne roster is absent. Rebinding changes no freight state or variable ID size.
-        if self.state.mode != FlightMode::Docked
-            && next.mode == FlightMode::Docked
-            && let Some(dock) = navigation.and_then(NavigationState::dock)
-        {
+        if physical_entry && let Some(dock) = navigation.and_then(NavigationState::dock) {
             total = total
                 .checked_add(size(|w| dock.encode_save(w)) + 8 + 8 + 1 + 8)
                 .ok_or(SaveError::TooLarge)?;

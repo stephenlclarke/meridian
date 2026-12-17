@@ -549,7 +549,7 @@ impl World {
             reach,
             drive,
         )?;
-        if !self.jump_journal.has_room() {
+        if !self.jump_journal.has_room() || !self.navigation_trade.has_jump_receipt_room() {
             return Err(NavigationError::SequenceExhausted);
         }
         let owner = self.combat_identity().ok_or(NavigationError::WrongMode)?;

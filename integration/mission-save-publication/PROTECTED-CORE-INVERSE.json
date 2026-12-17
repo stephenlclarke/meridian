@@ -3,7 +3,7 @@
   "files": {
     "flight.rs": {
       "beforeSHA256": "6c3465648a6d66546f15b045ea31f6a8a75d63296856665b02eb9c81bad58198",
-      "afterSHA256": "effc1a704115d1d2f94eb42b8b57d05ae5b996eeae1864e2cc5700846f17d2a5",
+      "afterSHA256": "f3e7adbdfefbee2c5da4baa08c522fb6a479fa2820c8fa42cca6164832fc9e32",
       "hunks": [
         {
           "offset": 20449,
@@ -11,37 +11,42 @@
           "after": "        let distance_to = |center: crate::docking::Vec3| {\n            (position[0] - center.x)\n                .hypot(position[1] - center.y)\n                .hypot(position[2] - center.z)\n        };\n        let mut distance = distance_to(station.pose.position);\n        if self.current_utility_present() {\n            distance = distance.min(distance_to(crate::station::remote_utility::OFFSET));\n        }\n"
         },
         {
-          "offset": 22683,
+          "offset": 21590,
+          "before": "        if !self.jump_journal.has_room() {\n",
+          "after": "        if !self.jump_journal.has_room() || !self.navigation_trade.has_jump_receipt_room() {\n"
+        },
+        {
+          "offset": 22733,
           "before": "        self.check_ecm_command_capacity(&ecm, Some(navigation), journal_growth)\n            .map_err(|_| NavigationError::SequenceExhausted)?;\n",
           "after": "        let cancelled_route = self.take_route_on_manual_jump(origin, target);\n        if self\n            .check_ecm_command_capacity(&ecm, Some(navigation), journal_growth)\n            .is_err()\n        {\n            if cancelled_route.is_some() {\n                self.navigation_route = cancelled_route;\n            }\n            return Err(NavigationError::SequenceExhausted);\n        }\n"
         },
         {
-          "offset": 23247,
+          "offset": 23297,
           "before": "        self.cancel_route_on_manual_jump(origin, target);\n",
           "after": ""
         },
         {
-          "offset": 37529,
+          "offset": 37579,
           "before": "            if let Some(nav) = self.state.navigation\n",
           "after": "            if let Some(owner) = self.combat_identity()\n"
         },
         {
-          "offset": 37633,
+          "offset": 37683,
           "before": "                    nav.system,\n",
           "after": "                    owner.system,\n"
         },
         {
-          "offset": 39172,
+          "offset": 39222,
           "before": "            let utility = self.utility_energy_at(self.combat.physical_tick()) > 0\n                && self\n                    .navigation\n                    .is_some_and(|n| n.snapshot(0).system == crate::navigation::SystemId::MAMANAR);\n",
           "after": "            let utility = self.current_utility_present();\n"
         },
         {
-          "offset": 51781,
+          "offset": 51831,
           "before": "        self.check_step_combat_capacity(\n            next,\n            navigation,\n            &prepared,\n            traffic.as_ref(),\n            (&damage, &mining, &emp.state, &ecm),\n            navigation_trade.as_ref(),\n        )\n        .map_err(|_| StepError::TickOverflow)?;\n        self.warrant\n            .step(\n                self.navigation.map(|n| n.snapshot(0)),\n                navigation.map(|n| n.snapshot(0)),\n                next,\n                motion,\n",
           "after": "        // Launch increments the visit before this step. The local warrant scene\n        // only becomes active when the ship finishes the launch.\n        let previous_route = self\n            .navigation\n            .filter(|_| self.state.mode != FlightMode::Launching)\n            .map(|n| n.snapshot(0));\n        let next_route = navigation.map(|n| n.snapshot(0));\n        let warrant_growth = self\n            .warrant\n            .step_growth(previous_route, next_route, next, motion);\n        let capacity = |warrant_growth| {\n            self.check_step_combat_capacity(\n                (next, warrant_growth),\n                navigation,\n                &prepared,\n                traffic.as_ref(),\n                (&damage, &mining, &emp.state, &ecm),\n                navigation_trade.as_ref(),\n"
         },
         {
-          "offset": 52599,
+          "offset": 52649,
           "before": "            .map_err(|_| StepError::NonFiniteState)?;\n",
           "after": "        };\n        if capacity(warrant_growth).is_ok() {\n            self.warrant\n                .step(previous_route, next_route, next, motion)\n                .map_err(|_| StepError::NonFiniteState)?;\n        } else if warrant_growth > 0 {\n            // Ordinary flight may continue after the warrant recorder runs out of space.\n            // The missed tick ends this sighting. Earlier witness history stays intact.\n            capacity(0).map_err(|_| StepError::TickOverflow)?;\n        } else {\n            return Err(StepError::TickOverflow);\n        }\n"
         }
@@ -49,7 +54,7 @@
     },
     "flight/damage/capacity.rs": {
       "beforeSHA256": "61fd438dfaf9c8117fd2ef0097b7ed709f0cd0a0ebc3e8aa9c3f7f162e58e7ad",
-      "afterSHA256": "6bdde6ca08443b01953aad59881fc4c4aaf7917fc3290021f5bd00ebe8346f4f",
+      "afterSHA256": "841dc9e6c44e8c83eb578db6b98b5ab8ea989982f991166b227fd1ef0e4a1c50",
       "hunks": [
         {
           "offset": 2074,
@@ -62,17 +67,27 @@
           "after": "        let (next, warrant_growth) = step;\n"
         },
         {
-          "offset": 3666,
-          "before": "",
-          "after": "            && warrant_growth == 0\n"
+          "offset": 3355,
+          "before": "        let remote_entry = next.mode == FlightMode::Docked\n            && self.state.mode != FlightMode::Docked\n",
+          "after": "        let physical_entry =\n            next.mode == FlightMode::Docked && self.state.mode != FlightMode::Docked;\n        let remote_entry = physical_entry\n"
         },
         {
-          "offset": 5905,
-          "before": "",
-          "after": "            .and_then(|n| n.checked_add(warrant_growth))\n"
+          "offset": 3686,
+          "before": "        if !remote_entry\n",
+          "after": "        if !physical_entry\n            && warrant_growth == 0\n"
         },
         {
-          "offset": 7455,
+          "offset": 5912,
+          "before": "            .checked_add(feeder_growth)\n",
+          "after": "            .checked_sub(self.pending_arrival_reserve(self.navigation, &self.ecm))\n            .and_then(|n| n.checked_add(self.pending_arrival_reserve(navigation, ecm)))\n            .and_then(|n| n.checked_add(feeder_growth))\n            .and_then(|n| n.checked_add(warrant_growth))\n"
+        },
+        {
+          "offset": 6420,
+          "before": "        if self.state.mode != FlightMode::Docked\n            && next.mode == FlightMode::Docked\n            && let Some(dock) = navigation.and_then(NavigationState::dock)\n        {\n",
+          "after": "        if physical_entry && let Some(dock) = navigation.and_then(NavigationState::dock) {\n"
+        },
+        {
+          "offset": 7599,
           "before": "        if total > MAX_SAVE_BYTES {\n",
           "after": "        let warrant_headroom = if warrant_growth > 0 {\n            crate::flight::warrant::RETURN_SAVE_HEADROOM\n        } else {\n            0\n        };\n        if total > MAX_SAVE_BYTES - warrant_headroom {\n"
         }
@@ -80,12 +95,12 @@
     },
     "flight/damage/tests.rs": {
       "beforeSHA256": "0b96a3c5c98deb9982b3982b5892f73ef710627addfd13092e972d3bd05d9609",
-      "afterSHA256": "82be10168dd31bd81247eb26f757f88288c5b3088da16951991db5d179984dc6",
+      "afterSHA256": "fd36a47d8949fb06f094d9af4e07d67fb0921aacec9e82dbb994d9af4ada2850",
       "hunks": [
         {
           "offset": 15210,
           "before": "",
-          "after": "fn near_capacity_off_route_jump_uses_the_space_from_its_cancelled_route() {\n    use crate::navigation::{NavigationError, SystemId};\n\n    let mut world = ok(World::new_commander(12006));\n    let alternatives = ok(world.route_alternatives(SystemId::RENAS));\n    let plan = &alternatives[0].plan;\n    ok(world.prepare_navigation_route(Some(plan), 0)).commit();\n    crate::flight::practice::tests::launch(&mut world);\n    let tick = world.snapshot().tick;\n    let size = ok(world.encoded_current_size());\n    // Pad only the negative capacity fixture. This synthetic journal is never loaded as a save.\n    let count = (MAX_SAVE_BYTES - size - 20) / 9;\n    world.damage.events = Arc::new(vec![\n        Event {\n            clock: 1,\n            kind: Kind::Pulse\n        };\n        count\n    ]);\n    let remaining = MAX_SAVE_BYTES - ok(world.encoded_current_size());\n    assert!((20..29).contains(&remaining));\n\n    assert_eq!(\n        world.request_jump(SystemId::RENAS, tick),\n        Err(NavigationError::SequenceExhausted)\n    );\n    assert!(world.active_route_progress().is_some());\n    assert!(\n        world\n            .snapshot()\n            .navigation\n            .unwrap_or_else(|| panic!(\"navigation\"))\n            .travel\n            .is_none()\n    );\n    ok(world.request_jump(SystemId::NAVIDOR, tick));\n    assert!(world.active_route_progress().is_none());\n    assert!(ok(world.encoded_current_size()) <= MAX_SAVE_BYTES);\n}\n\n#[test]\n"
+          "after": "fn near_capacity_off_route_jump_uses_the_space_from_its_cancelled_route() {\n    use crate::navigation::{NavigationError, SystemId};\n\n    let mut world = ok(World::new_commander(12006));\n    let alternatives = ok(world.route_alternatives(SystemId::RENAS));\n    let plan = &alternatives[0].plan;\n    ok(world.prepare_navigation_route(Some(plan), 0)).commit();\n    crate::flight::practice::tests::launch(&mut world);\n    let tick = world.snapshot().tick;\n    let size = ok(world.encoded_current_size());\n    // Pad only the negative capacity fixture. This synthetic journal is never loaded as a save.\n    let count = (MAX_SAVE_BYTES - size - 20) / 9;\n    world.damage.events = Arc::new(vec![\n        Event {\n            clock: 1,\n            kind: Kind::Pulse\n        };\n        count\n    ]);\n    let remaining = MAX_SAVE_BYTES - ok(world.encoded_current_size());\n    assert!((20..29).contains(&remaining));\n\n    assert_eq!(\n        world.request_jump(SystemId::RENAS, tick),\n        Err(NavigationError::SequenceExhausted)\n    );\n    assert!(world.active_route_progress().is_some());\n    assert!(\n        world\n            .snapshot()\n            .navigation\n            .unwrap_or_else(|| panic!(\"navigation\"))\n            .travel\n            .is_none()\n    );\n    ok(world.request_jump(SystemId::NAVIDOR, tick));\n    assert!(world.active_route_progress().is_none());\n    assert!(ok(world.encoded_current_size()) <= MAX_SAVE_BYTES);\n}\n\n#[test]\nfn near_capacity_off_route_jump_preserves_the_route_if_the_arrival_receipt_cannot_fit() {\n    use crate::flight::NavigationTradeAction;\n    use crate::navigation::{NavigationError, SystemId};\n    use crate::station_services::{Command, CommodityId};\n\n    let mut world = ok(World::new_commander(12007));\n    for action in [\n        NavigationTradeAction::Accept,\n        NavigationTradeAction::Plan {\n            destination: SystemId::RENAS,\n            commodity: CommodityId::Food,\n        },\n    ] {\n        let review = ok(world.review_navigation_trade(action, world.snapshot().tick));\n        ok(world.step(crate::FlightInput::default()));\n        let tick = world.snapshot().tick;\n        ok(world.prepare_navigation_trade(review, tick)).commit();\n    }\n    let tick = world.snapshot().tick;\n    ok(world.request_station_service(Command::BuyCommodity(CommodityId::Food), tick));\n    let alternatives = ok(world.route_alternatives(SystemId::RENAS));\n    ok(world.prepare_navigation_route(Some(&alternatives[0].plan), tick)).commit();\n    crate::flight::practice::tests::launch(&mut world);\n    let size = ok(world.encoded_current_size());\n    let count = (MAX_SAVE_BYTES - size - 20) / 9;\n    // Pad only the negative capacity fixture, as in the successful off-route control.\n    world.damage.events = Arc::new(vec![\n        Event {\n            clock: 1,\n            kind: Kind::Pulse\n        };\n        count\n    ]);\n    let before = ok(world.unchecked_test_save());\n    let tick = world.snapshot().tick;\n    assert_eq!(\n        world.request_jump(SystemId::NAVIDOR, tick),\n        Err(NavigationError::SequenceExhausted)\n    );\n    assert!(world.active_route_progress().is_some());\n    assert_eq!(ok(world.unchecked_test_save()), before);\n}\n\n#[test]\n"
         }
       ]
     },
@@ -120,9 +135,20 @@
         }
       ]
     },
+    "flight/navigation_trade.rs": {
+      "beforeSHA256": "a68bad2c619e787c40a7e93d3cfa5326a5cd0a280d2528932b483d7b2a42f19d",
+      "afterSHA256": "d8d7127efe86279d5a8024af83e6e3b9ae8745bd4a28624f9d95fbbec3aa1106",
+      "hunks": [
+        {
+          "offset": 9649,
+          "before": "",
+          "after": "    pub(super) fn next_journey_save_bytes(&self) -> usize {\n        const JOURNEY_BYTES: usize = 5 * size_of::<u64>() + 2 * 3 + 3 * size_of::<u16>();\n        JOURNEY_BYTES * usize::from(self.active().is_some_and(|attempt| attempt.buy.is_some()))\n    }\n\n    pub(super) fn has_jump_receipt_room(&self) -> bool {\n        self.active()\n            .is_none_or(|attempt| attempt.buy.is_none() || attempt.journeys.len() < MAX_RECEIPTS)\n    }\n\n"
+        }
+      ]
+    },
     "flight/persistence.rs": {
       "beforeSHA256": "90badfa1f1c0b96177d6db726f55c0ce687d02e7d0cde1b0b8c28cb9b3243014",
-      "afterSHA256": "377c3f3f711349dd0c57ac43df2a23d66283743c466d227e7654373cb3f79aee",
+      "afterSHA256": "785d6255941090c6b246dea854968931fc0e93e72e0616f0ffddbbe5e375bdd4",
       "hunks": [
         {
           "offset": 12749,
@@ -132,20 +158,20 @@
         {
           "offset": 12822,
           "before": "",
-          "after": "    fn ordinary_save_reserve(&self) -> usize {\n        self.defensive.remaining_bytes()\n            + self.cold_chain.outcome_reserve_bytes()\n            + self.seeds.outcome_reserve_bytes()\n            + self.warrant.outcome_reserve_bytes()\n    }\n\n    pub(super) fn ordinary_save_has_room(&self, growth: usize) -> bool {\n        self.encoded_current_size().is_ok_and(|size| {\n            crate::save::MAX_SAVE_BYTES\n                .checked_sub(size)\n                .is_some_and(|remaining| growth <= remaining)\n        })\n    }\n\n"
+          "after": "    fn ordinary_save_reserve(&self) -> usize {\n        self.defensive.remaining_bytes()\n            + self.cold_chain.outcome_reserve_bytes()\n            + self.seeds.outcome_reserve_bytes()\n            + self.warrant.outcome_reserve_bytes()\n            + self.pending_arrival_reserve(self.navigation, &self.ecm)\n    }\n\n    /// A pending travel payload is replaced by the arrival receipts. Protect any\n    /// excess while the player can still make other save-growing commands.\n    pub(super) fn pending_arrival_reserve(\n        &self,\n        navigation: Option<NavigationState>,\n        ecm: &super::ecm::State,\n    ) -> usize {\n        let Some(nav) = navigation.map(|n| n.snapshot(0)) else {\n            return 0;\n        };\n        let Some(travel) = nav.travel else { return 0 };\n        let utility = usize::from(\n            travel.destination == crate::navigation::SystemId::MAMANAR\n                && self.utility_birth.is_none(),\n        ) * super::field_relief::Birth::EXTENSION_BYTES;\n        let receipts = crate::navigation::CompletedJump::ENCODED_SIZE\n            + self.navigation_trade.next_journey_save_bytes()\n            + ecm.jump_arrival_save_bytes(nav.visit)\n            + utility;\n        receipts.saturating_sub(NavigationState::PENDING_PAYLOAD_BYTES)\n    }\n\n    pub(super) fn ordinary_save_has_room(&self, growth: usize) -> bool {\n        self.encoded_current_size().is_ok_and(|size| {\n            crate::save::MAX_SAVE_BYTES\n                .checked_sub(size)\n                .is_some_and(|remaining| growth <= remaining)\n        })\n    }\n\n"
         },
         {
-          "offset": 33219,
+          "offset": 34255,
           "before": "        if w.bytes.len() + 8 + self.defensive.remaining_bytes() > MAX_SAVE_BYTES {\n",
           "after": "        if w.bytes.len() + 8 + self.ordinary_save_reserve() > MAX_SAVE_BYTES {\n"
         },
         {
-          "offset": 51988,
+          "offset": 53024,
           "before": "            if migrated + 8 + candidate.defensive.remaining_bytes() > MAX_SAVE_BYTES {\n",
           "after": "            if migrated + 8 + candidate.ordinary_save_reserve() > MAX_SAVE_BYTES {\n"
         },
         {
-          "offset": 59149,
+          "offset": 60185,
           "before": "        if base_end + 8 + candidate.defensive.remaining_bytes() > MAX_SAVE_BYTES {\n",
           "after": "        if base_end + 8 + candidate.ordinary_save_reserve() > MAX_SAVE_BYTES {\n"
         }
@@ -159,6 +185,17 @@
           "offset": 31235,
           "before": "        if matches!(contact, PulseContact::OutlookMarker { .. }) && !self.outlook_hit_has_room() {\n            return Err(FireError::SequenceExhausted);\n        }\n        if (matches!(contact, PulseContact::SurveyMarker { .. }) && !self.survey_hit_has_room())\n            || (matches!(contact, PulseContact::RescueBody { .. }) && !self.rescue_hit_has_room())\n        {\n",
           "after": "        let receipt_fits = match contact {\n            PulseContact::OutlookMarker { .. } => self.outlook_hit_has_room(remaining),\n            PulseContact::SurveyMarker { .. } => self.survey_hit_has_room(remaining),\n            PulseContact::RescueBody { .. } => self.rescue_hit_has_room(remaining),\n            _ => true,\n        };\n        if !receipt_fits {\n"
+        }
+      ]
+    },
+    "navigation.rs": {
+      "beforeSHA256": "e2883ef2f13d1dbf97c5a2769d790054248ca48b74b8bad419626d9e6d408fdc",
+      "afterSHA256": "18b18fac6b16a82992e4f067eb1ef8f494d05574369244c5aee6575e8b281ebe",
+      "hunks": [
+        {
+          "offset": 19577,
+          "before": "",
+          "after": "    // Destination and source IDs, countdown, fuel debit, visit, and bound starting drive.\n    pub(crate) const PENDING_PAYLOAD_BYTES: usize = 2 * 3 + 4 + 2 + 8 + 32;\n\n"
         }
       ]
     },

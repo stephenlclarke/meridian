@@ -313,6 +313,29 @@ impl World {
             + self.cold_chain.outcome_reserve_bytes()
             + self.seeds.outcome_reserve_bytes()
             + self.warrant.outcome_reserve_bytes()
+            + self.pending_arrival_reserve(self.navigation, &self.ecm)
+    }
+
+    /// A pending travel payload is replaced by the arrival receipts. Protect any
+    /// excess while the player can still make other save-growing commands.
+    pub(super) fn pending_arrival_reserve(
+        &self,
+        navigation: Option<NavigationState>,
+        ecm: &super::ecm::State,
+    ) -> usize {
+        let Some(nav) = navigation.map(|n| n.snapshot(0)) else {
+            return 0;
+        };
+        let Some(travel) = nav.travel else { return 0 };
+        let utility = usize::from(
+            travel.destination == crate::navigation::SystemId::MAMANAR
+                && self.utility_birth.is_none(),
+        ) * super::field_relief::Birth::EXTENSION_BYTES;
+        let receipts = crate::navigation::CompletedJump::ENCODED_SIZE
+            + self.navigation_trade.next_journey_save_bytes()
+            + ecm.jump_arrival_save_bytes(nav.visit)
+            + utility;
+        receipts.saturating_sub(NavigationState::PENDING_PAYLOAD_BYTES)
     }
 
     pub(super) fn ordinary_save_has_room(&self, growth: usize) -> bool {
