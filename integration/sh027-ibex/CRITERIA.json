@@ -127,9 +127,10 @@
     "tools/encode_goshawk_visual.py": "9e524e9a32a237d71d212c8b5c34ecf12cde5a8e08885b1d03991b95c278f61c",
     "tools/import_goshawk_envelope_source.py": "14b530725629ee3eaa5b3fd69f01fe00fe371564a1a52cb398d3969142db977e",
     "tools/measure_ibex.py": "0611b99be15883f01a81d05fcd816795c64e3cb76473c5f59629ad0665706411",
-    "tools/prepare_ibex_studio.py": "719a75c33c5ce63036295d332e607dec8a3513cbce46960966e82f6bf03ee32b",
+    "tools/prepare_ibex_studio.py": "0be36f5f4ee7a98e43e38f396cfdcb019c6d421e531e695cd60a198c261dc716",
     "tools/atomic_asset_output.py": "2d13803823645d3bdea7c855af958eb54d7ebe513ec1bcb0af34e82870164bf0",
     "tools/hull_studio_output.py": "0da920391e0ced112b2d5d9b62278088641cf7769b6abf9762792f0bcb955db0",
+    "tools/hull_studio_schema.py": "eaba9815f3ce1d889db5ae5999f8f86fa27ea95f6d038fd744c73a33d1cb149b",
     "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6",
     "assets/fleet/sh027/SOURCE-GEOMETRY.json": "6c23005ecb8ff0914ff029de50b5600b04bb11ee121f4a9ac3abab9ef22de6f1"
   },

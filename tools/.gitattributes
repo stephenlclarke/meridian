@@ -25,3 +25,4 @@ measure_buffalo_air.py text eol=lf
 
 # Hull Studio output admission is a pinned replay input.
 hull_studio_output.py text eol=lf
+hull_studio_schema.py text eol=lf

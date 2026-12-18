@@ -1,9 +1,9 @@
 """Generate the Hull Studio schema 1 definition from the qualified SH027 source."""
 import json
 import math
-import tomllib
 
 from hull_studio_output import run_definition_cli
+from hull_studio_schema import bare_hull_definition
 from prepare_ibex_geometry import (
     ASSETS, DETAIL, PINS, ROOT, authenticate, prepare, require,
 )
@@ -16,11 +16,8 @@ PROBE_RADIUS_METRES = .10
 
 def definition():
     detail, native = authenticate(ASSETS)
-    derived = prepare(ASSETS)
-    geometry = json.loads(derived['SOURCE-GEOMETRY.json'])
-    rounding = json.loads(derived['PIECES.json'])['roundingMetres']
+    prepared = prepare(ASSETS)
     require(detail['materials'] == native['materials'], 'Original Ibex palettes differ')
-    groups = derived['source-piece-membership.bin']
     fit = verify()['clearanceMillimetres']
     routes = json.loads((INTEGRATION / 'FIXTURES.json').read_bytes())['routes']
     probes = []
@@ -31,42 +28,10 @@ def definition():
         end = [a - b for a, b in zip(start, route['travel'], strict=True)]
         probes.append({'name': name, 'start': start, 'end': end, 'radiusMetres': PROBE_RADIUS_METRES})
 
-    def mesh(original, membership):
-        return {'vertices': original['vertices'], 'triangles': original['faces'],
-                'groups': list(membership)}
-
-    return {
-        'schema': 1,
-        'id': geometry['id'],
-        'name': geometry['name'],
-        'metresPerUnit': geometry['metresPerSourceUnit'],
-        'roundingMetres': rounding,
-        'detail': mesh(detail, groups[:DETAIL[0]]),
-        'native': mesh(native, groups[DETAIL[0]:]),
-        'materials': [
-            {'name': row['name'], 'rgb': [row['colour'] >> shift & 255 for shift in (24, 16, 8)],
-             'alpha': row['colour'] & 255, 'emissive': row['emissive']}
-            for row in detail['materials']
-        ],
-        'faceMaterials': detail['faceMaterials'],
-        'nativeFaceMaterials': native['faceMaterials'],
-        'faceTextures': [
-            {'uv': row['uv'], 'texture': detail['textures'][row['texture']]['asset']
-             if row['texture'] >= 0 else None}
-            for row in detail['faceTextures']
-        ],
-        'engineering': None,
-        'flight': {'maxSpeed': tomllib.loads((ASSETS / 'resource.toml').read_text())['game']['speed']},
-        'clearances': probes,
-        'provenance': {
-            'sourceId': geometry['id'],
-            'revision': geometry['legacyRevision'],
-            'sourceHashes': PINS,
-            'derivedHashes': geometry['outputs'],
-            'license': (ASSETS / 'LICENSE').read_text(),
-            'originalMetresPerUnit': geometry['metresPerSourceUnit'],
-        },
-    }
+    return bare_hull_definition(
+        detail, native, prepared, detail_count=DETAIL[0], assets=ASSETS,
+        source_hashes=PINS, clearances=probes,
+    )
 
 
 def main(argv=None):
