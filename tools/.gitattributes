@@ -22,3 +22,6 @@ buffalo_fit_replay.py text eol=lf
 buffalo_source_geometry.py text eol=lf
 compare_buffalo_originals.py text eol=lf
 measure_buffalo_air.py text eol=lf
+
+# Hull Studio output admission is a pinned replay input.
+hull_studio_output.py text eol=lf

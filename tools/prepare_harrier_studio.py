@@ -1,12 +1,11 @@
 """Generate the Hull Studio schema 1 definition from the qualified SH026 source."""
-import argparse
 import json
 import math
-from pathlib import Path
 import tomllib
 
+from hull_studio_output import run_definition_cli
 from prepare_harrier_geometry import (
-    ASSETS, DETAIL, PINS, authenticate, prepare, require,
+    ASSETS, DETAIL, PINS, ROOT, authenticate, prepare, require,
 )
 from verify_harrier_geometry import INTEGRATION, verify
 
@@ -72,16 +71,8 @@ def definition():
     }
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', type=Path, default=OUTPUT)
-    parser.add_argument('--check', action='store_true')
-    args = parser.parse_args()
-    data = (json.dumps(definition(), allow_nan=False, separators=(',', ':')) + '\n').encode()
-    if args.check:
-        require(args.output.read_bytes() == data, 'changed Harrier Hull Studio definition')
-    else:
-        args.output.write_bytes(data)
+def main(argv=None):
+    run_definition_cli(__doc__, OUTPUT, ROOT, definition, argv)
 
 
 if __name__ == '__main__':

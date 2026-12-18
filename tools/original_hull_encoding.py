@@ -7,12 +7,13 @@ import itertools
 import json
 import math
 from pathlib import Path
+import re
 import struct
-import subprocess
 import tomllib
 
 from encode_goshawk_visual import encode_model
 from import_goshawk_envelope_source import components
+from verify_original_stock_inspection import checked_repository, git_bytes
 
 TEXTURE_SOURCE_SHA = "96c4c9699b81f50be5a8aefeeca74a6e4870e0bb981d1cd33a9ff2921cd2bd3c"
 
@@ -188,8 +189,11 @@ def run_original_source_cli(description, assets, pins, build, *, hull, revision,
     else:
         if args.legacy_repo is None:
             parser.error("--legacy-repo is required to stage immutable originals")
+        require(re.fullmatch(r"[0-9a-f]{40}", revision) is not None,
+                "Use an immutable source commit")
+        repository = checked_repository(args.legacy_repo)
         inputs = {
-            name: subprocess.check_output(["git", "-C", str(args.legacy_repo), "show", f"{revision}:{path}"])
+            name: git_bytes(repository, "cat-file", "blob", "--", f"{revision}:{path}")
             for name, (path, _) in pins.items()
         }
     outputs = {**inputs, **build(inputs)}
