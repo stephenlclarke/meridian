@@ -26,8 +26,16 @@ def install(app):
         raise ValueError("Expected the plist and icon resources inside the bundle")
     with plist.open("rb") as stream:
         info = plistlib.load(stream)
-    if info.get("CFBundlePackageType") != "APPL" or info.get("CFBundleExecutable") != "meridian-desktop":
+    executable = info.get("CFBundleExecutable")
+    if info.get("CFBundlePackageType") != "APPL" or executable not in (
+        "meridian-desktop", "LaunchMeridian", "LaunchMedusa"
+    ):
         raise ValueError("Expected the Meridian desktop app executable")
+    binaries = contents / "MacOS"
+    if not (binaries / executable).is_file():
+        raise ValueError("Meridian bundle executable is missing")
+    if executable != "meridian-desktop" and not (binaries / "Meridian").is_file():
+        raise ValueError("Meridian game executable is missing behind its launcher")
 
     resources.mkdir(exist_ok=True)
     shutil.copyfile(ICON, icon)
