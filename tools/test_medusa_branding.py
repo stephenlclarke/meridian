@@ -39,25 +39,32 @@ class MedusaBrandingTests(unittest.TestCase):
             magick = [
                 call.args for call in run.call_args_list if call.args[0] == "magick"
             ]
-            sizes = [
-                call[call.index("-resize") + 1] for call in magick if "-resize" in call
+            resizes = [
+                (
+                    call[call.index("-resize") + 1],
+                    Path(
+                        str(call[-1]).removeprefix("PNG32:").removeprefix("RGBA:")
+                    ).name,
+                )
+                for call in magick
+                if "-resize" in call
             ]
             self.assertEqual(
-                sizes,
+                resizes,
                 [
-                    "1254x1254",
-                    "1024x1024",
-                    "64x64",
-                    "16x16",
-                    "32x32",
-                    "32x32",
-                    "64x64",
-                    "128x128",
-                    "256x256",
-                    "256x256",
-                    "512x512",
-                    "512x512",
-                    "1024x1024",
+                    ("1254x1254", "medusa-source.png"),
+                    ("1024x1024", "meridian.png"),
+                    ("64x64", "meridian-window.rgba"),
+                    ("16x16", "icon_16x16.png"),
+                    ("32x32", "icon_16x16@2x.png"),
+                    ("32x32", "icon_32x32.png"),
+                    ("64x64", "icon_32x32@2x.png"),
+                    ("128x128", "icon_128x128.png"),
+                    ("256x256", "icon_128x128@2x.png"),
+                    ("256x256", "icon_256x256.png"),
+                    ("512x512", "icon_256x256@2x.png"),
+                    ("512x512", "icon_512x512.png"),
+                    ("1024x1024", "icon_512x512@2x.png"),
                 ],
             )
             run.assert_any_call(
@@ -110,6 +117,12 @@ class MedusaBrandingTests(unittest.TestCase):
             for name, entry in MANIFEST["outputs"].items():
                 shutil.copyfile(ROOT / entry["path"], directory / name)
 
+        def assemble_corrupt_package(directory, raw, compiler):
+            assemble_at_platform_boundary(directory, raw, compiler)
+            path = directory / "meridian.res"
+            data = path.read_bytes()
+            path.write_bytes(bytes([data[0] ^ 1]) + data[1:])
+
         # Use the production raster and shaders. Platform encoders have a separate Mac byte replay.
         with tempfile.TemporaryDirectory() as scratch:
             output = Path(scratch) / "verified"
@@ -121,23 +134,30 @@ class MedusaBrandingTests(unittest.TestCase):
                 ),
                 patch.object(
                     BRANDING, "package", side_effect=assemble_at_platform_boundary
-                ),
+                ) as package_outputs,
                 patch.object(BRANDING, "verify", side_effect=check_pixels) as checked,
                 patch.object(sys, "path", [str(AUTHORING), *sys.path]),
             ):
                 BRANDING.main([str(output), "--llvm-rc", sys.executable])
-            self.assertEqual(
-                [
-                    call.args[1]
-                    for call in checked.call_args_list
-                    if call.args[2] == "medusa.rgba"
-                ],
-                [MANIFEST["render"]],
-            )
-            for name, entry in MANIFEST["outputs"].items():
                 self.assertEqual(
-                    (output / name).read_bytes(), (ROOT / entry["path"]).read_bytes()
+                    [
+                        call.args[1]
+                        for call in checked.call_args_list
+                        if call.args[2] == "medusa.rgba"
+                    ],
+                    [MANIFEST["render"]],
                 )
+                for name, entry in MANIFEST["outputs"].items():
+                    self.assertEqual(
+                        (output / name).read_bytes(),
+                        (ROOT / entry["path"]).read_bytes(),
+                    )
+
+                rejected = Path(scratch) / "rejected"
+                package_outputs.side_effect = assemble_corrupt_package
+                with self.assertRaisesRegex(ValueError, "meridian.res"):
+                    BRANDING.main([str(rejected), "--llvm-rc", sys.executable])
+                self.assertFalse(rejected.exists())
 
 
 if __name__ == "__main__":
