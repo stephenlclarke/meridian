@@ -25,6 +25,49 @@ class Raven(unittest.TestCase):
     def setUp(self):
         self.inputs = {name: (importer.ASSETS/name).read_bytes() for name in importer.PINS}
 
+    def test_staging_reads_only_the_pinned_git_blob_from_a_repository_root(self):
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            repository = directory / '-source'
+            repository.mkdir()
+            source = repository / 'original'
+            source.write_bytes(b'original bytes')
+
+            def git(*args):
+                return subprocess.check_output(['git', *args], cwd=repository).decode().strip()
+
+            git('init', '-q')
+            git('add', 'original')
+            git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+                '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=' + str(directory / 'no-hooks'),
+                'commit', '-qm', 'Record source fixture')
+            revision = git('rev-parse', 'HEAD')
+            source.write_bytes(b'changed worktree bytes')
+            nested = repository / 'nested'
+            nested.mkdir()
+            manifest = b'fixture manifest'
+            out = directory / 'assets'
+            pins = {'source.bin': ('original', hashlib.sha256(b'original bytes').hexdigest())}
+
+            def build(inputs):
+                self.assertEqual(inputs, {'source.bin': b'original bytes'})
+                return {'MANIFEST.json': manifest}
+
+            def stage(selected, commit):
+                with patch.object(sys, 'argv', ['prepare-raven', '--legacy-repo', str(selected)]):
+                    importer.encoding.run_original_source_cli(
+                        'Stage source', out, pins, build, hull='fixture', revision=commit,
+                        manifest_sha=hashlib.sha256(manifest).hexdigest(), piece_count=1,
+                    )
+
+            with self.assertRaisesRegex(ValueError, 'repository'):
+                stage(nested, revision)
+            with self.assertRaisesRegex(ValueError, 'immutable'):
+                stage(repository, 'HEAD')
+            self.assertFalse(out.exists())
+            stage(repository, revision)
+            self.assertEqual((out / 'source.bin').read_bytes(), b'original bytes')
+
     def test_source_ownership_visual_and_frozen_engineering_rebuild_exactly(self):
         produced = importer.build(self.inputs)
         for name, raw in produced.items():

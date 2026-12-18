@@ -47,6 +47,32 @@ class TestHarrierSources(unittest.TestCase):
             self.assertEqual(probe['radiusMetres'], .05 if probe['name'].endswith('-empty-rail') else .10)
         self.assertIsNone(package['engineering'])
 
+    def test_studio_commands_only_use_the_canonical_definition_or_scratch(self):
+        import prepare_ibex_studio as ibex_studio
+
+        for generator in (studio, ibex_studio):
+            with self.subTest(generator=generator.__name__), tempfile.TemporaryDirectory() as temp:
+                scratch = Path(temp)
+                output = scratch / 'studio.json'
+                with mock.patch.object(generator, 'definition', return_value={'schema': 1}) as build:
+                    generator.main(['--output', str(output)])
+                    self.assertEqual(output.read_bytes(), b'{"schema":1}\n')
+                    generator.main(['--output', str(output), '--check'])
+                    build.reset_mock()
+                    for path in (proof.ROOT / 'other.json', scratch / '..' / 'other.json',
+                                 scratch / 'other.txt', scratch / 'missing.json'):
+                        with self.assertRaises(ValueError):
+                            generator.main(['--output', str(path), '--check'])
+                    build.assert_not_called()
+                # Symlink creation can require a privilege on Windows.
+                if sys.platform != 'win32':
+                    linked = scratch / 'linked.json'
+                    linked.symlink_to(output)
+                    for flags in ([], ['--check']):
+                        with self.assertRaises(ValueError):
+                            generator.main(['--output', str(linked), *flags])
+                    self.assertEqual(output.read_bytes(), b'{"schema":1}\n')
+
     def test_each_original_normal_material_uv_and_shared_map(self):
         source = tomllib.loads((harrier.ASSETS / 'resource.toml').read_text())
         shared = json.loads((proof.INTEGRATION / 'CRITERIA.json').read_bytes())['originalTextures']

@@ -5,8 +5,9 @@ import math
 from pathlib import Path
 import tomllib
 
+from atomic_asset_output import replace_output, studio_definition_path
 from prepare_harrier_geometry import (
-    ASSETS, DETAIL, PINS, authenticate, prepare, require,
+    ASSETS, DETAIL, PINS, ROOT, authenticate, prepare, require,
 )
 from verify_harrier_geometry import INTEGRATION, verify
 
@@ -72,16 +73,20 @@ def definition():
     }
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', type=Path, default=OUTPUT)
+    parser.add_argument('--output', type=Path, default=OUTPUT,
+                        help='canonical definition or a temporary JSON file')
     parser.add_argument('--check', action='store_true')
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    output = studio_definition_path(args.output, OUTPUT, ROOT)
+    if args.check:
+        require(output.is_file(), "Studio check requires an existing definition")
     data = (json.dumps(definition(), allow_nan=False, separators=(',', ':')) + '\n').encode()
     if args.check:
-        require(args.output.read_bytes() == data, 'changed Harrier Hull Studio definition')
+        require(output.read_bytes() == data, 'changed Harrier Hull Studio definition')
     else:
-        args.output.write_bytes(data)
+        replace_output(output, data)
 
 
 if __name__ == '__main__':

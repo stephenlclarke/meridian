@@ -127,7 +127,7 @@
     "tools/encode_goshawk_visual.py": "9e524e9a32a237d71d212c8b5c34ecf12cde5a8e08885b1d03991b95c278f61c",
     "tools/import_goshawk_envelope_source.py": "14b530725629ee3eaa5b3fd69f01fe00fe371564a1a52cb398d3969142db977e",
     "tools/measure_ibex.py": "0611b99be15883f01a81d05fcd816795c64e3cb76473c5f59629ad0665706411",
-    "tools/prepare_ibex_studio.py": "6231468d478053e7f85ad2203d70731d844671fab0035494b2e82c0885ac9ed3",
+    "tools/prepare_ibex_studio.py": "e5fdb6bee6ad0184ca8ceb0f8cd3b9653649cc0b5ce6b062db6916ff61ba6fc1",
     "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6",
     "assets/fleet/sh027/SOURCE-GEOMETRY.json": "6c23005ecb8ff0914ff029de50b5600b04bb11ee121f4a9ac3abab9ef22de6f1"
   },
