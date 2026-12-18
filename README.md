@@ -41,6 +41,8 @@ Meridian is a Rust reimplementation of the original L337 project, with direct wg
 
 Fleet and the standalone Medusa require macOS 14 or later on Apple silicon. The standalone Medusa uses its own save. Hull Studio requires macOS 27 or later. On Windows, the unsigned package requires the Microsoft Visual C++ x64 Redistributable.
 
+Fleet and Medusa reached graphics initialisation during Windows qualification. Interactive gameplay and Showroom rendering remain unverified. [Download qualification](docs/PREVIEW-RELEASES.md#fleet-medusa-and-hull-studio)
+
 ## Play
 
 Open the [Unwritten Route clue journal](integration/unwritten-route/README.md) with **Shift+J** to see the source clues your commander has earned.
@@ -54,6 +56,8 @@ The current desktop source opens **Commander details** on startup. An empty slot
 H or ? opens a dismissible help popup for the current screen, including station details and transaction reviews. Every station popup lists 1 Galaxy, 2 System, 3 Showroom, 4 Market, 5 Equipment, Tab/Shift+Tab and Escape/back. Escape, H or ? closes help and retains the screen, selection, search and review. Help pauses the game. During galaxy text search, H remains a typed letter and ? opens help.
 
 ### Controls
+
+These controls describe the current source build. In a downloaded preview, press **H** or **?** to see the controls available in that build.
 
 #### Help and saves
 
