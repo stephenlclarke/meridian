@@ -65,7 +65,9 @@ class StockArchiveGroupTests(unittest.TestCase):
                 f"{pin['meridianRevision']}:{pin['path']}",
             ])
             self.assertEqual(read.call_args.kwargs["cwd"], verifier.MERIDIAN_REPO)
-            self.assertFalse(any(key.upper().startswith("GIT_") for key in read.call_args.kwargs["env"]))
+            self.assertEqual({key: val for key, val in read.call_args.kwargs["env"].items()
+                              if key.upper().startswith("GIT_")},
+                             {"GIT_ALLOW_PROTOCOL": "", "GIT_NO_LAZY_FETCH": "1"})
 
 
 def json_bytes(value):
@@ -162,7 +164,9 @@ class StockArchiveReplayTests(unittest.TestCase):
                 for call in [calls[0], *calls[3:]]:
                     self.assertEqual(call.args[0][:5], ["git", "--no-replace-objects", "cat-file", "blob", "--"])
                     self.assertIn(call.kwargs["cwd"], (self.group_repo, self.legacy))
-                    self.assertFalse(any(key.upper().startswith("GIT_") for key in call.kwargs["env"]))
+                    self.assertEqual({key: val for key, val in call.kwargs["env"].items()
+                              if key.upper().startswith("GIT_")},
+                             {"GIT_ALLOW_PROTOCOL": "", "GIT_NO_LAZY_FETCH": "1"})
 
     def test_shallow_checkout_replays_only_digest_matched_committed_archive(self):
         historical = verifier.GROUP_SOURCES["SH038"]["meridianRevision"]

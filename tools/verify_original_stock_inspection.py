@@ -51,6 +51,9 @@ def git_bytes(directory, *arguments):
     # Do not inherit repository selectors, alternate object stores, Git config
     # injection or replacement-ref settings from the invoking environment.
     environment = {key: value for key, value in os.environ.items() if not key.upper().startswith("GIT_")}
+    # Archive verification uses the selected local objects, including in partial clones.
+    environment["GIT_ALLOW_PROTOCOL"] = ""
+    environment["GIT_NO_LAZY_FETCH"] = "1"
     return subprocess.check_output(["git", "--no-replace-objects", *arguments], cwd=directory,
                                    env=environment, stderr=subprocess.PIPE)
 

@@ -193,7 +193,7 @@ def run_original_source_cli(description, assets, pins, build, *, hull, revision,
                 "Use an immutable source commit")
         repository = checked_repository(args.legacy_repo)
         inputs = {
-            name: git_bytes(repository, "--no-lazy-fetch", "cat-file", "blob", "--", f"{revision}:{path}")
+            name: git_bytes(repository, "cat-file", "blob", "--", f"{revision}:{path}")
             for name, (path, _) in pins.items()
         }
     outputs = {**inputs, **build(inputs)}

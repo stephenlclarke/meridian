@@ -5,7 +5,8 @@ import math
 from pathlib import Path
 import tomllib
 
-from atomic_asset_output import replace_output, studio_definition_path
+from atomic_asset_output import replace_output
+from hull_studio_output import studio_definition_path
 from prepare_ibex_geometry import (
     ASSETS, DETAIL, PINS, ROOT, authenticate, prepare, require,
 )

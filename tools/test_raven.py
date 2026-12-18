@@ -6,6 +6,7 @@ from fractions import Fraction
 import hashlib
 from io import StringIO
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -33,10 +34,15 @@ class Raven(unittest.TestCase):
             source = repository / 'original'
             source.write_bytes(b'original bytes')
 
-            def git(*args):
-                return subprocess.check_output(['git', *args], cwd=repository).decode().strip()
+            environment = {key: value for key, value in os.environ.items()
+                           if not key.upper().startswith('GIT_')}
 
-            git('init', '-q')
+            def git(*args):
+                return subprocess.check_output(
+                    ['git', *args], cwd=repository, env=environment,
+                ).decode().strip()
+
+            git('init', '-q', '--object-format=sha1')
             git('add', 'original')
             git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
                 '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=' + str(directory / 'no-hooks'),
