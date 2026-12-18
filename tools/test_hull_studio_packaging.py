@@ -1,6 +1,7 @@
 """Test the portable game lookup and macOS nested app signing contract."""
 
 import plistlib
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -50,9 +51,20 @@ class ShowroomPackagingTests(unittest.TestCase):
                 game = folder / "game"
                 game.write_bytes(b"original executable")
                 game.chmod(0o755)
-                with mock.patch.object(package_app.subprocess, "run") as run:
-                    package_app.embed_macos_showroom(app, game, identity)
+                run_script = subprocess.run
+
+                def check_install_before_signing(command, **options):
+                    if command[0] == sys.executable:
+                        run_script(command, **options)
+                    elif "--sign" in command:
+                        info = plistlib.loads((child / "Contents/Info.plist").read_bytes())
+                        self.assertEqual(info["CFBundleIconFile"], "meridian.icns")
+                        self.assertTrue((child / "Contents/Resources/meridian.icns").is_file())
+
                 child = app / "Contents/Helpers/Meridian Hull Showroom.app"
+                with mock.patch.object(package_app.subprocess, "run",
+                                       side_effect=check_install_before_signing) as run:
+                    package_app.embed_macos_showroom(app, game, identity)
                 executable = child / "Contents/MacOS/meridian-desktop"
                 self.assertEqual(executable.read_bytes(), game.read_bytes())
                 with (child / "Contents/Info.plist").open("rb") as stream:
@@ -70,6 +82,10 @@ class ShowroomPackagingTests(unittest.TestCase):
                 self.assertEqual(
                     run.call_args_list,
                     [
+                        mock.call(
+                            [sys.executable, "-B", str(package_app.ROOT / "tools/install_app_icon.py"), str(child)],
+                            check=True,
+                        ),
                         mock.call([*signing, str(child)], check=True),
                         mock.call([*signing, str(app)], check=True),
                         mock.call(

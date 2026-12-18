@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from atomic_asset_output import replace_output
 from install_app_icon import ICON, install
 
 
@@ -78,6 +79,39 @@ class AppIconTests(unittest.TestCase):
             install(self.app)
         with self.assertRaisesRegex(ValueError, "bundle directory"):
             install(self.app.with_suffix(".zip"))
+
+    def test_preserves_binary_plist_with_a_uid(self):
+        info = self.make_bundle()
+        info["BuildMetadata"] = plistlib.UID(7)
+        self.plist.write_bytes(plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
+        install(self.app)
+        updated = self.plist.read_bytes()
+        self.assertTrue(updated.startswith(b"bplist00"))
+        self.assertEqual(plistlib.loads(updated), {**info, "CFBundleIconFile": ICON.name})
+
+    def test_failed_plist_replacement_preserves_the_original_and_can_retry(self):
+        self.make_bundle()
+        before = self.plist.read_bytes()
+
+        def fail_plist_update(path, data):
+            if path == self.plist:
+                raise OSError("Could not replace the staged plist")
+            replace_output(path, data)
+
+        with (
+            patch("install_app_icon.replace_output", side_effect=fail_plist_update),
+            self.assertRaisesRegex(OSError, "Could not replace"),
+        ):
+            install(self.app)
+        self.assertEqual(self.plist.read_bytes(), before)
+        install(self.app)
+        self.assertEqual(plistlib.loads(self.plist.read_bytes())["CFBundleIconFile"], ICON.name)
+
+    def test_refuses_a_valid_plist_that_is_not_a_dictionary(self):
+        self.make_bundle()
+        self.plist.write_bytes(plistlib.dumps(["bundle"]))
+        with self.assertRaisesRegex(ValueError, "bundle plist dictionary"):
+            install(self.app)
 
     def test_refuses_a_link_outside_the_bundle(self):
         self.make_bundle()

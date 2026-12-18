@@ -12,9 +12,9 @@ Acquire a drawable before preparing frame GPU uploads. The native wgpu queue ret
 
 Use the pinned Rust toolchain and Cargo.lock. `make ci` runs documentation lint, formatting, Python importers, workspace check/tests and strict Clippy. `make run` launches the desktop app in an owned graphics session. Aim for at least 90 percent focused new-code coverage and record evidence for exceptions. Record native gameplay acceptance separately.
 
-After assembling a macOS Meridian game bundle, install the branded icon with `python3 -B tools/install_app_icon.py "/path/to/Meridian.app"` before signing. The Windows MSVC build links the executable icon when Cargo builds `meridian-desktop`.
+After assembling a macOS Meridian game bundle, install the branded icon with `python3 -B tools/install_app_icon.py "/path/to/Meridian.app"` before signing. Hull Studio packaging adds the icon to its nested macOS Showroom app during staging. The Windows MSVC build links the executable icon when Cargo builds `meridian-desktop`.
 
-The icon uses the original SH171 Medusa mesh in the oblique view from the [ship reference plate](meridian/walkthrough/assets/ships/SH171.png). The brushed panels, silver finish and amber lighting are icon artwork. [SH171 source notice](../assets/fleet/sh171/LICENSE)
+The icon uses the detailed SH171 Medusa mesh from legacy revision `a11fe16924d87d06021816f9037952afcbac08db`. The unpacked resource has SHA-256 `701c1512262e64bd11b2d9ef57c7fa573cc246aa2b13015543e9792ae23d6525`. The oblique view follows the ship reference plate. The render omits the projection dots and adds brushed panels, silver surfaces and amber lighting. It supplies `meridian.png`, `meridian-window.rgba`, `meridian.icns` and `meridian.res`. [Frozen source record](../integration/sh171-medusa/FROZEN-SOURCES.json) · [Ship reference plate](meridian/walkthrough/assets/ships/SH171.png) · [Icon files](../crates/meridian-desktop/assets/branding) · [SH171 source notice](../assets/fleet/sh171/LICENSE)
 
 The Goshawk surface-fit audit and Mule source verifier require Python assertions when run as scripts or imported as modules. Run them with the default interpreter settings.
 

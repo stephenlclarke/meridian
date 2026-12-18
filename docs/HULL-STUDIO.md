@@ -82,12 +82,12 @@ definition and notices. The installed app opens the editor in the default
 browser and can run without a checkout or an internet connection.
 
 With `--game`, the macOS bundle contains a separately identifiable **Meridian
-Hull Showroom** helper application. Packaging signs the helper first, then
-the outer Studio, so its game window is distinguishable from the editor and
-ordinary Meridian. Windows and checkout-based development continue to use the
-direct game executable. One Showroom can be open per Studio instance; close
-the game normally before inspecting another hull. The first-frame readiness
-check and private disposable profile are unchanged.
+Hull Showroom** helper application. Packaging installs its Medusa icon
+before signing the helper and then the outer Studio. Windows and
+checkout-based development use the direct game executable. Each Studio
+instance supports one Showroom at a time. Close the game normally before
+inspecting another hull. The Showroom checks first-frame readiness and uses
+its own disposable profile.
 
 ## Schema 1 limits
 

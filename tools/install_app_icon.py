@@ -2,8 +2,9 @@
 
 import argparse
 import plistlib
-import shutil
 from pathlib import Path
+
+from atomic_asset_output import replace_output
 
 
 ICON = (
@@ -24,8 +25,10 @@ def install(app):
     icon = resources / ICON.name
     if any(path.is_symlink() for path in (plist, resources, icon)):
         raise ValueError("Expected the plist and icon resources inside the bundle")
-    with plist.open("rb") as stream:
-        info = plistlib.load(stream)
+    original = plist.read_bytes()
+    info = plistlib.loads(original)
+    if not isinstance(info, dict):
+        raise ValueError("Expected an app bundle plist dictionary")
     executable = info.get("CFBundleExecutable")
     if info.get("CFBundlePackageType") != "APPL" or executable not in (
         "meridian-desktop", "LaunchMeridian", "LaunchMedusa"
@@ -37,11 +40,13 @@ def install(app):
     if executable != "meridian-desktop" and not (binaries / "Meridian").is_file():
         raise ValueError("Meridian game executable is missing behind its launcher")
 
-    resources.mkdir(exist_ok=True)
-    shutil.copyfile(ICON, icon)
     info["CFBundleIconFile"] = ICON.name
-    with plist.open("wb") as stream:
-        plistlib.dump(info, stream)
+    fmt = plistlib.FMT_BINARY if original.startswith(b"bplist00") else plistlib.FMT_XML
+    updated = plistlib.dumps(info, fmt=fmt)
+    resources.mkdir(exist_ok=True)
+    replace_output(icon, ICON.read_bytes())
+    icon.chmod(0o644)
+    replace_output(plist, updated)
 
 
 if __name__ == "__main__":
