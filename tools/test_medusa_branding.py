@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 import numpy as np
 
@@ -36,58 +36,82 @@ class MedusaBrandingTests(unittest.TestCase):
             compiler = directory / "llvm-rc"
             with patch.object(BRANDING, "run") as run:
                 BRANDING.package(directory, directory / "medusa.rgba", compiler)
-            magick = [
-                call.args for call in run.call_args_list if call.args[0] == "magick"
-            ]
-            resizes = [
-                (
-                    call[call.index("-resize") + 1],
-                    Path(
-                        str(call[-1]).removeprefix("PNG32:").removeprefix("RGBA:")
-                    ).name,
-                )
-                for call in magick
-                if "-resize" in call
+            raw = directory / "medusa.rgba"
+            source = directory / "medusa-source.png"
+            image = directory / "meridian.png"
+            iconset = directory / "Meridian.iconset"
+            sizes_and_names = [
+                ("16x16", "icon_16x16.png"),
+                ("32x32", "icon_16x16@2x.png"),
+                ("32x32", "icon_32x32.png"),
+                ("64x64", "icon_32x32@2x.png"),
+                ("128x128", "icon_128x128.png"),
+                ("256x256", "icon_128x128@2x.png"),
+                ("256x256", "icon_256x256.png"),
+                ("512x512", "icon_256x256@2x.png"),
+                ("512x512", "icon_512x512.png"),
+                ("1024x1024", "icon_512x512@2x.png"),
             ]
             self.assertEqual(
-                resizes,
+                run.call_args_list,
                 [
-                    ("1254x1254", "medusa-source.png"),
-                    ("1024x1024", "meridian.png"),
-                    ("64x64", "meridian-window.rgba"),
-                    ("16x16", "icon_16x16.png"),
-                    ("32x32", "icon_16x16@2x.png"),
-                    ("32x32", "icon_32x32.png"),
-                    ("64x64", "icon_32x32@2x.png"),
-                    ("128x128", "icon_128x128.png"),
-                    ("256x256", "icon_128x128@2x.png"),
-                    ("256x256", "icon_256x256.png"),
-                    ("512x512", "icon_256x256@2x.png"),
-                    ("512x512", "icon_512x512.png"),
-                    ("1024x1024", "icon_512x512@2x.png"),
+                    call(
+                        "magick",
+                        "-size",
+                        "1536x1536",
+                        "-depth",
+                        "8",
+                        f"RGBA:{raw}",
+                        "-resize",
+                        "1254x1254",
+                        f"PNG32:{source}",
+                    ),
+                    call(
+                        "magick",
+                        source,
+                        "-resize",
+                        "1024x1024",
+                        "-strip",
+                        f"PNG32:{image}",
+                    ),
+                    call(
+                        "magick",
+                        image,
+                        "-resize",
+                        "64x64",
+                        "-depth",
+                        "8",
+                        f"RGBA:{directory / 'meridian-window.rgba'}",
+                    ),
+                    *(
+                        call(
+                            "magick", image, "-resize", size, f"PNG32:{iconset / name}"
+                        )
+                        for size, name in sizes_and_names
+                    ),
+                    call(
+                        "iconutil",
+                        "-c",
+                        "icns",
+                        iconset,
+                        "-o",
+                        directory / "meridian.icns",
+                    ),
+                    call(
+                        "magick",
+                        image,
+                        "-define",
+                        "icon:auto-resize=256,64,48,32,16",
+                        directory / "meridian.ico",
+                    ),
+                    call(
+                        compiler,
+                        "/fo",
+                        directory / "meridian.res",
+                        "meridian.rc",
+                        cwd=directory,
+                    ),
                 ],
-            )
-            run.assert_any_call(
-                "iconutil",
-                "-c",
-                "icns",
-                directory / "Meridian.iconset",
-                "-o",
-                directory / "meridian.icns",
-            )
-            run.assert_any_call(
-                "magick",
-                directory / "meridian.png",
-                "-define",
-                "icon:auto-resize=256,64,48,32,16",
-                directory / "meridian.ico",
-            )
-            run.assert_any_call(
-                compiler,
-                "/fo",
-                directory / "meridian.res",
-                "meridian.rc",
-                cwd=directory,
             )
             self.assertEqual(
                 (directory / "meridian.rc").read_text(), '1 ICON "meridian.ico"\n'
