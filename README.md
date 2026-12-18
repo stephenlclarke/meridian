@@ -1,5 +1,9 @@
 # Meridian
 
+[![Platform: macOS ARM64](https://img.shields.io/badge/apple-macOS%20ARM64-lightgrey?logo=apple&logoColor=white)](docs/PREVIEW-RELEASES.md)
+[![Platform: Windows x86-64](https://img.shields.io/badge/windows-x86--64-lightgrey?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxOSAxOSI%2BPHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDBoOXY5SDB6bTEwIDBoOXY5aC05ek0wIDEwaDl2OUgwem0xMCAwaDl2OWgtOXoiLz48L3N2Zz4%3D)](docs/PREVIEW-RELEASES.md)
+[![Platform: Linux source build](https://img.shields.io/badge/linux-source%20build-lightgrey?logo=linux)](docs/DEVELOPMENT.md)
+
 [Download Meridian Preview 12 for macOS arm64 or Windows x64](https://github.com/stephenlclarke/meridian/releases/tag/v0.12.0-preview.1). Published 28 November 2026 from protected main `83ceae733d6e4f9cffc81c517fabb3eb7b39fba8`. The archive contains Fleet, the standalone Medusa and Hull Studio. [Installation and platform checks](docs/PREVIEW-RELEASES.md#fleet-medusa-and-hull-studio)
 
 The [SH039 Vulture Mk III source packet](docs/VULTURE-MK3-GAMEPLAY-ENVELOPE.md) preserves the above-limit archived native mesh and separately evaluates a 508-face authoring candidate. The candidate passes Studio geometry controls but fails original collision coverage; it is not admitted to gameplay.
@@ -116,7 +120,6 @@ The internal SH001 Mule scene uses the original SH028 station. On Mac build `ffb
 [![Last commit](https://img.shields.io/github/last-commit/stephenlclarke/meridian/main)](https://github.com/stephenlclarke/meridian/commits/main)
 
 [![Rust 1.99](https://img.shields.io/badge/Rust-1.99.0-000000?logo=rust)](rust-toolchain.toml)
-[![Preview platforms](https://img.shields.io/badge/preview%20platforms-macOS%20%7C%20Windows-blue)](docs/PREVIEW-RELEASES.md)
 [![macOS signing](https://img.shields.io/badge/macOS%20signing-Developer%20ID-green)](docs/PREVIEW-RELEASES.md)
 [![Preview 12 notarisation](https://img.shields.io/badge/Preview%2012%20Mac-notarized%20%2B%20stapled-green)](docs/PREVIEW-RELEASES.md)
 [![Source-visible license](https://img.shields.io/badge/license-proprietary%20%2F%20source--visible-blue)](LICENSE)
