@@ -129,7 +129,7 @@
     "tools/measure_ibex.py": "0611b99be15883f01a81d05fcd816795c64e3cb76473c5f59629ad0665706411",
     "tools/prepare_ibex_studio.py": "8597bdcd2b2b65dbb18f5ca95b2a20864a720f741bc114e7cc6432bda0b9cf21",
     "tools/atomic_asset_output.py": "2d13803823645d3bdea7c855af958eb54d7ebe513ec1bcb0af34e82870164bf0",
-    "tools/hull_studio_output.py": "5cad74a76306683d9363660d8657f84b0d40aa6e2266a816e0c8ce5334174a2b",
+    "tools/hull_studio_output.py": "edd104d9d562455fe675c6b7ff385709c64884918b015db55f9a11461e024fe2",
     "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6",
     "assets/fleet/sh027/SOURCE-GEOMETRY.json": "6c23005ecb8ff0914ff029de50b5600b04bb11ee121f4a9ac3abab9ef22de6f1"
   },

@@ -9,7 +9,7 @@ def studio_definition_path(selected, canonical, repository):
     path = selected.absolute()
     if path != canonical:
         path, scratch = temporary_path(path)
-        if not path.is_relative_to(scratch) or path.is_relative_to(repository):
+        if path != canonical and (not path.is_relative_to(scratch) or path.is_relative_to(repository)):
             raise ValueError('Choose the canonical Studio definition or a temporary JSON file')
     checked_directory(path.parent)
     return checked_file(path)

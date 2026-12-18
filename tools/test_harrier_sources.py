@@ -82,6 +82,18 @@ class TestHarrierSources(unittest.TestCase):
             ):
                 generator.main(['--check'])
 
+    def test_canonical_studio_path_can_use_the_system_temporary_directory_alias(self):
+        from hull_studio_output import studio_definition_path
+
+        with tempfile.TemporaryDirectory() as temp:
+            scratch = Path(temp).resolve()
+            repository = scratch / 'repository'
+            repository.mkdir()
+            canonical = repository / 'studio.json'
+            selected = Path(tempfile.gettempdir()) / 'explicit-alias' / 'studio.json'
+            with mock.patch('hull_studio_output.temporary_path', return_value=(canonical, scratch)):
+                self.assertEqual(studio_definition_path(selected, canonical, repository), canonical)
+
     def test_each_original_normal_material_uv_and_shared_map(self):
         source = tomllib.loads((harrier.ASSETS / 'resource.toml').read_text())
         shared = json.loads((proof.INTEGRATION / 'CRITERIA.json').read_bytes())['originalTextures']
