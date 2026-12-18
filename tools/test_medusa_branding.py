@@ -69,6 +69,13 @@ class MedusaBrandingTests(unittest.TestCase):
                 directory / "meridian.icns",
             )
             run.assert_any_call(
+                "magick",
+                directory / "meridian.png",
+                "-define",
+                "icon:auto-resize=256,64,48,32,16",
+                directory / "meridian.ico",
+            )
+            run.assert_any_call(
                 compiler,
                 "/fo",
                 directory / "meridian.res",
@@ -115,10 +122,18 @@ class MedusaBrandingTests(unittest.TestCase):
                 patch.object(
                     BRANDING, "package", side_effect=assemble_at_platform_boundary
                 ),
-                patch.object(BRANDING, "verify", side_effect=check_pixels),
+                patch.object(BRANDING, "verify", side_effect=check_pixels) as checked,
                 patch.object(sys, "path", [str(AUTHORING), *sys.path]),
             ):
                 BRANDING.main([str(output), "--llvm-rc", sys.executable])
+            self.assertEqual(
+                [
+                    call.args[1]
+                    for call in checked.call_args_list
+                    if call.args[2] == "medusa.rgba"
+                ],
+                [MANIFEST["render"]],
+            )
             for name, entry in MANIFEST["outputs"].items():
                 self.assertEqual(
                     (output / name).read_bytes(), (ROOT / entry["path"]).read_bytes()
