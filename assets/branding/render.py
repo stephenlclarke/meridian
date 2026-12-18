@@ -91,10 +91,10 @@ def main():
     source = manifest["source"]
     mesh = gzip.decompress((ROOT / source["localInput"]).read_bytes())
     verify(mesh, source, source["localInput"])
-    for expected in manifest["outputs"].values():
-        path = expected["path"]
-        verify((ROOT / path).read_bytes(), expected, path)
     if args.verify:
+        for expected in manifest["outputs"].values():
+            path = expected["path"]
+            verify((ROOT / path).read_bytes(), expected, path)
         print(
             f"Verified the frozen SH171 mesh and {len(manifest['outputs'])} shipped icons"
         )
