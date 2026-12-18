@@ -2676,6 +2676,21 @@ impl ApplicationHandler for App {
                 MIN_WINDOW_LOGICAL[0],
                 MIN_WINDOW_LOGICAL[1],
             ));
+        #[cfg(any(target_os = "linux", target_os = "windows"))]
+        let attributes = {
+            const ICON: &[u8; 64 * 64 * 4] =
+                include_bytes!("../assets/branding/meridian-window.rgba");
+            let icon = winit::window::Icon::from_rgba(ICON.to_vec(), 64, 64).ok();
+            #[cfg(target_os = "windows")]
+            {
+                use winit::platform::windows::WindowAttributesExtWindows;
+                attributes
+                    .with_window_icon(icon.clone())
+                    .with_taskbar_icon(icon)
+            }
+            #[cfg(target_os = "linux")]
+            attributes.with_window_icon(icon)
+        };
         let window = match event_loop.create_window(attributes) {
             Ok(window) => Arc::new(window),
             Err(error) => return self.fail(event_loop, error),
