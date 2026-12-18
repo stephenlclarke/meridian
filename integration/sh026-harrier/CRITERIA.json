@@ -140,7 +140,7 @@
     "tools/measure_harrier.py": "b7c6b9ee8eda6ac7be7cc36c1d277f440016c250ccc8605c58476e3d4dc6aa2b",
     "tools/prepare_harrier_studio.py": "eda70ccd83bde77eea52d13cb25e178b524c87d45204defa5f899595ceccc866",
     "tools/atomic_asset_output.py": "2d13803823645d3bdea7c855af958eb54d7ebe513ec1bcb0af34e82870164bf0",
-    "tools/hull_studio_output.py": "312771b4167afbe0443287b463a6ace98e931174bb008ec3c6ea7276ac6211ce",
+    "tools/hull_studio_output.py": "5cad74a76306683d9363660d8657f84b0d40aa6e2266a816e0c8ce5334174a2b",
     "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6",
     "assets/fleet/sh026/SOURCE-GEOMETRY.json": "4a1f8182079611f3fa29e66766cdd9774db87000e1ee6ea916f2df300c456aca"
   },

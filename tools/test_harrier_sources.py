@@ -73,6 +73,15 @@ class TestHarrierSources(unittest.TestCase):
                             generator.main(['--output', str(linked), *flags])
                     self.assertEqual(output.read_bytes(), b'{"schema":1}\n')
 
+    def test_canonical_studio_checks_do_not_need_a_writable_temp_directory(self):
+        import prepare_ibex_studio as ibex_studio
+
+        for generator in (studio, ibex_studio):
+            with self.subTest(generator=generator.__name__), mock.patch(
+                'hull_studio_output.temporary_path', side_effect=FileNotFoundError,
+            ):
+                generator.main(['--check'])
+
     def test_each_original_normal_material_uv_and_shared_map(self):
         source = tomllib.loads((harrier.ASSETS / 'resource.toml').read_text())
         shared = json.loads((proof.INTEGRATION / 'CRITERIA.json').read_bytes())['originalTextures']
