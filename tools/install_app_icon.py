@@ -55,5 +55,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         install(args.app)
-    except (OSError, ValueError, plistlib.InvalidFileException) as error:
+    except (OSError, ValueError) as error:
         parser.exit(1, f"{error}\n")

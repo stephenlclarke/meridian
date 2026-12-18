@@ -70,7 +70,7 @@ def package(directory, raw, llvm_rc):
     run(llvm_rc, "/fo", directory / "meridian.res", "meridian.rc", cwd=directory)
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "output", nargs="?", type=Path, help="new directory for verified outputs"
@@ -83,7 +83,7 @@ def main():
     parser.add_argument(
         "--llvm-rc", default="llvm-rc", help="path to the LLVM resource compiler"
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     manifest = json.loads(MANIFEST.read_text())
     if args.verify == (args.output is not None):
         parser.error("Choose either --verify or a new output directory.")
