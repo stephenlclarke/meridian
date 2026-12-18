@@ -1,12 +1,9 @@
 """Generate the Hull Studio schema 1 definition from the qualified SH026 source."""
-import argparse
 import json
 import math
-from pathlib import Path
 import tomllib
 
-from atomic_asset_output import replace_output
-from hull_studio_output import studio_definition_path
+from hull_studio_output import run_definition_cli
 from prepare_harrier_geometry import (
     ASSETS, DETAIL, PINS, ROOT, authenticate, prepare, require,
 )
@@ -75,19 +72,7 @@ def definition():
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', type=Path, default=OUTPUT,
-                        help='canonical definition or a temporary JSON file')
-    parser.add_argument('--check', action='store_true')
-    args = parser.parse_args(argv)
-    output = studio_definition_path(args.output, OUTPUT, ROOT)
-    if args.check:
-        require(output.is_file(), "Studio check requires an existing definition")
-    data = (json.dumps(definition(), allow_nan=False, separators=(',', ':')) + '\n').encode()
-    if args.check:
-        require(output.read_bytes() == data, 'changed Harrier Hull Studio definition')
-    else:
-        replace_output(output, data)
+    run_definition_cli(__doc__, OUTPUT, ROOT, definition, argv)
 
 
 if __name__ == '__main__':
