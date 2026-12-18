@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "source": {
+    "repository": "https://github.com/stephenlclarke/l337",
+    "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+    "path": "Sources/L337Core/Resources/Ships/SH171.toml",
+    "blob": "5166d2c6f53db85d36c30c1693851340b60efc7a",
+    "bytes": 22221124,
+    "sha256": "701c1512262e64bd11b2d9ef57c7fa573cc246aa2b13015543e9792ae23d6525",
+    "author": "Stephen Clarke",
+    "origin": "Original organic curve construction",
+    "license": "MIT",
+    "notice": "assets/fleet/sh171/LICENSE",
+    "localInput": "assets/fleet/sh171/resource.toml.gz"
+  },
+  "cameraEulerRadians": [
+    -0.47292838512974544,
+    0.5427769200445668,
+    -0.26378212518801786
+  ],
+  "cameraReference": "docs/meridian/walkthrough/assets/ships/SH171.png",
+  "geometry": "Source design coordinates, units and triangle winding are unchanged. Orthographic camera flips +Y into image coordinates. Material indices 0 through 5 use the branding palette and panel relief. Material 6 bioluminescent gland faces are omitted.",
+  "render": {
+    "format": "1536 x 1536 straight RGBA8",
+    "bytes": 9437184,
+    "sha256": "c7395d41828bb74b31b64a74467f82c85df38e961ee003dcbb876c833f9dbcdb"
+  },
+  "recipe": "assets/branding/render.py",
+  "outputs": {
+    "meridian.png": {
+      "path": "crates/meridian-desktop/assets/branding/meridian.png",
+      "bytes": 485295,
+      "sha256": "ee74b79cf80dc08457e682fbb55fdfddb05bf2b96aa5ce5166472fbd33ea6a92",
+      "consumer": "GitHub README"
+    },
+    "meridian-window.rgba": {
+      "path": "crates/meridian-desktop/assets/branding/meridian-window.rgba",
+      "bytes": 16384,
+      "sha256": "7bafc8b2b6a2354cc3c40b42f5e5c50bdf2fd98224f720af7a09c15a82dde450",
+      "consumer": "Linux X11 and Windows desktop window"
+    },
+    "meridian.icns": {
+      "path": "crates/meridian-desktop/assets/branding/meridian.icns",
+      "bytes": 1148161,
+      "sha256": "098ecf831a60c7ecf4f9d5591282c85f7959695ba9a245e37f0b830fb6a83c56",
+      "consumer": "unsigned macOS staging bundles and Hull Studio Showroom"
+    },
+    "meridian.res": {
+      "path": "crates/meridian-desktop/assets/branding/meridian.res",
+      "bytes": 302644,
+      "sha256": "65a9de446c037dda613b91663e64e18fc853e929d7557b00226b4af1d863b970",
+      "consumer": "Windows MSVC executable"
+    }
+  }
+}

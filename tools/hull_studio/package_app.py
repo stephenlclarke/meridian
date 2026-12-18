@@ -42,6 +42,10 @@ def embed_macos_showroom(app, game, identity):
             },
             stream,
         )
+    subprocess.run(
+        [sys.executable, "-B", str(ROOT / "tools/install_app_icon.py"), str(child)],
+        check=True,
+    )
     signing = ["/usr/bin/codesign", "--force", "--sign", identity or "-"]
     if identity:
         signing.extend(["--options", "runtime", "--timestamp"])
@@ -112,6 +116,8 @@ def package(validator, destination, identity, game):
             "--add-data",
             f"{ROOT / 'assets/fleet/sh023/LICENSE'}{os.pathsep}notices/sh023",
         ]
+        if game:
+            cmd.extend(["--add-data", f"{ROOT / 'assets/fleet/sh171/LICENSE'}{os.pathsep}notices/sh171"])
         if game and platform == "win32":
             desktop = stage / "meridian-desktop.exe"
             shutil.copy2(game, desktop)

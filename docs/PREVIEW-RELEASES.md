@@ -9,7 +9,7 @@ Preview 12 (`v0.12.0-preview.1`) was published on 28 November 2026 from protecte
 | Apple silicon | Meridian Fleet Preview.app | Meridian Medusa Preview.app | Meridian Hull Studio.app |
 | Windows x64 | Launch Meridian.cmd | Launch Medusa Preview.cmd | Launch Hull Studio.cmd |
 
-In **Fleet**, press **3** at a berth to inspect the 115 Showroom models. To fly the fully fitted Medusa in your Fleet save, press **Ctrl+Shift+X**, choose **Activate / refit SH171 Medusa**, and press **Enter** twice to review and confirm. Close the menu and press **L** to launch. The standalone Medusa launcher opens a separate profile. **Ctrl+S** saves and **Ctrl+R** reloads. [Keyboard controls](../README.md#controls)
+In **Fleet**, press **3** at a berth to inspect the 115 Showroom models. To fly the fully fitted Medusa in your Fleet save, press **Ctrl+Shift+X**, choose **Activate / refit SH171 Medusa**, and press **Enter** twice to review and confirm. Close the menu and press **L** to launch. The standalone Medusa launcher opens a separate profile. **Ctrl+S** saves and **Ctrl+R** reloads. Press **H** or **?** to see the controls available in this build.
 
 **macOS.** Fleet and Medusa require macOS 14 or later. Hull Studio requires macOS 27 or later. All three extracted apps passed Developer ID signature, notarisation ticket and Gatekeeper checks. Both games started and exited normally on Metal. Hull Studio validated and exported its reference package and displayed a native Showroom frame.
 

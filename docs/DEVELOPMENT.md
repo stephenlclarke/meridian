@@ -12,6 +12,10 @@ Acquire a drawable before preparing frame GPU uploads. The native wgpu queue ret
 
 Use the pinned Rust toolchain and Cargo.lock. `make ci` runs documentation lint, formatting, Python importers, workspace check/tests and strict Clippy. `make run` launches the desktop app in an owned graphics session. Aim for at least 90 percent focused new-code coverage and record evidence for exceptions. Record native gameplay acceptance separately.
 
+After assembling a macOS Meridian game bundle, install the branded icon with `python3 -B tools/install_app_icon.py "/path/to/Meridian.app"` before signing. Hull Studio packaging adds the icon to its nested macOS Showroom app during staging. The Windows MSVC build links the executable icon when Cargo builds `meridian-desktop`. Linux window branding applies to X11. Native Wayland uses the system default icon.
+
+The icon uses the detailed SH171 Medusa mesh. The oblique view follows the ship reference plate. The render omits the projection dots and adds brushed panels, silver surfaces and amber lighting. The [branding manifest](../assets/branding/manifest.json) records the original revision, mesh, camera, licence and all four output files. [Offline render and verification](../assets/branding/README.md)
+
 The Goshawk surface-fit audit and Mule source verifier require Python assertions when run as scripts or imported as modules. Run them with the default interpreter settings.
 
 Install the pinned scientific test dependencies in the active Python environment before running `make ci` or discovering the Python tests.
