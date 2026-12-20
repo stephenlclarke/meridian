@@ -16,6 +16,9 @@ from hull_source_replay import read_pinned_hull_inputs
 
 from open_loop_replay import support_inputs
 
+HULL_NAME = "Springbok Starliner"
+
+
 ROOT = Path(__file__).resolve().parents[1]
 ORIGINAL = ROOT / "assets/fleet/sh088"
 INTEGRATION = ROOT / "integration/sh088-springbok-starliner"
@@ -103,7 +106,7 @@ def load_source():
 
 def collision_inputs():
     provenance, inputs, resource, references, parts = load_source()
-    names, meshes = support_inputs(references, parts, RING_SAMPLING, ARC_SPANS, SCALE, "Springbok Starliner")
+    names, meshes = support_inputs(references, parts, RING_SAMPLING, ARC_SPANS, SCALE, HULL_NAME)
     return provenance, inputs, resource, references, names, meshes
 
 
@@ -136,7 +139,7 @@ def studio_definition(provenance, inputs, resource, detailed, candidate, streams
         probes.append({"name": route["name"], "start": start, "end": end, "radiusMetres": PROBE_RADIUS})
 
     return {
-        "schema": 1, "id": "SH088", "name": "Springbok Starliner", "metresPerUnit": 1, "roundingMetres": RADIUS,
+        "schema": 1, "id": "SH088", "name": HULL_NAME, "metresPerUnit": 1, "roundingMetres": RADIUS,
         "detail": studio_mesh(*detailed), "native": studio_mesh(*candidate),
         "materials": [
             {"name": m["name"], "rgb": [m["colour"] >> shift & 255 for shift in (24, 16, 8)],
@@ -194,7 +197,7 @@ def prepare():
             "Springbok Starliner local support fan spans pieces")
     streams[STUDIO_NAME] = encode_json(studio_definition(provenance, inputs, resource, detail, candidate, streams))
     streams["SOURCE-GEOMETRY.json"] = encode_json({
-        "id": "SH088", "name": "Springbok Starliner", "sourceScaleRatio": [SCALE.numerator, SCALE.denominator], "revision": REVISION,
+        "id": "SH088", "name": HULL_NAME, "sourceScaleRatio": [SCALE.numerator, SCALE.denominator], "revision": REVISION,
         "references": {"detailed": [1460, 2672, 62], "archivedNative": [488, 912, 16], "candidateNative": [284, 504, 16]},
         "nativeFaceLimit": 512, "groups": len(names), "dualMembershipVertices": 264, "roundingMetres": RADIUS,
         "pins": SOURCE_HASHES | {"GENERATED-COLLISION.json": CANDIDATE_SHA, "ORIGINAL-OWNERSHIP.json": OWNERSHIP_SHA},

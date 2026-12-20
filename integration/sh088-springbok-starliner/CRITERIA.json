@@ -226,7 +226,7 @@
     "tools/measure_springbok_starliner.py": "0644ca4962464d8fd796e74339f832ac558186c04c1955a1ac8468f068b8f7ba",
     "tools/prepare_eagle_cruiser_geometry.py": "c3f6567768f98b16a1cb4cf6fe11acc79f5307a24f93dcecb95c3dff5cc1606b",
     "tools/open_loop_replay.py": "a0bcadf093637ee761daa55d3e8563e6358d875a68761f37aa1244dee3d0caba",
-    "tools/prepare_springbok_starliner.py": "e1786184b7cad54c6f0868918dd695769e0512c382f8c2a8fb2bc582ab0e2fc6",
+    "tools/prepare_springbok_starliner.py": "e7fc4ac0f77ab121952a5058cbda6cb04b8df7ac00f1a9f2c71f9189cd9befbb",
     "tools/verify_eagle_cruiser_geometry.py": "cb053ee5873fee62ee456bb3776e98d29b2cbb44c7344599bc617a8579164d43",
     "tools/split_arc_source_proof.py": "77fe466aa5e1411ed958df5688182ee7600dfce02dbcc0cc38fe672612c8624d",
     "tools/dzo_collar_support.py": "6f67837c7b180722afc341614dc37873fae633f9dbb5bce5b7e79b25ed175bc6",
