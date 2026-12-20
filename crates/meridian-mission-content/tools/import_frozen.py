@@ -11,6 +11,7 @@ from pathlib import Path
 REVISION = 'a11fe16924d87d06021816f9037952afcbac08db'
 TREE = '68fec574df12ddf74acb14747e0dd6839f478642'
 PREFIX = 'Sources/L337Core/Resources/ScriptPacks/'
+MANIFEST_NAME = 'manifest.toml'
 GEOMETRY_PINS = {
     'l337-consented-survey': 'NativeOriginalSurvey.swift',
     'l337-corridor-defence': 'OriginalCorridorDefence.swift',
@@ -72,7 +73,7 @@ def import_source(source, destination):
     reference_paths = set(REFERENCES)
     for folder in roots:
         pack_prefix = PREFIX + folder + '/'
-        manifest_path = pack_prefix + 'manifest.toml'
+        manifest_path = pack_prefix + MANIFEST_NAME
         raw_manifest = read(manifest_path)
         m = tomllib.loads(raw_manifest.decode('utf-8'))
         assert m['schemaVersion'] == m['missionAPI'] == 2
@@ -105,7 +106,7 @@ def import_source(source, destination):
             p = pin(path)
             p['destination'] = str(target.relative_to(destination))
             bindings.append(p)
-            if relative == 'manifest.toml':
+            if relative == MANIFEST_NAME:
                 role = 'Manifest'
             elif relative == m['module']:
                 role = 'LuaEntry'
@@ -142,7 +143,7 @@ def import_source(source, destination):
             reference_paths.add(digest_source)
         else:
             framed = bytearray()
-            for name in ['manifest.toml', m['module']] + sorted(modules):
+            for name in [MANIFEST_NAME, m['module']] + sorted(modules):
                 b = read(pack_prefix + name)
                 encoded = name.encode()
                 framed += b'\x05' + struct.pack('<I', len(encoded)) + encoded + b'\x03' + struct.pack('<q', len(b)) + b
