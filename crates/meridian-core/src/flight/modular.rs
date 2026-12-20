@@ -1523,7 +1523,14 @@ impl State {
             let grade = ledger.navigation_grade();
             let drive = ledger.drive().ok_or(INVALID)?;
             let tanks = ledger.fuel_storage_count();
-            self.validate_replayed_fit(world, account, &mut ledger, budget, e, previous_tanks)?;
+            self.validate_replayed_fit(
+                world,
+                account,
+                &mut ledger,
+                budget,
+                e,
+                (previous_tanks, tanks),
+            )?;
             if grade != previous_grade || Some(drive) != previous_drive || tanks != previous_tanks {
                 ledger.navigation_changes.push(NavigationFitChange {
                     dock: e.dock,
@@ -1855,9 +1862,8 @@ impl State {
         ledger: &mut Ledger,
         budget: crate::equipment::Definition,
         e: &Event,
-        previous_tanks: u8,
+        (previous_tanks, tanks): (u8, u8),
     ) -> Result<(), SaveError> {
-        let tanks = ledger.fuel_storage_count();
         if tanks > previous_tanks {
             if world.xyzzy.authorizes_max_tanks(e.dock, e.tick, e.revision) {
                 if !e.xyzzy && !matches!(e.action, ModuleAction::Install { .. }) {
