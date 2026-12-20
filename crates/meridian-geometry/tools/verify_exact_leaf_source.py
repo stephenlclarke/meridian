@@ -7,6 +7,9 @@ from pathlib import Path
 from restore_exact_leaf import restore_exact_leaf
 from strip_budget_context import body
 
+SUPPORTED_COLLECTION_SIGNATURE = 'fn collection_with_support('
+CACHED_COLLECTION_SIGNATURE = "fn collect_cached_admitted<'a>("
+
 CRATE = Path(__file__).resolve().parents[1]
 REPO = CRATE.parents[1]
 
@@ -34,14 +37,14 @@ def verify():
     assert count == 88, count
     before = (f / 'before-sections.rs').read_text()
     current = (CRATE / 'src/sections.rs').read_text()
-    for signature in ['fn collection_candidates(', 'fn collection_with_support(', 'fn joint_section_distances_admitted(', 'fn joint_section_source_admitted(']:
+    for signature in ['fn collection_candidates(', SUPPORTED_COLLECTION_SIGNATURE, 'fn joint_section_distances_admitted(', 'fn joint_section_source_admitted(']:
         assert body(current, signature) == body(before, signature)
-    for signature in ["pub(super) fn collect_cached<'a>(", "fn collect_cached_admitted<'a>("]:
+    for signature in ["pub(super) fn collect_cached<'a>(", CACHED_COLLECTION_SIGNATURE]:
         old = body(before, signature)
         control_sig = signature.replace('collect_cached', 'collect_cached_control')
         assert body(current, control_sig).replace('collect_cached_control', 'collect_cached') == old
-    query = body(before, 'fn collection_with_support(')
-    expected = query.replace('fn collection_with_support(', 'fn collection_cached(', 1).replace("        certificates: Option<&super::strict_interior::InteriorCertificates<'_>>,", "        distances: &mut vertex_distances::Plane<'_, '_, '_>,", 1).replace('Self::stack_members(self.facets.len()) + 8', 'Self::stack_members(self.facets.len()) + 16', 1)
+    query = body(before, SUPPORTED_COLLECTION_SIGNATURE)
+    expected = query.replace(SUPPORTED_COLLECTION_SIGNATURE, 'fn collection_cached(', 1).replace("        certificates: Option<&super::strict_interior::InteriorCertificates<'_>>,", "        distances: &mut vertex_distances::Plane<'_, '_, '_>,", 1).replace('Self::stack_members(self.facets.len()) + 8', 'Self::stack_members(self.facets.len()) + 16', 1)
     a = expected.index('            // Axis-aligned'); z = expected.index('            // Four fields', a)
     expected = expected[:a] + expected[z:]
     expected = expected.replace("""                        if empty_own && owner == face.id().component {
@@ -57,8 +60,8 @@ def verify():
                         {""", 'if outward_possible {', 1)
     expected = expected.replace('owner_allowed && plane.meets(bounds, b)?', 'owner_allowed && b.with_retained(96, |b| distances.outward(ordinal, b))?', 1)
     assert norm(body(current, 'fn collection_cached(')) == norm(expected), 'traversal/node/owner/source-order or residual prices changed'
-    old_collector = body(before, "fn collect_cached_admitted<'a>(")
-    new_collector = body(current, "fn collect_cached_admitted<'a>(")
+    old_collector = body(before, CACHED_COLLECTION_SIGNATURE)
+    new_collector = body(current, CACHED_COLLECTION_SIGNATURE)
     assert norm(new_collector.replace('index.collection_cached(face, finite, &frame.owners, originals, &mut plane, b)?', 'index.collection_candidates(face, finite, &frame.owners, originals, b)?')) == norm(old_collector)
     old = (f / 'before-vertex_distances.rs').read_text()
     new = (CRATE / 'src/vertex_distances.rs').read_text()

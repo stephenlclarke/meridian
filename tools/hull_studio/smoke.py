@@ -21,6 +21,9 @@ import time
 from definitions import ROOT, encode, parse, reference_bytes
 
 
+API_BUILD = "/api/build"
+API_EXAMPLE = "/api/example"
+
 STUDIO = Path(__file__).with_name("studio.py")
 
 
@@ -147,7 +150,7 @@ def export(port, definition, timeout):
 
 
 def build(port, definition, timeout):
-    result = success(request(port, "POST", "/api/build", timeout, definition), "build")
+    result = success(request(port, "POST", API_BUILD, timeout, definition), "build")
     require(set(result) == {"package", "report"}, "Unexpected build response fields")
     check_report(result["package"], result["report"])
     mesh = result["report"].get("envelope")
@@ -195,7 +198,7 @@ def smoke(validator, timeout):
         reference_path = folder / "reference-server"
         reference_path.mkdir()
         with server(validator, reference_path, timeout) as port:
-            baseline = request(port, "GET", "/api/example", timeout)
+            baseline = request(port, "GET", API_EXAMPLE, timeout)
             original = success(baseline, "SH023 example")
             require(original["id"] == "SH023" and baseline[1] == reference_bytes(), "SH023 example is not the exact pinned reference")
             original_build = build(port, original, timeout)
@@ -205,9 +208,9 @@ def smoke(validator, timeout):
             direct = validate_export(validator, folder, "sh023-export", original_export, timeout)
             check_report(original, direct)
             require(all(original_build["report"].get(k) == v for k, v in direct.items()), "SH023 direct and HTTP runtime reports differ")
-            require(request(port, "GET", "/api/example", timeout)[1] == baseline[1], "Reference example changed after build/export")
-            rejected(request(port, "GET", "/api/example", timeout, headers={"Host": "invalid.local"}), 403, "wrong Host")
-            rejected(request(port, "POST", "/api/build", timeout, original, {"Origin": "http://invalid.local"}), 403, "wrong Origin")
+            require(request(port, "GET", API_EXAMPLE, timeout)[1] == baseline[1], "Reference example changed after build/export")
+            rejected(request(port, "GET", API_EXAMPLE, timeout, headers={"Host": "invalid.local"}), 403, "wrong Host")
+            rejected(request(port, "POST", API_BUILD, timeout, original, {"Origin": "http://invalid.local"}), 403, "wrong Origin")
 
         authored = authored_definition()
         authored_path = folder / "authored-definition.json"
@@ -215,7 +218,7 @@ def smoke(validator, timeout):
         authored_server = folder / "authored-server"
         authored_server.mkdir()
         with server(validator, authored_server, timeout, authored_path) as port:
-            require(success(request(port, "GET", "/api/example", timeout), "authored example") == authored,
+            require(success(request(port, "GET", API_EXAMPLE, timeout), "authored example") == authored,
                     "Config-only import changed authored data")
             initial = build(port, authored, timeout)
             package = initial["package"]
@@ -244,13 +247,13 @@ def smoke(validator, timeout):
 
             invalid = deepcopy(changed)
             invalid["clearances"][0].update(start=[-12, 0, 0], end=[12, 0, 0])
-            for route in ("/api/build", "/api/export"):
+            for route in (API_BUILD, "/api/export"):
                 failure = rejected(request(port, "POST", route, timeout, invalid), 422, f"blocked probe {route}")
                 report = failure.get("report", {})
                 require(report.get("valid") is False and report.get("clearances") == [{"name": "Central gap", "passed": False}]
                         and bool(report.get("diagnostics")), "Blocked probe lacks actual failed runtime witness")
             require(export(port, changed, timeout) == changed_export, "Rejected probe changed the last valid export")
-            require(success(request(port, "GET", "/api/example", timeout), "authored example after refusal") == authored,
+            require(success(request(port, "GET", API_EXAMPLE, timeout), "authored example after refusal") == authored,
                     "Failed build changed the imported source")
             check_rejected_export(validator, folder, invalid, timeout)
 

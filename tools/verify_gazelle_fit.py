@@ -8,6 +8,9 @@ from prepare_gazelle import ASSETS, ROOT, COUNTS, SUPPORT_COUNTS, PIECE_COUNT, M
 
 from original_hull_station_fit import clearance_witness, pinned, same_witness, station_witness
 
+SOURCE_VERTICES = "source.vertices"
+SUPPORT_VERTICES = "support.vertices"
+
 DESTINATION = ROOT / "integration/sh019-gazelle/FIT-WITNESS.json"
 
 
@@ -16,13 +19,13 @@ def read_source(folder=ASSETS):
     require(source["id"]=="SH019", "Wrong source identity")
     enc = source["encoded"]
     raw = {name:pinned(folder/name,enc[name]["sha256"]) for name in (
-        "source.vertices","source-triangles.bin","source-face-membership.bin",
-        "support.vertices","support-source-indices.bin","support-piece-membership.bin","COMPONENT-PIECES.json")}
-    require(struct.unpack_from("<8sII",raw["source.vertices"])==(b"MSH019V1",COUNTS[0][0],COUNTS[1][0]),"Changed canonical dimensions")
-    require(struct.unpack_from("<8sII",raw["support.vertices"])==(b"MSH019S1",*SUPPORT_COUNTS),"Changed support dimensions")
-    vertices=list(struct.iter_unpack("<3d",raw["source.vertices"][16:]))
+        SOURCE_VERTICES,"source-triangles.bin","source-face-membership.bin",
+        SUPPORT_VERTICES,"support-source-indices.bin","support-piece-membership.bin","COMPONENT-PIECES.json")}
+    require(struct.unpack_from("<8sII",raw[SOURCE_VERTICES])==(b"MSH019V1",COUNTS[0][0],COUNTS[1][0]),"Changed canonical dimensions")
+    require(struct.unpack_from("<8sII",raw[SUPPORT_VERTICES])==(b"MSH019S1",*SUPPORT_COUNTS),"Changed support dimensions")
+    vertices=list(struct.iter_unpack("<3d",raw[SOURCE_VERTICES][16:]))
     faces=list(struct.iter_unpack("<3I",raw["source-triangles.bin"]))
-    support=list(struct.iter_unpack("<3d",raw["support.vertices"][16:]))
+    support=list(struct.iter_unpack("<3d",raw[SUPPORT_VERTICES][16:]))
     ids=[n for n, in struct.iter_unpack("<I",raw["support-source-indices.bin"])]
     membership=raw["support-piece-membership.bin"]
     face_members=raw["source-face-membership.bin"]
@@ -55,7 +58,7 @@ def verify():
         witness = clearance_witness(groups, face_groups, channel, 8, 0.40, name)
         channels.append({"name": name, **witness})
     return station_witness(
-        ROOT, hull="SH019", source_sha=source["encoded"]["source.vertices"]["sha256"],
+        ROOT, hull="SH019", source_sha=source["encoded"][SOURCE_VERTICES]["sha256"],
         vertices=vertices, face_count=len(faces), groups=groups, rail_vertex=2862,
         aligned_minimum=40, off_minimum=1.5, full_off_minimum=0.69,
         channels={"serviceLoopChannels": channels},

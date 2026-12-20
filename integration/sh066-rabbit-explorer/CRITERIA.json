@@ -226,7 +226,7 @@
     "tools/measure_lanner_geometry.py": "55d13a28602e6ed791adecd85ff43f3c8a7fbe118cf0977272e1747422c2408d",
     "tools/measure_rabbit_explorer.py": "41a0eb57d36c104130f2dafcec9edf1a9500c9f110e93fee6da4fed51c6ed0ff",
     "tools/measure_seriema_courier_geometry.py": "ed138de0a2f857d176a71d42f047daac5f266250c90195df3eb9202fd2c55fbf",
-    "tools/prepare_eagle_cruiser_geometry.py": "a1ea3b5d72f35e1f2932da71afa3ff8a276a504f7309a1086a2b3df35988addc",
+    "tools/prepare_eagle_cruiser_geometry.py": "c3f6567768f98b16a1cb4cf6fe11acc79f5307a24f93dcecb95c3dff5cc1606b",
     "tools/prepare_rabbit_explorer.py": "ac0b8eaf90e7c8ec434044dad60d675a55cdbc5e1325ebb5b4c1c93b322a0dd3",
     "tools/rabbit_explorer_art_mesh.py": "9d1780fa7579ded7ce9a1c8062c68ae461fea591422afedfc86ca8de19d262d1",
     "tools/verify_eagle_cruiser_geometry.py": "cb053ee5873fee62ee456bb3776e98d29b2cbb44c7344599bc617a8579164d43",

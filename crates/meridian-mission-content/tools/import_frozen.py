@@ -174,9 +174,11 @@ def import_source(source, destination):
                 rust.append('        ' + key + ': ' + literal(p[key]) + ',')
             for key in ['priority', 'schema_version', 'mission_api']:
                 rust.append('        ' + key + ': ' + str(p[key]) + ',')
-            rust.append('        scope: Scope::' + p['scope'] + ',')
-            rust.append('        expected_legacy_digest: ' + digest_literal(p['expected_legacy_digest']) + ',')
-            rust.append('        digest_basis: DigestBasis::' + p['digest_basis'] + ',')
+            rust.extend([
+                '        scope: Scope::' + p['scope'] + ',',
+                '        expected_legacy_digest: ' + digest_literal(p['expected_legacy_digest']) + ',',
+                '        digest_basis: DigestBasis::' + p['digest_basis'] + ',',
+            ])
             for key in ['capabilities', 'geometry_references', 'texture_references']:
                 rust.append('        ' + key + ': &[' + ', '.join(literal(v) for v in p[key]) + '],')
             rust.append('        required_paths: &[' + ', '.join(literal(r['path']) for r in p['resources']) + '],')

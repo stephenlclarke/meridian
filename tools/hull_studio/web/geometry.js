@@ -26,6 +26,38 @@ export function meshGeometry(mesh, scale = 1, materials = [], faceMaterials = []
   return { vertices, faces, omitted, available: true };
 }
 
+function reportSupportPoints(report) {
+  if (Array.isArray(report?.supportPoints)) return report.supportPoints.filter(isVector);
+  if (!Array.isArray(report?.supportGroups)) return [];
+  return report.supportGroups.flatMap(group => Array.isArray(group?.points) ? group.points : []).filter(isVector);
+}
+
+function clearancePaths(definition, report) {
+  if (!Array.isArray(definition?.clearances)) return [];
+  const results = Array.isArray(report?.clearances) ? report.clearances : [];
+  return definition.clearances
+    .filter(path => isRecord(path) && isVector(path.start) && isVector(path.end) && Number.isFinite(path.radiusMetres) && path.radiusMetres >= 0)
+    .map(path => ({
+      name: typeof path.name === 'string' ? path.name : 'Unnamed path',
+      start: path.start,
+      end: path.end,
+      radius: path.radiusMetres,
+      passed: results.find(result => result?.name === path.name)?.passed,
+    }));
+}
+
+function sceneNotices(definition, report, { source, envelope, supportPoints, paths, gap }, measuredGap) {
+  const notices = [];
+  if (!definition) notices.push('Load or import a hull definition to inspect its source mesh.');
+  else if (!source.available) notices.push('Source mesh or scale is unavailable; edit the definition to preview it.');
+  else if (source.omitted) notices.push(`${source.omitted} invalid source records omitted from the preview; build to validate.`);
+  if (report && !envelope) notices.push(supportPoints.length ? 'No generated envelope surface supplied; showing support points only.' : 'No generated envelope surface or support points supplied.');
+  if (!report && definition) notices.push('Source preview · Build & validate to generate the envelope.');
+  if (measuredGap !== null && !gap) notices.push('Largest sampled gap measured; no location supplied by the builder.');
+  if (Array.isArray(definition?.clearances) && paths.length < definition.clearances.length) notices.push('Invalid clearance definitions omitted from the preview.');
+  return notices;
+}
+
 export function sceneFor(definition, report, meshMode = 'detail') {
   const scale = definition?.metresPerUnit;
   const mesh = definition?.[meshMode];
@@ -35,27 +67,13 @@ export function sceneFor(definition, report, meshMode = 'detail') {
   const source = meshGeometry(mesh, scale, definition?.materials, materialIndices);
   const proposed = meshGeometry(report?.envelope, 1);
   const envelope = proposed.available && proposed.omitted === 0 && proposed.faces.length > 0 ? proposed : null;
-  const suppliedPoints = Array.isArray(report?.supportPoints) ? report.supportPoints : Array.isArray(report?.supportGroups) ? report.supportGroups.flatMap(group => Array.isArray(group?.points) ? group.points : []) : [];
-  const supportPoints = suppliedPoints.filter(isVector);
-  const paths = Array.isArray(definition?.clearances) ? definition.clearances.filter(path => isRecord(path) && isVector(path.start) && isVector(path.end) && Number.isFinite(path.radiusMetres) && path.radiusMetres >= 0).map(path => ({
-    name: typeof path.name === 'string' ? path.name : 'Unnamed path',
-    start: path.start,
-    end: path.end,
-    radius: path.radiusMetres,
-    passed: Array.isArray(report?.clearances) ? report.clearances.find(result => result?.name === path.name)?.passed : undefined,
-  })) : [];
+  const supportPoints = reportSupportPoints(report);
+  const paths = clearancePaths(definition, report);
   const measuredGap = Number.isFinite(report?.fit?.maxMetres) && report.fit.maxMetres >= 0 ? report.fit.maxMetres : null;
   const gap = measuredGap !== null && isVector(report.fit.point) ? { point: report.fit.point, metres: measuredGap } : null;
   if (gap && isVector(report.fit.nearestPoint)) gap.nearestPoint = report.fit.nearestPoint;
-  const notices = [];
-  if (!definition) notices.push('Load or import a hull definition to inspect its source mesh.');
-  else if (!source.available) notices.push('Source mesh or scale is unavailable; edit the definition to preview it.');
-  else if (source.omitted) notices.push(`${source.omitted} invalid source records omitted from the preview; build to validate.`);
-  if (report && !envelope) notices.push(supportPoints.length ? 'No generated envelope surface supplied; showing support points only.' : 'No generated envelope surface or support points supplied.');
-  if (!report && definition) notices.push('Source preview · Build & validate to generate the envelope.');
-  if (measuredGap !== null && !gap) notices.push('Largest sampled gap measured; no location supplied by the builder.');
-  if (Array.isArray(definition?.clearances) && paths.length < definition.clearances.length) notices.push('Invalid clearance definitions omitted from the preview.');
-  return { source, envelope, supportPoints, paths, gap, notices };
+  const scene = { source, envelope, supportPoints, paths, gap };
+  return { ...scene, notices: sceneNotices(definition, report, scene, measuredGap) };
 }
 
 export function fitScene(scene) {

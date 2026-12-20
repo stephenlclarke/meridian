@@ -8,6 +8,9 @@ from restore_convex_sections import restore_convex_sections
 from strip_budget_context import body
 from restore_cell_index import restore_cell_index
 
+RECONSTRUCTION_SIGNATURE = 'fn reconstruct_records('
+FN_COLLECT_ADMITTED = 'fn collect_admitted<'
+
 CRATE = Path(__file__).resolve().parents[1]
 REPO = CRATE.parents[1]
 
@@ -23,17 +26,17 @@ def verify():
         assert original == (f / ('before-' + name)).read_text()
         assert restore_convex_sections(name, (CRATE / 'src' / name).read_text()) == original
     original = (f / 'before-certificate.rs').read_text()
-    raw = body(original, 'fn reconstruct_records(') + '\n'
+    raw = body(original, RECONSTRUCTION_SIGNATURE) + '\n'
     assert (f / 'publisher-control.rs.txt').read_text() == raw
-    assert (f / 'compiled-publisher-control.rs').read_text() == raw.replace('fn reconstruct_records(', 'fn reference_convex_sections_publisher(', 1)
+    assert (f / 'compiled-publisher-control.rs').read_text() == raw.replace(RECONSTRUCTION_SIGNATURE, 'fn reference_convex_sections_publisher(', 1)
     assert body((CRATE / 'src/certificate.rs').read_text(), 'fn candidates(') == body(original, 'fn candidates('), 'original finite traversal changed'
     old_sections = (f / 'before-sections.rs').read_text()
     current_sections = (CRATE / 'src/sections.rs').read_text()
-    for signature in ['fn joint_section(', 'pub(super) fn occupied(', 'fn crosses(', 'pub(super) fn fields_visible(', 'fn collection_with_support(', 'fn collect_admitted<']:
+    for signature in ['fn joint_section(', 'pub(super) fn occupied(', 'fn crosses(', 'pub(super) fn fields_visible(', 'fn collection_with_support(', FN_COLLECT_ADMITTED]:
         assert body(current_sections, signature) == body(old_sections, signature), signature
     copied = body(current_sections, 'fn collect_rows_admitted<')
-    old = body(old_sections, 'fn collect_admitted<')
-    copied = copied.replace('fn collect_rows_admitted<', 'fn collect_admitted<', 1).replace('rows: &super::convex_sections::Rows,', "certificates: Option<&super::strict_interior::InteriorCertificates<'_>>,")
+    old = body(old_sections, FN_COLLECT_ADMITTED)
+    copied = copied.replace('fn collect_rows_admitted<', FN_COLLECT_ADMITTED, 1).replace('rows: &super::convex_sections::Rows,', "certificates: Option<&super::strict_interior::InteriorCertificates<'_>>,")
     copied = copied.replace('if finite.meets(&group.bounds, b)? && !rows.contains(*owner, b)? {', 'if finite.meets(&group.bounds, b)? {', 1)
     start = copied.index('            let candidates =')
     end = copied.index('            for (ordinal, physical, outward)', start)
@@ -52,7 +55,7 @@ def verify():
             assert body(after, signature) == body(before, signature), (path, signature)
             count += 1
     assert count == 71, count
-    main = body(restore_cell_index('certificate.rs', (CRATE / 'src/certificate.rs').read_text()), 'fn reconstruct_records(')
+    main = body(restore_cell_index('certificate.rs', (CRATE / 'src/certificate.rs').read_text()), RECONSTRUCTION_SIGNATURE)
     assert main.index('audit_original_sheets(') < main.index('InteriorCertificates::build_sections(') < main.index('Rows::build(') < main.index('collect_rows(')
     assert main.index('drop(rows);') < main.index('let arrangement = arrangement_result?;')
     print('PASS_SOURCE_ONLY: all71 old bodies byte exact; frozen complete116 publisher; three-file inverse exact; independent collector matches old physical/coplanar/order/charged work; original joint/parity/field paths unchanged; no compiler or geometry executed')

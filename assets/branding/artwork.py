@@ -28,7 +28,6 @@ def raster(draw, faces, points, size):
     weights = np.empty((size, size, 2), dtype=np.float32)
     draw(
         size,
-        size,
         len(faces),
         pixels.ctypes.data,
         faces.ctypes.data,

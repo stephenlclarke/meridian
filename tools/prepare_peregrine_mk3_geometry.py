@@ -12,6 +12,9 @@ from encode_goshawk_visual import TEXTURES, encode_model
 from import_goshawk_envelope_source import components, pin
 
 
+CONTRACT_TOML = 'contract.toml'
+NATIVE_SUCCESSOR_JSON = 'native-successor.json'
+
 ROOT = Path(__file__).resolve().parents[1]
 FOLDER = ROOT / 'assets/fleet/sh023'
 DETAIL = (2072, 3484, 165)
@@ -24,8 +27,8 @@ PINS = {
     'resource.toml': '02c305ee07a18212f3f72261bd3e511f9d9f57e61f97ab3e1028a5bfe750760d',
     'native-export.json': '4b98f4397dd006608962d8cfce1dd5a879a63096da4af32acb2a6ff97e9c55cc',
     'engineering.json': 'faed5a093132a6c6477937468a5ee21ca52f2b76f968c6f5921d8246d2da0698',
-    'contract.toml': 'a9a7493a346f06aa594ce764e64bcb6635b8284c78293c3a2724c4607472887e',
-    'native-successor.json': '5997060c2e36909aff5de387bd6d6a5676a13679ddeeedc66e2fafecd4d01b40',
+    CONTRACT_TOML: 'a9a7493a346f06aa594ce764e64bcb6635b8284c78293c3a2724c4607472887e',
+    NATIVE_SUCCESSOR_JSON: '5997060c2e36909aff5de387bd6d6a5676a13679ddeeedc66e2fafecd4d01b40',
     'LICENSE': '033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766',
 }
 SUCCESSOR_PATH = 'docs/fleet-design-v2/successors/SH023-station-ring-512.json'
@@ -51,18 +54,18 @@ def authenticate(folder):
     source = tomllib.loads(raw['resource.toml'].decode())
     archive = json.loads(raw['native-export.json'])
     engineering = json.loads(raw['engineering.json'])
-    contract = tomllib.loads(raw['contract.toml'].decode())
-    successor = json.loads(raw['native-successor.json'])
+    contract = tomllib.loads(raw[CONTRACT_TOML].decode())
+    successor = json.loads(raw[NATIVE_SUCCESSOR_JSON])
     require(source['id'] == archive['id'] == engineering['id'] == contract['id']
             == successor['id'] == 'SH023', 'wrong original identity')
     require(source['name'] == contract['name'] == 'Peregrine Mk III', 'wrong SH023 name')
-    require(engineering['contractSHA256'] == PINS['contract.toml']
+    require(engineering['contractSHA256'] == PINS[CONTRACT_TOML]
             and contract['source']['geometrySHA256'] == successor['originalSourceSHA256']
             == engineering['detailedSourceSHA256']
             and successor['ownershipSHA256'] == engineering['componentSourceSHA256'],
             'wrong original detailed and native lineage')
     require(archive['sourcePath'] == SUCCESSOR_PATH
-            and archive['sourceSHA256'] == PINS['native-successor.json'],
+            and archive['sourceSHA256'] == PINS[NATIVE_SUCCESSOR_JSON],
             'wrong active native successor')
     target_length = engineering['targetDetailedLengthMetres']
     require(Fraction(engineering['metresPerSourceUnitExact']) == SCALE

@@ -113,7 +113,7 @@ def main(argv=None):
         run("clang++", "-O3", "-shared", "-fPIC", HERE / "raster.cpp", "-o", library)
         draw = ctypes.CDLL(str(library)).medusa_raster
         draw.restype = None
-        draw.argtypes = [ctypes.c_int] * 3 + [ctypes.c_void_p] * 5
+        draw.argtypes = [ctypes.c_int] * 2 + [ctypes.c_void_p] * 5
         raw = directory / "medusa.rgba"
         render(points, faces, materials, draw, manifest["cameraEulerRadians"]).tofile(
             raw

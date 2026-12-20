@@ -13,6 +13,9 @@ from encode_goshawk_visual import TEXTURES
 from import_goshawk_envelope_source import components
 from prepare_eagle_cruiser_geometry import encode_visual
 
+PORT_NOZZLE = 'port nozzle'
+STARBOARD_NOZZLE = 'starboard nozzle'
+
 ROOT = Path(__file__).resolve().parents[1]
 ORIGINAL = ROOT / "assets/fleet/sh101"
 INTEGRATION = ROOT / "integration/sh101-cavy-racer"
@@ -32,14 +35,14 @@ SOURCE_HASHES = {'resource.toml': 'dd2c3eddf127f48b9a5ed978daa663b5083c30cc8326d
 SHAPE_NAMES = ('pressure spindle',
  'port outrigger',
  'port brace',
- 'port nozzle',
- 'port nozzle',
- 'port nozzle',
+ PORT_NOZZLE,
+ PORT_NOZZLE,
+ PORT_NOZZLE,
  'starboard outrigger',
  'starboard brace',
- 'starboard nozzle',
- 'starboard nozzle',
- 'starboard nozzle',
+ STARBOARD_NOZZLE,
+ STARBOARD_NOZZLE,
+ STARBOARD_NOZZLE,
  'canopy',
  'canopy ridge',
  'port service pipe',

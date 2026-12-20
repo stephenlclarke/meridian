@@ -72,21 +72,23 @@
     <section class="panel geometry-panel" aria-labelledby="geometry-title">
       <h2 class="panel-title" id="geometry-title">Geometry</h2>
       <div class="geometry-toolbar">
-        <div class="segmented" role="group" aria-label="Source mesh">
+        <fieldset class="segmented">
+          <legend class="sr-only">Source mesh</legend>
           <button id="detail-mode" type="button" aria-pressed="true">Detail</button>
           <button id="native-mode" type="button" aria-pressed="false">Native</button>
-        </div>
-        <div class="layer-control" role="group" aria-label="Visible layers">
+        </fieldset>
+        <fieldset class="layer-control">
+          <legend class="sr-only">Visible layers</legend>
           <label><input id="layer-original" type="checkbox" checked> Original mesh</label>
           <label><input id="layer-envelope" type="checkbox" checked> Generated envelope</label>
           <label><input id="layer-points" type="checkbox"> Support points</label>
           <label><input id="layer-clearances" type="checkbox" checked> Clearance paths</label>
-        </div>
+        </fieldset>
         <button id="reset-view" class="icon-button" title="Reset rotation and zoom" aria-label="Reset view" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v6h-6M20 13a8 8 0 1 1-2-7"/></svg></button>
       </div>
       <div class="viewport" id="viewport">
         <canvas id="hull-canvas" tabindex="0" aria-label="Interactive hull geometry. Drag to rotate, scroll to zoom. Arrow keys rotate; plus and minus zoom; Home resets the view."></canvas>
-        <div id="geometry-notice" class="geometry-notice" role="status">Load or import a hull definition to inspect its source mesh.</div>
+        <output id="geometry-notice" class="geometry-notice">Load or import a hull definition to inspect its source mesh.</output>
         <div class="viewport-hint">Drag to rotate · scroll to zoom</div>
       </div>
     </section>
@@ -141,7 +143,7 @@
     </aside>
   </main>
 
-  <footer class="statusbar"><span>Source units → metres</span><span id="schema-status">Schema —</span><span class="state-label"><span id="state-dot" class="state-dot"></span><span id="status-text" role="status">Loading example…</span></span></footer>
+  <footer class="statusbar"><span>Source units → metres</span><span id="schema-status">Schema —</span><span class="state-label"><span id="state-dot" class="state-dot"></span><output id="status-text">Loading example…</output></span></footer>
   <main id="closed-panel" class="closed-panel" tabindex="-1" hidden><h1>Hull Studio closed</h1><p>The local editor has stopped. You can close this browser tab.</p></main>
 
   <dialog id="json-dialog" aria-labelledby="json-dialog-title">

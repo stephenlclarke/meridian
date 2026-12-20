@@ -43,14 +43,14 @@ Keep Linux and Windows checkouts and Cargo target directories separate. Record n
 
 ## Local-first CI
 
-Run the MacBook lane from the reviewed candidate checkout. Activate a CPython 3.13 virtual environment, install the hash-pinned wheels and make `markdownlint-cli2` 0.22.1 available. Set `CARGO_TARGET_DIR` to an SSD folder if space is tight.
+Run the MacBook lane from the reviewed candidate checkout. Activate a CPython 3.13 virtual environment, install the hash-pinned wheels and make Node.js 20.18 or later and `markdownlint-cli2` 0.22.1 available. Set `CARGO_TARGET_DIR` to an SSD folder if space is tight.
 
 ```bash
 python -m pip install --require-hashes --only-binary :all: -r .github/requirements-coverage-ci.txt
 make ci-local PYTHON=python
 ```
 
-The MacBook runs documentation lint, Rust format, all-target check, workspace tests, strict Clippy and Python coverage. The Python lane prints its report directory under `coverage/`. That directory contains the test log, raw coverage data and XML.
+The MacBook runs documentation lint, Rust format, all-target check, workspace tests, strict Clippy, Python coverage and Hull Studio JavaScript coverage. Hull Studio writes its LCOV report to `coverage/hull-studio.lcov`. The Python lane prints its report directory under `coverage/`. That directory contains the test log, raw coverage data and XML.
 
 Run Linux on the MacBook in a dedicated Ubuntu Lima guest with host mounts and SSH agent forwarding disabled. Provision the pinned Rust toolchain with LLVM tools, cargo-llvm-cov 0.9.1, Coverage.py 7.17.3 and the Ubuntu build and X11 packages in the [CI workflow](../.github/workflows/ci.yml). Fill the guest's Cargo cache with `cargo fetch --locked` during setup. Set `CI_LINUX_PYTHON` to the Python executable in the guest's coverage environment if it differs from `python3`.
 
@@ -76,7 +76,7 @@ Bundle implementation, meaningful tests, criteria, exact delta and execution pre
 
 Protect main through pull requests, current required GitHub checks, linear history and resolved conversations, with administrator enforcement and no force pushes/deletion. Retain independent source review. Publish SonarQube only from committed main using the exact 40-character SHA as projectVersion/scm.revision, verify Previous version policy and wait for its quality gate. The main-only Sonar job is a postmerge gate.
 
-Sonar duplication rules omit frozen Rust replay inputs, upstream dependency notice copies and the generated mission catalogue. Their byte pins, regeneration and replay checks still run in CI. Maintained Rust and Python code stays in Sonar duplication analysis.
+Sonar excludes the byte-pinned geometry snapshots named `before-*.rs` and `compiled-*-control.rs` under `crates/meridian-geometry/fixtures/`. These are historical inputs and comparison controls authenticated by their `FROZEN.json` manifests. The geometry replays and source pin checks still run in CI. Sonar also omits upstream dependency notice copies and the generated mission catalogue from duplication analysis. Maintained Rust and Python code stays in scope.
 
 Preview publication runs asynchronously in the existing release session. G1 and Dell retain their packaging and compiler responsibilities; the release operator handles tags, uploads, download verification, receipts and retention. Root continues functionality and integration without waiting for network publication. Each release remains bound to its qualified immutable source; a later main commit does not change an in-flight release. See [preview release ownership](PREVIEW-RELEASES.md).
 

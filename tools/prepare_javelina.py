@@ -13,6 +13,9 @@ from encode_goshawk_visual import TEXTURES
 from import_goshawk_envelope_source import components
 from prepare_eagle_cruiser_geometry import encode_visual
 
+PORT_NOZZLE = 'port nozzle'
+STARBOARD_NOZZLE = 'starboard nozzle'
+
 ROOT = Path(__file__).resolve().parents[1]
 ORIGINAL = ROOT / "assets/fleet/sh135"
 INTEGRATION = ROOT / "integration/sh135-javelina"
@@ -34,12 +37,12 @@ SHAPE_NAMES = ('lower deck',
  'central cargo pod',
  'starboard cargo pod',
  'forward upper deck',
- 'port nozzle',
- 'port nozzle',
- 'port nozzle',
- 'starboard nozzle',
- 'starboard nozzle',
- 'starboard nozzle',
+ PORT_NOZZLE,
+ PORT_NOZZLE,
+ PORT_NOZZLE,
+ STARBOARD_NOZZLE,
+ STARBOARD_NOZZLE,
+ STARBOARD_NOZZLE,
  'canopy',
  'canopy ridge',
  'port service line',

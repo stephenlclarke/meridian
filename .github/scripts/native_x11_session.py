@@ -27,7 +27,7 @@ def read_geometry(stream):
         if not chunk:
             raise RuntimeError(f"X11 client did not establish a live display: {bytes(record)!r}")
         record.extend(chunk)
-    if not re.fullmatch(rb"[1-9][0-9]* [1-9][0-9]*\n", record):
+    if not re.fullmatch(rb"[1-9]\d* [1-9]\d*\n", record):
         raise RuntimeError(f"X11 client did not establish a live display: {bytes(record)!r}")
     return bytes(record)
 

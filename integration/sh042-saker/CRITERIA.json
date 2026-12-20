@@ -59,7 +59,7 @@
   },
   "independentReplay": {
     "tools": {
-      "tools/prepare_saker_geometry.py": "19eabc2030d694512885f9c87a88005fc8acb87960633f0683a8b970ce61671a",
+      "tools/prepare_saker_geometry.py": "a45d7093304fb9606bf5327c7fd8260f225ca3ae4e7ffdc248d20c40257fc699",
       "tools/prepare_saker_studio.py": "f9e903ce2197633667418a1d2e736cf56c8dec50fa548d5c627e5a60a70ef530",
       "tools/verify_saker_geometry.py": "68d98bb5b7aaa4de204e01e05dfc04cb7c661e1a8cfa509924d74b30a12d0cbc",
       "tools/hull_contact_geometry.py": "07606202e6a298ad375a7504991fe6fb93da6a07f9b5cc4a22167bd570b07839",

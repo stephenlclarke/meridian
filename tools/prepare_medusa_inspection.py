@@ -14,6 +14,10 @@ from scipy.spatial import ConvexHull
 from atomic_asset_output import replace_output
 from prepare_eagle_cruiser_geometry import encode_visual
 
+ENGINEERING_JSON = "engineering.json"
+CONTRACT_TOML = "contract.toml"
+ORIGINAL_OWNERSHIP_JSON = "original-ownership.json"
+
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets/fleet/sh171"
 EVIDENCE = ROOT / "integration/sh171-medusa"
@@ -43,9 +47,9 @@ def load_originals():
     for name, path in (
         ("resource.toml", ASSETS / "resource.toml.gz"),
         ("native-export.json", ASSETS / "native-export.json.gz"),
-        ("engineering.json", ASSETS / "engineering.json"),
-        ("contract.toml", ASSETS / "contract.toml"),
-        ("original-ownership.json", EVIDENCE / "original-ownership.json"),
+        (ENGINEERING_JSON, ASSETS / ENGINEERING_JSON),
+        (CONTRACT_TOML, ASSETS / CONTRACT_TOML),
+        (ORIGINAL_OWNERSHIP_JSON, EVIDENCE / ORIGINAL_OWNERSHIP_JSON),
         ("LICENSE", ASSETS / "LICENSE"),
     ):
         raw = path.read_bytes()
@@ -56,16 +60,16 @@ def load_originals():
         payloads[name] = payload
     resource = tomllib.loads(payloads["resource.toml"].decode())
     archive = json.loads(payloads["native-export.json"])
-    engineering = json.loads(payloads["engineering.json"])
-    contract = tomllib.loads(payloads["contract.toml"].decode())
-    owners = json.loads(payloads["original-ownership.json"])
+    engineering = json.loads(payloads[ENGINEERING_JSON])
+    contract = tomllib.loads(payloads[CONTRACT_TOML].decode())
+    owners = json.loads(payloads[ORIGINAL_OWNERSHIP_JSON])
     require(resource["id"] == archive["id"] == engineering["id"] == owners["id"] == contract["id"] == "SH171",
             "Changed Medusa identity")
     require(resource["nativeDesign"] == archive["nativeDesign"], "Changed original native artwork")
     require(archive["sourceSHA256"] == engineering["detailedSourceSHA256"] == owners["geometrySHA256"],
             "Changed Medusa archive geometry binding")
-    require(engineering["componentSourceSHA256"] == receipt["paths"]["original-ownership.json"]["sha256"]
-            and engineering["contractSHA256"] == receipt["paths"]["contract.toml"]["sha256"],
+    require(engineering["componentSourceSHA256"] == receipt["paths"][ORIGINAL_OWNERSHIP_JSON]["sha256"]
+            and engineering["contractSHA256"] == receipt["paths"][CONTRACT_TOML]["sha256"],
             "Changed Medusa engineering source binding")
     require(engineering["metresPerSourceUnitExact"] == "5/41" and engineering["metresPerSourceUnit"] == SCALE,
             "Changed Medusa scale")

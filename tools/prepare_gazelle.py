@@ -14,13 +14,16 @@ import tomllib
 from encode_goshawk_visual_untextured import encode_model
 from import_goshawk_envelope_source import components
 
+CONTRACT_TOML = "contract.toml"
+NATIVE_SOURCE_JSON = "native-source.json"
+
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets/fleet/sh019"
 LEGACY_REVISION = "a11fe16924d87d06021816f9037952afcbac08db"
 PINS = {
     "resource.toml": ("Sources/L337Core/Resources/Ships/SH019.toml", "b37924110f28d2b0d541af5b7de2feb7c386254350afe6f4a8c162af471169ac"),
-    "contract.toml": ("docs/fleet-design-v2/ships/SH019.toml", "9eb70cd7503964f5613f86cd6ceec2cf34f64598e8018779380fc6eca5b08a04"),
-    "native-source.json": ("Sources/L337Core/Resources/OriginalFleetShowroomModels/SH019.json", "664c9a5ad747c60982d4f0bf460a3dbd69e286ce47c733a25d8a335cfec6fa6f"),
+    CONTRACT_TOML: ("docs/fleet-design-v2/ships/SH019.toml", "9eb70cd7503964f5613f86cd6ceec2cf34f64598e8018779380fc6eca5b08a04"),
+    NATIVE_SOURCE_JSON: ("Sources/L337Core/Resources/OriginalFleetShowroomModels/SH019.json", "664c9a5ad747c60982d4f0bf460a3dbd69e286ce47c733a25d8a335cfec6fa6f"),
     "native-export-manifest.json": ("Sources/L337Core/Resources/OriginalFleetShowroomModels/manifest.json", "118b05757dc54096faa15dd79801f38999b87fe9424f1b3513133ead94f71971"),
     "legacy-activation.swift": ("Sources/L337Core/OriginalGazelleExplorerActivation.swift", "ed92011aebc8482c578a67e316da4aded15828b102e51bfd135a97b1ecd08389"),
     "legacy-physical-contract.swift": ("Sources/L337Core/OriginalHullPhysicalContract.swift", "2c68d8d51acdd469faa25124bcc19027aec1a8f747eb267da2e84e5a98e3c027"),
@@ -71,22 +74,22 @@ def authenticated(inputs):
     for name,(_,digest) in PINS.items():
         require(pin(inputs[name])["sha256"]==digest,f"Changed SH019 source: {name}")
     resource = tomllib.loads(inputs["resource.toml"].decode(),parse_float=Decimal)
-    contract = tomllib.loads(inputs["contract.toml"].decode(),parse_float=Decimal)
-    native = json.loads(inputs["native-source.json"],parse_float=Decimal)
+    contract = tomllib.loads(inputs[CONTRACT_TOML].decode(),parse_float=Decimal)
+    native = json.loads(inputs[NATIVE_SOURCE_JSON],parse_float=Decimal)
     index = json.loads(inputs["native-export-manifest.json"])
     require(resource["id"]==contract["id"]==native["id"]=="SH019" and resource["name"]==contract["name"]=="Gazelle Explorer","Wrong SH019 identity")
     source=contract["source"]
     require(source["geometryFile"]==native["sourcePath"]=="fleet-completion-20261019/batch-01-native-lod/SH019-design.toml","Changed original native path")
     require(source["geometrySHA256"]==native["sourceSHA256"]==DESIGN_SHA and native["coordinateUnits"]=="metres","Changed original metre calibration")
     require(resource["nativeDesign"]==native["nativeDesign"],"Original native export and resource disagree")
-    expected={"id":"SH019","file":"SH019.json","sourcePath":source["geometryFile"],"sourceSHA256":DESIGN_SHA,**pin(inputs["native-source.json"])}
+    expected={"id":"SH019","file":"SH019.json","sourcePath":source["geometryFile"],"sourceSHA256":DESIGN_SHA,**pin(inputs[NATIVE_SOURCE_JSON])}
     require([r for r in index["models"] if r["id"]=="SH019"]==[expected],"SH019 exporter identity changed")
     require(contract["geometry"]["nativeFaceLimit"]==512 and contract["performance"]["maxSpeed"]==Decimal("43.0"),"Changed source limit or speed")
     activation=inputs["legacy-activation.swift"].decode()
     physical=inputs["legacy-physical-contract.swift"].decode()
     calibration=physical.split("private static func calibrationCase6(",1)[1].split("private static func calibrationCase7(",1)[0]
     require('id = "SH019"' in activation and 'physical.metresPerSourceUnit == 1' in activation and 'physical.model.coordinateUnits == "metres"' in activation,"Changed approved Gazelle activation")
-    require('metresPerSourceUnit = 1' in calibration and DESIGN_SHA in calibration and PINS["contract.toml"][1] in calibration,"Changed approved independent calibration")
+    require('metresPerSourceUnit = 1' in calibration and DESIGN_SHA in calibration and PINS[CONTRACT_TOML][1] in calibration,"Changed approved independent calibration")
     require(b'guard mapping.texture != -1 else { return nil }' in inputs["legacy-appearance.swift"],"Changed original no-map appearance semantics")
     require(all(b'"SH019"' not in raw for name,raw in inputs.items() if name.endswith("registrations.swift")),"Unexpected registered SH019 engineering")
     require(all(x.encode() in inputs["legacy-registrations.swift"] for x in ("declaredMetreRegistrations","relativeRegistrations","larvaalMetreRegistrations","baselineRegistrations")),"Changed physical registration authorities")

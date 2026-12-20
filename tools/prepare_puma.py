@@ -13,6 +13,9 @@ from encode_goshawk_visual import TEXTURES
 from import_goshawk_envelope_source import components
 from prepare_eagle_cruiser_geometry import encode_visual
 
+PORT_NOZZLE = 'port nozzle'
+STARBOARD_NOZZLE = 'starboard nozzle'
+
 ROOT = Path(__file__).resolve().parents[1]
 ORIGINAL = ROOT / "assets/fleet/sh111"
 INTEGRATION = ROOT / "integration/sh111-puma"
@@ -32,14 +35,14 @@ SOURCE_HASHES = {'resource.toml': '8c9f83e7d32345e578b15c55ee997ec49127990f40acc
 SHAPE_NAMES = ('pressure spindle',
  'port pylon',
  'port nacelle',
- 'port nozzle',
- 'port nozzle',
- 'port nozzle',
+ PORT_NOZZLE,
+ PORT_NOZZLE,
+ PORT_NOZZLE,
  'starboard pylon',
  'starboard nacelle',
- 'starboard nozzle',
- 'starboard nozzle',
- 'starboard nozzle',
+ STARBOARD_NOZZLE,
+ STARBOARD_NOZZLE,
+ STARBOARD_NOZZLE,
  'dorsal housing',
  'canopy',
  'canopy ridge',

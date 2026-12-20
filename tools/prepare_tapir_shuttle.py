@@ -15,6 +15,8 @@ from encode_goshawk_visual import TEXTURES
 from banteng_art_mesh import group_labels
 from prepare_eagle_cruiser_geometry import encode_visual
 
+CLOSED_SHUTTLE_LOOP = "closed shuttle loop"
+
 ROOT = Path(__file__).resolve().parents[1]
 ORIGINAL = ROOT / "assets/fleet/sh105"
 INTEGRATION = ROOT / "integration/sh105-tapir-shuttle"
@@ -115,7 +117,7 @@ def load_source():
 def collision_inputs():
     provenance, inputs, resource, references, parts = load_source()
     labels = [group_labels(mesh, records) for mesh, records in zip(references, parts, strict=True)]
-    ordinary = list(dict.fromkeys(label for values in labels for label in values if label[0] != "closed shuttle loop"))
+    ordinary = list(dict.fromkeys(label for values in labels for label in values if label[0] != CLOSED_SHUTTLE_LOOP))
     names = [f"shuttle loop span {i+1}" for i in range(LOOP_SPANS)]
     slots = {label: i for i, label in enumerate(ordinary, len(names))}
     counts = Counter(name for name, _ in ordinary)
@@ -123,12 +125,12 @@ def collision_inputs():
     require(len(names) == len(set(names)) == GROUP_COUNT, "changed Tapir Shuttle support inventory")
     meshes = []
     for mesh, records, group_names, (major, minor) in zip(references, parts, labels, RING_SAMPLING, strict=True):
-        loop, = (record for record in records if record["name"] == "closed shuttle loop")
+        loop, = (record for record in records if record["name"] == CLOSED_SHUTTLE_LOOP)
         require(loop["vertexCount"] == major * minor, "wrong Tapir Shuttle loop sampling")
         width = major // LOOP_SPANS
         members = []
         for i, label in enumerate(group_names):
-            if label[0] == "closed shuttle loop":
+            if label[0] == CLOSED_SHUTTLE_LOOP:
                 row = (i - loop["vertexStart"]) // minor
                 group, phase = divmod(row, width)
                 neighbors = (group, (group - 1) % LOOP_SPANS) if phase == 0 else (group,)

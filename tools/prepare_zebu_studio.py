@@ -10,6 +10,12 @@ import tomllib
 from encode_goshawk_visual import TEXTURES
 from import_goshawk_envelope_source import components, pin
 
+RESOURCE_TOML = 'resource.toml'
+NATIVE_EXPORT_JSON = 'native-export.json'
+CONTRACT_TOML = 'contract.toml'
+ENGINEERING_BUDGET_JSON = 'engineering-budget.json'
+FINITE_DRY_REFERENCE_JSON = 'finite-dry-reference.json'
+
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / 'assets/fleet/sh036'
 INTEGRATION = ROOT / 'integration/sh036-zebu'
@@ -19,19 +25,19 @@ NATIVE_SHA = '3dd03d7688ee39b0009b257bb5cb0b65f20f5c4ac4580549396b07a48fceb1de'
 ROUNDING = .02
 COUNTS = ((1790, 3468, 28), (114, 192, 9))
 SOURCE_PATHS = {
-    'resource.toml': 'Sources/L337Core/Resources/Ships/SH036.toml',
-    'native-export.json': 'Sources/L337Core/Resources/OriginalFleetShowroomModels/SH036.json',
-    'contract.toml': 'docs/fleet-design-v2/ships/SH036.toml',
-    'engineering-budget.json': 'Sources/L337Core/Resources/OriginalFleetPhysical/SH036.json',
-    'finite-dry-reference.json': 'Sources/L337Core/Resources/ZebuPhysical/SH036-finite-dry-source.json',
+    RESOURCE_TOML: 'Sources/L337Core/Resources/Ships/SH036.toml',
+    NATIVE_EXPORT_JSON: 'Sources/L337Core/Resources/OriginalFleetShowroomModels/SH036.json',
+    CONTRACT_TOML: 'docs/fleet-design-v2/ships/SH036.toml',
+    ENGINEERING_BUDGET_JSON: 'Sources/L337Core/Resources/OriginalFleetPhysical/SH036.json',
+    FINITE_DRY_REFERENCE_JSON: 'Sources/L337Core/Resources/ZebuPhysical/SH036-finite-dry-source.json',
     'LICENSE': 'LICENSE',
 }
 PINS = {
-    'resource.toml': '106f9390f2fe373f50a207303fd1aa4e33d1d6b237964d3241d6981ea8d3035f',
-    'native-export.json': '0d7eebae5806902b1fc8924a6dbb35f51c3e6bab27c6c6fcde5b18cdc8ea3225',
-    'contract.toml': '4fc25d2778c8e0ab927313a279ca31fcb68df46557223e2cb268a99e7e97dcc4',
-    'engineering-budget.json': 'c32a65aaa57bf82dc3a47e3e54820fe6c0d6fe9fd3da7c772da889d5ecf372b1',
-    'finite-dry-reference.json': 'da4db5c7ce1b55e15440f5a5dc5807eed39e3eb782ce719deeb0f0bc813b5f44',
+    RESOURCE_TOML: '106f9390f2fe373f50a207303fd1aa4e33d1d6b237964d3241d6981ea8d3035f',
+    NATIVE_EXPORT_JSON: '0d7eebae5806902b1fc8924a6dbb35f51c3e6bab27c6c6fcde5b18cdc8ea3225',
+    CONTRACT_TOML: '4fc25d2778c8e0ab927313a279ca31fcb68df46557223e2cb268a99e7e97dcc4',
+    ENGINEERING_BUDGET_JSON: 'c32a65aaa57bf82dc3a47e3e54820fe6c0d6fe9fd3da7c772da889d5ecf372b1',
+    FINITE_DRY_REFERENCE_JSON: 'da4db5c7ce1b55e15440f5a5dc5807eed39e3eb782ce719deeb0f0bc813b5f44',
     'LICENSE': '033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766',
 }
 TEXTURE_PINS = (
@@ -76,16 +82,16 @@ def authenticate(folder):
     inputs = {name: (folder / name).read_bytes() for name in PINS}
     for name, data in inputs.items():
         require(hashlib.sha256(data).hexdigest() == PINS[name], f'Changed SH036 original {name}')
-    resource, contract = (tomllib.loads(inputs[name].decode()) for name in ('resource.toml', 'contract.toml'))
-    export = json.loads(inputs['native-export.json'])
-    dry, budget = (json.loads(inputs[name]) for name in ('finite-dry-reference.json', 'engineering-budget.json'))
+    resource, contract = (tomllib.loads(inputs[name].decode()) for name in (RESOURCE_TOML, CONTRACT_TOML))
+    export = json.loads(inputs[NATIVE_EXPORT_JSON])
+    dry, budget = (json.loads(inputs[name]) for name in (FINITE_DRY_REFERENCE_JSON, ENGINEERING_BUDGET_JSON))
     require(resource['name'] == contract['name'] == dry['name'] == 'Zebu' and all(x['id'] == 'SH036' for x in (resource, contract, export, dry, budget)), 'Wrong Zebu identity')
     require(export['coordinateUnits'] == dry['coordinateUnits'] == budget['coordinateUnits'] == 'metres' and dry['metresPerSourceUnit'] == budget['metresPerSourceUnit'] == 1, 'Wrong source units')
     require(export['sourcePath'] == contract['source']['geometryFile'] == NATIVE_PATH and export['sourceSHA256'] == contract['source']['geometrySHA256'] == dry['nativeSourceSHA256'] == NATIVE_SHA, 'Wrong selected native variant')
     require(resource['nativeDesign'] == export['nativeDesign'] and contract['geometry']['nativeFaceLimit'] == 512, 'Native mesh mismatch')
     require(resource['game']['speed'] == contract['performance']['maxSpeed'] == 33, 'Wrong original speed')
     require(dry['emptyStateOnly'] and not dry['operatingAuthorityGranted'] and not dry['nativeEvidenceQualified'] and not dry['peopleOrFuelCargoEquipmentGranted'] and dry['emptyDryReference']['massKg'] == budget['dryMassKilograms'] == 64051, 'Changed physical reference authority')
-    require(dry['r3SHA256'] == PINS['contract.toml'] and dry['engineeringSHA256'] == PINS['engineering-budget.json'] and dry['resourceSHA256'] == PINS['resource.toml'], 'Physical source identity mismatch')
+    require(dry['r3SHA256'] == PINS[CONTRACT_TOML] and dry['engineeringSHA256'] == PINS[ENGINEERING_BUDGET_JSON] and dry['resourceSHA256'] == PINS[RESOURCE_TOML], 'Physical source identity mismatch')
     for name, expected in zip(TEXTURES, TEXTURE_PINS, strict=True):
         data = (folder.parent / 'sh001' / f'{name}.rgba').read_bytes()
         require(len(data) == 4194304 and pin(data)['sha256'] == expected, f'Changed shared source map {name}')

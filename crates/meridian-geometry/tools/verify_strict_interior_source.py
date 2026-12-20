@@ -8,6 +8,8 @@ from restore_strict_interior import restore_interior
 from restore_convex_sections import restore_convex_sections
 from strip_budget_context import body
 
+RECONSTRUCTION_SIGNATURE = 'fn reconstruct_records('
+
 CRATE = Path(__file__).resolve().parents[1]
 REPO = CRATE.parents[1]
 
@@ -27,11 +29,11 @@ def verify():
             signature = 'fn ' + match[1] + '('
             assert body(current, signature) == body(old, signature), signature
     old = (f / 'before-certificate.rs').read_text()
-    raw = body(old, 'fn reconstruct_records(') + '\n'
+    raw = body(old, RECONSTRUCTION_SIGNATURE) + '\n'
     assert (f / 'reconstruct-control.rs.txt').read_text() == raw
-    assert (f / 'compiled-reconstruct-control.rs').read_text() == raw.replace('fn reconstruct_records(', 'fn reference_reconstruct_records(', 1)
+    assert (f / 'compiled-reconstruct-control.rs').read_text() == raw.replace(RECONSTRUCTION_SIGNATURE, 'fn reference_reconstruct_records(', 1)
     current = restore_convex_sections('certificate.rs', (CRATE / 'src/certificate.rs').read_text())
-    main = body(current, 'fn reconstruct_records(')
+    main = body(current, RECONSTRUCTION_SIGNATURE)
     assert 'FacetBoundsIndex::build_spatial(' not in main
     assert 'FacetBoundsIndex::spatial_memberships(' not in main
     assert main.index('audit_original_sheets(') < main.index('InteriorCertificates::build(')

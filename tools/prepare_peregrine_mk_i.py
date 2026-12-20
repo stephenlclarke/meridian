@@ -11,6 +11,8 @@ import subprocess
 import original_hull_encoding as encoding
 from original_hull_encoding import json_bytes, pin, require
 
+PHYSICAL_JSON = "physical.json"
+
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets/fleet/sh022"
 LEGACY_REVISION = "a11fe16924d87d06021816f9037952afcbac08db"
@@ -19,7 +21,7 @@ PINS = {
     "contract.toml": ("docs/fleet-design-v2/ships/SH022.toml", "f8502a924dca78b9274ae9ad282cb3d9636ce094087a2ab4365aae7f733a736d"),
     "native-source.json": ("Sources/L337Core/Resources/OriginalFleetShowroomModels/SH022.json", "86a27d80227e5f6552439a0fa4956dd60b3322d6d8c84984dab3fd42d6de7d73"),
     "native-export-manifest.json": ("Sources/L337Core/Resources/OriginalFleetShowroomModels/manifest.json", "118b05757dc54096faa15dd79801f38999b87fe9424f1b3513133ead94f71971"),
-    "physical.json": ("Sources/L337Core/Resources/OriginalFleetPhysical/SH022.json", "85b41b972c2c274bdcd2c822d5da04ff611c159b2576986196a6d1ff9e01f51e"),
+    PHYSICAL_JSON: ("Sources/L337Core/Resources/OriginalFleetPhysical/SH022.json", "85b41b972c2c274bdcd2c822d5da04ff611c159b2576986196a6d1ff9e01f51e"),
     "ownership.json": ("docs/milestones/fleet-physical/creator-ownership-records/SH022.json", "a538a93634755431ca49b780f8e7d5f6485c9cfb13786130aaf82cf19a1ed5c6"),
     "LICENSE": ("LICENSE", "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766"),
 }
@@ -52,7 +54,7 @@ def candidate_status(raw):
     require(peer["currentResource"]["sha256"]==row["currentResource"]["sha256"]==PINS["resource.toml"][1] and peer["componentOwnership"]["sha256"]==PINS["ownership.json"][1],"Changed separate original binding")
     require(peer["declaredOriginalNativeFaces"]==964 and peer["originalComponents"]==27 and blueprint["limit"]==qualification["limits"]["nativeTriangleLimit"]==512,"Changed reported native limit")
     require(blueprint["status"]=="IMPLEMENTED_SOURCE_GENERATOR_UNEXECUTED_NOT_NATIVE_QUALIFIED" and qualification["status"]=="INPUTS_FOR_G1_ONLY_NOT_FIDELITY_NATIVE_PHYSICAL_OR_RUNTIME_QUALIFICATION","Changed candidate qualification boundary")
-    require(row["physicalRecord"]["sha256"]==PINS["physical.json"][1] and row["blueprint"]["sha256"]==CANDIDATE_INPUT_PINS["peerBlueprint"][1] and row["criteria"]["continuousFidelityStatus"]=="UNISSUED_GENERAL_METRIC_AND_TOLERANCE_NO_AUTOMATIC_PASS","Changed candidate physical/fidelity scope")
+    require(row["physicalRecord"]["sha256"]==PINS[PHYSICAL_JSON][1] and row["blueprint"]["sha256"]==CANDIDATE_INPUT_PINS["peerBlueprint"][1] and row["criteria"]["continuousFidelityStatus"]=="UNISSUED_GENERAL_METRIC_AND_TOLERANCE_NO_AUTOMATIC_PASS","Changed candidate physical/fidelity scope")
     return json_bytes({
         "schema":"meridian-original-candidate-status/1","hull":"SH022","legacyRevision":LEGACY_REVISION,
         "parentInputs":{name:{"path":path,**pin(raw[name])} for name,(path,_) in CANDIDATE_INPUT_PINS.items()},
@@ -114,7 +116,7 @@ def build(inputs):
         "metresPerSourceUnit":str(SCALE),"axes":"+Z forward, +Y up; original origin",
         "detailed":{"vertices":COUNTS[0][0],"faces":COUNTS[0][1],"components":COUNTS[0][2],"boundsMetres":bounds[:2]},
         "nativeCandidate":{"vertices":COUNTS[1][0],"faces":COUNTS[1][1],"components":COUNTS[1][2],"boundsMetres":bounds[2:],"exactFaceLimit":512},
-        "physicalAuthority":{"status":engineering["status"],"dryMassKg":engineering["dryMassKilograms"],"sha256":pin(inputs["physical.json"])["sha256"]},
+        "physicalAuthority":{"status":engineering["status"],"dryMassKg":engineering["dryMassKilograms"],"sha256":pin(inputs[PHYSICAL_JSON])["sha256"]},
         "collision":{"pieces":len(names),"roundingMetres":0.02,"scope":"Source-local rounded convex supports; corresponding authored structural parts share a support while separate original well mouths keep separate local supports. Native and ordinary admission pending."},
         "legacyInputs":{n:{"path":p,**pin(inputs[n])} for n,(p,_) in PINS.items()},
         "encoded":{name:pin(data) for name,data in encoded.items()},"sharedTextures":encoding.textures(resource, ROOT),

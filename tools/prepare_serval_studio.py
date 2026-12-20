@@ -10,6 +10,13 @@ import tomllib
 from encode_goshawk_visual import TEXTURES
 from import_goshawk_envelope_source import components, pin
 
+RESOURCE_TOML = 'resource.toml'
+NATIVE_EXPORT_JSON = 'native-export.json'
+CONTRACT_TOML = 'contract.toml'
+ENGINEERING_BUDGET_JSON = 'engineering-budget.json'
+FINITE_DRY_REFERENCE_JSON = 'finite-dry-reference.json'
+SERVAL_FIGHTER = 'Serval Fighter'
+
 ROOT=Path(__file__).resolve().parents[1]
 ASSETS=ROOT/'assets/fleet/sh041'
 INTEGRATION=ROOT/'integration/sh041-serval-fighter'
@@ -20,19 +27,19 @@ DETAIL=(2172,4236,27)
 NATIVE=(128,224,8)
 ROUNDING=.02
 PATHS={
-    'resource.toml':'Sources/L337Core/Resources/Ships/SH041.toml',
-    'native-export.json':'Sources/L337Core/Resources/OriginalFleetShowroomModels/SH041.json',
-    'contract.toml':'docs/fleet-design-v2/ships/SH041.toml',
-    'engineering-budget.json':'Sources/L337Core/Resources/OriginalFleetPhysical/SH041.json',
-    'finite-dry-reference.json':'Sources/L337Core/Resources/ServalPhysical/SH041-finite-dry-source.json',
+    RESOURCE_TOML:'Sources/L337Core/Resources/Ships/SH041.toml',
+    NATIVE_EXPORT_JSON:'Sources/L337Core/Resources/OriginalFleetShowroomModels/SH041.json',
+    CONTRACT_TOML:'docs/fleet-design-v2/ships/SH041.toml',
+    ENGINEERING_BUDGET_JSON:'Sources/L337Core/Resources/OriginalFleetPhysical/SH041.json',
+    FINITE_DRY_REFERENCE_JSON:'Sources/L337Core/Resources/ServalPhysical/SH041-finite-dry-source.json',
     'LICENSE':'LICENSE',
 }
 PINS={
-    'resource.toml':'d05b012c8860c93c87e1a9394b0caca0a50877b9008d2e62766cacdde8a43fe9',
-    'native-export.json':'f8f3348fe645ce6bf33c0cb1c8ff9165f1ab8e56a23d2f324cd060d64331033d',
-    'contract.toml':'7f7213ef84d6fc2e1895bf0097f9106c37df199b33d72bf6c78c975a9df197bb',
-    'engineering-budget.json':'fc24f453e5fa80317db52c61ffff755f1f7cd503196bd34b8a71f019edd14575',
-    'finite-dry-reference.json':'832462f19810838e4f3e721b4d7968c0bf254d15b4334f3d14c2ce014932a49e',
+    RESOURCE_TOML:'d05b012c8860c93c87e1a9394b0caca0a50877b9008d2e62766cacdde8a43fe9',
+    NATIVE_EXPORT_JSON:'f8f3348fe645ce6bf33c0cb1c8ff9165f1ab8e56a23d2f324cd060d64331033d',
+    CONTRACT_TOML:'7f7213ef84d6fc2e1895bf0097f9106c37df199b33d72bf6c78c975a9df197bb',
+    ENGINEERING_BUDGET_JSON:'fc24f453e5fa80317db52c61ffff755f1f7cd503196bd34b8a71f019edd14575',
+    FINITE_DRY_REFERENCE_JSON:'832462f19810838e4f3e721b4d7968c0bf254d15b4334f3d14c2ce014932a49e',
     'LICENSE':'033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766',
 }
 TEXTURE_PINS={
@@ -74,17 +81,17 @@ def read_authored_contract(resource_text, contract_text):
 def authenticate(folder):
     raw={name:(folder/name).read_bytes() for name in PINS}
     for name,value in raw.items():require(pin(value)['sha256']==PINS[name],f'Changed original SH041 {name}')
-    resource_text = raw['resource.toml'].decode()
-    contract = read_authored_contract(resource_text, raw['contract.toml'].decode())
+    resource_text = raw[RESOURCE_TOML].decode()
+    contract = read_authored_contract(resource_text, raw[CONTRACT_TOML].decode())
     # Geometry uses the same binary floats as the native JSON export and Studio.
     resource = tomllib.loads(resource_text)
-    export,physical,dry=(json.loads(raw[name]) for name in ('native-export.json','engineering-budget.json','finite-dry-reference.json'))
-    require(all(x['id']=='SH041' for x in (resource,contract,export,physical,dry)) and resource['name']==contract['name']==dry['name']=='Serval Fighter','Wrong SH041 identity')
+    export,physical,dry=(json.loads(raw[name]) for name in (NATIVE_EXPORT_JSON,ENGINEERING_BUDGET_JSON,FINITE_DRY_REFERENCE_JSON))
+    require(all(x['id']=='SH041' for x in (resource,contract,export,physical,dry)) and resource['name']==contract['name']==dry['name']==SERVAL_FIGHTER,'Wrong SH041 identity')
     require(export['sourcePath']==contract['source']['geometryFile']==NATIVE_PATH and export['sourceSHA256']==contract['source']['geometrySHA256']==dry['nativeSourceSHA256']==NATIVE_SHA,'Wrong original native identity')
     require(resource['nativeDesign']==export['nativeDesign'],'Original native and archive differ')
     require(export['coordinateUnits']==physical['coordinateUnits']==dry['coordinateUnits']=='metres' and physical['metresPerSourceUnit']==dry['metresPerSourceUnit']==1,'Wrong original metre calibration')
     require(dry['nativeVertices']==128 and dry['nativeTriangles']==224 and dry['emptyDryReference']['massKg']==physical['dryMassKilograms']==23775 and dry['emptyStateOnly'] and not dry['nativeEvidenceQualified'] and not dry['operatingAuthorityGranted'] and not dry['peopleOrFuelCargoEquipmentGranted'],'Wrong finite dry authority')
-    require(dry['r3SHA256']==PINS['contract.toml'] and dry['engineeringSHA256']==PINS['engineering-budget.json'] and dry['resourceSHA256']==PINS['resource.toml'],'Wrong finite dry source identity')
+    require(dry['r3SHA256']==PINS[CONTRACT_TOML] and dry['engineeringSHA256']==PINS[ENGINEERING_BUDGET_JSON] and dry['resourceSHA256']==PINS[RESOURCE_TOML],'Wrong finite dry source identity')
     for name,digest in TEXTURE_PINS.items():
         value=(folder.parent/'sh001'/f'{name}.rgba').read_bytes(); require(len(value)==4194304 and pin(value)['sha256']==digest,f'Changed original map {name}')
     return resource,raw
@@ -147,10 +154,10 @@ def prepare(folder=ASSETS):
     streams={'source.vertices':struct.pack('<8sII',b'MSH041V1',DETAIL[0],NATIVE[0])+b''.join(struct.pack('<3d',*p) for p in points),'source-triangles.bin':b''.join(struct.pack('<3I',*f) for f in faces),'source-piece-membership.bin':bytes(labels),'PIECES.json':encode({'pieces':list(NAMES),'roundingMetres':ROUNDING}),'visual.bin':visual(d),'native-visual.bin':visual(n)}
     provenance={'sourceId':'SH041','revision':LEGACY,'sourcePaths':PATHS,'sourceHashes':PINS,'derivedHashes':{name:pin(data) for name,data in streams.items()},'originalMetresPerUnit':1,'approvedNativeSource':NATIVE_PATH,'approvedNativeSHA256':NATIVE_SHA,'physicalStatus':'authored empty-dry references only; no operating authority','license':raw['LICENSE'].decode()}
     def mesh(m,g):return {'vertices':m['vertices'],'triangles':m['faces'],'groups':g}
-    definition={'schema':1,'id':'SH041','name':'Serval Fighter','metresPerUnit':1,'roundingMetres':ROUNDING,'detail':mesh(d,dg),'native':mesh(n,ng),'materials':[{'name':m['name'],'rgb':[m['colour']>>shift&255 for shift in (24,16,8)],'alpha':m['colour']&255,'emissive':m['emissive']} for m in d['materials']],'faceMaterials':d['faceMaterials'],'faceTextures':[{'uv':m['uv'],'texture':d['textures'][m['texture']]['asset'] if m['texture']>=0 else None} for m in d['faceTextures']],'engineering':None,'flight':{'maxSpeed':43.6},'clearances':list(CLEARANCES),'provenance':provenance}
+    definition={'schema':1,'id':'SH041','name':SERVAL_FIGHTER,'metresPerUnit':1,'roundingMetres':ROUNDING,'detail':mesh(d,dg),'native':mesh(n,ng),'materials':[{'name':m['name'],'rgb':[m['colour']>>shift&255 for shift in (24,16,8)],'alpha':m['colour']&255,'emissive':m['emissive']} for m in d['materials']],'faceMaterials':d['faceMaterials'],'faceTextures':[{'uv':m['uv'],'texture':d['textures'][m['texture']]['asset'] if m['texture']>=0 else None} for m in d['faceTextures']],'engineering':None,'flight':{'maxSpeed':43.6},'clearances':list(CLEARANCES),'provenance':provenance}
     openings=[{'route':p,'conservativeNetClearanceMetres':clearance_bound(p,groups)} for p in CLEARANCES]; require(all(row['conservativeNetClearanceMetres']>0 for row in openings),'Blocked original channel')
     contacts=[{'route':p,'detailed':first_hit(d,p),'archivedNative':first_hit(n,p)} for p in CONTACTS]
-    streams['SOURCE-GEOMETRY.json']=encode({'id':'SH041','name':'Serval Fighter','detailed':dict(zip(('vertices','faces','components'),DETAIL,strict=True),boundsMetres=bounds(d['vertices'])),'native':dict(zip(('vertices','faces','components'),NATIVE,strict=True),boundsMetres=bounds(n['vertices']),faceLimit=512),'supportGroups':len(NAMES),'provenance':provenance})
+    streams['SOURCE-GEOMETRY.json']=encode({'id':'SH041','name':SERVAL_FIGHTER,'detailed':dict(zip(('vertices','faces','components'),DETAIL,strict=True),boundsMetres=bounds(d['vertices'])),'native':dict(zip(('vertices','faces','components'),NATIVE,strict=True),boundsMetres=bounds(n['vertices']),faceLimit=512),'supportGroups':len(NAMES),'provenance':provenance})
     return streams,{'SERVAL-STUDIO.json':encode(definition),'CONTACT-WITNESSES.json':encode({'openings':openings,'contacts':contacts})}
 
 

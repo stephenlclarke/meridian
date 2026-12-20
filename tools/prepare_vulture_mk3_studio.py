@@ -10,6 +10,12 @@ import tomllib
 
 from import_goshawk_envelope_source import components, pin
 
+RESOURCE_TOML = 'resource.toml'
+NATIVE_EXPORT_JSON = 'native-export.json'
+CONTRACT_TOML = 'contract.toml'
+ENGINEERING_BUDGET_JSON = 'engineering-budget.json'
+CREATOR_OWNERSHIP_JSON = 'creator-ownership.json'
+
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / 'assets/fleet/sh039'
 INTEGRATION = ROOT / 'integration/sh039-vulture-mk3'
@@ -22,19 +28,19 @@ DETAIL = (5132, 8272, 501)
 NATIVE = (1812, 3016, 155)
 LIMIT = 512
 SOURCE_PATHS = {
-    'resource.toml': 'Sources/L337Core/Resources/Ships/SH039.toml',
-    'native-export.json': 'Sources/L337Core/Resources/OriginalFleetShowroomModels/SH039.json',
-    'contract.toml': 'docs/fleet-design-v2/ships/SH039.toml',
-    'engineering-budget.json': 'Sources/L337Core/Resources/OriginalFleetPhysical/SH039.json',
-    'creator-ownership.json': 'docs/milestones/fleet-physical/distinct-creator-ownership-records/SH039.json',
+    RESOURCE_TOML: 'Sources/L337Core/Resources/Ships/SH039.toml',
+    NATIVE_EXPORT_JSON: 'Sources/L337Core/Resources/OriginalFleetShowroomModels/SH039.json',
+    CONTRACT_TOML: 'docs/fleet-design-v2/ships/SH039.toml',
+    ENGINEERING_BUDGET_JSON: 'Sources/L337Core/Resources/OriginalFleetPhysical/SH039.json',
+    CREATOR_OWNERSHIP_JSON: 'docs/milestones/fleet-physical/distinct-creator-ownership-records/SH039.json',
     'LICENSE': 'LICENSE',
 }
 PINS = {
-    'resource.toml': 'b3c12cbaabfc4163507969fb9bb8c5610303c8637a1b6e1143a0d672152acd6f',
-    'native-export.json': '0328e3cca704c0027e66a644a55c7c737b837cd479ca950ecebe08a643fc3c20',
-    'contract.toml': 'a64233f42e9882bba36eaba7cb1d997bee73881dff3eb06e72cffc70d3ebba9e',
-    'engineering-budget.json': '0e1f5f491676ac779cb7999d111bcf8e049d23358497a29baa588e7c36c26483',
-    'creator-ownership.json': '35cb8f5f854620a8716ed47cc6ee0d2f386425e9c3475971816c91cd1b0811a0',
+    RESOURCE_TOML: 'b3c12cbaabfc4163507969fb9bb8c5610303c8637a1b6e1143a0d672152acd6f',
+    NATIVE_EXPORT_JSON: '0328e3cca704c0027e66a644a55c7c737b837cd479ca950ecebe08a643fc3c20',
+    CONTRACT_TOML: 'a64233f42e9882bba36eaba7cb1d997bee73881dff3eb06e72cffc70d3ebba9e',
+    ENGINEERING_BUDGET_JSON: '0e1f5f491676ac779cb7999d111bcf8e049d23358497a29baa588e7c36c26483',
+    CREATOR_OWNERSHIP_JSON: '35cb8f5f854620a8716ed47cc6ee0d2f386425e9c3475971816c91cd1b0811a0',
     'LICENSE': '033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766',
 }
 
@@ -56,14 +62,14 @@ def authenticate(folder):
     raw = {name:(folder/name).read_bytes() for name in PINS}
     for name,data in raw.items():
         require(pin(data)['sha256']==PINS[name], f'Changed original SH039 {name}')
-    resource = tomllib.loads(raw['resource.toml'].decode())
-    exact = tomllib.loads(raw['resource.toml'].decode(), parse_float=Decimal)
-    contract = tomllib.loads(raw['contract.toml'].decode())
-    archive, physical, creator = (json.loads(raw[name]) for name in ('native-export.json','engineering-budget.json','creator-ownership.json'))
+    resource = tomllib.loads(raw[RESOURCE_TOML].decode())
+    exact = tomllib.loads(raw[RESOURCE_TOML].decode(), parse_float=Decimal)
+    contract = tomllib.loads(raw[CONTRACT_TOML].decode())
+    archive, physical, creator = (json.loads(raw[name]) for name in (NATIVE_EXPORT_JSON,ENGINEERING_BUDGET_JSON,CREATOR_OWNERSHIP_JSON))
     require(all(x['id']=='SH039' for x in (resource,contract,archive,physical,creator)) and resource['name']==contract['name']=='Vulture Mk III', 'Wrong SH039 identity')
     require(archive['sourcePath']==contract['source']['geometryFile']==SOURCE_PATH and archive['sourceSHA256']==contract['source']['geometrySHA256']==physical['detailedSourceSHA256']==creator['geometrySHA256']==SOURCE_SHA, 'Wrong original variant')
     require(resource['nativeDesign']==archive['nativeDesign'], 'Native source differs from archive')
-    require(physical['contractSHA256']==creator['contractSHA256']==PINS['contract.toml'] and physical['metresPerSourceUnitExact']=='6000/611' and physical['sourceZSpanExact']=='611/200' and physical['targetDetailedLengthMetres']==30, 'Wrong original calibration')
+    require(physical['contractSHA256']==creator['contractSHA256']==PINS[CONTRACT_TOML] and physical['metresPerSourceUnitExact']=='6000/611' and physical['sourceZSpanExact']=='611/200' and physical['targetDetailedLengthMetres']==30, 'Wrong original calibration')
     z = [Fraction(p[2]) for p in exact['design']['vertices']]
     require((max(z)-min(z))*SCALE==30 and physical['dryMassKilograms']==64757 and physical['actualNativePopulation'].startswith('UNISSUED') and not physical['occupiedPeopleCabinsPaidEquipmentGranted'], 'Wrong source physical authority')
     speeds = (resource['game']['speed'], contract['performance']['maxSpeed'])

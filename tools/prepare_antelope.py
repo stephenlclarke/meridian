@@ -16,6 +16,8 @@ from encode_goshawk_visual import TEXTURES
 from banteng_art_mesh import group_labels
 from prepare_eagle_cruiser_geometry import encode_visual
 
+OPEN_CURVED_LOOP = "open curved loop"
+
 ROOT = Path(__file__).resolve().parents[1]
 ORIGINAL = ROOT / "assets/fleet/sh089"
 INTEGRATION = ROOT / "integration/sh089-antelope"
@@ -113,7 +115,7 @@ def load_source():
 def collision_inputs():
     provenance, inputs, resource, references, parts = load_source()
     labels = [group_labels(mesh, records) for mesh, records in zip(references, parts, strict=True)]
-    ordinary = dict.fromkeys(label for values in labels for label in values if label[0] != "open curved loop")
+    ordinary = dict.fromkeys(label for values in labels for label in values if label[0] != OPEN_CURVED_LOOP)
     counts = Counter(label[0] for label in ordinary)
     names = [f"open arc span {i+1}" for i in range(ARC_SPANS)] + [
         label if counts[label] == 1 else f"{label} [{number}]" for label, number in ordinary
@@ -122,12 +124,12 @@ def collision_inputs():
     require(len(names) == len(set(names)) == 37, "changed Antelope support inventory")
     meshes = []
     for mesh, records, group_names, (major, minor) in zip(references, parts, labels, RING_SAMPLING, strict=True):
-        require(records[0]["name"] == "open curved loop" and records[0]["vertexCount"] == major*minor,
+        require(records[0]["name"] == OPEN_CURVED_LOOP and records[0]["vertexCount"] == major*minor,
                 "wrong Antelope closed-loop inventory")
         limits = [(i*(major-1)+ARC_SPANS//2)//ARC_SPANS for i in range(ARC_SPANS+1)]
         members = []
         for i, label in enumerate(group_names):
-            if label[0] == "open curved loop":
+            if label[0] == OPEN_CURVED_LOOP:
                 row = i // minor
                 group = min(bisect_right(limits,row)-1,ARC_SPANS-1)
                 is_seam = 0 < group and row == limits[group]

@@ -7,15 +7,19 @@ import json
 from pathlib import Path
 import tomllib
 
+FINITE_STOCK_INPUTS_JSON = "FINITE-STOCK-INPUTS.json"
+FINITE_STOCK_PLAN_JSON = "FINITE-STOCK-PLAN.json"
+LEGACY_FINITE_BUILDER_PY_TXT = "LEGACY-FINITE-BUILDER.py.txt"
+
 ROOT = Path(__file__).resolve().parents[1]
 PROOF = ROOT / "integration/sh171-medusa"
 CONTRACT = ROOT / "assets/fleet/sh171/contract.toml"
 RUST = ROOT / "crates/meridian-core/src/medusa.rs"
 PINS = {
     "FINITE-STOCK.json": "2c0b9e0356183d894f375c6a30e5f70133fe4574f43b40ccf73400d17458ca27",
-    "FINITE-STOCK-INPUTS.json": "5eb0f9dea0922aa2ae9806f2b22a18bb0084e5f784c24fc5ef326b9d80eefe9f",
-    "FINITE-STOCK-PLAN.json": "6cef7eb607ec1d83d69206fc4721e515054d71965d356e7ff9e5fe8102a1fc56",
-    "LEGACY-FINITE-BUILDER.py.txt": "ec5c62d1333e1f4ca5dc0b308d0f37ac2590bf4d1a42b56467f84d48e5549935",
+    FINITE_STOCK_INPUTS_JSON: "5eb0f9dea0922aa2ae9806f2b22a18bb0084e5f784c24fc5ef326b9d80eefe9f",
+    FINITE_STOCK_PLAN_JSON: "6cef7eb607ec1d83d69206fc4721e515054d71965d356e7ff9e5fe8102a1fc56",
+    LEGACY_FINITE_BUILDER_PY_TXT: "ec5c62d1333e1f4ca5dc0b308d0f37ac2590bf4d1a42b56467f84d48e5549935",
     "LEGACY-FINITE-TESTS.py.txt": "112bfda3e45842d49fe0a2827ec1f53462a0ab10388f54f5e8cae5ca38df0eb1",
     "MEDUSA-FLAGSHIP.json": "0e2e6639721f77392cdc5566a0df3b9eb41b038d61564d7753b7f64d760b8771",
 }
@@ -40,9 +44,9 @@ def reference():
     contract = tomllib.loads(proof_bytes(CONTRACT, R3_SHA).decode())
     require(model["id"] == contract["id"] == "SH171" and model["r3SHA256"] == R3_SHA,
             "Finite source identifies a different stock hull")
-    require(model["planSHA256"] == PINS["FINITE-STOCK-PLAN.json"]
-            and model["generatorSHA256"] == PINS["LEGACY-FINITE-BUILDER.py.txt"]
-            and model["inputManifestSHA256"] == PINS["FINITE-STOCK-INPUTS.json"],
+    require(model["planSHA256"] == PINS[FINITE_STOCK_PLAN_JSON]
+            and model["generatorSHA256"] == PINS[LEGACY_FINITE_BUILDER_PY_TXT]
+            and model["inputManifestSHA256"] == PINS[FINITE_STOCK_INPUTS_JSON],
             "Changed finite plan, builder or input identity")
     require(model["preservedR3"] == {key: contract[key] for key in ("accommodation", "fitting", "acquisition")},
             "Changed finite record crew, fitting or purchase sources")
@@ -96,9 +100,9 @@ def rust_source():
 def stage_legacy(directory):
     """Restore the pinned authoring inputs without using a live Elite checkout."""
     copies = {
-        "INPUTS.json": "FINITE-STOCK-INPUTS.json",
-        "MEDUSA-FINITE-PLAN.json": "FINITE-STOCK-PLAN.json",
-        "build-medusa-finite-source.py": "LEGACY-FINITE-BUILDER.py.txt",
+        "INPUTS.json": FINITE_STOCK_INPUTS_JSON,
+        "MEDUSA-FINITE-PLAN.json": FINITE_STOCK_PLAN_JSON,
+        "build-medusa-finite-source.py": LEGACY_FINITE_BUILDER_PY_TXT,
         "test-medusa-finite-source.py": "LEGACY-FINITE-TESTS.py.txt",
     }
     files = {target: proof_bytes(PROOF / source, PINS[source]) for target, source in copies.items()}

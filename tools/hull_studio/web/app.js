@@ -76,11 +76,19 @@ function renderGroups(definition, build) {
     if (ids?.includes(Number(previous[index])) && previous[index] !== '') select.value = previous[index];
     else if (ids?.length > index) select.value = String(ids[index]);
   }
-  const count = ids === null ? 'Auto / unset · build to assign components' : `${ids.length} ${authored === null ? 'resolved' : 'authored'} ${ids.length === 1 ? 'group' : 'groups'} across both meshes`;
-  text('group-summary', !definition ? 'No groups loaded.' : authored === null && ids !== null ? `${count} · merge to adopt` : count);
+  text('group-summary', groupSummary(definition, authored, ids));
   $('auto-groups').disabled = !definition || !['detail', 'native'].some(key => Object.hasOwn(definition[key] ?? {}, 'groups'));
   $('undo-groups').disabled = !groupHistory.length;
   updateMergeButton();
+}
+
+function groupSummary(definition, authored, ids) {
+  if (!definition) return 'No groups loaded.';
+  if (ids === null) return 'Auto / unset · build to assign components';
+  const assignment = authored === null ? 'resolved' : 'authored';
+  const unit = ids.length === 1 ? 'group' : 'groups';
+  const suffix = authored === null ? ' · merge to adopt' : '';
+  return `${ids.length} ${assignment} ${unit} across both meshes${suffix}`;
 }
 
 function updateMergeButton() {
@@ -133,45 +141,61 @@ function diagnostic(value, tone = 'info') {
   if (typeof value === 'string') return { message: value, tone };
   if (!isRecord(value)) return { message: String(value), tone };
   const severity = value.severity ?? value.level;
-  const classified = severity === 'error' ? 'error' : severity === 'warning' || severity === 'warn' ? 'warning' : severity === 'success' ? 'success' : tone;
-  return { message: typeof value.message === 'string' ? value.message : JSON.stringify(value), tone: classified };
+  const recognized = ['error', 'warning', 'success'];
+  const normalized = severity === 'warn' ? 'warning' : severity;
+  return { message: typeof value.message === 'string' ? value.message : JSON.stringify(value), tone: recognized.includes(normalized) ? normalized : tone };
+}
+
+function diagnosticsFor(report, definition) {
+  const defaultTone = report?.valid === false ? 'warning' : 'info';
+  const items = Array.isArray(report?.diagnostics) ? report.diagnostics.map(item => diagnostic(item, defaultTone)) : [];
+  if (typeof report?.viewWarning === 'string') items.push(diagnostic(report.viewWarning, 'warning'));
+  if (state.error && !items.some(item => item.message === state.error)) items.unshift(diagnostic(state.error, 'error'));
+  if (state.job?.kind === 'build') {
+    items.unshift(diagnostic('Building and validating the current source…'));
+  } else if (!report && !state.error) {
+    items.push(diagnostic('Build has not been run yet.'), diagnostic('Validation has not been run yet.'));
+    const count = Array.isArray(definition?.clearances) ? definition.clearances.length : 0;
+    if (count) {
+      const unit = count === 1 ? 'path' : 'paths';
+      items.push(diagnostic(`${count} clearance ${unit} defined; run Build & validate to check clearance.`, 'warning'));
+    }
+  } else if (report && !items.length) {
+    items.push(emptyDiagnostics(report.valid === true));
+  }
+  return items;
+}
+
+function emptyDiagnostics(valid) {
+  if (valid) return diagnostic('The builder returned a valid package with no diagnostics.', 'success');
+  return diagnostic('The builder did not return a valid package.', 'warning');
 }
 
 function renderDiagnostics(report, definition) {
   const list = $('diagnostics-list');
-  const items = Array.isArray(report?.diagnostics) ? report.diagnostics.map(item => diagnostic(item, report.valid === false ? 'warning' : 'info')) : [];
-  if (typeof report?.viewWarning === 'string') items.push(diagnostic(report.viewWarning, 'warning'));
-  if (state.error && !items.some(item => item.message === state.error)) items.unshift(diagnostic(state.error, 'error'));
-  if (state.job?.kind === 'build') items.unshift(diagnostic('Building and validating the current source…'));
-  else if (!report && !state.error) {
-    items.push(diagnostic('Build has not been run yet.'), diagnostic('Validation has not been run yet.'));
-    const count = Array.isArray(definition?.clearances) ? definition.clearances.length : 0;
-    if (count) items.push(diagnostic(`${count} clearance ${count === 1 ? 'path' : 'paths'} defined; run Build & validate to check clearance.`, 'warning'));
-  } else if (report && !items.length) items.push(diagnostic(report.valid === true ? 'The builder returned a valid package with no diagnostics.' : 'The builder did not return a valid package.', report.valid === true ? 'success' : 'warning'));
+  const items = diagnosticsFor(report, definition);
+  const symbols = { error: '!', warning: '!', success: '✓' };
   list.replaceChildren();
   for (const item of items) {
     const li = document.createElement('li');
     const icon = document.createElement('span');
     icon.className = `diagnostic-icon ${item.tone}`;
     icon.setAttribute('aria-hidden', 'true');
-    icon.textContent = item.tone === 'error' || item.tone === 'warning' ? '!' : item.tone === 'success' ? '✓' : 'i';
+    icon.textContent = symbols[item.tone] ?? 'i';
     li.append(icon, document.createTextNode(item.message));
     list.append(li);
   }
   text('diagnostics-title', `Diagnostics (${items.length})`);
 }
 
-function renderReport(build, definition) {
-  const report = build?.report;
-  const status = $('report-status');
-  const building = state.job?.kind === 'build';
-  const valid = canInspect(definition, build, state.revision);
-  status.className = `report-status ${building ? 'pending' : valid ? 'valid' : report?.valid === false || state.error ? 'invalid' : ''}`;
-  text('report-status-text', building ? 'Building / Validating…' : valid ? 'Built / Validated' : report?.valid === false ? 'Validation failed' : report ? 'Not validated' : 'Not built / Not validated');
-  const groups = report?.sourceGroups ?? report?.sourceGroupCount ?? countGroups([build?.package?.detail ?? definition?.detail, build?.package?.native ?? definition?.native]);
-  text('source-groups', Number.isFinite(groups) ? numberText(groups) : definition ? 'Auto / unset' : '—');
-  const envelopeGroups = report?.envelopeGroups ?? report?.envelopeGroupCount ?? report?.envelope?.groupCount ?? (Array.isArray(report?.supportGroups) ? report.supportGroups.length : null);
-  text('envelope-groups', Number.isFinite(envelopeGroups) ? numberText(envelopeGroups) : '—');
+function reportStatus(building, valid, report, error) {
+  if (building) return ['pending', 'Building / Validating…'];
+  if (valid) return ['valid', 'Built / Validated'];
+  if (report?.valid === false) return ['invalid', 'Validation failed'];
+  return [error ? 'invalid' : '', report ? 'Not validated' : 'Not built / Not validated'];
+}
+
+function renderGap(report) {
   const gap = report?.fit?.maxMetres;
   const measured = Number.isFinite(gap) && gap >= 0;
   text('maximum-gap', measured ? `${gap.toFixed(3)} m` : 'Not measured');
@@ -182,23 +206,51 @@ function renderReport(build, definition) {
   if (measured && !isVector(report.fit.point)) details.push('No measured point supplied.');
   $('gap-note').hidden = !details.length;
   text('gap-note', details.join(' · '));
+}
+
+function clearanceResult(checked, passed) {
+  if (!checked) return ['unknown', 'Unchecked'];
+  if (passed === true) return ['passed', 'Pass'];
+  if (passed === false) return ['failed', 'Fail'];
+  return ['unknown', 'Unknown'];
+}
+
+function renderClearances(report, definition) {
   const clearances = Array.isArray(report?.clearances) ? report.clearances : null;
-  const listedClearances = clearances ?? (Array.isArray(definition?.clearances) ? definition.clearances : []);
-  const expected = Array.isArray(definition?.clearances) ? definition.clearances.length : 0;
-  text('clearance-checks', clearances ? `${clearances.filter(item => item?.passed === true).length} / ${clearances.length}` : expected ? `— / ${expected}` : '—');
+  const authored = Array.isArray(definition?.clearances) ? definition.clearances : [];
+  const listed = clearances ?? authored;
+  let tally = authored.length ? `— / ${authored.length}` : '—';
+  if (clearances) tally = `${clearances.filter(item => item?.passed === true).length} / ${clearances.length}`;
+  text('clearance-checks', tally);
   const results = $('clearance-result-list');
   results.replaceChildren();
-  $('clearance-results').hidden = !listedClearances.length;
-  for (const [index, item] of listedClearances.entries()) {
+  $('clearance-results').hidden = !listed.length;
+  for (const [index, item] of listed.entries()) {
     const li = document.createElement('li');
     const name = document.createElement('span');
     name.textContent = typeof item?.name === 'string' ? item.name : `Path ${index + 1}`;
     const result = document.createElement('span');
-    result.className = item?.passed === true ? 'passed' : item?.passed === false ? 'failed' : 'unknown';
-    result.textContent = clearances ? item?.passed === true ? 'Pass' : item?.passed === false ? 'Fail' : 'Unknown' : 'Unchecked';
+    const [tone, label] = clearanceResult(clearances !== null, item?.passed);
+    result.className = tone;
+    result.textContent = label;
     li.append(name, result);
     results.append(li);
   }
+}
+
+function renderReport(build, definition) {
+  const report = build?.report;
+  const valid = canInspect(definition, build, state.revision);
+  const [tone, label] = reportStatus(state.job?.kind === 'build', valid, report, state.error);
+  $('report-status').className = `report-status ${tone}`;
+  text('report-status-text', label);
+  const groups = report?.sourceGroups ?? report?.sourceGroupCount ?? countGroups([build?.package?.detail ?? definition?.detail, build?.package?.native ?? definition?.native]);
+  const origin = definition ? 'Auto / unset' : '—';
+  text('source-groups', Number.isFinite(groups) ? numberText(groups) : origin);
+  const envelopeGroups = report?.envelopeGroups ?? report?.envelopeGroupCount ?? report?.envelope?.groupCount ?? (Array.isArray(report?.supportGroups) ? report.supportGroups.length : null);
+  text('envelope-groups', Number.isFinite(envelopeGroups) ? numberText(envelopeGroups) : '—');
+  renderGap(report);
+  renderClearances(report, definition);
   renderDiagnostics(report, definition);
 }
 
@@ -210,16 +262,26 @@ function renderInspect(build) {
   packageOption.disabled = !build?.package;
   $('inspect-options').hidden = !build?.report && !build?.package;
   if (selector.selectedOptions[0]?.disabled) selector.value = 'definition';
-  const value = selector.value === 'package' ? build?.package : selector.value === 'report' ? build?.report : state.definition;
+  const values = { package: build?.package, report: build?.report };
+  const key = selector.value;
+  const value = Object.hasOwn(values, key) ? values[key] : state.definition;
   const raw = value ? JSON.stringify(value, null, 2) : 'No definition loaded.';
   const maxPreview = 16000;
   text('json-preview', raw.length > maxPreview ? `${raw.slice(0, maxPreview)}\n… Preview limited to ${numberText(maxPreview)} characters; the complete data is retained.` : raw);
 }
 
+function documentTitle(definition, dirty) {
+  if (!definition) return 'No definition';
+  let title = 'Untitled hull';
+  if (typeof definition.name === 'string' && definition.name.trim()) title = definition.name;
+  else if (typeof definition.id === 'string' && definition.id) title = definition.id;
+  return title + (dirty ? ' *' : '');
+}
+
 function render(syncFields = true) {
   const definition = state.definition;
   const build = currentBuild();
-  text('document-title', definition ? (typeof definition.name === 'string' && definition.name.trim() ? definition.name : typeof definition.id === 'string' && definition.id ? definition.id : 'Untitled hull') + (state.dirty ? ' *' : '') : 'No definition');
+  text('document-title', documentTitle(definition, state.dirty));
   for (const [id, key] of fields) {
     const field = $(id);
     field.disabled = !definition;
@@ -238,7 +300,8 @@ function render(syncFields = true) {
   $('showroom-button').disabled = !canInspect(definition, build, state.revision) || Boolean(state.job);
   $('load-example').disabled = state.job?.kind === 'example';
   $('quit-button').disabled = Boolean(state.job);
-  text('schema-status', definition?.schema == null ? 'Schema —' : `Schema ${definition.schema}${definition.schema === 2 ? ' · inspection only' : ''}`);
+  const inspection = definition?.schema === 2 ? ' · inspection only' : '';
+  text('schema-status', definition?.schema == null ? 'Schema —' : `Schema ${definition.schema}${inspection}`);
   text('status-text', state.status);
   $('state-dot').className = `state-dot ${state.tone}`;
   renderReport(build, definition);
@@ -289,31 +352,38 @@ async function buildDefinition() {
     const response = await fetch('/api/build', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ definition: state.definition }), signal: job.controller.signal });
     const payload = await jsonResponse(response);
     if (!jobCurrent(job)) return;
-    const report = isRecord(payload?.report) ? payload.report : null;
-    state.job = null;
-    if (!response.ok) {
-      state.error = typeof payload?.error === 'string' ? payload.error : `Build refused (HTTP ${response.status}).`;
-      state.build = { revision: state.revision, package: null, report: report ? { ...report, valid: false } : { valid: false, diagnostics: [] } };
-      state.status = 'Build refused · review diagnostics';
-      state.tone = 'error';
-    } else if (!report) {
-      state.error = 'The builder did not return a validation report.';
-      state.build = null;
-      state.status = 'Build response incomplete';
-      state.tone = 'error';
-    } else {
-      state.build = { revision: state.revision, package: isRecord(payload.package) ? payload.package : null, report };
-      const valid = canInspect(state.definition, state.build, state.revision);
-      if (valid) {
-        state.status = state.definition.schema === 2 ? "Archive validated · inspection only" : "Validated · ready to export";
-      } else {
-        state.status = "Build not validated · review diagnostics";
-      }
-      state.tone = valid ? 'ready' : 'error';
-      if (report.valid === true && !state.build.package) state.error = 'The report was valid, but no package was returned.';
-    }
+    receiveBuild(response, payload);
     render(false);
   } catch (error) { finishError(job, error, 'Build failed · try again'); }
+}
+
+function receiveBuild(response, payload) {
+  const report = isRecord(payload?.report) ? payload.report : null;
+  state.job = null;
+  if (!response.ok) {
+    state.error = typeof payload?.error === 'string' ? payload.error : `Build refused (HTTP ${response.status}).`;
+    state.build = { revision: state.revision, package: null, report: report ? { ...report, valid: false } : { valid: false, diagnostics: [] } };
+    state.status = 'Build refused · review diagnostics';
+    state.tone = 'error';
+    return;
+  }
+  if (!report) {
+    state.error = 'The builder did not return a validation report.';
+    state.build = null;
+    state.status = 'Build response incomplete';
+    state.tone = 'error';
+    return;
+  }
+  state.build = { revision: state.revision, package: isRecord(payload.package) ? payload.package : null, report };
+  const valid = canInspect(state.definition, state.build, state.revision);
+  state.status = buildLabel(valid, state.definition.schema);
+  state.tone = valid ? 'ready' : 'error';
+  if (report.valid === true && !state.build.package) state.error = 'The report was valid, but no package was returned.';
+}
+
+function buildLabel(valid, schema) {
+  if (!valid) return 'Build not validated · review diagnostics';
+  return schema === 2 ? 'Archive validated · inspection only' : 'Validated · ready to export';
 }
 
 function safeFilename(value, fallback) {
@@ -354,8 +424,8 @@ async function exportPackage() {
     if (exported.schema !== 1 || exported.id !== state.definition.id || !Array.isArray(exported.detail?.triangles) || !Array.isArray(exported.native?.triangles)) throw new Error('Export response was not the expected validated hull package.');
     if (!jobCurrent(job)) return;
     const header = response.headers.get('Content-Disposition') || '';
-    const encoded = header.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
-    const plain = header.match(/filename\s*=\s*(?:"([^"]+)"|([^;]+))/i);
+    const encoded = /filename\*=UTF-8''([^;]+)/i.exec(header)?.[1];
+    const plain = /filename\s*=\s*(?:"([^"]+)"|([^;]+))/i.exec(header);
     let name = plain?.[1] || plain?.[2];
     if (encoded) { try { name = decodeURIComponent(encoded.trim()); } catch { /* Use regular filename. */ } }
     download(blob, safeFilename(name, `${safeFilename(state.definition.id, 'hull')}.json`));
@@ -467,7 +537,9 @@ for (const tab of ['inspect', 'help']) {
   $(`${tab}-tab`).addEventListener('keydown', event => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
-    const next = event.key === 'Home' ? 'inspect' : event.key === 'End' ? 'help' : tab === 'inspect' ? 'help' : 'inspect';
+    let next = tab === 'inspect' ? 'help' : 'inspect';
+    if (event.key === 'Home') next = 'inspect';
+    else if (event.key === 'End') next = 'help';
     selectTab(next); $(`${next}-tab`).focus();
   });
 }
@@ -475,5 +547,4 @@ $('inspect-select').addEventListener('change', () => renderInspect(currentBuild(
 
 render();
 // These independent jobs handle their own failures and update the UI.
-void discoverCapabilities();
-void loadExample(true);
+await Promise.all([discoverCapabilities(), loadExample(true)]);

@@ -12,13 +12,15 @@ import tomllib
 from import_goshawk_envelope_source import components
 
 
+CONTRACT_TOML = 'contract.toml'
+
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / 'assets/fleet/sh038'
 OUTPUT = ROOT / 'integration/sh038-vulture-mk2/ORIGINAL-ARCHIVE-CANDIDATE.json'
 PINS = {
     'resource.toml': '0f803ffa0cd5621773476f35e99e89ed1e9f9e8513899e40fbfa8b0621182eea',
     'native-export.json': '51ccec9fa500f39e5fe3c6ae1e8429bbddc13977cd1f7d15b47980ea400bedaf',
-    'contract.toml': '55d9bb7a617e090e120ae639b19a6eb1f8fa91d220928bf58a498193c425ffd6',
+    CONTRACT_TOML: '55d9bb7a617e090e120ae639b19a6eb1f8fa91d220928bf58a498193c425ffd6',
     'engineering.json': '05e296d97b156545bb571b8271cf0fe5207da911cba66b8cea809cc7b1d44446',
     'LICENSE': '033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766',
 }
@@ -37,7 +39,7 @@ def authenticated(folder):
     for name, raw in data.items():
         require(hashlib.sha256(raw).hexdigest() == PINS[name], f'Changed SH038 source {name}')
     resource = tomllib.loads(data['resource.toml'].decode())
-    contract = tomllib.loads(data['contract.toml'].decode())
+    contract = tomllib.loads(data[CONTRACT_TOML].decode())
     archived = json.loads(data['native-export.json'])
     engineering = json.loads(data['engineering.json'])
     require(resource['id'] == contract['id'] == archived['id'] == engineering['id'] == 'SH038', 'Wrong SH038 identity')
@@ -46,7 +48,7 @@ def authenticated(folder):
             archived['sourceSHA256'] == contract['source']['geometrySHA256'] == engineering['detailedSourceSHA256'] == SOURCE_SHA,
             'Wrong source mesh identity')
     require(archived['nativeDesign'] == resource['nativeDesign'], 'Native mesh differs from archived original')
-    require(engineering['contractSHA256'] == PINS['contract.toml'] and engineering['metresPerSourceUnitExact'] == '6000/611',
+    require(engineering['contractSHA256'] == PINS[CONTRACT_TOML] and engineering['metresPerSourceUnitExact'] == '6000/611',
             'Wrong original authored engineering reference')
     require(contract['geometry']['nativeFaceLimit'] == 512, 'Wrong native face policy')
     for key, expected in [('design',(5132,8272,501)), ('nativeDesign',(1812,3016,155))]:
