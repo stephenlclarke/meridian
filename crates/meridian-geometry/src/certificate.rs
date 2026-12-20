@@ -1344,6 +1344,64 @@ fn audit_source_inputs(originals: &[Facet], b: &mut Budget) -> Result<(usize, us
     Ok((retained, bounds_members))
 }
 
+struct SectionExposure<'a> {
+    face: &'a Facet,
+    originals: &'a [Facet],
+    owner_bounds: &'a BTreeMap<u32, ComponentBounds>,
+    rows: &'a convex_sections::Rows,
+    sections: &'a sections::Frame,
+    parity_index: Option<&'a sections::ParityIndex<'a>>,
+    coplanar: &'a [&'a Facet],
+    reuse_vertices: bool,
+}
+
+impl SectionExposure<'_> {
+    fn occupied(&self, sample: &Point2, b: &mut Budget) -> Result<Option<bool>, Failure> {
+        let row = if self.reuse_vertices {
+            self.rows.occupied(sample, b)?
+        } else {
+            self.rows.occupied_facet(sample, b)?
+        };
+        if row == Some(false) {
+            match self.parity_index {
+                Some(index) => index.occupied(sample, b),
+                None => self.sections.occupied(sample, b),
+            }
+        } else {
+            Ok(row)
+        }
+    }
+
+    fn visible(
+        &self,
+        sample: &Point2,
+        index: &mut OccupancyIndex<'_>,
+        local: &mut Budget,
+    ) -> Result<bool, Failure> {
+        match local.with_phase_state(BudgetPhase::Occupancy, local.state_values(), |b| {
+            self.occupied(sample, b)
+        })? {
+            Some(true) => Ok(false),
+            Some(false) => local.with_phase_state(BudgetPhase::Fields, local.state_values(), |b| {
+                sections::fields_visible(self.face, sample, self.coplanar, b)
+            }),
+            // Keep the independent generic ray policy for a boundary
+            // sample. The accounted callback admits its live scratch.
+            None => local.with_phase_state(BudgetPhase::Occupancy, local.state_values(), |b| {
+                visible(
+                    self.face,
+                    sample,
+                    self.originals,
+                    self.owner_bounds,
+                    index,
+                    self.coplanar,
+                    b,
+                )
+            }),
+        }
+    }
+}
+
 fn reconstruct_records(originals: &[Facet], b: &mut Budget) -> Result<(Hull, usize), Failure> {
     let (input_members, bounds_members) = audit_source_inputs(originals, b)?;
     b.phase(BudgetPhase::Index);
@@ -1439,47 +1497,19 @@ fn reconstruct_records(originals: &[Facet], b: &mut Budget) -> Result<(Hull, usi
         let section_members = sections.memberships();
         let arrangement_result = b.with_phase(BudgetPhase::ArrangementSetup, |b| {
             b.with_retained(coplanar.len(), |budget| {
+                let exposure = SectionExposure {
+                    face,
+                    originals,
+                    owner_bounds: &owner_bounds,
+                    rows: &rows,
+                    sections: &sections,
+                    parity_index: parity_index.as_ref(),
+                    coplanar: &coplanar,
+                    reuse_vertices,
+                };
                 let result =
                     Arrangement::build_source(&domain, &barriers, budget, |sample, local| {
-                        match local.with_phase_state(
-                            BudgetPhase::Occupancy,
-                            local.state_values(),
-                            |b| match if reuse_vertices {
-                                rows.occupied(sample, b)?
-                            } else {
-                                rows.occupied_facet(sample, b)?
-                            } {
-                                Some(false) => match &parity_index {
-                                    Some(index) => index.occupied(sample, b),
-                                    None => sections.occupied(sample, b),
-                                },
-                                decisive => Ok(decisive),
-                            },
-                        )? {
-                            Some(true) => Ok(false),
-                            Some(false) => local.with_phase_state(
-                                BudgetPhase::Fields,
-                                local.state_values(),
-                                |b| sections::fields_visible(face, sample, &coplanar, b),
-                            ),
-                            // Keep the independent generic ray policy for a boundary
-                            // sample. The accounted callback admits its live scratch.
-                            None => local.with_phase_state(
-                                BudgetPhase::Occupancy,
-                                local.state_values(),
-                                |local| {
-                                    visible(
-                                        face,
-                                        sample,
-                                        originals,
-                                        &owner_bounds,
-                                        &mut occupancy_index,
-                                        &coplanar,
-                                        local,
-                                    )
-                                },
-                            ),
-                        }
+                        exposure.visible(sample, &mut occupancy_index, local)
                     });
                 drop(coplanar);
                 result
