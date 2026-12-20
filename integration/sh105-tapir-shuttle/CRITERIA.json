@@ -216,7 +216,7 @@
     "tools/prepare_tapir_shuttle.py": "ce2703bd67b3f2de4b6b19218102b6555ca796ebe110c4cc330bc1e1c6a01476",
     "tools/verify_eagle_cruiser_geometry.py": "cb053ee5873fee62ee456bb3776e98d29b2cbb44c7344599bc617a8579164d43",
     "tools/rebuild_tapir_shuttle.py": "5d835a9c1dc58d7a059f54dae3193cd3dd4f0c76ba7bc9bd0fead67a96d92195",
-    "tools/tapir_candidate_replay.py": "5d56458cd3fa391372fa72c51bbc9be29fc895a1201026856db2d40a163e1251",
+    "tools/tapir_candidate_replay.py": "8743b88dd4cfa05aaf4f2fb456abdc6a53a6ac6454479d198a7511729e086d9d",
     "tools/verify_tapir_shuttle.py": "253f72cb396107fafb31c39a21189a06ac1fde29d153353a385a797b77aa9886",
     "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6",
     "assets/fleet/sh105/GENERATED-COLLISION.json": "eddf423a8a217d7866b33812e52124a6be5ae222d3fa7e20058ddded676ec95a",

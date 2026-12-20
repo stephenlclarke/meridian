@@ -327,3 +327,4 @@ def replay_candidate(*, label, hull_id, scale, source_sha256, owner_sha256, orig
     if ((json.dumps(witnesses, indent=2) + "\n").encode()
             != (integration / "RETAINED-OVERLAPS.json").read_bytes()):
         raise ValueError(f"{label} overlap replay differs")
+
