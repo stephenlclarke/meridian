@@ -184,6 +184,7 @@
     "tools/prepare_carabao_freighter.py": "69439ab1e085f2562a72de4938dc924f80290404ead951302ef03b8653eaad51",
     "tools/verify_eagle_cruiser_geometry.py": "cb053ee5873fee62ee456bb3776e98d29b2cbb44c7344599bc617a8579164d43",
     "tools/carabao_joint_proof.py": "a5879e308ed66f4169c12c9c0fef1246a400ebcc3743ac72e5e85a0c1165fe8c",
+    "tools/dzo_collar_support.py": "6f67837c7b180722afc341614dc37873fae633f9dbb5bce5b7e79b25ed175bc6",
     "tools/original_hull_joint_proof.py": "3effc965d025cda4fe4db98c972d6275223bf58740080c26352b3a6f054f93fe",
     "tools/verify_carabao_freighter.py": "f7adb944f678272e8cd872eeb776a751940e2ec939eab32a7c41ad3039c23ec4",
     "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6",

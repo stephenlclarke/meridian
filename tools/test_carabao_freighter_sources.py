@@ -71,6 +71,11 @@ class CarabaoFreighterSources(unittest.TestCase):
             _, separator, target = command.partition(" | cmp - ")
             if separator:
                 self.assertIn(target, criteria["replayPins"])
+        self.assertLessEqual(
+            {"tools/carabao_joint_proof.py", "tools/original_hull_joint_proof.py",
+             "tools/dzo_collar_support.py", "tools/hull_contact_geometry.py"},
+            criteria["replayPins"].keys(),
+        )
         for path, expected in criteria["replayPins"].items():
             with self.subTest(path=path):
                 self.assertEqual(hashlib.sha256((prep.ROOT / path).read_bytes()).hexdigest(), expected)
