@@ -44,4 +44,6 @@ if missing:
 print(f"Studio subprocess executed {len(lines)} lines, including do_GET, do_POST and build")
 PY
 
+COVERAGE_FILE="$work/.coverage" "$PYTHON" -B -m coverage xml --rcfile="$work/coveragerc" \
+  -o coverage/studio-smoke.xml
 mv "$work/.coverage" "${COVERAGE_FILE:-.coverage}.studio"
