@@ -84,15 +84,28 @@ def verify_shared_lock() -> dict:
                 if sha(data) != item['sha256'] or len(data) != item.get('bytes', len(data)):
                     raise ValueError('Shared-lock retained evidence changed: ' + item['file'])
                 references += 1
+    verify_vendor_catalogue(workspace, catalogue["dependencies"])
+    return {'lockIdentities': len(lock_ids), 'thirdPartyPackages': len(catalogue['dependencies']),
+            'retainedReferences': references, 'scope': 'Factual source/notice custody, not legal or execution clearance'}
+
+
+def verify_vendor_catalogue(workspace, dependencies):
     classification = read_json(ROOT / 'notices/shared-lock/VENDOR-CLASSIFICATION.json')
+    patch = contained(ROOT, 'vendor/meridian.patch')
+    if sha(patch.read_bytes()) != classification['patchSHA256']:
+        raise ValueError('Shared-lock vendor patch differs')
+    dependencies = {(item['name'], item['version']): item for item in dependencies}
     for package in classification['packages']:
+        identity = (package['name'], package['version'])
+        dependency = dependencies.get(identity)
+        manifest = contained(ROOT, f'vendor/{package["name"]}/Cargo.toml')
+        if dependency is None or sha(manifest.read_bytes()) != dependency['effectiveManifestSHA256']:
+            raise ValueError('Shared-lock effective vendor manifest differs: ' + package['name'])
         for item in package['files']:
             if sha(contained(workspace, item['path']).read_bytes()) != item['sha256']:
                 raise ValueError('Retained vendor source changed: ' + item['path'])
             if item['classification'] == 'BYTE_IDENTICAL_UPSTREAM' and item['sha256'] != item['upstreamSHA256']:
                 raise ValueError('Upstream source classification differs')
-    return {'lockIdentities': len(lock_ids), 'thirdPartyPackages': len(catalogue['dependencies']),
-            'retainedReferences': references, 'scope': 'Factual source/notice custody, not legal or execution clearance'}
 
 
 def verify(reference: Path | None) -> dict:

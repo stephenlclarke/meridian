@@ -27,7 +27,8 @@ class SharedMissionNoticeTests(unittest.TestCase):
         classification = CRATE / "notices/shared-lock/VENDOR-CLASSIFICATION.json"
         self.catalogue = json.loads((REPOSITORY / catalogue).read_bytes())
         vendor = json.loads((REPOSITORY / classification).read_bytes())
-        files = {Path("Cargo.lock"), catalogue, classification}
+        self.classification_path = self.root / classification
+        files = {Path("Cargo.lock"), catalogue, classification, CRATE / "vendor/meridian.patch"}
         files.update(Path(member["manifestPath"]) for member in self.catalogue["workspaceMembers"])
         for dependency in self.catalogue["dependencies"]:
             for section in ("notices", "sourceEvidence", "canonicalTerms"):
@@ -74,6 +75,20 @@ class SharedMissionNoticeTests(unittest.TestCase):
         path = self.root / item["file"]
         path.write_bytes(path.read_bytes() + b"\nfixture mutation\n")
         with self.assertRaisesRegex(ValueError, "retained evidence changed"):
+            VERIFIER.verify_shared_lock()
+
+    def test_stale_vendor_patch_hash_refuses(self):
+        data = json.loads(self.classification_path.read_bytes())
+        data["patchSHA256"] = "0" * 64
+        self.classification_path.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "vendor patch differs"):
+            VERIFIER.verify_shared_lock()
+
+    def test_stale_effective_vendor_manifest_refuses(self):
+        dependency = next(row for row in self.catalogue["dependencies"] if row["name"] == "mlua")
+        dependency["effectiveManifestSHA256"] = "0" * 64
+        self.catalogue_path.write_text(json.dumps(self.catalogue), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "effective vendor manifest differs"):
             VERIFIER.verify_shared_lock()
 
     def test_changed_maintained_allocator_source_refuses(self):

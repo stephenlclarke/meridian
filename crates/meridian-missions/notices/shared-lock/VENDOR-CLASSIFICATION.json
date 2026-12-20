@@ -1,5 +1,5 @@
 {
-  "patchSHA256": "9297222f25ce8aeacb883e9fe16845e941b6b838fb495eb34cde9c2ed76ca0cd",
+  "patchSHA256": "630604413fa4d03390f92ddc37e18e74bde90791e7373c1f51cb4a464a297c1c",
   "packages": [
     {
       "name": "mlua",

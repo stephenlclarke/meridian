@@ -7422,7 +7422,7 @@
         "bytes": 302027
       },
       "upstreamNormalizedManifestSHA256": "bdd9e1b49181fb25c89fc3504f0276ed47bda03023a976a6adfab6f853f11387",
-      "effectiveManifestSHA256": "6adada264c881c5cd50f3bf60da74367e9cd76179a0aefb06aa94f5d8ec944e1",
+      "effectiveManifestSHA256": "f33f513de46541b735122d46b878ace139cc2531df74aa3faf71fb213c27d631",
       "selectedFeaturesFromSuppliedMetadata": [
         "lua55",
         "vendored"
