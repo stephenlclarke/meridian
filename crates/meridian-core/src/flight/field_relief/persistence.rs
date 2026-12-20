@@ -156,18 +156,9 @@ impl State {
             }
             validate_issue_route(b, w)?;
             let mut latest = b.issue;
-            if let Some(s) = b.installation {
-                s.record.validate(w, false)?;
-                if s.authority
-                    != EngineerInspection::at(w, s.socket, b.materials, s.record, b"install", None)?
-                    || s.socket != installed
-                    || !s.record.follows(latest)
-                    || s.record.contact.dock.visit() <= latest.contact.dock.visit()
-                {
-                    return Err(INVALID);
-                }
+            if let Some(record) = validate_installation(b, w, installed, latest)? {
                 installed += 1;
-                latest = s.record;
+                latest = record;
             }
             match b.end {
                 Some(End::Received(r, authority)) => {
@@ -215,6 +206,27 @@ impl State {
         }
         Ok(())
     }
+}
+
+fn validate_installation(
+    batch: &Batch,
+    w: &World,
+    installed: u8,
+    latest: Record,
+) -> Result<Option<Record>, SaveError> {
+    let Some(s) = batch.installation else {
+        return Ok(None);
+    };
+    s.record.validate(w, false)?;
+    if s.authority
+        != EngineerInspection::at(w, s.socket, batch.materials, s.record, b"install", None)?
+        || s.socket != installed
+        || !s.record.follows(latest)
+        || s.record.contact.dock.visit() <= latest.contact.dock.visit()
+    {
+        return Err(INVALID);
+    }
+    Ok(Some(s.record))
 }
 
 fn validate_issue_route(batch: &Batch, w: &World) -> Result<(), SaveError> {
