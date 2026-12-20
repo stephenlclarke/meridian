@@ -1936,21 +1936,7 @@ impl App {
             }
         }
         if self.game.is_internal_validation() {
-            #[cfg(feature = "medusa-contact-validation")]
-            if self.game.world.medusa_validation_frame().is_some() {
-                return self.medusa_validation_keyboard(code, state, repeat);
-            }
-            self.keys.clear();
-            self.held_fire_intent = FireIntent::Contextual;
-            return (state == ElementState::Pressed
-                && self.focused
-                && !self.occluded
-                && !repeat
-                && matches!(
-                    code,
-                    KeyCode::Escape | KeyCode::KeyQ | KeyCode::KeyP | KeyCode::Period
-                ))
-            .then_some(code);
+            return self.route_validation_keyboard(code, state, repeat);
         }
         if state == ElementState::Pressed
             && self.focused
@@ -1960,74 +1946,24 @@ impl App {
             return None;
         }
         if self.game.is_medusa_preview() {
-            if state == ElementState::Released {
-                self.keys.remove(&code);
-                return None;
-            }
-            if !self.focused || self.occluded || repeat {
-                return None;
-            }
-            let held = matches!(
-                code,
-                KeyCode::ArrowUp
-                    | KeyCode::ArrowDown
-                    | KeyCode::KeyA
-                    | KeyCode::KeyD
-                    | KeyCode::KeyQ
-                    | KeyCode::KeyE
-                    | KeyCode::KeyW
-                    | KeyCode::KeyS
-                    | KeyCode::Space
-            );
-            if held {
-                self.keys.insert(code);
-            }
-            return Some(code);
+            return self.route_preview_keyboard(code, state, repeat);
         }
         if state == ElementState::Released {
-            self.keys.remove(&code);
-            if code == KeyCode::KeyZ {
-                self.held_fire_intent = FireIntent::Contextual;
-            }
-            if code == KeyCode::KeyU && self.occupied_cut.is_none() {
-                self.cancel_emp_input();
-            }
+            self.release_flight_key(code);
             return None;
         }
         if !self.focused || self.occluded {
             return None;
         }
-        if self.route_occupied_cut(code, repeat) {
-            return None;
-        }
-        if self.flight_route_key(code, repeat) {
-            return None;
-        }
-        if self.route_audio_toggle(code, repeat) {
-            return None;
-        }
-        if self.route_help(code, repeat, text) {
-            return None;
-        }
-        if self.route_xyzzy(code, repeat) {
-            return None;
-        }
-        if self.menu_active()
-            && self.docked.as_ref().is_some_and(Docked::search_active)
-            && let Some(text) = text.filter(|s| s.chars().all(|c| !c.is_control()))
+        if self.route_occupied_cut(code, repeat)
+            || self.flight_route_key(code, repeat)
+            || self.route_audio_toggle(code, repeat)
+            || self.route_help(code, repeat, text)
+            || self.route_xyzzy(code, repeat)
         {
-            self.menu_input(ui::Input::Text(text.to_string()));
             return None;
         }
-        if self.menu_active() && self.docked.as_ref().is_some_and(Docked::benchmark_open) {
-            if !repeat || matches!(code, KeyCode::PageUp | KeyCode::PageDown) {
-                let shift = self.modifiers.shift_key();
-                if let Some(menu) = &self.docked
-                    && let Some(key) = crate::docked::key(code, shift, menu.screen())
-                {
-                    self.menu_input(ui::Input::Key(key));
-                }
-            }
+        if self.route_docked_menu_text(code, repeat, text) {
             return None;
         }
         if self.route_training_shortcut(code, repeat) {
@@ -2036,32 +1972,7 @@ impl App {
         if self.commander_open {
             return (!repeat).then_some(code);
         }
-        if code == KeyCode::Digit7
-            && self.menu_active()
-            && let Some(menu) = self
-                .docked
-                .as_mut()
-                .filter(|menu| matches!(menu.screen(), ui::Screen::Trading | ui::Screen::Galaxy))
-        {
-            if !repeat {
-                match menu.open_trade_lesson(&mut self.game) {
-                    Ok(message) => self.notice.set(message),
-                    Err(error) => menu.feedback(error),
-                }
-                self.request_redraw();
-            }
-            return None;
-        }
-        if code == KeyCode::KeyP
-            && self.menu_active()
-            && self
-                .docked
-                .as_ref()
-                .is_some_and(|menu| menu.screen() == ui::Screen::Galaxy)
-        {
-            if !repeat {
-                self.menu_input(ui::Input::Key(ui::Key::ProfitScan));
-            }
+        if self.route_docked_review_key(code, repeat) {
             return None;
         }
         if repeat
@@ -2077,32 +1988,159 @@ impl App {
         {
             return None;
         }
-        if code == KeyCode::KeyZ && self.simulation_active() && !self.keys.contains(&code) {
-            if !self.menu_active() {
-                self.keys.insert(code);
-            }
-            self.held_fire_intent = match self.requested_front_mining_combat() {
-                Some(_) if automatic_mining_selected(&self.game.world) => {
-                    self.notice
-                        .set("Press Delete to release automatic mining before firing".into());
-                    self.request_redraw();
-                    FireIntent::Idle
-                }
-                Some(item) if local_flight(&self.game.world) => FireIntent::FrontMiningCombat(item),
-                Some(_) => FireIntent::Idle,
-                None => FireIntent::Contextual,
-            };
-            if self.held_fire_intent == FireIntent::Contextual
-                && let Some(work) = self.use_manual_tool()
-            {
-                self.held_fire_intent = FireIntent::ManualWork(work);
-                return None;
-            }
+        if code == KeyCode::KeyZ
+            && self.simulation_active()
+            && !self.keys.contains(&code)
+            && self.press_flight_trigger(code)
+        {
+            return None;
         }
         if !self.menu_active() {
             self.keys.insert(code);
         }
         Some(code)
+    }
+
+    fn route_validation_keyboard(
+        &mut self,
+        code: KeyCode,
+        state: ElementState,
+        repeat: bool,
+    ) -> Option<KeyCode> {
+        #[cfg(feature = "medusa-contact-validation")]
+        if self.game.world.medusa_validation_frame().is_some() {
+            return self.medusa_validation_keyboard(code, state, repeat);
+        }
+        self.keys.clear();
+        self.held_fire_intent = FireIntent::Contextual;
+        (state == ElementState::Pressed
+            && self.focused
+            && !self.occluded
+            && !repeat
+            && matches!(
+                code,
+                KeyCode::Escape | KeyCode::KeyQ | KeyCode::KeyP | KeyCode::Period
+            ))
+        .then_some(code)
+    }
+
+    fn route_preview_keyboard(
+        &mut self,
+        code: KeyCode,
+        state: ElementState,
+        repeat: bool,
+    ) -> Option<KeyCode> {
+        if state == ElementState::Released {
+            self.keys.remove(&code);
+            return None;
+        }
+        if !self.focused || self.occluded || repeat {
+            return None;
+        }
+        let held = matches!(
+            code,
+            KeyCode::ArrowUp
+                | KeyCode::ArrowDown
+                | KeyCode::KeyA
+                | KeyCode::KeyD
+                | KeyCode::KeyQ
+                | KeyCode::KeyE
+                | KeyCode::KeyW
+                | KeyCode::KeyS
+                | KeyCode::Space
+        );
+        if held {
+            self.keys.insert(code);
+        }
+        Some(code)
+    }
+
+    fn release_flight_key(&mut self, code: KeyCode) {
+        self.keys.remove(&code);
+        if code == KeyCode::KeyZ {
+            self.held_fire_intent = FireIntent::Contextual;
+        }
+        if code == KeyCode::KeyU && self.occupied_cut.is_none() {
+            self.cancel_emp_input();
+        }
+    }
+
+    fn route_docked_menu_text(&mut self, code: KeyCode, repeat: bool, text: Option<&str>) -> bool {
+        if self.menu_active()
+            && self.docked.as_ref().is_some_and(Docked::search_active)
+            && let Some(text) = text.filter(|s| s.chars().all(|c| !c.is_control()))
+        {
+            self.menu_input(ui::Input::Text(text.to_string()));
+            return true;
+        }
+        if self.menu_active() && self.docked.as_ref().is_some_and(Docked::benchmark_open) {
+            if !repeat || matches!(code, KeyCode::PageUp | KeyCode::PageDown) {
+                let shift = self.modifiers.shift_key();
+                if let Some(menu) = &self.docked
+                    && let Some(key) = crate::docked::key(code, shift, menu.screen())
+                {
+                    self.menu_input(ui::Input::Key(key));
+                }
+            }
+            return true;
+        }
+        false
+    }
+
+    fn route_docked_review_key(&mut self, code: KeyCode, repeat: bool) -> bool {
+        if code == KeyCode::Digit7
+            && self.menu_active()
+            && let Some(menu) = self
+                .docked
+                .as_mut()
+                .filter(|menu| matches!(menu.screen(), ui::Screen::Trading | ui::Screen::Galaxy))
+        {
+            if !repeat {
+                match menu.open_trade_lesson(&mut self.game) {
+                    Ok(message) => self.notice.set(message),
+                    Err(error) => menu.feedback(error),
+                }
+                self.request_redraw();
+            }
+            return true;
+        }
+        if code == KeyCode::KeyP
+            && self.menu_active()
+            && self
+                .docked
+                .as_ref()
+                .is_some_and(|menu| menu.screen() == ui::Screen::Galaxy)
+        {
+            if !repeat {
+                self.menu_input(ui::Input::Key(ui::Key::ProfitScan));
+            }
+            return true;
+        }
+        false
+    }
+
+    fn press_flight_trigger(&mut self, code: KeyCode) -> bool {
+        if !self.menu_active() {
+            self.keys.insert(code);
+        }
+        self.held_fire_intent = match self.requested_front_mining_combat() {
+            Some(_) if automatic_mining_selected(&self.game.world) => {
+                self.notice
+                    .set("Press Delete to release automatic mining before firing".into());
+                self.request_redraw();
+                FireIntent::Idle
+            }
+            Some(item) if local_flight(&self.game.world) => FireIntent::FrontMiningCombat(item),
+            Some(_) => FireIntent::Idle,
+            None => FireIntent::Contextual,
+        };
+        if self.held_fire_intent == FireIntent::Contextual
+            && let Some(work) = self.use_manual_tool()
+        {
+            self.held_fire_intent = FireIntent::ManualWork(work);
+            return true;
+        }
+        false
     }
 
     fn requested_front_mining_combat(&self) -> Option<u64> {
@@ -2433,6 +2471,50 @@ impl App {
         )
     }
 
+    fn presentation_cockpit(
+        &self,
+        snapshot: meridian_core::Snapshot,
+    ) -> Result<Option<crate::hud::cockpit::Cockpit>, String> {
+        if self.game.playing()
+            && !self.commander_open
+            && !self.game.is_internal_validation()
+            && !self.game.is_medusa_preview()
+        {
+            crate::hud::cockpit::Cockpit::capture_with_trigger(
+                &self.game.world,
+                snapshot,
+                self.cockpit_trigger(),
+            )
+            .map(Some)
+        } else {
+            Ok(None)
+        }
+    }
+
+    fn station_scene(world: &World, snapshot: meridian_core::Snapshot) -> Option<StationScene<'_>> {
+        snapshot
+            .station
+            .zip(world.station_port())
+            .map(|(mut pose, port)| {
+                let remote_dock = world.at_remote_utility();
+                if remote_dock {
+                    pose.pose.position = meridian_core::station::remote_utility::OFFSET;
+                }
+                StationScene {
+                    senn_bodies: world
+                        .recorder_encounter()
+                        .map(|_| (world.recorder_cradle_intact(), world.recorder_in_space())),
+                    utility_alive: world
+                        .remote_utility_energy_hundredths()
+                        .is_some_and(|hp| hp > 0),
+                    remote_dock,
+                    pose,
+                    port,
+                    docked: snapshot.mode == FlightMode::Docked,
+                }
+            })
+    }
+
     fn draw_prepared_frame(
         &mut self,
         event_loop: &ActiveEventLoop,
@@ -2458,25 +2540,12 @@ impl App {
             None
         };
         let traffic = self.game.world.traffic_snapshot();
-        let mut cockpit = if self.game.playing()
-            && !self.commander_open
-            && !self.game.is_internal_validation()
-            && !self.game.is_medusa_preview()
-        {
-            let trigger = self.cockpit_trigger();
-            match crate::hud::cockpit::Cockpit::capture_with_trigger(
-                &self.game.world,
-                snapshot,
-                trigger,
-            ) {
-                Ok(cockpit) => Some(cockpit),
-                Err(error) => {
-                    self.fail(event_loop, error);
-                    return;
-                }
+        let mut cockpit = match self.presentation_cockpit(snapshot) {
+            Ok(cockpit) => cockpit,
+            Err(error) => {
+                self.fail(event_loop, error);
+                return;
             }
-        } else {
-            None
         };
         self.missile_bodies.clear();
         self.missile_bodies.extend(
@@ -2532,33 +2601,7 @@ impl App {
                 .is_some_and(|frame| frame.screen.is_none());
         if let Some(renderer) = &mut self.renderer {
             renderer.window.set_title(&title);
-            let station =
-                snapshot
-                    .station
-                    .zip(self.game.world.station_port())
-                    .map(|(mut pose, port)| {
-                        let remote_dock = self.game.world.at_remote_utility();
-                        if remote_dock {
-                            pose.pose.position = meridian_core::station::remote_utility::OFFSET;
-                        }
-                        StationScene {
-                            senn_bodies: self.game.world.recorder_encounter().map(|_| {
-                                (
-                                    self.game.world.recorder_cradle_intact(),
-                                    self.game.world.recorder_in_space(),
-                                )
-                            }),
-                            utility_alive: self
-                                .game
-                                .world
-                                .remote_utility_energy_hundredths()
-                                .is_some_and(|hp| hp > 0),
-                            remote_dock,
-                            pose,
-                            port,
-                            docked: snapshot.mode == FlightMode::Docked,
-                        }
-                    });
+            let station = Self::station_scene(&self.game.world, snapshot);
             let mule_frame = self.game.world.mule_actor_snapshot();
             let mule_scene = mule_presentation::current_placement(
                 &self.game.world,
