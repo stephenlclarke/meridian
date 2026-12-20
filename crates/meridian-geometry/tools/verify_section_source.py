@@ -264,17 +264,22 @@ def fetch_section_archive(git, revision, ref, depth, required):
     fetch = [
         *git, "fetch", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules", *depth,
     ]
-    try:
-        refspec = f"{ref}:{incoming}"
-        if subprocess.run([*fetch, "origin", refspec], check=False).returncode:
-            subprocess.run([*fetch, SECTION_UPSTREAM, refspec], check=True)
+    refspec = f"{ref}:{incoming}"
+
+    def missing_parents():
         fetched = subprocess.check_output(
             [*git, "rev-parse", f"{incoming}^{{commit}}"], text=True,
         ).strip()
         if fetched != revision:
             raise ValueError(f"Historical geometry archive disagrees with its pinned commit: {ref}")
-        if missing := missing_section_source(git, required):
-            raise ValueError(f"Missing original geometry source after fetching {ref}: {missing}")
+        return missing_section_source(git, required)
+
+    try:
+        origin = subprocess.run([*fetch, "origin", refspec], check=False)
+        if origin.returncode or missing_parents():
+            subprocess.run([*fetch, SECTION_UPSTREAM, refspec], check=True)
+            if missing := missing_parents():
+                raise ValueError(f"Missing original geometry source after fetching {ref}: {missing}")
         retain_section_commits(git, required)
     finally:
         subprocess.run([*git, "update-ref", "-d", incoming], check=True)

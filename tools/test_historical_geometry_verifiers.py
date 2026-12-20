@@ -85,7 +85,12 @@ class HistoricalGeometryVerifiers(unittest.TestCase):
             with patch.object(sys, "path", [str(TOOLS), *sys.path]):
                 section = load_verifier("verify_section_source")
             archives = ((first, "refs/tags/section"), (second, "refs/tags/parents"))
-            for remote in (original, fork):
+            partial = root / "partial"
+            git(root, "clone", "-q", "--bare", "--depth=1", "--no-tags", original.as_uri(), str(partial))
+            git(partial, "-c", "tag.gpgSign=false", "tag", "parents", second)
+            self.assertEqual(git(partial, "rev-parse", "--is-shallow-repository"), "true")
+
+            for remote in (original, fork, partial):
                 with self.subTest(origin=remote.name):
                     shallow = root / f"shallow-{remote.name}"
                     git(root, "clone", "-q", "--depth=1", "--no-tags", remote.as_uri(), str(shallow))
@@ -97,6 +102,12 @@ class HistoricalGeometryVerifiers(unittest.TestCase):
                                         SECTION_UPSTREAM=original.as_uri(),
                                         SECTION_PARENT_REVISION=second, SECTION_SOURCE_PARENTS=(parent,)):
                         self.assertEqual(section.missing_section_source(command, (first, second, parent)), [parent])
+                        if remote == partial:
+                            git(shallow, "fetch", "-q", "--depth=192", "--no-write-fetch-head", "origin",
+                                "refs/tags/parents:refs/probe")
+                            self.assertEqual(git(shallow, "rev-parse", "refs/probe"), second)
+                            self.assertEqual(section.missing_section_source(command, (parent,)), [parent])
+                            git(shallow, "update-ref", "-d", "refs/probe")
                         section.prepare_historical_section_source()
                         self.assertEqual(fetch_head.read_bytes(), prior_fetch)
                         for revision, _ in archives:
