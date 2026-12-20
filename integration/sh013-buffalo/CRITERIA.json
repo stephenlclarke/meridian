@@ -46,10 +46,10 @@
     "airArchiveSha256": "92d2e10560a28f0379ae568cfd2003affea44fd6735f3268c92e13ad37ce826e",
     "airSharedHelperSha256": "d8f71fbe05c0c1bffdb8cdb8effe064aec27cfe64aba2ff7efe2ed942a4901a0",
     "committedTools": {
-      "tools/measure_buffalo_air.py": "77bf85fe0277e83426fe9a92fb7881224e18bb2ea7139570ed954dd6f031d92b",
+      "tools/measure_buffalo_air.py": "a1ef9621a2317db69f94e7df6e6d9eba29dac75a2a107b71c0ed5a12119fda16",
       "tools/buffalo_fit_replay.py": "9dc9fd0c0c04683c1aaf1e0dd6e236ceb0e765e3bda2b8a5651419e96fc411e2",
       "tools/buffalo_source_geometry.py": "27064c40ec35f31a69178d9bf1e29cc01c347c735af4c91deb57a6f96e300282",
-      "tools/hull_fit_replay.py": "9517df0b9465872f06000fa9837a300f8f41f58e6295d6896c2b3372464ba6e7",
+      "tools/hull_fit_replay.py": "e576794c9af083c264d15e64d04aec3b44a59e93647fbeee973ab2f11c8e8dcc",
       "tools/hull_contact_geometry.py": "07606202e6a298ad375a7504991fe6fb93da6a07f9b5cc4a22167bd570b07839",
       "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6",
       "tools/compare_buffalo_originals.py": "95dc908a01336add830aa0231e2717ea56dd12994ac235b6884bff936fd2c9c3",

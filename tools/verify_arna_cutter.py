@@ -22,8 +22,8 @@ def prove_deck_contacts(vertices, faces, membership, group_names, detail_faces):
         for lod, offset, end in (("detailed", 0, detail_faces), ("native", detail_faces, len(faces))):
             found = {}
             for face_index in range(offset, end):
-                a, b, c = face = faces[face_index]
-                slot = membership[a]
+                face = faces[face_index]
+                slot = membership[face[0]]
                 if slot not in groups or not all(membership[index] == slot and vertices[index][1] == y for index in face):
                     continue
                 triangle = [vertices[i] for i in face]

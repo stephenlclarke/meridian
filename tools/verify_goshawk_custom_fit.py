@@ -3,7 +3,7 @@
 import argparse
 import json
 
-from original_hull_station_fit import same_witness, verify as verify_station_fit
+from original_hull_station_fit import ClearanceChannel, same_witness, verify as verify_station_fit
 from prepare_goshawk_custom import ASSETS, COUNTS, MAGIC, MANIFEST_SHA, ROOT, json_bytes, require
 
 DESTINATION = ROOT / "integration/sh010-goshawk-custom/FIT-WITNESS.json"
@@ -14,9 +14,11 @@ def verify():
         ASSETS, ROOT, hull="SH010", manifest_sha=MANIFEST_SHA, magic_bytes=MAGIC,
         counts=COUNTS, piece_count=73, aligned_minimum=40,
         off_minimum=10,
-        channel_key="forwardChannel",
-        channel=[(-0.15, -1.65, 14.0), (0.15, -1.65, 14.0), (0.0, -1.35, 14.0)],
-        rail_vertex=6, channel_travel=10, channel_minimum=1.4,
+        rail_vertex=6,
+        channel=ClearanceChannel(
+            "forwardChannel", ([(-0.15, -1.65, 14.0), (0.15, -1.65, 14.0), (0.0, -1.35, 14.0)],),
+            travel=10, minimum=1.4,
+        ),
     )
 
 

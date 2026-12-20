@@ -178,7 +178,7 @@
     "integration/sh091-gopher/ORIGINAL-JOINTS.json": "c4e04e511dcc4b990491825f4ad85be41124d6b74dd74a81e4ed2519f5447b0c",
     "integration/sh091-gopher/SUPPORT-FAN.json": "6e0cc27dad52e0dbd743095b190037791744b3655e1159fb79cf2317b66aef07",
     "integration/sh091-gopher/SURFACE-FIT.json": "b70d27757b9ea45d8cb7f968795215439f61421ee96b249e7a1e4306b3c97342",
-    "tools/dzo_collar_support.py": "e0be79ecdd3e908ff6215d38381e1e2dd9585ded810888ec1ed4cb644cdb6d07",
+    "tools/dzo_collar_support.py": "6f67837c7b180722afc341614dc37873fae633f9dbb5bce5b7e79b25ed175bc6",
     "tools/atomic_asset_output.py": "2d13803823645d3bdea7c855af958eb54d7ebe513ec1bcb0af34e82870164bf0",
     "tools/banteng_art_mesh.py": "ef5c0f538510486238d69dc301da80026fc93326767b38c50a04756ab9890a09",
     "tools/encode_goshawk_visual.py": "9e524e9a32a237d71d212c8b5c34ecf12cde5a8e08885b1d03991b95c278f61c",

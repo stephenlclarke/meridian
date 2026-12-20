@@ -50,7 +50,7 @@
       "tools/measure_buffalo_mk2_air.py": "c7cfda3a36d2ece41fc04613e446a053ffaf634adad958d5685c5a8ed0aebba5",
       "tools/buffalo_fit_replay.py": "9dc9fd0c0c04683c1aaf1e0dd6e236ceb0e765e3bda2b8a5651419e96fc411e2",
       "tools/buffalo_source_geometry.py": "27064c40ec35f31a69178d9bf1e29cc01c347c735af4c91deb57a6f96e300282",
-      "tools/hull_fit_replay.py": "9517df0b9465872f06000fa9837a300f8f41f58e6295d6896c2b3372464ba6e7",
+      "tools/hull_fit_replay.py": "e576794c9af083c264d15e64d04aec3b44a59e93647fbeee973ab2f11c8e8dcc",
       "tools/hull_contact_geometry.py": "07606202e6a298ad375a7504991fe6fb93da6a07f9b5cc4a22167bd570b07839",
       "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6",
       "tools/compare_buffalo_mk2_originals.py": "d398a4677dc7c8fa2cd52b84131c6a206aa7d0b1ea25161f7ab21fde3ec47624",
