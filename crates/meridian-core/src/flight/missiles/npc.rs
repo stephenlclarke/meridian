@@ -220,6 +220,21 @@ fn sphere_distance(
     let t = -b - d.sqrt();
     (t >= 0.0 && t <= range).then_some(t)
 }
+fn validate_current_npc_launch_pose(world: &World, p: ProjectileSnapshot) -> Result<(), SaveError> {
+    if p.origin.launched_tick == world.state.tick {
+        let pose = super::super::flight_pose(world.state.position, world.state.orientation)
+            .ok_or(INVALID)?;
+        if p.origin.launch_position != pose.position
+            || p.origin.orientation != pose.orientation
+            || p.origin.physical_tick != world.combat.physical_tick()
+            || world.state.mode != FlightMode::Flight
+        {
+            return Err(INVALID);
+        }
+    }
+    Ok(())
+}
+
 impl State {
     pub(super) fn validate_npc_projectile(
         &self,
@@ -265,17 +280,7 @@ impl State {
         if e.dock_sequence > nav.dock_sequence {
             return Err(INVALID);
         }
-        if p.origin.launched_tick == world.state.tick {
-            let pose = super::super::flight_pose(world.state.position, world.state.orientation)
-                .ok_or(INVALID)?;
-            if p.origin.launch_position != pose.position
-                || p.origin.orientation != pose.orientation
-                || p.origin.physical_tick != world.combat.physical_tick()
-                || world.state.mode != FlightMode::Flight
-            {
-                return Err(INVALID);
-            }
-        }
+        validate_current_npc_launch_pose(world, p)?;
         let motion_tick = p
             .origin
             .launched_tick

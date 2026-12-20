@@ -22,6 +22,14 @@ pub(crate) enum AccountEffect {
     Secret(usize),
     SecretRefill(usize),
 }
+struct AccountPrefix {
+    cash: u32,
+    fuel: u16,
+    capacity: u16,
+    spent: u64,
+    unlimited: bool,
+}
+
 impl State {
     fn apply_secret_prefix(
         &self,
@@ -133,11 +141,13 @@ impl State {
                 }),
         );
         events.sort_unstable_by_key(|event| event.revision);
-        let mut cash = 7200_u32;
-        let mut fuel = crate::navigation::FUEL_CAPACITY;
-        let mut capacity = crate::navigation::FUEL_CAPACITY;
-        let mut spent = 0_u64;
-        let mut unlimited = false;
+        let mut prefix = AccountPrefix {
+            cash: 7200,
+            fuel: crate::navigation::FUEL_CAPACITY,
+            capacity: crate::navigation::FUEL_CAPACITY,
+            spent: 0,
+            unlimited: false,
+        };
         let mut previous = 0;
         let mut solar_anchors = world.solar.opening_fuel_anchors().peekable();
         for event in events {
@@ -148,112 +158,137 @@ impl State {
                 if revision >= event.revision {
                     break;
                 }
-                if revision < previous || opening != fuel {
+                if revision < previous || opening != prefix.fuel {
                     return Err(INVALID);
                 }
                 let _ = solar_anchors.next();
             }
             if !world
                 .field_relief
-                .accepts_opening_fuel(event.revision, fuel)
-                || !world.record_recovery.accepts_fuel(event.revision, fuel)
+                .accepts_opening_fuel(event.revision, prefix.fuel)
+                || !world
+                    .record_recovery
+                    .accepts_fuel(event.revision, prefix.fuel)
             {
                 return Err(INVALID);
             }
-            match event.effect {
-                AccountEffect::Debit(paid) => cash = cash.checked_sub(paid).ok_or(INVALID)?,
-                AccountEffect::Contribution { before } => {
-                    if cash != before {
-                        return Err(INVALID);
-                    }
-                    cash = cash
-                        .checked_sub(crate::flight::mutual_contribution::DONATION_TENTHS)
-                        .ok_or(INVALID)?;
-                }
-                AccountEffect::Reward(credit) => cash = cash.checked_add(credit).ok_or(INVALID)?,
-                AccountEffect::Bond {
-                    fuel: observed,
-                    paid,
-                } => {
-                    if observed != fuel {
-                        return Err(INVALID);
-                    }
-                    cash = cash.checked_sub(paid).ok_or(INVALID)?;
-                }
-                AccountEffect::ObserveFuel(observed) => {
-                    if observed != fuel {
-                        return Err(INVALID);
-                    }
-                }
-                AccountEffect::Sale { bid, credited } => {
-                    let after = cash.saturating_add(bid);
-                    if after - cash != credited {
-                        return Err(INVALID);
-                    }
-                    cash = after;
-                }
-                AccountEffect::Refill { units, paid } => {
-                    if units != capacity.checked_sub(fuel).ok_or(INVALID)?
-                        || paid != u32::from(units) * crate::station_services::FUEL_PRICE_TENTHS
-                    {
-                        return Err(INVALID);
-                    }
-                    cash = cash.checked_sub(paid).ok_or(INVALID)?;
-                    fuel = capacity;
-                }
-                AccountEffect::TankFit { count, paid } => {
-                    capacity = crate::navigation::fuel_capacity(count);
-                    if fuel > capacity {
-                        return Err(INVALID);
-                    }
-                    cash = cash.checked_sub(paid).ok_or(INVALID)?;
-                }
-                AccountEffect::Solar { before, units } => {
-                    if fuel != before || units == 0 {
-                        return Err(INVALID);
-                    }
-                    fuel = fuel
-                        .checked_add(units)
-                        .filter(|&value| value <= capacity)
-                        .ok_or(INVALID)?;
-                }
-                AccountEffect::Jump(debit) => {
-                    if fuel < debit {
-                        return Err(INVALID);
-                    }
-                    spent = spent.checked_add(u64::from(debit)).ok_or(INVALID)?;
-                    if !unlimited {
-                        fuel -= debit;
-                    }
-                }
-                AccountEffect::Secret(index) => {
-                    unlimited = self
-                        .apply_secret_prefix(index, world, &mut cash, &mut fuel, capacity, spent)?;
-                }
-                AccountEffect::SecretRefill(index) => {
-                    let record = self.records.get(index).ok_or(INVALID)?;
-                    if capacity != crate::navigation::MAX_FUEL_CAPACITY
-                        || record.fuel_added != capacity.checked_sub(fuel).ok_or(INVALID)?
-                    {
-                        return Err(INVALID);
-                    }
-                    fuel = capacity;
-                }
-            }
+            prefix = self.replay_account_effect(event.effect, world, prefix)?;
             previous = event.revision;
         }
         for (revision, opening) in solar_anchors {
-            if revision < previous || revision > account.revision() || opening != fuel {
+            if revision < previous || revision > account.revision() || opening != prefix.fuel {
                 return Err(INVALID);
             }
         }
-        if cash != account.credits_tenths()
-            || fuel != account.fuel_tenths()
-            || capacity != account.fuel_capacity()
-            || spent != world.navigation.ok_or(INVALID)?.fuel_spent()
+        if prefix.cash != account.credits_tenths()
+            || prefix.fuel != account.fuel_tenths()
+            || prefix.capacity != account.fuel_capacity()
+            || prefix.spent != world.navigation.ok_or(INVALID)?.fuel_spent()
         {
             return Err(INVALID);
         }
         Ok(())
+    }
+
+    fn replay_account_effect(
+        &self,
+        effect: AccountEffect,
+        world: &World,
+        prefix: AccountPrefix,
+    ) -> Result<AccountPrefix, SaveError> {
+        let AccountPrefix {
+            mut cash,
+            mut fuel,
+            mut capacity,
+            mut spent,
+            mut unlimited,
+        } = prefix;
+        match effect {
+            AccountEffect::Debit(paid) => cash = cash.checked_sub(paid).ok_or(INVALID)?,
+            AccountEffect::Contribution { before } => {
+                if cash != before {
+                    return Err(INVALID);
+                }
+                cash = cash
+                    .checked_sub(crate::flight::mutual_contribution::DONATION_TENTHS)
+                    .ok_or(INVALID)?;
+            }
+            AccountEffect::Reward(credit) => cash = cash.checked_add(credit).ok_or(INVALID)?,
+            AccountEffect::Bond {
+                fuel: observed,
+                paid,
+            } => {
+                if observed != fuel {
+                    return Err(INVALID);
+                }
+                cash = cash.checked_sub(paid).ok_or(INVALID)?;
+            }
+            AccountEffect::ObserveFuel(observed) => {
+                if observed != fuel {
+                    return Err(INVALID);
+                }
+            }
+            AccountEffect::Sale { bid, credited } => {
+                let after = cash.saturating_add(bid);
+                if after - cash != credited {
+                    return Err(INVALID);
+                }
+                cash = after;
+            }
+            AccountEffect::Refill { units, paid } => {
+                if units != capacity.checked_sub(fuel).ok_or(INVALID)?
+                    || paid != u32::from(units) * crate::station_services::FUEL_PRICE_TENTHS
+                {
+                    return Err(INVALID);
+                }
+                cash = cash.checked_sub(paid).ok_or(INVALID)?;
+                fuel = capacity;
+            }
+            AccountEffect::TankFit { count, paid } => {
+                capacity = crate::navigation::fuel_capacity(count);
+                if fuel > capacity {
+                    return Err(INVALID);
+                }
+                cash = cash.checked_sub(paid).ok_or(INVALID)?;
+            }
+            AccountEffect::Solar { before, units } => {
+                if fuel != before || units == 0 {
+                    return Err(INVALID);
+                }
+                fuel = fuel
+                    .checked_add(units)
+                    .filter(|&value| value <= capacity)
+                    .ok_or(INVALID)?;
+            }
+            AccountEffect::Jump(debit) => {
+                if fuel < debit {
+                    return Err(INVALID);
+                }
+                spent = spent.checked_add(u64::from(debit)).ok_or(INVALID)?;
+                if !unlimited {
+                    fuel -= debit;
+                }
+            }
+            AccountEffect::Secret(index) => {
+                unlimited =
+                    self.apply_secret_prefix(index, world, &mut cash, &mut fuel, capacity, spent)?;
+            }
+            AccountEffect::SecretRefill(index) => {
+                let record = self.records.get(index).ok_or(INVALID)?;
+                if capacity != crate::navigation::MAX_FUEL_CAPACITY
+                    || record.fuel_added != capacity.checked_sub(fuel).ok_or(INVALID)?
+                {
+                    return Err(INVALID);
+                }
+                fuel = capacity;
+            }
+        }
+        Ok(AccountPrefix {
+            cash,
+            fuel,
+            capacity,
+            spent,
+            unlimited,
+        })
     }
 }

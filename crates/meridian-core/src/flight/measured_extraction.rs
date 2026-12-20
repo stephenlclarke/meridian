@@ -694,82 +694,8 @@ impl State {
         if body.initial_units != RELEASE || body.commodity != CommodityId::Minerals {
             return Err(INVALID);
         }
-        let mut strokes = world
-            .mining
-            .strokes()
-            .iter()
-            .filter(|s| s.contact.asteroid == body.id);
-        if strokes
-            .clone()
-            .any(|s| s.world_tick < self.opening.tick || s.account_revision < self.opening.revision)
-        {
-            return Err(INVALID);
-        }
-        if let Some(w) = self.work {
-            let stroke = strokes.next_back().ok_or(INVALID)?;
-            if stroke.emission != w.emission
-                || body.extracted_units != RELEASE
-                || stroke.owner.owner != owner
-                || stroke.owner.hull != self.opening.dock.ship().ordinal()
-                || stroke.owner.visit <= self.opening.dock.visit()
-            {
-                return Err(INVALID);
-            }
-            if w.designated
-                && world
-                    .modular
-                    .extraction_fit_at(stroke.account_revision, owner)?
-                    .is_none_or(|f| f[2] != stroke.item)
-            {
-                return Err(INVALID);
-            }
-        } else if body.extracted_units != 0 && self.closed.is_none() {
-            return Err(INVALID);
-        }
-        let mut last = self.opening.revision;
-        for (index, rev) in self
-            .captured
-            .iter()
-            .copied()
-            .enumerate()
-            .filter(|(_, v)| *v != 0)
-        {
-            let c = world
-                .mining
-                .collections()
-                .iter()
-                .find(|c| c.revision == rev && Self::input(c.id) == Some(index))
-                .ok_or(INVALID)?;
-            let work = self.work.filter(|w| w.designated).ok_or(INVALID)?;
-            let stroke = world
-                .mining
-                .strokes()
-                .iter()
-                .find(|s| s.emission == work.emission)
-                .ok_or(INVALID)?;
-            if rev <= self.opening.revision
-                || c.owner.owner != stroke.owner.owner
-                || c.owner.hull != stroke.owner.hull
-                || c.owner.system != stroke.owner.system
-                || c.owner.visit < stroke.owner.visit
-                || world
-                    .jump_journal
-                    .system_at_visit(c.owner.visit, c.world_tick)?
-                    != c.owner.system
-                || c.world_tick < stroke.world_tick
-                || !c.full_aperture
-                || world.modular.extraction_scoop_at(rev, owner)? != Some(c.item)
-                || !world
-                    .mining
-                    .fragment_at(c.id, c.physical_tick)
-                    .is_some_and(|ore| {
-                        ore.measured_intake(c.pose, c.speed, self.capture_turns[index])
-                    })
-            {
-                return Err(INVALID);
-            }
-            last = last.max(rev);
-        }
+        self.validate_work(world, owner, &body)?;
+        let last = self.validate_captures(world, owner)?;
         if let Some(tick) = self.lost_on_departure
             && (self.captures() == COUNT as u16
                 || world
@@ -780,6 +706,15 @@ impl State {
         {
             return Err(INVALID);
         }
+        self.validate_terminal_receipts(world, last, validate_desk)
+    }
+
+    fn validate_terminal_receipts(
+        &self,
+        world: &World,
+        mut last: u64,
+        validate_desk: impl Fn(Desk, SystemId) -> Result<(), SaveError>,
+    ) -> Result<(), SaveError> {
         if let Some(rev) = self.released_reservations {
             if rev <= last
                 || (self.lost_on_departure.is_none() && !self.work.is_some_and(|w| !w.designated))
@@ -824,6 +759,95 @@ impl State {
             }
         }
         Ok(())
+    }
+
+    fn validate_work(
+        &self,
+        world: &World,
+        owner: u64,
+        body: &crate::mining::AsteroidSnapshot,
+    ) -> Result<(), SaveError> {
+        let mut strokes = world
+            .mining
+            .strokes()
+            .iter()
+            .filter(|s| s.contact.asteroid == body.id);
+        if strokes
+            .clone()
+            .any(|s| s.world_tick < self.opening.tick || s.account_revision < self.opening.revision)
+        {
+            return Err(INVALID);
+        }
+        if let Some(w) = self.work {
+            let stroke = strokes.next_back().ok_or(INVALID)?;
+            if stroke.emission != w.emission
+                || body.extracted_units != RELEASE
+                || stroke.owner.owner != owner
+                || stroke.owner.hull != self.opening.dock.ship().ordinal()
+                || stroke.owner.visit <= self.opening.dock.visit()
+            {
+                return Err(INVALID);
+            }
+            if w.designated
+                && world
+                    .modular
+                    .extraction_fit_at(stroke.account_revision, owner)?
+                    .is_none_or(|f| f[2] != stroke.item)
+            {
+                return Err(INVALID);
+            }
+        } else if body.extracted_units != 0 && self.closed.is_none() {
+            return Err(INVALID);
+        }
+        Ok(())
+    }
+
+    fn validate_captures(&self, world: &World, owner: u64) -> Result<u64, SaveError> {
+        let mut last = self.opening.revision;
+        for (index, rev) in self
+            .captured
+            .iter()
+            .copied()
+            .enumerate()
+            .filter(|(_, v)| *v != 0)
+        {
+            let c = world
+                .mining
+                .collections()
+                .iter()
+                .find(|c| c.revision == rev && Self::input(c.id) == Some(index))
+                .ok_or(INVALID)?;
+            let work = self.work.filter(|w| w.designated).ok_or(INVALID)?;
+            let stroke = world
+                .mining
+                .strokes()
+                .iter()
+                .find(|s| s.emission == work.emission)
+                .ok_or(INVALID)?;
+            if rev <= self.opening.revision
+                || c.owner.owner != stroke.owner.owner
+                || c.owner.hull != stroke.owner.hull
+                || c.owner.system != stroke.owner.system
+                || c.owner.visit < stroke.owner.visit
+                || world
+                    .jump_journal
+                    .system_at_visit(c.owner.visit, c.world_tick)?
+                    != c.owner.system
+                || c.world_tick < stroke.world_tick
+                || !c.full_aperture
+                || world.modular.extraction_scoop_at(rev, owner)? != Some(c.item)
+                || !world
+                    .mining
+                    .fragment_at(c.id, c.physical_tick)
+                    .is_some_and(|ore| {
+                        ore.measured_intake(c.pose, c.speed, self.capture_turns[index])
+                    })
+            {
+                return Err(INVALID);
+            }
+            last = last.max(rev);
+        }
+        Ok(last)
     }
 }
 
