@@ -277,6 +277,64 @@ struct SavedLayout<'a> {
     solar_expected: Option<bool>,
 }
 
+struct SavedContentMarkers {
+    cut_expected: bool,
+    ecm_version: Option<bool>,
+    ecm_tag: &'static [u8; 8],
+    solar_expected: Option<bool>,
+}
+
+fn decode_content_markers(fingerprint: u64) -> Result<SavedContentMarkers, SaveError> {
+    let (fingerprint, cut_expected) = [
+        compiled_content_fingerprint(CONTENT),
+        solar_content_fingerprint(true),
+        solar_content_fingerprint(false),
+    ]
+    .into_iter()
+    .flat_map(|base| {
+        [
+            base,
+            ecm_content_fingerprint(base, false),
+            ecm_content_fingerprint(base, true),
+        ]
+    })
+    .find(|&base| occupied_cut_fingerprint(base) == fingerprint)
+    .map_or((fingerprint, false), |base| (base, true));
+    let (fingerprint, ecm_version) = [
+        compiled_content_fingerprint(CONTENT),
+        solar_content_fingerprint(true),
+        solar_content_fingerprint(false),
+    ]
+    .into_iter()
+    .find_map(|base| {
+        [false, true]
+            .into_iter()
+            .find(|&field| ecm_content_fingerprint(base, field) == fingerprint)
+            .map(|field| (base, Some(field)))
+    })
+    .unwrap_or((fingerprint, None));
+    let ecm_tag = if ecm_version == Some(true) {
+        ECM_FIELD_EXTENSION
+    } else {
+        ECM_EXTENSION
+    };
+    let solar_expected = if fingerprint == solar_content_fingerprint(true) {
+        Some(true)
+    } else if fingerprint == solar_content_fingerprint(false) {
+        Some(false)
+    } else if fingerprint == compiled_content_fingerprint(CONTENT) {
+        None
+    } else {
+        return Err(SaveError::ContentMismatch);
+    };
+    Ok(SavedContentMarkers {
+        cut_expected,
+        ecm_version,
+        ecm_tag,
+        solar_expected,
+    })
+}
+
 fn decode_saved_layout(
     bytes: &[u8],
     legacy_contract_stop: bool,
@@ -340,48 +398,12 @@ fn decode_saved_layout(
     } else {
         fingerprint
     };
-    let (fingerprint, cut_expected) = [
-        compiled_content_fingerprint(CONTENT),
-        solar_content_fingerprint(true),
-        solar_content_fingerprint(false),
-    ]
-    .into_iter()
-    .flat_map(|base| {
-        [
-            base,
-            ecm_content_fingerprint(base, false),
-            ecm_content_fingerprint(base, true),
-        ]
-    })
-    .find(|&base| occupied_cut_fingerprint(base) == fingerprint)
-    .map_or((fingerprint, false), |base| (base, true));
-    let (fingerprint, ecm_version) = [
-        compiled_content_fingerprint(CONTENT),
-        solar_content_fingerprint(true),
-        solar_content_fingerprint(false),
-    ]
-    .into_iter()
-    .find_map(|base| {
-        [false, true]
-            .into_iter()
-            .find(|&field| ecm_content_fingerprint(base, field) == fingerprint)
-            .map(|field| (base, Some(field)))
-    })
-    .unwrap_or((fingerprint, None));
-    let ecm_tag = if ecm_version == Some(true) {
-        ECM_FIELD_EXTENSION
-    } else {
-        ECM_EXTENSION
-    };
-    let solar_expected = if fingerprint == solar_content_fingerprint(true) {
-        Some(true)
-    } else if fingerprint == solar_content_fingerprint(false) {
-        Some(false)
-    } else if fingerprint == compiled_content_fingerprint(CONTENT) {
-        None
-    } else {
-        return Err(SaveError::ContentMismatch);
-    };
+    let SavedContentMarkers {
+        cut_expected,
+        ecm_version,
+        ecm_tag,
+        solar_expected,
+    } = decode_content_markers(fingerprint)?;
     let (base_end, solar_end) = if solar_expected == Some(true) {
         let solar_end = body.len().checked_sub(4).ok_or(SaveError::Truncated)?;
         let base_end = Reader::new(&body[solar_end..]).u32()? as usize;
@@ -842,49 +864,31 @@ impl World {
     }
 
     fn encode_saved_header(&self, w: &mut Writer, paired: bool) {
-        let induction_stage = if self.c08.utility.is_some() {
-            INDUCTION_UTILITY
-        } else if self.c08.rescue_flight.started() {
-            INDUCTION_RESCUE_FLIGHT
-        } else if self.c08.rescue.is_some() {
-            INDUCTION_RESCUE
-        } else if self.c08.recorder.is_some() {
-            INDUCTION_RECORDER
-        } else if self.c08.crew_log.is_some() {
-            INDUCTION_CREW_LOG
-        } else if self.c08.final_leg.started() {
-            INDUCTION_ARK_ONWARD
-        } else if !self.c08.ark_egress.empty() {
-            INDUCTION_ARK_EGRESS
-        } else if self.c08.ark_relaunch.is_some() {
-            INDUCTION_ARK_RELAUNCH
-        } else if self.c08.ark_purchase.is_some() {
-            INDUCTION_ARK_FUEL
-        } else if !self.c08.first_leg.course.empty() {
-            INDUCTION_ARK_BERTH
-        } else if self.c08.first_leg.arrival.is_some() {
-            INDUCTION_ARK_ARRIVAL
-        } else if !self.c08.first_leg.motion.empty() {
-            INDUCTION_ARK_MOTION
-        } else if self.c08.first_leg.opening.is_some() {
-            INDUCTION_ARK_OPENING
-        } else if self.c08.first_leg.charge.is_some() {
-            INDUCTION_ARK_CHARGE
-        } else if self.c08.ark_body.is_some() {
-            INDUCTION_ARK_BODY
-        } else if self.c08.ark.is_some() {
-            INDUCTION_ARK
-        } else if self.c08.seed_key.is_some() {
-            INDUCTION_KEY
-        } else if self.c08.cassette.is_some() {
-            INDUCTION_CASSETTE
-        } else if self.c08.sample.is_some() {
-            INDUCTION_SAMPLE
-        } else if self.c08.commission.is_some() {
-            INDUCTION_COMMISSION
-        } else {
-            MAGIC
-        };
+        let induction_stage = [
+            (self.c08.utility.is_some(), INDUCTION_UTILITY),
+            (self.c08.rescue_flight.started(), INDUCTION_RESCUE_FLIGHT),
+            (self.c08.rescue.is_some(), INDUCTION_RESCUE),
+            (self.c08.recorder.is_some(), INDUCTION_RECORDER),
+            (self.c08.crew_log.is_some(), INDUCTION_CREW_LOG),
+            (self.c08.final_leg.started(), INDUCTION_ARK_ONWARD),
+            (!self.c08.ark_egress.empty(), INDUCTION_ARK_EGRESS),
+            (self.c08.ark_relaunch.is_some(), INDUCTION_ARK_RELAUNCH),
+            (self.c08.ark_purchase.is_some(), INDUCTION_ARK_FUEL),
+            (!self.c08.first_leg.course.empty(), INDUCTION_ARK_BERTH),
+            (self.c08.first_leg.arrival.is_some(), INDUCTION_ARK_ARRIVAL),
+            (!self.c08.first_leg.motion.empty(), INDUCTION_ARK_MOTION),
+            (self.c08.first_leg.opening.is_some(), INDUCTION_ARK_OPENING),
+            (self.c08.first_leg.charge.is_some(), INDUCTION_ARK_CHARGE),
+            (self.c08.ark_body.is_some(), INDUCTION_ARK_BODY),
+            (self.c08.ark.is_some(), INDUCTION_ARK),
+            (self.c08.seed_key.is_some(), INDUCTION_KEY),
+            (self.c08.cassette.is_some(), INDUCTION_CASSETTE),
+            (self.c08.sample.is_some(), INDUCTION_SAMPLE),
+            (self.c08.commission.is_some(), INDUCTION_COMMISSION),
+        ]
+        .into_iter()
+        .find_map(|(present, tag)| present.then_some(tag))
+        .unwrap_or(MAGIC);
         let primary = charter_tag(&self.charter_inquiry);
         w.bytes.extend(if paired {
             PORTFOLIO_MAGIC
