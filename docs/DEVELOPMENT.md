@@ -36,6 +36,7 @@ On native Windows, use the MSVC developer environment:
 cargo check --workspace --all-targets --locked
 cargo test --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
+python -B crates/meridian-geometry/tools/verify_section_source.py --fetch-history
 python -B -m unittest discover -s tools -p 'test_*.py' -v
 ```
 

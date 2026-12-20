@@ -253,6 +253,12 @@ def historical_section_checkout():
     crate_path = "crates/meridian-geometry"
     tree = "f1d806ed23fc4061086be3f1609942c0f4892de6"
     git = ["git", "-C", str(REPO)]
+    required = (revision, SECTION_PARENT_REVISION, *SECTION_SOURCE_PARENTS)
+    if missing_section_source(git, required):
+        raise ValueError(
+            "Missing pinned geometry source history. Run 'make geometry-source-history' "
+            "or run this verifier with '--fetch-history' first."
+        )
     archived_tree = subprocess.check_output(
         [*git, "rev-parse", f"{revision}:{crate_path}"], text=True
     ).strip()
