@@ -123,7 +123,9 @@ class MedusaBrandingTests(unittest.TestCase):
         draw = ctypes.CDLL(str(library)).medusa_raster
         draw.restype = None
         draw.argtypes = [ctypes.c_int] * 2 + [ctypes.c_void_p] * 5
-        vertices = np.array([(0, 0, 0.25), (2, 0, 0.25), (1, 0, 0.25)], dtype=np.float32)
+        # The line crosses pixel centres, so skipping the area guard would
+        # run the inner loop with invalid barycentric weights.
+        vertices = np.array([(0, 0, 0.25), (2, 2, 0.25), (1, 1, 0.25)], dtype=np.float32)
         faces = np.array([(0, 1, 2)], dtype=np.intc)
         hits = np.zeros((2, 2), dtype=np.intc)
         depth = np.zeros((2, 2), dtype=np.float32)
@@ -135,7 +137,7 @@ class MedusaBrandingTests(unittest.TestCase):
         self.assertTrue(np.isneginf(depth).all())
         np.testing.assert_array_equal(weights, np.full((2, 2, 2), 77))
 
-        vertices[2, :2] = (0, 2)
+        vertices[1:, :2] = [(2, 0), (0, 2)]
         draw(2, 1, *(buffer.ctypes.data for buffer in buffers))
         self.assertEqual(hits[0, 0], 0)
         self.assertEqual(depth[0, 0], 0.25)
