@@ -6,7 +6,28 @@ import struct
 import sys
 
 from prepare_jaguar import INTEGRATION, ORIGINAL, encode_json, prepare, require
-from verify_eagle_cruiser_geometry import inside_y, separating_planes
+from hull_joint_replay import verify_mesh_joints
+from verify_eagle_cruiser_geometry import separating_planes
+
+
+def nozzle_cap_faces(vertices, faces, membership, span, point, directions):
+    start, end = span
+    x, y, z = point
+    found = {}
+    for index in range(start, end):
+        face = faces[index]
+        slot = membership[face[0]]
+        if slot not in directions or not all(membership[i] == slot and vertices[i][2] == z for i in face):
+            continue
+        a, b, c = [vertices[i] for i in face]
+        outward = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+        if not all(((q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0])) * outward > 0
+                   for p, q in ((a, b), (b, c), (c, a))):
+            continue
+        require(outward * directions[slot] > 0 and slot not in found, "wrong Jaguar nozzle cap orientation")
+        found[slot] = index - start
+    require(set(found) == set(directions), "missing original Jaguar nozzle cap contact")
+    return found
 
 
 def prove_nozzle_contacts(vertices, faces, membership, names, detail_faces):
@@ -20,46 +41,15 @@ def prove_nozzle_contacts(vertices, faces, membership, names, detail_faces):
             directions = {names.index(f"{stem}-pod"): -1, names.index(f"{stem}-nozzle"): 1}
             original_faces = {}
             for lod, start, end in (("detailed", 0, detail_faces), ("native", detail_faces, len(faces))):
-                found = {}
-                for index in range(start, end):
-                    face = faces[index]
-                    slot = membership[face[0]]
-                    if slot not in directions or not all(membership[i] == slot and vertices[i][2] == z for i in face):
-                        continue
-                    a, b, c = [vertices[i] for i in face]
-                    outward = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
-                    if not all(((q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0])) * outward > 0
-                               for p, q in ((a, b), (b, c), (c, a))):
-                        continue
-                    require(outward * directions[slot] > 0 and slot not in found, "wrong Jaguar nozzle cap orientation")
-                    found[slot] = index - start
-                require(set(found) == set(directions), "missing original Jaguar nozzle cap contact")
+                found = nozzle_cap_faces(vertices, faces, membership, (start, end), (x, y, z), directions)
                 original_faces[lod] = {names[slot]: index for slot, index in found.items()}
             result[stem] = {"pointMetres": [float(x), float(y), float(z)], "originalFaces": original_faces}
     return result
 
 
 def prove_joints(bindings, expected_lods, vertices, faces, membership, names, detail_vertices, detail_faces):
-    checked = []
-    for joint in bindings:
-        point = tuple(map(Fraction, joint["pointMetres"]))
-        require(set(joint["originalFaces"]) == expected_lods, "missing joint source mesh")
-        reference = set(joint["originalFaces"]["detailed"])
-        require(all(set(parts) == reference for parts in joint["originalFaces"].values()), "joint solids differ by mesh")
-        for lod, supports in joint["originalFaces"].items():
-            require(len(supports) == 2, "joint must be shared by two source solids")
-            offset = 0 if lod == "detailed" else detail_faces
-            first, last = (0, detail_vertices) if lod == "detailed" else (detail_vertices, len(vertices))
-            for name, proof in supports.items():
-                start, end = (offset + i for i in proof["faceRange"])
-                slot = names.index(name)
-                source_indices = faces[start:end]
-                require(bool(source_indices) and all(first <= i < last and membership[i] == slot
-                        for triangle in source_indices for i in triangle), "joint faces leave original solid")
-                triangles = [[vertices[i] for i in triangle] for triangle in source_indices]
-                require(list(inside_y(point, triangles)) == proof["hitCountsAboveBelow"],
-                        "changed Jaguar original joint")
-        checked.append(joint["name"])
+    checked = verify_mesh_joints(bindings, (vertices, faces, membership, names),
+                                 (detail_vertices, detail_faces), require, "Jaguar", expected_lods)
     require(len(set(checked)) == len(checked), "duplicate Jaguar original joint")
     return checked
 

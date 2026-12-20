@@ -5,7 +5,8 @@ import json
 import sys
 
 from prepare_alpaca import INTEGRATION, ORIGINAL, RING_SAMPLING, collision_inputs, encode_json, load_source, prepare, require
-from verify_eagle_cruiser_geometry import inside_y, separating_planes
+from hull_joint_replay import verify_overlap_joints
+from verify_eagle_cruiser_geometry import separating_planes
 
 
 def shield_topology(model, ring):
@@ -19,6 +20,31 @@ def shield_topology(model, ring):
     euler = len(used) - len(edges)//2 + len(faces)
     require(euler == 0, "Alpaca shield lost its handle")
     return euler
+
+
+def verify_apertures(model, parts, major, minor, proofs):
+    ring = model["vertices"][:major*minor]
+    if any((max(face)//minor-min(face)//minor) not in (1,major-1)
+           for face in model["faces"][:parts[0]["faceCount"]]):
+        raise ValueError("an Alpaca shield face crosses authored sectors")
+    ring += ring[:minor]
+    clouds = [ring[i*minor:(i+2)*minor] for i in range(major)]
+    for piece in parts[1:]:
+        first = piece["vertexStart"]
+        clouds.append(model["vertices"][first:first+piece["vertexCount"]])
+    clouds = [[tuple(map(Fraction,p)) for p in cloud] for cloud in clouds]
+    clearances = {}
+    for side,sign in (("port",-1),("starboard",1)):
+        x = sign*10.0
+        for z in (-4,0,4):
+            route = f"{side}-aperture-{z:+}"
+            proof = proofs[route]
+            tri = [[x-.035,-5,z],[x+.035,-5,z],[x,-5,z+.07]]
+            swept = [tuple(map(Fraction,p)) for p in tri + [[a,9,c] for a,_,c in tri]]
+            mm = separating_planes(clouds,swept,proof["axes"])
+            require(mm == proof["clearanceMillimetres"] and mm > 100, "changed Alpaca independent aperture proof")
+            clearances[route] = mm
+    return clearances
 
 
 def verify():
@@ -49,25 +75,8 @@ def verify():
     contact = json.loads((INTEGRATION/"CANDIDATE-CONTACTS-AND-APERTURE.json").read_bytes())
     require(not contact["contacts"]["lost"] and not contact["contacts"]["unresolved"], "unresolved original Alpaca join")
     original, candidate = [row[0] for row in scaled[1:]]
-    contacts = set()
-    for bond in contact["contacts"]["retained"]:
-        a, b = bond["parts"]
-        verified = []
-        for model,parts,key in ((original,part_sets[1],"archiveOverlap"),
-                                (candidate,part_sets[2],"candidateOverlap")):
-            require([parts[i]["name"] for i in (a,b)] == bond["names"], "changed Alpaca joint identity")
-            witness = bond[key]
-            point = tuple(map(Fraction,witness["pointMetres"]))
-            parity = []
-            for part in (parts[a],parts[b]):
-                first = part["faceStart"]
-                end = first + part["faceCount"]
-                faces = [[tuple(map(Fraction,model["vertices"][i])) for i in row]
-                         for row in model["faces"][first:end]]
-                parity.append(list(inside_y(point,faces)))
-            verified.append(parity == witness["hitCountsAboveBelow"])
-        require(all(verified), "changed Alpaca original overlap")
-        contacts.add((a,b))
+    contacts = verify_overlap_joints(contact["contacts"]["retained"], original, candidate,
+                                     part_sets, "archiveOverlap", require, "Alpaca")
     require(contacts == {(0,8),(0,9),(0,11),(0,12),(1,6),(1,8),(1,11),(6,7),(8,9),(11,12)},
             "missing Alpaca original overlap witness")
 
@@ -76,27 +85,7 @@ def verify():
         ("detailed","archivedNative","candidateNative"),scaled,part_sets,RING_SAMPLING,strict=True
     ):
         topology[lod] = shield_topology(model,parts[0])
-        ring = model["vertices"][:major*minor]
-        if any((max(face)//minor-min(face)//minor) not in (1,major-1)
-               for face in model["faces"][:parts[0]["faceCount"]]):
-            raise ValueError("an Alpaca shield face crosses authored sectors")
-        ring += ring[:minor]
-        clouds = [ring[i*minor:(i+2)*minor] for i in range(major)]
-        for piece in parts[1:]:
-            first = piece["vertexStart"]
-            clouds.append(model["vertices"][first:first+piece["vertexCount"]])
-        clouds = [[tuple(map(Fraction,p)) for p in cloud] for cloud in clouds]
-        aperture[lod] = {}
-        for side,sign in (("port",-1),("starboard",1)):
-            x = sign*10.0
-            for z in (-4,0,4):
-                route = f"{side}-aperture-{z:+}"
-                proof = contact["aperture"][lod][route]
-                tri = [[x-.035,-5,z],[x+.035,-5,z],[x,-5,z+.07]]
-                swept = [tuple(map(Fraction,p)) for p in tri + [[a,9,c] for a,_,c in tri]]
-                mm = separating_planes(clouds,swept,proof["axes"])
-                require(mm == proof["clearanceMillimetres"] and mm > 100, "changed Alpaca independent aperture proof")
-                aperture[lod][route] = mm
+        aperture[lod] = verify_apertures(model, parts, major, minor, contact["aperture"][lod])
     return {"clearanceMillimetres":guarded,"originalOverlaps":sorted(contacts),
             "closedLoopEulerCharacteristic":topology,"independentApertureMillimetres":aperture}
 

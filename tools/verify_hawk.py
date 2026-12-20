@@ -98,6 +98,18 @@ def verify_geometry(detail, native):
             "sharedOverlapCount": len(shared), "detailedOnlyOverlapCount": len(overlaps["design"] - shared)}
 
 
+def collar_ray_hits(triangles, x, y, z):
+    hits = []
+    for triangle in triangles:
+        weights = projected_weights([(a, c) for a, _, c in triangle], x, z)
+        if weights is None or min(weights) < 0:
+            continue
+        height = sum(weight * vertex[1] for weight, vertex in zip(weights, triangle, strict=True))
+        require(min(weights) > 0 and height != y, "Marmot collar parity meets an edge or face")
+        hits.append(height > y)
+    return (sum(hits), len(hits) - sum(hits))
+
+
 def verify_collar_bores(detail, native, supports):
     axes = ((2,1),(1,2),(-1,2),(-2,1),(-2,-1),(-1,-2),(1,-2),(2,-1))
     centers = (0,)
@@ -105,15 +117,7 @@ def verify_collar_bores(detail, native, supports):
         parts = original_parts(source)
         for c, index in zip(centers, COLLARS, strict=True):
             x, y, z = Fraction(c) + Fraction(13,1000), Fraction(0), Fraction(-5989,1000)
-            hits = []
-            for triangle in parts[index][1]:
-                weights = projected_weights([(a, c) for a, _, c in triangle], x, z)
-                if weights is None or min(weights) < 0:
-                    continue
-                height = sum(weight * vertex[1] for weight, vertex in zip(weights, triangle, strict=True))
-                require(min(weights) > 0 and height != y, "Marmot collar parity meets an edge or face")
-                hits.append(height > y)
-            witnesses = (sum(hits), len(hits) - sum(hits))
+            witnesses = collar_ray_hits(parts[index][1], x, y, z)
             require(all(hit >= 2 and hit % 2 == 0 for hit in witnesses),
                     "original Hawk collar bore parity changed")
     floors = {}

@@ -153,6 +153,20 @@ def verify_extended_well(before, after, ids):
     require(vertices == [before[0][idx] for idx in ids], "changed Reindeer well source vertices")
 
 
+def verify_recessed_well(before, after, ids):
+    rim_faces = 3 if len(ids) == 5 else 4
+    if rim_faces == 3:
+        require(len(ids) == len(set(ids)) == 5 and all(0 <= idx < 4 for idx in ids[:3])
+                and 8 <= ids[3] < 12 and 4 <= ids[4] < 8 and len(after[1]) == 6
+                and after[0] == [before[0][idx] for idx in ids] and strictly_inside_tetra(after[0]),
+                "changed Reindeer six-face well source or backing")
+    else:
+        verify_extended_well(before, after, ids)
+    require(all(material == before[2][16] for material in after[2][:rim_faces])
+            and all(material == before[2][0] for material in after[2][rim_faces:]),
+            "Reindeer well lost its recessed material")
+
+
 def verify_candidate(original, candidate, parts_old, parts_new):
     record = json.loads((ORIGINAL / "GENERATED-COLLISION.json").read_bytes())
     selections = record["selectedSourceVertexIndices"]
@@ -174,18 +188,7 @@ def verify_candidate(original, candidate, parts_old, parts_new):
             require(index not in selections and index not in wells and before == after,
                     "Reindeer cargo-box envelope must be exact")
         if index in wells:
-            ids = wells[index]
-            rim_faces = 3 if len(ids) == 5 else 4
-            if rim_faces == 3:
-                require(len(ids) == len(set(ids)) == 5 and all(0 <= idx < 4 for idx in ids[:3])
-                        and 8 <= ids[3] < 12 and 4 <= ids[4] < 8 and len(after[1]) == 6
-                        and after[0] == [before[0][idx] for idx in ids] and strictly_inside_tetra(after[0]),
-                        "changed Reindeer six-face well source or backing")
-            else:
-                verify_extended_well(before, after, ids)
-            require(all(material == before[2][16] for material in after[2][:rim_faces])
-                    and all(material == before[2][0] for material in after[2][rim_faces:]),
-                    "Reindeer well lost its recessed material")
+            verify_recessed_well(before, after, wells[index])
         elif index in selections:
             ids = selections[index]
             require(sorted(set(ids)) == ids and 0 <= ids[0] <= ids[-1] < len(before[0])

@@ -190,7 +190,7 @@
     "tools/prepare_eagle_cruiser_geometry.py": "c3f6567768f98b16a1cb4cf6fe11acc79f5307a24f93dcecb95c3dff5cc1606b",
     "tools/prepare_gopher.py": "1238f38f9e733ad607ae53d2fdc3465e37d5698eae15d7a9c6d030c88024bbc1",
     "tools/verify_eagle_cruiser_geometry.py": "cb053ee5873fee62ee456bb3776e98d29b2cbb44c7344599bc617a8579164d43",
-    "tools/verify_gopher.py": "d11176a3c0d0017f478bf654ddbfcf39c01037ea8c27bf16ee38e29127de648a",
+    "tools/verify_gopher.py": "98a9f8ada0486825697eb2744bdf766b699591995e5b13f695b62711c9dd1652",
     "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6",
     "tools/hull_contact_geometry.py": "07606202e6a298ad375a7504991fe6fb93da6a07f9b5cc4a22167bd570b07839"
   }

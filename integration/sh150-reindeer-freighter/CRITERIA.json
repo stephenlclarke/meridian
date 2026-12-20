@@ -226,7 +226,7 @@
     "tools/prepare_reindeer_freighter.py": "a17e43f91966fee2c36d681318f26513d543f469c1cad94a295255342a79fb93",
     "tools/verify_eagle_cruiser_geometry.py": "cb053ee5873fee62ee456bb3776e98d29b2cbb44c7344599bc617a8579164d43",
     "tools/rebuild_reindeer_freighter.py": "224e946862a9183f1b0fe824e24ec5826fcec3556f3e82ded812407a8fb11eb5",
-    "tools/verify_reindeer_freighter.py": "86b145cf0b1ee852db0218855b61bec8038b13a0331bd66b75e368a0eb63e453",
+    "tools/verify_reindeer_freighter.py": "2ad98994fe689f518807897e4c2c1b004c534d0321cb64d4e9cc7b175b09d2f2",
     "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6",
     "assets/fleet/sh150/GENERATED-COLLISION.json": "5ab6621d5749ebf3caf26d4fd08d495ceaa151e845797112db1333eaf7a09862",
     "assets/fleet/sh150/SOURCE-GEOMETRY.json": "e82d60a6a28145e5d9be2b5f1df454003812d500b7ad1c54b2d5cd611b0c9271",
