@@ -37,13 +37,21 @@ class HistoricalGeometryVerifiers(unittest.TestCase):
         self.assertTrue(__debug__, "Geometry source verification requires Python assertions.")
         with patch.object(sys, "path", [str(TOOLS), *sys.path]):
             section = load_verifier("verify_section_source")
-            with section.historical_section_checkout() as (archived, environment):
-                with patch.dict(os.environ, environment, clear=True):
-                    for name in VERIFIERS:
-                        with self.subTest(verifier=name):
-                            module = load_verifier(name)
-                            output = io.StringIO()
-                            with patch.multiple(module, CRATE=archived, REPO=archived.parents[1]):
-                                with redirect_stdout(output):
-                                    module.verify()
-                            self.assertIn("PASS_SOURCE_ONLY", output.getvalue())
+            windows_checkout = {
+                "GIT_CONFIG_COUNT": "2",
+                "GIT_CONFIG_KEY_0": "core.autocrlf",
+                "GIT_CONFIG_VALUE_0": "true",
+                "GIT_CONFIG_KEY_1": "core.eol",
+                "GIT_CONFIG_VALUE_1": "crlf",
+            }
+            with patch.dict(os.environ, windows_checkout), section.historical_section_checkout() as (
+                archived, environment
+            ), patch.dict(os.environ, environment, clear=True):
+                for name in VERIFIERS:
+                    with self.subTest(verifier=name):
+                        module = load_verifier(name)
+                        output = io.StringIO()
+                        with patch.multiple(module, CRATE=archived, REPO=archived.parents[1]):
+                            with redirect_stdout(output):
+                                module.verify()
+                        self.assertIn("PASS_SOURCE_ONLY", output.getvalue())

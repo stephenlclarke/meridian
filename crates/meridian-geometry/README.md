@@ -14,6 +14,8 @@ The workspace qualification inventory lists 114 Rust tests and 18 host binding t
 
 The historical exact-leaf correction compares whole charged query batches with a frozen parent cache. A closed cavity control exercises the joint branch and compares complete triangles, affine UVs, witnesses and volume. See [the bounded contract](integration/exact-leaf-test-correction/CONTRACT.md) and [whole-review custody](integration/exact-leaf-test-correction/CUSTODY.json).
 
+A shallow clone can run `make geometry-source-history` to fetch the pinned archive tag and its ancestry.
+
 Run `python3 -B crates/meridian-geometry/tools/verify_section_source.py` from a checkout that has the historical section commit `a92cbd4f` and its ancestors. It verifies the retained fixture bytes and runs the original section checks on that pinned tree. The current workspace and original-five harness still require their own checks.
 
 G2's production mathematics, accounting, lifetime and dispatch review is otherwise source clear and carries to one bounded test delta/unaffected-source closure. The underlying large-input implementation uses exact triangle support at leaf outward eligibility while retaining node boxes, independent physical flags, owners, source order, joint geometry and the small-input path. See [the implementation contract](integration/exact-leaf/CONTRACT.md).

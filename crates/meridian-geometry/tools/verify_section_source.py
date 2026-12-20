@@ -16,6 +16,7 @@ from pathlib import Path
 
 SECTION_ARRANGEMENT_RS = "section_arrangement.rs"
 SECTION_REPLAY_REVISION = "a92cbd4ff2726db421f6774e4737fed8aab60f0d"
+SECTION_REPLAY_REF = "refs/tags/archive/meridian-2026-12-17/feat/rust-geometry-join"
 
 CRATE = Path(__file__).resolve().parents[1]
 REPO = CRATE.parents[1]
@@ -183,6 +184,26 @@ def verify():
     print(json.dumps({"status": "PASS_SOURCE_ONLY", "parent": PARENT, "currentRustTests": tests, "compilerOrGeometryExecuted": False}))
 
 
+def prepare_historical_section_source():
+    git = ["git", "-C", str(REPO)]
+    for revision in (SECTION_REPLAY_REVISION, PARENT):
+        if subprocess.run(
+            [*git, "cat-file", "-e", f"{revision}^{{commit}}"],
+            stderr=subprocess.DEVNULL,
+            check=False,
+        ).returncode:
+            subprocess.run(
+                [*git, "fetch", "--no-tags", "--no-recurse-submodules", "origin", SECTION_REPLAY_REF],
+                check=True,
+            )
+            fetched = subprocess.check_output(
+                [*git, "rev-parse", "FETCH_HEAD^{commit}"], text=True
+            ).strip()
+            if fetched != SECTION_REPLAY_REVISION:
+                raise ValueError("The historical section tag disagrees with the pinned commit")
+            break
+
+
 @contextmanager
 def historical_section_checkout():
     revision = SECTION_REPLAY_REVISION
@@ -199,7 +220,8 @@ def historical_section_checkout():
     ).strip()
     with tempfile.TemporaryDirectory(prefix="meridian-historical-section-") as name:
         with subprocess.Popen(
-            [*git, "archive", revision, crate_path], stdout=subprocess.PIPE
+            [*git, "-c", "core.autocrlf=false", "-c", "core.eol=lf", "archive", revision, crate_path],
+            stdout=subprocess.PIPE,
         ) as archive:
             subprocess.run(["tar", "-xf", "-", "-C", name], stdin=archive.stdout, check=True)
             archive.stdout.close()
@@ -225,4 +247,9 @@ def verify_historical_section_source():
 
 
 if __name__ == "__main__":
-    verify_historical_section_source()
+    if sys.argv[1:] == ["--fetch-history"]:
+        prepare_historical_section_source()
+    elif len(sys.argv) == 1:
+        verify_historical_section_source()
+    else:
+        sys.exit(f"Usage: {Path(__file__).name} [--fetch-history]")

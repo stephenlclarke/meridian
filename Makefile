@@ -1,4 +1,4 @@
-.PHONY: coverage-paths hull-studio-coverage branding-coverage docs-check fmt fmt-check check test clippy assets-check ci ci-rust ci-local ci-linux-vm run preview-plan preview-release
+.PHONY: coverage-paths hull-studio-coverage branding-coverage docs-check fmt fmt-check check test clippy geometry-source-history assets-check ci ci-rust ci-local ci-linux-vm run preview-plan preview-release
 
 PYTHON ?= python3
 
@@ -20,7 +20,10 @@ test:
 clippy:
 	cargo clippy --workspace --all-targets --locked -- -D warnings
 
-assets-check:
+geometry-source-history:
+	"$(PYTHON)" -B crates/meridian-geometry/tools/verify_section_source.py --fetch-history
+
+assets-check: geometry-source-history
 	"$(PYTHON)" -B -m unittest discover -s tools -p 'test_*.py' -v
 
 # Preserve raw measurements and bind filenames for Cargo-module Sonar sensors.
@@ -31,7 +34,7 @@ ci: docs-check fmt-check assets-check check test clippy
 
 ci-rust: fmt-check check test clippy
 
-ci-local: docs-check ci-rust hull-studio-coverage branding-coverage
+ci-local: docs-check ci-rust hull-studio-coverage branding-coverage geometry-source-history
 	PYTHON="$(PYTHON)" COVERAGE_LANE=python bash .github/scripts/collect_coverage.sh
 
 hull-studio-coverage:
