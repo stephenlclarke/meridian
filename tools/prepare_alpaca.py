@@ -14,6 +14,8 @@ from encode_goshawk_visual import TEXTURES
 from banteng_art_mesh import group_labels
 from prepare_eagle_cruiser_geometry import encode_visual
 
+CLOSED_LOOP = "closed loop"
+
 ROOT = Path(__file__).resolve().parents[1]
 ORIGINAL = ROOT / "assets/fleet/sh086"
 INTEGRATION = ROOT / "integration/sh086-alpaca"
@@ -109,18 +111,18 @@ def load_source():
 def collision_inputs():
     provenance, inputs, resource, references, parts = load_source()
     labels = [group_labels(mesh, records) for mesh, records in zip(references, parts, strict=True)]
-    ordinary = dict.fromkeys(label for values in labels for label in values if label[0] != "closed loop")
+    ordinary = dict.fromkeys(label for values in labels for label in values if label[0] != CLOSED_LOOP)
     names = [f"closed loop span {i+1}" for i in range(SHIELD_SPANS)] + [label[0] for label in ordinary]
     slots = {label: i for i, label in enumerate(ordinary, SHIELD_SPANS)}
     require(len(names) == len(set(names)) == 31, "changed Alpaca support inventory")
     meshes = []
     for mesh, records, group_names, (major, minor) in zip(references, parts, labels, RING_SAMPLING, strict=True):
-        require(records[0]["name"] == "closed loop" and records[0]["vertexCount"] == major*minor,
+        require(records[0]["name"] == CLOSED_LOOP and records[0]["vertexCount"] == major*minor,
                 "wrong Alpaca closed-loop inventory")
         width = major // SHIELD_SPANS
         members = []
         for i, label in enumerate(group_names):
-            if label[0] == "closed loop":
+            if label[0] == CLOSED_LOOP:
                 row = i // minor
                 group, phase = divmod(row, width)
                 neighbors = [group, (group-1) % SHIELD_SPANS] if phase == 0 else [group]

@@ -7,16 +7,21 @@ import subprocess
 from prepare_zebu_studio import INTEGRATION, encode_json, pin, require
 
 
+ZEBU_EXPORTED_HULL_JSON = 'ZEBU-EXPORTED.hull.json'
+EXPORT_REPORT_JSON = 'EXPORT-REPORT.json'
+BLOCKED_REPORT_JSON = 'BLOCKED-REPORT.json'
+BLOCKED_PROBES_JSON = 'BLOCKED-PROBES.json'
+
 def compare_reports(folder, source, witnesses):
-    exported = (folder / 'ZEBU-EXPORTED.hull.json').read_bytes()
+    exported = (folder / ZEBU_EXPORTED_HULL_JSON).read_bytes()
     require(exported == source.rstrip(b'\n'), 'Export modified original hull content')
-    positive = json.loads((folder / 'EXPORT-REPORT.json').read_bytes())
-    negative = json.loads((folder / 'BLOCKED-REPORT.json').read_bytes())
+    positive = json.loads((folder / EXPORT_REPORT_JSON).read_bytes())
+    negative = json.loads((folder / BLOCKED_REPORT_JSON).read_bytes())
     openings = [r['route']['name'] for r in witnesses['clearances']]
     contacts = [r['route']['name'] for r in witnesses['contacts']]
     definition = json.loads(source)
     expected_negative = {**definition, 'clearances': definition['clearances'] + [row['route'] for row in witnesses['contacts']]}
-    require(json.loads((folder / 'BLOCKED-PROBES.json').read_bytes()) == expected_negative, 'Negative input changed source geometry or routes')
+    require(json.loads((folder / BLOCKED_PROBES_JSON).read_bytes()) == expected_negative, 'Negative input changed source geometry or routes')
     require(positive['valid'] and not positive['diagnostics'] and len(positive['supportGroups']) == 24, 'Original Zebu export was not valid')
     groups = {}
     for key in ('detail', 'native'):
@@ -29,7 +34,7 @@ def compare_reports(folder, source, witnesses):
     require(negative['clearances'] == positive['clearances'] + [{'name': name, 'passed': False} for name in contacts], 'Original contact routes were not specifically refused')
     require(negative['diagnostics'] == [{'message': f'Clearance {name} is blocked or indeterminate'} for name in contacts], 'Unexpected negative diagnostics')
     require(not (folder / 'EXPORT-STDERR.txt').read_bytes(), 'Unexpected export stderr')
-    return {name: pin((folder / name).read_bytes()) for name in ('ZEBU-EXPORTED.hull.json', 'EXPORT-REPORT.json', 'BLOCKED-PROBES.json', 'BLOCKED-REPORT.json')}
+    return {name: pin((folder / name).read_bytes()) for name in (ZEBU_EXPORTED_HULL_JSON, EXPORT_REPORT_JSON, BLOCKED_PROBES_JSON, BLOCKED_REPORT_JSON)}
 
 
 def execute(studio, validator, folder, source, witnesses):
@@ -37,12 +42,12 @@ def execute(studio, validator, folder, source, witnesses):
     definition = json.loads(source)
     paths = definition['clearances'] + [row['route'] for row in witnesses['contacts']]
     negative = {**definition, 'clearances': paths}
-    (folder / 'BLOCKED-PROBES.json').write_bytes(encode_json(negative))
-    with (folder / 'EXPORT-REPORT.json').open('wb') as stdout, (folder / 'EXPORT-STDERR.txt').open('wb') as stderr:
-        result = subprocess.run([str(studio), '--definition', str(INTEGRATION / 'ZEBU-STUDIO.json'), '--export', str(folder / 'ZEBU-EXPORTED.hull.json'), '--no-browser'], stdout=stdout, stderr=stderr, check=False)
+    (folder / BLOCKED_PROBES_JSON).write_bytes(encode_json(negative))
+    with (folder / EXPORT_REPORT_JSON).open('wb') as stdout, (folder / 'EXPORT-STDERR.txt').open('wb') as stderr:
+        result = subprocess.run([str(studio), '--definition', str(INTEGRATION / 'ZEBU-STUDIO.json'), '--export', str(folder / ZEBU_EXPORTED_HULL_JSON), '--no-browser'], stdout=stdout, stderr=stderr, check=False)
     require(result.returncode == 0, f'Studio export failed with exit {result.returncode}')
     with (folder / 'BLOCKED-STDOUT.txt').open('wb') as stdout, (folder / 'BLOCKED-STDERR.txt').open('wb') as stderr:
-        result = subprocess.run([str(validator), 'validate', str(folder / 'BLOCKED-PROBES.json'), '--report', str(folder / 'BLOCKED-REPORT.json')], stdout=stdout, stderr=stderr, check=False)
+        result = subprocess.run([str(validator), 'validate', str(folder / BLOCKED_PROBES_JSON), '--report', str(folder / BLOCKED_REPORT_JSON)], stdout=stdout, stderr=stderr, check=False)
     require(result.returncode == 1, f'Contact route expected validation refusal, exit {result.returncode}')
 
 

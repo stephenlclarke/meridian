@@ -8,6 +8,8 @@ from pathlib import Path
 import original_hull_encoding as encoding
 from original_hull_encoding import json_bytes, pin, require
 
+BROKEN_SPAR_RAISED_SHOULDER = "broken spar raised shoulder"
+
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets/fleet/sh015"
 LEGACY_REVISION = "a11fe16924d87d06021816f9037952afcbac08db"
@@ -43,7 +45,7 @@ def local_piece_names(parts, variant):
         name = part["name"]
         if "/service-well-" in name:
             yield f'{variant}: {name.split("/recess-service-strut-",1)[0]}'
-        elif name == "broken spar raised shoulder":
+        elif name == BROKEN_SPAR_RAISED_SHOULDER:
             # The two identical authored labels occur in negative-X, then positive-X order
             # in both R3-owned source lists; do not merge across the spar.
             side = ("negative X","positive X")[ordinary[name]]
@@ -53,7 +55,7 @@ def local_piece_names(parts, variant):
             require(ordinary[name] == 0, f"Unresolved repeated creator name: {name}")
             ordinary[name] += 1
             yield name
-    require(ordinary["broken spar raised shoulder"] == 2, "Changed original shoulder ownership")
+    require(ordinary[BROKEN_SPAR_RAISED_SHOULDER] == 2, "Changed original shoulder ownership")
 
 
 def partition(resource, ownership):
@@ -67,7 +69,7 @@ def partition(resource, ownership):
             start, count = part["vertexStart"], part["vertexCount"]
             require(all(v not in memberships for v in range(start,start+count)), "Overlapping original component")
             memberships.update((v,piece) for v in range(start,start+count))
-            if name.startswith("broken spar raised shoulder"):
+            if name.startswith(BROKEN_SPAR_RAISED_SHOULDER):
                 xs = [p[0] for p in resource[model]["vertices"][start:start+count]]
                 require((max(xs)<0 if "negative" in name else min(xs)>0), "Shoulder side changed")
         tables.append(memberships)

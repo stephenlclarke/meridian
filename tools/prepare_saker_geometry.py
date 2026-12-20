@@ -12,6 +12,10 @@ from encode_goshawk_visual import TEXTURES
 from import_goshawk_envelope_source import components, pin
 
 
+RESOURCE_TOML = 'resource.toml'
+CONTRACT_TOML = 'contract.toml'
+ENGINEERING_JSON = 'engineering.json'
+
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / 'assets/fleet/sh042'
 DETAIL = (1996, 3864, 32)
@@ -24,10 +28,10 @@ LEGACY = 'a11fe16924d87d06021816f9037952afcbac08db'
 NATIVE_PATH = 'fleet-completion-20261019/batch-02-native-lod/SH042-design.toml'
 SOURCE_SHA = '8b64ebb1529abe86018b7b2553c45f961c06f0e0a9182321ec1b528cb0a716c8'
 PINS = {
-    'resource.toml': '94707ec289d9b4b1147158ded2c69fc3fe1225a7686ce53a6b4968b3d16c3b1f',
+    RESOURCE_TOML: '94707ec289d9b4b1147158ded2c69fc3fe1225a7686ce53a6b4968b3d16c3b1f',
     'native-export.json': 'ecf4c8d379c676ef7c309ebfcb1b52870d773f6eabf0d739c0aa99a1a276f689',
-    'contract.toml': '36a903484eb884b1774baf0c18270d99916c54cc1cfa55aad32253284faf4293',
-    'engineering.json': 'f113d1c0b723760cb7755ae51204d89e125bb5c3f8d1cf1f0070eaf96d54fa75',
+    CONTRACT_TOML: '36a903484eb884b1774baf0c18270d99916c54cc1cfa55aad32253284faf4293',
+    ENGINEERING_JSON: 'f113d1c0b723760cb7755ae51204d89e125bb5c3f8d1cf1f0070eaf96d54fa75',
     'finite-dry-source.json': '0ba38f2ab61682ba99c62696c2e22120131ab560018d785ee34f8924ad85358c',
     'LICENSE': '033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766',
 }
@@ -56,22 +60,22 @@ def authenticate(folder):
     raw = {name: (folder / name).read_bytes() for name in PINS}
     for name, data in raw.items():
         require(hashlib.sha256(data).hexdigest() == PINS[name], 'changed SH042 original: ' + name)
-    resource = tomllib.loads(raw['resource.toml'].decode())
-    contract = tomllib.loads(raw['contract.toml'].decode())
+    resource = tomllib.loads(raw[RESOURCE_TOML].decode())
+    contract = tomllib.loads(raw[CONTRACT_TOML].decode())
     export = json.loads(raw['native-export.json'])
     require(resource['id'] == contract['id'] == export['id'] == 'SH042'
             and resource['name'] == contract['name'] == 'Saker', 'wrong original identity')
     require(export['sourcePath'] == contract['source']['geometryFile'] == NATIVE_PATH
             and export['sourceSHA256'] == contract['source']['geometrySHA256'] == SOURCE_SHA
             and export['coordinateUnits'] == 'metres', 'wrong approved Saker metre source')
-    engineering = json.loads(raw['engineering.json'])
+    engineering = json.loads(raw[ENGINEERING_JSON])
     finite = json.loads(raw['finite-dry-source.json'])
     require(engineering['id'] == finite['id'] == 'SH042'
             and engineering['coordinateUnits'] == finite['coordinateUnits'] == 'metres'
             and engineering['metresPerSourceUnit'] == finite['metresPerSourceUnit'] == 1
-            and finite['r3SHA256'] == engineering['contractSHA256'] == PINS['contract.toml']
-            and finite['engineeringSHA256'] == PINS['engineering.json']
-            and finite['resourceSHA256'] == PINS['resource.toml']
+            and finite['r3SHA256'] == engineering['contractSHA256'] == PINS[CONTRACT_TOML]
+            and finite['engineeringSHA256'] == PINS[ENGINEERING_JSON]
+            and finite['resourceSHA256'] == PINS[RESOURCE_TOML]
             and finite['nativeSourceSHA256'] == SOURCE_SHA
             and engineering['detailedSourceSHA256'] == '1bb0ed2db6f14323e84a5073f57f75aef7aea86049fcd608b195146611780547',
             'wrong Saker engineering provenance')

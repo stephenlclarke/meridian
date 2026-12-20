@@ -13,6 +13,9 @@ from encode_goshawk_visual import TEXTURES
 from import_goshawk_envelope_source import components
 from prepare_eagle_cruiser_geometry import encode_visual
 
+PORT_NOZZLE = 'port nozzle'
+STARBOARD_NOZZLE = 'starboard nozzle'
+
 ROOT = Path(__file__).resolve().parents[1]
 ORIGINAL = ROOT / "assets/fleet/sh146"
 INTEGRATION = ROOT / "integration/sh146-merlin"
@@ -32,14 +35,14 @@ SOURCE_HASHES = {'resource.toml': '60f47621ff63c3d728305580f8a357ec0b45caac54d29
 SHAPE_NAMES = ('primary pressure body',
  'port nacelle',
  'port brace',
- 'port nozzle',
- 'port nozzle',
- 'port nozzle',
+ PORT_NOZZLE,
+ PORT_NOZZLE,
+ PORT_NOZZLE,
  'starboard nacelle',
  'starboard brace',
- 'starboard nozzle',
- 'starboard nozzle',
- 'starboard nozzle',
+ STARBOARD_NOZZLE,
+ STARBOARD_NOZZLE,
+ STARBOARD_NOZZLE,
  'canopy',
  'canopy ridge',
  'port service line',

@@ -14,6 +14,8 @@ from encode_goshawk_visual import TEXTURES
 from import_goshawk_envelope_source import components, pin
 
 
+RESOURCE_TOML = 'resource.toml'
+
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / 'assets/fleet/sh026'
 DETAIL = (5764, 8884, 661)
@@ -26,7 +28,7 @@ LEGACY = 'a11fe16924d87d06021816f9037952afcbac08db'
 LEGACY_PATH = 'replacement-hulls/SH026-design.toml'
 SOURCE_SHA = 'd0b3155b579a53d027741e93cae48295749c315447e0891319946f569421dd58'
 PINS = {
-    'resource.toml': 'c76bbee83e1c58ec423a11988b9681794ef2e899c897a09ca1bbe66bb48aefc3',
+    RESOURCE_TOML: 'c76bbee83e1c58ec423a11988b9681794ef2e899c897a09ca1bbe66bb48aefc3',
     'pre-bare-native-export.json': 'f74febcad4a0a8003acc9e0b44a78b8dfbb9ebd2928bb1618e187cfbe87b2a6d',
     'contract.toml': 'f23d79dc0c1a0caf93d36a118fc33db7bc7289eac393f49d0c64795d6aa0972e',
     'LICENSE': '033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766',
@@ -62,7 +64,7 @@ def authenticate(folder):
     raw = {name: (folder / name).read_bytes() for name in PINS}
     for name, data in raw.items():
         require(hashlib.sha256(data).hexdigest() == PINS[name], 'changed SH026 original: ' + name)
-    resource = tomllib.loads(raw['resource.toml'].decode())
+    resource = tomllib.loads(raw[RESOURCE_TOML].decode())
     contract = tomllib.loads(raw['contract.toml'].decode())
     export = json.loads(raw['pre-bare-native-export.json'])
     require(resource['id'] == contract['id'] == export['id'] == 'SH026'
@@ -190,7 +192,7 @@ def prepare(folder):
         'sourceUnits': 'metres', 'metresPerSourceUnit': 1, 'authoringMetresPerOriginalUnit': '1875/262',
         'detail': dict(zip(('vertices', 'faces', 'components'), DETAIL, strict=True), bounds=detail_bounds),
         'native': dict(zip(('vertices', 'faces', 'components'), NATIVE, strict=True), bounds=native_bounds,
-                       faceLimit=512, activeInput='resource.toml'),
+                       faceLimit=512, activeInput=RESOURCE_TOML),
         'historicalNative': {'faces': 2852, 'sourcePath': LEGACY_PATH, 'sourceSha256': SOURCE_SHA},
         'localVentPanelSupports': 139,
         'shapePieces': PIECE_COUNT, 'textures': TEXTURES, 'unmappedMaterialSlot': UNMAPPED,

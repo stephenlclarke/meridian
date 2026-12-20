@@ -13,6 +13,8 @@ from restore_spatial_index import restore_spatial
 from restore_section_control import restore_section_control
 from pathlib import Path
 
+SECTION_ARRANGEMENT_RS = "section_arrangement.rs"
+
 CRATE = Path(__file__).resolve().parents[1]
 REPO = CRATE.parents[1]
 PARENT = "44bb43552432ceb66d8c175e08dc6380ed017273"
@@ -50,7 +52,7 @@ def verify():
     subprocess.run(["python3", "-B", str(CRATE / "tools/verify_live_overlap_source.py")], check=True)
     subprocess.run(["python3", "-B", str(CRATE / "tools/verify_adapter_context_source.py")], check=True)
     context_parent = "41aae99bb2c0e76c21870502349e2bd894aace8f"
-    for relative in ["adapter.rs", "budget.rs", "certificate.rs", "section_arrangement.rs", "sections.rs", "region.rs", "bin/original_five.rs"]:
+    for relative in ["adapter.rs", "budget.rs", "certificate.rs", SECTION_ARRANGEMENT_RS, "sections.rs", "region.rs", "bin/original_five.rs"]:
         snapshot = CRATE / "fixtures/adapter-context-reference" / ("before-" + relative.replace("/", "-"))
         expected = subprocess.check_output(["git", "-C", str(REPO), "show", f"{context_parent}:crates/meridian-geometry/src/{relative}"])
         assert snapshot.read_bytes() == expected
@@ -94,7 +96,7 @@ def verify():
                 }"""
     assert expected.count(old_callback) == 1
     expected = expected.replace(old_callback, new_callback)
-    actual = strip_context(restore_runs("section_arrangement.rs", (CRATE / "src/section_arrangement.rs").read_text()))
+    actual = strip_context(restore_runs(SECTION_ARRANGEMENT_RS, (CRATE / "src/section_arrangement.rs").read_text()))
     actual = actual[actual.index("use crate::exact") :]
     assert normalized(actual) == normalized(expected), "accounted arrangement derivation"
 
@@ -155,7 +157,7 @@ def verify():
     assert new_tests.startswith(old_tests[:old_tests.rfind("}")]), "42 prior tests changed"
     for relative in ["src/section_tests.rs", "src/section_arrangement.rs"]:
         reference = subprocess.check_output(["git", "-C", str(REPO), "show", f"{collection_parent}:crates/meridian-geometry/{relative}"])
-        if relative.endswith("section_arrangement.rs"):
+        if relative.endswith(SECTION_ARRANGEMENT_RS):
             assert normalized(strip_context(restore_runs(Path(relative).name, (CRATE / relative).read_text()))) == normalized(reference.decode())
         else:
             assert (CRATE / relative).read_bytes() == reference

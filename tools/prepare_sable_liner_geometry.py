@@ -11,10 +11,12 @@ import tomllib
 from import_goshawk_envelope_source import components
 
 
+NATIVE_EXPORT_JSON = 'native-export.json'
+
 ASSETS = Path(__file__).resolve().parents[1] / 'assets/fleet/sh012'
 PINS = {
     'resource.toml': '21bc51b0e9526cf85c0b3d825e24e3cb899dbf15ac6dc7ffdd5885f38380b47c',
-    'native-export.json': '91eaa94d9288a1f34bc0b1cd8ffa184035532a355f4214e08109a2e728ea1c38',
+    NATIVE_EXPORT_JSON: '91eaa94d9288a1f34bc0b1cd8ffa184035532a355f4214e08109a2e728ea1c38',
     'native-export-manifest.json': '118b05757dc54096faa15dd79801f38999b87fe9424f1b3513133ead94f71971',
     'contract.toml': 'a59ed199acd7c681bc4e590076b0853d19db9724c777c0aee483878d30fcb0df',
     'LICENSE': '033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766',
@@ -45,7 +47,7 @@ def authenticate(folder):
         require(pin(data)['sha256'] == PINS[name], 'changed SH012 origin: ' + name)
     ship = tomllib.loads(raw['resource.toml'].decode())
     plan = tomllib.loads(raw['contract.toml'].decode())
-    exported = json.loads(raw['native-export.json'])
+    exported = json.loads(raw[NATIVE_EXPORT_JSON])
     manifest = json.loads(raw['native-export-manifest.json'])
     require(ship['id'] == plan['id'] == exported['id'] == 'SH012', 'wrong Sable Liner identity')
     require(ship['name'] == plan['name'] == 'Sable Liner', 'wrong Sable Liner label')
@@ -55,7 +57,7 @@ def authenticate(folder):
     require(exported['sourceSHA256'] == plan['source']['geometrySHA256'] == SOURCE_DIGEST,
             'wrong original design digest')
     require(exported['nativeDesign'] == ship['nativeDesign'], 'native export differs from staged source')
-    expected = dict(pin(raw['native-export.json']), id='SH012', file='SH012.json',
+    expected = dict(pin(raw[NATIVE_EXPORT_JSON]), id='SH012', file='SH012.json',
                     sourcePath=SOURCE_GEOMETRY, sourceSHA256=SOURCE_DIGEST)
     require([r for r in manifest['models'] if r['id'] == 'SH012'] == [expected],
             'native export manifest mismatch')

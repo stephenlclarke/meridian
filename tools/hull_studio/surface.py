@@ -8,6 +8,8 @@ or be used as collision geometry. Overlapping groups are not boolean-unioned.
 from math import hypot, isfinite
 
 
+DEGENERATE_ENVELOPE = "Sampled envelope has no three-dimensional extent"
+
 _RESOLUTION = 6
 _EPSILON = 1e-10
 
@@ -54,15 +56,15 @@ def _initial_simplex(points):
     line = _subtract(points[b], points[a])
     line_length = hypot(*line)
     if line_length <= _EPSILON:
-        raise ValueError("Sampled envelope has no three-dimensional extent")
+        raise ValueError(DEGENERATE_ENVELOPE)
     c = max(range(len(points)), key=lambda i: hypot(*_cross(line, _subtract(points[i], points[a]))))
     normal = _cross(line, _subtract(points[c], points[a]))
     if hypot(*normal) <= _EPSILON * line_length:
-        raise ValueError("Sampled envelope has no three-dimensional extent")
+        raise ValueError(DEGENERATE_ENVELOPE)
     normal = tuple(value / hypot(*normal) for value in normal)
     d = max(range(len(points)), key=lambda i: abs(_dot(normal, _subtract(points[i], points[a]))))
     if abs(_dot(normal, _subtract(points[d], points[a]))) <= _EPSILON:
-        raise ValueError("Sampled envelope has no three-dimensional extent")
+        raise ValueError(DEGENERATE_ENVELOPE)
     return a, b, c, d
 
 

@@ -15,6 +15,8 @@ from encode_goshawk_visual import TEXTURES
 from banteng_art_mesh import group_labels
 from prepare_eagle_cruiser_geometry import encode_visual
 
+RADIAL_STRUCTURAL_COLLAR = "radial structural collar"
+
 ROOT = Path(__file__).resolve().parents[1]
 ORIGINAL = ROOT / "assets/fleet/sh098"
 INTEGRATION = ROOT / "integration/sh098-anoa"
@@ -113,7 +115,7 @@ def load_source():
 def collision_inputs():
     provenance, inputs, resource, references, parts = load_source()
     labels = [group_labels(mesh, records) for mesh, records in zip(references, parts, strict=True)]
-    ordinary = list(dict.fromkeys(label for values in labels for label in values if label[0] != "radial structural collar"))
+    ordinary = list(dict.fromkeys(label for values in labels for label in values if label[0] != RADIAL_STRUCTURAL_COLLAR))
     names = [f"{end} collar span {i+1}" for end in ("aft", "forward") for i in range(COLLAR_SPANS)]
     slots = {label: i for i, label in enumerate(ordinary, len(names))}
     counts = Counter(name for name, _ in ordinary)
@@ -121,13 +123,13 @@ def collision_inputs():
     require(len(names) == len(set(names)) == GROUP_COUNT, "changed Anoa support inventory")
     meshes = []
     for mesh, records, group_names, (major, minor) in zip(references, parts, labels, RING_SAMPLING, strict=True):
-        collars = [record for record in records if record["name"] == "radial structural collar"]
+        collars = [record for record in records if record["name"] == RADIAL_STRUCTURAL_COLLAR]
         require(len(collars) == 2 and all(record["vertexCount"] == major*minor for record in collars),
                 "wrong Anoa collar sampling")
         width = major // COLLAR_SPANS
         members = []
         for i, label in enumerate(group_names):
-            if label[0] == "radial structural collar":
+            if label[0] == RADIAL_STRUCTURAL_COLLAR:
                 index = label[1]-1
                 offset = index*COLLAR_SPANS
                 row = (i-collars[index]["vertexStart"]) // minor

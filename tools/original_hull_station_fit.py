@@ -6,6 +6,8 @@ import struct
 
 from original_hull_encoding import require
 
+SOURCE_VERTICES = "source.vertices"
+
 GUARDED_PADDING_METRES = 0.021
 STATION_SHA = "cd54d30cab638f6b33feacf1fa78c9136f8ce346e8cc6133259bfc0472c259d5"
 PORT_SHA = "31a7ed33803e78ebbe7bb87c0658e47a786e8bba9107d513b2e534ccd30cf71f"
@@ -82,7 +84,7 @@ def verify(assets, root, *, hull, manifest_sha, magic_bytes, counts, piece_count
            channel_minimum, rail_vertex, full_off_minimum=None, additional_channels=()):
     source = json.loads(pinned(assets / "MANIFEST.json", manifest_sha))
     enc = source["encoded"]
-    points_raw = pinned(assets / "source.vertices", enc["source.vertices"]["sha256"])
+    points_raw = pinned(assets / SOURCE_VERTICES, enc[SOURCE_VERTICES]["sha256"])
     faces_raw = pinned(assets / "source-triangles.bin", enc["source-triangles.bin"]["sha256"])
     membership = pinned(assets / "source-piece-membership.bin", enc["source-piece-membership.bin"]["sha256"])
     require(struct.unpack_from("<8sII", points_raw) == (magic_bytes, counts[0][0], counts[1][0]), "Wrong hull fixture")
@@ -104,7 +106,7 @@ def verify(assets, root, *, hull, manifest_sha, magic_bytes, counts, piece_count
     channel_witness = witnesses if additional_channels else witnesses[0]
 
     return station_witness(
-        root, hull=hull, source_sha=enc["source.vertices"]["sha256"], vertices=vertices,
+        root, hull=hull, source_sha=enc[SOURCE_VERTICES]["sha256"], vertices=vertices,
         face_count=len(faces), groups=groups, rail_vertex=rail_vertex,
         aligned_minimum=aligned_minimum, off_minimum=off_minimum, full_off_minimum=full_off_minimum,
         channels={channel_key: channel_witness},

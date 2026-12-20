@@ -13,6 +13,9 @@ from encode_goshawk_visual import TEXTURES
 from import_goshawk_envelope_source import components
 from prepare_eagle_cruiser_geometry import encode_visual
 
+PORT_NOZZLE = 'port nozzle'
+STARBOARD_NOZZLE = 'starboard nozzle'
+
 ROOT = Path(__file__).resolve().parents[1]
 ORIGINAL = ROOT / "assets/fleet/sh133"
 INTEGRATION = ROOT / "integration/sh133-warthog-tanker"
@@ -32,14 +35,14 @@ SOURCE_HASHES = {'resource.toml': 'f51eaa6fffc1861a5d84cd69e62b460ba309f0b337be3
 SHAPE_NAMES = ('pressure body',
  'port outrigger',
  'port rail',
- 'port nozzle',
- 'port nozzle',
- 'port nozzle',
+ PORT_NOZZLE,
+ PORT_NOZZLE,
+ PORT_NOZZLE,
  'starboard outrigger',
  'starboard rail',
- 'starboard nozzle',
- 'starboard nozzle',
- 'starboard nozzle',
+ STARBOARD_NOZZLE,
+ STARBOARD_NOZZLE,
+ STARBOARD_NOZZLE,
  'forward upper deck',
  'aft tank',
  'canopy',

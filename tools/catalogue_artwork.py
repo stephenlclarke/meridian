@@ -8,6 +8,9 @@ import tomllib
 from atomic_asset_output import replace_output
 from import_goshawk_envelope_source import components
 
+CONTRACT_TOML = "contract.toml"
+ENGINEERING_JSON = "engineering.json"
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -18,14 +21,14 @@ def checked_inputs(manifest):
         raise ValueError("Invalid original catalogue identity")
     folder = ROOT / "assets/fleet" / identity.lower()
     raw = {}
-    for name in ("resource.toml", "native-export.json", "contract.toml", "LICENSE", "engineering.json"):
-        if name == "engineering.json" and name not in receipt["inputs"]:
+    for name in ("resource.toml", "native-export.json", CONTRACT_TOML, "LICENSE", ENGINEERING_JSON):
+        if name == ENGINEERING_JSON and name not in receipt["inputs"]:
             continue
         raw[name] = (folder/name).read_bytes()
         if hashlib.sha256(raw[name]).hexdigest() != receipt["inputs"][name]["sha256"]:
             raise ValueError(f"Changed {identity} input {name}")
     source = tomllib.loads(raw["resource.toml"].decode())
-    contract = tomllib.loads(raw["contract.toml"].decode())
+    contract = tomllib.loads(raw[CONTRACT_TOML].decode())
     native = json.loads(raw["native-export.json"])
     if not (identity == source["id"] == contract["id"] == native["id"]
             and source["name"] == contract["name"] == receipt["name"]
@@ -35,10 +38,10 @@ def checked_inputs(manifest):
     if native.get("coordinateUnits") == "metres":
         scale = 1
     else:
-        physical = json.loads(raw["engineering.json"])
+        physical = json.loads(raw[ENGINEERING_JSON])
         scale = float(Fraction(physical["metresPerSourceUnitExact"]))
         if not (physical["id"] == identity and physical["metresPerSourceUnit"] == scale
-                and physical["contractSHA256"] == receipt["inputs"]["contract.toml"]["sha256"]
+                and physical["contractSHA256"] == receipt["inputs"][CONTRACT_TOML]["sha256"]
                 and physical["detailedSourceSHA256"] == native["sourceSHA256"]):
             raise ValueError("Calibration does not match this geometry")
     return receipt, source, native, scale, raw["LICENSE"].decode()

@@ -18,14 +18,17 @@ from showroom_bundle import showroom_executable
 from surface import envelope_view
 
 
+JAVASCRIPT_CONTENT_TYPE = "text/javascript; charset=utf-8"
+API_EXPORT = "/api/export"
+
 MAX_UPLOAD_BYTES = 64 * 1024 * 1024 + 32
 WEB_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/index.html": ("index.html", "text/html; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
-    "/app.js": ("app.js", "text/javascript; charset=utf-8"),
-    "/geometry.js": ("geometry.js", "text/javascript; charset=utf-8"),
-    "/viewer.js": ("viewer.js", "text/javascript; charset=utf-8"),
+    "/app.js": ("app.js", JAVASCRIPT_CONTENT_TYPE),
+    "/geometry.js": ("geometry.js", JAVASCRIPT_CONTENT_TYPE),
+    "/viewer.js": ("viewer.js", JAVASCRIPT_CONTENT_TYPE),
 }
 CONTENT_SECURITY_POLICY = (
     "default-src 'self'; object-src 'none'; base-uri 'none'; "
@@ -230,7 +233,7 @@ class StudioRequest(BaseHTTPRequestHandler):
                     remaining -= len(block)
             return self.respond(403, encode({"error": "Use the local Studio address"}))
         route = urlsplit(self.path).path
-        if route not in ("/api/build", "/api/export", "/api/quit", "/api/showroom"):
+        if route not in ("/api/build", API_EXPORT, "/api/quit", "/api/showroom"):
             return self.respond(404, encode({"error": "Unknown operation"}))
         if self.headers.get_content_type() != "application/json":
             return self.respond(415, encode({"error": "Send a JSON definition"}))
@@ -250,7 +253,7 @@ class StudioRequest(BaseHTTPRequestHandler):
             if not isinstance(body, dict) or set(body) != {"definition"}:
                 raise ValueError("Expected an object with a definition field")
             definition = body["definition"]
-            if route == "/api/export":
+            if route == API_EXPORT:
                 flight_export_definition(definition)
             package, report = build(definition, self.server.validator)
             if route == "/api/showroom":
@@ -266,7 +269,7 @@ class StudioRequest(BaseHTTPRequestHandler):
             return self.respond(422, encode({"error": str(error)}))
         except (OSError, RuntimeError) as error:
             return self.respond(503, encode({"error": str(error)}))
-        if route == "/api/export":
+        if route == API_EXPORT:
             return self.respond(200, encode(package), attachment=True)
         inspect_surface(package, report)
         self.respond(200, encode({"package": package, "report": report}))

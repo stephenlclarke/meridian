@@ -13,6 +13,8 @@ import tomllib
 from import_goshawk_envelope_source import components
 
 
+NATIVE_SOURCE_JSON = 'native-source.json'
+
 ASSETS = Path(__file__).resolve().parents[1] / 'assets/fleet/sh009'
 LEGACY_REVISION = 'a11fe16924d87d06021816f9037952afcbac08db'
 PINS = {
@@ -20,7 +22,7 @@ PINS = {
         'Sources/L337Core/Resources/Ships/SH009.toml',
         '4fc835b6f40c1b7751ff8c03940c0501ce7c445b1bd0be95f15651a174c67552',
     ),
-    'native-source.json': (
+    NATIVE_SOURCE_JSON: (
         'Sources/L337Core/Resources/OriginalFleetShowroomModels/SH009.json',
         'bb4b2f9bf1b5ad045feceb3692fabfa81334d1cd559bfd54447cd5e625af7abe',
     ),
@@ -64,7 +66,7 @@ def authenticate(folder):
 
     staged = tomllib.loads(raw['resource.toml'].decode(), parse_float=Decimal)
     contract = tomllib.loads(raw['contract.toml'].decode(), parse_float=Decimal)
-    exported = json.loads(raw['native-source.json'], parse_float=Decimal)
+    exported = json.loads(raw[NATIVE_SOURCE_JSON], parse_float=Decimal)
     manifest = json.loads(raw['native-export-manifest.json'])
     check(staged['id'] == contract['id'] == exported['id'] == 'SH009', 'wrong source identity')
     check(staged['name'] == contract['name'] == 'Goshawk Mk II', 'wrong hull name')
@@ -74,7 +76,7 @@ def authenticate(folder):
     check(contract['source']['geometrySHA256'] == exported['sourceSHA256'] == SOURCE_PROPOSAL_SHA,
           'native original source digest mismatch')
     rows = [row for row in manifest['models'] if row['id'] == 'SH009']
-    expected_export = dict(pin(raw['native-source.json']), id='SH009', file='SH009.json',
+    expected_export = dict(pin(raw[NATIVE_SOURCE_JSON]), id='SH009', file='SH009.json',
                            sourcePath=SOURCE_PROPOSAL, sourceSHA256=SOURCE_PROPOSAL_SHA)
     check(rows == [expected_export], 'native export manifest did not bind the original')
     check('30000000/3186991' in staged['geometryContext'], 'different adopted metre calibration')

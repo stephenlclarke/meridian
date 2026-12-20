@@ -14,6 +14,11 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 
+BUILD_IDENTITY_JSON = "BUILD-IDENTITY.json"
+STUDIO_RUNTIME_MANIFEST_JSON = "STUDIO-RUNTIME-MANIFEST.json"
+SOURCE_NOTICE_INVENTORY_JSON = "SOURCE-NOTICE-INVENTORY.json"
+APPLEDOUBLE_PREFIX = "__MACOSX/"
+
 TAG = "v0.12.0-preview.1"
 APPROVAL = "PREVIEW12-APPROVED-INVENTORY.json"
 ROOT = "Meridian Preview 12"
@@ -27,8 +32,8 @@ STAPLER = "/usr/bin/xcrun"
 GATEKEEPER = "/usr/sbin/spctl"
 TEAM = "4MEB7MUTAV"
 AUTHORITY = "Developer ID Application: Steve Clarke (4MEB7MUTAV)"
-MAC_TOP = {FLEET, MEDUSA, STUDIO, "Read Me.txt", "BUILD-IDENTITY.json", "Documentation",
-           "Source", "STUDIO-RUNTIME-MANIFEST.json", "SOURCE-NOTICE-INVENTORY.json"}
+MAC_TOP = {FLEET, MEDUSA, STUDIO, "Read Me.txt", BUILD_IDENTITY_JSON, "Documentation",
+           "Source", STUDIO_RUNTIME_MANIFEST_JSON, SOURCE_NOTICE_INVENTORY_JSON}
 WINDOWS_STUDIO = "Meridian Hull Studio"
 WINDOWS_GAME = "bin/meridian-desktop.exe"
 WINDOWS_STUDIO_EXE = f"{WINDOWS_STUDIO}/Meridian Hull Studio.exe"
@@ -159,7 +164,7 @@ def _check_logical_path(name, platform):
 
 def _check_links(members, links):
     studio_root = [ROOT, STUDIO]
-    logical = {name.removesuffix("/") for name in members if not name.startswith("__MACOSX/")}
+    logical = {name.removesuffix("/") for name in members if not name.startswith(APPLEDOUBLE_PREFIX)}
     non_directories = {name for name, row in members.items() if row["kind"] != "directory"}
     for name in logical:
         for parent in PurePosixPath(name).parents:
@@ -194,9 +199,9 @@ def _check_links(members, links):
 
 
 def _check_appledouble(members):
-    logical = {name.removesuffix("/") for name in members if not name.startswith("__MACOSX/")}
+    logical = {name.removesuffix("/") for name in members if not name.startswith(APPLEDOUBLE_PREFIX)}
     for name, row in members.items():
-        if not name.startswith("__MACOSX/") or row["kind"] == "directory":
+        if not name.startswith(APPLEDOUBLE_PREFIX) or row["kind"] == "directory":
             continue
         parts = _member_name(name)[1:]
         if not parts[-1].startswith("._") or row["kind"] != "file":
@@ -248,7 +253,7 @@ def verify_inventory(archive, platform, approval):
             elif kind == "file":
                 with bundle.open(info) as stream:
                     sha = hashlib.file_digest(stream, "sha256").hexdigest()
-                if name.startswith("__MACOSX/"):
+                if name.startswith(APPLEDOUBLE_PREFIX):
                     with bundle.open(info) as stream:
                         if stream.read(8) != b"\x00\x05\x16\x07\x00\x02\x00\x00" or info.file_size < 26:
                             raise ValueError(f"Invalid Preview 12 AppleDouble header: {name}")
@@ -315,13 +320,13 @@ def _verify_mac_layout(members, compiled):
     for app in (FLEET, MEDUSA):
         _required_file(files, f"{app}/Contents/MacOS/Meridian")
     _required_file(files, MAC_VALIDATOR)
-    for name in ("Read Me.txt", "BUILD-IDENTITY.json", "STUDIO-RUNTIME-MANIFEST.json", "SOURCE-NOTICE-INVENTORY.json"):
+    for name in ("Read Me.txt", BUILD_IDENTITY_JSON, STUDIO_RUNTIME_MANIFEST_JSON, SOURCE_NOTICE_INVENTORY_JSON):
         _required_file(files, name)
 
 
 def _extract_inventory(scratch, members, links):
     expected = {name.removesuffix("/"): row for name, row in members.items()
-                if not name.startswith("__MACOSX/")}
+                if not name.startswith(APPLEDOUBLE_PREFIX)}
     expected_dirs = {name for name, row in expected.items() if row["kind"] == "directory"}
     for name in expected:
         expected_dirs.update(parent.as_posix() for parent in PurePosixPath(name).parents if parent.as_posix() != ".")
@@ -396,7 +401,7 @@ def _verify_mac_bundle(app, identifier, executable, top_level):
 
 def _verify_mac_identity(scratch, commit, tree, compiled):
     wrapper = scratch / ROOT
-    identity = _json((wrapper / "BUILD-IDENTITY.json").read_bytes())
+    identity = _json((wrapper / BUILD_IDENTITY_JSON).read_bytes())
     if (identity.get("protectedReleaseSource"), identity.get("protectedSourceTree"), identity.get("compiledSource")) != (commit, tree, compiled) or identity.get("version") != "0.12.0" or identity.get("build") != 12:
         raise ValueError("Preview 12 Mac wrapper identity differs from release source")
     apps = identity.get("apps", {})
@@ -493,7 +498,7 @@ def _expected_source_notices(commit):
 
 def _verify_source_notices(bundle, members, platform, commit, tree, source_notices=None):
     files = _files(members)
-    name = "SOURCE-NOTICE-INVENTORY.json"
+    name = SOURCE_NOTICE_INVENTORY_JSON
     _required_file(files, name)
     inventory = _json(_read_member(bundle, name))
     if inventory.get("status") != "EXACT_SOURCE_INVENTORY" or inventory.get("sourceTrees") != {commit: tree}:
@@ -522,7 +527,7 @@ def _runtime_mode(value):
 
 def _verify_studio_runtime(bundle, members, platform, commit, tree, compiled):
     files = _files(members)
-    name = "STUDIO-RUNTIME-MANIFEST.json"
+    name = STUDIO_RUNTIME_MANIFEST_JSON
     _required_file(files, name)
     manifest = _json(_read_member(bundle, name))
     studio = STUDIO if platform == "macos" else WINDOWS_STUDIO
@@ -599,7 +604,7 @@ def _windows_launcher(command):
 
 def _verify_windows_identity(bundle, members, commit, tree, compiled, run):
     files = _files(members)
-    for name in ("Launch Meridian.cmd", "Launch Medusa Preview.cmd", "Launch Hull Studio.cmd", "SOURCE-IDENTITY.json", "SOURCE-NOTICE-INVENTORY.json", "STUDIO-RUNTIME-MANIFEST.json"):
+    for name in ("Launch Meridian.cmd", "Launch Medusa Preview.cmd", "Launch Hull Studio.cmd", "SOURCE-IDENTITY.json", SOURCE_NOTICE_INVENTORY_JSON, STUDIO_RUNTIME_MANIFEST_JSON):
         _required_file(files, name)
     exe_paths = {name for name in files if name.casefold().endswith(".exe")}
     if exe_paths != WINDOWS_EXECUTABLES:
