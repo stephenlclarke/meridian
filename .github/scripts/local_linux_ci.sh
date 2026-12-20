@@ -3,7 +3,9 @@ set -euo pipefail
 
 # Run a command in the isolated guest without forwarding the host environment.
 guest() {
-  limactl --tty=false shell --preserve-env=false --workdir "$1" "$VM" "${@:2}"
+  local workdir=$1
+  shift
+  limactl --tty=false shell --preserve-env=false --workdir "$workdir" "$VM" "$@"
 }
 
 # Send the current commit and its complete tree without publishing any refs.

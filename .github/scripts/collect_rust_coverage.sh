@@ -9,10 +9,10 @@ cargo llvm-cov clean --workspace
 cargo test --workspace --locked 2>&1 | tee coverage/rust-tests.log
 cargo build --locked -p meridian-desktop --bin meridian-desktop --example inspect_commander
 target_dir="$CARGO_LLVM_COV_TARGET_DIR"
-test "$target_dir" = "$PWD/target"
+[[ "$target_dir" = "$PWD/target" ]]
 mapfile -t lavapipe < <(dpkg -L mesa-vulkan-drivers | grep -E '/lvp_icd(\.[^.]+)?\.json$')
-test "${#lavapipe[@]}" -eq 1
-test -f "${lavapipe[0]}"
+[[ "${#lavapipe[@]}" -eq 1 ]]
+[[ -f "${lavapipe[0]}" ]]
 VK_DRIVER_FILES="${lavapipe[0]}" VK_ICD_FILENAMES="${lavapipe[0]}" WINIT_X11_SCALE_FACTOR=1 \
   xvfb-run --auto-servernum --error-file=coverage/xvfb.log \
   --server-args="-screen 0 1600x900x24 -dpi 96 -nolisten tcp -noreset" \
@@ -23,8 +23,8 @@ llvm_bin="$(rustc --print target-libdir)/../bin"
 "$llvm_bin/llvm-cov" export "$target_dir/debug/meridian-desktop" \
   -instr-profile=coverage/native/desktop.profdata -format=lcov > coverage/native/desktop.lcov
 mule_profiles=(coverage/native/desktop-mule-*.profraw)
-test "${#mule_profiles[@]}" -eq 1
-test -s "${mule_profiles[0]}"
+[[ "${#mule_profiles[@]}" -eq 1 ]]
+[[ -s "${mule_profiles[0]}" ]]
 "$llvm_bin/llvm-profdata" merge -sparse "${mule_profiles[0]}" \
   -o coverage/native/mule-desktop.profdata
 "$llvm_bin/llvm-cov" export "$target_dir/debug/meridian-desktop" \

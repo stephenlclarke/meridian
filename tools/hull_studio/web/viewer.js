@@ -74,7 +74,8 @@ export class HullViewer {
     canvas.addEventListener('contextmenu', event => event.preventDefault());
     canvas.addEventListener('wheel', event => {
       event.preventDefault();
-      const units = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 160 : 1;
+      const pixelsPerUnit = [1, 16, 160];
+      const units = pixelsPerUnit[event.deltaMode] ?? 1;
       this.zoom(Math.exp(-clamp(event.deltaY * units, -800, 800) * 0.0015));
     }, { passive: false });
     canvas.addEventListener('keydown', event => {
@@ -146,7 +147,8 @@ export class HullViewer {
       outline.setTransform(layer.width / this.width, 0, 0, layer.height / this.height, 0, 0);
       outline.clearRect(0, 0, this.width, this.height);
     }
-    outline.strokeStyle = large ? '#49dbe0' : this.layers.original ? '#49dbe064' : '#49dbe0c0';
+    const overlayColor = this.layers.original ? '#49dbe064' : '#49dbe0c0';
+    outline.strokeStyle = large ? '#49dbe0' : overlayColor;
     outline.lineWidth = 0.65;
     outline.lineJoin = 'round';
     for (let start = 0; start < faces.length; start += batchSize) {
@@ -183,10 +185,10 @@ export class HullViewer {
     ctx.lineJoin = 'round';
     const edges = sorted.length < 5500;
     for (const face of sorted) {
-      const [a, b, c] = face.points;
+      const [origin, next, end] = face.points;
       ctx.beginPath();
-      ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.closePath();
-      const normal = cross(sub(b, a), sub(c, a));
+      ctx.moveTo(origin[0], origin[1]); ctx.lineTo(next[0], next[1]); ctx.lineTo(end[0], end[1]); ctx.closePath();
+      const normal = cross(sub(next, origin), sub(end, origin));
       const length = Math.hypot(...normal);
       const light = length > 0 ? Math.abs((normal[0] * -0.18 + normal[1] * -0.33 + normal[2] * 0.9) / length) : 0.35;
       const tint = face.color ?? [128, 146, 159];
@@ -214,7 +216,9 @@ export class HullViewer {
     ctx.font = '11px system-ui, sans-serif';
     for (const path of this.scene.paths) {
       const a = this.project(path.start), b = this.project(path.end);
-      const color = path.passed === true ? '#6bda91' : path.passed === false ? '#ff8881' : '#ffb72e';
+      let color = '#ffb72e';
+      if (path.passed === true) color = '#6bda91';
+      else if (path.passed === false) color = '#ff8881';
       if (path.radius > 0) {
         ctx.beginPath(); this.line(a, b); ctx.strokeStyle = `${color}19`;
         ctx.lineWidth = Math.max(1, path.radius * this.scale * 2); ctx.stroke();
