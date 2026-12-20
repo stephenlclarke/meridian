@@ -378,41 +378,7 @@ fn topology(hull: &Hull, b: &mut Budget) -> Result<(), Failure> {
     }
     for sectors in links.values() {
         b.guard(128 * hull.triangles().len() + 24 * sectors.len() + 64)?;
-        let mut graph: BTreeMap<Point3, Vec<Point3>> = BTreeMap::new();
-        for [a, c] in sectors {
-            b.step(2)?;
-            tree_work(graph.len(), b)?;
-            graph.entry(a.clone()).or_default().push(c.clone());
-            tree_work(graph.len(), b)?;
-            graph.entry(c.clone()).or_default().push(a.clone());
-        }
-        b.step(graph.len() as u64)?;
-        if graph.values().any(|v| v.len() != 2) {
-            return Err(failed(b, "complete candidate link is not a cycle"));
-        }
-        let first = graph
-            .keys()
-            .next()
-            .ok_or_else(|| failed(b, "empty complete candidate link"))?;
-        let mut pending = vec![first.clone()];
-        let mut seen = BTreeSet::new();
-        while let Some(p) = pending.pop() {
-            b.step(1)?;
-            tree_work(seen.len(), b)?;
-            if seen.insert(p.clone()) {
-                tree_work(graph.len(), b)?;
-                for q in &graph[&p] {
-                    b.step(1)?;
-                    tree_work(seen.len(), b)?;
-                    if !seen.contains(q) {
-                        pending.push(q.clone());
-                    }
-                }
-            }
-        }
-        if seen.len() != graph.len() {
-            return Err(failed(b, "complete candidate link has disconnected sheets"));
-        }
+        audit_closed_vertex_link(sectors, b)?;
     }
     if volume <= integer(0) || &volume != hull.exact_volume() {
         return Err(failed(
@@ -422,6 +388,45 @@ fn topology(hull: &Hull, b: &mut Budget) -> Result<(), Failure> {
     }
     Ok(())
 }
+fn audit_closed_vertex_link(sectors: &[[Point3; 2]], b: &mut Budget) -> Result<(), Failure> {
+    let mut graph: BTreeMap<Point3, Vec<Point3>> = BTreeMap::new();
+    for [a, c] in sectors {
+        b.step(2)?;
+        tree_work(graph.len(), b)?;
+        graph.entry(a.clone()).or_default().push(c.clone());
+        tree_work(graph.len(), b)?;
+        graph.entry(c.clone()).or_default().push(a.clone());
+    }
+    b.step(graph.len() as u64)?;
+    if graph.values().any(|v| v.len() != 2) {
+        return Err(failed(b, "complete candidate link is not a cycle"));
+    }
+    let first = graph
+        .keys()
+        .next()
+        .ok_or_else(|| failed(b, "empty complete candidate link"))?;
+    let mut pending = vec![first.clone()];
+    let mut seen = BTreeSet::new();
+    while let Some(p) = pending.pop() {
+        b.step(1)?;
+        tree_work(seen.len(), b)?;
+        if seen.insert(p.clone()) {
+            tree_work(graph.len(), b)?;
+            for q in &graph[&p] {
+                b.step(1)?;
+                tree_work(seen.len(), b)?;
+                if !seen.contains(q) {
+                    pending.push(q.clone());
+                }
+            }
+        }
+    }
+    if seen.len() != graph.len() {
+        return Err(failed(b, "complete candidate link has disconnected sheets"));
+    }
+    Ok(())
+}
+
 fn remaining_limits(operations: u64, held: usize) -> Result<Limits, Failure> {
     let original = Limits::default();
     let operations = original.operations.checked_sub(operations).ok_or(Failure {
