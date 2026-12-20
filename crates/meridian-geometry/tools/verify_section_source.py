@@ -1,4 +1,5 @@
 """Verify source identities only; does not execute geometry or a compiler."""
+from contextlib import contextmanager
 import hashlib
 import gzip
 import json
@@ -14,6 +15,7 @@ from restore_section_control import restore_section_control
 from pathlib import Path
 
 SECTION_ARRANGEMENT_RS = "section_arrangement.rs"
+SECTION_REPLAY_REVISION = "a92cbd4ff2726db421f6774e4737fed8aab60f0d"
 
 CRATE = Path(__file__).resolve().parents[1]
 REPO = CRATE.parents[1]
@@ -178,8 +180,9 @@ def verify():
     print(json.dumps({"status": "PASS_SOURCE_ONLY", "parent": PARENT, "currentRustTests": tests, "compilerOrGeometryExecuted": False}))
 
 
-def verify_historical_section_source():
-    revision = "a92cbd4ff2726db421f6774e4737fed8aab60f0d"
+@contextmanager
+def historical_section_checkout():
+    revision = SECTION_REPLAY_REVISION
     crate_path = "crates/meridian-geometry"
     tree = "f1d806ed23fc4061086be3f1609942c0f4892de6"
     git = ["git", "-C", str(REPO)]
@@ -205,10 +208,15 @@ def verify_historical_section_source():
                 relative = fixture.relative_to(archived)
                 if fixture.read_bytes() != (CRATE / relative).read_bytes():
                     raise ValueError(f"Historical section fixture bytes changed: {relative}")
-        print(f"Replaying the historical 92-test source checks at {revision}.", flush=True)
         env = dict(os.environ, GIT_DIR=git_dir)
         env.pop("GIT_WORK_TREE", None)
         env.pop("PYTHONOPTIMIZE", None)
+        yield archived, env
+
+
+def verify_historical_section_source():
+    with historical_section_checkout() as (archived, env):
+        print(f"Replaying the historical 92-test source checks at {SECTION_REPLAY_REVISION}.", flush=True)
         subprocess.run([sys.executable, "-B", str(archived / "tools" / Path(__file__).name)],
                        env=env, check=True)
 
