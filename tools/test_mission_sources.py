@@ -91,6 +91,18 @@ class SharedMissionNoticeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "effective vendor manifest differs"):
             VERIFIER.verify_shared_lock()
 
+    def test_vendor_classification_requires_each_locked_path_package_once(self):
+        data = json.loads(self.classification_path.read_bytes())
+        packages = data["packages"]
+        removed = next(package for package in packages if package["name"] == "mlua")
+        incomplete = [package for package in packages if package is not removed]
+        for changed in (incomplete, packages + [removed]):
+            with self.subTest(count=len(changed)):
+                data["packages"] = changed
+                self.classification_path.write_text(json.dumps(data), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "vendor classification identities differ"):
+                    VERIFIER.verify_shared_lock()
+
     def test_changed_maintained_allocator_source_refuses(self):
         path = self.root / CRATE / "vendor/mlua/src/memory.rs"
         path.write_bytes(path.read_bytes() + b"\n// fixture mutation\n")

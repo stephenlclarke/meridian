@@ -73,8 +73,12 @@ def verify_shared_lock() -> dict:
         if sha(path.read_bytes()) != member['manifestSHA256']:
             raise ValueError('Shared-lock workspace manifest changed: ' + member['name'])
     references = 0
+    vendored = {}
     for dependency in catalogue['dependencies']:
-        original = lock_ids[(dependency['name'], dependency['version'])]
+        identity = (dependency['name'], dependency['version'])
+        original = lock_ids[identity]
+        if 'source' not in original:
+            vendored[identity] = dependency
         if original.get('source', '').startswith('registry+'):
             if dependency['source'] != original['source'] or dependency['archive']['sha256'] != original['checksum']:
                 raise ValueError('Shared-lock archive/source identity differs')
@@ -84,22 +88,24 @@ def verify_shared_lock() -> dict:
                 if sha(data) != item['sha256'] or len(data) != item.get('bytes', len(data)):
                     raise ValueError('Shared-lock retained evidence changed: ' + item['file'])
                 references += 1
-    verify_vendor_catalogue(workspace, catalogue["dependencies"])
+    verify_vendor_catalogue(workspace, vendored)
     return {'lockIdentities': len(lock_ids), 'thirdPartyPackages': len(catalogue['dependencies']),
             'retainedReferences': references, 'scope': 'Factual source/notice custody, not legal or execution clearance'}
 
 
-def verify_vendor_catalogue(workspace, dependencies):
+def verify_vendor_catalogue(workspace, vendored):
     classification = read_json(ROOT / 'notices/shared-lock/VENDOR-CLASSIFICATION.json')
     patch = contained(ROOT, 'vendor/meridian.patch')
     if sha(patch.read_bytes()) != classification['patchSHA256']:
         raise ValueError('Shared-lock vendor patch differs')
-    dependencies = {(item['name'], item['version']): item for item in dependencies}
-    for package in classification['packages']:
-        identity = (package['name'], package['version'])
-        dependency = dependencies.get(identity)
+    packages = classification['packages']
+    classified = {(package['name'], package['version']): package for package in packages}
+    if len(classified) != len(packages) or classified.keys() != vendored.keys():
+        raise ValueError('Shared-lock vendor classification identities differ')
+    for identity, package in classified.items():
+        dependency = vendored[identity]
         manifest = contained(ROOT, f'vendor/{package["name"]}/Cargo.toml')
-        if dependency is None or sha(manifest.read_bytes()) != dependency['effectiveManifestSHA256']:
+        if sha(manifest.read_bytes()) != dependency.get('effectiveManifestSHA256'):
             raise ValueError('Shared-lock effective vendor manifest differs: ' + package['name'])
         for item in package['files']:
             if sha(contained(workspace, item['path']).read_bytes()) != item['sha256']:
