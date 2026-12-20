@@ -33,26 +33,29 @@ def normalized(value):
 
 
 def verify():
-    subprocess.run(["python3", "-B", str(CRATE / "tools/verify_exact_leaf_tests_source.py")], check=True)
-    subprocess.run(["python3", "-B", str(CRATE / "tools/verify_exact_leaf_source.py")], check=True)
-    subprocess.run(["python3", "-B", str(CRATE / "tools/verify_vertex_dispatch_source.py")], check=True)
-    subprocess.run(["python3", "-B", str(CRATE / "tools/verify_vertex_distances_source.py")], check=True)
-    subprocess.run(["python3", "-B", str(CRATE / "tools/verify_section_control_source.py")], check=True)
-    subprocess.run(["python3", "-B", str(CRATE / "tools/verify_separated_sections_source.py")], check=True)
-    subprocess.run(["python3", "-B", str(CRATE / "tools/verify_cell_index_source.py")], check=True)
-    subprocess.run(["python3", "-B", str(CRATE / "tools/verify_face_contact_source.py")], check=True)
-    subprocess.run(["python3", "-B", str(CRATE / "tools/verify_convex_sections_source.py")], check=True)
-    subprocess.run(["python3", "-B", str(CRATE / "tools/verify_source_work_refusal_source.py")], check=True)
-    subprocess.run(["python3", "-B", str(CRATE / "tools/verify_source_work_source.py")], check=True)
-    subprocess.run(["python3", "-B", str(CRATE / "tools/verify_interior_accounting_source.py")], check=True)
-    subprocess.run(["python3", "-B", str(CRATE / "tools/verify_strict_interior_source.py")], check=True)
-    subprocess.run(["python3", "-B", str(CRATE / "tools/verify_spatial_index_source.py")], check=True)
-    subprocess.run(["python3", "-B", str(CRATE / "tools/verify_parity_index_source.py")], check=True)
-    subprocess.run(["python3", "-B", str(CRATE / "tools/verify_proved_visits_source.py")], check=True)
-    subprocess.run(["python3", "-B", str(CRATE / "tools/verify_incremental_run_source.py")], check=True)
-    subprocess.run(["python3", "-B", str(CRATE / "tools/verify_live_runs_source.py")], check=True)
-    subprocess.run(["python3", "-B", str(CRATE / "tools/verify_live_overlap_source.py")], check=True)
-    subprocess.run(["python3", "-B", str(CRATE / "tools/verify_adapter_context_source.py")], check=True)
+    for verifier in (
+        "verify_exact_leaf_tests_source.py",
+        "verify_exact_leaf_source.py",
+        "verify_vertex_dispatch_source.py",
+        "verify_vertex_distances_source.py",
+        "verify_section_control_source.py",
+        "verify_separated_sections_source.py",
+        "verify_cell_index_source.py",
+        "verify_face_contact_source.py",
+        "verify_convex_sections_source.py",
+        "verify_source_work_refusal_source.py",
+        "verify_source_work_source.py",
+        "verify_interior_accounting_source.py",
+        "verify_strict_interior_source.py",
+        "verify_spatial_index_source.py",
+        "verify_parity_index_source.py",
+        "verify_proved_visits_source.py",
+        "verify_incremental_run_source.py",
+        "verify_live_runs_source.py",
+        "verify_live_overlap_source.py",
+        "verify_adapter_context_source.py",
+    ):
+        subprocess.run([sys.executable, "-B", str(CRATE / "tools" / verifier)], check=True)
     context_parent = "41aae99bb2c0e76c21870502349e2bd894aace8f"
     for relative in ["adapter.rs", "budget.rs", "certificate.rs", SECTION_ARRANGEMENT_RS, "sections.rs", "region.rs", "bin/original_five.rs"]:
         snapshot = CRATE / "fixtures/adapter-context-reference" / ("before-" + relative.replace("/", "-"))
