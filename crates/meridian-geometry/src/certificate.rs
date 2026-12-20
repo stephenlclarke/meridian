@@ -1792,6 +1792,12 @@ impl FacetWitness {
         if self.classified_cells.is_empty() || self.output_triangles.is_empty() {
             return Err(b.fail(FailureKind::InvalidWitness, "empty facet witness"));
         }
+        let expected = self.verify_classified_cells(source, b)?;
+        self.verify_region_coverage(source, &expected, b)?;
+        self.verify_physical_contacts(source, b)
+    }
+
+    fn verify_classified_cells(&self, source: &Facet, b: &mut Budget) -> Result<Rational, Failure> {
         let mut expected = integer(0);
         for cell in &self.classified_cells {
             if area(cell, b)? <= integer(0) {
@@ -1822,6 +1828,15 @@ impl FacetWitness {
                 "classified witness area mismatch",
             ));
         }
+        Ok(expected)
+    }
+
+    fn verify_region_coverage(
+        &self,
+        source: &Facet,
+        expected: &Rational,
+        b: &mut Budget,
+    ) -> Result<(), Failure> {
         let mut overlap = integer(0);
         let mut actual = integer(0);
         for (i, triangle) in self.output_triangles.iter().enumerate() {
@@ -1853,12 +1868,16 @@ impl FacetWitness {
                 }
             }
         }
-        if actual != expected || overlap != expected {
+        if &actual != expected || &overlap != expected {
             return Err(b.fail(
                 FailureKind::InvalidWitness,
                 "incomplete mutual exact region coverage",
             ));
         }
+        Ok(())
+    }
+
+    fn verify_physical_contacts(&self, source: &Facet, b: &mut Budget) -> Result<(), Failure> {
         let stars = b.with_retained(3 * self.protected_points.len(), |budget| {
             let mut protected = BTreeSet::new();
             for point in &self.protected_points {
@@ -2075,80 +2094,102 @@ fn audit_sheet_group<'a>(
         let first = face_at(i);
         for j in i + 1..count {
             let second = face_at(j);
-            let first_id = first.id();
-            let second_id = second.id();
-            b.at(first_id);
-            b.state([
-                first_id.component as usize,
-                first_id.facet as usize,
-                second_id.component as usize,
-                second_id.facet as usize,
-                0,
-                0,
-                0,
-                0,
-            ]);
-            b.step(1)?;
-            let separated = (0..3).any(|k| {
-                let a = first.vertices().each_ref().map(|v| v.point[k].clone());
-                let c = second.vertices().each_ref().map(|v| v.point[k].clone());
-                a.iter().max() < c.iter().min() || c.iter().max() < a.iter().min()
-            });
-            if separated {
-                continue;
-            }
-            let parallel = cross(first.normal(), second.normal())
-                .iter()
-                .all(Zero::is_zero);
-            if parallel {
-                if !first.distance(&second.vertices()[0].point).is_zero() {
-                    continue;
-                }
-                let mut a = first.domain().to_vec();
-                let mut c = second
-                    .vertices()
-                    .iter()
-                    .map(|v| project(&v.point, first.axis()))
-                    .collect::<Vec<_>>();
-                if area(&a, b)?.is_negative() {
-                    a.reverse();
-                }
-                if area(&c, b)?.is_negative() {
-                    c.reverse();
-                }
-                if !intersection_area(&a, &c, b)?.is_zero() {
+            audit_sheet_pair(first, second, b)?;
+        }
+    }
+    Ok(())
+}
+
+fn audit_sheet_pair(first: &Facet, second: &Facet, b: &mut Budget) -> Result<(), Failure> {
+    let first_id = first.id();
+    let second_id = second.id();
+    b.at(first_id);
+    b.state([
+        first_id.component as usize,
+        first_id.facet as usize,
+        second_id.component as usize,
+        second_id.facet as usize,
+        0,
+        0,
+        0,
+        0,
+    ]);
+    b.step(1)?;
+    let separated = (0..3).any(|k| {
+        let a = first.vertices().each_ref().map(|v| v.point[k].clone());
+        let c = second.vertices().each_ref().map(|v| v.point[k].clone());
+        a.iter().max() < c.iter().min() || c.iter().max() < a.iter().min()
+    });
+    if separated {
+        return Ok(());
+    }
+    let parallel = cross(first.normal(), second.normal())
+        .iter()
+        .all(Zero::is_zero);
+    if parallel {
+        audit_coplanar_sheet_overlap(first, second, b)
+    } else {
+        audit_crossing_sheet_edges(first, second, b)
+    }
+}
+
+fn audit_coplanar_sheet_overlap(
+    first: &Facet,
+    second: &Facet,
+    b: &mut Budget,
+) -> Result<(), Failure> {
+    if !first.distance(&second.vertices()[0].point).is_zero() {
+        return Ok(());
+    }
+    let mut a = first.domain().to_vec();
+    let mut c = second
+        .vertices()
+        .iter()
+        .map(|v| project(&v.point, first.axis()))
+        .collect::<Vec<_>>();
+    if area(&a, b)?.is_negative() {
+        a.reverse();
+    }
+    if area(&c, b)?.is_negative() {
+        c.reverse();
+    }
+    if !intersection_area(&a, &c, b)?.is_zero() {
+        return Err(b.fail(
+            FailureKind::NonManifold,
+            "overlapping coplanar source sheets",
+        ));
+    }
+    Ok(())
+}
+
+fn audit_crossing_sheet_edges(
+    first: &Facet,
+    second: &Facet,
+    b: &mut Budget,
+) -> Result<(), Failure> {
+    for (a, c) in [(first, second), (second, first)] {
+        for edge in 0..3 {
+            let p = &a.vertices()[edge].point;
+            let q = &a.vertices()[(edge + 1) % 3].point;
+            let x = c.distance(p);
+            let y = c.distance(q);
+            let hit = if x.is_zero() {
+                Some(p.clone())
+            } else if (&x * &y).is_negative() {
+                Some(add(p, &scale(&sub(q, p), &(&x / (&x - &y)))))
+            } else {
+                None
+            };
+            if let Some(hit) = hit {
+                point(&hit, b)?;
+                if c.contains(&hit, b)?.0
+                    && !(first.vertices().iter().any(|v| v.point == hit)
+                        && second.vertices().iter().any(|v| v.point == hit))
+                {
                     return Err(b.fail(
                         FailureKind::NonManifold,
-                        "overlapping coplanar source sheets",
+                        "source sheets cross away from shared vertices",
                     ));
-                }
-                continue;
-            }
-            for (a, c) in [(first, second), (second, first)] {
-                for edge in 0..3 {
-                    let p = &a.vertices()[edge].point;
-                    let q = &a.vertices()[(edge + 1) % 3].point;
-                    let x = c.distance(p);
-                    let y = c.distance(q);
-                    let hit = if x.is_zero() {
-                        Some(p.clone())
-                    } else if (&x * &y).is_negative() {
-                        Some(add(p, &scale(&sub(q, p), &(&x / (&x - &y)))))
-                    } else {
-                        None
-                    };
-                    if let Some(hit) = hit {
-                        point(&hit, b)?;
-                        if c.contains(&hit, b)?.0
-                            && !(first.vertices().iter().any(|v| v.point == hit)
-                                && second.vertices().iter().any(|v| v.point == hit))
-                        {
-                            return Err(b.fail(
-                                FailureKind::NonManifold,
-                                "source sheets cross away from shared vertices",
-                            ));
-                        }
-                    }
                 }
             }
         }
