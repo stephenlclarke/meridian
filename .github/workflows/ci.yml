@@ -144,6 +144,8 @@ jobs:
         env:
           COVERAGE_SCHEDULE: ${{ inputs.coverage_trial == 'serial' && 'serial' || 'parallel' }}
         run: bash .github/scripts/collect_coverage.sh
+      - name: Collect Hull Studio coverage
+        run: make hull-studio-coverage
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -198,5 +200,6 @@ jobs:
             -Dsonar.scanner.responseTimeout=300
             -Dsonar.scanner.socketTimeout=300
             -Dsonar.python.coverage.reportPaths=${{ github.workspace }}/coverage/python-sonar.xml
+            -Dsonar.javascript.lcov.reportPaths=${{ github.workspace }}/coverage/hull-studio.lcov
             -Dsonar.rust.lcov.reportPaths=${{ github.workspace }}/coverage/lcov.info
             -Dsonar.rust.clippyReport.reportPaths=${{ github.workspace }}/coverage/clippy.json
