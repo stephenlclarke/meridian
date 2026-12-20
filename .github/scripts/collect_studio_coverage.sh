@@ -5,16 +5,17 @@ validator=${1:?Specify the locked meridian-hull-tool binary}
 
 coverage_output="${COVERAGE_FILE:-.coverage}.studio"
 # Validate every output before removing any report from an earlier run.
-"$PYTHON" -B - "$coverage_output" <<'PYTHON'
+"$PYTHON" -B - "${BASH_SOURCE[0]}" "$coverage_output" <<'PYTHON'
 from pathlib import Path
 import sys
 
-sys.path.insert(0, str(Path(".github/scripts").resolve(strict=True)))
+script = Path(sys.argv[1]).resolve(strict=True)
+sys.path.insert(0, str(script.parent))
 from coverage_workspace import ROOT, workspace_path
 
 if Path.cwd() != ROOT:
-    raise SystemExit("Run Studio coverage from the Meridian checkout root")
-database = Path(sys.argv[1])
+    raise SystemExit("Run Studio coverage from the collector's Meridian checkout root")
+database = Path(sys.argv[2])
 if database.is_absolute():
     try:
         database = database.relative_to(ROOT)
