@@ -3,7 +3,10 @@ use super::super::{
     OrdinaryWeapon,
     solar::{Anchor, State as Solar},
 };
-use super::*;
+use super::{
+    End, Feeder, FeederId, FlightView, INVALID, RecoveryModel, RigidPose, SaveError, State,
+    SystemId, World,
+};
 use crate::save::{Reader, Writer};
 
 #[derive(Clone, Copy, Debug)]

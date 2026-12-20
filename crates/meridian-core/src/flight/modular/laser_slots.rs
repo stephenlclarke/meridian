@@ -1,5 +1,8 @@
 //! Fit the three additional Fleet Medusa mounts from the original hull-issue receipt.
-use super::*;
+use super::{
+    DockContext, FlightView, Ledger, ModuleError, ModuleKind, ModuleProvenance, ModuleSlot,
+    OwnedModule, SaveError, State,
+};
 
 impl ModuleSlot {
     pub fn laser(facing: FlightView) -> Self {
