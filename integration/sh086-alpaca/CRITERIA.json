@@ -200,7 +200,7 @@
     }
   },
   "replayPins": {
-    "tools/hull_source_replay.py": "9e4bcf0c13163eae328ea242897f3379d7ea0010b517b32a1b4f0241fcaf93a2",
+    "tools/hull_source_replay.py": "8b7ef263cb8285e848555b9b00df0586aa31a1e8f3a13986dd3803522088d3c9",
     "integration/sh086-alpaca/ALPACA-STUDIO.json": "89280ea54b6bc3a1bca7efbfe9d2f18077091574dc542534968108aa549ac6d4",
     "integration/sh086-alpaca/FROZEN-SOURCES.json": "cada5ca5d11a6a9f9c526e4d0ba2d1096a0b89820463c960d5e4931291f9bed8",
     "integration/sh086-alpaca/CONTACT-CANDIDATE.json": "d6321fa86f52e34c31e351be281a5b2779591227cc9bd5703fbc9fa17787616b",

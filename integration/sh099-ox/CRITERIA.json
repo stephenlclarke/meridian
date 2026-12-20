@@ -164,7 +164,7 @@
     }
   },
   "replayPins": {
-    "tools/hull_source_replay.py": "9e4bcf0c13163eae328ea242897f3379d7ea0010b517b32a1b4f0241fcaf93a2",
+    "tools/hull_source_replay.py": "8b7ef263cb8285e848555b9b00df0586aa31a1e8f3a13986dd3803522088d3c9",
     "assets/fleet/sh099/SOURCE-GEOMETRY.json": "9ee245d0fc867dde7382cd07ecefcfc75a4683314fb05dd4421e1a6955212c5f",
     "integration/sh099-ox/OX-STUDIO.json": "208efc5cdeaaafb1e0e23f942c12aa9894ce6d84a9ee6de1614cd8da61d062a3",
     "integration/sh099-ox/FROZEN-SOURCES.json": "82b19800136f393ab052ee172583b0949e288ccc374d88d402367a317a732c20",

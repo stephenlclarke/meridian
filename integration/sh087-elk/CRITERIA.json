@@ -159,7 +159,7 @@
     }
   },
   "replayPins": {
-    "tools/hull_source_replay.py": "9e4bcf0c13163eae328ea242897f3379d7ea0010b517b32a1b4f0241fcaf93a2",
+    "tools/hull_source_replay.py": "8b7ef263cb8285e848555b9b00df0586aa31a1e8f3a13986dd3803522088d3c9",
     "integration/sh087-elk/ELK-STUDIO.json": "3724af32d23194e7ca79f2eceacf771013d0ee74da6907c1a7303aa76105f43c",
     "integration/sh087-elk/FROZEN-SOURCES.json": "2e0516b6810ed689ac98f60dfa4ef3caf0653ced52c7b2a3f880eadce992826b",
     "integration/sh087-elk/CONTACT-CANDIDATE.json": "2203302479b88b6003751be803ac025af8eea7c2871634dd5388fca808f681ff",

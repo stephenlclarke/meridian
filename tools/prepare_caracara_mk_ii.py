@@ -13,7 +13,7 @@ import tomllib
 from atomic_asset_output import checked_directory, checked_file, replace_output
 from encode_goshawk_visual import TEXTURES
 from prepare_eagle_cruiser_geometry import encode_visual
-from hull_source_replay import read_pinned_hull_inputs
+from hull_source_replay import arc_memberships, read_pinned_hull_inputs
 
 ROOT = Path(__file__).resolve().parents[1]
 ORIGINAL = ROOT / "assets/fleet/sh170"
@@ -120,37 +120,7 @@ def group_labels(mesh, parts):
 
 def collision_inputs():
     provenance, inputs, resource, references, bindings = load_source()
-    named_slots = {}
-    memberships = []
-    for mesh, records, minor_samples in zip(references, bindings, (12, 8, 4), strict=True):
-        labels = group_labels(mesh, records)
-        slots = []
-        for part in records:
-            start, count = part["vertexStart"], part["vertexCount"]
-            name = labels[start]
-            if not part["creatorMethod"].startswith("Mesh.torus"):
-                slot = named_slots.setdefault(name, len(named_slots))
-                slots.extend([(slot,)] * count)
-                continue
-            closed = part["faceCount"] == 2 * count
-            require(count % minor_samples == 0 and part["faceCount"] == 2 * count - (0 if closed else 4),
-                    "changed original arc lattice")
-            rows = count // minor_samples
-            segments = rows if closed else rows - 1
-            span_count = 8 if closed else 6
-            require(segments >= span_count, "original arc has too few rows")
-            spans = [named_slots.setdefault((*name, span), len(named_slots)) for span in range(span_count)]
-            for row in range(rows):
-                left = (row - 1) % segments if closed else max(0, row - 1)
-                right = row if closed else min(row, segments - 1)
-                adjacent = tuple(sorted({spans[s * span_count // segments] for s in (left, right)}))
-                slots.extend([adjacent] * minor_samples)
-        require(len(slots) == len(mesh["vertices"]) and all(
-            set.intersection(*(set(slots[index]) for index in face)) for face in mesh["faces"]),
-            "original arc face crosses its creator or local support")
-        memberships.append(slots)
-    names = [f"{name} {ordinal} span {span[0]+1}" if span else (name if ordinal == 1 else f"{name} ({ordinal})")
-             for name, ordinal, *span in named_slots]
+    names, memberships = arc_memberships(references, bindings, group_labels)
     require(len(names) == len(set(names)) == 81, "wrong arc support count")
     require(sum(len(row) == 2 for membership in memberships for row in membership) == 384,
             "wrong arc seam vertex count")

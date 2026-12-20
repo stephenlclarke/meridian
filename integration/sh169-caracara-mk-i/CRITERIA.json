@@ -190,7 +190,7 @@
     }
   },
   "replayPins": {
-    "tools/hull_source_replay.py": "9e4bcf0c13163eae328ea242897f3379d7ea0010b517b32a1b4f0241fcaf93a2",
+    "tools/hull_source_replay.py": "8b7ef263cb8285e848555b9b00df0586aa31a1e8f3a13986dd3803522088d3c9",
     "tools/fleet_hull_measurement.py": "3570747d9f650efc7d0e4f88352e9fd32e42ab394f4669100223fbac0c1be6b7",
     "tools/directed_hull_fit.py": "dbd5d45e5052453646b752695815d6cb53c6ccb2c3ad6694451a4c7e19fa8bf7",
     "integration/sh169-caracara-mk-i/CARACARA-MK-I-STUDIO.json": "b6e06abdd47282b38cc2f5119faa894fb91b3a4f0c5c37fde581abc4c9e2d17c",
@@ -215,7 +215,7 @@
     "tools/measure_lanner_geometry.py": "456e18e2bacfcb5269e5b3a716980ec50489f08d2c02735ec31a6d638f9f7b42",
     "tools/measure_caracara_mk_i.py": "7e5d2382aa6969b18615ac2cbbc559a3f8ee21daa58bb0e4520a1e60dbb5dcb7",
     "tools/prepare_eagle_cruiser_geometry.py": "c3f6567768f98b16a1cb4cf6fe11acc79f5307a24f93dcecb95c3dff5cc1606b",
-    "tools/prepare_caracara_mk_i.py": "c45209748ebf0684c2ec1aadb3a52fa28c7b678a651a60931bfe34072404e8f9",
+    "tools/prepare_caracara_mk_i.py": "c37f1e752da43edc2808038baf14210d7618e89ad23649f3f20da66f9289f075",
     "tools/verify_eagle_cruiser_geometry.py": "cb053ee5873fee62ee456bb3776e98d29b2cbb44c7344599bc617a8579164d43",
     "tools/rebuild_caracara_mk_i.py": "07a242e4536bf46186d4bab5dcc82f741ef2c9d67c157f871ac4f70b14ece2cd",
     "tools/verify_caracara_mk_i.py": "cf5f6faa3b75890c26165dbfc0f08e3f9d985e05d2578348ddd04bba39303a96",

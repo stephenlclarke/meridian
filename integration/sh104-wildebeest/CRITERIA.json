@@ -160,7 +160,7 @@
     }
   },
   "replayPins": {
-    "tools/hull_source_replay.py": "9e4bcf0c13163eae328ea242897f3379d7ea0010b517b32a1b4f0241fcaf93a2",
+    "tools/hull_source_replay.py": "8b7ef263cb8285e848555b9b00df0586aa31a1e8f3a13986dd3803522088d3c9",
     "assets/fleet/sh104/SOURCE-GEOMETRY.json": "7aa417d33db4a16030c8728eb905f2f5098877f3a05cb8bd8e8d7cfb7fb1423f",
     "integration/sh104-wildebeest/WILDEBEEST-STUDIO.json": "9fd9c931d2c415a9015f4f2ae77c9230721897535c855fe024a9bfbfb289f46c",
     "integration/sh104-wildebeest/FROZEN-SOURCES.json": "3ac9e482c632726fb6a1ecc7b991a43aae8f406d62725bed6ac54fafc1e78183",

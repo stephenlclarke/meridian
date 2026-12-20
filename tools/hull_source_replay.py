@@ -35,6 +35,51 @@ def read_pinned_hull_inputs(
     return provenance, inputs
 
 
+def arc_rows(part, name, slots, minor_samples):
+    count = part["vertexCount"]
+    closed = part["faceCount"] == 2 * count
+    require(count % minor_samples == 0 and part["faceCount"] == 2 * count - (0 if closed else 4),
+            "changed original arc lattice")
+    rows = count // minor_samples
+    segments = rows if closed else rows - 1
+    span_count = 8 if closed else 6
+    require(segments >= span_count, "original arc has too few rows")
+    spans = [slots.setdefault((*name, span), len(slots)) for span in range(span_count)]
+    for row in range(rows):
+        left = (row - 1) % segments if closed else max(0, row - 1)
+        right = row if closed else min(row, segments - 1)
+        adjacent = tuple(sorted({spans[index * span_count // segments] for index in (left, right)}))
+        yield from [adjacent] * minor_samples
+
+
+def arc_memberships(references, bindings, group_labels):
+    """Retain each original creator part and its adjacent torus supports."""
+    named_slots = {}
+    memberships = []
+    for mesh, records, minor_samples in zip(references, bindings, (12, 8, 4), strict=True):
+        labels = group_labels(mesh, records)
+        slots = []
+        for part in records:
+            name = labels[part["vertexStart"]]
+            if part["creatorMethod"].startswith("Mesh.torus"):
+                slots.extend(arc_rows(part, name, named_slots, minor_samples))
+            else:
+                slot = named_slots.setdefault(name, len(named_slots))
+                slots.extend([(slot,)] * part["vertexCount"])
+        require(len(slots) == len(mesh["vertices"]) and all(
+            set.intersection(*(set(slots[index]) for index in face)) for face in mesh["faces"]),
+            "original arc face crosses its creator or local support")
+        memberships.append(slots)
+
+    names = []
+    for name, ordinal, *span in named_slots:
+        if span:
+            names.append(f"{name} {ordinal} span {span[0] + 1}")
+        else:
+            names.append(name if ordinal == 1 else f"{name} ({ordinal})")
+    return names, memberships
+
+
 def clearance_probes(routes, clearance, radius):
     result = []
     for route in routes:
