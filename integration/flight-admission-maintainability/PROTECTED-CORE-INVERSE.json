@@ -1,0 +1,58 @@
+{
+  "base": "c518522d8fe345d0b64ffe044a1e968118650d72",
+  "files": {
+    "flight/missiles/npc.rs": {
+      "beforeSHA256": "bb5411570b60921ae3f62238316601222e03ad80b7b2c689a8a3ba364559c9c4",
+      "afterSHA256": "f946d288bbbf0464d9691b67b10a97ec2aaf58261a8b750479b556d48ca9f39f",
+      "hunks": [
+        {
+          "offset": 7828,
+          "before": "",
+          "after": "fn validate_current_npc_launch_pose(world: &World, p: ProjectileSnapshot) -> Result<(), SaveError> {\n    if p.origin.launched_tick == world.state.tick {\n        let pose = super::super::flight_pose(world.state.position, world.state.orientation)\n            .ok_or(INVALID)?;\n        if p.origin.launch_position != pose.position\n            || p.origin.orientation != pose.orientation\n            || p.origin.physical_tick != world.combat.physical_tick()\n            || world.state.mode != FlightMode::Flight\n        {\n            return Err(INVALID);\n        }\n    }\n    Ok(())\n}\n\n"
+        },
+        {
+          "offset": 9979,
+          "before": "        if p.origin.launched_tick == world.state.tick {\n            let pose = super::super::flight_pose(world.state.position, world.state.orientation)\n                .ok_or(INVALID)?;\n            if p.origin.launch_position != pose.position\n                || p.origin.orientation != pose.orientation\n                || p.origin.physical_tick != world.combat.physical_tick()\n                || world.state.mode != FlightMode::Flight\n            {\n                return Err(INVALID);\n            }\n        }\n",
+          "after": "        validate_current_npc_launch_pose(world, p)?;\n"
+        }
+      ]
+    },
+    "flight/weapons.rs": {
+      "beforeSHA256": "1685a2aceaea31eb3397b1ea5371dd2c2c08b8ad12f4c615b9083d3e2c7d88d7",
+      "afterSHA256": "4d44cd568d431b3480f0cb6ddb22a62f4b245ddd5f68d4dff6ba40073608343e",
+      "hunks": [
+        {
+          "offset": 26307,
+          "before": "    fn request_discharge(\n",
+          "after": "    fn admit_discharge(\n"
+        },
+        {
+          "offset": 26404,
+          "before": "        facing: super::FlightView,\n    ) -> Result<PulseShot, FireError> {\n",
+          "after": "    ) -> Result<(u64, super::OrdinaryWeapon), FireError> {\n"
+        },
+        {
+          "offset": 27366,
+          "before": "",
+          "after": "        Ok((fitted_item_id, weapon))\n    }\n\n    fn request_discharge(\n        &mut self,\n        expected_tick: u64,\n        pulse_only: bool,\n        facing: super::FlightView,\n    ) -> Result<PulseShot, FireError> {\n        let (fitted_item_id, weapon) = self.admit_discharge(expected_tick, pulse_only)?;\n"
+        }
+      ]
+    },
+    "mining/ledger.rs": {
+      "beforeSHA256": "1b598903f0481a3d0cd714300734c457a1b7cb3b64f77ebe5a67e2d89a222ed4",
+      "afterSHA256": "d454ff9ae1a341f9038310867ffa27ee62e1b62a07c6c697a8233ce7d008b249",
+      "hunks": [
+        {
+          "offset": 9308,
+          "before": "",
+          "after": "        self.validate_release_timeline()?;\n        self.validate_admissions()?;\n        self.validate_ore_strikes()?;\n        self.validate_collections()\n    }\n    fn validate_release_timeline(&self) -> Result<(), SaveError> {\n"
+        },
+        {
+          "offset": 10141,
+          "before": "        self.validate_admissions()?;\n        self.validate_ore_strikes()?;\n        self.validate_collections()\n",
+          "after": "        Ok(())\n"
+        }
+      ]
+    }
+  }
+}

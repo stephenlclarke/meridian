@@ -301,6 +301,30 @@ fn validate_pack(pack: &Pack<'_>) -> Result<(), ContentError> {
     {
         return Err(ContentError::InvalidDescriptor);
     }
+    validate_pack_resources(pack)?;
+    let manifest = pack.resource("manifest.toml")?;
+    let entry = pack.resource(pack.entry_path)?;
+    if manifest.kind != ResourceKind::Manifest
+        || entry.kind != ResourceKind::LuaEntry
+        || pack
+            .resources
+            .iter()
+            .filter(|r| r.kind == ResourceKind::Manifest)
+            .count()
+            != 1
+        || pack
+            .resources
+            .iter()
+            .filter(|r| r.kind == ResourceKind::LuaEntry)
+            .count()
+            != 1
+    {
+        return Err(ContentError::InvalidDescriptor);
+    }
+    Ok(())
+}
+
+fn validate_pack_resources(pack: &Pack<'_>) -> Result<(), ContentError> {
     if pack.required_paths.len() != pack.resources.len() {
         return Err(ContentError::MissingResource);
     }
@@ -338,25 +362,6 @@ fn validate_pack(pack: &Pack<'_>) -> Result<(), ContentError> {
         if Sha256Digest::of(resource.bytes) != resource.sha256 {
             return Err(ContentError::DigestMismatch);
         }
-    }
-    let manifest = pack.resource("manifest.toml")?;
-    let entry = pack.resource(pack.entry_path)?;
-    if manifest.kind != ResourceKind::Manifest
-        || entry.kind != ResourceKind::LuaEntry
-        || pack
-            .resources
-            .iter()
-            .filter(|r| r.kind == ResourceKind::Manifest)
-            .count()
-            != 1
-        || pack
-            .resources
-            .iter()
-            .filter(|r| r.kind == ResourceKind::LuaEntry)
-            .count()
-            != 1
-    {
-        return Err(ContentError::InvalidDescriptor);
     }
     Ok(())
 }
