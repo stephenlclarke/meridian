@@ -131,6 +131,23 @@ def _number(value, name):
     return value
 
 
+def _mesh_group_points(mesh, domain, scale):
+    if not isinstance(mesh, dict):
+        raise ValueError(f"Missing {domain} mesh")
+    vertices, membership = mesh.get("vertices"), mesh.get("groups")
+    if not isinstance(vertices, list) or not isinstance(membership, list) or len(vertices) != len(membership):
+        raise ValueError(f"Invalid {domain} group membership")
+    for vertex, group in zip(vertices, membership, strict=True):
+        if type(group) is not int or group < 0:
+            raise ValueError(f"Invalid {domain} group ID")
+        if not isinstance(vertex, list) or len(vertex) != 3:
+            raise ValueError(f"Invalid {domain} vertex")
+        point = tuple(_number(value, f"{domain} vertex") * scale for value in vertex)
+        if not all(isfinite(value) for value in point):
+            raise ValueError(f"Invalid {domain} metre-space vertex")
+        yield group, point
+
+
 def envelope_view(package):
     """Return ``{"vertices": [[x,y,z]], "triangles": [[i,j,k]]}`` in metres.
 
@@ -147,20 +164,7 @@ def envelope_view(package):
         raise ValueError("Expected positive metresPerUnit and nonnegative roundingMetres")
     groups = {}
     for domain in ("detail", "native"):
-        mesh = package.get(domain)
-        if not isinstance(mesh, dict):
-            raise ValueError(f"Missing {domain} mesh")
-        vertices, membership = mesh.get("vertices"), mesh.get("groups")
-        if not isinstance(vertices, list) or not isinstance(membership, list) or len(vertices) != len(membership):
-            raise ValueError(f"Invalid {domain} group membership")
-        for vertex, group in zip(vertices, membership, strict=True):
-            if type(group) is not int or group < 0:
-                raise ValueError(f"Invalid {domain} group ID")
-            if not isinstance(vertex, list) or len(vertex) != 3:
-                raise ValueError(f"Invalid {domain} vertex")
-            point = tuple(_number(value, f"{domain} vertex") * scale for value in vertex)
-            if not all(isfinite(value) for value in point):
-                raise ValueError(f"Invalid {domain} metre-space vertex")
+        for group, point in _mesh_group_points(package.get(domain), domain, scale):
             groups.setdefault(group, []).append(point)
     if not groups:
         raise ValueError("No local support groups")
