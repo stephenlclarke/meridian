@@ -1,5 +1,5 @@
 //! Use the stock package's production collision pieces against the original station.
-use super::*;
+use super::{Basis3, OriginalStationData, RigidPose, Vec3};
 use crate::hull_package::HullPackage;
 
 const PACKAGE: &[u8] =

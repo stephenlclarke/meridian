@@ -1,4 +1,4 @@
-use super::*;
+use super::{Bounds, Budget, Facet, FacetBoundsIndex, Failure};
 use crate::{Limits, SourceId, Vertex, integer};
 
 fn source() -> Result<Vec<Facet>, Failure> {

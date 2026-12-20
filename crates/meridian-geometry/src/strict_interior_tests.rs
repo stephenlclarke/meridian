@@ -1,11 +1,19 @@
-use super::*;
+use super::{
+    BTreeMap, Bounds, Budget, ComponentBounds, Facet, FacetBoundsIndex, Failure,
+    InteriorCertificates, Point3, log_cost,
+};
+use crate::certificate::{
+    Arrangement, BudgetPhase, FacetWitness, FailureKind, Hull, InputIdentityMaps, OccupancyIndex,
+    PackedRegion, PlaneGroups, Point2, RayCaches, Signed, area, audit_closed, build_plane_groups,
+    contains_convex, cross, dot, facet_stars, incoming_witness_memberships, node_cell,
+    prune_impossible_barriers, sections, sub, triangulate, visible,
+};
 use crate::certificate::{
     audit_original_owner_ranges, audit_original_sheets, component_bounds, reconstruct,
 };
 use crate::{Limits, SourceId, Vertex, integer};
 use std::collections::BTreeSet;
 
-use crate::certificate::*;
 include!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/fixtures/strict-interior-reference/compiled-reconstruct-control.rs"

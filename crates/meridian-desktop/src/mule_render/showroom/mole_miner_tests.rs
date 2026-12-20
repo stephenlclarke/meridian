@@ -1,4 +1,10 @@
-use super::*;
+use super::{
+    CUSTOM_GEOMETRY_KEY, CUSTOM_VISUAL, EnvelopeError, GEOMETRY_KEY, Hull, MOLE_MINER_FACES,
+    MOLE_MINER_GEOMETRY_KEY, MOLE_MINER_PIECES, MOLE_MINER_SOURCE_SLOTS, MOLE_MINER_VISUAL,
+    MOLE_MINER_VISUAL_FNV, ModelPreview, MoleMinerHullSource, MoleProspectorHullSource,
+    Orientation, PROSPECTOR_VISUAL, PROSPECTOR_VISUAL_FNV, Rect, VISUAL, authenticated_visual,
+    decode_visual, hull, matches, vector,
+};
 
 const SOURCE_POINTS: &[u8] = include_bytes!("../../../../../assets/fleet/sh016/source.vertices");
 const SOURCE_FACES: &[u8] =

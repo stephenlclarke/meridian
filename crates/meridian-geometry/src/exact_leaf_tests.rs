@@ -1,6 +1,16 @@
-use super::*;
+use super::{
+    BTreeMap, Bounds, Budget, Facet, FacetBoundsIndex, Failure, FailureKind, JointSection, Point2,
+    VertexDistances, integer, joint_section_distances, joint_section_source, log_cost, sub,
+};
 use crate::Limits;
-use crate::certificate::*;
+use crate::certificate::{
+    Arrangement, BTreeSet, BudgetPhase, FacetWitness, Hull, InputIdentityMaps, OccupancyIndex,
+    PackedRegion, PlaneGroups, Point3, RayCaches, Signed, SourceId, Vertex, Zero, area,
+    audit_closed, audit_original_owner_ranges, audit_original_sheets, build_plane_groups,
+    component_bounds, contains_convex, convex_sections, cross, dot, facet_stars,
+    incoming_witness_memberships, node_cell, prune_impossible_barriers, reconstruct, sections,
+    strict_interior, triangulate, visible,
+};
 use std::time::Instant;
 
 include!(concat!(
