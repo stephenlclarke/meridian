@@ -42,31 +42,53 @@ def clearance_probes(routes, clearance, radius):
         require(clearance[name] > radius * 1000, 'no source clearance for ' + name)
         start = [math.fsum(axis) / 3 for axis in zip(*route['triangle'], strict=True)]
         end = [a - b for a, b in zip(start, route['travel'], strict=True)]
-        result.append(dict(name=name, start=start, end=end, radiusMetres=radius))
+        result.append({'name': name, 'start': start, 'end': end, 'radiusMetres': radius})
     return result
 
 
 def studio_materials(model):
-    return [dict(name=row['name'], rgb=[row['colour'] >> shift & 255 for shift in (24, 16, 8)],
-                 alpha=row['colour'] & 255, emissive=row['emissive']) for row in model['materials']]
+    return [
+        {
+            'name': row['name'],
+            'rgb': [row['colour'] >> shift & 255 for shift in (24, 16, 8)],
+            'alpha': row['colour'] & 255,
+            'emissive': row['emissive'],
+        }
+        for row in model['materials']
+    ]
 
 
 def studio_textures(model):
     maps = model['textures']
-    return [dict(uv=row['uv'], texture=maps[row['texture']]['asset'] if row['texture'] >= 0 else None)
+    return [{'uv': row['uv'], 'texture': maps[row['texture']]['asset'] if row['texture'] >= 0 else None}
             for row in model['faceTextures']]
 
 
 def studio_definition(geometry, rounding, detail, native, original, speed, probes, pins, license_text):
     """Build the common schema; caller provides authenticated source and remapped meshes."""
-    return dict(schema=1, id=geometry['id'], name=geometry['name'],
-                metresPerUnit=geometry['metresPerSourceUnit'], roundingMetres=rounding,
-                detail=detail, native=native, materials=studio_materials(original),
-                faceMaterials=original['faceMaterials'], faceTextures=studio_textures(original),
-                engineering=None, flight={'maxSpeed': speed}, clearances=probes,
-                provenance=dict(sourceId=geometry['id'], revision=geometry['legacyRevision'],
-                                sourceHashes=pins, derivedHashes=geometry['outputs'], license=license_text,
-                                originalMetresPerUnit=geometry['metresPerSourceUnit']))
+    return {
+        'schema': 1,
+        'id': geometry['id'],
+        'name': geometry['name'],
+        'metresPerUnit': geometry['metresPerSourceUnit'],
+        'roundingMetres': rounding,
+        'detail': detail,
+        'native': native,
+        'materials': studio_materials(original),
+        'faceMaterials': original['faceMaterials'],
+        'faceTextures': studio_textures(original),
+        'engineering': None,
+        'flight': {'maxSpeed': speed},
+        'clearances': probes,
+        'provenance': {
+            'sourceId': geometry['id'],
+            'revision': geometry['legacyRevision'],
+            'sourceHashes': pins,
+            'derivedHashes': geometry['outputs'],
+            'license': license_text,
+            'originalMetresPerUnit': geometry['metresPerSourceUnit'],
+        },
+    }
 
 
 def source_bounds(mesh, counts, palette):

@@ -202,7 +202,7 @@ def shape_budget(sections, parts, overlaps, collars):
             points, _, _, ids = state
             return max(plane_distance(points,hull_of(points,ids)))
         growable = [i for i,state in states.items() if len(state[2])>len(state[3])]
-        index = max(growable, key=lambda i: worst(states[i]))
+        index = max(growable, key=lambda i, worst=worst: worst(states[i]))
         points, witnesses, options, ids = states[index]
         _, ids = choose_addition(points, ids, options, witnesses)
         states[index][3] = ids
@@ -275,7 +275,12 @@ def main():
     exact_parts = []
     for index, (part, row) in enumerate(zip(parts,sections,strict=True)):
         ids = selected.get(index)
-        derived = collars[index] if index in collars else rebuilt_section(row,ids) if ids is not None else row
+        if index in collars:
+            derived = collars[index]
+        elif ids is not None:
+            derived = rebuilt_section(row, ids)
+        else:
+            derived = row
         vertices, faces, materials, mappings = derived
         exact_parts.append([[tuple(Fraction(c*SCALE) for c in vertices[i]) for i in face] for face in faces])
         if set(materials) != set(row[2]):

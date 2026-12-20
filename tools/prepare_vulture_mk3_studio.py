@@ -175,7 +175,7 @@ def derived_native(mesh, membership):
         materials.extend([next(iter(face_materials))]*len(local))
         part_records.append({'archivedComponent':part,'sourceVertices':kept,'candidateFaceCount':len(local)})
     require(len(faces)==508 and len(faces)<=LIMIT and len(set(source_ids))==len(source_ids), 'Derived native does not meet face cap')
-    require(set(v for face in faces for v in face)==set(range(len(vertices))), 'Unreferenced derived vertex')
+    require({v for face in faces for v in face}==set(range(len(vertices))), 'Unreferenced derived vertex')
     return {'vertices':vertices,'triangles':faces,'groups':groups,'faceMaterials':materials,'sourceVertexIndices':source_ids,'parts':part_records}
 
 

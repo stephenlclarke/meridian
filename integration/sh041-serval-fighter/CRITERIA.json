@@ -54,7 +54,7 @@
     "integration/sh041-serval-fighter/CERTIFIED-FIT.json": "492c395fb33ee3fa517e163e11e4baa52db3b36657a38b5d9cb787904224cd2a",
     "integration/sh041-serval-fighter/CERTIFIED-DIFFERENCE.json": "ea9d2e2bcc481cd255d7dba9209bac9f2a9cd36ddd686d975a258a8ef54e496a",
     "integration/sh041-serval-fighter/SUPPORT-FAN.json": "a3e193873aea6d47d79d9285f2de657d3326e2d0214f1680db41d4eb0926204b",
-    "tools/measure_serval_fighter.py": "4ec35dfcc065679e55281890d5990f765c5544a872d69579d896065338723c75",
+    "tools/measure_serval_fighter.py": "a2e603bd3c9788297efbdeada6ba953a98ccf012c4953bcf197e187f493e5356",
     "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6"
   },
   "byteReplay": {

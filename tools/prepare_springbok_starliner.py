@@ -107,7 +107,9 @@ def load_source():
 def collision_inputs():
     provenance, inputs, resource, references, parts = load_source()
     labels = [group_labels(mesh, records) for mesh, records in zip(references, parts, strict=True)]
-    ordinary = dict.fromkeys(label for values in labels for label in values if label[0] != OPEN_CURVED_LOOP)
+    ordinary = tuple(dict.fromkeys(
+        label for values in labels for label in values if label[0] != OPEN_CURVED_LOOP
+    ))
     counts = Counter(label[0] for label in ordinary)
     names = [f"open arc span {i+1}" for i in range(ARC_SPANS)] + [
         label if counts[label] == 1 else f"{label} [{number}]" for label, number in ordinary

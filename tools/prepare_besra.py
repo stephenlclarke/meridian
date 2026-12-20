@@ -27,7 +27,7 @@ def original_mesh(source, group_start):
     for group, vertices in enumerate(partitions, group_start):
         for v in vertices:
             groups[v] = group
-    return dict(vertices=source["vertices"], triangles=source["faces"], groups=groups), len(partitions)
+    return {"vertices": source["vertices"], "triangles": source["faces"], "groups": groups}, len(partitions)
 
 
 def definition(folder=ASSETS):
@@ -52,17 +52,17 @@ def definition(folder=ASSETS):
     palette = []
     for material in detail["materials"]:
         r, g, b, alpha = material["colour"].to_bytes(4, "big")
-        palette.append(dict(name=material["name"], rgb=[r, g, b], alpha=alpha, emissive=material["emissive"]))
+        palette.append({"name": material["name"], "rgb": [r, g, b], "alpha": alpha, "emissive": material["emissive"]})
     textures = [entry["asset"] for entry in detail["textures"]]
-    return dict(schema=1, id=resource["id"], name=resource["name"], metresPerUnit=1, roundingMetres=0.02,
-                detail=high, native=low, materials=palette, faceMaterials=detail["faceMaterials"],
-                nativeFaceMaterials=native["faceMaterials"],
-                faceTextures=[dict(uv=m["uv"], texture=textures[m["texture"]] if m["texture"] >= 0 else None)
+    return {"schema": 1, "id": resource["id"], "name": resource["name"], "metresPerUnit": 1, "roundingMetres": 0.02,
+                "detail": high, "native": low, "materials": palette, "faceMaterials": detail["faceMaterials"],
+                "nativeFaceMaterials": native["faceMaterials"],
+                "faceTextures": [{"uv": m["uv"], "texture": textures[m["texture"]] if m["texture"] >= 0 else None}
                               for m in detail["faceTextures"]],
-                engineering=None, flight=dict(maxSpeed=resource["game"]["speed"]), clearances=[],
-                provenance=dict(sourceId="SH108", revision=REVISION, originalGeometrySHA256=GEOMETRY,
-                                sourceFiles=PINS, calibration="OriginalHullPhysicalContract.calibrationCase13",
-                                license=raw["LICENSE"].decode()))
+                "engineering": None, "flight": {"maxSpeed": resource["game"]["speed"]}, "clearances": [],
+                "provenance": {"sourceId": "SH108", "revision": REVISION, "originalGeometrySHA256": GEOMETRY,
+                                "sourceFiles": PINS, "calibration": "OriginalHullPhysicalContract.calibrationCase13",
+                                "license": raw["LICENSE"].decode()}}
 
 
 if __name__ == "__main__":

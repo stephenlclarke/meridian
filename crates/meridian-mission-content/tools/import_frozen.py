@@ -92,8 +92,10 @@ def import_source(source, destination):
         for path in pack_paths:
             relative = path[len(pack_prefix):]
             b = read(path)
-            limit = (1048576 if relative == 'native-props/maintenance-cradle.json' else
-                     4194304 if relative.startswith('native-props/') else 262144)
+            if relative == 'native-props/maintenance-cradle.json':
+                limit = 1048576
+            else:
+                limit = 4194304 if relative.startswith('native-props/') else 262144
             assert b and len(b) <= limit, path
             b.decode('utf-8')
             assert b'\0' not in b
@@ -151,8 +153,10 @@ def import_source(source, destination):
                 assert legacy_digest == 'bc01834e04f87816c8021b76fabe3d9b8f3af394ff8fcd420c4b7c3acf1350d4'
             if folder == 'l337-safe-gunnery':
                 assert legacy_digest == '4e55aeba14211b7b064088f1248602161a53c728f5447f1bd29a3f7cec6f81d7'
-        scope = ('HistoricalReference' if folder == 'generated-couriers' else
-                 'OriginalOptional' if folder == 'guiding-light' else 'Original')
+        if folder == 'generated-couriers':
+            scope = 'HistoricalReference'
+        else:
+            scope = 'OriginalOptional' if folder == 'guiding-light' else 'Original'
         packs.append({'folder': folder, 'namespace': m['id'], 'mission': m['mission']['id'],
                       'definition': definition, 'version': m['version'], 'priority': m['priority'],
                       'schema_version': m['schemaVersion'], 'mission_api': m['missionAPI'],

@@ -59,15 +59,15 @@ def measure():
     rows = []
     for name, piece in zip(names, pieces, strict=True):
         count, comparisons = compare_piece(piece, pieces, meshes, targets, witnesses)
-        rows.append(dict(piece=name, exposedSamples=count, sourceComparisons=comparisons))
+        rows.append({'piece': name, 'exposedSamples': count, 'sourceComparisons': comparisons})
     summary = {}
     for kind, candidates in witnesses.items():
         first = sorted(candidates, key=lambda witness: -witness[0]["metres"])[:2]
         for row, index, samples, piece in first:
             fit.certify_exposed_sample(row, index, samples, piece, pieces, (exact[kind], scale))
         upper = max(row["sourceComparisons"][kind]["fullPieceSurfaceUpperMillimetres"] for row in rows)
-        summary[kind] = dict(largestSample=first[0][0], fullUpperMillimetres=upper)
-    return dict(hull="SH013", nominalPaddingMetres=.02, summary=summary, pieces=rows)
+        summary[kind] = {'largestSample': first[0][0], 'fullUpperMillimetres': upper}
+    return {'hull': "SH013", 'nominalPaddingMetres': .02, 'summary': summary, 'pieces': rows}
 
 
 if __name__ == "__main__":

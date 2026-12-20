@@ -113,7 +113,7 @@ def partition(detail, native):
     detailed, mats = verified_components(detail, DETAIL)
     native_groups, _ = verified_components(native, NATIVE)
     named = dict(zip(NATIVE_DETAIL, STRUCTURE, strict=True))
-    labels = {i: name for i, name in named.items()}
+    labels = named.copy()
     for title, start, stop, stride, mounts in PANEL_REGIONS:
         for i in range(start, stop, stride):
             require(mats[i] <= mounts and all(x == {4} for x in mats[i + 1:i + stride]),

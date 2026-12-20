@@ -28,7 +28,7 @@ def split_rings(model, start):
         label = labels[face[0]]
         key = (label,)
         if label in wraps_port:
-            plane = max(range(4), key=lambda i: separation(points, PLANES[i]))
+            plane = max(range(4), key=lambda i, points=points: separation(points, PLANES[i]))
             if separation(points, PLANES[plane]) < 1:
                 raise ValueError("Salamander face enters the reserved aperture margin")
             x,y = (sum(p[i] for p in points) for i in (0,1))
@@ -44,7 +44,7 @@ def split_rings(model, start):
                 groups.append(group)
             indices.append(corner_lookup[corner])
         faces.append(indices)
-    return dict(vertices=vertices, triangles=faces, groups=groups), start+len(sectors)
+    return {"vertices": vertices, "triangles": faces, "groups": groups}, start+len(sectors)
 
 
 def aperture_margin(package):
@@ -74,7 +74,7 @@ def definition():
     package["schema"] = 1
     package["provenance"]["selectedNative"] = "Committed station geometry with two gate struts"
     package["clearances"] = [
-        dict(name=f"axial-{i}", start=[x,y,-80], end=[x,y,160], radiusMetres=0.5)
+        {"name": f"axial-{i}", "start": [x,y,-80], "end": [x,y,160], "radiusMetres": 0.5}
         for i,(x,y) in enumerate([(0,0),(-32,-18),(-32,18),(32,-18),(32,18)])]
     if aperture_margin(package) < Fraction(98,100):
         raise ValueError("Rounded station supports reduce the source passage")

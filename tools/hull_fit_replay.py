@@ -18,7 +18,7 @@ def certified_piece(vertices, ids, faces, label):
     triangles = vertices[faces]
     normals = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
     normals /= np.linalg.norm(normals, axis=1)[:, None]
-    return dict(vertices=vertices[ids], sourceIds=ids, normals=normals, triangles=triangles)
+    return {'vertices': vertices[ids], 'sourceIds': ids, 'normals': normals, 'triangles': triangles}
 
 
 def exposed_lower(summary, pieces, triangles, scale, hull):
@@ -61,8 +61,11 @@ def certify_surface(vertices, meshes, pieces, original, hull):
         uppers = {name: piece_upper(index, piece['triangles'], target) for name, piece in pieces.items()}
         upper = max(uppers.values())
         require(upper <= target, f'Uncertified {hull} {lod} upper bound')
-        result[lod] = dict(strictExposedLowerMillimetres=exposed_lower(summary, pieces, triangles[lod], scale, hull),
-                           completeUpperMillimetres=upper, pieceUpperMillimetres=uppers)
+        result[lod] = {
+            'strictExposedLowerMillimetres': exposed_lower(summary, pieces, triangles[lod], scale, hull),
+            'completeUpperMillimetres': upper,
+            'pieceUpperMillimetres': uppers,
+        }
     return result
 
 
@@ -72,7 +75,7 @@ def exact_original_difference(vertices, meshes, ranges):
     for target, ids in ranges:
         index = TriangleIndex(triangles[target])
 
-        def candidate(vertex):
+        def candidate(vertex, index=index):
             distance, faces = index.nearest(exact[vertex])
             return Fraction(*distance), vertex, faces
 
@@ -80,7 +83,7 @@ def exact_original_difference(vertices, meshes, ranges):
         metres_squared = distance / scale**2
         lower = isqrt(metres_squared.numerator * 1_000_000 // metres_squared.denominator) - 1
         fit.verify_lower(exact[vertex], triangles[target], scale, lower)
-        result[target] = dict(oppositeSourceVertex=vertex, nearestFaces=faces, strictLowerMillimetres=lower)
+        result[target] = {'oppositeSourceVertex': vertex, 'nearestFaces': faces, 'strictLowerMillimetres': lower}
     return result
 
 
@@ -104,8 +107,10 @@ def compare_piece(piece, pieces, meshes, targets, witnesses):
         row, index = fit.worst_sample(mesh, samples[0])
         if row is not None:
             witnesses[lod].append((row, index, samples, piece))
-        comparisons[lod] = dict(largestExposedSample=row,
-                                fullPieceSurfaceUpperMillimetres=fit.certified_upper(mesh, piece, targets[lod]))
+        comparisons[lod] = {
+            'largestExposedSample': row,
+            'fullPieceSurfaceUpperMillimetres': fit.certified_upper(mesh, piece, targets[lod]),
+        }
     return len(samples[0]), comparisons
 
 
@@ -116,15 +121,15 @@ def measured_surface(vertices, names, groups, meshes, targets, hull):
     rows = []
     for name, piece in zip(names, pieces, strict=True):
         count, comparisons = compare_piece(piece, pieces, meshes, targets, witnesses)
-        rows.append(dict(piece=name, exposedSamples=count, sourceComparisons=comparisons))
+        rows.append({'piece': name, 'exposedSamples': count, 'sourceComparisons': comparisons})
     summary = {}
     for key, candidates in witnesses.items():
         first = sorted(candidates, key=lambda row: -row[0]['metres'])[:2]
         for row, index, samples, piece in first:
             fit.certify_exposed_sample(row, index, samples, piece, pieces, (exact[key], scale))
         upper = max(row['sourceComparisons'][key]['fullPieceSurfaceUpperMillimetres'] for row in rows)
-        summary[key] = dict(largestSample=first[0][0], fullUpperMillimetres=upper)
-    return dict(hull=hull, nominalPaddingMetres=.02, summary=summary, pieces=rows)
+        summary[key] = {'largestSample': first[0][0], 'fullUpperMillimetres': upper}
+    return {'hull': hull, 'nominalPaddingMetres': .02, 'summary': summary, 'pieces': rows}
 
 
 def measured_original_difference(vertices, meshes, ranges):
@@ -137,6 +142,6 @@ def measured_original_difference(vertices, meshes, ranges):
         vertex = int(ids[at])
         lower = int(distances[at] * 1000) - 1
         fit.verify_lower(exact[vertex], triangles[key], scale, lower)
-        result[key] = dict(mandatoryOppositeSourceVertex=vertex, nearestFace=int(faces[at]),
-                           sampledMetres=float(distances[at]), strictLowerMillimetres=lower)
+        result[key] = {'mandatoryOppositeSourceVertex': vertex, 'nearestFace': int(faces[at]),
+                           'sampledMetres': float(distances[at]), 'strictLowerMillimetres': lower}
     return result

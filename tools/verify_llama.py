@@ -50,7 +50,7 @@ def prove_crossbeam_separation(vertices, membership, names, detail_vertices):
         for slot, point in zip(membership[start:end], vertices[start:end], strict=True):
             pieces[slot].append(point)
 
-        def project(point):
+        def project(point, axis=axis):
             return sum(a * b for a, b in zip(axis, point, strict=True))
 
         crossbeam = min(map(project, pieces[names.index("crossbeam")]))

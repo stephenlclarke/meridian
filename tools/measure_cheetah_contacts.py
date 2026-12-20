@@ -70,7 +70,7 @@ def strict_gap(first, second, full_search=False):
         if gaps[i] <= 0:
             break
         axis = integer_axis(normals[i])
-        def projection(p):
+        def projection(p, axis=axis):
             return sum(a * b for a, b in zip(axis, p, strict=True))
         gap = min(map(projection, points_b)) - max(map(projection, points_a))
         if gap > 0:

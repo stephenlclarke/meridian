@@ -53,7 +53,7 @@ def component_mesh(model, start):
     for local, vertices in enumerate(parts, start):
         for index in vertices:
             labels[index] = local
-    return dict(vertices=model["vertices"], triangles=model["faces"], groups=labels), start + len(parts)
+    return {"vertices": model["vertices"], "triangles": model["faces"], "groups": labels}, start + len(parts)
 
 
 def visual_definition(receipt, source, archive, scale, notice, detail_mesh, native_mesh):
@@ -66,15 +66,15 @@ def visual_definition(receipt, source, archive, scale, notice, detail_mesh, nati
     palette = []
     for material in detail["materials"]:
         r,g,b,alpha = material["colour"].to_bytes(4, "big")
-        palette.append(dict(name=material["name"], rgb=[r,g,b], alpha=alpha, emissive=material["emissive"]))
-    package = dict(id=receipt["id"], name=receipt["name"], schema=2, metresPerUnit=scale, roundingMetres=.02,
-                   detail=detail_mesh, native=native_mesh, materials=palette, faceMaterials=detail["faceMaterials"],
-                   nativeFaceMaterials=native["faceMaterials"], engineering=None, flight={"maxSpeed":None}, clearances=[],
-                   provenance=dict(sourceId=receipt["id"], revision=receipt["revision"], sourceInputs=receipt["inputs"],
-                                   geometrySHA256=archive["sourceSHA256"], license=notice))
+        palette.append({"name": material["name"], "rgb": [r,g,b], "alpha": alpha, "emissive": material["emissive"]})
+    package = {"id": receipt["id"], "name": receipt["name"], "schema": 2, "metresPerUnit": scale, "roundingMetres": .02,
+                   "detail": detail_mesh, "native": native_mesh, "materials": palette, "faceMaterials": detail["faceMaterials"],
+                   "nativeFaceMaterials": native["faceMaterials"], "engineering": None, "flight": {"maxSpeed":None}, "clearances": [],
+                   "provenance": {"sourceId": receipt["id"], "revision": receipt["revision"], "sourceInputs": receipt["inputs"],
+                                   "geometrySHA256": archive["sourceSHA256"], "license": notice}}
     if "faceTextures" in detail:
         assets = [t["asset"] for t in detail.get("textures", [])]
-        package["faceTextures"] = [dict(uv=m["uv"], texture=assets[m["texture"]] if m["texture"] >= 0 else None)
+        package["faceTextures"] = [{"uv": m["uv"], "texture": assets[m["texture"]] if m["texture"] >= 0 else None}
                                    for m in detail["faceTextures"]]
     return package
 

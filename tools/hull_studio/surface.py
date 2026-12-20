@@ -107,7 +107,7 @@ def _piece(points, radius):
     r = radius / size
     samples = set()
     for direction in _DIRECTIONS:
-        support = max(local, key=lambda point: _dot(point, direction))
+        support = max(local, key=lambda point, direction=direction: _dot(point, direction))
         samples.add(tuple(value + r * component for value, component in zip(support, direction, strict=True)))
     samples = sorted(samples)
     faces = _convex_hull(samples)

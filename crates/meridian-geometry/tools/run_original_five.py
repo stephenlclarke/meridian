@@ -121,7 +121,7 @@ def validate_terminal(terminal, code, exports):
         raise ValueError('Rust terminal changed declared cases or body count')
     counts = dict.fromkeys(('PASS', 'REFUSED', 'FAIL', 'UNRUN'), 0)
     for row in terminal['cases']:
-        expected_limits = dict(operations=2000000, storageMemberships=100000, rationalBits=4096, triangles=512)
+        expected_limits = {'operations': 2000000, 'storageMemberships': 100000, 'rationalBits': 4096, 'triangles': 512}
         if row.get('limits') != expected_limits:
             raise ValueError('Rust terminal changed a frozen case limit')
         if [body['name'] for body in row['bodies']] != list(names):
@@ -598,7 +598,7 @@ def certified_triangles(witness, source, originals, source_bounds):
         raise ValueError('Rust result witness omitted a protected physical endpoint')
     domain = [a, b, c] if winding > 0 else [c, b, a]
     expected_segments = source_physical_segments(source, originals, source_bounds, domain, axis)
-    if set(tuple(sorted(segment)) for segment in physical) != expected_segments:
+    if {tuple(sorted(segment)) for segment in physical} != expected_segments:
         raise ValueError('Rust result physical segments disagree with original facet sections')
     if protected != physical_contact_points(expected_segments):
         raise ValueError('Rust result protected points disagree with original physical contacts')

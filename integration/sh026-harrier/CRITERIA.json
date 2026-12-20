@@ -82,7 +82,7 @@
     "tools": {
       "tools/measure_harrier_air.py": "895ad8f8c7aa87d7935a3f5e9dab85d2c0b5f982646be7606a57aeda0b4078f3",
       "tools/measure_goshawk_surface_fit.py": "5407ef1e5fad41810aa95444ca1338fe33a91e5c9857dcb752b4e4cf2fca6d0b",
-      "tools/prepare_harrier_geometry.py": "0ca6f57bc510afd8f10b1b00e62e8ce7101c104ab2c6a9c7631013a02fd0cc7c",
+      "tools/prepare_harrier_geometry.py": "8edb6457188dbfc3c9e403669d3b737ffd1c2259b730a0edf1267cda74a278fb",
       "tools/verify_harrier_geometry.py": "812b5a2cb4d95c86dc9701a6c51b0c762dd1443b007a6fad154d8c683e9c5000",
       "tools/encode_goshawk_visual.py": "9e524e9a32a237d71d212c8b5c34ecf12cde5a8e08885b1d03991b95c278f61c",
       "tools/import_goshawk_envelope_source.py": "14b530725629ee3eaa5b3fd69f01fe00fe371564a1a52cb398d3969142db977e"
@@ -133,11 +133,11 @@
     "integration/sh026-harrier/CONTACT-RESULT.json": "54a6efad88fd71236f72f5c2fb38bcd66004948f1a1de5770475813b0eee3871",
     "tools/measure_harrier_air.py": "895ad8f8c7aa87d7935a3f5e9dab85d2c0b5f982646be7606a57aeda0b4078f3",
     "tools/measure_goshawk_surface_fit.py": "5407ef1e5fad41810aa95444ca1338fe33a91e5c9857dcb752b4e4cf2fca6d0b",
-    "tools/prepare_harrier_geometry.py": "0ca6f57bc510afd8f10b1b00e62e8ce7101c104ab2c6a9c7631013a02fd0cc7c",
+    "tools/prepare_harrier_geometry.py": "8edb6457188dbfc3c9e403669d3b737ffd1c2259b730a0edf1267cda74a278fb",
     "tools/verify_harrier_geometry.py": "812b5a2cb4d95c86dc9701a6c51b0c762dd1443b007a6fad154d8c683e9c5000",
     "tools/encode_goshawk_visual.py": "9e524e9a32a237d71d212c8b5c34ecf12cde5a8e08885b1d03991b95c278f61c",
     "tools/import_goshawk_envelope_source.py": "14b530725629ee3eaa5b3fd69f01fe00fe371564a1a52cb398d3969142db977e",
-    "tools/measure_harrier.py": "b7c6b9ee8eda6ac7be7cc36c1d277f440016c250ccc8605c58476e3d4dc6aa2b",
+    "tools/measure_harrier.py": "9d9bce6cacea8b964104a9475609bf75681eaee6166ec6d50a3f40dace0c20d4",
     "tools/prepare_harrier_studio.py": "96a799cb82b06640e647b5073ca501a114b6a14870375bb3eee6d84203c2eba2",
     "tools/atomic_asset_output.py": "2d13803823645d3bdea7c855af958eb54d7ebe513ec1bcb0af34e82870164bf0",
     "tools/hull_studio_output.py": "0da920391e0ced112b2d5d9b62278088641cf7769b6abf9762792f0bcb955db0",

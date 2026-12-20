@@ -39,7 +39,7 @@ def pieces_for(points,groups):
 
 
 def targets(pieces,meshes):
-    estimates={key:0. for key in meshes}
+    estimates = dict.fromkeys(meshes, 0.0)
     for piece in pieces:
         samples=np.concatenate((fit.split(fit.split(piece['triangles'])).mean(axis=1),piece['vertices']))
         for key,(_,mesh) in meshes.items():

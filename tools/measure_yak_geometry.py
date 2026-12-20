@@ -36,7 +36,7 @@ def section(model, part):
 
 
 def closed_surface(points, triangles):
-    if set(i for triangle in triangles for i in triangle) != set(range(len(points))):
+    if {i for triangle in triangles for i in triangle} != set(range(len(points))):
         raise ValueError("Unreferenced part vertex")
     directed = Counter((a, b) for a, b, c in triangles for a, b in ((a, b), (b, c), (c, a)))
     if not all(count == directed[(b, a)] == 1 for (a, b), count in directed.items()):

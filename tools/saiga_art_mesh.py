@@ -22,7 +22,10 @@ def collision_groups(detailed, native, artwork_slots, meshes, *, archived=False)
             raise ValueError("wrong Saiga collar count")
         for ordinal, collar in enumerate(collars, 1):
             major, remainder = divmod(collar["vertexCount"], width)
-            if major != (48 if offset == 0 else 24 if archived else 8) or remainder:
+            expected = 24 if archived else 8
+            if offset == 0:
+                expected = 48
+            if major != expected or remainder:
                 raise ValueError("changed Saiga collar major stations")
             step = major // 8
             start = collar["vertexStart"] + offset
