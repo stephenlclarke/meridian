@@ -573,47 +573,7 @@ impl Docked {
                 self.pending = None;
                 self.feedback = "Cancelled; no purchase or fitting change".into();
             }
-            ui::Request::ConfirmReview(token) => {
-                if self
-                    .pending
-                    .as_ref()
-                    .is_some_and(|review| review.fit_awaiting_presentation)
-                {
-                    return Err("Wait for the Fit review to draw".into());
-                }
-                let pending = self.pending.take().ok_or("No current review")?;
-                if pending.view.token != token || pending.anchor != Anchor::capture(world)? {
-                    self.feedback = "Values changed; open a fresh review".into();
-                    return Ok(());
-                }
-                match pending.intent {
-                    Intent::Route(target) => {
-                        if world.active_route_progress().is_some() {
-                            profile.navigation_route(None)?;
-                        }
-                        self.route = Some(target);
-                        self.feedback = "Destination selected; launch and press J to jump".into();
-                    }
-                    Intent::Recorder(review) => self.feedback = profile.recorder(review)?,
-                    Intent::Relief(review) => self.feedback = profile.field_relief(review)?,
-                    Intent::Repair(review) => self.feedback = profile.repair_loan(review)?,
-                    Intent::Clinic(review) => self.feedback = profile.clinic(review)?,
-                    Intent::Change(action) => {
-                        self.feedback = profile.command(action)?;
-                        self.remember_stored_fit(&profile.world, action);
-                        if matches!(
-                            action,
-                            Action::Module(ModuleAction::Dispatch(_) | ModuleAction::Bonded(_))
-                        ) {
-                            // Publishing a dispatch replaces the offers with contacts, or vice versa.
-                            self.screens.reset_equipment_selection();
-                            if let Err(error) = self.open_freight_board(profile, true) {
-                                self.feedback.push_str(&format!(" | {error}"));
-                            }
-                        }
-                    }
-                }
-            }
+            ui::Request::ConfirmReview(token) => self.confirm_station_review(profile, token)?,
             ui::Request::SetNavigationRoute(plan) => {
                 self.feedback = profile.navigation_route(Some(&plan))?;
                 self.route = None;
@@ -643,140 +603,10 @@ impl Docked {
                     station_services::Command::RefillFuel,
                 ))?;
             }
-            ui::Request::ReviewRecorder(cancel) => {
-                use meridian_core::RecorderAction;
-                if self.screen() != ui::Screen::System
-                    || self.screens.selected_system()
-                        != meridian_core::navigation::SystemId::CEDAMAR
-                {
-                    return Err("Select the current Cedamar orbital".into());
-                }
-                let action = if cancel {
-                    RecorderAction::Cancel
-                } else if world.recorder_permitted() {
-                    RecorderAction::Receive
-                } else {
-                    RecorderAction::Permit
-                };
-                let review = world.review_recorder(action)?;
-                let title = match action {
-                    RecorderAction::Permit => "SENN / accept depot retrieval permission",
-                    RecorderAction::Receive => "SENN / return original depot property",
-                    RecorderAction::Cancel => "SENN / cancel and return held property",
-                };
-                return self.review(world,Intent::Recorder(review),title,vec!["CDR-001 • one protected tonne • Cedamar–Celalen–Cedamar • 650 CR".into(),"Select CDR-001 in front view and hold its surface at 250–1,500 m. Then fly a slow pass with the recorder below the nose.".into()]);
-            }
-            ui::Request::ReviewRelief => {
-                if self.screen() != ui::Screen::System
-                    || world
-                        .current_dock_context()
-                        .is_none_or(|d| d.system() != self.screens.selected_system())
-                {
-                    return Err("Open System at the current relief station".into());
-                }
-                let review = world.review_field_relief_desk()?;
-                let title = match review.action {
-                    meridian_core::ReliefAction::Collect => "Collect four original tonnes",
-                    meridian_core::ReliefAction::Return => "Return the four original materials",
-                    meridian_core::ReliefAction::Install => "Install original regulator materials",
-                    meridian_core::ReliefAction::Receive => {
-                        "Receive the current engineer's inspection"
-                    }
-                };
-                let route = review
-                    .route
-                    .iter()
-                    .map(|s| format!("G01-S{:03}", s.system))
-                    .collect::<Vec<_>>()
-                    .join(" → ");
-                let details = vec![
-                    format!(
-                        "Consignment {} of 2 | four serialised one-tonne originals",
-                        review.batch
-                    ),
-                    route,
-                    "Each installed regulator restores 10 energy per second at Dhole Haven.".into(),
-                    format!(
-                        "{} CR on engineer reception | H0 | no deadline",
-                        review.payment_tenths / 10
-                    ),
-                ];
-                return self.review(world, Intent::Relief(review), title, details);
-            }
+            ui::Request::ReviewRecorder(cancel) => self.review_recorder_desk(world, cancel)?,
+            ui::Request::ReviewRelief => self.review_relief_desk(world)?,
             ui::Request::ReviewClinic | ui::Request::ReviewSeeds | ui::Request::ReviewRepair => {
-                if self.screen() != ui::Screen::System
-                    || world
-                        .current_dock_context()
-                        .is_none_or(|dock| dock.system() != self.screens.selected_system())
-                {
-                    return Err("Open the service at the current main orbital".into());
-                }
-                if matches!(request, ui::Request::ReviewRepair) {
-                    let review = world.review_repair_desk()?;
-                    let title = match review.action {
-                        meridian_core::RepairAction::Collect => "Collect failed controller",
-                        meridian_core::RepairAction::Restore(_) => "Repair original relay",
-                        meridian_core::RepairAction::Return(_) => "Return serviced controller",
-                    };
-                    return self.review(
-                        world,
-                        Intent::Repair(review),
-                        title,
-                        vec![
-                            format!(
-                                "Cedamar repair unit {} of 6 | 2 tonnes | transport only",
-                                review.serial
-                            ),
-                            "Original owner: Cedamar. Workshop: Celalen main orbital.".into(),
-                            "No deposit, workshop fee or deadline. Owner pays 610 CR on return."
-                                .into(),
-                        ],
-                    );
-                }
-                if matches!(request, ui::Request::ReviewSeeds) {
-                    let review = world.review_seed_desk()?;
-                    let title = match review.action {
-                        meridian_core::ClinicAction::Collect => {
-                            "Accept release from Custodian Lysa Verin"
-                        }
-                        meridian_core::ClinicAction::VerifyArrival(_) => {
-                            "Confirm arrival at Cedamar seed bank"
-                        }
-                        meridian_core::ClinicAction::Receive(_) => {
-                            "Hand the seed lot to Custodian Oren Hale"
-                        }
-                    };
-                    return self.review(world,Intent::Clinic(review),title,vec![
-                        format!("Celalen seed bank | lot {} of 6 | 3 tonnes",review.serial),
-                        "Lysa Verin releases each lot. Oren Hale receives it at Cedamar main orbital.".into(),
-                        format!("Integrity: {} armed-flight seconds remaining",review.remaining_ticks.div_ceil(60)),
-                        "605 CR on receipt (510 + 95 for one leg).".into(),
-                    ]);
-                }
-                let review = world.review_clinic_desk()?;
-                let stage = match review.action {
-                    meridian_core::ClinicAction::Collect => "Collect original sealed sample",
-                    meridian_core::ClinicAction::VerifyArrival(_) => "Verify this sample's arrival",
-                    meridian_core::ClinicAction::Receive(_) => "Hand this sample to the clinic",
-                };
-                self.review(
-                    world,
-                    Intent::Clinic(review),
-                    stage,
-                    vec![
-                        format!(
-                            "Cedamar sample {} of 6 | one protected tonne",
-                            review.serial
-                        ),
-                        "Celalen main orbital | hazard tier 0 | no passenger berth".into(),
-                        format!(
-                            "Integrity: {} armed-flight seconds left",
-                            review.remaining_ticks.div_ceil(60)
-                        ),
-                        "405 CR at qualifying reception (320 + 85 for one leg).".into(),
-                        "A spoiled or lost sample earns no fee. Stock is finite.".into(),
-                    ],
-                )?;
+                self.review_wayfarer_desk(world, request)?
             }
             ui::Request::ReviewRoute(target) => {
                 let (distance, fuel) = direct_leg(world, target)?;
@@ -797,64 +627,7 @@ impl Docked {
                 commodity,
                 buy,
                 quantity,
-            } => {
-                let quote = world
-                    .commodity_quote(commodity)
-                    .ok_or("No current commodity offer")?;
-                let definition = commodity
-                    .definition()
-                    .map_err(crate::market::content_error)?;
-                let price = if buy {
-                    quote.ask_tenths
-                } else {
-                    quote.bid_tenths
-                };
-                let command = station_services::CommodityTrade {
-                    commodity,
-                    quantity,
-                    side: if buy {
-                        station_services::TradeSide::Buy
-                    } else {
-                        station_services::TradeSide::Sell
-                    },
-                };
-                let total = u64::from(price)
-                    .checked_mul(quantity)
-                    .ok_or("Trade total is too large")?;
-                let cash = world.credits_tenths().ok_or("No commander wallet")?;
-                let credited = total.min(u64::from(u32::MAX - cash));
-                let settlement = if buy {
-                    format!("Pay {}.{} CR in total", total / 10, total % 10)
-                } else {
-                    format!(
-                        "Gross {}.{} CR; actual credit {}.{} CR",
-                        total / 10,
-                        total % 10,
-                        credited / 10,
-                        credited % 10
-                    )
-                };
-                self.review(
-                    world,
-                    Intent::Change(Action::CommodityTrade(command)),
-                    if buy {
-                        "Buy commodity"
-                    } else {
-                        "Sell commodity"
-                    },
-                    vec![
-                        format!(
-                            "{}: {quantity} {} | {}.{} CR each",
-                            definition.name,
-                            definition.unit.symbol(),
-                            price / 10,
-                            price % 10
-                        ),
-                        settlement,
-                        "Confirm trades all requested units or none".into(),
-                    ],
-                )?;
-            }
+            } => self.review_commodity(world, commodity, buy, quantity)?,
             ui::Request::InspectEquipmentSlot(slot) => {
                 let panel = equipment_panel(world, &self.slot, &self.feedback)?;
                 if !panel.slots.iter().any(|s| s.id == slot && s.available) {
@@ -890,6 +663,255 @@ impl Docked {
         }
         Ok(())
     }
+    fn current_system_service_visible(&self, world: &World) -> bool {
+        self.screen() == ui::Screen::System
+            && world
+                .current_dock_context()
+                .is_some_and(|dock| dock.system() == self.screens.selected_system())
+    }
+
+    fn confirm_station_review(&mut self, profile: &mut Profile, token: u64) -> Result<(), String> {
+        let world = &profile.world;
+        if self
+            .pending
+            .as_ref()
+            .is_some_and(|review| review.fit_awaiting_presentation)
+        {
+            return Err("Wait for the Fit review to draw".into());
+        }
+        let pending = self.pending.take().ok_or("No current review")?;
+        if pending.view.token != token || pending.anchor != Anchor::capture(world)? {
+            self.feedback = "Values changed; open a fresh review".into();
+            return Ok(());
+        }
+        match pending.intent {
+            Intent::Route(target) => {
+                if world.active_route_progress().is_some() {
+                    profile.navigation_route(None)?;
+                }
+                self.route = Some(target);
+                self.feedback = "Destination selected; launch and press J to jump".into();
+            }
+            Intent::Recorder(review) => self.feedback = profile.recorder(review)?,
+            Intent::Relief(review) => self.feedback = profile.field_relief(review)?,
+            Intent::Repair(review) => self.feedback = profile.repair_loan(review)?,
+            Intent::Clinic(review) => self.feedback = profile.clinic(review)?,
+            Intent::Change(action) => {
+                self.feedback = profile.command(action)?;
+                self.remember_stored_fit(&profile.world, action);
+                if matches!(
+                    action,
+                    Action::Module(ModuleAction::Dispatch(_) | ModuleAction::Bonded(_))
+                ) {
+                    // Publishing a dispatch replaces the offers with contacts, or vice versa.
+                    self.screens.reset_equipment_selection();
+                    if let Err(error) = self.open_freight_board(profile, true) {
+                        self.feedback.push_str(&format!(" | {error}"));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn review_recorder_desk(&mut self, world: &World, cancel: bool) -> Result<(), String> {
+        use meridian_core::RecorderAction;
+        if self.screen() != ui::Screen::System
+            || self.screens.selected_system() != meridian_core::navigation::SystemId::CEDAMAR
+        {
+            return Err("Select the current Cedamar orbital".into());
+        }
+        let action = if cancel {
+            RecorderAction::Cancel
+        } else if world.recorder_permitted() {
+            RecorderAction::Receive
+        } else {
+            RecorderAction::Permit
+        };
+        let review = world.review_recorder(action)?;
+        let title = match action {
+            RecorderAction::Permit => "SENN / accept depot retrieval permission",
+            RecorderAction::Receive => "SENN / return original depot property",
+            RecorderAction::Cancel => "SENN / cancel and return held property",
+        };
+        self.review(world,Intent::Recorder(review),title,vec!["CDR-001 • one protected tonne • Cedamar–Celalen–Cedamar • 650 CR".into(),"Select CDR-001 in front view and hold its surface at 250–1,500 m. Then fly a slow pass with the recorder below the nose.".into()])
+    }
+
+    fn review_relief_desk(&mut self, world: &World) -> Result<(), String> {
+        if !self.current_system_service_visible(world) {
+            return Err("Open System at the current relief station".into());
+        }
+        let review = world.review_field_relief_desk()?;
+        let title = match review.action {
+            meridian_core::ReliefAction::Collect => "Collect four original tonnes",
+            meridian_core::ReliefAction::Return => "Return the four original materials",
+            meridian_core::ReliefAction::Install => "Install original regulator materials",
+            meridian_core::ReliefAction::Receive => "Receive the current engineer's inspection",
+        };
+        let route = review
+            .route
+            .iter()
+            .map(|s| format!("G01-S{:03}", s.system))
+            .collect::<Vec<_>>()
+            .join(" → ");
+        let details = vec![
+            format!(
+                "Consignment {} of 2 | four serialised one-tonne originals",
+                review.batch
+            ),
+            route,
+            "Each installed regulator restores 10 energy per second at Dhole Haven.".into(),
+            format!(
+                "{} CR on engineer reception | H0 | no deadline",
+                review.payment_tenths / 10
+            ),
+        ];
+        self.review(world, Intent::Relief(review), title, details)
+    }
+
+    fn review_wayfarer_desk(&mut self, world: &World, request: ui::Request) -> Result<(), String> {
+        if !self.current_system_service_visible(world) {
+            return Err("Open the service at the current main orbital".into());
+        }
+        if matches!(request, ui::Request::ReviewRepair) {
+            let review = world.review_repair_desk()?;
+            let title = match review.action {
+                meridian_core::RepairAction::Collect => "Collect failed controller",
+                meridian_core::RepairAction::Restore(_) => "Repair original relay",
+                meridian_core::RepairAction::Return(_) => "Return serviced controller",
+            };
+            return self.review(
+                world,
+                Intent::Repair(review),
+                title,
+                vec![
+                    format!(
+                        "Cedamar repair unit {} of 6 | 2 tonnes | transport only",
+                        review.serial
+                    ),
+                    "Original owner: Cedamar. Workshop: Celalen main orbital.".into(),
+                    "No deposit, workshop fee or deadline. Owner pays 610 CR on return.".into(),
+                ],
+            );
+        }
+        if matches!(request, ui::Request::ReviewSeeds) {
+            let review = world.review_seed_desk()?;
+            let title = match review.action {
+                meridian_core::ClinicAction::Collect => "Accept release from Custodian Lysa Verin",
+                meridian_core::ClinicAction::VerifyArrival(_) => {
+                    "Confirm arrival at Cedamar seed bank"
+                }
+                meridian_core::ClinicAction::Receive(_) => {
+                    "Hand the seed lot to Custodian Oren Hale"
+                }
+            };
+            return self.review(
+                world,
+                Intent::Clinic(review),
+                title,
+                vec![
+                    format!("Celalen seed bank | lot {} of 6 | 3 tonnes", review.serial),
+                    "Lysa Verin releases each lot. Oren Hale receives it at Cedamar main orbital."
+                        .into(),
+                    format!(
+                        "Integrity: {} armed-flight seconds remaining",
+                        review.remaining_ticks.div_ceil(60)
+                    ),
+                    "605 CR on receipt (510 + 95 for one leg).".into(),
+                ],
+            );
+        }
+        let review = world.review_clinic_desk()?;
+        let stage = match review.action {
+            meridian_core::ClinicAction::Collect => "Collect original sealed sample",
+            meridian_core::ClinicAction::VerifyArrival(_) => "Verify this sample's arrival",
+            meridian_core::ClinicAction::Receive(_) => "Hand this sample to the clinic",
+        };
+        self.review(
+            world,
+            Intent::Clinic(review),
+            stage,
+            vec![
+                format!(
+                    "Cedamar sample {} of 6 | one protected tonne",
+                    review.serial
+                ),
+                "Celalen main orbital | hazard tier 0 | no passenger berth".into(),
+                format!(
+                    "Integrity: {} armed-flight seconds left",
+                    review.remaining_ticks.div_ceil(60)
+                ),
+                "405 CR at qualifying reception (320 + 85 for one leg).".into(),
+                "A spoiled or lost sample earns no fee. Stock is finite.".into(),
+            ],
+        )
+    }
+
+    fn review_commodity(
+        &mut self,
+        world: &World,
+        commodity: station_services::CommodityId,
+        buy: bool,
+        quantity: u64,
+    ) -> Result<(), String> {
+        let quote = world
+            .commodity_quote(commodity)
+            .ok_or("No current commodity offer")?;
+        let definition = commodity
+            .definition()
+            .map_err(crate::market::content_error)?;
+        let price = if buy {
+            quote.ask_tenths
+        } else {
+            quote.bid_tenths
+        };
+        let command = station_services::CommodityTrade {
+            commodity,
+            quantity,
+            side: if buy {
+                station_services::TradeSide::Buy
+            } else {
+                station_services::TradeSide::Sell
+            },
+        };
+        let total = u64::from(price)
+            .checked_mul(quantity)
+            .ok_or("Trade total is too large")?;
+        let cash = world.credits_tenths().ok_or("No commander wallet")?;
+        let credited = total.min(u64::from(u32::MAX - cash));
+        let settlement = if buy {
+            format!("Pay {}.{} CR in total", total / 10, total % 10)
+        } else {
+            format!(
+                "Gross {}.{} CR; actual credit {}.{} CR",
+                total / 10,
+                total % 10,
+                credited / 10,
+                credited % 10
+            )
+        };
+        self.review(
+            world,
+            Intent::Change(Action::CommodityTrade(command)),
+            if buy {
+                "Buy commodity"
+            } else {
+                "Sell commodity"
+            },
+            vec![
+                format!(
+                    "{}: {quantity} {} | {}.{} CR each",
+                    definition.name,
+                    definition.unit.symbol(),
+                    price / 10,
+                    price % 10
+                ),
+                settlement,
+                "Confirm trades all requested units or none".into(),
+            ],
+        )
+    }
+
     fn review_equipment(
         &mut self,
         world: &World,
@@ -1039,6 +1061,206 @@ fn module_install(item: u64, replacing: Option<u64>, facing: Option<FlightView>)
     }
 }
 
+fn require_board_row(
+    operation: ui::EquipmentOperation,
+    instance: Option<u64>,
+    selection: &str,
+) -> Result<(), String> {
+    if operation != ui::EquipmentOperation::Buy || instance.is_some() {
+        Err(selection.into())
+    } else {
+        Ok(())
+    }
+}
+
+fn passenger_board_action(
+    node: &str,
+    prefix: &str,
+    operation: ui::EquipmentOperation,
+    instance: Option<u64>,
+    selection: &str,
+    unknown: &str,
+) -> Result<PassengerAction, String> {
+    require_board_row(operation, instance, selection)?;
+    match node.strip_prefix(prefix) {
+        Some("request") => Ok(PassengerAction::RequestReplies),
+        Some("board") => Ok(PassengerAction::Board),
+        Some("receive") => Ok(PassengerAction::Receive),
+        Some("cancel") => Ok(PassengerAction::Cancel),
+        _ => Err(unknown.into()),
+    }
+}
+
+fn equipment_board_action(
+    node: &str,
+    instance: Option<u64>,
+    slot: &str,
+    operation: ui::EquipmentOperation,
+) -> Result<Option<ModuleAction>, String> {
+    let action = match slot {
+        bonded::BOARD => {
+            require_board_row(operation, instance, "Select a TOREN board action")?;
+            ModuleAction::Bonded(bonded::action(node).ok_or("Unknown TOREN action")?)
+        }
+        dispatch::BOARD => {
+            require_board_row(operation, instance, "Select a dispatch board action")?;
+            ModuleAction::Dispatch(dispatch::action(node).ok_or("Unknown dispatch action")?)
+        }
+        "custody-rescue" => {
+            require_board_row(operation, instance, "Select a custody rescue action")?;
+            let (_, _, action) = RESCUE_ACTIONS
+                .iter()
+                .find(|(id, _, _)| node == *id)
+                .ok_or("Unknown rescue action")?;
+            ModuleAction::Rescue(*action)
+        }
+        "orbital-evacuation" => ModuleAction::OrbitalEvacuation(passenger_board_action(
+            node,
+            "g14-",
+            operation,
+            instance,
+            "Select a registered evacuation action",
+            "Unknown registered evacuation action",
+        )?),
+        "orbital-outlook" => ModuleAction::OrbitalOutlook(passenger_board_action(
+            node,
+            "g05-",
+            operation,
+            instance,
+            "Select an Orbital Outlook action",
+            "Unknown Orbital Outlook action",
+        )?),
+        "passenger-service" => ModuleAction::Passenger(passenger_board_action(
+            node,
+            "g04-",
+            operation,
+            instance,
+            "Select a passenger service action",
+            "Unknown passenger service action",
+        )?),
+        _ => return Ok(None),
+    };
+    Ok(Some(action))
+}
+
+fn ammunition_equipment_action(
+    instance: Option<u64>,
+    slot: &str,
+    operation: ui::EquipmentOperation,
+) -> Result<Action, String> {
+    use ui::EquipmentOperation::{Buy, Fit, Store};
+    let action = match operation {
+        Buy => AmmunitionAction::Purchase,
+        Store => AmmunitionAction::Store {
+            item: instance.ok_or("Select an owned missile")?,
+        },
+        Fit => AmmunitionAction::Refit {
+            item: instance.ok_or("Select an owned missile")?,
+            pylon: slot
+                .strip_prefix("pylon-")
+                .and_then(|s| s.parse::<u8>().ok())
+                .filter(|n| *n < 9)
+                .ok_or("Select a pylon")?,
+        },
+        _ => return Err("Unsupported missile operation".into()),
+    };
+    Ok(Action::Ammunition(action))
+}
+
+fn cargo_equipment_action(
+    item: Option<equipment::ItemId>,
+    operation: ui::EquipmentOperation,
+) -> Result<Action, String> {
+    use ui::EquipmentOperation::{Buy, Fit, Store};
+    let command = match operation {
+        Buy => equipment::Command::PurchaseCargoBay,
+        Fit => equipment::Command::FitCargoBay(item.ok_or("No owned cargo bay")?),
+        Store => equipment::Command::UnfitCargoBay(item.ok_or("No owned cargo bay")?),
+        _ => return Err("Unsupported cargo operation".into()),
+    };
+    Ok(Action::CargoEquipment(command))
+}
+
+fn validate_modular_selection(
+    modules: &meridian_core::ModularEquipmentSnapshot,
+    node: &str,
+    instance: Option<u64>,
+    slot: &str,
+    operation: ui::EquipmentOperation,
+) -> Result<(), String> {
+    let validate_slot = |matches: bool, expected: &str, invalid: &'static str| {
+        if matches == (slot == expected) {
+            Ok(())
+        } else {
+            Err(invalid)
+        }
+    };
+    let owned_selection = |matches: bool, owned: bool, stale: &'static str| {
+        if !matches || operation == ui::EquipmentOperation::Buy || owned {
+            Ok(())
+        } else {
+            Err(stale)
+        }
+    };
+    let owns_node = modules
+        .items
+        .iter()
+        .any(|owned| Some(owned.id) == instance && owned.kind.node() == node);
+    let owns_kind = |kind| {
+        modules
+            .items
+            .iter()
+            .any(|owned| Some(owned.id) == instance && owned.kind == kind)
+    };
+    let is_targeting = node.starts_with("Targeting: ");
+    let is_drive = node.ends_with(" Hyperspace Drive");
+    let is_shield = meridian_core::ShieldGrade::ALL
+        .iter()
+        .any(|grade| grade.node() == node);
+    let is_cabin = meridian_core::CabinGrade::ALL
+        .iter()
+        .any(|grade| grade.name() == node);
+    let is_tank = node == ModuleKind::FuelStorage.node();
+    let is_ecm = node == ModuleKind::Ecm.node();
+    let is_cutter = node == ModuleKind::SalvageCutter.node();
+
+    validate_slot(
+        is_targeting,
+        "targeting",
+        "Select the targeting computer slot",
+    )?;
+    validate_slot(is_drive, "drive", "Select the hyperspace drive slot")?;
+    owned_selection(is_drive, owns_node, "Owned drive selection changed")?;
+    validate_slot(is_shield, "shield", "Select the shield system slot")?;
+    validate_slot(is_cabin, "passenger-cabins", "Select passenger cabins")?;
+    owned_selection(is_cabin, owns_node, "Owned cabin selection changed")?;
+    owned_selection(is_shield, owns_node, "Owned shield selection changed")?;
+    validate_slot(is_tank, "fuel-storage", "Select the fuel storage slot")?;
+    owned_selection(
+        is_tank,
+        owns_kind(ModuleKind::FuelStorage),
+        "Owned fuel storage selection changed",
+    )?;
+    validate_slot(is_ecm, "utility-ecm", "Select the E.C.M. utility slot")?;
+    owned_selection(
+        is_ecm,
+        owns_kind(ModuleKind::Ecm),
+        "Owned E.C.M. selection changed",
+    )?;
+    validate_slot(
+        is_cutter,
+        "utility-salvage-cutter",
+        "Select the Salvage Cutter utility slot",
+    )?;
+    owned_selection(
+        is_cutter,
+        owns_kind(ModuleKind::SalvageCutter),
+        "Owned Salvage Cutter selection changed",
+    )?;
+    owned_selection(is_targeting, owns_node, "Owned module selection changed")?;
+    Ok(())
+}
+
 fn equipment_action(
     world: &World,
     node: &str,
@@ -1047,70 +1269,8 @@ fn equipment_action(
     operation: ui::EquipmentOperation,
 ) -> Result<Action, String> {
     use ui::EquipmentOperation::{Buy, Fit, Store};
-    if slot == bonded::BOARD {
-        if operation != Buy || instance.is_some() {
-            return Err("Select a TOREN board action".into());
-        }
-        return bonded::action(node)
-            .map(|action| Action::Module(ModuleAction::Bonded(action)))
-            .ok_or_else(|| "Unknown TOREN action".into());
-    }
-    if slot == dispatch::BOARD {
-        if operation != Buy || instance.is_some() {
-            return Err("Select a dispatch board action".into());
-        }
-        return dispatch::action(node)
-            .map(|action| Action::Module(ModuleAction::Dispatch(action)))
-            .ok_or_else(|| "Unknown dispatch action".into());
-    }
-    if slot == "custody-rescue" {
-        if operation != Buy || instance.is_some() {
-            return Err("Select a custody rescue action".into());
-        }
-        let (_, _, action) = RESCUE_ACTIONS
-            .iter()
-            .find(|(id, _, _)| node == *id)
-            .ok_or("Unknown rescue action")?;
-        return Ok(Action::Module(ModuleAction::Rescue(*action)));
-    }
-    if slot == "orbital-evacuation" {
-        if operation != Buy || instance.is_some() {
-            return Err("Select a registered evacuation action".into());
-        }
-        let action = match node {
-            "g14-request" => PassengerAction::RequestReplies,
-            "g14-board" => PassengerAction::Board,
-            "g14-receive" => PassengerAction::Receive,
-            "g14-cancel" => PassengerAction::Cancel,
-            _ => return Err("Unknown registered evacuation action".into()),
-        };
-        return Ok(Action::Module(ModuleAction::OrbitalEvacuation(action)));
-    }
-    if slot == "orbital-outlook" {
-        if operation != Buy || instance.is_some() {
-            return Err("Select an Orbital Outlook action".into());
-        }
-        let action = match node {
-            "g05-request" => PassengerAction::RequestReplies,
-            "g05-board" => PassengerAction::Board,
-            "g05-receive" => PassengerAction::Receive,
-            "g05-cancel" => PassengerAction::Cancel,
-            _ => return Err("Unknown Orbital Outlook action".into()),
-        };
-        return Ok(Action::Module(ModuleAction::OrbitalOutlook(action)));
-    }
-    if slot == "passenger-service" {
-        if operation != Buy || instance.is_some() {
-            return Err("Select a passenger service action".into());
-        }
-        let action = match node {
-            "g04-request" => PassengerAction::RequestReplies,
-            "g04-board" => PassengerAction::Board,
-            "g04-receive" => PassengerAction::Receive,
-            "g04-cancel" => PassengerAction::Cancel,
-            _ => return Err("Unknown passenger service action".into()),
-        };
-        return Ok(Action::Module(ModuleAction::Passenger(action)));
+    if let Some(action) = equipment_board_action(node, instance, slot, operation)? {
+        return Ok(Action::Module(action));
     }
     if slot == ui::emp::SLOT {
         return ui::emp::action(world, node, instance, operation).map(Action::Emp);
@@ -1122,33 +1282,11 @@ fn equipment_action(
         return Err("Select the Fuel Scoops utility slot".into());
     }
     if node == "missile-standard" {
-        let action = match operation {
-            Buy => AmmunitionAction::Purchase,
-            Store => AmmunitionAction::Store {
-                item: instance.ok_or("Select an owned missile")?,
-            },
-            Fit => AmmunitionAction::Refit {
-                item: instance.ok_or("Select an owned missile")?,
-                pylon: slot
-                    .strip_prefix("pylon-")
-                    .and_then(|s| s.parse::<u8>().ok())
-                    .filter(|n| *n < 9)
-                    .ok_or("Select a pylon")?,
-            },
-            _ => return Err("Unsupported missile operation".into()),
-        };
-        return Ok(Action::Ammunition(action));
+        return ammunition_equipment_action(instance, slot, operation);
     }
     let equipment = world.equipment_snapshot().ok_or("No equipment")?;
     if node == equipment.definition.id {
-        let item = equipment.owned.map(|o| o.id);
-        let command = match operation {
-            Buy => equipment::Command::PurchaseCargoBay,
-            Fit => equipment::Command::FitCargoBay(item.ok_or("No owned cargo bay")?),
-            Store => equipment::Command::UnfitCargoBay(item.ok_or("No owned cargo bay")?),
-            _ => return Err("Unsupported cargo operation".into()),
-        };
-        return Ok(Action::CargoEquipment(command));
+        return cargo_equipment_action(equipment.owned.map(|owned| owned.id), operation);
     }
     let modules = world
         .modular_equipment_snapshot()
@@ -1157,101 +1295,7 @@ fn equipment_action(
     if facing.is_some_and(|f| f != FlightView::Front) && !world.xyzzy_medusa_active() {
         return Err("This hull has no laser mount on that facing".into());
     }
-    let targeting_node = node.starts_with("Targeting: ");
-    if targeting_node != (slot == "targeting") {
-        return Err("Select the targeting computer slot".into());
-    }
-    let drive_node = node.ends_with(" Hyperspace Drive");
-    if drive_node != (slot == "drive") {
-        return Err("Select the hyperspace drive slot".into());
-    }
-    if drive_node
-        && operation != Buy
-        && !modules
-            .items
-            .iter()
-            .any(|owned| Some(owned.id) == instance && owned.kind.node() == node)
-    {
-        return Err("Owned drive selection changed".into());
-    }
-    let shield_node = meridian_core::ShieldGrade::ALL
-        .iter()
-        .any(|grade| grade.node() == node);
-    if shield_node != (slot == "shield") {
-        return Err("Select the shield system slot".into());
-    }
-    let cabin_node = meridian_core::CabinGrade::ALL
-        .iter()
-        .any(|grade| grade.name() == node);
-    if cabin_node != (slot == "passenger-cabins") {
-        return Err("Select passenger cabins".into());
-    }
-    if cabin_node
-        && operation != Buy
-        && !modules
-            .items
-            .iter()
-            .any(|owned| Some(owned.id) == instance && owned.kind.node() == node)
-    {
-        return Err("Owned cabin selection changed".into());
-    }
-    if shield_node
-        && operation != Buy
-        && !modules
-            .items
-            .iter()
-            .any(|owned| Some(owned.id) == instance && owned.kind.node() == node)
-    {
-        return Err("Owned shield selection changed".into());
-    }
-    let tank_node = node == ModuleKind::FuelStorage.node();
-    if tank_node != (slot == "fuel-storage") {
-        return Err("Select the fuel storage slot".into());
-    }
-    if tank_node
-        && operation != Buy
-        && !modules
-            .items
-            .iter()
-            .any(|owned| Some(owned.id) == instance && owned.kind == ModuleKind::FuelStorage)
-    {
-        return Err("Owned fuel storage selection changed".into());
-    }
-    let ecm_node = node == ModuleKind::Ecm.node();
-    if ecm_node != (slot == "utility-ecm") {
-        return Err("Select the E.C.M. utility slot".into());
-    }
-    if ecm_node
-        && operation != Buy
-        && !modules
-            .items
-            .iter()
-            .any(|owned| Some(owned.id) == instance && owned.kind == ModuleKind::Ecm)
-    {
-        return Err("Owned E.C.M. selection changed".into());
-    }
-    let cutter_node = node == ModuleKind::SalvageCutter.node();
-    if cutter_node != (slot == "utility-salvage-cutter") {
-        return Err("Select the Salvage Cutter utility slot".into());
-    }
-    if cutter_node
-        && operation != Buy
-        && !modules
-            .items
-            .iter()
-            .any(|owned| Some(owned.id) == instance && owned.kind == ModuleKind::SalvageCutter)
-    {
-        return Err("Owned Salvage Cutter selection changed".into());
-    }
-    if targeting_node
-        && operation != Buy
-        && !modules
-            .items
-            .iter()
-            .any(|owned| Some(owned.id) == instance && owned.kind.node() == node)
-    {
-        return Err("Owned module selection changed".into());
-    }
+    validate_modular_selection(&modules, node, instance, slot, operation)?;
     let action = match operation {
         Buy => {
             let offer = modules
@@ -1280,15 +1324,16 @@ fn equipment_action(
                 }
                 ModuleAction::Store { item: item.id }
             } else {
-                let replacing = if item.kind == ModuleKind::FuelStorage || cabin_node {
-                    None
-                } else {
-                    modules
-                        .items
-                        .iter()
-                        .find(|owned| owned.slot == Some(mount))
-                        .map(|owned| owned.id)
-                };
+                let replacing =
+                    if matches!(item.kind, ModuleKind::FuelStorage | ModuleKind::Cabin(_)) {
+                        None
+                    } else {
+                        modules
+                            .items
+                            .iter()
+                            .find(|owned| owned.slot == Some(mount))
+                            .map(|owned| owned.id)
+                    };
                 module_install(item.id, replacing, facing)
             }
         }
