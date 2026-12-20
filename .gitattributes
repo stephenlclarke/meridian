@@ -788,7 +788,8 @@ tools/verify_vulture_mk3_studio.py text eol=lf
 tools/verify_vulture_mk3_shield_blocker.py text eol=lf
 
 # Sonar scope tracks these archived inputs by exact source bytes.
-crates/meridian-geometry/fixtures/** -text
+crates/meridian-geometry/fixtures/**/before-*.rs text eol=lf
+crates/meridian-geometry/fixtures/**/compiled-*-control.rs text eol=lf
 assets/fleet/sh019/legacy-physical-contract.swift text eol=lf
 assets/fleet/sh021/native-candidate-recipe.py text eol=lf
 assets/fleet/sh021/native-candidate-tests.py text eol=lf
