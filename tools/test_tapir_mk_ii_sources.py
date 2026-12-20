@@ -1,5 +1,7 @@
 """Check exact original Tapir Mk II references, local supports, and offline inspection streams."""
 import hashlib
+from contextlib import redirect_stdout
+import io
 import json
 import struct
 import unittest
@@ -9,7 +11,14 @@ import prepare_tapir_mk_ii as prep
 import verify_tapir_mk_ii as proof
 
 
+from rebuild_tapir_mk_ii import main as replay_candidate
+
+
 class TapirMkIISources(unittest.TestCase):
+    def test_rebuild_reproduces_both_retained_receipts(self):
+        with redirect_stdout(io.StringIO()):
+            replay_candidate()
+
     def test_pinned_originals_and_distinct_candidate(self):
         provenance, inputs, _, models, parts = prep.load_source()
         for name, data in inputs.items():
