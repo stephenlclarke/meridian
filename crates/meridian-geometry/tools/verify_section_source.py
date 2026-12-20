@@ -13,6 +13,7 @@ from restore_live_runs import restore_runs
 from restore_spatial_index import restore_spatial
 from restore_section_control import restore_section_control
 from pathlib import Path
+from uuid import uuid4
 
 SECTION_ARRANGEMENT_RS = "section_arrangement.rs"
 SECTION_UPSTREAM = "https://github.com/stephenlclarke/meridian.git"
@@ -249,6 +250,25 @@ def missing_section_source(git, revisions):
     return [revision for revision, kind in zip(revisions, objects, strict=True) if kind != "commit"]
 
 
+def fetch_section_archive(git, revision, ref, depth):
+    incoming = f"refs/meridian/geometry/incoming/{uuid4().hex}"
+    fetch = [
+        *git, "fetch", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules", *depth,
+    ]
+    try:
+        refspec = f"{ref}:{incoming}"
+        if subprocess.run([*fetch, "origin", refspec], check=False).returncode:
+            subprocess.run([*fetch, SECTION_UPSTREAM, refspec], check=True)
+        fetched = subprocess.check_output(
+            [*git, "rev-parse", f"{incoming}^{{commit}}"], text=True,
+        ).strip()
+        if fetched != revision:
+            raise ValueError(f"Historical geometry archive disagrees with its pinned commit: {ref}")
+        subprocess.run([*git, "update-ref", f"refs/meridian/geometry/source/{revision}", revision], check=True)
+    finally:
+        subprocess.run([*git, "update-ref", "-d", incoming], check=True)
+
+
 def prepare_historical_section_source():
     git = ["git", "-C", str(REPO)]
     shallow = subprocess.check_output([*git, "rev-parse", "--is-shallow-repository"], text=True).strip()
@@ -259,16 +279,11 @@ def prepare_historical_section_source():
         parents = SECTION_SOURCE_PARENTS if revision == SECTION_PARENT_REVISION else ()
         required = (revision, *parents)
         if missing_section_source(git, required):
-            fetch = [*git, "fetch", "--no-tags", "--no-recurse-submodules", *depth]
-            if subprocess.run([*fetch, "origin", ref], check=False).returncode:
-                subprocess.run([*fetch, SECTION_UPSTREAM, ref], check=True)
-            fetched = subprocess.check_output(
-                [*git, "rev-parse", "FETCH_HEAD^{commit}"], text=True
-            ).strip()
-            if fetched != revision:
-                raise ValueError(f"Historical geometry archive disagrees with its pinned commit: {ref}")
+            fetch_section_archive(git, revision, ref, depth)
             if missing := missing_section_source(git, required):
                 raise ValueError(f"Missing original geometry source after fetching {ref}: {missing}")
+        else:
+            subprocess.run([*git, "update-ref", f"refs/meridian/geometry/source/{revision}", revision], check=True)
 
 
 def verify_checkout_fixture(git, archived, current, git_path):
