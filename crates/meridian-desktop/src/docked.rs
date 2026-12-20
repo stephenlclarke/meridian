@@ -1747,45 +1747,7 @@ fn rescue_rows(world: &World) -> Vec<ui::EquipmentRow> {
         row.readout.push("Fit targeting, salvage targeting, fuel scoops and two private awake cabins. Keep one tonne free for serial recovery.".into());
         row.readout.push("Select the capsule with the salvage target filter. Centre the lower intake 45 m below and 55 m ahead. Keep relative speed at or below 15 m/s.".into());
         if let Some(journey) = &state {
-            for (i, person) in journey.people.iter().enumerate() {
-                let location = if journey.paid {
-                    "Received at Celalen"
-                } else if journey.lost {
-                    "Carrier lost"
-                } else if journey.closed {
-                    "Rescue closed at Cedamar"
-                } else if journey.aboard {
-                    "Aboard"
-                } else if journey.destroyed[i] {
-                    "Original capsule lost"
-                } else if journey.in_care[i] {
-                    "In Cedamar care"
-                } else if journey.captured[i] {
-                    "Capsule in hold"
-                } else {
-                    "In original capsule"
-                };
-                row.readout.push(format!(
-                    "{} | {} | cabin {}",
-                    person.name, location, journey.cabins[i]
-                ));
-                if let Some(replies) = journey.replies {
-                    let status = if journey.reply_is_current {
-                        format!("{:?}", replies[i].status)
-                    } else {
-                        "Request a fresh reply".into()
-                    };
-                    row.readout.push(format!("Transport reply | {status}"));
-                }
-            }
-            if journey.destroyed[2] {
-                row.readout.push("Original emergency record lost".into());
-            } else if journey.captured[2] && !journey.closed {
-                row.readout.push("Original emergency record aboard".into());
-            }
-            if let Some(clue) = journey.clue {
-                row.readout.push(format!("Trusted clue | {clue}"));
-            }
+            append_rescue_readout(journey, &mut row.readout);
         }
         let review = world.review_module(ModuleAction::Rescue(action), world.snapshot().tick);
         row.can_buy = review.is_ok();
@@ -1793,6 +1755,48 @@ fn rescue_rows(world: &World) -> Vec<ui::EquipmentRow> {
         rows.push(row);
     }
     rows
+}
+
+fn append_rescue_readout(journey: &meridian_core::RescueSnapshot, readout: &mut Vec<String>) {
+    for (i, person) in journey.people.iter().enumerate() {
+        let location = if journey.paid {
+            "Received at Celalen"
+        } else if journey.lost {
+            "Carrier lost"
+        } else if journey.closed {
+            "Rescue closed at Cedamar"
+        } else if journey.aboard {
+            "Aboard"
+        } else if journey.destroyed[i] {
+            "Original capsule lost"
+        } else if journey.in_care[i] {
+            "In Cedamar care"
+        } else if journey.captured[i] {
+            "Capsule in hold"
+        } else {
+            "In original capsule"
+        };
+        readout.push(format!(
+            "{} | {} | cabin {}",
+            person.name, location, journey.cabins[i]
+        ));
+        if let Some(replies) = journey.replies {
+            let status = if journey.reply_is_current {
+                format!("{:?}", replies[i].status)
+            } else {
+                "Request a fresh reply".into()
+            };
+            readout.push(format!("Transport reply | {status}"));
+        }
+    }
+    if journey.destroyed[2] {
+        readout.push("Original emergency record lost".into());
+    } else if journey.captured[2] && !journey.closed {
+        readout.push("Original emergency record aboard".into());
+    }
+    if let Some(clue) = journey.clue {
+        readout.push(format!("Trusted clue | {clue}"));
+    }
 }
 
 fn evacuation_rows(world: &World) -> Result<Vec<ui::EquipmentRow>, String> {

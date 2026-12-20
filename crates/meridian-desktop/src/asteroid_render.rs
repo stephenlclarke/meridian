@@ -2,7 +2,7 @@
 use crate::mesh::{self, StationRender, Vertex};
 use meridian_core::{
     FlightMode, Snapshot,
-    docking::Vec3,
+    docking::{RigidPose, Vec3},
     mining::{ASTEROID_FACES, AsteroidId, BELT_BODY_COUNT, BeltSnapshot, MiningShot},
 };
 pub const VERTEX_COUNT: usize = BELT_BODY_COUNT * ASTEROID_FACES.len() * 3;
@@ -168,6 +168,19 @@ pub fn append(
     }
     let camera = mesh::scene_camera_pose(snapshot, station)?;
     let start = output.len();
+    let result = append_belt_surfaces(camera, belt, sun, output);
+    if result.is_err() {
+        output.truncate(start);
+    }
+    result
+}
+
+fn append_belt_surfaces(
+    camera: RigidPose,
+    belt: &BeltSnapshot,
+    sun: Option<Vec3>,
+    output: &mut Vec<Vertex>,
+) -> Result<(), String> {
     for body in belt
         .bodies
         .iter()
@@ -184,7 +197,6 @@ pub fn append(
             );
             let magnitude = normal.dot(normal).sqrt();
             if !magnitude.is_finite() || magnitude <= 0.0 {
-                output.truncate(start);
                 return Err("degenerate physical asteroid face".into());
             }
             let illumination = sun.filter(|s| finite(*s)).map_or(0.0, |s| {
@@ -199,17 +211,13 @@ pub fn append(
             let strength = 0.24 + 0.76 * illumination;
             let base = [0.31, 0.23, 0.14];
             let color = base.map(|v| v * strength);
-            for world in [a, b, c] {
-                let view = camera
-                    .orientation
-                    .inverse_coordinates(sub(world, camera.position));
-                let position = [view.x as f32, view.y as f32, view.z as f32];
-                if !position.into_iter().all(f32::is_finite) {
-                    output.truncate(start);
-                    return Err("asteroid camera transform overflow".into());
-                }
-                output.push(Vertex { position, color });
-            }
+            append_view_face(
+                camera,
+                [a, b, c],
+                color,
+                output,
+                "asteroid camera transform overflow",
+            )?;
         }
     }
     for ore in &belt.physical_ore {
@@ -222,21 +230,37 @@ pub fn append(
         };
         for (index, face) in ore.faces().into_iter().enumerate() {
             let color = base.map(|v| v * (0.55 + 0.10 * (index % 4) as f32));
-            for world in face.map(|i| vertices[i]) {
-                let view = camera
-                    .orientation
-                    .inverse_coordinates(sub(world, camera.position));
-                let position = [view.x as f32, view.y as f32, view.z as f32];
-                if !position.into_iter().all(f32::is_finite) {
-                    output.truncate(start);
-                    return Err("ore camera transform overflow".into());
-                }
-                output.push(Vertex { position, color });
-            }
+            append_view_face(
+                camera,
+                face.map(|i| vertices[i]),
+                color,
+                output,
+                "ore camera transform overflow",
+            )?;
         }
     }
     Ok(())
 }
+fn append_view_face(
+    camera: RigidPose,
+    points: [Vec3; 3],
+    color: [f32; 3],
+    output: &mut Vec<Vertex>,
+    overflow: &'static str,
+) -> Result<(), String> {
+    for world in points {
+        let view = camera
+            .orientation
+            .inverse_coordinates(sub(world, camera.position));
+        let position = [view.x as f32, view.y as f32, view.z as f32];
+        if !position.into_iter().all(f32::is_finite) {
+            return Err(overflow.into());
+        }
+        output.push(Vertex { position, color });
+    }
+    Ok(())
+}
+
 /// World-space opening pose and actual admitted shot must be retained by Root on success only.
 /// This description cannot mine, debit resources, mint a tool or grant a target capability.
 pub fn append_beam(

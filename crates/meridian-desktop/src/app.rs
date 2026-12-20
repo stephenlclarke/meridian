@@ -624,20 +624,7 @@ impl App {
                 .is_none_or(|panel| panel.title == "Commander details")
             && self.game.world.wayfarer_induction_offer().is_some()
         {
-            let review = self.game.world.review_wayfarer_induction();
-            let action = review.as_ref().ok().map(|r| r.action());
-            let result = review.as_ref().err().copied();
-            self.game.session.c08_review = review.ok();
-            let mut panel = crate::help::Panel::wayfarer_commission(action, result);
-            if let Some(ticks) = self.game.world.wayfarer_clinic_ticks_remaining() {
-                panel.lines.push(format!(
-                    "Sealed cooling unit: {} s of flight left.",
-                    ticks.div_ceil(60)
-                ));
-            }
-            self.help = Some(panel);
-            self.clear_held_input();
-            self.request_redraw();
+            self.open_wayfarer_induction_review();
             return true;
         }
         if self
@@ -668,6 +655,23 @@ impl App {
             return true;
         }
         false
+    }
+
+    fn open_wayfarer_induction_review(&mut self) {
+        let review = self.game.world.review_wayfarer_induction();
+        let action = review.as_ref().ok().map(|r| r.action());
+        let result = review.as_ref().err().copied();
+        self.game.session.c08_review = review.ok();
+        let mut panel = crate::help::Panel::wayfarer_commission(action, result);
+        if let Some(ticks) = self.game.world.wayfarer_clinic_ticks_remaining() {
+            panel.lines.push(format!(
+                "Sealed cooling unit: {} s of flight left.",
+                ticks.div_ceil(60)
+            ));
+        }
+        self.help = Some(panel);
+        self.clear_held_input();
+        self.request_redraw();
     }
 
     fn route_charter_help(&mut self, code: KeyCode, repeat: bool, close: bool) {
@@ -2515,6 +2519,17 @@ impl App {
             })
     }
 
+    fn preview_docked_planet(
+        &mut self,
+        frame: Option<&crate::docked_screens::Frame>,
+    ) -> Result<Option<crate::celestial::Scene>, &'static str> {
+        let Some(request) = frame.and_then(|f| f.planets.first()) else {
+            return Ok(None);
+        };
+        self.celestial
+            .preview(self.game.world.celestial_snapshot(), request.system)
+    }
+
     fn draw_prepared_frame(
         &mut self,
         event_loop: &ActiveEventLoop,
@@ -2565,21 +2580,13 @@ impl App {
             }
         };
 
-        let docked_planet =
-            if let Some(request) = docked_frame.as_ref().and_then(|f| f.planets.first()) {
-                match self
-                    .celestial
-                    .preview(self.game.world.celestial_snapshot(), request.system)
-                {
-                    Ok(scene) => scene,
-                    Err(error) => {
-                        self.fail(event_loop, error);
-                        return;
-                    }
-                }
-            } else {
-                None
-            };
+        let docked_planet = match self.preview_docked_planet(docked_frame.as_ref()) {
+            Ok(scene) => scene,
+            Err(error) => {
+                self.fail(event_loop, error);
+                return;
+            }
+        };
         let xyzzy_panel = self
             .xyzzy
             .as_ref()
