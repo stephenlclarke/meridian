@@ -1,6 +1,7 @@
 """Collect Sonar's native renderer coverage from the existing Medusa raster test."""
 
 import argparse
+import hashlib
 from collections import Counter
 import os
 from pathlib import Path
@@ -14,6 +15,14 @@ from coverage_workspace import ROOT, workspace_path
 
 
 SOURCE = ROOT / "assets/branding/raster.cpp"
+# Uncovered executable lines in main Sonar analysis 6ed5ac47-4ad2-4279-94ac-86ad7e6ae545
+# at 2c863247beafe98af423b304a023dd869914889a. Keep the exact source binding
+# so a later source edit can use its own measured range instead of this line map.
+BASELINE_SHA256 = "4fe12b212177234e12fb8a5b8e7bbb7c14124add78739913dfd337de1cc4268b"
+BASELINE_LINES = {
+    *range(26, 33), *range(34, 41), *range(45, 52),
+    53, 54, 56, 58, 61, 66, *range(75, 81),
+}
 
 
 def llvm_tool(name, directory):
@@ -51,6 +60,11 @@ def raster_counts(lcov):
 
 def write_report(lcov, destination):
     lines, branches, covered_branches = raster_counts(lcov)
+    if hashlib.sha256(SOURCE.read_bytes()).hexdigest() == BASELINE_SHA256:
+        missing = sorted(number for number in BASELINE_LINES if not lines.get(number, False))
+        if missing:
+            raise SystemExit(f"Missing execution on original Sonar raster lines: {missing}")
+        print(f"Executed all {len(BASELINE_LINES)} raster lines missed by the original Sonar analysis.")
     report = ET.Element("coverage", version="1")
     file = ET.SubElement(report, "file", path=SOURCE.relative_to(ROOT).as_posix())
     for number, covered in sorted(lines.items()):

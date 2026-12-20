@@ -89,12 +89,20 @@ class HistoricalGeometryVerifiers(unittest.TestCase):
                     shallow = root / f"shallow-{remote.name}"
                     git(root, "clone", "-q", "--depth=1", "--no-tags", remote.as_uri(), str(shallow))
                     git(shallow, "fetch", "-q", "--depth=1", "--no-tags", original.as_uri(), "refs/tags/section")
+                    fetch_head = shallow / ".git" / "FETCH_HEAD"
+                    prior_fetch = fetch_head.read_bytes()
                     command = ["git", "-C", str(shallow)]
                     with patch.multiple(section, REPO=shallow, SECTION_ARCHIVES=archives,
                                         SECTION_UPSTREAM=original.as_uri(),
                                         SECTION_PARENT_REVISION=second, SECTION_SOURCE_PARENTS=(parent,)):
                         self.assertEqual(section.missing_section_source(command, (first, second, parent)), [parent])
                         section.prepare_historical_section_source()
+                        self.assertEqual(fetch_head.read_bytes(), prior_fetch)
+                        for revision, _ in archives:
+                            retained = f"refs/meridian/geometry/source/{revision}"
+                            self.assertEqual(git(shallow, "rev-parse", retained), revision)
+                        self.assertEqual(git(shallow, "for-each-ref", "refs/meridian/geometry/incoming"), "")
+                        git(shallow, "gc", "--prune=now")
                         self.assertEqual(section.missing_section_source(command, (first, second, parent)), [])
 
     def test_maintained_verifiers_replay_their_pinned_section_tree(self):
