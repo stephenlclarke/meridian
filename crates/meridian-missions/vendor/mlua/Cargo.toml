@@ -164,4 +164,7 @@ version = "0.7"
 optional = true
 
 # Retained third-party dependency; not a Meridian workspace member.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(force_memory_limit)', 'cfg(tarpaulin_include)'] }
+
 [workspace]
