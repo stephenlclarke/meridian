@@ -210,7 +210,7 @@ def smoke(validator, timeout):
             require(all(original_build["report"].get(k) == v for k, v in direct.items()), "SH023 direct and HTTP runtime reports differ")
             require(request(port, "GET", API_EXAMPLE, timeout)[1] == baseline[1], "Reference example changed after build/export")
             rejected(request(port, "GET", API_EXAMPLE, timeout, headers={"Host": "invalid.local"}), 403, "wrong Host")
-            rejected(request(port, "POST", API_BUILD, timeout, original, {"Origin": "https://invalid.local"}), 403, "wrong Origin")
+            rejected(request(port, "POST", API_BUILD, timeout, original, {"Origin": f"http://localhost:{port}"}), 403, "wrong Origin")
 
         authored = authored_definition()
         authored_path = folder / "authored-definition.json"
