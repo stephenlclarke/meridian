@@ -55,9 +55,9 @@ pub(crate) use util::callback_error_ext;
 
 /// Top level Lua struct which represents an instance of Lua VM.
 pub struct Lua {
-    pub(self) raw: XRc<ReentrantMutex<RawLua>>,
+    raw: XRc<ReentrantMutex<RawLua>>,
     // Controls whether garbage collection should be run on drop
-    pub(self) collect_garbage: bool,
+    collect_garbage: bool,
 }
 
 /// Weak reference to Lua instance.

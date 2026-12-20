@@ -168,10 +168,13 @@
 -
 @@ -288,0 +127 @@
 +path = "../mlua-sys"
-@@ -327,61 +166,2 @@
+@@ -327,2 +166,3 @@
 -[dev-dependencies.maplit]
 -version = "1.0"
--
++# Retained third-party dependency; not a Meridian workspace member.
++[lints.rust]
++unexpected_cfgs = { level = "warn", check-cfg = ['cfg(force_memory_limit)', 'cfg(tarpaulin_include)'] }
+@@ -330,58 +170 @@
 -[dev-dependencies.serde]
 -version = "1.0"
 -features = ["derive"]
@@ -230,13 +233,15 @@
 -    "cfg(tarpaulin_include)",
 -    "cfg(force_memory_limit)",
 -]
-+# Retained third-party dependency; not a Meridian workspace member.
 +[workspace]
 --- upstream/mlua/src/lib.rs
 +++ vendor/mlua/src/lib.rs
 @@ -117 +117 @@
 -pub use crate::state::{Lua, LuaOptions, WeakLua};
 +pub use crate::state::{AllocationBudget, Lua, LuaOptions, WeakLua};
+@@ -198 +198 @@
+-    use super::*;
++    use super::{AnyUserData, Error, Lua, Table};
 --- upstream/mlua/src/memory.rs
 +++ vendor/mlua/src/memory.rs
 @@ -9,0 +10,2 @@
@@ -246,6 +251,12 @@
 +    pub(crate) fn with_budget(budget: Option<std::sync::Arc<crate::state::AllocationBudget>>) -> Self {
 +        Self { budget, ..Self::default() }
 +    }
+@@ -27 +32 @@
+-        mem_state as *mut MemoryState
++        mem_state.cast()
+@@ -37 +42 @@
+-        mem_state as *mut MemoryState
++        mem_state.cast()
 @@ -51,0 +57 @@
 +        self.enforce_allocation_budget = self.budget.is_some();
 @@ -115,0 +122,5 @@
@@ -272,6 +283,9 @@
 +        budget.record(nsize, mem_state.used_memory as usize);
 --- upstream/mlua/src/state/raw.rs
 +++ vendor/mlua/src/state/raw.rs
+@@ -123 +123 @@
+-            .map(|state| state.as_ptr())
++            .map(NonNull::as_ptr)
 @@ -136 +136,2 @@
 -        let mem_state: *mut MemoryState = Box::into_raw(Box::default());
 +        let mem_state: *mut MemoryState =
@@ -284,6 +298,12 @@
 +            };
 --- upstream/mlua/src/state.rs
 +++ vendor/mlua/src/state.rs
+@@ -58 +58 @@
+-    pub(self) raw: XRc<ReentrantMutex<RawLua>>,
++    raw: XRc<ReentrantMutex<RawLua>>,
+@@ -60 +60 @@
+-    pub(self) collect_garbage: bool,
++    collect_garbage: bool,
 @@ -205,0 +206,6 @@
 +    /// Meridian extension: a deterministic Lua 5.5 hash seed when supplied.
 +    #[cfg(feature = "lua55")]

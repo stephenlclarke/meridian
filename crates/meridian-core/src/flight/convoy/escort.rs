@@ -1,5 +1,8 @@
 //! Observe the escort's actual station-local position and velocity on a shared flight tick.
-use super::*;
+use super::{
+    Carrier, ConvoyDelivery, ConvoyRegistration, ConvoyTransport, DISTANCE_PER_SPEED_UNIT,
+    DockContext, DockOrigin, MotionFrame, SystemId, Vec3, World, flight_pose,
+};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum FormationStatus {
@@ -211,6 +214,12 @@ fn tracks_slot(member: MotionFrame, lead: MotionFrame, offset: f64, radius: f64)
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{
+        OriginalStationData,
+        convoy::{ConvoyPilotLog, EscortCourse},
+        flight::FlightInput,
+        navigation::OriginalNavigation,
+    };
     #[test]
     fn earned_player_separates_and_physically_rejoins_two_original_carriers() -> Result<(), String>
     {
