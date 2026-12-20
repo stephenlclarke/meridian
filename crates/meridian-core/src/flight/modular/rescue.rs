@@ -212,39 +212,7 @@ impl Ledger {
             return Err(ModuleError::PassageConsent);
         }
         match action {
-            Accept => {
-                if self.rescue.issue.is_some()
-                    || self.fitted(ModuleSlot::Targeting).is_none()
-                    || self.fitted(ModuleSlot::SalvageTargeting).is_none()
-                    || self.fitted(ModuleSlot::UtilityFuelScoops).is_none()
-                    || self.drive().is_none()
-                    || cabins::receipt_fuel(event.item)
-                        .is_none_or(|fuel| !route_ready(self.jump_reach_ly(), fuel))
-                {
-                    return Err(ModuleError::PassageConsent);
-                }
-                let mut available = self
-                    .items
-                    .iter()
-                    .filter(|i| {
-                        cabins::fitted_cabin(i).is_some_and(|g| g.supports_awake())
-                            && !self.passage.occupied(i.id)
-                            && !self.outlook.occupied(i.id)
-                            && !self.evacuation.occupied(i.id)
-                    })
-                    .map(|i| i.id)
-                    .collect::<Vec<_>>();
-                available.sort_unstable();
-                let [first, second, ..] = available.as_slice() else {
-                    return Err(ModuleError::Capacity);
-                };
-                let ids = [*first, *second];
-                self.passage.expire_conflicting_offer(&ids);
-                self.outlook.expire_conflicting_offer(&ids);
-                self.evacuation.expire_conflicting_offer(&ids);
-                self.rescue.issue = Some(event);
-                self.rescue.cabins = Some(ids);
-            }
+            Accept => self.accept_rescue(event)?,
             ReceiveCapsule => {
                 let index = usize::try_from(event.item)
                     .ok()
@@ -294,6 +262,41 @@ impl Ledger {
             }
         }
         self.rescue.events += 1;
+        Ok(())
+    }
+
+    fn accept_rescue(&mut self, event: Event) -> Result<(), ModuleError> {
+        if self.rescue.issue.is_some()
+            || self.fitted(ModuleSlot::Targeting).is_none()
+            || self.fitted(ModuleSlot::SalvageTargeting).is_none()
+            || self.fitted(ModuleSlot::UtilityFuelScoops).is_none()
+            || self.drive().is_none()
+            || cabins::receipt_fuel(event.item)
+                .is_none_or(|fuel| !route_ready(self.jump_reach_ly(), fuel))
+        {
+            return Err(ModuleError::PassageConsent);
+        }
+        let mut available = self
+            .items
+            .iter()
+            .filter(|i| {
+                cabins::fitted_cabin(i).is_some_and(|g| g.supports_awake())
+                    && !self.passage.occupied(i.id)
+                    && !self.outlook.occupied(i.id)
+                    && !self.evacuation.occupied(i.id)
+            })
+            .map(|i| i.id)
+            .collect::<Vec<_>>();
+        available.sort_unstable();
+        let [first, second, ..] = available.as_slice() else {
+            return Err(ModuleError::Capacity);
+        };
+        let ids = [*first, *second];
+        self.passage.expire_conflicting_offer(&ids);
+        self.outlook.expire_conflicting_offer(&ids);
+        self.evacuation.expire_conflicting_offer(&ids);
+        self.rescue.issue = Some(event);
+        self.rescue.cabins = Some(ids);
         Ok(())
     }
 }

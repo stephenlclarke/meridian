@@ -322,43 +322,7 @@ impl Ledger {
                     passage.boarding = Some((event.revision, event.dock));
                 }
             }
-            Action::Receive | Action::Cancel => {
-                if event.item != 0 || passage.status != Status::Aboard {
-                    return Err(ModuleError::PassageConsent);
-                }
-                let source = passage.offer.ok_or(ModuleError::PassageConsent)?.dock;
-                let system = if action == Action::Receive && !outlook {
-                    SystemId::RENAS
-                } else {
-                    SystemId::AVENOR
-                };
-                if event.dock.system() != system
-                    || (action == Action::Receive && event.dock.visit() <= source.visit())
-                    || (outlook
-                        && (event.dock.origin() != DockOrigin::PhysicalEntry
-                            || event.dock.sequence() <= source.sequence()))
-                {
-                    return Err(ModuleError::BerthRequired);
-                }
-                passage.status = if action == Action::Receive {
-                    Status::Delivered
-                } else {
-                    Status::Cancelled
-                };
-                let (boarding_revision, boarding) =
-                    passage.boarding.ok_or(ModuleError::PassageConsent)?;
-                passage.terminal = Some(PassageTerminalReceipt {
-                    owner: event.dock.owner().seed(),
-                    hull: event.dock.ship().ordinal(),
-                    boarding_revision,
-                    terminal_revision: event.revision,
-                    boarding,
-                    receiving: event.dock,
-                    cabins: passage.cabins.ok_or(ModuleError::PassageConsent)?,
-                    status: passage.status,
-                    outlook,
-                });
-            }
+            Action::Receive | Action::Cancel => finish_passage(passage, event, action, outlook)?,
         }
         passage.events = passage
             .events
@@ -366,6 +330,49 @@ impl Ledger {
             .ok_or(ModuleError::SequenceExhausted)?;
         Ok(())
     }
+}
+
+fn finish_passage(
+    passage: &mut Passage,
+    event: Event,
+    action: PassengerAction,
+    outlook: bool,
+) -> Result<(), ModuleError> {
+    if event.item != 0 || passage.status != PassageStatus::Aboard {
+        return Err(ModuleError::PassageConsent);
+    }
+    let source = passage.offer.ok_or(ModuleError::PassageConsent)?.dock;
+    let system = if action == PassengerAction::Receive && !outlook {
+        SystemId::RENAS
+    } else {
+        SystemId::AVENOR
+    };
+    if event.dock.system() != system
+        || (action == PassengerAction::Receive && event.dock.visit() <= source.visit())
+        || (outlook
+            && (event.dock.origin() != DockOrigin::PhysicalEntry
+                || event.dock.sequence() <= source.sequence()))
+    {
+        return Err(ModuleError::BerthRequired);
+    }
+    passage.status = if action == PassengerAction::Receive {
+        PassageStatus::Delivered
+    } else {
+        PassageStatus::Cancelled
+    };
+    let (boarding_revision, boarding) = passage.boarding.ok_or(ModuleError::PassageConsent)?;
+    passage.terminal = Some(PassageTerminalReceipt {
+        owner: event.dock.owner().seed(),
+        hull: event.dock.ship().ordinal(),
+        boarding_revision,
+        terminal_revision: event.revision,
+        boarding,
+        receiving: event.dock,
+        cabins: passage.cabins.ok_or(ModuleError::PassageConsent)?,
+        status: passage.status,
+        outlook,
+    });
+    Ok(())
 }
 
 impl State {
