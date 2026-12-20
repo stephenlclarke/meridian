@@ -28,13 +28,17 @@ source = Path("tools/hull_studio/studio.py")
 data = CoverageData(basename=sys.argv[1])
 data.read()
 lines = set(data.lines(source.as_posix()) or ())
+module = ast.parse(source.read_text(encoding="utf-8"))
+handler = next(node for node in module.body if isinstance(node, ast.ClassDef) and node.name == "StudioRequest")
 required = {"do_GET", "do_POST", "build"}
-functions = {
-    node.name: node.body[0].lineno
-    for node in ast.walk(ast.parse(source.read_text(encoding="utf-8")))
+executed = {
+    node.name
+    for node in (*handler.body, *module.body)
     if isinstance(node, ast.FunctionDef) and node.name in required
+    and any(isinstance(statement, ast.stmt) and statement is not node and statement.lineno in lines
+            for statement in ast.walk(node))
 }
-missing = required - {name for name, line in functions.items() if line in lines}
+missing = required - executed
 if missing:
     raise SystemExit(f"Studio subprocess coverage missing: {', '.join(sorted(missing))}")
 print(f"Studio subprocess executed {len(lines)} lines, including do_GET, do_POST and build")
