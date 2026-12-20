@@ -16,10 +16,37 @@ from pathlib import Path
 
 SECTION_ARRANGEMENT_RS = "section_arrangement.rs"
 SECTION_REPLAY_REVISION = "a92cbd4ff2726db421f6774e4737fed8aab60f0d"
+SECTION_PARENT_REVISION = "ca17759fccc176f79b594ce99fb2fbb1ed374c0c"
+# Exact Git revisions requested by the archived section source verifier chain.
+SECTION_SOURCE_PARENTS = (
+    "116aaee6aca0783cd7e6ce150dbdca1644b7b0dd",
+    "332a602d572706ab1d2b17df44ec47bb7b60a8d4",
+    "41aae99bb2c0e76c21870502349e2bd894aace8f",
+    "44bb43552432ceb66d8c175e08dc6380ed017273",
+    "4f05cc94cb6a569204d6f6e819d2622e977dc5a1",
+    "4fb8005923a04d4a47b6fe2005c093f9f64fdf62",
+    "5602aee7fe4074eb75acd8ef92e618e6229f7b80",
+    "5aa0bf9c7bfbd1b52bee2f6ea09c21d385032990",
+    "692d43dc5c513df07d619d574a4db5efaafe8e2e",
+    "6c9fcb1cf5fa929d0f5d3fe32e8a98331af55235",
+    "82a79090e3c4d2160e0046f72d3fa8a01c6a46fe",
+    "98470c1d4a6d926c4ff51215b28d93ae339f5d20",
+    "9a9f13c9758ab3523f7dde5968daa4f957eacac1",
+    "a52c225749a78996702f5691eaeb74284369ac5a",
+    "a91b9157ba9a539bac92585f9fd1fae36760ce16",
+    "c0e1b4b62bc0a64f35fe5a7ab9a061ecde869f27",
+    "c776846ed1a7969a8a69f430869f413882cbd1de",
+    "cd0a0c3364881462c76f249bf0d15b99c1c074c2",
+    "da8c31603b1377ca6b5a22928c1d8c7dcae61766",
+    "dd7451091fdb3636768a3504caf91c9547f94fad",
+    "e2341aa5dac054524ebae9175d8498ee1f3450cc",
+    "f501cc296fec087508e12761d5957ad71e49acfc",
+    "fef66ce291b2f1ea5c063cf329e143774e8870e1",
+)
 SECTION_ARCHIVES = (
     (SECTION_REPLAY_REVISION, "refs/tags/archive/meridian-2026-12-17/feat/rust-geometry-join"),
     # The historical checks also read independent source parents outside the section branch.
-    ("ca17759fccc176f79b594ce99fb2fbb1ed374c0c", "refs/tags/archive/meridian-geometry/section-source-parents-ca17759f"),
+    (SECTION_PARENT_REVISION, "refs/tags/archive/meridian-geometry/section-source-parents-ca17759f"),
 )
 
 CRATE = Path(__file__).resolve().parents[1]
@@ -188,24 +215,36 @@ def verify():
     print(json.dumps({"status": "PASS_SOURCE_ONLY", "parent": PARENT, "currentRustTests": tests, "compilerOrGeometryExecuted": False}))
 
 
+def missing_section_source(git, revisions):
+    objects = subprocess.check_output(
+        [*git, "cat-file", "--batch-check=%(objecttype)"],
+        input="".join(f"{revision}^{{commit}}\n" for revision in revisions),
+        text=True,
+    ).splitlines()
+    return [revision for revision, kind in zip(revisions, objects, strict=True) if kind != "commit"]
+
+
 def prepare_historical_section_source():
     git = ["git", "-C", str(REPO)]
+    shallow = subprocess.check_output([*git, "rev-parse", "--is-shallow-repository"], text=True).strip()
+    # Both frozen refs have fewer than 192 commits to their roots. Fetching
+    # this history also repairs repos that hold only the shallow archive tips.
+    depth = ["--depth=192"] if shallow == "true" else []
     for revision, ref in SECTION_ARCHIVES:
-        if subprocess.run(
-            [*git, "cat-file", "-e", f"{revision}^{{commit}}"],
-            stderr=subprocess.DEVNULL,
-            check=False,
-        ).returncode == 0:
-            continue
-        subprocess.run(
-            [*git, "fetch", "--no-tags", "--no-recurse-submodules", "origin", ref],
-            check=True,
-        )
-        fetched = subprocess.check_output(
-            [*git, "rev-parse", "FETCH_HEAD^{commit}"], text=True
-        ).strip()
-        if fetched != revision:
-            raise ValueError(f"Historical geometry archive disagrees with its pinned commit: {ref}")
+        parents = SECTION_SOURCE_PARENTS if revision == SECTION_PARENT_REVISION else ()
+        required = (revision, *parents)
+        if missing_section_source(git, required):
+            subprocess.run(
+                [*git, "fetch", "--no-tags", "--no-recurse-submodules", *depth, "origin", ref],
+                check=True,
+            )
+            fetched = subprocess.check_output(
+                [*git, "rev-parse", "FETCH_HEAD^{commit}"], text=True
+            ).strip()
+            if fetched != revision:
+                raise ValueError(f"Historical geometry archive disagrees with its pinned commit: {ref}")
+            if missing := missing_section_source(git, required):
+                raise ValueError(f"Missing original geometry source after fetching {ref}: {missing}")
 
 
 @contextmanager
