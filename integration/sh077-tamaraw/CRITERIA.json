@@ -175,7 +175,9 @@
     "tools/prepare_eagle_cruiser_geometry.py": "c3f6567768f98b16a1cb4cf6fe11acc79f5307a24f93dcecb95c3dff5cc1606b",
     "tools/prepare_tamaraw.py": "2f06a112825952c77a8794d6b46e14f3bb1ba32184c6211163dd6f3f853d8a34",
     "tools/verify_eagle_cruiser_geometry.py": "cb053ee5873fee62ee456bb3776e98d29b2cbb44c7344599bc617a8579164d43",
-    "tools/verify_tamaraw.py": "f495f2a0737c35beea8ed553959662eca34ac3f98292eed9ceac4d5f16957622",
+    "tools/original_hull_joint_proof.py": "3effc965d025cda4fe4db98c972d6275223bf58740080c26352b3a6f054f93fe",
+    "tools/dzo_collar_support.py": "6f67837c7b180722afc341614dc37873fae633f9dbb5bce5b7e79b25ed175bc6",
+    "tools/verify_tamaraw.py": "b8d03d363e677b4a4435dd923043ab3525c8157dbe48052ee8df6043362b8150",
     "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6",
     "tools/hull_contact_geometry.py": "07606202e6a298ad375a7504991fe6fb93da6a07f9b5cc4a22167bd570b07839"
   }

@@ -227,7 +227,9 @@
     "tools/prepare_eagle_cruiser_geometry.py": "c3f6567768f98b16a1cb4cf6fe11acc79f5307a24f93dcecb95c3dff5cc1606b",
     "tools/prepare_springbok_starliner.py": "bab8696bc0c46c111cd87e1ff1c193ffca7cd8eef21ebfcb8ebf103f3151e043",
     "tools/verify_eagle_cruiser_geometry.py": "cb053ee5873fee62ee456bb3776e98d29b2cbb44c7344599bc617a8579164d43",
-    "tools/verify_springbok_starliner.py": "1e4440d5bd311cd81ab4c414e9d082b146decb5e3fa94e41073b6cb5ff819cc4",
+    "tools/split_arc_source_proof.py": "77fe466aa5e1411ed958df5688182ee7600dfce02dbcc0cc38fe672612c8624d",
+    "tools/dzo_collar_support.py": "6f67837c7b180722afc341614dc37873fae633f9dbb5bce5b7e79b25ed175bc6",
+    "tools/verify_springbok_starliner.py": "35681b6df86e64d4d6d3c63f7584c9112ee1c506199747962b1b95e375b30445",
     "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6",
     "tools/hull_contact_geometry.py": "07606202e6a298ad375a7504991fe6fb93da6a07f9b5cc4a22167bd570b07839"
   }

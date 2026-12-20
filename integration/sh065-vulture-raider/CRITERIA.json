@@ -46,7 +46,7 @@
     "tools/measure_vulture_raider.py": "9b2a30a9134948b6a11fdc9c999a249fb486d476e8a9c2e68cdcb15462b742fc",
     "tools/prepare_vulture_raider.py": "237058d340282001321e22bf466896a44ef2e7fab1d815e01069b854a5831050",
     "tools/verify_vulture_raider.py": "cc184e230d64c84881b24fee2bc78dc7939db4a34a023104ec1845e2141abc82",
-    "tools/original_hull_joint_proof.py": "a54b988144429b19826a1153b9b6a5f500a146afb3c56c498769f002f6174010",
+    "tools/original_hull_joint_proof.py": "3effc965d025cda4fe4db98c972d6275223bf58740080c26352b3a6f054f93fe",
     "tools/dzo_collar_support.py": "6f67837c7b180722afc341614dc37873fae633f9dbb5bce5b7e79b25ed175bc6",
     "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6",
     "tools/measure_banteng_geometry.py": "ca11035f17ef55353b08d4a309c7ab3d3d5789fa0eaf2109ba7ae91378e3046a",

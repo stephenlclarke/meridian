@@ -95,3 +95,8 @@ class HistoricalGeometryVerifiers(unittest.TestCase):
                             with redirect_stdout(output):
                                 module.verify()
                         self.assertIn("PASS_SOURCE_ONLY", output.getvalue())
+                adapter = load_verifier("verify_adapter_context_source")
+                output = io.StringIO()
+                with redirect_stdout(output):
+                    adapter.verify(archived)
+                self.assertIn("47 prior tests preserved", output.getvalue())

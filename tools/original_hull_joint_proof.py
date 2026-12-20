@@ -32,7 +32,8 @@ def verify_clearances(routes, names, vertices, membership, layout):
     return clearances
 
 
-def verify_joint_supports(point, supports, lod, faces, vertices, membership, names, layout):
+def verify_joint_supports(point, supports, lod, geometry, layout):
+    faces, vertices, membership, names = geometry
     require(len(supports) == 2, "joint must be shared by two source solids")
     if lod == "detailed":
         offset, first, last = 0, 0, layout.detail_vertices
@@ -49,29 +50,37 @@ def verify_joint_supports(point, supports, lod, faces, vertices, membership, nam
         require(list(hits) == proof["hitCountsAboveBelow"], f"changed {layout.hull} original joint")
 
 
-def verify_joints(bindings, faces, vertices, membership, names, layout):
+def verify_joints(bindings, geometry, layout, *,
+                  source_lods=frozenset(("detailed", "native"))):
     checked = []
     for joint in bindings:
         point = tuple(map(Fraction, joint["pointMetres"]))
         original_faces = joint["originalFaces"]
-        require(set(original_faces) == {"detailed", "native"}, "missing joint source mesh")
-        require(set(original_faces["detailed"]) == set(original_faces["native"]), "joint solids differ by mesh")
+        require(set(original_faces) == source_lods, "missing joint source mesh")
+        detailed = set(original_faces["detailed"])
+        require(all(set(parts) == detailed for parts in original_faces.values()), "joint solids differ by mesh")
         for lod, supports in original_faces.items():
-            verify_joint_supports(point, supports, lod, faces, vertices, membership, names, layout)
+            verify_joint_supports(point, supports, lod, geometry, layout)
         checked.append(joint["name"])
     require(len(set(checked)) == len(checked) == layout.joints, f"wrong {layout.hull} original joint count")
     return checked
 
 
-def verify_original_contacts(original, integration, derived, layout):
+def load_original_contact_geometry(original, derived, layout):
     for name in ("source.vertices", "source-triangles.bin", "source-piece-membership.bin"):
         require((original / name).read_bytes() == derived[name], f"changed {layout.identity} proof input: {name}")
     names = json.loads(derived["PIECES.json"])["pieces"]
     vertices = points(derived["source.vertices"][16:])
     membership = derived["source-piece-membership.bin"]
+    faces = list(struct.iter_unpack("<3I", derived["source-triangles.bin"]))
+    return faces, vertices, membership, names
+
+
+def verify_original_contacts(original, integration, derived, layout):
+    geometry = load_original_contact_geometry(original, derived, layout)
+    _, vertices, membership, names = geometry
     routes = json.loads((integration / "CONTACT-CANDIDATE.json").read_bytes())
     clearances = verify_clearances(routes, names, vertices, membership, layout)
-    faces = list(struct.iter_unpack("<3I", derived["source-triangles.bin"]))
     bindings = json.loads((integration / "ORIGINAL-JOINTS.json").read_bytes())
-    checked = verify_joints(bindings, faces, vertices, membership, names, layout)
+    checked = verify_joints(bindings, geometry, layout)
     return {"clearanceMillimetres": clearances, "sourceJointNames": checked}

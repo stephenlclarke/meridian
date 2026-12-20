@@ -310,6 +310,8 @@ tools/hull_fit_replay.py text eol=lf
 tools/hull_source_replay.py text eol=lf
 tools/hull_candidate_replay.py text eol=lf
 tools/original_hull_joint_proof.py text eol=lf
+tools/carabao_joint_proof.py text eol=lf
+tools/split_arc_source_proof.py text eol=lf
 tools/retained_hull_fidelity.py text eol=lf
 tools/vulture_mk_i_exact_fit.py text eol=lf
 
