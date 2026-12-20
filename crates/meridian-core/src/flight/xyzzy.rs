@@ -374,6 +374,70 @@ impl State {
             .map(|record| u64::from(record.fuel_added))
             .sum()
     }
+    fn validate_equipment_test_record(
+        &self,
+        world: &World,
+        account: &crate::freight::g02::CommanderAccount,
+        commerce: &super::persistence::Commerce<'_>,
+        r: &Record,
+    ) -> Result<(), SaveError> {
+        if let XyzzyAction::FitShield(grade) = r.action {
+            commerce.modular.validate_shield_test_record(
+                r.dock.owner().seed(),
+                r.revision,
+                r.end_revision,
+                grade,
+            )?;
+        }
+        if matches!(r.action, XyzzyAction::FitFuelScoops | XyzzyAction::FitEcm) {
+            commerce.modular.validate_utility_test_record(
+                r.dock.owner().seed(),
+                (r.revision, r.end_revision),
+                self.medusa_at(r.revision),
+                account,
+                commerce.emp,
+                if r.action == XyzzyAction::FitEcm {
+                    super::ModuleKind::Ecm
+                } else {
+                    super::ModuleKind::FuelScoops
+                },
+            )?;
+        }
+        if r.action == XyzzyAction::ToggleAutoEcm && r.end_revision != r.revision {
+            return Err(INVALID);
+        }
+        if r.action == XyzzyAction::ActivateMedusa
+            && !self.medusa_at(r.revision.saturating_sub(1))
+            && commerce.modular.evacuation_aboard_at(r.revision)
+        {
+            return Err(INVALID);
+        }
+        if r.action == XyzzyAction::MaximumFuelStorage
+            && (r.end_revision <= r.revision
+                || !world
+                    .freight_session
+                    .as_ref()
+                    .ok_or(INVALID)?
+                    .state
+                    .custody_clear_at(r.revision, r.dock.sequence())
+                || commerce.lesson.known_active_at(r.tick, r.revision)
+                || commerce.modular.passenger_aboard_at(r.revision)
+                // A later store or remount must not change admission of the
+                // original MAX command. Its first revision is the account action.
+                || commerce.modular.ecm_fitted_at_revision(
+                    r.dock.owner().seed(),
+                    r.revision.checked_sub(1).ok_or(INVALID)?,
+                )?
+                || commerce
+                    .modular
+                    .fuel_capacity_at_revision(r.dock.owner().seed(), r.end_revision)?
+                    != crate::navigation::MAX_FUEL_CAPACITY)
+        {
+            return Err(INVALID);
+        }
+        Ok(())
+    }
+
     pub(super) fn validate(
         &self,
         world: &World,
@@ -421,60 +485,8 @@ impl State {
             {
                 return Err(INVALID);
             }
-            if let XyzzyAction::FitShield(grade) = r.action {
-                commerce.modular.validate_shield_test_record(
-                    r.dock.owner().seed(),
-                    r.revision,
-                    r.end_revision,
-                    grade,
-                )?;
-            }
-            if matches!(r.action, XyzzyAction::FitFuelScoops | XyzzyAction::FitEcm) {
-                commerce.modular.validate_utility_test_record(
-                    r.dock.owner().seed(),
-                    (r.revision, r.end_revision),
-                    self.medusa_at(r.revision),
-                    account,
-                    commerce.emp,
-                    if r.action == XyzzyAction::FitEcm {
-                        super::ModuleKind::Ecm
-                    } else {
-                        super::ModuleKind::FuelScoops
-                    },
-                )?;
-            }
-            if r.action == XyzzyAction::ToggleAutoEcm && r.end_revision != r.revision {
-                return Err(INVALID);
-            }
-            if r.action == XyzzyAction::ActivateMedusa
-                && !self.medusa_at(r.revision.saturating_sub(1))
-                && commerce.modular.evacuation_aboard_at(r.revision)
-            {
-                return Err(INVALID);
-            }
+            self.validate_equipment_test_record(world, account, commerce, r)?;
             if r.action == XyzzyAction::MaximumFuelStorage {
-                if r.end_revision <= r.revision
-                    || !world
-                        .freight_session
-                        .as_ref()
-                        .ok_or(INVALID)?
-                        .state
-                        .custody_clear_at(r.revision, r.dock.sequence())
-                    || commerce.lesson.known_active_at(r.tick, r.revision)
-                    || commerce.modular.passenger_aboard_at(r.revision)
-                    // A later store or remount must not change admission of the
-                    // original MAX command. Its first revision is the account action.
-                    || commerce.modular.ecm_fitted_at_revision(
-                        r.dock.owner().seed(),
-                        r.revision.checked_sub(1).ok_or(INVALID)?,
-                    )?
-                    || commerce
-                        .modular
-                        .fuel_capacity_at_revision(r.dock.owner().seed(), r.end_revision)?
-                        != crate::navigation::MAX_FUEL_CAPACITY
-                {
-                    return Err(INVALID);
-                }
                 terms.revisions = terms.revisions.checked_add(1).ok_or(INVALID)?;
             }
             if let Some(p) = previous
@@ -824,27 +836,107 @@ impl World {
         }
         Ok(())
     }
+    fn store_displaced_xyzzy_equipment(&mut self, tick: u64) -> Result<(), SaveError> {
+        // Store displaced utility items on the private candidate before the hull exchange.
+        let equipment = self.modular_equipment_snapshot().ok_or(INVALID)?;
+        for item in equipment.items.iter().filter(|item| {
+            item.slot.is_some()
+                && matches!(
+                    item.kind,
+                    super::ModuleKind::SalvageCutter | super::ModuleKind::FuelStorage
+                )
+        }) {
+            let store = self
+                .review_module(super::ModuleAction::Store { item: item.id }, tick)
+                .map_err(|_| INVALID)?;
+            self.prepare_module(store, tick)
+                .map_err(|_| INVALID)?
+                .commit();
+        }
+        Ok(())
+    }
+
+    fn publish_xyzzy_medusa_hull(&mut self, review: XyzzyReview) -> Result<(), SaveError> {
+        self.defensive_failure(super::DefensiveFailure::Interrupted);
+        self.modular.bind_mount_issue(self.xyzzy_medusa_issue());
+        // Exchange the bay with the hull before any module replays the retained cargo.
+        self.fit_xyzzy_cargo_bay(review)?;
+        self.pulse.replay_berth(super::weapons::MEDUSA_ENERGY);
+        let station =
+            super::OriginalStationData::medusa_bundled().map_err(|_| SaveError::ContentMismatch)?;
+        self.state.station = Some(station.station_pose());
+        self.station_data = Some(station);
+        self.commander_account
+            .as_mut()
+            .ok_or(INVALID)?
+            .set_medusa(true);
+        Ok(())
+    }
+
+    fn grant_xyzzy_outfit(
+        &mut self,
+        review: XyzzyReview,
+        max_tanks: bool,
+        first_medusa: bool,
+    ) -> Result<(), SaveError> {
+        for kind in [
+            super::modular::ModuleKind::EliteEnergyUnit,
+            super::modular::ModuleKind::NavalLaser,
+            super::modular::ModuleKind::MiningLaser,
+            super::modular::ModuleKind::AdvancedNavigation,
+            super::modular::ModuleKind::FuelScoops,
+            super::modular::ModuleKind::Targeting(crate::equipment::TargetingTier::Military),
+            super::modular::ModuleKind::MiningTargeting,
+            super::modular::ModuleKind::SalvageTargeting,
+            super::modular::ModuleKind::Drive(crate::navigation::DriveGrade::Advanced),
+            super::modular::ModuleKind::Shield(ShieldGrade::Elite),
+        ] {
+            if kind == super::modular::ModuleKind::FuelScoops
+                && !max_tanks
+                && self.fitted_fuel_scoops().is_none()
+                && !self.xyzzy_has_free_ordinary_utility_mount()?
+            {
+                continue;
+            }
+            self.grant_xyzzy_module(review.dock, review.tick, kind)?;
+        }
+        if max_tanks
+            || self.owned_emp().is_some_and(|item| item.fitted)
+            || self.xyzzy_has_free_ordinary_utility_mount()?
+        {
+            self.grant_xyzzy_emp(review.dock, review.tick)?;
+        }
+        self.grant_xyzzy_missiles(review.dock, review.tick)?;
+        let cargo_fitted = self
+            .commander_account
+            .as_ref()
+            .ok_or(INVALID)?
+            .equipment_state()
+            .units_used()
+            != 0;
+        if !first_medusa
+            && (max_tanks || cargo_fitted || self.xyzzy_has_free_ordinary_utility_mount()?)
+        {
+            self.fit_xyzzy_cargo_bay(review)?;
+        }
+        if review.action == XyzzyAction::ActivateMedusa
+            && self.damage.enabled()
+            && (self.fitted_ecm().is_some() || self.xyzzy_has_free_ordinary_utility_mount()?)
+        {
+            self.grant_xyzzy_module(review.dock, review.tick, super::ModuleKind::Ecm)?;
+        }
+        self.grant_xyzzy_module(review.dock, review.tick, super::ModuleKind::SalvageCutter)?;
+        // The present supported mutation boundary is docked: ordinary docking already reset
+        // energy/shields. Do not clear heat/cooldown or erase retained combat/mining evidence.
+        Ok(())
+    }
+
     fn apply_xyzzy(&mut self, review: XyzzyReview) -> Result<(), SaveError> {
         if review.action.outfit() && self.xyzzy_medusa_active() {
             self.refit_medusa_side_lasers(review.tick)?;
         }
         if review.action == XyzzyAction::ActivateMedusa {
-            // Store displaced utility items on the private candidate before the hull exchange.
-            let equipment = self.modular_equipment_snapshot().ok_or(INVALID)?;
-            for item in equipment.items.iter().filter(|item| {
-                item.slot.is_some()
-                    && matches!(
-                        item.kind,
-                        super::ModuleKind::SalvageCutter | super::ModuleKind::FuelStorage
-                    )
-            }) {
-                let store = self
-                    .review_module(super::ModuleAction::Store { item: item.id }, review.tick)
-                    .map_err(|_| INVALID)?;
-                self.prepare_module(store, review.tick)
-                    .map_err(|_| INVALID)?
-                    .commit();
-            }
+            self.store_displaced_xyzzy_equipment(review.tick)?;
         }
         let first = !self.xyzzy.active();
         let mode = if first {
@@ -886,19 +978,7 @@ impl World {
         self.xyzzy.records.push(record);
         self.commander_account = Some(account);
         if first_medusa {
-            self.defensive_failure(super::DefensiveFailure::Interrupted);
-            self.modular.bind_mount_issue(self.xyzzy_medusa_issue());
-            // Exchange the bay with the hull before any module replays the retained cargo.
-            self.fit_xyzzy_cargo_bay(review)?;
-            self.pulse.replay_berth(super::weapons::MEDUSA_ENERGY);
-            let station = super::OriginalStationData::medusa_bundled()
-                .map_err(|_| SaveError::ContentMismatch)?;
-            self.state.station = Some(station.station_pose());
-            self.station_data = Some(station);
-            self.commander_account
-                .as_mut()
-                .ok_or(INVALID)?
-                .set_medusa(true);
+            self.publish_xyzzy_medusa_hull(review)?;
         }
         if max_tanks {
             for _ in 0..crate::navigation::MAX_FUEL_STORAGE_UNITS {
@@ -910,55 +990,7 @@ impl World {
             }
         }
         if review.action.outfit() {
-            for kind in [
-                super::modular::ModuleKind::EliteEnergyUnit,
-                super::modular::ModuleKind::NavalLaser,
-                super::modular::ModuleKind::MiningLaser,
-                super::modular::ModuleKind::AdvancedNavigation,
-                super::modular::ModuleKind::FuelScoops,
-                super::modular::ModuleKind::Targeting(crate::equipment::TargetingTier::Military),
-                super::modular::ModuleKind::MiningTargeting,
-                super::modular::ModuleKind::SalvageTargeting,
-                super::modular::ModuleKind::Drive(crate::navigation::DriveGrade::Advanced),
-                super::modular::ModuleKind::Shield(ShieldGrade::Elite),
-            ] {
-                if kind == super::modular::ModuleKind::FuelScoops
-                    && !max_tanks
-                    && self.fitted_fuel_scoops().is_none()
-                    && !self.xyzzy_has_free_ordinary_utility_mount()?
-                {
-                    continue;
-                }
-                self.grant_xyzzy_module(review.dock, review.tick, kind)?;
-            }
-            if max_tanks
-                || self.owned_emp().is_some_and(|item| item.fitted)
-                || self.xyzzy_has_free_ordinary_utility_mount()?
-            {
-                self.grant_xyzzy_emp(review.dock, review.tick)?;
-            }
-            self.grant_xyzzy_missiles(review.dock, review.tick)?;
-            let cargo_fitted = self
-                .commander_account
-                .as_ref()
-                .ok_or(INVALID)?
-                .equipment_state()
-                .units_used()
-                != 0;
-            if !first_medusa
-                && (max_tanks || cargo_fitted || self.xyzzy_has_free_ordinary_utility_mount()?)
-            {
-                self.fit_xyzzy_cargo_bay(review)?;
-            }
-            if review.action == XyzzyAction::ActivateMedusa
-                && self.damage.enabled()
-                && (self.fitted_ecm().is_some() || self.xyzzy_has_free_ordinary_utility_mount()?)
-            {
-                self.grant_xyzzy_module(review.dock, review.tick, super::ModuleKind::Ecm)?;
-            }
-            self.grant_xyzzy_module(review.dock, review.tick, super::ModuleKind::SalvageCutter)?;
-            // The present supported mutation boundary is docked: ordinary docking already reset
-            // energy/shields. Do not clear heat/cooldown or erase retained combat/mining evidence.
+            self.grant_xyzzy_outfit(review, max_tanks, first_medusa)?;
         } else if let XyzzyAction::FitShield(grade) = review.action {
             self.grant_xyzzy_module(
                 review.dock,
