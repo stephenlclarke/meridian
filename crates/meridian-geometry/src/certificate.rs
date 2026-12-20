@@ -4,7 +4,7 @@ mod sections;
 use crate::BudgetPhase;
 use crate::exact::{add, area, cross, dot, orient, point, project, scale, sub, validate_rational};
 use crate::planes::{CachedRay, PlaneGroups, RayCaches};
-use crate::region::PackedRegion;
+use crate::region::{ExpandedRegion, PackedRegion};
 use crate::{
     Arrangement, Budget, Cell, Facet, Failure, FailureKind, Point2, Point3, Rational, SourceId,
     Vertex, integer,
@@ -900,63 +900,7 @@ fn occupied(
             if facing.is_negative() {
                 direction = scale(&direction, &integer(-1));
             }
-            let result = if group.facets <= 4 * FacetBoundsIndex::LEAF_SIZE {
-                // A flat scan avoids tree overhead for small original owners.
-                let source = group.source_facets(originals, *owner, b)?;
-                ray_parity(source.map(|(_, facet)| facet), p, &direction, b)?
-            } else {
-                let repeated = match index.planes {
-                    Some(planes) => {
-                        let count = planes.count(*owner, b)?;
-                        // Count initialization, one computation per equation and
-                        // this lookup against the maximum saved coordinate checks.
-                        planes
-                            .can_amortize(group.facets, count)
-                            .then_some((planes, count))
-                    }
-                    None => None,
-                };
-                if let Some((planes, count)) = repeated {
-                    let faces = group.source_facets(originals, *owner, b)?;
-                    let result = if index.caches.can_reuse(planes, count) {
-                        index.caches.parity(
-                            CachedRay {
-                                groups: planes,
-                                owner: *owner,
-                                count,
-                                origin: p,
-                                direction: &direction,
-                            },
-                            faces,
-                            b,
-                        )?
-                    } else {
-                        planes.parity(count, faces, p, &direction, b)?
-                    };
-                    match result {
-                        None => continue,
-                        Some(true) => return Ok(true),
-                        Some(false) => break,
-                    }
-                }
-                b.with_retained(originals.len(), |b| {
-                    let candidates = index.spatial.ray_intersections(
-                        p,
-                        &direction,
-                        originals,
-                        *owner,
-                        &group.bounds,
-                        b,
-                    )?;
-                    ray_parity(
-                        candidates.into_iter().map(|ordinal| &originals[ordinal]),
-                        p,
-                        &direction,
-                        b,
-                    )
-                })?
-            };
-            match result {
+            match index.owner_parity(p, &direction, originals, *owner, group, b)? {
                 None => continue,
                 Some(true) => return Ok(true),
                 Some(false) => break,
@@ -965,6 +909,64 @@ fn occupied(
     }
     Ok(false)
 }
+
+impl OccupancyIndex<'_> {
+    fn owner_parity(
+        &mut self,
+        origin: &Point3,
+        direction: &Point3,
+        originals: &[Facet],
+        owner: u32,
+        group: &ComponentBounds,
+        b: &mut Budget,
+    ) -> Result<Option<bool>, Failure> {
+        if group.facets <= 4 * FacetBoundsIndex::LEAF_SIZE {
+            // A flat scan avoids tree overhead for small original owners.
+            let source = group.source_facets(originals, owner, b)?;
+            return ray_parity(source.map(|(_, facet)| facet), origin, direction, b);
+        }
+        if let Some(planes) = self.planes {
+            let count = planes.count(owner, b)?;
+            // Count initialization, one computation per equation and this
+            // lookup against the maximum saved coordinate checks.
+            if planes.can_amortize(group.facets, count) {
+                let faces = group.source_facets(originals, owner, b)?;
+                return if self.caches.can_reuse(planes, count) {
+                    self.caches.parity(
+                        CachedRay {
+                            groups: planes,
+                            owner,
+                            count,
+                            origin,
+                            direction,
+                        },
+                        faces,
+                        b,
+                    )
+                } else {
+                    planes.parity(count, faces, origin, direction, b)
+                };
+            }
+        }
+        b.with_retained(originals.len(), |b| {
+            let candidates = self.spatial.ray_intersections(
+                origin,
+                direction,
+                originals,
+                owner,
+                &group.bounds,
+                b,
+            )?;
+            ray_parity(
+                candidates.into_iter().map(|ordinal| &originals[ordinal]),
+                origin,
+                direction,
+                b,
+            )
+        })
+    }
+}
+
 fn visible(
     face: &Facet,
     sample: &Point2,
@@ -1132,29 +1134,41 @@ fn protected_facet_link(
             if seen.contains(&seed) {
                 continue;
             }
-            let mut pending = vec![seed];
-            let mut component = Vec::new();
-            while let Some(index) = pending.pop() {
-                budget.step(1)?;
-                log_cost(seen.len(), budget)?;
-                if !seen.insert(index) {
-                    continue;
-                }
-                component.push(sectors[index].clone());
-                for endpoint in &sectors[index] {
-                    log_cost(incident.len(), budget)?;
-                    for next in &incident[endpoint] {
-                        budget.step(1)?;
-                        if !seen.contains(next) {
-                            pending.push(*next);
-                        }
-                    }
-                }
-            }
+            let component =
+                collect_facet_link_component(sectors, &incident, &mut seen, seed, budget)?;
             connected_link(&component, !boundary, budget)?;
         }
         Ok(())
     })
+}
+
+fn collect_facet_link_component(
+    sectors: &[[Point2; 2]],
+    incident: &BTreeMap<Point2, Vec<usize>>,
+    seen: &mut BTreeSet<usize>,
+    seed: usize,
+    b: &mut Budget,
+) -> Result<Vec<[Point2; 2]>, Failure> {
+    let mut pending = vec![seed];
+    let mut component = Vec::new();
+    while let Some(index) = pending.pop() {
+        b.step(1)?;
+        log_cost(seen.len(), b)?;
+        if !seen.insert(index) {
+            continue;
+        }
+        component.push(sectors[index].clone());
+        for endpoint in &sectors[index] {
+            log_cost(incident.len(), b)?;
+            for next in &incident[endpoint] {
+                b.step(1)?;
+                if !seen.contains(next) {
+                    pending.push(*next);
+                }
+            }
+        }
+    }
+    Ok(component)
 }
 
 fn facet_stars(
@@ -1293,12 +1307,12 @@ fn validate_facet_coordinates(face: &Facet, b: &mut Budget) -> Result<(), Failur
     Ok(())
 }
 
-fn reconstruct_records(originals: &[Facet], b: &mut Budget) -> Result<(Hull, usize), Failure> {
+fn audit_source_inputs(originals: &[Facet], b: &mut Budget) -> Result<(usize, usize), Failure> {
     if originals.is_empty() {
         return Err(b.fail(FailureKind::InvalidInput, "missing original components"));
     }
     b.guard(originals.len())?;
-    let mut input_members = Facet::input_memberships(originals, b)?;
+    let input_members = Facet::input_memberships(originals, b)?;
     b.retain(input_members)?;
     let mut ids = BTreeSet::new();
     let mut owners = BTreeSet::new();
@@ -1326,7 +1340,12 @@ fn reconstruct_records(originals: &[Facet], b: &mut Budget) -> Result<(Hull, usi
     let bounds_members = 13 * owners.len() + 32;
     // Both authenticated identity sets have reached their last use. Their
     // original geometry/style records remain admitted for all later phases.
-    input_members -= InputIdentityMaps { ids, owners }.release(b);
+    let retained = input_members - InputIdentityMaps { ids, owners }.release(b);
+    Ok((retained, bounds_members))
+}
+
+fn reconstruct_records(originals: &[Facet], b: &mut Budget) -> Result<(Hull, usize), Failure> {
+    let (input_members, bounds_members) = audit_source_inputs(originals, b)?;
     b.phase(BudgetPhase::Index);
     b.state([
         input_members,
@@ -1557,114 +1576,16 @@ fn reconstruct_records(originals: &[Facet], b: &mut Budget) -> Result<(Hull, usi
         let expanded_members = region.expanded_memberships();
         b.retain(expanded_members)?;
         let arrangement = region.expand(b)?;
-        let _work = arrangement.work;
         b.release(packed_members);
         held -= packed_members;
-        let mut planar = Vec::new();
-        let mut expected = integer(0);
-        for cell in &arrangement.cells {
-            expected += area(cell, b)?;
-            let noded = b.with_phase(BudgetPhase::Noding, |b| {
-                node_cell(source, cell, &all_points, b)
-            })?;
-            let new = b.with_phase(BudgetPhase::Triangulation, |b| triangulate(noded, b))?;
-            // Planar output stays live across later cells and becomes part of the witness.
-            b.retain(10 * new.len())?;
-            // Reserve the remaining transfer scratch together with the live output.
-            b.guard(22 * (planar.len() + new.len()) + 32)?;
-            planar.extend(new);
-        }
-        // Every exposed protected point must survive in the actual output mesh.
-        for p in &arrangement.protected {
-            let mut in_region = false;
-            for cell in &arrangement.cells {
-                if contains_convex(cell, p, b)? {
-                    in_region = true;
-                    break;
-                }
-            }
-            if in_region && !has_triangle_vertex(&planar, p, b)? {
-                return Err(b.fail(
-                    FailureKind::InvalidWitness,
-                    "lost physical contact endpoint",
-                ));
-            }
-        }
-        let stars = b.with_phase(BudgetPhase::ContactStars, |b| {
-            facet_stars(&planar, &arrangement.protected, b)
-        })?;
-        b.phase(BudgetPhase::Witness);
-        b.state([
+        let witness = publish_region(
+            source,
+            arrangement,
+            &all_points,
             expanded_members,
-            planar.len(),
-            stars.len(),
-            arrangement.cells.len(),
-            arrangement.physical.len(),
-            arrangement.protected.len(),
-            0,
-            0,
-        ]);
-        let witness_members = incoming_witness_memberships(
-            &arrangement.cells,
-            arrangement.physical.len(),
-            arrangement.protected.len(),
-            0,
-            &stars,
+            &mut triangles,
             b,
         )?;
-        // The planar triangle records are already reserved. Admit the other
-        // witness records and geometry before transferring expanded region records.
-        // Raw expansion remains admitted through the complete move/collection.
-        let geometry_members = (32 + source.style().len()) * planar.len();
-        b.retain(geometry_members + witness_members)?;
-        for triangle in &planar {
-            if triangles.len() >= b.limits().triangles {
-                return Err(b.fail(
-                    FailureKind::TriangleLimit,
-                    "complete candidate exceeds original triangle cap",
-                ));
-            }
-            let make = |p: &Point2, b: &mut Budget| -> Result<Vertex, Failure> {
-                let p = source.lift(p, b)?;
-                let uv = source.uv_at(&p, b)?;
-                Ok(Vertex { point: p, uv })
-            };
-            let mut vertices = [
-                make(&triangle[0], b)?,
-                make(&triangle[1], b)?,
-                make(&triangle[2], b)?,
-            ];
-            if dot(
-                &cross(
-                    &sub(&vertices[1].point, &vertices[0].point),
-                    &sub(&vertices[2].point, &vertices[0].point),
-                ),
-                source.normal(),
-            )
-            .is_negative()
-            {
-                vertices.swap(1, 2);
-            }
-            triangles.push(Facet::new(
-                source.id(),
-                vertices,
-                source.style().to_owned(),
-                b,
-            )?);
-        }
-        let witness = FacetWitness {
-            source: source.id(),
-            classified_cells: arrangement.cells,
-            physical_segments: arrangement.physical,
-            protected_points: arrangement.protected.into_iter().collect(),
-            output_triangles: planar,
-            contact_stars: stars,
-            twice_area: expected,
-        };
-        b.release(expanded_members);
-        // The final witness is already retained above. Public standalone verify
-        // reserves independently owned input; use the admitted path here.
-        b.with_phase(BudgetPhase::Witness, |b| witness.verify_admitted(source, b))?;
         witnesses.push(witness);
     }
     if triangles.is_empty() {
@@ -1698,6 +1619,158 @@ fn reconstruct_records(originals: &[Facet], b: &mut Budget) -> Result<(Hull, usi
         input_members,
     ))
 }
+
+fn triangulate_region(
+    source: &Facet,
+    cells: &[Cell],
+    all_points: &BTreeSet<Point3>,
+    b: &mut Budget,
+) -> Result<(Vec<[Point2; 3]>, Rational), Failure> {
+    let mut planar = Vec::new();
+    let mut expected = integer(0);
+    for cell in cells {
+        expected += area(cell, b)?;
+        let noded = b.with_phase(BudgetPhase::Noding, |b| {
+            node_cell(source, cell, all_points, b)
+        })?;
+        let new = b.with_phase(BudgetPhase::Triangulation, |b| triangulate(noded, b))?;
+        // Planar output stays live across later cells and becomes part of the witness.
+        b.retain(10 * new.len())?;
+        // Reserve the remaining transfer scratch together with the live output.
+        b.guard(22 * (planar.len() + new.len()) + 32)?;
+        planar.extend(new);
+    }
+    Ok((planar, expected))
+}
+
+fn verify_protected_endpoints(
+    arrangement: &ExpandedRegion,
+    planar: &[[Point2; 3]],
+    b: &mut Budget,
+) -> Result<(), Failure> {
+    // Every exposed protected point must survive in the actual output mesh.
+    for p in &arrangement.protected {
+        let mut in_region = false;
+        for cell in &arrangement.cells {
+            if contains_convex(cell, p, b)? {
+                in_region = true;
+                break;
+            }
+        }
+        if in_region && !has_triangle_vertex(planar, p, b)? {
+            return Err(b.fail(
+                FailureKind::InvalidWitness,
+                "lost physical contact endpoint",
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn lift_region_triangles(
+    source: &Facet,
+    planar: &[[Point2; 3]],
+    triangles: &mut Vec<Facet>,
+    b: &mut Budget,
+) -> Result<(), Failure> {
+    for triangle in planar {
+        if triangles.len() >= b.limits().triangles {
+            return Err(b.fail(
+                FailureKind::TriangleLimit,
+                "complete candidate exceeds original triangle cap",
+            ));
+        }
+        let make = |p: &Point2, b: &mut Budget| -> Result<Vertex, Failure> {
+            let p = source.lift(p, b)?;
+            let uv = source.uv_at(&p, b)?;
+            Ok(Vertex { point: p, uv })
+        };
+        let mut vertices = [
+            make(&triangle[0], b)?,
+            make(&triangle[1], b)?,
+            make(&triangle[2], b)?,
+        ];
+        if dot(
+            &cross(
+                &sub(&vertices[1].point, &vertices[0].point),
+                &sub(&vertices[2].point, &vertices[0].point),
+            ),
+            source.normal(),
+        )
+        .is_negative()
+        {
+            vertices.swap(1, 2);
+        }
+        triangles.push(Facet::new(
+            source.id(),
+            vertices,
+            source.style().to_owned(),
+            b,
+        )?);
+    }
+    Ok(())
+}
+
+fn publish_region(
+    source: &Facet,
+    arrangement: ExpandedRegion,
+    all_points: &BTreeSet<Point3>,
+    expanded_members: usize,
+    triangles: &mut Vec<Facet>,
+    b: &mut Budget,
+) -> Result<FacetWitness, Failure> {
+    let (planar, expected) = triangulate_region(source, &arrangement.cells, all_points, b)?;
+    verify_protected_endpoints(&arrangement, &planar, b)?;
+    let stars = b.with_phase(BudgetPhase::ContactStars, |b| {
+        facet_stars(&planar, &arrangement.protected, b)
+    })?;
+    b.phase(BudgetPhase::Witness);
+    b.state([
+        expanded_members,
+        planar.len(),
+        stars.len(),
+        arrangement.cells.len(),
+        arrangement.physical.len(),
+        arrangement.protected.len(),
+        0,
+        0,
+    ]);
+    let witness_members = incoming_witness_memberships(
+        &arrangement.cells,
+        arrangement.physical.len(),
+        arrangement.protected.len(),
+        0,
+        &stars,
+        b,
+    )?;
+    // The planar triangle records are already reserved. Admit the other
+    // witness records and geometry before transferring expanded region records.
+    // Raw expansion remains admitted through the complete move/collection.
+    let geometry_members = (32 + source.style().len()) * planar.len();
+    b.retain(geometry_members + witness_members)?;
+    lift_region_triangles(source, &planar, triangles, b)?;
+    let ExpandedRegion {
+        cells,
+        physical,
+        protected,
+        work: _work,
+    } = arrangement;
+    let witness = FacetWitness {
+        source: source.id(),
+        classified_cells: cells,
+        physical_segments: physical,
+        protected_points: protected.into_iter().collect(),
+        output_triangles: planar,
+        contact_stars: stars,
+        twice_area: expected,
+    };
+    b.release(expanded_members);
+    // The final witness is already retained above. Public standalone verify
+    // reserves independently owned input; use the admitted path here.
+    b.with_phase(BudgetPhase::Witness, |b| witness.verify_admitted(source, b))?;
+    Ok(witness)
+}
+
 fn contains_convex(cell: &[Point2], p: &Point2, b: &mut Budget) -> Result<bool, Failure> {
     for i in 0..cell.len() {
         if orient(&cell[i], &cell[(i + 1) % cell.len()], p, b)?.is_negative() {
@@ -1792,6 +1865,12 @@ impl FacetWitness {
         if self.classified_cells.is_empty() || self.output_triangles.is_empty() {
             return Err(b.fail(FailureKind::InvalidWitness, "empty facet witness"));
         }
+        let expected = self.verify_classified_cells(source, b)?;
+        self.verify_region_coverage(source, &expected, b)?;
+        self.verify_physical_contacts(source, b)
+    }
+
+    fn verify_classified_cells(&self, source: &Facet, b: &mut Budget) -> Result<Rational, Failure> {
         let mut expected = integer(0);
         for cell in &self.classified_cells {
             if area(cell, b)? <= integer(0) {
@@ -1822,6 +1901,15 @@ impl FacetWitness {
                 "classified witness area mismatch",
             ));
         }
+        Ok(expected)
+    }
+
+    fn verify_region_coverage(
+        &self,
+        source: &Facet,
+        expected: &Rational,
+        b: &mut Budget,
+    ) -> Result<(), Failure> {
         let mut overlap = integer(0);
         let mut actual = integer(0);
         for (i, triangle) in self.output_triangles.iter().enumerate() {
@@ -1853,12 +1941,16 @@ impl FacetWitness {
                 }
             }
         }
-        if actual != expected || overlap != expected {
+        if &actual != expected || &overlap != expected {
             return Err(b.fail(
                 FailureKind::InvalidWitness,
                 "incomplete mutual exact region coverage",
             ));
         }
+        Ok(())
+    }
+
+    fn verify_physical_contacts(&self, source: &Facet, b: &mut Budget) -> Result<(), Failure> {
         let stars = b.with_retained(3 * self.protected_points.len(), |budget| {
             let mut protected = BTreeSet::new();
             for point in &self.protected_points {
@@ -2075,80 +2167,102 @@ fn audit_sheet_group<'a>(
         let first = face_at(i);
         for j in i + 1..count {
             let second = face_at(j);
-            let first_id = first.id();
-            let second_id = second.id();
-            b.at(first_id);
-            b.state([
-                first_id.component as usize,
-                first_id.facet as usize,
-                second_id.component as usize,
-                second_id.facet as usize,
-                0,
-                0,
-                0,
-                0,
-            ]);
-            b.step(1)?;
-            let separated = (0..3).any(|k| {
-                let a = first.vertices().each_ref().map(|v| v.point[k].clone());
-                let c = second.vertices().each_ref().map(|v| v.point[k].clone());
-                a.iter().max() < c.iter().min() || c.iter().max() < a.iter().min()
-            });
-            if separated {
-                continue;
-            }
-            let parallel = cross(first.normal(), second.normal())
-                .iter()
-                .all(Zero::is_zero);
-            if parallel {
-                if !first.distance(&second.vertices()[0].point).is_zero() {
-                    continue;
-                }
-                let mut a = first.domain().to_vec();
-                let mut c = second
-                    .vertices()
-                    .iter()
-                    .map(|v| project(&v.point, first.axis()))
-                    .collect::<Vec<_>>();
-                if area(&a, b)?.is_negative() {
-                    a.reverse();
-                }
-                if area(&c, b)?.is_negative() {
-                    c.reverse();
-                }
-                if !intersection_area(&a, &c, b)?.is_zero() {
+            audit_sheet_pair(first, second, b)?;
+        }
+    }
+    Ok(())
+}
+
+fn audit_sheet_pair(first: &Facet, second: &Facet, b: &mut Budget) -> Result<(), Failure> {
+    let first_id = first.id();
+    let second_id = second.id();
+    b.at(first_id);
+    b.state([
+        first_id.component as usize,
+        first_id.facet as usize,
+        second_id.component as usize,
+        second_id.facet as usize,
+        0,
+        0,
+        0,
+        0,
+    ]);
+    b.step(1)?;
+    let separated = (0..3).any(|k| {
+        let a = first.vertices().each_ref().map(|v| v.point[k].clone());
+        let c = second.vertices().each_ref().map(|v| v.point[k].clone());
+        a.iter().max() < c.iter().min() || c.iter().max() < a.iter().min()
+    });
+    if separated {
+        return Ok(());
+    }
+    let parallel = cross(first.normal(), second.normal())
+        .iter()
+        .all(Zero::is_zero);
+    if parallel {
+        audit_coplanar_sheet_overlap(first, second, b)
+    } else {
+        audit_crossing_sheet_edges(first, second, b)
+    }
+}
+
+fn audit_coplanar_sheet_overlap(
+    first: &Facet,
+    second: &Facet,
+    b: &mut Budget,
+) -> Result<(), Failure> {
+    if !first.distance(&second.vertices()[0].point).is_zero() {
+        return Ok(());
+    }
+    let mut a = first.domain().to_vec();
+    let mut c = second
+        .vertices()
+        .iter()
+        .map(|v| project(&v.point, first.axis()))
+        .collect::<Vec<_>>();
+    if area(&a, b)?.is_negative() {
+        a.reverse();
+    }
+    if area(&c, b)?.is_negative() {
+        c.reverse();
+    }
+    if !intersection_area(&a, &c, b)?.is_zero() {
+        return Err(b.fail(
+            FailureKind::NonManifold,
+            "overlapping coplanar source sheets",
+        ));
+    }
+    Ok(())
+}
+
+fn audit_crossing_sheet_edges(
+    first: &Facet,
+    second: &Facet,
+    b: &mut Budget,
+) -> Result<(), Failure> {
+    for (a, c) in [(first, second), (second, first)] {
+        for edge in 0..3 {
+            let p = &a.vertices()[edge].point;
+            let q = &a.vertices()[(edge + 1) % 3].point;
+            let x = c.distance(p);
+            let y = c.distance(q);
+            let hit = if x.is_zero() {
+                Some(p.clone())
+            } else if (&x * &y).is_negative() {
+                Some(add(p, &scale(&sub(q, p), &(&x / (&x - &y)))))
+            } else {
+                None
+            };
+            if let Some(hit) = hit {
+                point(&hit, b)?;
+                if c.contains(&hit, b)?.0
+                    && !(first.vertices().iter().any(|v| v.point == hit)
+                        && second.vertices().iter().any(|v| v.point == hit))
+                {
                     return Err(b.fail(
                         FailureKind::NonManifold,
-                        "overlapping coplanar source sheets",
+                        "source sheets cross away from shared vertices",
                     ));
-                }
-                continue;
-            }
-            for (a, c) in [(first, second), (second, first)] {
-                for edge in 0..3 {
-                    let p = &a.vertices()[edge].point;
-                    let q = &a.vertices()[(edge + 1) % 3].point;
-                    let x = c.distance(p);
-                    let y = c.distance(q);
-                    let hit = if x.is_zero() {
-                        Some(p.clone())
-                    } else if (&x * &y).is_negative() {
-                        Some(add(p, &scale(&sub(q, p), &(&x / (&x - &y)))))
-                    } else {
-                        None
-                    };
-                    if let Some(hit) = hit {
-                        point(&hit, b)?;
-                        if c.contains(&hit, b)?.0
-                            && !(first.vertices().iter().any(|v| v.point == hit)
-                                && second.vertices().iter().any(|v| v.point == hit))
-                        {
-                            return Err(b.fail(
-                                FailureKind::NonManifold,
-                                "source sheets cross away from shared vertices",
-                            ));
-                        }
-                    }
                 }
             }
         }
