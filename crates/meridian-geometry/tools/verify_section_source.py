@@ -250,7 +250,17 @@ def missing_section_source(git, revisions):
     return [revision for revision, kind in zip(revisions, objects, strict=True) if kind != "commit"]
 
 
-def fetch_section_archive(git, revision, ref, depth):
+def retain_section_commits(git, required):
+    # A shallow boundary can leave otherwise related commits unreachable from
+    # the archive tip. Retain every commit the original verifiers read.
+    commands = "".join(
+        f"update refs/meridian/geometry/source/{revision} {revision}\n"
+        for revision in required
+    )
+    subprocess.run([*git, "update-ref", "--stdin"], input=commands, text=True, check=True)
+
+
+def fetch_section_archive(git, revision, ref, depth, required):
     incoming = f"refs/meridian/geometry/incoming/{uuid4().hex}"
     fetch = [
         *git, "fetch", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules", *depth,
@@ -264,7 +274,9 @@ def fetch_section_archive(git, revision, ref, depth):
         ).strip()
         if fetched != revision:
             raise ValueError(f"Historical geometry archive disagrees with its pinned commit: {ref}")
-        subprocess.run([*git, "update-ref", f"refs/meridian/geometry/source/{revision}", revision], check=True)
+        if missing := missing_section_source(git, required):
+            raise ValueError(f"Missing original geometry source after fetching {ref}: {missing}")
+        retain_section_commits(git, required)
     finally:
         subprocess.run([*git, "update-ref", "-d", incoming], check=True)
 
@@ -279,11 +291,9 @@ def prepare_historical_section_source():
         parents = SECTION_SOURCE_PARENTS if revision == SECTION_PARENT_REVISION else ()
         required = (revision, *parents)
         if missing_section_source(git, required):
-            fetch_section_archive(git, revision, ref, depth)
-            if missing := missing_section_source(git, required):
-                raise ValueError(f"Missing original geometry source after fetching {ref}: {missing}")
+            fetch_section_archive(git, revision, ref, depth, required)
         else:
-            subprocess.run([*git, "update-ref", f"refs/meridian/geometry/source/{revision}", revision], check=True)
+            retain_section_commits(git, required)
 
 
 def verify_checkout_fixture(git, archived, current, git_path):

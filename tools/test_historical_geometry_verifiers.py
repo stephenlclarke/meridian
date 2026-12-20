@@ -78,6 +78,7 @@ class HistoricalGeometryVerifiers(unittest.TestCase):
             first = git(original, "rev-parse", "HEAD~1")
             second = git(original, "rev-parse", "HEAD")
             git(original, "-c", "tag.gpgSign=false", "tag", "section", first)
+            git(original, "-c", "tag.gpgSign=false", "tag", "source-parent", parent)
             git(original, "-c", "tag.gpgSign=false", "tag", "parents", second)
             git(root, "clone", "-q", "--bare", "--no-tags", original.as_uri(), str(fork))
             self.assertEqual(git(fork, "tag", "--list"), "")
@@ -104,6 +105,21 @@ class HistoricalGeometryVerifiers(unittest.TestCase):
                         self.assertEqual(git(shallow, "for-each-ref", "refs/meridian/geometry/incoming"), "")
                         git(shallow, "gc", "--prune=now")
                         self.assertEqual(section.missing_section_source(command, (first, second, parent)), [])
+
+            disconnected = root / "disconnected-archives"
+            git(root, "init", "-q", str(disconnected))
+            git(disconnected, "remote", "add", "origin", original.as_uri())
+            for tag in ("section", "parents", "source-parent"):
+                git(disconnected, "fetch", "-q", "--depth=1", "--no-tags", "origin", f"refs/tags/{tag}")
+            command = ["git", "-C", str(disconnected)]
+            with patch.multiple(section, REPO=disconnected, SECTION_ARCHIVES=archives,
+                                SECTION_PARENT_REVISION=second, SECTION_SOURCE_PARENTS=(parent,)):
+                self.assertEqual(section.missing_section_source(command, (first, second, parent)), [])
+                self.assertEqual(subprocess.run([*command, "merge-base", "--is-ancestor", parent, second]).returncode, 1)
+                section.prepare_historical_section_source()
+                self.assertEqual(git(disconnected, "rev-parse", f"refs/meridian/geometry/source/{parent}"), parent)
+                git(disconnected, "gc", "--prune=now")
+                self.assertEqual(section.missing_section_source(command, (first, second, parent)), [])
 
     def test_maintained_verifiers_replay_their_pinned_section_tree(self):
         self.assertTrue(__debug__, "Geometry source verification requires Python assertions.")

@@ -60,7 +60,8 @@ def raster_counts(lcov):
 
 def write_report(lcov, destination):
     lines, branches, covered_branches = raster_counts(lcov)
-    if hashlib.sha256(SOURCE.read_bytes()).hexdigest() == BASELINE_SHA256:
+    source = SOURCE.read_bytes().replace(b"\r\n", b"\n")
+    if hashlib.sha256(source).hexdigest() == BASELINE_SHA256:
         missing = sorted(number for number in BASELINE_LINES if not lines.get(number, False))
         if missing:
             raise SystemExit(f"Missing execution on original Sonar raster lines: {missing}")
