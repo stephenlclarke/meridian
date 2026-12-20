@@ -66,10 +66,14 @@ class NativeCoverageHarnessTests(unittest.TestCase):
                     link.symlink_to(outside, target_is_directory=relative == "coverage")
                 except OSError as error:
                     self.skipTest(f"Symlinks unavailable: {error}")
-                with self.assertRaisesRegex(ValueError, "must not use symlinks"):
-                    branding.collect(None)
+                with patch.object(branding, "llvm_tool") as llvm:
+                    with self.assertRaisesRegex(ValueError, "must not use symlinks"):
+                        branding.collect(None)
+                    llvm.assert_not_called()
                 self.assertFalse(outside.exists())
                 link.unlink()
+                self.assertFalse((self.root / "coverage/branding-sonar.xml").exists())
+                self.assertFalse((self.root / "coverage/branding-sonar-llvm.lcov").exists())
 
     def native_boundary_report(self):
         # Copy real Rust source. Only the four OS/GPU boundary rows receive fixture hits.

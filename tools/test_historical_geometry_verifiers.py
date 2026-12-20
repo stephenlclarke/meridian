@@ -36,7 +36,9 @@ def load_verifier(name):
 
 class HistoricalGeometryVerifiers(unittest.TestCase):
     def test_preparation_repairs_shallow_archive_tips(self):
-        with tempfile.TemporaryDirectory() as temporary:
+        selectors = set(subprocess.check_output(["git", "rev-parse", "--local-env-vars"], text=True).splitlines())
+        isolated = {name: value for name, value in os.environ.items() if name not in selectors}
+        with patch.dict(os.environ, isolated, clear=True), tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             original = root / "original"
             shallow = root / "shallow"
