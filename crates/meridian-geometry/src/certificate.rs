@@ -4,7 +4,7 @@ mod sections;
 use crate::BudgetPhase;
 use crate::exact::{add, area, cross, dot, orient, point, project, scale, sub, validate_rational};
 use crate::planes::{CachedRay, PlaneGroups, RayCaches};
-use crate::region::PackedRegion;
+use crate::region::{ExpandedRegion, PackedRegion};
 use crate::{
     Arrangement, Budget, Cell, Facet, Failure, FailureKind, Point2, Point3, Rational, SourceId,
     Vertex, integer,
@@ -1307,12 +1307,12 @@ fn validate_facet_coordinates(face: &Facet, b: &mut Budget) -> Result<(), Failur
     Ok(())
 }
 
-fn reconstruct_records(originals: &[Facet], b: &mut Budget) -> Result<(Hull, usize), Failure> {
+fn audit_source_inputs(originals: &[Facet], b: &mut Budget) -> Result<(usize, usize), Failure> {
     if originals.is_empty() {
         return Err(b.fail(FailureKind::InvalidInput, "missing original components"));
     }
     b.guard(originals.len())?;
-    let mut input_members = Facet::input_memberships(originals, b)?;
+    let input_members = Facet::input_memberships(originals, b)?;
     b.retain(input_members)?;
     let mut ids = BTreeSet::new();
     let mut owners = BTreeSet::new();
@@ -1340,7 +1340,12 @@ fn reconstruct_records(originals: &[Facet], b: &mut Budget) -> Result<(Hull, usi
     let bounds_members = 13 * owners.len() + 32;
     // Both authenticated identity sets have reached their last use. Their
     // original geometry/style records remain admitted for all later phases.
-    input_members -= InputIdentityMaps { ids, owners }.release(b);
+    let retained = input_members - InputIdentityMaps { ids, owners }.release(b);
+    Ok((retained, bounds_members))
+}
+
+fn reconstruct_records(originals: &[Facet], b: &mut Budget) -> Result<(Hull, usize), Failure> {
+    let (input_members, bounds_members) = audit_source_inputs(originals, b)?;
     b.phase(BudgetPhase::Index);
     b.state([
         input_members,
@@ -1571,114 +1576,16 @@ fn reconstruct_records(originals: &[Facet], b: &mut Budget) -> Result<(Hull, usi
         let expanded_members = region.expanded_memberships();
         b.retain(expanded_members)?;
         let arrangement = region.expand(b)?;
-        let _work = arrangement.work;
         b.release(packed_members);
         held -= packed_members;
-        let mut planar = Vec::new();
-        let mut expected = integer(0);
-        for cell in &arrangement.cells {
-            expected += area(cell, b)?;
-            let noded = b.with_phase(BudgetPhase::Noding, |b| {
-                node_cell(source, cell, &all_points, b)
-            })?;
-            let new = b.with_phase(BudgetPhase::Triangulation, |b| triangulate(noded, b))?;
-            // Planar output stays live across later cells and becomes part of the witness.
-            b.retain(10 * new.len())?;
-            // Reserve the remaining transfer scratch together with the live output.
-            b.guard(22 * (planar.len() + new.len()) + 32)?;
-            planar.extend(new);
-        }
-        // Every exposed protected point must survive in the actual output mesh.
-        for p in &arrangement.protected {
-            let mut in_region = false;
-            for cell in &arrangement.cells {
-                if contains_convex(cell, p, b)? {
-                    in_region = true;
-                    break;
-                }
-            }
-            if in_region && !has_triangle_vertex(&planar, p, b)? {
-                return Err(b.fail(
-                    FailureKind::InvalidWitness,
-                    "lost physical contact endpoint",
-                ));
-            }
-        }
-        let stars = b.with_phase(BudgetPhase::ContactStars, |b| {
-            facet_stars(&planar, &arrangement.protected, b)
-        })?;
-        b.phase(BudgetPhase::Witness);
-        b.state([
+        let witness = publish_region(
+            source,
+            arrangement,
+            &all_points,
             expanded_members,
-            planar.len(),
-            stars.len(),
-            arrangement.cells.len(),
-            arrangement.physical.len(),
-            arrangement.protected.len(),
-            0,
-            0,
-        ]);
-        let witness_members = incoming_witness_memberships(
-            &arrangement.cells,
-            arrangement.physical.len(),
-            arrangement.protected.len(),
-            0,
-            &stars,
+            &mut triangles,
             b,
         )?;
-        // The planar triangle records are already reserved. Admit the other
-        // witness records and geometry before transferring expanded region records.
-        // Raw expansion remains admitted through the complete move/collection.
-        let geometry_members = (32 + source.style().len()) * planar.len();
-        b.retain(geometry_members + witness_members)?;
-        for triangle in &planar {
-            if triangles.len() >= b.limits().triangles {
-                return Err(b.fail(
-                    FailureKind::TriangleLimit,
-                    "complete candidate exceeds original triangle cap",
-                ));
-            }
-            let make = |p: &Point2, b: &mut Budget| -> Result<Vertex, Failure> {
-                let p = source.lift(p, b)?;
-                let uv = source.uv_at(&p, b)?;
-                Ok(Vertex { point: p, uv })
-            };
-            let mut vertices = [
-                make(&triangle[0], b)?,
-                make(&triangle[1], b)?,
-                make(&triangle[2], b)?,
-            ];
-            if dot(
-                &cross(
-                    &sub(&vertices[1].point, &vertices[0].point),
-                    &sub(&vertices[2].point, &vertices[0].point),
-                ),
-                source.normal(),
-            )
-            .is_negative()
-            {
-                vertices.swap(1, 2);
-            }
-            triangles.push(Facet::new(
-                source.id(),
-                vertices,
-                source.style().to_owned(),
-                b,
-            )?);
-        }
-        let witness = FacetWitness {
-            source: source.id(),
-            classified_cells: arrangement.cells,
-            physical_segments: arrangement.physical,
-            protected_points: arrangement.protected.into_iter().collect(),
-            output_triangles: planar,
-            contact_stars: stars,
-            twice_area: expected,
-        };
-        b.release(expanded_members);
-        // The final witness is already retained above. Public standalone verify
-        // reserves independently owned input; use the admitted path here.
-        b.with_phase(BudgetPhase::Witness, |b| witness.verify_admitted(source, b))?;
         witnesses.push(witness);
     }
     if triangles.is_empty() {
@@ -1712,6 +1619,158 @@ fn reconstruct_records(originals: &[Facet], b: &mut Budget) -> Result<(Hull, usi
         input_members,
     ))
 }
+
+fn triangulate_region(
+    source: &Facet,
+    cells: &[Cell],
+    all_points: &BTreeSet<Point3>,
+    b: &mut Budget,
+) -> Result<(Vec<[Point2; 3]>, Rational), Failure> {
+    let mut planar = Vec::new();
+    let mut expected = integer(0);
+    for cell in cells {
+        expected += area(cell, b)?;
+        let noded = b.with_phase(BudgetPhase::Noding, |b| {
+            node_cell(source, cell, all_points, b)
+        })?;
+        let new = b.with_phase(BudgetPhase::Triangulation, |b| triangulate(noded, b))?;
+        // Planar output stays live across later cells and becomes part of the witness.
+        b.retain(10 * new.len())?;
+        // Reserve the remaining transfer scratch together with the live output.
+        b.guard(22 * (planar.len() + new.len()) + 32)?;
+        planar.extend(new);
+    }
+    Ok((planar, expected))
+}
+
+fn verify_protected_endpoints(
+    arrangement: &ExpandedRegion,
+    planar: &[[Point2; 3]],
+    b: &mut Budget,
+) -> Result<(), Failure> {
+    // Every exposed protected point must survive in the actual output mesh.
+    for p in &arrangement.protected {
+        let mut in_region = false;
+        for cell in &arrangement.cells {
+            if contains_convex(cell, p, b)? {
+                in_region = true;
+                break;
+            }
+        }
+        if in_region && !has_triangle_vertex(planar, p, b)? {
+            return Err(b.fail(
+                FailureKind::InvalidWitness,
+                "lost physical contact endpoint",
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn lift_region_triangles(
+    source: &Facet,
+    planar: &[[Point2; 3]],
+    triangles: &mut Vec<Facet>,
+    b: &mut Budget,
+) -> Result<(), Failure> {
+    for triangle in planar {
+        if triangles.len() >= b.limits().triangles {
+            return Err(b.fail(
+                FailureKind::TriangleLimit,
+                "complete candidate exceeds original triangle cap",
+            ));
+        }
+        let make = |p: &Point2, b: &mut Budget| -> Result<Vertex, Failure> {
+            let p = source.lift(p, b)?;
+            let uv = source.uv_at(&p, b)?;
+            Ok(Vertex { point: p, uv })
+        };
+        let mut vertices = [
+            make(&triangle[0], b)?,
+            make(&triangle[1], b)?,
+            make(&triangle[2], b)?,
+        ];
+        if dot(
+            &cross(
+                &sub(&vertices[1].point, &vertices[0].point),
+                &sub(&vertices[2].point, &vertices[0].point),
+            ),
+            source.normal(),
+        )
+        .is_negative()
+        {
+            vertices.swap(1, 2);
+        }
+        triangles.push(Facet::new(
+            source.id(),
+            vertices,
+            source.style().to_owned(),
+            b,
+        )?);
+    }
+    Ok(())
+}
+
+fn publish_region(
+    source: &Facet,
+    arrangement: ExpandedRegion,
+    all_points: &BTreeSet<Point3>,
+    expanded_members: usize,
+    triangles: &mut Vec<Facet>,
+    b: &mut Budget,
+) -> Result<FacetWitness, Failure> {
+    let (planar, expected) = triangulate_region(source, &arrangement.cells, all_points, b)?;
+    verify_protected_endpoints(&arrangement, &planar, b)?;
+    let stars = b.with_phase(BudgetPhase::ContactStars, |b| {
+        facet_stars(&planar, &arrangement.protected, b)
+    })?;
+    b.phase(BudgetPhase::Witness);
+    b.state([
+        expanded_members,
+        planar.len(),
+        stars.len(),
+        arrangement.cells.len(),
+        arrangement.physical.len(),
+        arrangement.protected.len(),
+        0,
+        0,
+    ]);
+    let witness_members = incoming_witness_memberships(
+        &arrangement.cells,
+        arrangement.physical.len(),
+        arrangement.protected.len(),
+        0,
+        &stars,
+        b,
+    )?;
+    // The planar triangle records are already reserved. Admit the other
+    // witness records and geometry before transferring expanded region records.
+    // Raw expansion remains admitted through the complete move/collection.
+    let geometry_members = (32 + source.style().len()) * planar.len();
+    b.retain(geometry_members + witness_members)?;
+    lift_region_triangles(source, &planar, triangles, b)?;
+    let ExpandedRegion {
+        cells,
+        physical,
+        protected,
+        work: _work,
+    } = arrangement;
+    let witness = FacetWitness {
+        source: source.id(),
+        classified_cells: cells,
+        physical_segments: physical,
+        protected_points: protected.into_iter().collect(),
+        output_triangles: planar,
+        contact_stars: stars,
+        twice_area: expected,
+    };
+    b.release(expanded_members);
+    // The final witness is already retained above. Public standalone verify
+    // reserves independently owned input; use the admitted path here.
+    b.with_phase(BudgetPhase::Witness, |b| witness.verify_admitted(source, b))?;
+    Ok(witness)
+}
+
 fn contains_convex(cell: &[Point2], p: &Point2, b: &mut Budget) -> Result<bool, Failure> {
     for i in 0..cell.len() {
         if orient(&cell[i], &cell[(i + 1) % cell.len()], p, b)?.is_negative() {
