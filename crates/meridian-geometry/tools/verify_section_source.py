@@ -244,9 +244,8 @@ def verify():
 def missing_section_source(git, revisions):
     objects = subprocess.check_output(
         [*git, "cat-file", "--batch-check=%(objecttype)"],
-        input="".join(f"{revision}^{{commit}}\n" for revision in revisions),
-        text=True,
-    ).splitlines()
+        input="".join(f"{revision}^{{commit}}\n" for revision in revisions).encode("ascii"),
+    ).decode("ascii").splitlines()
     return [revision for revision, kind in zip(revisions, objects, strict=True) if kind != "commit"]
 
 
@@ -257,7 +256,7 @@ def retain_section_commits(git, required):
         f"update refs/meridian/geometry/source/{revision} {revision}\n"
         for revision in required
     )
-    subprocess.run([*git, "update-ref", "--stdin"], input=commands, text=True, check=True)
+    subprocess.run([*git, "update-ref", "--stdin"], input=commands.encode("ascii"), check=True)
 
 
 def fetch_section_archive(git, revision, ref, depth, required):
