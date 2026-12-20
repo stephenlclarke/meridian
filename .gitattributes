@@ -400,7 +400,6 @@ tools/verify_wildebeest.py text eol=lf
 tools/measure_tapir_shuttle.py text eol=lf
 tools/prepare_tapir_shuttle.py text eol=lf
 tools/rebuild_tapir_shuttle.py text eol=lf
-tools/tapir_candidate_replay.py text eol=lf
 tools/verify_tapir_shuttle.py text eol=lf
 
 # Byte-pinned Tapir Mk II replay programs.

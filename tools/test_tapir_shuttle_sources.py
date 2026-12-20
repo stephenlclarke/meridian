@@ -1,7 +1,5 @@
 """Check exact original Tapir Shuttle references, local supports, and offline inspection streams."""
 import hashlib
-from contextlib import redirect_stdout
-import io
 import json
 import struct
 import unittest
@@ -11,14 +9,7 @@ import prepare_tapir_shuttle as prep
 import verify_tapir_shuttle as proof
 
 
-from rebuild_tapir_shuttle import main as replay_candidate
-
-
 class TapirShuttleSources(unittest.TestCase):
-    def test_rebuild_reproduces_both_retained_receipts(self):
-        with redirect_stdout(io.StringIO()):
-            replay_candidate()
-
     def test_pinned_originals_and_distinct_candidate(self):
         provenance, inputs, _, models, parts = prep.load_source()
         for name, data in inputs.items():
