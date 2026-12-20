@@ -101,8 +101,8 @@ impl Flight {
         w.option(self.sale.as_ref(), |w, p| p.encode(w));
         Ok(())
     }
-    pub(in crate::flight) fn decode(r: &mut Reader<'_>, w: &World) -> Result<Self, SaveError> {
-        let mut f = Self {
+    fn decode_flight_prefix(r: &mut Reader<'_>) -> Result<Self, SaveError> {
+        Ok(Self {
             egress: Motion::decode(r)?,
             charge: if r.bool()? {
                 Some(Charge::decode(r)?)
@@ -126,7 +126,11 @@ impl Flight {
             },
             course: Course::default(),
             sale: None,
-        };
+        })
+    }
+
+    pub(in crate::flight) fn decode(r: &mut Reader<'_>, w: &World) -> Result<Self, SaveError> {
+        let mut f = Self::decode_flight_prefix(r)?;
         let escort = w.c08.rescue.as_ref().ok_or(INVALID)?;
         let leg = Leg::current(w).ok_or(INVALID)?;
         f.egress.validate_runs(leg.start, w.state.tick)?;

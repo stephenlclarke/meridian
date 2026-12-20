@@ -310,44 +310,55 @@ impl State {
                 return Err(INVALID);
             }
             a.validate_progress(world, nav)?;
-            if let Some((outcome, t, dock)) = a.terminal {
-                if t < a.accepted
-                    || t > world.state.tick
-                    || (outcome == DefensiveOutcome::Failed) != a.failure.is_some()
-                {
-                    return Err(INVALID);
-                }
-                if let Some(dock) = dock {
-                    super::super::flight_reception::persistence::validate_dock(dock, world, nav)?;
-                    if dock.owner() != a.dock.owner()
-                        || dock.ship() != a.dock.ship()
-                        || dock.system() != a.dock.system()
-                        || t < dock.tick()
-                        || outcome == DefensiveOutcome::Failed
-                        || (outcome == DefensiveOutcome::UnverifiedReception
-                            && (!a.qualifying_return(dock)
-                                || !exchange_could_precede_reception(
-                                    a.account_revision,
-                                    t,
-                                    world.xyzzy_medusa_issue(),
-                                )))
-                        || a.reception_revision.is_some_and(|revision| {
-                            !revision_valid_at(world, revision, t)
-                                || !a.ready(dock, revision, world.xyzzy_medusa_issue().map(|i| i.2))
-                        })
-                    {
-                        return Err(INVALID);
-                    }
-                } else if outcome != DefensiveOutcome::Failed || a.failure.map(|f| f.1) != Some(t) {
-                    return Err(INVALID);
-                }
-                previous_end = Some(t);
+            if let Some(end) = a.validate_saved_terminal(world, nav)? {
+                previous_end = Some(end);
             }
         }
         Ok(())
     }
 }
 impl Attempt {
+    fn validate_saved_terminal(
+        &self,
+        world: &World,
+        nav: SavedNavigationSummary,
+    ) -> Result<Option<u64>, SaveError> {
+        if let Some((outcome, t, dock)) = self.terminal {
+            if t < self.accepted
+                || t > world.state.tick
+                || (outcome == DefensiveOutcome::Failed) != self.failure.is_some()
+            {
+                return Err(INVALID);
+            }
+            if let Some(dock) = dock {
+                super::super::flight_reception::persistence::validate_dock(dock, world, nav)?;
+                if dock.owner() != self.dock.owner()
+                    || dock.ship() != self.dock.ship()
+                    || dock.system() != self.dock.system()
+                    || t < dock.tick()
+                    || outcome == DefensiveOutcome::Failed
+                    || (outcome == DefensiveOutcome::UnverifiedReception
+                        && (!self.qualifying_return(dock)
+                            || !exchange_could_precede_reception(
+                                self.account_revision,
+                                t,
+                                world.xyzzy_medusa_issue(),
+                            )))
+                    || self.reception_revision.is_some_and(|revision| {
+                        !revision_valid_at(world, revision, t)
+                            || !self.ready(dock, revision, world.xyzzy_medusa_issue().map(|i| i.2))
+                    })
+                {
+                    return Err(INVALID);
+                }
+            } else if outcome != DefensiveOutcome::Failed || self.failure.map(|f| f.1) != Some(t) {
+                return Err(INVALID);
+            }
+            return Ok(Some(t));
+        }
+        Ok(None)
+    }
+
     fn consent_geometry<'a>(
         &self,
         world: &'a World,
@@ -410,6 +421,36 @@ impl Attempt {
             }
             start = window.last.reading.tick;
         }
+        self.validate_course_gates(centre, end)?;
+        if g.previous.is_some_and(|previous| {
+            previous.reading.tick < start
+                || previous.reading.tick > end
+                || self.terminal.is_some()
+                || self.verified()
+        }) {
+            return Err(INVALID);
+        }
+        if let Some(pending) = g.pending {
+            let phase = g.windows.len();
+            if phase >= 4
+                || !pending.between(start, end)
+                || pending.ticks().is_none_or(|t| t >= HOLD_TICKS[phase])
+                || !pending.first.qualifies(phase, self.radius)
+                || !pending.last.qualifies(phase, self.radius)
+                || g.previous != Some(pending.last)
+                || ((1..=2).contains(&phase) && g.gate_entries[phase - 1].is_none())
+            {
+                return Err(INVALID);
+            }
+        }
+        self.validate_failure(start, limit, Some(centre))
+    }
+    fn validate_course_gates(
+        &self,
+        centre: crate::docking::RigidPose,
+        end: u64,
+    ) -> Result<(), SaveError> {
+        let g = &self.progress;
         for (index, entry) in g.gate_entries.iter().enumerate() {
             let phase = index + 1;
             if g.windows.len() > phase && entry.is_none() {
@@ -440,29 +481,9 @@ impl Attempt {
         } else if g.gate_entries[1].is_some() {
             return Err(INVALID);
         }
-        if g.previous.is_some_and(|previous| {
-            previous.reading.tick < start
-                || previous.reading.tick > end
-                || self.terminal.is_some()
-                || self.verified()
-        }) {
-            return Err(INVALID);
-        }
-        if let Some(pending) = g.pending {
-            let phase = g.windows.len();
-            if phase >= 4
-                || !pending.between(start, end)
-                || pending.ticks().is_none_or(|t| t >= HOLD_TICKS[phase])
-                || !pending.first.qualifies(phase, self.radius)
-                || !pending.last.qualifies(phase, self.radius)
-                || g.previous != Some(pending.last)
-                || ((1..=2).contains(&phase) && g.gate_entries[phase - 1].is_none())
-            {
-                return Err(INVALID);
-            }
-        }
-        self.validate_failure(start, limit, Some(centre))
+        Ok(())
     }
+
     fn validate_failure(
         &self,
         start: u64,
