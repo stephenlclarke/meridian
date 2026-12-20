@@ -1,7 +1,6 @@
 """Measure SH049 candidate fidelity and rounded supports against the archived art."""
 
 import argparse
-from collections import Counter
 import json
 from math import isqrt
 import sys
@@ -22,74 +21,14 @@ REFERENCE_FANS_SHA = "52f3159b174aa373dd610c975026ef3ea1ae085604757d698bac63f7c5
 REFERENCE_DIAGNOSTIC_SHA = "5beb2813bb9cbfbeefe85055345ef9f193a24edb380dd09ea8dae4a153cef4b6"
 
 
-def section(model, part):
-    vertex = part["vertexStart"]
-    end_vertex = vertex + part["vertexCount"]
-    face = part["faceStart"]
-    end_face = face + part["faceCount"]
-    return (
-        model["vertices"][vertex:end_vertex],
-        [[index - vertex for index in triangle] for triangle in model["faces"][face:end_face]],
-        model["faceMaterials"][face:end_face],
-        model["faceTextures"][face:end_face],
-    )
-
-
-def closed_surface(points, triangles):
-    if {i for triangle in triangles for i in triangle} != set(range(len(points))):
-        raise ValueError("Unreferenced part vertex")
-    directed = Counter((a, b) for a, b, c in triangles for a, b in ((a, b), (b, c), (c, a)))
-    if not all(count == directed[(b, a)] == 1 for (a, b), count in directed.items()):
-        raise ValueError("Source part has an open or inconsistently wound edge")
-    geometry = trimesh.Trimesh(np.asarray(points) * float(SCALE), triangles, process=False)
-    if not (geometry.area_faces > 0).all():
-        raise ValueError("Source part has a degenerate face")
-    return geometry
-
-
-def directed_upper(source, target):
-    index = grid_index(target)
-    lower = 0
-    for point in np.rint(source.vertices * GRID).astype(np.int64).tolist():
-        (numerator, denominator), _ = index.nearest(tuple(point))
-        lower = max(lower, isqrt(numerator * 1_000_000 // (denominator * GRID**2)))
-    refinement_target = max(500, (lower // 250 + 2) * 250)
-    return full_upper(index, source.triangles, refinement_target)
-
-
 def compare(candidate_path):
+    from retained_hull_fidelity import RetainedPartProfile, retained_part_report
+
     original = tomllib.loads((ORIGINAL / "resource.toml").read_text())["nativeDesign"]
     ownership = json.loads((INTEGRATION / "ORIGINAL-OWNERSHIP.json").read_bytes())["models"]["nativeDesign"]["parts"]
     candidate_doc = json.loads(candidate_path.read_bytes())
-    candidate, parts = candidate_doc["nativeCandidate"], candidate_doc["parts"]
-    if len(original["faces"]) != 952 or not 0 < len(candidate["faces"]) <= 512:
-        raise ValueError("Hyena original or candidate face budget differs")
-    if len(parts) != len(ownership) or len(parts) != 26:
-        raise ValueError("Hyena candidate did not preserve all original parts")
-    rows = []
-    for index, (old, new) in enumerate(zip(ownership, parts, strict=True)):
-        if old["name"] != new["name"]:
-            raise ValueError("Hyena candidate part identity changed")
-        src, proposed = section(original, old), section(candidate, new)
-        old_geom = closed_surface(src[0], src[1])
-        new_geom = closed_surface(proposed[0], proposed[1])
-        if set(src[2]) != set(proposed[2]):
-            raise ValueError("A Hyena candidate part changed its original material set")
-        if src == proposed:
-            if index in EXPECTED_CHANGED:
-                raise ValueError("Candidate did not resample a declared curved part")
-            bounds = {"candidateToArchive": 0, "archiveToCandidate": 0}
-        else:
-            if index not in EXPECTED_CHANGED:
-                raise ValueError("A fixed Hyena candidate part changed source coordinates, faces, materials or UVs")
-            bounds = {
-                "candidateToArchive": directed_upper(new_geom, old_geom),
-                "archiveToCandidate": directed_upper(old_geom, new_geom),
-            }
-        rows.append({"index": index, "name": old["name"], "originalFaces": len(src[1]),
-                     "candidateFaces": len(proposed[1]), "verifiedUpperMillimetres": bounds})
-    return {"originalArchivedNativeFaces": len(original["faces"]), "candidateNativeFaces": len(candidate["faces"]),
-            "archiveWithin512FaceBudget": False, "nativeCandidateWithin512FaceBudget": True, "parts": rows}
+    profile = RetainedPartProfile("Hyena", SCALE, 952, 26, frozenset(EXPECTED_CHANGED))
+    return retained_part_report(original, ownership, candidate_doc, profile)
 
 
 def adaptive_upper(index, fan, target):
