@@ -65,36 +65,15 @@ def normalized(value):
     return re.sub(r"\s+", "", value)
 
 
-def verify():
-    for verifier in (
-        "verify_exact_leaf_tests_source.py",
-        "verify_exact_leaf_source.py",
-        "verify_vertex_dispatch_source.py",
-        "verify_vertex_distances_source.py",
-        "verify_section_control_source.py",
-        "verify_separated_sections_source.py",
-        "verify_cell_index_source.py",
-        "verify_face_contact_source.py",
-        "verify_convex_sections_source.py",
-        "verify_source_work_refusal_source.py",
-        "verify_source_work_source.py",
-        "verify_interior_accounting_source.py",
-        "verify_strict_interior_source.py",
-        "verify_spatial_index_source.py",
-        "verify_parity_index_source.py",
-        "verify_proved_visits_source.py",
-        "verify_incremental_run_source.py",
-        "verify_live_runs_source.py",
-        "verify_live_overlap_source.py",
-        "verify_adapter_context_source.py",
-    ):
-        subprocess.run([sys.executable, "-B", str(CRATE / "tools" / verifier)], check=True)
+def verify_context_snapshots():
     context_parent = "41aae99bb2c0e76c21870502349e2bd894aace8f"
     for relative in ["adapter.rs", "budget.rs", "certificate.rs", SECTION_ARRANGEMENT_RS, "sections.rs", "region.rs", "bin/original_five.rs"]:
         snapshot = CRATE / "fixtures/adapter-context-reference" / ("before-" + relative.replace("/", "-"))
         expected = subprocess.check_output(["git", "-C", str(REPO), "show", f"{context_parent}:crates/meridian-geometry/src/{relative}"])
         assert snapshot.read_bytes() == expected
 
+
+def verify_frozen_fixtures():
     for directory in [CRATE / "fixtures", *sorted((CRATE / "fixtures").glob("*-reference"))]:
         frozen = directory / "FROZEN.json"
         if not frozen.exists():
@@ -105,6 +84,9 @@ def verify():
             assert hashlib.sha256(data).hexdigest() == pin["sha256"], name
             if "bytes" in pin:
                 assert len(data) == pin["bytes"], name
+
+
+def verify_shared_sources():
     control = CRATE / "fixtures/section-reference"
     assert (control / "before-certificate.rs").read_text() == (
         original("src/certificate.rs").decode().split("#[cfg(test)]")[0].rstrip() + "\n"
@@ -114,6 +96,8 @@ def verify():
         if relative not in ["src/adapter.rs", "src/budget.rs"]:
             assert restore_section_control(Path(relative).name, (CRATE / relative).read_text()).encode() == original(relative), relative
 
+
+def verify_accounted_arrangement():
     expected = original("src/arrangement.rs").decode()
     start = expected.index("pub type Segment =")
     end = expected.index("#[derive(Debug)]\nstruct Run")
@@ -138,6 +122,8 @@ def verify():
     actual = actual[actual.index("use crate::exact") :]
     assert normalized(actual) == normalized(expected), "accounted arrangement derivation"
 
+
+def verify_certificate_source():
     before = original("src/certificate.rs").decode()
     # Exact geometry restoration is checked by verify_adapter_context_source.
     after = (CRATE / "fixtures/adapter-context-reference/before-certificate.rs").read_text()
@@ -181,6 +167,22 @@ def verify():
     restored = after[:new_begin] + before[begin:end] + after[new_end:]
     restored = restored.replace("    #[cfg(test)]\n    fn candidates(", "    fn candidates(")
     assert restored == before, "certificate outside section collection changed"
+    return before
+
+
+def rust_body(source, signature):
+    start = source.index(signature)
+    brace = source.index("{", start)
+    depth = 0
+    for i in range(brace, len(source)):
+        if source[i] == "{": depth += 1
+        elif source[i] == "}":
+            depth -= 1
+            if depth == 0: return source[start:i+1]
+    raise AssertionError(signature)
+
+
+def verify_section_collection(before):
     # Both paths retain the exact complete field and source-tie clauses.
     clause = before[before.index("    let mut winner = face.id();") :]
     clause = clause[:clause.index("\n}\n") + 2]
@@ -199,18 +201,40 @@ def verify():
             assert normalized(strip_context(restore_runs(Path(relative).name, (CRATE / relative).read_text()))) == normalized(reference.decode())
         else:
             assert (CRATE / relative).read_bytes() == reference
-    def body(source, signature):
-        start = source.index(signature)
-        brace = source.index("{", start)
-        depth = 0
-        for i in range(brace, len(source)):
-            if source[i] == "{": depth += 1
-            elif source[i] == "}":
-                depth -= 1
-                if depth == 0: return source[start:i+1]
-        raise AssertionError(signature)
     for signature in ["fn meets_outward_plane(", "fn outward_candidates(", "fn limiting_segment(", "pub(super) fn build(", "fn build_admitted(", "pub(super) fn occupied(", "pub(super) fn memberships(", "pub(super) fn fields_visible("]:
-        assert body(current, signature) == body(old_sections, signature), signature
+        assert rust_body(current, signature) == rust_body(old_sections, signature), signature
+
+
+def verify():
+    for verifier in (
+        "verify_exact_leaf_tests_source.py",
+        "verify_exact_leaf_source.py",
+        "verify_vertex_dispatch_source.py",
+        "verify_vertex_distances_source.py",
+        "verify_section_control_source.py",
+        "verify_separated_sections_source.py",
+        "verify_cell_index_source.py",
+        "verify_face_contact_source.py",
+        "verify_convex_sections_source.py",
+        "verify_source_work_refusal_source.py",
+        "verify_source_work_source.py",
+        "verify_interior_accounting_source.py",
+        "verify_strict_interior_source.py",
+        "verify_spatial_index_source.py",
+        "verify_parity_index_source.py",
+        "verify_proved_visits_source.py",
+        "verify_incremental_run_source.py",
+        "verify_live_runs_source.py",
+        "verify_live_overlap_source.py",
+        "verify_adapter_context_source.py",
+    ):
+        subprocess.run([sys.executable, "-B", str(CRATE / "tools" / verifier)], check=True)
+    verify_context_snapshots()
+    verify_frozen_fixtures()
+    verify_shared_sources()
+    verify_accounted_arrangement()
+    before = verify_certificate_source()
+    verify_section_collection(before)
     tests = sum(path.read_text().count("#[test]") for top in ["src", "tests"] for path in (CRATE / top).rglob("*.rs"))
     assert tests == 92, tests
     print(json.dumps({"status": "PASS_SOURCE_ONLY", "parent": PARENT, "currentRustTests": tests, "compilerOrGeometryExecuted": False}))
