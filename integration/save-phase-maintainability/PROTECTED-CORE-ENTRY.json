@@ -48,7 +48,7 @@
   ],
   "undoAfter": [],
   "manifest": "integration/save-phase-maintainability/PROTECTED-CORE-INVERSE.json",
-  "sha256": "95b6f7d4a1c888138a1568e1cbdbf188d0c2b119ed13d1e9d591af50a6120f10",
+  "sha256": "f7856897a6fcef782d3cb21e91d1e08617689302c1c2b164b2103ae345250aa8",
   "base": "e4d1c944719b29a8bd5139a09253a39c2a01d3cb",
   "label": "save encoding and validation phase refactor"
 }

@@ -3,200 +3,465 @@
   "files": {
     "flight/persistence.rs": {
       "beforeSHA256": "c1d2c47a19686971b33ccfa0970a4889391e9486d986c9eb44137d5e69435cd3",
-      "afterSHA256": "cda0e5b83e6832ce548e9aa4a8828757da2754a92644f7520c7356d010ff744e",
+      "afterSHA256": "54f4f674a71f7434bc69fc733493e38d0c1e9890373d1e4354706c16020f1103",
       "hunks": [
         {
-          "offset": 23321,
+          "offset": 1683,
+          "before": "fn induction_stage(magic: &[u8; 8]) -> bool {\n    matches!(\n        magic,\n        INDUCTION_UTILITY\n            | INDUCTION_RESCUE_FLIGHT\n            | INDUCTION_RESCUE\n            | INDUCTION_RECORDER\n            | INDUCTION_CREW_LOG\n            | INDUCTION_ARK_ONWARD\n            | INDUCTION_ARK_EGRESS\n            | INDUCTION_ARK_RELAUNCH\n            | INDUCTION_ARK_FUEL\n            | INDUCTION_ARK_BERTH\n            | INDUCTION_ARK_ARRIVAL\n            | INDUCTION_ARK_MOTION\n            | INDUCTION_ARK_OPENING\n            | INDUCTION_ARK_CHARGE\n            | INDUCTION_ARK_BODY\n            | INDUCTION_ARK\n            | INDUCTION_KEY\n            | INDUCTION_CASSETTE\n            | INDUCTION_SAMPLE\n            | INDUCTION_COMMISSION\n    )\n",
+          "after": "// Stage order follows the original save prefixes. A later stage contains the earlier records.\n#[derive(Clone, Copy, PartialEq, PartialOrd)]\nenum InductionStage {\n    Commission,\n    Sample,\n    Cassette,\n    SeedKey,\n    Ark,\n    ArkBody,\n    Charge,\n    Opening,\n    Motion,\n    Arrival,\n    Berth,\n    Fuel,\n    Relaunch,\n    Egress,\n    Onward,\n    CrewLog,\n    Recorder,\n    Rescue,\n    RescueFlight,\n    Utility,\n}\n\nfn induction_stage(magic: &[u8; 8]) -> Option<InductionStage> {\n    Some(match magic {\n        INDUCTION_COMMISSION => InductionStage::Commission,\n        INDUCTION_SAMPLE => InductionStage::Sample,\n        INDUCTION_CASSETTE => InductionStage::Cassette,\n        INDUCTION_KEY => InductionStage::SeedKey,\n        INDUCTION_ARK => InductionStage::Ark,\n        INDUCTION_ARK_BODY => InductionStage::ArkBody,\n        INDUCTION_ARK_CHARGE => InductionStage::Charge,\n        INDUCTION_ARK_OPENING => InductionStage::Opening,\n        INDUCTION_ARK_MOTION => InductionStage::Motion,\n        INDUCTION_ARK_ARRIVAL => InductionStage::Arrival,\n        INDUCTION_ARK_BERTH => InductionStage::Berth,\n        INDUCTION_ARK_FUEL => InductionStage::Fuel,\n        INDUCTION_ARK_RELAUNCH => InductionStage::Relaunch,\n        INDUCTION_ARK_EGRESS => InductionStage::Egress,\n        INDUCTION_ARK_ONWARD => InductionStage::Onward,\n        INDUCTION_CREW_LOG => InductionStage::CrewLog,\n        INDUCTION_RECORDER => InductionStage::Recorder,\n        INDUCTION_RESCUE => InductionStage::Rescue,\n        INDUCTION_RESCUE_FLIGHT => InductionStage::RescueFlight,\n        INDUCTION_UTILITY => InductionStage::Utility,\n        _ => return None,\n    })\n"
+        },
+        {
+          "offset": 10899,
+          "before": "",
+          "after": "struct SavedLayout<'a> {\n    body: &'a [u8],\n    header_end: usize,\n    base_end: usize,\n    solar_end: usize,\n    magic: [u8; 8],\n    version: u16,\n    charter_expected: bool,\n    induction: Option<InductionStage>,\n    legacy_stop: super::solar::LegacyStop,\n    has_discovery: bool,\n    has_glass: bool,\n    defensive: Option<[u8; 8]>,\n    cut_expected: bool,\n    ecm_version: Option<bool>,\n    ecm_tag: &'static [u8; 8],\n    solar_expected: Option<bool>,\n}\n\nfn decode_saved_layout(\n    bytes: &[u8],\n    legacy_contract_stop: bool,\n) -> Result<SavedLayout<'_>, SaveError> {\n    if bytes.len() > MAX_SAVE_FILE_BYTES {\n        return Err(SaveError::TooLarge);\n    }\n    let end = bytes.len().checked_sub(8).ok_or(SaveError::Truncated)?;\n    let (body, tail) = bytes.split_at(end);\n    let stored = Reader::new(tail).u64()?;\n    if checksum(body) != stored {\n        return Err(SaveError::ChecksumMismatch);\n    }\n    let mut header = Reader::new(body);\n    let magic = header.fixed::<8>()?;\n    let charter_expected = &magic == PORTFOLIO_MAGIC || CHARTER_STAGES.contains(&&magic);\n    if &magic != MAGIC && !charter_expected && induction_stage(&magic).is_none() {\n        return Err(SaveError::InvalidEncoding);\n    }\n    let version = header.u16()?;\n    if version != SAVE_VERSION {\n        return Err(SaveError::UnsupportedVersion);\n    }\n    if header.fixed::<{ CONTENT.len() }>()?.as_slice() != CONTENT {\n        return Err(SaveError::ContentMismatch);\n    }\n    let first = header.u64()?;\n    let combined_induction = charter_expected && induction_stage(&first.to_le_bytes()).is_some();\n    let induction_magic = if combined_induction {\n        first.to_le_bytes()\n    } else {\n        magic\n    };\n    let induction = induction_stage(&induction_magic);\n    let legacy_stop = if legacy_contract_stop {\n        super::solar::LegacyStop::ContractFixture\n    } else if charter_expected {\n        super::solar::LegacyStop::CharterFixture\n    } else if induction.is_some_and(|stage| stage >= InductionStage::ArkBody) {\n        super::solar::LegacyStop::Ark\n    } else {\n        super::solar::LegacyStop::Recorder\n    };\n    let first = if combined_induction {\n        header.u64()?\n    } else {\n        first\n    };\n    let has_discovery = first.to_le_bytes() == *DISCOVERY_EXTENSION;\n    let fingerprint = if has_discovery { header.u64()? } else { first };\n    let has_glass = fingerprint.to_le_bytes() == *GLASS_EXTENSION;\n    let fingerprint = if has_glass {\n        header.u64()?\n    } else {\n        fingerprint\n    };\n    let defensive_tag = fingerprint.to_le_bytes();\n    let has_defensive = defensive_tag == *DEFENSIVE_EXTENSION || defensive_tag == *DEFENSIVE_V1;\n    let fingerprint = if has_defensive {\n        header.u64()?\n    } else {\n        fingerprint\n    };\n    let (fingerprint, cut_expected) = [\n        compiled_content_fingerprint(CONTENT),\n        solar_content_fingerprint(true),\n        solar_content_fingerprint(false),\n    ]\n    .into_iter()\n    .flat_map(|base| {\n        [\n            base,\n            ecm_content_fingerprint(base, false),\n            ecm_content_fingerprint(base, true),\n        ]\n    })\n    .find(|&base| occupied_cut_fingerprint(base) == fingerprint)\n    .map_or((fingerprint, false), |base| (base, true));\n    let (fingerprint, ecm_version) = [\n        compiled_content_fingerprint(CONTENT),\n        solar_content_fingerprint(true),\n        solar_content_fingerprint(false),\n    ]\n    .into_iter()\n    .find_map(|base| {\n        [false, true]\n            .into_iter()\n            .find(|&field| ecm_content_fingerprint(base, field) == fingerprint)\n            .map(|field| (base, Some(field)))\n    })\n    .unwrap_or((fingerprint, None));\n    let ecm_tag = if ecm_version == Some(true) {\n        ECM_FIELD_EXTENSION\n    } else {\n        ECM_EXTENSION\n    };\n    let solar_expected = if fingerprint == solar_content_fingerprint(true) {\n        Some(true)\n    } else if fingerprint == solar_content_fingerprint(false) {\n        Some(false)\n    } else if fingerprint == compiled_content_fingerprint(CONTENT) {\n        None\n    } else {\n        return Err(SaveError::ContentMismatch);\n    };\n    let (base_end, solar_end) = if solar_expected == Some(true) {\n        let solar_end = body.len().checked_sub(4).ok_or(SaveError::Truncated)?;\n        let base_end = Reader::new(&body[solar_end..]).u32()? as usize;\n        if base_end < header.consumed()\n            || base_end >= solar_end\n            || solar_end - base_end + 4 > MAX_SOLAR_HISTORY_BYTES\n        {\n            return Err(SaveError::InvalidEncoding);\n        }\n        (base_end, solar_end)\n    } else {\n        (body.len(), body.len())\n    };\n    if base_end + 8 > MAX_SAVE_BYTES {\n        return Err(SaveError::TooLarge);\n    }\n    Ok(SavedLayout {\n        body,\n        header_end: header.consumed(),\n        base_end,\n        solar_end,\n        magic,\n        version,\n        charter_expected,\n        induction,\n        legacy_stop,\n        has_discovery,\n        has_glass,\n        defensive: has_defensive.then_some(defensive_tag),\n        cut_expected,\n        ecm_version,\n        ecm_tag,\n        solar_expected,\n    })\n}\n\n"
+        },
+        {
+          "offset": 29367,
           "before": "",
           "after": "        let paired = self.other_charter.mandate.is_some();\n        self.encode_saved_header(&mut w, paired);\n        write_flight(&mut w, &self.state);\n        self.navigation\n            .ok_or(SaveError::NoCommander)?\n            .encode_save(&mut w);\n        commerce\n            .account\n            .ok_or(SaveError::NoCommander)?\n            .encode_save(&mut w);\n        self.freight_session\n            .as_ref()\n            .ok_or(SaveError::NoCommander)?\n            .encode_save(&mut w);\n        commerce\n            .markets\n            .ok_or(SaveError::NoCommander)?\n            .encode_save(&mut w);\n        self.xyzzy.encode(&mut w);\n        commerce.emp.encode(&mut w);\n        commerce.modular.encode(&mut w);\n        commerce.ammunition.encode(&mut w);\n        commerce.lesson.encode(&mut w);\n        lesson.encode(&mut w);\n        self.missiles.encode(&mut w);\n        practice::lifecycle::encode_history(&mut w, history, trace);\n        w.option(practice.as_ref(), |w, practice| {\n            practice.encode_reception(w)\n        });\n        w.option(practice.as_ref(), |w, practice| practice.encode(w));\n        self.combat.encode(&mut w);\n        w.option(practice.and_then(|p| p.ordinary_hit).as_ref(), |w, hit| {\n            hit.encode(w)\n        });\n        self.pulse.encode_save(&mut w);\n        self.traffic.encode(&mut w);\n        self.damage.encode(&mut w);\n        self.mining.encode(&mut w);\n        self.jump_journal.encode(&mut w);\n        self.encode_navigation_extensions(&mut w);\n        self.encode_charter_extensions(&mut w, paired);\n        self.encode_contract_extensions(&mut w)?;\n        self.encode_induction(&mut w)?;\n        // The checksum remains part of the original fixed ordinary budget.\n        if w.bytes.len() + 8 + self.ordinary_save_reserve() > MAX_SAVE_BYTES {\n            return Err(SaveError::TooLarge);\n        }\n        Ok(w)\n    }\n\n    fn encode_saved_header(&self, w: &mut Writer, paired: bool) {\n"
         },
         {
-          "offset": 27039,
+          "offset": 33085,
           "before": "        let paired = self.other_charter.mandate.is_some();\n",
           "after": ""
         },
         {
-          "offset": 28435,
+          "offset": 34481,
           "before": "        write_flight(&mut w, &self.state);\n        self.navigation\n            .ok_or(SaveError::NoCommander)?\n            .encode_save(&mut w);\n        commerce\n            .account\n            .ok_or(SaveError::NoCommander)?\n            .encode_save(&mut w);\n        self.freight_session\n            .as_ref()\n            .ok_or(SaveError::NoCommander)?\n            .encode_save(&mut w);\n        commerce\n            .markets\n            .ok_or(SaveError::NoCommander)?\n            .encode_save(&mut w);\n        self.xyzzy.encode(&mut w);\n        commerce.emp.encode(&mut w);\n        commerce.modular.encode(&mut w);\n        commerce.ammunition.encode(&mut w);\n        commerce.lesson.encode(&mut w);\n        lesson.encode(&mut w);\n        self.missiles.encode(&mut w);\n        practice::lifecycle::encode_history(&mut w, history, trace);\n        w.option(practice.as_ref(), |w, practice| {\n            practice.encode_reception(w)\n        });\n        w.option(practice.as_ref(), |w, practice| practice.encode(w));\n        self.combat.encode(&mut w);\n        w.option(practice.and_then(|p| p.ordinary_hit).as_ref(), |w, hit| {\n            hit.encode(w)\n        });\n        self.pulse.encode_save(&mut w);\n        self.traffic.encode(&mut w);\n        self.damage.encode(&mut w);\n        self.mining.encode(&mut w);\n        self.jump_journal.encode(&mut w);\n",
           "after": "    }\n\n    fn encode_navigation_extensions(&self, w: &mut Writer) {\n"
         },
         {
-          "offset": 28607,
+          "offset": 34653,
           "before": "            self.mining.encode_collections(&mut w);\n",
           "after": "            self.mining.encode_collections(w);\n"
         },
         {
-          "offset": 28763,
+          "offset": 34809,
           "before": "            route.encode_save(&mut w);\n",
           "after": "            route.encode_save(w);\n"
         },
         {
-          "offset": 29005,
+          "offset": 35051,
           "before": "            self.ecm.encode(&mut w);\n",
           "after": "            self.ecm.encode(w);\n"
         },
         {
-          "offset": 29047,
+          "offset": 35093,
           "before": "",
           "after": "    }\n\n    fn encode_charter_extensions(&self, w: &mut Writer, paired: bool) {\n"
         },
         {
-          "offset": 29313,
+          "offset": 35359,
           "before": "                encode_charter(case, &mut w);\n",
           "after": "                encode_charter(case, w);\n"
         },
         {
-          "offset": 29385,
+          "offset": 35431,
           "before": "            encode_charter(&self.charter_inquiry, &mut w);\n",
           "after": "            encode_charter(&self.charter_inquiry, w);\n"
         },
         {
-          "offset": 29538,
+          "offset": 35584,
           "before": "            self.discovery.encode(&mut w);\n",
           "after": "            self.discovery.encode(w);\n"
         },
         {
-          "offset": 29687,
+          "offset": 35733,
           "before": "            permission.encode(&mut w);\n",
           "after": "            permission.encode(w);\n"
         },
         {
-          "offset": 29829,
+          "offset": 35875,
           "before": "            self.utility_berths.encode(&mut w);\n",
           "after": "            self.utility_berths.encode(w);\n"
         },
         {
-          "offset": 29985,
+          "offset": 36031,
           "before": "            birth.encode(&mut w);\n",
           "after": "            birth.encode(w);\n"
         },
         {
-          "offset": 30134,
+          "offset": 36180,
           "before": "            self.utility_condition.encode(&mut w);\n",
           "after": "            self.utility_condition.encode(w);\n"
         },
         {
-          "offset": 30190,
+          "offset": 36236,
           "before": "",
           "after": "    }\n\n    fn encode_contract_extensions(&self, w: &mut Writer) -> Result<(), SaveError> {\n"
         },
         {
-          "offset": 30369,
+          "offset": 36415,
           "before": "            self.cold_chain.encode(&mut w);\n",
           "after": "            self.cold_chain.encode(w);\n"
         },
         {
-          "offset": 30499,
+          "offset": 36545,
           "before": "            self.seeds.encode(&mut w);\n",
           "after": "            self.seeds.encode(w);\n"
         },
         {
-          "offset": 30638,
+          "offset": 36684,
           "before": "            self.record_recovery.encode(&mut w);\n",
           "after": "            self.record_recovery.encode(w);\n"
         },
         {
-          "offset": 30782,
+          "offset": 36828,
           "before": "            self.field_relief.encode(&mut w);\n",
           "after": "            self.field_relief.encode(w);\n"
         },
         {
-          "offset": 30922,
+          "offset": 36968,
           "before": "            self.repair_loop.encode(&mut w);\n",
           "after": "            self.repair_loop.encode(w);\n"
         },
         {
-          "offset": 31061,
+          "offset": 37107,
           "before": "            self.defensive.encode(&mut w);\n",
           "after": "            self.defensive.encode(w);\n"
         },
         {
-          "offset": 31191,
+          "offset": 37237,
           "before": "            self.warrant.encode(&mut w);\n",
           "after": "            self.warrant.encode(w);\n"
         },
         {
-          "offset": 31336,
+          "offset": 37382,
           "before": "            self.occupied_salvage.encode(&mut w);\n",
           "after": "            self.occupied_salvage.encode(w);\n"
         },
         {
-          "offset": 31472,
+          "offset": 37518,
           "before": "            s.encode(&mut w);\n",
           "after": "            s.encode(w);\n"
         },
         {
-          "offset": 31592,
+          "offset": 37638,
           "before": "            s.encode_record(&mut w)?;\n",
           "after": "            s.encode_record(w)?;\n"
         },
         {
-          "offset": 31717,
+          "offset": 37763,
           "before": "            pell.write(&mut w)?;\n",
           "after": "            pell.write(w)?;\n"
         },
         {
-          "offset": 31839,
+          "offset": 37885,
           "before": "            s.write(&mut w, self.navigation)?;\n",
           "after": "            s.write(w, self.navigation)?;\n"
         },
         {
-          "offset": 31986,
+          "offset": 38032,
           "before": "            self.contribution.encode(&mut w);\n",
           "after": "            self.contribution.encode(w);\n"
         },
         {
-          "offset": 32037,
+          "offset": 38083,
           "before": "        if let Some(commission) = self.c08.commission {\n            w.bytes.extend(INDUCTION_COMMISSION);\n            commission.encode(&mut w);\n            if let Some(sample) = self.c08.sample {\n                sample.encode(&mut w);\n",
           "after": "        Ok(())\n    }\n\n    fn encode_induction(&self, w: &mut Writer) -> Result<(), SaveError> {\n        let Some(commission) = self.c08.commission else {\n            return Ok(());\n        };\n        w.bytes.extend(INDUCTION_COMMISSION);\n        commission.encode(w);\n        if let Some(sample) = self.c08.sample {\n            sample.encode(w);\n        }\n        if let Some(cassette) = self.c08.cassette {\n            cassette.encode(w);\n        }\n        if let Some(key) = self.c08.seed_key {\n            key.encode(w);\n        }\n        if let Some(ark) = &self.c08.ark {\n            ark.encode(w);\n        }\n        if let Some(body) = self.c08.ark_body {\n            body.encode(w);\n        }\n        if self.c08.first_leg.opening.is_some() || !self.c08.first_leg.motion.empty() {\n            w.option(self.c08.first_leg.charge.as_ref(), |w, c| c.encode(w));\n        } else if let Some(charge) = self.c08.first_leg.charge {\n            charge.encode(w);\n        }\n\n        if self.c08.first_leg.motion.empty() {\n            if let Some(opening) = self.c08.first_leg.opening {\n                opening.encode(w);\n"
         },
         {
-          "offset": 33169,
+          "offset": 39215,
           "before": "            if let Some(cassette) = self.c08.cassette {\n                cassette.encode(&mut w);\n            }\n            if let Some(key) = self.c08.seed_key {\n                key.encode(&mut w);\n            }\n            if let Some(ark) = &self.c08.ark {\n                ark.encode(&mut w);\n            }\n            if let Some(body) = self.c08.ark_body {\n                body.encode(&mut w);\n            }\n            if self.c08.first_leg.opening.is_some() || !self.c08.first_leg.motion.empty() {\n                w.option(self.c08.first_leg.charge.as_ref(), |w, c| c.encode(w));\n            } else if let Some(charge) = self.c08.first_leg.charge {\n                charge.encode(&mut w);\n            }\n            if !self.c08.first_leg.motion.empty() {\n                w.option(self.c08.first_leg.opening.as_ref(), |w, o| o.encode(w));\n                self.c08.first_leg.motion.encode(&mut w)?;\n                if let Some(arrival) = self.c08.first_leg.arrival {\n                    arrival.encode(&mut w);\n                    if !self.c08.first_leg.course.empty() {\n                        self.c08.first_leg.course.encode(&mut w)?;\n                        if let Some(sale) = self.c08.ark_purchase {\n                            sale.encode(&mut w);\n                            if let Some(launch) = self.c08.ark_relaunch {\n                                launch.encode(&mut w);\n                                if !self.c08.ark_egress.empty() {\n                                    self.c08.ark_egress.encode(&mut w)?;\n                                    if self.c08.final_leg.started() {\n                                        self.c08.final_leg.encode(&mut w)?;\n                                        if let Some(log) = self.c08.crew_log {\n                                            log.encode(&mut w);\n                                            w.option(self.c08.crew_admission.as_ref(), |w, a| {\n                                                a.encode(w)\n                                            });\n                                            if let Some(row) = self.c08.recorder {\n                                                row.encode(&mut w);\n                                                if let Some(escort) = &self.c08.rescue {\n                                                    escort.encode(&mut w);\n                                                    if self.c08.rescue_flight.started() {\n                                                        self.encode_rescue_journey(&mut w)?;\n                                                        if let Some(auth) = self.c08.utility {\n                                                            auth.encode(&mut w)\n                                                        }\n                                                    }\n                                                }\n                                            }\n                                        }\n                                    }\n                                }\n                            }\n                        }\n                    }\n                }\n            } else if let Some(opening) = self.c08.first_leg.opening {\n                opening.encode(&mut w);\n",
           "after": "            return Ok(());\n        }\n        w.option(self.c08.first_leg.opening.as_ref(), |w, opening| {\n            opening.encode(w);\n        });\n        self.c08.first_leg.motion.encode(w)?;\n        let Some(arrival) = self.c08.first_leg.arrival else {\n            return Ok(());\n        };\n        arrival.encode(w);\n        if self.c08.first_leg.course.empty() {\n            return Ok(());\n        }\n        self.c08.first_leg.course.encode(w)?;\n        self.encode_induction_outbound(w)\n    }\n\n    fn encode_induction_outbound(&self, w: &mut Writer) -> Result<(), SaveError> {\n        let Some(sale) = self.c08.ark_purchase else {\n            return Ok(());\n        };\n        sale.encode(w);\n        let Some(launch) = self.c08.ark_relaunch else {\n            return Ok(());\n        };\n        launch.encode(w);\n        if self.c08.ark_egress.empty() {\n            return Ok(());\n        }\n        self.c08.ark_egress.encode(w)?;\n        if !self.c08.final_leg.started() {\n            return Ok(());\n        }\n        self.c08.final_leg.encode(w)?;\n        let Some(log) = self.c08.crew_log else {\n            return Ok(());\n        };\n        log.encode(w);\n        w.option(self.c08.crew_admission.as_ref(), |w, admission| {\n            admission.encode(w);\n        });\n        let Some(row) = self.c08.recorder else {\n            return Ok(());\n        };\n        row.encode(w);\n        let Some(escort) = &self.c08.rescue else {\n            return Ok(());\n        };\n        escort.encode(w);\n        if self.c08.rescue_flight.started() {\n            self.encode_rescue_journey(w)?;\n            if let Some(auth) = self.c08.utility {\n                auth.encode(w);\n"
         },
         {
-          "offset": 34871,
+          "offset": 40917,
           "before": "        // The checksum remains part of the original fixed ordinary budget.\n        if w.bytes.len() + 8 + self.ordinary_save_reserve() > MAX_SAVE_BYTES {\n            return Err(SaveError::TooLarge);\n        }\n        Ok(w)\n",
           "after": "        Ok(())\n"
         },
         {
-          "offset": 63944,
+          "offset": 43419,
+          "before": "        if bytes.len() > MAX_SAVE_FILE_BYTES {\n",
+          "after": "        let layout = decode_saved_layout(bytes, legacy_contract_stop)?;\n        let mut r = Reader::new(&layout.body[layout.header_end..layout.base_end]);\n        let mut candidate = Self::decode_base_history(&mut r, layout.version)?;\n        let tag = candidate.decode_saved_charter_extensions(&mut r, &layout)?;\n        let mut tag = candidate.decode_saved_contract_extensions(\n            &mut r,\n            tag,\n            &layout,\n            legacy_contract_stop,\n        )?;\n        if let Some(stage) = layout.induction {\n            if tag != Some(*INDUCTION_COMMISSION) {\n                return Err(SaveError::InvalidEncoding);\n            }\n            candidate.decode_induction_history(&mut r, stage)?;\n            tag = None;\n        }\n        if (!candidate.pulse.alive()\n            && candidate.c08.recorder.is_some_and(|r| r.lost.is_none())\n            && candidate.c08.crew_received.is_none())\n            || tag.is_some()\n            || !r.finished()\n            || layout.ecm_version.is_some() == candidate.ecm.is_empty()\n            || layout.cut_expected == candidate.occupied_salvage.is_empty()\n        {\n            return Err(SaveError::InvalidEncoding);\n        }\n        if layout.solar_expected == Some(true) {\n            let mut solar = Reader::new(&layout.body[layout.base_end..layout.solar_end]);\n            if solar.fixed::<8>()? != *SOLAR_EXTENSION {\n                return Err(SaveError::InvalidEncoding);\n            }\n            candidate.solar = super::solar::State::decode(&mut solar, layout.legacy_stop)?;\n            if !solar.finished() {\n                return Err(SaveError::InvalidEncoding);\n            }\n        }\n        if layout.solar_expected.is_none() {\n            let mut solar = super::solar::State::default();\n            solar.initialize_legacy_origin(&candidate)?;\n            candidate.solar = solar;\n        }\n        if layout.base_end + 8 + candidate.ordinary_save_reserve() > MAX_SAVE_BYTES {\n"
+        },
+        {
+          "offset": 45435,
+          "before": "        let end = bytes.len().checked_sub(8).ok_or(SaveError::Truncated)?;\n        let (body, tail) = bytes.split_at(end);\n        let stored = Reader::new(tail).u64()?;\n        if checksum(body) != stored {\n            return Err(SaveError::ChecksumMismatch);\n",
+          "after": "        let nav = candidate.validate_saved_world(\n            candidate.practice,\n            &candidate.practice_history,\n            candidate.practice_trace,\n            &candidate.flight_reception,\n            &Commerce::current(&candidate),\n        )?;\n        if candidate.other_charter.mandate.is_some() {\n            std::mem::swap(&mut candidate.charter_inquiry, &mut candidate.other_charter);\n            candidate.validate_charter_case(nav)?;\n            std::mem::swap(&mut candidate.charter_inquiry, &mut candidate.other_charter);\n"
+        },
+        {
+          "offset": 45989,
+          "before": "        let mut header = Reader::new(body);\n        let magic = header.fixed::<8>()?;\n        let charter_expected = &magic == PORTFOLIO_MAGIC || CHARTER_STAGES.contains(&&magic);\n        if &magic != MAGIC && !charter_expected && !induction_stage(&magic) {\n            return Err(SaveError::InvalidEncoding);\n        }\n        let version = header.u16()?;\n        if version != SAVE_VERSION {\n            return Err(SaveError::UnsupportedVersion);\n        }\n        if header.fixed::<{ CONTENT.len() }>()?.as_slice() != CONTENT {\n            return Err(SaveError::ContentMismatch);\n        }\n        let first = header.u64()?;\n        let combined_induction = charter_expected && induction_stage(&first.to_le_bytes());\n        let induction_magic = if combined_induction {\n            first.to_le_bytes()\n        } else {\n            magic\n        };\n        let utility = &induction_magic == INDUCTION_UTILITY;\n        let rescue_flight = utility || &induction_magic == INDUCTION_RESCUE_FLIGHT;\n        let rescue = rescue_flight || &induction_magic == INDUCTION_RESCUE;\n        let recorder = rescue || &induction_magic == INDUCTION_RECORDER;\n        let crew_log = recorder || &induction_magic == INDUCTION_CREW_LOG;\n        let onward = crew_log || &induction_magic == INDUCTION_ARK_ONWARD;\n        let egress = onward || &induction_magic == INDUCTION_ARK_EGRESS;\n        let relaunch = egress || &induction_magic == INDUCTION_ARK_RELAUNCH;\n        let sale = relaunch || &induction_magic == INDUCTION_ARK_FUEL;\n        let berth = sale || &induction_magic == INDUCTION_ARK_BERTH;\n        let arrival = berth || &induction_magic == INDUCTION_ARK_ARRIVAL;\n        let motion = arrival || &induction_magic == INDUCTION_ARK_MOTION;\n        let opening = motion || &induction_magic == INDUCTION_ARK_OPENING;\n        let charge = opening || &induction_magic == INDUCTION_ARK_CHARGE;\n        let ark_body = charge || &induction_magic == INDUCTION_ARK_BODY;\n        let ark = ark_body || &induction_magic == INDUCTION_ARK;\n        let key = ark || &induction_magic == INDUCTION_KEY;\n        let cassette = key || &induction_magic == INDUCTION_CASSETTE;\n        let sample = &induction_magic == INDUCTION_SAMPLE || cassette;\n        let induction = &induction_magic == INDUCTION_COMMISSION || sample;\n        let legacy_stop = if legacy_contract_stop {\n            super::solar::LegacyStop::ContractFixture\n        } else if charter_expected {\n            super::solar::LegacyStop::CharterFixture\n        } else if ark_body {\n            super::solar::LegacyStop::Ark\n        } else {\n            super::solar::LegacyStop::Recorder\n        };\n        let first = if combined_induction {\n            header.u64()?\n        } else {\n            first\n        };\n        let has_discovery = first.to_le_bytes() == *DISCOVERY_EXTENSION;\n        let fingerprint = if has_discovery { header.u64()? } else { first };\n        let has_glass = fingerprint.to_le_bytes() == *GLASS_EXTENSION;\n        let fingerprint = if has_glass {\n            header.u64()?\n        } else {\n            fingerprint\n        };\n        let defensive_tag = fingerprint.to_le_bytes();\n        let has_defensive = defensive_tag == *DEFENSIVE_EXTENSION || defensive_tag == *DEFENSIVE_V1;\n        let fingerprint = if has_defensive {\n            header.u64()?\n        } else {\n            fingerprint\n        };\n        let (fingerprint, cut_expected) = [\n            compiled_content_fingerprint(CONTENT),\n            solar_content_fingerprint(true),\n            solar_content_fingerprint(false),\n        ]\n        .into_iter()\n        .flat_map(|base| {\n            [\n                base,\n                ecm_content_fingerprint(base, false),\n                ecm_content_fingerprint(base, true),\n            ]\n        })\n        .find(|&base| occupied_cut_fingerprint(base) == fingerprint)\n        .map_or((fingerprint, false), |base| (base, true));\n        let (fingerprint, ecm_version) = [\n            compiled_content_fingerprint(CONTENT),\n            solar_content_fingerprint(true),\n            solar_content_fingerprint(false),\n        ]\n        .into_iter()\n        .find_map(|base| {\n            [false, true]\n                .into_iter()\n                .find(|&field| ecm_content_fingerprint(base, field) == fingerprint)\n                .map(|field| (base, Some(field)))\n        })\n        .unwrap_or((fingerprint, None));\n        let ecm_expected = ecm_version.is_some();\n        let ecm_tag = if ecm_version == Some(true) {\n            ECM_FIELD_EXTENSION\n        } else {\n            ECM_EXTENSION\n        };\n        let solar_expected = if fingerprint == solar_content_fingerprint(true) {\n            Some(true)\n        } else if fingerprint == solar_content_fingerprint(false) {\n            Some(false)\n        } else if fingerprint == compiled_content_fingerprint(CONTENT) {\n            None\n        } else {\n            return Err(SaveError::ContentMismatch);\n        };\n        let (base_end, solar_end) = if solar_expected == Some(true) {\n            let solar_end = body.len().checked_sub(4).ok_or(SaveError::Truncated)?;\n            let base_end = Reader::new(&body[solar_end..]).u32()? as usize;\n            if base_end < header.consumed()\n                || base_end >= solar_end\n                || solar_end - base_end + 4 > MAX_SOLAR_HISTORY_BYTES\n            {\n                return Err(SaveError::InvalidEncoding);\n            }\n            (base_end, solar_end)\n        } else {\n            (body.len(), body.len())\n        };\n        if base_end + 8 > MAX_SAVE_BYTES {\n            return Err(SaveError::TooLarge);\n        }\n        let mut r = Reader::new(&body[header.consumed()..base_end]);\n        let mut state = read_flight(&mut r, version)?;\n        let navigation = NavigationState::decode_save(&mut r)?;\n        let mut commander_account = CommanderAccount::decode_save(&mut r, version)?;\n        let freight_session = mission::FreightSession::decode_save(&mut r)?;\n        let station_markets = StationMarkets::decode_save(&mut r)?;\n        let xyzzy = super::xyzzy::State::decode(&mut r)?;\n",
+          "after": "        candidate\n            .restore_renas_mule()\n            .map_err(|_| SaveError::ContentMismatch)?;\n        Ok(candidate)\n    }\n\n    fn decode_base_history(r: &mut Reader<'_>, version: u16) -> Result<Self, SaveError> {\n        let mut state = read_flight(r, version)?;\n        let navigation = NavigationState::decode_save(r)?;\n        let mut commander_account = CommanderAccount::decode_save(r, version)?;\n        let freight_session = mission::FreightSession::decode_save(r)?;\n        let station_markets = StationMarkets::decode_save(r)?;\n        let xyzzy = super::xyzzy::State::decode(r)?;\n"
+        },
+        {
+          "offset": 46955,
+          "before": "        let emp = super::emp::State::decode(&mut r)?;\n        let modular = super::modular::State::decode(&mut r, version, navigation)?;\n        let ammunition = super::ammunition::State::decode(&mut r)?;\n        let navigation_trade = navigation_trade::State::decode(&mut r)?;\n        let flight_reception = flight_reception::State::decode(&mut r, version)?;\n        let missiles = missiles::State::decode(&mut r, version)?;\n        let (practice_history, practice_trace) =\n            practice::lifecycle::decode_history(&mut r, version)?;\n",
+          "after": "        let emp = super::emp::State::decode(r)?;\n        let modular = super::modular::State::decode(r, version, navigation)?;\n        let ammunition = super::ammunition::State::decode(r)?;\n        let navigation_trade = navigation_trade::State::decode(r)?;\n        let flight_reception = flight_reception::State::decode(r, version)?;\n        let missiles = missiles::State::decode(r, version)?;\n        let (practice_history, practice_trace) = practice::lifecycle::decode_history(r, version)?;\n"
+        },
+        {
+          "offset": 49916,
+          "before": "            practice: read_practice(&mut r, version)?,\n",
+          "after": "            practice: read_practice(r, version)?,\n"
+        },
+        {
+          "offset": 50180,
+          "before": "        candidate.combat = combat::State::decode(&mut r, version)?;\n",
+          "after": "        candidate.combat = combat::State::decode(r, version)?;\n"
+        },
+        {
+          "offset": 50561,
+          "before": "        candidate.pulse = weapons::PulseResources::decode_save(&mut r)?;\n        candidate.traffic = crate::traffic::State::decode_version(&mut r, version)?;\n        candidate.damage = super::damage::State::decode(&mut r, version)?;\n",
+          "after": "        candidate.pulse = weapons::PulseResources::decode_save(r)?;\n        candidate.traffic = crate::traffic::State::decode_version(r, version)?;\n        candidate.damage = super::damage::State::decode(r, version)?;\n"
+        },
+        {
+          "offset": 50900,
+          "before": "        candidate.mining = crate::mining::State::decode_base(&mut r)?;\n        candidate.jump_journal = crate::navigation::JumpJournal::decode(&mut r)?;\n        let mut tag = next_tag(&mut r)?;\n",
+          "after": "        candidate.mining = crate::mining::State::decode_base(r)?;\n        candidate.jump_journal = crate::navigation::JumpJournal::decode(r)?;\n        Ok(candidate)\n    }\n\n    fn decode_saved_charter_extensions(\n        &mut self,\n        r: &mut Reader<'_>,\n        layout: &SavedLayout<'_>,\n    ) -> Result<Option<[u8; 8]>, SaveError> {\n        let mut tag = next_tag(r)?;\n"
+        },
+        {
+          "offset": 51326,
+          "before": "            candidate.mining.decode_collections(&mut r)?;\n            tag = next_tag(&mut r)?;\n",
+          "after": "            self.mining.decode_collections(r)?;\n            tag = next_tag(r)?;\n"
+        },
+        {
+          "offset": 51459,
+          "before": "            candidate.navigation_route = Some(crate::navigation::RoutePlan::decode_save(&mut r)?);\n            tag = next_tag(&mut r)?;\n",
+          "after": "            self.navigation_route = Some(crate::navigation::RoutePlan::decode_save(r)?);\n            tag = next_tag(r)?;\n"
+        },
+        {
+          "offset": 51590,
+          "before": "        if let Some(field) = ecm_version {\n            if tag != Some(*ecm_tag) {\n",
+          "after": "        if let Some(field) = layout.ecm_version {\n            if tag != Some(*layout.ecm_tag) {\n"
+        },
+        {
+          "offset": 51756,
+          "before": "            candidate.ecm = super::ecm::State::decode(&mut r, field, legacy_stop)?;\n            tag = next_tag(&mut r)?;\n",
+          "after": "            self.ecm = super::ecm::State::decode(r, field, layout.legacy_stop)?;\n            tag = next_tag(r)?;\n"
+        },
+        {
+          "offset": 51879,
+          "before": "        if &magic == PORTFOLIO_MAGIC {\n",
+          "after": "        if &layout.magic == PORTFOLIO_MAGIC {\n"
+        },
+        {
+          "offset": 52083,
+          "before": "            let first = next_tag(&mut r)?;\n            tag = decode_charter(&mut candidate.charter_inquiry, &stage, first, &mut r)?;\n",
+          "after": "            let first = next_tag(r)?;\n            tag = decode_charter(&mut self.charter_inquiry, &stage, first, r)?;\n"
+        },
+        {
+          "offset": 52265,
+          "before": "            let first = next_tag(&mut r)?;\n            tag = decode_charter(&mut candidate.other_charter, &stage, first, &mut r)?;\n            if candidate.charter_mandate().map(|m| m.source())\n                == candidate.other_charter.mandate.map(|m| m.source())\n",
+          "after": "            let first = next_tag(r)?;\n            tag = decode_charter(&mut self.other_charter, &stage, first, r)?;\n            if self.charter_mandate().map(|m| m.source())\n                == self.other_charter.mandate.map(|m| m.source())\n"
+        },
+        {
+          "offset": 52589,
+          "before": "        } else if charter_expected {\n            tag = decode_charter(&mut candidate.charter_inquiry, &magic, tag, &mut r)?;\n",
+          "after": "        } else if layout.charter_expected {\n            tag = decode_charter(&mut self.charter_inquiry, &layout.magic, tag, r)?;\n"
+        },
+        {
+          "offset": 52728,
+          "before": "        if has_discovery {\n",
+          "after": "        if layout.has_discovery {\n"
+        },
+        {
+          "offset": 52883,
+          "before": "            candidate.discovery = super::targeting::discovery::State::decode(&mut r)?;\n            tag = next_tag(&mut r)?;\n",
+          "after": "            self.discovery = super::targeting::discovery::State::decode(r)?;\n            tag = next_tag(r)?;\n"
+        },
+        {
+          "offset": 53002,
+          "before": "        if has_glass {\n",
+          "after": "        if layout.has_glass {\n"
+        },
+        {
+          "offset": 53149,
+          "before": "            candidate.glass_meridian = Some(super::glass_meridian::Permission::decode(&mut r)?);\n            tag = next_tag(&mut r)?;\n",
+          "after": "            self.glass_meridian = Some(super::glass_meridian::Permission::decode(r)?);\n            tag = next_tag(r)?;\n"
+        },
+        {
+          "offset": 53278,
+          "before": "",
+          "after": "        Ok(tag)\n    }\n\n    fn decode_saved_contract_extensions(\n        &mut self,\n        r: &mut Reader<'_>,\n        mut tag: Option<[u8; 8]>,\n        layout: &SavedLayout<'_>,\n        legacy_contract_stop: bool,\n    ) -> Result<Option<[u8; 8]>, SaveError> {\n"
+        },
+        {
+          "offset": 53590,
+          "before": "            candidate.utility_berths = super::remote_utility::Berths::decode(&mut r)?;\n            tag = next_tag(&mut r)?;\n",
+          "after": "            self.utility_berths = super::remote_utility::Berths::decode(r)?;\n            tag = next_tag(r)?;\n"
+        },
+        {
+          "offset": 53760,
+          "before": "            candidate.utility_birth = Some(super::field_relief::Birth::decode(&mut r)?);\n            tag = next_tag(&mut r)?;\n",
+          "after": "            self.utility_birth = Some(super::field_relief::Birth::decode(r)?);\n            tag = next_tag(r)?;\n"
+        },
+        {
+          "offset": 53931,
+          "before": "            candidate.utility_condition =\n                super::field_relief::condition::Condition::decode(&mut r)?;\n            tag = next_tag(&mut r)?;\n",
+          "after": "            self.utility_condition = super::field_relief::condition::Condition::decode(r)?;\n            tag = next_tag(r)?;\n"
+        },
+        {
+          "offset": 54109,
+          "before": "            candidate.cold_chain = super::cold_chain::State::decode(&mut r)?;\n            tag = next_tag(&mut r)?;\n",
+          "after": "            self.cold_chain = super::cold_chain::State::decode(r)?;\n            tag = next_tag(r)?;\n"
+        },
+        {
+          "offset": 54261,
+          "before": "            candidate.seeds = super::cold_chain::State::decode_seeds(&mut r)?;\n            tag = next_tag(&mut r)?;\n",
+          "after": "            self.seeds = super::cold_chain::State::decode_seeds(r)?;\n            tag = next_tag(r)?;\n"
+        },
+        {
+          "offset": 54418,
+          "before": "            candidate.record_recovery = super::record_recovery::State::decode(&mut r)?;\n            tag = next_tag(&mut r)?;\n",
+          "after": "            self.record_recovery = super::record_recovery::State::decode(r)?;\n            tag = next_tag(r)?;\n"
+        },
+        {
+          "offset": 54582,
+          "before": "            candidate.field_relief = super::field_relief::State::decode(&mut r)?;\n            tag = next_tag(&mut r)?;\n",
+          "after": "            self.field_relief = super::field_relief::State::decode(r)?;\n            tag = next_tag(r)?;\n"
+        },
+        {
+          "offset": 54740,
+          "before": "            candidate.repair_loop = super::repair_loop::State::decode(&mut r)?;\n            tag = next_tag(&mut r)?;\n",
+          "after": "            self.repair_loop = super::repair_loop::State::decode(r)?;\n            tag = next_tag(r)?;\n"
+        },
+        {
+          "offset": 54852,
+          "before": "        if has_defensive {\n",
+          "after": "        if let Some(defensive_tag) = layout.defensive {\n"
+        },
+        {
+          "offset": 55022,
+          "before": "            candidate.defensive = super::defensive::State::decode(\n                &mut r,\n",
+          "after": "            self.defensive = super::defensive::State::decode(\n                r,\n"
+        },
+        {
+          "offset": 55158,
+          "before": "                candidate.xyzzy_medusa_issue(),\n",
+          "after": "                self.xyzzy_medusa_issue(),\n"
+        },
+        {
+          "offset": 55217,
+          "before": "            tag = next_tag(&mut r)?;\n",
+          "after": "            tag = next_tag(r)?;\n"
+        },
+        {
+          "offset": 55304,
+          "before": "            candidate.warrant = super::warrant::State::decode(&mut r)?;\n            candidate.restore_warrant_motion()?;\n            tag = next_tag(&mut r)?;\n",
+          "after": "            self.warrant = super::warrant::State::decode(r)?;\n            self.restore_warrant_motion()?;\n            tag = next_tag(r)?;\n"
+        },
+        {
+          "offset": 55452,
+          "before": "        if cut_expected {\n",
+          "after": "        if layout.cut_expected {\n"
+        },
+        {
+          "offset": 55609,
+          "before": "            candidate.occupied_salvage = super::occupied_salvage::State::decode(&mut r)?;\n            tag = next_tag(&mut r)?;\n",
+          "after": "            self.occupied_salvage = super::occupied_salvage::State::decode(r)?;\n            tag = next_tag(r)?;\n"
+        },
+        {
+          "offset": 55770,
+          "before": "            candidate.survey = Some(super::consented_survey::State::decode(&mut r)?);\n            tag = next_tag(&mut r)?;\n",
+          "after": "            self.survey = Some(super::consented_survey::State::decode(r)?);\n            tag = next_tag(r)?;\n"
+        },
+        {
+          "offset": 55927,
+          "before": "            candidate.extraction = Some(super::measured_extraction::State::decode_record(&mut r)?);\n            tag = next_tag(&mut r)?;\n",
+          "after": "            self.extraction = Some(super::measured_extraction::State::decode_record(r)?);\n            tag = next_tag(r)?;\n"
+        },
+        {
+          "offset": 56133,
+          "before": "            candidate.extraction = Some(super::measured_extraction::State::decode(&mut r)?);\n            let migrated = base_end - (r.consumed() - start)\n",
+          "after": "            self.extraction = Some(super::measured_extraction::State::decode(r)?);\n            let migrated = layout.base_end - (r.consumed() - start)\n"
+        },
+        {
+          "offset": 56369,
+          "before": "            if migrated + 8 + candidate.ordinary_save_reserve() > MAX_SAVE_BYTES {\n",
+          "after": "            if migrated + 8 + self.ordinary_save_reserve() > MAX_SAVE_BYTES {\n"
+        },
+        {
+          "offset": 56510,
+          "before": "            tag = next_tag(&mut r)?;\n",
+          "after": "            tag = next_tag(r)?;\n"
+        },
+        {
+          "offset": 56667,
+          "before": "            candidate.pell = Some(super::identified_salvage::State::read(&mut r)?);\n            tag = next_tag(&mut r)?;\n",
+          "after": "            self.pell = Some(super::identified_salvage::State::read(r)?);\n            tag = next_tag(r)?;\n"
+        },
+        {
+          "offset": 56908,
+          "before": "            candidate.isolation =\n                Some(super::isolation::State::read(&mut r, candidate.navigation)?);\n            tag = next_tag(&mut r)?;\n",
+          "after": "            self.isolation = Some(super::isolation::State::read(r, self.navigation)?);\n            tag = next_tag(r)?;\n"
+        },
+        {
+          "offset": 57128,
+          "before": "                || charter_expected\n                || candidate.record_recovery.issued() != 0)\n",
+          "after": "                || layout.charter_expected\n                || self.record_recovery.issued() != 0)\n"
+        },
+        {
+          "offset": 57348,
+          "before": "            candidate.contribution = super::mutual_contribution::State::decode(&mut r)?;\n            tag = next_tag(&mut r)?;\n",
+          "after": "            self.contribution = super::mutual_contribution::State::decode(r)?;\n            tag = next_tag(r)?;\n"
+        },
+        {
+          "offset": 57469,
+          "before": "        if induction {\n            if tag != Some(*INDUCTION_COMMISSION) {\n                return Err(SaveError::InvalidEncoding);\n            }\n            candidate.c08.commission = Some(super::c08_induction::Commission::decode(&mut r)?);\n            if sample {\n                candidate.c08.sample =\n                    Some(super::c08_induction::clinic::Consignment::decode(&mut r)?);\n            }\n            if cassette {\n                candidate.c08.cassette =\n                    Some(super::c08_induction::clinic::Consignment::decode(&mut r)?);\n            }\n            if key {\n                candidate.c08.seed_key =\n                    Some(super::c08_induction::clinic::Consignment::decode(&mut r)?);\n            }\n            if ark {\n                candidate.c08.ark = Some(super::c08_induction::ark::Registration::decode(&mut r)?);\n            }\n            if ark_body {\n                candidate.c08.ark_body =\n                    Some(super::c08_induction::ark_body::Admission::decode(&mut r)?);\n            }\n            if charge && (!opening || r.bool()?) {\n                candidate.c08.first_leg.charge =\n                    Some(super::c08_induction::ark_drive::Charge::decode(&mut r)?);\n            }\n            if opening && (!motion || r.bool()?) {\n                candidate.c08.first_leg.opening =\n                    Some(super::c08_induction::ark_passage::Opening::decode(&mut r)?);\n            }\n            if motion {\n                candidate.c08.first_leg.motion =\n                    super::c08_induction::ark_motion::Motion::decode(&mut r)?;\n            }\n            if arrival {\n                candidate.c08.first_leg.arrival =\n                    Some(super::c08_induction::ark_arrival::Arrival::decode(&mut r)?);\n            }\n            if berth {\n                candidate.c08.first_leg.course =\n                    super::c08_induction::ark_berth::Course::decode(&mut r, &candidate)?;\n            }\n            if sale {\n                candidate.c08.ark_purchase = Some(\n                    super::c08_induction::ark_fuel::Purchase::decode(&mut r, &candidate)?,\n                );\n                if relaunch {\n                    candidate.validate_active_ark_leg()?;\n                    candidate.c08.ark_relaunch = Some(\n                        super::c08_induction::ark_relaunch::Relaunch::decode(&mut r, &candidate)?,\n                    );\n",
+          "after": "        Ok(tag)\n    }\n\n    fn decode_induction_history(\n        &mut self,\n        r: &mut Reader<'_>,\n        stage: InductionStage,\n    ) -> Result<(), SaveError> {\n        use super::c08_induction as c08;\n\n        self.c08.commission = Some(c08::Commission::decode(r)?);\n        if stage >= InductionStage::Sample {\n            self.c08.sample = Some(c08::clinic::Consignment::decode(r)?);\n        }\n        if stage >= InductionStage::Cassette {\n            self.c08.cassette = Some(c08::clinic::Consignment::decode(r)?);\n        }\n        if stage >= InductionStage::SeedKey {\n            self.c08.seed_key = Some(c08::clinic::Consignment::decode(r)?);\n        }\n        if stage >= InductionStage::Ark {\n            self.c08.ark = Some(c08::ark::Registration::decode(r)?);\n        }\n        if stage >= InductionStage::ArkBody {\n            self.c08.ark_body = Some(c08::ark_body::Admission::decode(r)?);\n        }\n        if stage >= InductionStage::Charge && (stage < InductionStage::Opening || r.bool()?) {\n            self.c08.first_leg.charge = Some(c08::ark_drive::Charge::decode(r)?);\n        }\n        if stage >= InductionStage::Opening && (stage < InductionStage::Motion || r.bool()?) {\n            self.c08.first_leg.opening = Some(c08::ark_passage::Opening::decode(r)?);\n        }\n        if stage >= InductionStage::Motion {\n            self.c08.first_leg.motion = c08::ark_motion::Motion::decode(r)?;\n        }\n        if stage >= InductionStage::Arrival {\n            self.c08.first_leg.arrival = Some(c08::ark_arrival::Arrival::decode(r)?);\n        }\n        if stage >= InductionStage::Berth {\n            self.c08.first_leg.course = c08::ark_berth::Course::decode(r, self)?;\n        }\n        self.decode_induction_outbound(r, stage)\n    }\n\n    fn decode_induction_outbound(\n        &mut self,\n        r: &mut Reader<'_>,\n        stage: InductionStage,\n    ) -> Result<(), SaveError> {\n        use super::c08_induction as c08;\n\n        if stage >= InductionStage::Fuel {\n            self.c08.ark_purchase = Some(c08::ark_fuel::Purchase::decode(r, self)?);\n        }\n        if stage >= InductionStage::Relaunch {\n            self.validate_active_ark_leg()?;\n            self.c08.ark_relaunch = Some(c08::ark_relaunch::Relaunch::decode(r, self)?);\n        }\n        if stage >= InductionStage::Egress {\n            self.c08.ark_egress = c08::ark_motion::Motion::decode(r)?;\n            self.validate_ark_egress()?;\n        }\n        if stage >= InductionStage::Onward {\n            self.decode_final_ark_leg(r)?;\n        }\n        if stage >= InductionStage::CrewLog {\n            let first = c08::crew_log::Registration::decode(r, self)?;\n            self.c08.crew_log = Some(first);\n            if r.bool()? {\n                let admission = c08::crew_log::Registration::decode(r, self)?;\n                if !admission.follows(first) {\n                    return Err(SaveError::InvalidState(\"C08 Cevilis local admission\"));\n"
+        },
+        {
+          "offset": 60436,
+          "before": "            }\n            if egress {\n                candidate.c08.ark_egress =\n                    super::c08_induction::ark_motion::Motion::decode(&mut r)?;\n                candidate.validate_ark_egress()?;\n                if onward {\n                    candidate.decode_final_ark_leg(&mut r)?;\n                    if crew_log {\n                        candidate.c08.crew_log =\n                            Some(super::c08_induction::crew_log::Registration::decode(\n                                &mut r, &candidate,\n                            )?);\n                        if r.bool()? {\n                            let admission = super::c08_induction::crew_log::Registration::decode(\n                                &mut r, &candidate,\n                            )?;\n                            if !candidate\n                                .c08\n                                .crew_log\n                                .is_some_and(|first| admission.follows(first))\n                            {\n                                return Err(SaveError::InvalidState(\"C08 Cevilis local admission\"));\n                            }\n                            candidate.c08.crew_admission = Some(admission);\n                        }\n                        if recorder {\n                            candidate.c08.recorder =\n                                Some(super::c08_induction::recorder::Capture::decode(\n                                    &mut r, &candidate,\n                                )?);\n                            if rescue {\n                                candidate.c08.rescue =\n                                    Some(super::c08_induction::rescue::Escort::decode(\n                                        &mut r, &candidate,\n                                    )?);\n                                if rescue_flight {\n                                    candidate.decode_rescue_journey(&mut r)?;\n                                    if utility {\n                                        candidate.c08.utility = Some(\n                                            super::c08_induction::utility::Authorization::decode(\n                                                &mut r, &candidate,\n                                            )?,\n                                        )\n                                    }\n                                }\n                            }\n                        }\n                    }\n                }\n            }\n            tag = None;\n        }\n        if (!candidate.pulse.alive()\n            && candidate.c08.recorder.is_some_and(|r| r.lost.is_none())\n            && candidate.c08.crew_received.is_none())\n            || tag.is_some()\n            || !r.finished()\n            || ecm_expected == candidate.ecm.is_empty()\n            || cut_expected == candidate.occupied_salvage.is_empty()\n        {\n            return Err(SaveError::InvalidEncoding);\n        }\n        if solar_expected == Some(true) {\n            let mut solar = Reader::new(&body[base_end..solar_end]);\n            if solar.fixed::<8>()? != *SOLAR_EXTENSION {\n                return Err(SaveError::InvalidEncoding);\n            }\n            candidate.solar = super::solar::State::decode(&mut solar, legacy_stop)?;\n            if !solar.finished() {\n                return Err(SaveError::InvalidEncoding);\n",
+          "after": "                self.c08.crew_admission = Some(admission);\n"
+        },
+        {
+          "offset": 60519,
+          "before": "        if solar_expected.is_none() {\n            let mut solar = super::solar::State::default();\n            solar.initialize_legacy_origin(&candidate)?;\n            candidate.solar = solar;\n",
+          "after": "        if stage >= InductionStage::Recorder {\n            self.c08.recorder = Some(c08::recorder::Capture::decode(r, self)?);\n"
+        },
+        {
+          "offset": 60656,
+          "before": "        if base_end + 8 + candidate.ordinary_save_reserve() > MAX_SAVE_BYTES {\n            return Err(SaveError::TooLarge);\n",
+          "after": "        if stage >= InductionStage::Rescue {\n            self.c08.rescue = Some(c08::rescue::Escort::decode(r, self)?);\n"
+        },
+        {
+          "offset": 60786,
+          "before": "        let nav = candidate.validate_saved_world(\n            candidate.practice,\n            &candidate.practice_history,\n            candidate.practice_trace,\n            &candidate.flight_reception,\n            &Commerce::current(&candidate),\n        )?;\n        if candidate.other_charter.mandate.is_some() {\n            std::mem::swap(&mut candidate.charter_inquiry, &mut candidate.other_charter);\n            candidate.validate_charter_case(nav)?;\n            std::mem::swap(&mut candidate.charter_inquiry, &mut candidate.other_charter);\n",
+          "after": "        if stage >= InductionStage::RescueFlight {\n            self.decode_rescue_journey(r)?;\n"
+        },
+        {
+          "offset": 60891,
+          "before": "        candidate\n            .restore_renas_mule()\n            .map_err(|_| SaveError::ContentMismatch)?;\n        Ok(candidate)\n",
+          "after": "        if stage >= InductionStage::Utility {\n            self.c08.utility = Some(c08::utility::Authorization::decode(r, self)?);\n        }\n        Ok(())\n"
+        },
+        {
+          "offset": 63505,
           "before": "        validate_flight_speed(&self.state, self.player_hull_kind().flight_rates().0)?;\n        if self.celestial_snapshot().is_some_and(|scene| {\n            [scene.planet, scene.sun].into_iter().any(|body| {\n                body.blocks_motion(\n                    self.state.position,\n                    self.state.position,\n                    station.player_radius(),\n                )\n            })\n        }) {\n            return Err(SaveError::InvalidState(\n                \"player intersects physical celestial surface\",\n            ));\n        }\n        if self.state.station != Some(station.station_pose()) || self.state.navigation.is_some() {\n            return Err(SaveError::InvalidState(\n                \"immutable station or derived navigation\",\n            ));\n        }\n",
           "after": "        self.validate_saved_pose(station)?;\n"
         },
         {
-          "offset": 64497,
+          "offset": 64058,
           "before": "        if let Some(commission) = self.c08.commission {\n            commission.validate(self, nav)?;\n            if let Some(sample) = self.c08.sample {\n                sample.validate(commission, self)?;\n                if let Some(cassette) = self.c08.cassette {\n                    cassette.validate_workshop(sample, self)?;\n                    if let Some(key) = self.c08.seed_key {\n                        key.validate_key(cassette, self)?;\n                        if let Some(ark) = &self.c08.ark {\n                            ark.validate(key, self)?;\n                            if let Some(body) = self.c08.ark_body {\n                                body.validate(ark, self)?;\n                                self.validate_active_ark_leg()?;\n                            }\n                        }\n                    }\n                }\n            }\n        }\n",
           "after": "        self.validate_saved_induction(nav)?;\n"
         },
         {
-          "offset": 67091,
+          "offset": 66652,
           "before": "        for (berth, tick) in markets.orbital_refuel_berths() {\n            if berth.owner() != navigation.owner()\n                || berth.ship() != navigation.ship()\n                || berth.sequence() > nav.dock_sequence\n                || berth.visit() > nav.visit\n                || tick > self.state.tick\n            {\n                return Err(SaveError::InvalidState(\"orbital refuel berth\"));\n            }\n            self.jump_journal.validate_passenger_berth(berth, tick)?;\n        }\n",
           "after": "        self.validate_refuel_berths(navigation, nav, markets)?;\n"
         },
         {
-          "offset": 67595,
+          "offset": 67156,
           "before": "        self.missiles\n            .validate(self, practice, history, nav.dock_sequence)?;\n        self.combat.validate(self)?;\n        modular.validate_passenger_hull_losses(self)?;\n        if !self.damage.enabled() {\n            self.validate_practice_incidents(practice, history)?;\n            if self\n                .missiles\n                .has_undocked_player_hit(practice, history, nav.dock_sequence)\n            {\n                self.pulse\n                    .validate_damaged_save(self.state.tick, self.state.mode, nav.launches)?;\n            } else {\n                self.pulse\n                    .validate_save(self.state.tick, self.state.mode, nav.launches)?;\n            }\n        }\n",
           "after": "        self.validate_saved_weapons(practice, history, nav, &modular)?;\n"
         },
         {
-          "offset": 67718,
+          "offset": 67279,
           "before": "        self.utility_berths.validate(self)?;\n        self.utility_condition.validate(self)?;\n        if let Some(birth) = self.utility_birth {\n            birth.validate(self)?;\n        }\n        self.cold_chain.validate(self)?;\n        self.seeds.validate(self)?;\n        self.repair_loop.validate(self)?;\n        self.record_recovery.validate(self)?;\n        self.field_relief.validate(self)?;\n        if let Some(s) = &self.isolation {\n            s.validate(self)?;\n        }\n        if let Some(pell) = &self.pell {\n            pell.validate(self)?;\n        }\n        if let Some(s) = &self.extraction {\n            s.validate(self)?;\n        }\n",
           "after": "        self.validate_saved_services()?;\n"
         },
         {
-          "offset": 68302,
+          "offset": 67863,
           "before": "        if !self.damage.enabled() && !self.traffic.player_hits().is_empty() {\n            return Err(SaveError::InvalidState(\n                \"NPC player hit has no resource birth provenance\",\n            ));\n        }\n        self.traffic.validate_with_hull_change(\n            nav.owner,\n            self.state.tick,\n            self.combat.emissions,\n            station,\n            markets,\n            self.xyzzy_medusa_issue().map(|(dock, _, _)| dock.visit()),\n        )?;\n        self.validate_traffic_player_scenes()?;\n        self.occupied_salvage.validate(self, commerce.modular)?;\n        self.validate_npc_missile_receipts()?;\n        self.validate_mining_work(commerce.modular)?;\n        if self.state.mode != FlightMode::Docked {\n            let pose = super::flight_pose(self.state.position, self.state.orientation)\n                .ok_or(SaveError::InvalidState(\"traffic player pose\"))?;\n            if !self.traffic_motion_clear(pose, pose) {\n                return Err(SaveError::InvalidState(\n                    \"saved player hull intersects traffic\",\n                ));\n            }\n        }\n",
           "after": "        self.validate_saved_traffic(nav, station, markets, commerce.modular)?;\n"
         },
         {
-          "offset": 73913,
+          "offset": 73474,
           "before": "",
           "after": "        self.validate_saved_berth_pose(navigation)?;\n        Ok(nav)\n    }\n\n    fn validate_saved_pose(&self, station: &OriginalStationData) -> Result<(), SaveError> {\n        validate_flight_speed(&self.state, self.player_hull_kind().flight_rates().0)?;\n        if self.celestial_snapshot().is_some_and(|scene| {\n            [scene.planet, scene.sun].into_iter().any(|body| {\n                body.blocks_motion(\n                    self.state.position,\n                    self.state.position,\n                    station.player_radius(),\n                )\n            })\n        }) {\n            return Err(SaveError::InvalidState(\n                \"player intersects physical celestial surface\",\n            ));\n        }\n        if self.state.station != Some(station.station_pose()) || self.state.navigation.is_some() {\n            return Err(SaveError::InvalidState(\n                \"immutable station or derived navigation\",\n            ));\n        }\n        Ok(())\n    }\n\n    fn validate_refuel_berths(\n        &self,\n        navigation: NavigationState,\n        nav: crate::navigation::SavedNavigationSummary,\n        markets: &StationMarkets,\n    ) -> Result<(), SaveError> {\n        for (berth, tick) in markets.orbital_refuel_berths() {\n            if berth.owner() != navigation.owner()\n                || berth.ship() != navigation.ship()\n                || berth.sequence() > nav.dock_sequence\n                || berth.visit() > nav.visit\n                || tick > self.state.tick\n            {\n                return Err(SaveError::InvalidState(\"orbital refuel berth\"));\n            }\n            self.jump_journal.validate_passenger_berth(berth, tick)?;\n        }\n        Ok(())\n    }\n\n    fn validate_saved_weapons(\n        &self,\n        practice: Option<practice::Practice>,\n        history: &[practice::Practice],\n        nav: crate::navigation::SavedNavigationSummary,\n        modular: &super::modular::Ledger,\n    ) -> Result<(), SaveError> {\n        self.missiles\n            .validate(self, practice, history, nav.dock_sequence)?;\n        self.combat.validate(self)?;\n        modular.validate_passenger_hull_losses(self)?;\n        if !self.damage.enabled() {\n            self.validate_practice_incidents(practice, history)?;\n            if self\n                .missiles\n                .has_undocked_player_hit(practice, history, nav.dock_sequence)\n            {\n                self.pulse\n                    .validate_damaged_save(self.state.tick, self.state.mode, nav.launches)?;\n            } else {\n                self.pulse\n                    .validate_save(self.state.tick, self.state.mode, nav.launches)?;\n            }\n        }\n        Ok(())\n    }\n\n    fn validate_saved_services(&self) -> Result<(), SaveError> {\n        self.utility_berths.validate(self)?;\n        self.utility_condition.validate(self)?;\n        if let Some(birth) = self.utility_birth {\n            birth.validate(self)?;\n        }\n        self.cold_chain.validate(self)?;\n        self.seeds.validate(self)?;\n        self.repair_loop.validate(self)?;\n        self.record_recovery.validate(self)?;\n        self.field_relief.validate(self)?;\n        if let Some(s) = &self.isolation {\n            s.validate(self)?;\n        }\n        if let Some(pell) = &self.pell {\n            pell.validate(self)?;\n        }\n        if let Some(s) = &self.extraction {\n            s.validate(self)?;\n        }\n        Ok(())\n    }\n\n    fn validate_saved_traffic(\n        &self,\n        nav: crate::navigation::SavedNavigationSummary,\n        station: &OriginalStationData,\n        markets: &StationMarkets,\n        modular: &super::modular::State,\n    ) -> Result<(), SaveError> {\n        if !self.damage.enabled() && !self.traffic.player_hits().is_empty() {\n            return Err(SaveError::InvalidState(\n                \"NPC player hit has no resource birth provenance\",\n            ));\n        }\n        self.traffic.validate_with_hull_change(\n            nav.owner,\n            self.state.tick,\n            self.combat.emissions,\n            station,\n            markets,\n            self.xyzzy_medusa_issue().map(|(dock, _, _)| dock.visit()),\n        )?;\n        self.validate_traffic_player_scenes()?;\n        self.occupied_salvage.validate(self, modular)?;\n        self.validate_npc_missile_receipts()?;\n        self.validate_mining_work(modular)?;\n        if self.state.mode != FlightMode::Docked {\n            let pose = super::flight_pose(self.state.position, self.state.orientation)\n                .ok_or(SaveError::InvalidState(\"traffic player pose\"))?;\n            if !self.traffic_motion_clear(pose, pose) {\n                return Err(SaveError::InvalidState(\n                    \"saved player hull intersects traffic\",\n                ));\n            }\n        }\n        Ok(())\n    }\n\n    fn validate_saved_berth_pose(&self, navigation: NavigationState) -> Result<(), SaveError> {\n"
         },
         {
-          "offset": 79280,
+          "offset": 78841,
           "before": "        Ok(nav)\n",
           "after": "        Ok(())\n    }\n\n    fn validate_saved_induction(\n        &self,\n        nav: crate::navigation::SavedNavigationSummary,\n    ) -> Result<(), SaveError> {\n        let Some(commission) = self.c08.commission else {\n            return Ok(());\n        };\n        commission.validate(self, nav)?;\n        let Some(sample) = self.c08.sample else {\n            return Ok(());\n        };\n        sample.validate(commission, self)?;\n        let Some(cassette) = self.c08.cassette else {\n            return Ok(());\n        };\n        cassette.validate_workshop(sample, self)?;\n        let Some(key) = self.c08.seed_key else {\n            return Ok(());\n        };\n        key.validate_key(cassette, self)?;\n        let Some(ark) = &self.c08.ark else {\n            return Ok(());\n        };\n        ark.validate(key, self)?;\n        if let Some(body) = self.c08.ark_body {\n            body.validate(ark, self)?;\n            self.validate_active_ark_leg()?;\n        }\n        Ok(())\n"
         }

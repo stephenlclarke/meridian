@@ -35,30 +35,55 @@ const INDUCTION_CASSETTE: &[u8; 8] = b"MERIND03";
 const INDUCTION_SAMPLE: &[u8; 8] = b"MERIND02";
 const INDUCTION_COMMISSION: &[u8; 8] = b"MERIND01";
 
-fn induction_stage(magic: &[u8; 8]) -> bool {
-    matches!(
-        magic,
-        INDUCTION_UTILITY
-            | INDUCTION_RESCUE_FLIGHT
-            | INDUCTION_RESCUE
-            | INDUCTION_RECORDER
-            | INDUCTION_CREW_LOG
-            | INDUCTION_ARK_ONWARD
-            | INDUCTION_ARK_EGRESS
-            | INDUCTION_ARK_RELAUNCH
-            | INDUCTION_ARK_FUEL
-            | INDUCTION_ARK_BERTH
-            | INDUCTION_ARK_ARRIVAL
-            | INDUCTION_ARK_MOTION
-            | INDUCTION_ARK_OPENING
-            | INDUCTION_ARK_CHARGE
-            | INDUCTION_ARK_BODY
-            | INDUCTION_ARK
-            | INDUCTION_KEY
-            | INDUCTION_CASSETTE
-            | INDUCTION_SAMPLE
-            | INDUCTION_COMMISSION
-    )
+// Stage order follows the original save prefixes. A later stage contains the earlier records.
+#[derive(Clone, Copy, PartialEq, PartialOrd)]
+enum InductionStage {
+    Commission,
+    Sample,
+    Cassette,
+    SeedKey,
+    Ark,
+    ArkBody,
+    Charge,
+    Opening,
+    Motion,
+    Arrival,
+    Berth,
+    Fuel,
+    Relaunch,
+    Egress,
+    Onward,
+    CrewLog,
+    Recorder,
+    Rescue,
+    RescueFlight,
+    Utility,
+}
+
+fn induction_stage(magic: &[u8; 8]) -> Option<InductionStage> {
+    Some(match magic {
+        INDUCTION_COMMISSION => InductionStage::Commission,
+        INDUCTION_SAMPLE => InductionStage::Sample,
+        INDUCTION_CASSETTE => InductionStage::Cassette,
+        INDUCTION_KEY => InductionStage::SeedKey,
+        INDUCTION_ARK => InductionStage::Ark,
+        INDUCTION_ARK_BODY => InductionStage::ArkBody,
+        INDUCTION_ARK_CHARGE => InductionStage::Charge,
+        INDUCTION_ARK_OPENING => InductionStage::Opening,
+        INDUCTION_ARK_MOTION => InductionStage::Motion,
+        INDUCTION_ARK_ARRIVAL => InductionStage::Arrival,
+        INDUCTION_ARK_BERTH => InductionStage::Berth,
+        INDUCTION_ARK_FUEL => InductionStage::Fuel,
+        INDUCTION_ARK_RELAUNCH => InductionStage::Relaunch,
+        INDUCTION_ARK_EGRESS => InductionStage::Egress,
+        INDUCTION_ARK_ONWARD => InductionStage::Onward,
+        INDUCTION_CREW_LOG => InductionStage::CrewLog,
+        INDUCTION_RECORDER => InductionStage::Recorder,
+        INDUCTION_RESCUE => InductionStage::Rescue,
+        INDUCTION_RESCUE_FLIGHT => InductionStage::RescueFlight,
+        INDUCTION_UTILITY => InductionStage::Utility,
+        _ => return None,
+    })
 }
 const MAGIC: &[u8; 8] = b"MERSAVE1";
 // A route is optional in v17. The exact legacy encoding is retained when no
@@ -233,6 +258,166 @@ fn next_tag(reader: &mut Reader<'_>) -> Result<Option<[u8; 8]>, SaveError> {
         Ok(Some(reader.fixed::<8>()?))
     }
 }
+struct SavedLayout<'a> {
+    body: &'a [u8],
+    header_end: usize,
+    base_end: usize,
+    solar_end: usize,
+    magic: [u8; 8],
+    version: u16,
+    charter_expected: bool,
+    induction: Option<InductionStage>,
+    legacy_stop: super::solar::LegacyStop,
+    has_discovery: bool,
+    has_glass: bool,
+    defensive: Option<[u8; 8]>,
+    cut_expected: bool,
+    ecm_version: Option<bool>,
+    ecm_tag: &'static [u8; 8],
+    solar_expected: Option<bool>,
+}
+
+fn decode_saved_layout(
+    bytes: &[u8],
+    legacy_contract_stop: bool,
+) -> Result<SavedLayout<'_>, SaveError> {
+    if bytes.len() > MAX_SAVE_FILE_BYTES {
+        return Err(SaveError::TooLarge);
+    }
+    let end = bytes.len().checked_sub(8).ok_or(SaveError::Truncated)?;
+    let (body, tail) = bytes.split_at(end);
+    let stored = Reader::new(tail).u64()?;
+    if checksum(body) != stored {
+        return Err(SaveError::ChecksumMismatch);
+    }
+    let mut header = Reader::new(body);
+    let magic = header.fixed::<8>()?;
+    let charter_expected = &magic == PORTFOLIO_MAGIC || CHARTER_STAGES.contains(&&magic);
+    if &magic != MAGIC && !charter_expected && induction_stage(&magic).is_none() {
+        return Err(SaveError::InvalidEncoding);
+    }
+    let version = header.u16()?;
+    if version != SAVE_VERSION {
+        return Err(SaveError::UnsupportedVersion);
+    }
+    if header.fixed::<{ CONTENT.len() }>()?.as_slice() != CONTENT {
+        return Err(SaveError::ContentMismatch);
+    }
+    let first = header.u64()?;
+    let combined_induction = charter_expected && induction_stage(&first.to_le_bytes()).is_some();
+    let induction_magic = if combined_induction {
+        first.to_le_bytes()
+    } else {
+        magic
+    };
+    let induction = induction_stage(&induction_magic);
+    let legacy_stop = if legacy_contract_stop {
+        super::solar::LegacyStop::ContractFixture
+    } else if charter_expected {
+        super::solar::LegacyStop::CharterFixture
+    } else if induction.is_some_and(|stage| stage >= InductionStage::ArkBody) {
+        super::solar::LegacyStop::Ark
+    } else {
+        super::solar::LegacyStop::Recorder
+    };
+    let first = if combined_induction {
+        header.u64()?
+    } else {
+        first
+    };
+    let has_discovery = first.to_le_bytes() == *DISCOVERY_EXTENSION;
+    let fingerprint = if has_discovery { header.u64()? } else { first };
+    let has_glass = fingerprint.to_le_bytes() == *GLASS_EXTENSION;
+    let fingerprint = if has_glass {
+        header.u64()?
+    } else {
+        fingerprint
+    };
+    let defensive_tag = fingerprint.to_le_bytes();
+    let has_defensive = defensive_tag == *DEFENSIVE_EXTENSION || defensive_tag == *DEFENSIVE_V1;
+    let fingerprint = if has_defensive {
+        header.u64()?
+    } else {
+        fingerprint
+    };
+    let (fingerprint, cut_expected) = [
+        compiled_content_fingerprint(CONTENT),
+        solar_content_fingerprint(true),
+        solar_content_fingerprint(false),
+    ]
+    .into_iter()
+    .flat_map(|base| {
+        [
+            base,
+            ecm_content_fingerprint(base, false),
+            ecm_content_fingerprint(base, true),
+        ]
+    })
+    .find(|&base| occupied_cut_fingerprint(base) == fingerprint)
+    .map_or((fingerprint, false), |base| (base, true));
+    let (fingerprint, ecm_version) = [
+        compiled_content_fingerprint(CONTENT),
+        solar_content_fingerprint(true),
+        solar_content_fingerprint(false),
+    ]
+    .into_iter()
+    .find_map(|base| {
+        [false, true]
+            .into_iter()
+            .find(|&field| ecm_content_fingerprint(base, field) == fingerprint)
+            .map(|field| (base, Some(field)))
+    })
+    .unwrap_or((fingerprint, None));
+    let ecm_tag = if ecm_version == Some(true) {
+        ECM_FIELD_EXTENSION
+    } else {
+        ECM_EXTENSION
+    };
+    let solar_expected = if fingerprint == solar_content_fingerprint(true) {
+        Some(true)
+    } else if fingerprint == solar_content_fingerprint(false) {
+        Some(false)
+    } else if fingerprint == compiled_content_fingerprint(CONTENT) {
+        None
+    } else {
+        return Err(SaveError::ContentMismatch);
+    };
+    let (base_end, solar_end) = if solar_expected == Some(true) {
+        let solar_end = body.len().checked_sub(4).ok_or(SaveError::Truncated)?;
+        let base_end = Reader::new(&body[solar_end..]).u32()? as usize;
+        if base_end < header.consumed()
+            || base_end >= solar_end
+            || solar_end - base_end + 4 > MAX_SOLAR_HISTORY_BYTES
+        {
+            return Err(SaveError::InvalidEncoding);
+        }
+        (base_end, solar_end)
+    } else {
+        (body.len(), body.len())
+    };
+    if base_end + 8 > MAX_SAVE_BYTES {
+        return Err(SaveError::TooLarge);
+    }
+    Ok(SavedLayout {
+        body,
+        header_end: header.consumed(),
+        base_end,
+        solar_end,
+        magic,
+        version,
+        charter_expected,
+        induction,
+        legacy_stop,
+        has_discovery,
+        has_glass,
+        defensive: has_defensive.then_some(defensive_tag),
+        cut_expected,
+        ecm_version,
+        ecm_tag,
+        solar_expected,
+    })
+}
+
 fn decode_charter(
     case: &mut super::charter_inquiry::State,
     magic: &[u8; 8],
@@ -1010,150 +1195,76 @@ impl World {
         bytes: &[u8],
         legacy_contract_stop: bool,
     ) -> Result<Self, SaveError> {
-        if bytes.len() > MAX_SAVE_FILE_BYTES {
-            return Err(SaveError::TooLarge);
-        }
-        let end = bytes.len().checked_sub(8).ok_or(SaveError::Truncated)?;
-        let (body, tail) = bytes.split_at(end);
-        let stored = Reader::new(tail).u64()?;
-        if checksum(body) != stored {
-            return Err(SaveError::ChecksumMismatch);
-        }
-        let mut header = Reader::new(body);
-        let magic = header.fixed::<8>()?;
-        let charter_expected = &magic == PORTFOLIO_MAGIC || CHARTER_STAGES.contains(&&magic);
-        if &magic != MAGIC && !charter_expected && !induction_stage(&magic) {
-            return Err(SaveError::InvalidEncoding);
-        }
-        let version = header.u16()?;
-        if version != SAVE_VERSION {
-            return Err(SaveError::UnsupportedVersion);
-        }
-        if header.fixed::<{ CONTENT.len() }>()?.as_slice() != CONTENT {
-            return Err(SaveError::ContentMismatch);
-        }
-        let first = header.u64()?;
-        let combined_induction = charter_expected && induction_stage(&first.to_le_bytes());
-        let induction_magic = if combined_induction {
-            first.to_le_bytes()
-        } else {
-            magic
-        };
-        let utility = &induction_magic == INDUCTION_UTILITY;
-        let rescue_flight = utility || &induction_magic == INDUCTION_RESCUE_FLIGHT;
-        let rescue = rescue_flight || &induction_magic == INDUCTION_RESCUE;
-        let recorder = rescue || &induction_magic == INDUCTION_RECORDER;
-        let crew_log = recorder || &induction_magic == INDUCTION_CREW_LOG;
-        let onward = crew_log || &induction_magic == INDUCTION_ARK_ONWARD;
-        let egress = onward || &induction_magic == INDUCTION_ARK_EGRESS;
-        let relaunch = egress || &induction_magic == INDUCTION_ARK_RELAUNCH;
-        let sale = relaunch || &induction_magic == INDUCTION_ARK_FUEL;
-        let berth = sale || &induction_magic == INDUCTION_ARK_BERTH;
-        let arrival = berth || &induction_magic == INDUCTION_ARK_ARRIVAL;
-        let motion = arrival || &induction_magic == INDUCTION_ARK_MOTION;
-        let opening = motion || &induction_magic == INDUCTION_ARK_OPENING;
-        let charge = opening || &induction_magic == INDUCTION_ARK_CHARGE;
-        let ark_body = charge || &induction_magic == INDUCTION_ARK_BODY;
-        let ark = ark_body || &induction_magic == INDUCTION_ARK;
-        let key = ark || &induction_magic == INDUCTION_KEY;
-        let cassette = key || &induction_magic == INDUCTION_CASSETTE;
-        let sample = &induction_magic == INDUCTION_SAMPLE || cassette;
-        let induction = &induction_magic == INDUCTION_COMMISSION || sample;
-        let legacy_stop = if legacy_contract_stop {
-            super::solar::LegacyStop::ContractFixture
-        } else if charter_expected {
-            super::solar::LegacyStop::CharterFixture
-        } else if ark_body {
-            super::solar::LegacyStop::Ark
-        } else {
-            super::solar::LegacyStop::Recorder
-        };
-        let first = if combined_induction {
-            header.u64()?
-        } else {
-            first
-        };
-        let has_discovery = first.to_le_bytes() == *DISCOVERY_EXTENSION;
-        let fingerprint = if has_discovery { header.u64()? } else { first };
-        let has_glass = fingerprint.to_le_bytes() == *GLASS_EXTENSION;
-        let fingerprint = if has_glass {
-            header.u64()?
-        } else {
-            fingerprint
-        };
-        let defensive_tag = fingerprint.to_le_bytes();
-        let has_defensive = defensive_tag == *DEFENSIVE_EXTENSION || defensive_tag == *DEFENSIVE_V1;
-        let fingerprint = if has_defensive {
-            header.u64()?
-        } else {
-            fingerprint
-        };
-        let (fingerprint, cut_expected) = [
-            compiled_content_fingerprint(CONTENT),
-            solar_content_fingerprint(true),
-            solar_content_fingerprint(false),
-        ]
-        .into_iter()
-        .flat_map(|base| {
-            [
-                base,
-                ecm_content_fingerprint(base, false),
-                ecm_content_fingerprint(base, true),
-            ]
-        })
-        .find(|&base| occupied_cut_fingerprint(base) == fingerprint)
-        .map_or((fingerprint, false), |base| (base, true));
-        let (fingerprint, ecm_version) = [
-            compiled_content_fingerprint(CONTENT),
-            solar_content_fingerprint(true),
-            solar_content_fingerprint(false),
-        ]
-        .into_iter()
-        .find_map(|base| {
-            [false, true]
-                .into_iter()
-                .find(|&field| ecm_content_fingerprint(base, field) == fingerprint)
-                .map(|field| (base, Some(field)))
-        })
-        .unwrap_or((fingerprint, None));
-        let ecm_expected = ecm_version.is_some();
-        let ecm_tag = if ecm_version == Some(true) {
-            ECM_FIELD_EXTENSION
-        } else {
-            ECM_EXTENSION
-        };
-        let solar_expected = if fingerprint == solar_content_fingerprint(true) {
-            Some(true)
-        } else if fingerprint == solar_content_fingerprint(false) {
-            Some(false)
-        } else if fingerprint == compiled_content_fingerprint(CONTENT) {
-            None
-        } else {
-            return Err(SaveError::ContentMismatch);
-        };
-        let (base_end, solar_end) = if solar_expected == Some(true) {
-            let solar_end = body.len().checked_sub(4).ok_or(SaveError::Truncated)?;
-            let base_end = Reader::new(&body[solar_end..]).u32()? as usize;
-            if base_end < header.consumed()
-                || base_end >= solar_end
-                || solar_end - base_end + 4 > MAX_SOLAR_HISTORY_BYTES
-            {
+        let layout = decode_saved_layout(bytes, legacy_contract_stop)?;
+        let mut r = Reader::new(&layout.body[layout.header_end..layout.base_end]);
+        let mut candidate = Self::decode_base_history(&mut r, layout.version)?;
+        let tag = candidate.decode_saved_charter_extensions(&mut r, &layout)?;
+        let mut tag = candidate.decode_saved_contract_extensions(
+            &mut r,
+            tag,
+            &layout,
+            legacy_contract_stop,
+        )?;
+        if let Some(stage) = layout.induction {
+            if tag != Some(*INDUCTION_COMMISSION) {
                 return Err(SaveError::InvalidEncoding);
             }
-            (base_end, solar_end)
-        } else {
-            (body.len(), body.len())
-        };
-        if base_end + 8 > MAX_SAVE_BYTES {
+            candidate.decode_induction_history(&mut r, stage)?;
+            tag = None;
+        }
+        if (!candidate.pulse.alive()
+            && candidate.c08.recorder.is_some_and(|r| r.lost.is_none())
+            && candidate.c08.crew_received.is_none())
+            || tag.is_some()
+            || !r.finished()
+            || layout.ecm_version.is_some() == candidate.ecm.is_empty()
+            || layout.cut_expected == candidate.occupied_salvage.is_empty()
+        {
+            return Err(SaveError::InvalidEncoding);
+        }
+        if layout.solar_expected == Some(true) {
+            let mut solar = Reader::new(&layout.body[layout.base_end..layout.solar_end]);
+            if solar.fixed::<8>()? != *SOLAR_EXTENSION {
+                return Err(SaveError::InvalidEncoding);
+            }
+            candidate.solar = super::solar::State::decode(&mut solar, layout.legacy_stop)?;
+            if !solar.finished() {
+                return Err(SaveError::InvalidEncoding);
+            }
+        }
+        if layout.solar_expected.is_none() {
+            let mut solar = super::solar::State::default();
+            solar.initialize_legacy_origin(&candidate)?;
+            candidate.solar = solar;
+        }
+        if layout.base_end + 8 + candidate.ordinary_save_reserve() > MAX_SAVE_BYTES {
             return Err(SaveError::TooLarge);
         }
-        let mut r = Reader::new(&body[header.consumed()..base_end]);
-        let mut state = read_flight(&mut r, version)?;
-        let navigation = NavigationState::decode_save(&mut r)?;
-        let mut commander_account = CommanderAccount::decode_save(&mut r, version)?;
-        let freight_session = mission::FreightSession::decode_save(&mut r)?;
-        let station_markets = StationMarkets::decode_save(&mut r)?;
-        let xyzzy = super::xyzzy::State::decode(&mut r)?;
+        let nav = candidate.validate_saved_world(
+            candidate.practice,
+            &candidate.practice_history,
+            candidate.practice_trace,
+            &candidate.flight_reception,
+            &Commerce::current(&candidate),
+        )?;
+        if candidate.other_charter.mandate.is_some() {
+            std::mem::swap(&mut candidate.charter_inquiry, &mut candidate.other_charter);
+            candidate.validate_charter_case(nav)?;
+            std::mem::swap(&mut candidate.charter_inquiry, &mut candidate.other_charter);
+        }
+        candidate
+            .restore_renas_mule()
+            .map_err(|_| SaveError::ContentMismatch)?;
+        Ok(candidate)
+    }
+
+    fn decode_base_history(r: &mut Reader<'_>, version: u16) -> Result<Self, SaveError> {
+        let mut state = read_flight(r, version)?;
+        let navigation = NavigationState::decode_save(r)?;
+        let mut commander_account = CommanderAccount::decode_save(r, version)?;
+        let freight_session = mission::FreightSession::decode_save(r)?;
+        let station_markets = StationMarkets::decode_save(r)?;
+        let xyzzy = super::xyzzy::State::decode(r)?;
         let medusa = xyzzy.medusa_at(u64::MAX);
         commander_account.set_medusa(medusa);
         let station_data = if medusa {
@@ -1163,14 +1274,13 @@ impl World {
         }
         .map_err(|_| SaveError::ContentMismatch)?;
         state.station = Some(station_data.station_pose());
-        let emp = super::emp::State::decode(&mut r)?;
-        let modular = super::modular::State::decode(&mut r, version, navigation)?;
-        let ammunition = super::ammunition::State::decode(&mut r)?;
-        let navigation_trade = navigation_trade::State::decode(&mut r)?;
-        let flight_reception = flight_reception::State::decode(&mut r, version)?;
-        let missiles = missiles::State::decode(&mut r, version)?;
-        let (practice_history, practice_trace) =
-            practice::lifecycle::decode_history(&mut r, version)?;
+        let emp = super::emp::State::decode(r)?;
+        let modular = super::modular::State::decode(r, version, navigation)?;
+        let ammunition = super::ammunition::State::decode(r)?;
+        let navigation_trade = navigation_trade::State::decode(r)?;
+        let flight_reception = flight_reception::State::decode(r, version)?;
+        let missiles = missiles::State::decode(r, version)?;
+        let (practice_history, practice_trace) = practice::lifecycle::decode_history(r, version)?;
         let mut candidate = Self {
             state,
             traffic: crate::traffic::State::default(),
@@ -1229,322 +1339,277 @@ impl World {
             defensive: Default::default(),
             practice_history,
             practice_trace,
-            practice: read_practice(&mut r, version)?,
+            practice: read_practice(r, version)?,
             pulse: weapons::PulseResources::default(),
             combat: combat::State::default(),
         };
         candidate
             .modular
             .bind_mount_issue(candidate.xyzzy_medusa_issue());
-        candidate.combat = combat::State::decode(&mut r, version)?;
+        candidate.combat = combat::State::decode(r, version)?;
         let ordinary_hit = r.option(|r| combat::OrdinaryImpact::decode_version(r, version))?;
         match (candidate.practice.as_mut(), ordinary_hit) {
             (Some(practice), hit) => practice.ordinary_hit = hit,
             (None, None) => {}
             _ => return Err(SaveError::InvalidEncoding),
         }
-        candidate.pulse = weapons::PulseResources::decode_save(&mut r)?;
-        candidate.traffic = crate::traffic::State::decode_version(&mut r, version)?;
-        candidate.damage = super::damage::State::decode(&mut r, version)?;
+        candidate.pulse = weapons::PulseResources::decode_save(r)?;
+        candidate.traffic = crate::traffic::State::decode_version(r, version)?;
+        candidate.damage = super::damage::State::decode(r, version)?;
         candidate
             .damage
             .restore_legacy_right_naval(&candidate.traffic, &candidate.missiles)?;
-        candidate.mining = crate::mining::State::decode_base(&mut r)?;
-        candidate.jump_journal = crate::navigation::JumpJournal::decode(&mut r)?;
-        let mut tag = next_tag(&mut r)?;
+        candidate.mining = crate::mining::State::decode_base(r)?;
+        candidate.jump_journal = crate::navigation::JumpJournal::decode(r)?;
+        Ok(candidate)
+    }
+
+    fn decode_saved_charter_extensions(
+        &mut self,
+        r: &mut Reader<'_>,
+        layout: &SavedLayout<'_>,
+    ) -> Result<Option<[u8; 8]>, SaveError> {
+        let mut tag = next_tag(r)?;
         if tag == Some(*MINING_INTAKE_EXTENSION) {
-            candidate.mining.decode_collections(&mut r)?;
-            tag = next_tag(&mut r)?;
+            self.mining.decode_collections(r)?;
+            tag = next_tag(r)?;
         }
         if tag == Some(*ROUTE_EXTENSION) {
-            candidate.navigation_route = Some(crate::navigation::RoutePlan::decode_save(&mut r)?);
-            tag = next_tag(&mut r)?;
+            self.navigation_route = Some(crate::navigation::RoutePlan::decode_save(r)?);
+            tag = next_tag(r)?;
         }
-        if let Some(field) = ecm_version {
-            if tag != Some(*ecm_tag) {
+        if let Some(field) = layout.ecm_version {
+            if tag != Some(*layout.ecm_tag) {
                 return Err(SaveError::InvalidEncoding);
             }
-            candidate.ecm = super::ecm::State::decode(&mut r, field, legacy_stop)?;
-            tag = next_tag(&mut r)?;
+            self.ecm = super::ecm::State::decode(r, field, layout.legacy_stop)?;
+            tag = next_tag(r)?;
         }
-        if &magic == PORTFOLIO_MAGIC {
+        if &layout.magic == PORTFOLIO_MAGIC {
             if tag != Some(*PORTFOLIO_MAGIC) {
                 return Err(SaveError::InvalidEncoding);
             }
             let stage = r.fixed::<8>()?;
-            let first = next_tag(&mut r)?;
-            tag = decode_charter(&mut candidate.charter_inquiry, &stage, first, &mut r)?;
+            let first = next_tag(r)?;
+            tag = decode_charter(&mut self.charter_inquiry, &stage, first, r)?;
             let stage = tag.ok_or(SaveError::InvalidEncoding)?;
-            let first = next_tag(&mut r)?;
-            tag = decode_charter(&mut candidate.other_charter, &stage, first, &mut r)?;
-            if candidate.charter_mandate().map(|m| m.source())
-                == candidate.other_charter.mandate.map(|m| m.source())
+            let first = next_tag(r)?;
+            tag = decode_charter(&mut self.other_charter, &stage, first, r)?;
+            if self.charter_mandate().map(|m| m.source())
+                == self.other_charter.mandate.map(|m| m.source())
             {
                 return Err(SaveError::InvalidEncoding);
             }
-        } else if charter_expected {
-            tag = decode_charter(&mut candidate.charter_inquiry, &magic, tag, &mut r)?;
+        } else if layout.charter_expected {
+            tag = decode_charter(&mut self.charter_inquiry, &layout.magic, tag, r)?;
         }
-        if has_discovery {
+        if layout.has_discovery {
             if tag != Some(*DISCOVERY_EXTENSION) {
                 return Err(SaveError::InvalidEncoding);
             }
-            candidate.discovery = super::targeting::discovery::State::decode(&mut r)?;
-            tag = next_tag(&mut r)?;
+            self.discovery = super::targeting::discovery::State::decode(r)?;
+            tag = next_tag(r)?;
         }
-        if has_glass {
+        if layout.has_glass {
             if tag != Some(*GLASS_EXTENSION) {
                 return Err(SaveError::InvalidEncoding);
             }
-            candidate.glass_meridian = Some(super::glass_meridian::Permission::decode(&mut r)?);
-            tag = next_tag(&mut r)?;
+            self.glass_meridian = Some(super::glass_meridian::Permission::decode(r)?);
+            tag = next_tag(r)?;
         }
+        Ok(tag)
+    }
+
+    fn decode_saved_contract_extensions(
+        &mut self,
+        r: &mut Reader<'_>,
+        mut tag: Option<[u8; 8]>,
+        layout: &SavedLayout<'_>,
+        legacy_contract_stop: bool,
+    ) -> Result<Option<[u8; 8]>, SaveError> {
         if tag == Some(*UTILITY_BERTH_EXTENSION) {
-            candidate.utility_berths = super::remote_utility::Berths::decode(&mut r)?;
-            tag = next_tag(&mut r)?;
+            self.utility_berths = super::remote_utility::Berths::decode(r)?;
+            tag = next_tag(r)?;
         }
         if tag == Some(*UTILITY_BIRTH_EXTENSION) {
-            candidate.utility_birth = Some(super::field_relief::Birth::decode(&mut r)?);
-            tag = next_tag(&mut r)?;
+            self.utility_birth = Some(super::field_relief::Birth::decode(r)?);
+            tag = next_tag(r)?;
         }
         if tag == Some(*UTILITY_HITS_EXTENSION) {
-            candidate.utility_condition =
-                super::field_relief::condition::Condition::decode(&mut r)?;
-            tag = next_tag(&mut r)?;
+            self.utility_condition = super::field_relief::condition::Condition::decode(r)?;
+            tag = next_tag(r)?;
         }
         if tag == Some(*CLINIC_EXTENSION) {
-            candidate.cold_chain = super::cold_chain::State::decode(&mut r)?;
-            tag = next_tag(&mut r)?;
+            self.cold_chain = super::cold_chain::State::decode(r)?;
+            tag = next_tag(r)?;
         }
         if tag == Some(*SEED_EXTENSION) {
-            candidate.seeds = super::cold_chain::State::decode_seeds(&mut r)?;
-            tag = next_tag(&mut r)?;
+            self.seeds = super::cold_chain::State::decode_seeds(r)?;
+            tag = next_tag(r)?;
         }
         if tag == Some(*RECORDER_EXTENSION) {
-            candidate.record_recovery = super::record_recovery::State::decode(&mut r)?;
-            tag = next_tag(&mut r)?;
+            self.record_recovery = super::record_recovery::State::decode(r)?;
+            tag = next_tag(r)?;
         }
         if tag == Some(*RELIEF_EXTENSION) {
-            candidate.field_relief = super::field_relief::State::decode(&mut r)?;
-            tag = next_tag(&mut r)?;
+            self.field_relief = super::field_relief::State::decode(r)?;
+            tag = next_tag(r)?;
         }
         if tag == Some(*REPAIR_EXTENSION) {
-            candidate.repair_loop = super::repair_loop::State::decode(&mut r)?;
-            tag = next_tag(&mut r)?;
+            self.repair_loop = super::repair_loop::State::decode(r)?;
+            tag = next_tag(r)?;
         }
-        if has_defensive {
+        if let Some(defensive_tag) = layout.defensive {
             if tag != Some(defensive_tag) {
                 return Err(SaveError::InvalidEncoding);
             }
-            candidate.defensive = super::defensive::State::decode(
-                &mut r,
+            self.defensive = super::defensive::State::decode(
+                r,
                 defensive_tag == *DEFENSIVE_EXTENSION,
-                candidate.xyzzy_medusa_issue(),
+                self.xyzzy_medusa_issue(),
             )?;
-            tag = next_tag(&mut r)?;
+            tag = next_tag(r)?;
         }
         if tag == Some(*WARRANT_EXTENSION) {
-            candidate.warrant = super::warrant::State::decode(&mut r)?;
-            candidate.restore_warrant_motion()?;
-            tag = next_tag(&mut r)?;
+            self.warrant = super::warrant::State::decode(r)?;
+            self.restore_warrant_motion()?;
+            tag = next_tag(r)?;
         }
-        if cut_expected {
+        if layout.cut_expected {
             if tag != Some(*OCCUPIED_CUT_EXTENSION) {
                 return Err(SaveError::InvalidEncoding);
             }
-            candidate.occupied_salvage = super::occupied_salvage::State::decode(&mut r)?;
-            tag = next_tag(&mut r)?;
+            self.occupied_salvage = super::occupied_salvage::State::decode(r)?;
+            tag = next_tag(r)?;
         }
         if tag == Some(*b"MG100001") {
-            candidate.survey = Some(super::consented_survey::State::decode(&mut r)?);
-            tag = next_tag(&mut r)?;
+            self.survey = Some(super::consented_survey::State::decode(r)?);
+            tag = next_tag(r)?;
         }
         if tag == Some(*b"MG120002") {
-            candidate.extraction = Some(super::measured_extraction::State::decode_record(&mut r)?);
-            tag = next_tag(&mut r)?;
+            self.extraction = Some(super::measured_extraction::State::decode_record(r)?);
+            tag = next_tag(r)?;
         } else if tag == Some(*b"MG120001") {
             let start = r.consumed();
-            candidate.extraction = Some(super::measured_extraction::State::decode(&mut r)?);
-            let migrated = base_end - (r.consumed() - start)
+            self.extraction = Some(super::measured_extraction::State::decode(r)?);
+            let migrated = layout.base_end - (r.consumed() - start)
                 + 2
                 + super::measured_extraction::SAVE_RECORD_BYTES;
-            if migrated + 8 + candidate.ordinary_save_reserve() > MAX_SAVE_BYTES {
+            if migrated + 8 + self.ordinary_save_reserve() > MAX_SAVE_BYTES {
                 return Err(SaveError::TooLarge);
             }
-            tag = next_tag(&mut r)?;
+            tag = next_tag(r)?;
         }
         let old_pell_format = tag == Some(*b"MG090001");
         if old_pell_format || tag == Some(*b"MG090002") {
-            candidate.pell = Some(super::identified_salvage::State::read(&mut r)?);
-            tag = next_tag(&mut r)?;
+            self.pell = Some(super::identified_salvage::State::read(r)?);
+            tag = next_tag(r)?;
         }
         let old_isolation_format = tag == Some(*b"MG110001");
         if old_isolation_format || tag == Some(*b"MG110002") {
-            candidate.isolation =
-                Some(super::isolation::State::read(&mut r, candidate.navigation)?);
-            tag = next_tag(&mut r)?;
+            self.isolation = Some(super::isolation::State::read(r, self.navigation)?);
+            tag = next_tag(r)?;
         }
         if legacy_contract_stop
             && (!(old_pell_format || old_isolation_format)
-                || charter_expected
-                || candidate.record_recovery.issued() != 0)
+                || layout.charter_expected
+                || self.record_recovery.issued() != 0)
         {
             return Err(SaveError::InvalidEncoding);
         }
         if tag == Some(*CONTRIBUTION_EXTENSION) {
-            candidate.contribution = super::mutual_contribution::State::decode(&mut r)?;
-            tag = next_tag(&mut r)?;
+            self.contribution = super::mutual_contribution::State::decode(r)?;
+            tag = next_tag(r)?;
         }
-        if induction {
-            if tag != Some(*INDUCTION_COMMISSION) {
-                return Err(SaveError::InvalidEncoding);
-            }
-            candidate.c08.commission = Some(super::c08_induction::Commission::decode(&mut r)?);
-            if sample {
-                candidate.c08.sample =
-                    Some(super::c08_induction::clinic::Consignment::decode(&mut r)?);
-            }
-            if cassette {
-                candidate.c08.cassette =
-                    Some(super::c08_induction::clinic::Consignment::decode(&mut r)?);
-            }
-            if key {
-                candidate.c08.seed_key =
-                    Some(super::c08_induction::clinic::Consignment::decode(&mut r)?);
-            }
-            if ark {
-                candidate.c08.ark = Some(super::c08_induction::ark::Registration::decode(&mut r)?);
-            }
-            if ark_body {
-                candidate.c08.ark_body =
-                    Some(super::c08_induction::ark_body::Admission::decode(&mut r)?);
-            }
-            if charge && (!opening || r.bool()?) {
-                candidate.c08.first_leg.charge =
-                    Some(super::c08_induction::ark_drive::Charge::decode(&mut r)?);
-            }
-            if opening && (!motion || r.bool()?) {
-                candidate.c08.first_leg.opening =
-                    Some(super::c08_induction::ark_passage::Opening::decode(&mut r)?);
-            }
-            if motion {
-                candidate.c08.first_leg.motion =
-                    super::c08_induction::ark_motion::Motion::decode(&mut r)?;
-            }
-            if arrival {
-                candidate.c08.first_leg.arrival =
-                    Some(super::c08_induction::ark_arrival::Arrival::decode(&mut r)?);
-            }
-            if berth {
-                candidate.c08.first_leg.course =
-                    super::c08_induction::ark_berth::Course::decode(&mut r, &candidate)?;
-            }
-            if sale {
-                candidate.c08.ark_purchase = Some(
-                    super::c08_induction::ark_fuel::Purchase::decode(&mut r, &candidate)?,
-                );
-                if relaunch {
-                    candidate.validate_active_ark_leg()?;
-                    candidate.c08.ark_relaunch = Some(
-                        super::c08_induction::ark_relaunch::Relaunch::decode(&mut r, &candidate)?,
-                    );
+        Ok(tag)
+    }
+
+    fn decode_induction_history(
+        &mut self,
+        r: &mut Reader<'_>,
+        stage: InductionStage,
+    ) -> Result<(), SaveError> {
+        use super::c08_induction as c08;
+
+        self.c08.commission = Some(c08::Commission::decode(r)?);
+        if stage >= InductionStage::Sample {
+            self.c08.sample = Some(c08::clinic::Consignment::decode(r)?);
+        }
+        if stage >= InductionStage::Cassette {
+            self.c08.cassette = Some(c08::clinic::Consignment::decode(r)?);
+        }
+        if stage >= InductionStage::SeedKey {
+            self.c08.seed_key = Some(c08::clinic::Consignment::decode(r)?);
+        }
+        if stage >= InductionStage::Ark {
+            self.c08.ark = Some(c08::ark::Registration::decode(r)?);
+        }
+        if stage >= InductionStage::ArkBody {
+            self.c08.ark_body = Some(c08::ark_body::Admission::decode(r)?);
+        }
+        if stage >= InductionStage::Charge && (stage < InductionStage::Opening || r.bool()?) {
+            self.c08.first_leg.charge = Some(c08::ark_drive::Charge::decode(r)?);
+        }
+        if stage >= InductionStage::Opening && (stage < InductionStage::Motion || r.bool()?) {
+            self.c08.first_leg.opening = Some(c08::ark_passage::Opening::decode(r)?);
+        }
+        if stage >= InductionStage::Motion {
+            self.c08.first_leg.motion = c08::ark_motion::Motion::decode(r)?;
+        }
+        if stage >= InductionStage::Arrival {
+            self.c08.first_leg.arrival = Some(c08::ark_arrival::Arrival::decode(r)?);
+        }
+        if stage >= InductionStage::Berth {
+            self.c08.first_leg.course = c08::ark_berth::Course::decode(r, self)?;
+        }
+        self.decode_induction_outbound(r, stage)
+    }
+
+    fn decode_induction_outbound(
+        &mut self,
+        r: &mut Reader<'_>,
+        stage: InductionStage,
+    ) -> Result<(), SaveError> {
+        use super::c08_induction as c08;
+
+        if stage >= InductionStage::Fuel {
+            self.c08.ark_purchase = Some(c08::ark_fuel::Purchase::decode(r, self)?);
+        }
+        if stage >= InductionStage::Relaunch {
+            self.validate_active_ark_leg()?;
+            self.c08.ark_relaunch = Some(c08::ark_relaunch::Relaunch::decode(r, self)?);
+        }
+        if stage >= InductionStage::Egress {
+            self.c08.ark_egress = c08::ark_motion::Motion::decode(r)?;
+            self.validate_ark_egress()?;
+        }
+        if stage >= InductionStage::Onward {
+            self.decode_final_ark_leg(r)?;
+        }
+        if stage >= InductionStage::CrewLog {
+            let first = c08::crew_log::Registration::decode(r, self)?;
+            self.c08.crew_log = Some(first);
+            if r.bool()? {
+                let admission = c08::crew_log::Registration::decode(r, self)?;
+                if !admission.follows(first) {
+                    return Err(SaveError::InvalidState("C08 Cevilis local admission"));
                 }
-            }
-            if egress {
-                candidate.c08.ark_egress =
-                    super::c08_induction::ark_motion::Motion::decode(&mut r)?;
-                candidate.validate_ark_egress()?;
-                if onward {
-                    candidate.decode_final_ark_leg(&mut r)?;
-                    if crew_log {
-                        candidate.c08.crew_log =
-                            Some(super::c08_induction::crew_log::Registration::decode(
-                                &mut r, &candidate,
-                            )?);
-                        if r.bool()? {
-                            let admission = super::c08_induction::crew_log::Registration::decode(
-                                &mut r, &candidate,
-                            )?;
-                            if !candidate
-                                .c08
-                                .crew_log
-                                .is_some_and(|first| admission.follows(first))
-                            {
-                                return Err(SaveError::InvalidState("C08 Cevilis local admission"));
-                            }
-                            candidate.c08.crew_admission = Some(admission);
-                        }
-                        if recorder {
-                            candidate.c08.recorder =
-                                Some(super::c08_induction::recorder::Capture::decode(
-                                    &mut r, &candidate,
-                                )?);
-                            if rescue {
-                                candidate.c08.rescue =
-                                    Some(super::c08_induction::rescue::Escort::decode(
-                                        &mut r, &candidate,
-                                    )?);
-                                if rescue_flight {
-                                    candidate.decode_rescue_journey(&mut r)?;
-                                    if utility {
-                                        candidate.c08.utility = Some(
-                                            super::c08_induction::utility::Authorization::decode(
-                                                &mut r, &candidate,
-                                            )?,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            tag = None;
-        }
-        if (!candidate.pulse.alive()
-            && candidate.c08.recorder.is_some_and(|r| r.lost.is_none())
-            && candidate.c08.crew_received.is_none())
-            || tag.is_some()
-            || !r.finished()
-            || ecm_expected == candidate.ecm.is_empty()
-            || cut_expected == candidate.occupied_salvage.is_empty()
-        {
-            return Err(SaveError::InvalidEncoding);
-        }
-        if solar_expected == Some(true) {
-            let mut solar = Reader::new(&body[base_end..solar_end]);
-            if solar.fixed::<8>()? != *SOLAR_EXTENSION {
-                return Err(SaveError::InvalidEncoding);
-            }
-            candidate.solar = super::solar::State::decode(&mut solar, legacy_stop)?;
-            if !solar.finished() {
-                return Err(SaveError::InvalidEncoding);
+                self.c08.crew_admission = Some(admission);
             }
         }
-        if solar_expected.is_none() {
-            let mut solar = super::solar::State::default();
-            solar.initialize_legacy_origin(&candidate)?;
-            candidate.solar = solar;
+        if stage >= InductionStage::Recorder {
+            self.c08.recorder = Some(c08::recorder::Capture::decode(r, self)?);
         }
-        if base_end + 8 + candidate.ordinary_save_reserve() > MAX_SAVE_BYTES {
-            return Err(SaveError::TooLarge);
+        if stage >= InductionStage::Rescue {
+            self.c08.rescue = Some(c08::rescue::Escort::decode(r, self)?);
         }
-        let nav = candidate.validate_saved_world(
-            candidate.practice,
-            &candidate.practice_history,
-            candidate.practice_trace,
-            &candidate.flight_reception,
-            &Commerce::current(&candidate),
-        )?;
-        if candidate.other_charter.mandate.is_some() {
-            std::mem::swap(&mut candidate.charter_inquiry, &mut candidate.other_charter);
-            candidate.validate_charter_case(nav)?;
-            std::mem::swap(&mut candidate.charter_inquiry, &mut candidate.other_charter);
+        if stage >= InductionStage::RescueFlight {
+            self.decode_rescue_journey(r)?;
         }
-        candidate
-            .restore_renas_mule()
-            .map_err(|_| SaveError::ContentMismatch)?;
-        Ok(candidate)
+        if stage >= InductionStage::Utility {
+            self.c08.utility = Some(c08::utility::Authorization::decode(r, self)?);
+        }
+        Ok(())
     }
 
     pub(super) fn validate_practice_incidents(
