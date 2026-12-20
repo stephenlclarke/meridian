@@ -36,7 +36,8 @@ ci-local: docs-check ci-rust hull-studio-coverage
 
 hull-studio-coverage:
 	mkdir -p coverage
-	node --test --experimental-test-coverage --test-reporter=lcov \
+	node --test --experimental-test-coverage --test-reporter=tap --test-reporter-destination=stdout \
+	  --test-reporter=lcov \
 	  --test-reporter-destination=coverage/hull-studio.lcov tools/hull_studio/web/*.test.mjs
 
 ci-linux-vm:
