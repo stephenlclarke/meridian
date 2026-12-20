@@ -41,7 +41,7 @@ class HistoricalGeometryVerifiers(unittest.TestCase):
         with patch.dict(os.environ, isolated, clear=True), tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             original = root / "original"
-            shallow = root / "shallow"
+            fork = root / "fork"
 
             def git(directory, *args):
                 return subprocess.check_output(["git", "-C", str(directory), *args], text=True).strip()
@@ -55,17 +55,23 @@ class HistoricalGeometryVerifiers(unittest.TestCase):
             second = git(original, "rev-parse", "HEAD")
             git(original, "-c", "tag.gpgSign=false", "tag", "section", first)
             git(original, "-c", "tag.gpgSign=false", "tag", "parents", second)
-            git(root, "clone", "-q", "--depth=1", "--no-tags", original.as_uri(), str(shallow))
-            git(shallow, "fetch", "-q", "--depth=1", "--no-tags", "origin", "refs/tags/section")
+            git(root, "clone", "-q", "--bare", "--no-tags", original.as_uri(), str(fork))
+            self.assertEqual(git(fork, "tag", "--list"), "")
             with patch.object(sys, "path", [str(TOOLS), *sys.path]):
                 section = load_verifier("verify_section_source")
             archives = ((first, "refs/tags/section"), (second, "refs/tags/parents"))
-            with patch.multiple(section, REPO=shallow, SECTION_ARCHIVES=archives,
-                                SECTION_PARENT_REVISION=second, SECTION_SOURCE_PARENTS=(parent,)):
-                command = ["git", "-C", str(shallow)]
-                self.assertEqual(section.missing_section_source(command, (first, second, parent)), [parent])
-                section.prepare_historical_section_source()
-                self.assertEqual(section.missing_section_source(command, (first, second, parent)), [])
+            for remote in (original, fork):
+                with self.subTest(origin=remote.name):
+                    shallow = root / f"shallow-{remote.name}"
+                    git(root, "clone", "-q", "--depth=1", "--no-tags", remote.as_uri(), str(shallow))
+                    git(shallow, "fetch", "-q", "--depth=1", "--no-tags", original.as_uri(), "refs/tags/section")
+                    command = ["git", "-C", str(shallow)]
+                    with patch.multiple(section, REPO=shallow, SECTION_ARCHIVES=archives,
+                                        SECTION_UPSTREAM=original.as_uri(),
+                                        SECTION_PARENT_REVISION=second, SECTION_SOURCE_PARENTS=(parent,)):
+                        self.assertEqual(section.missing_section_source(command, (first, second, parent)), [parent])
+                        section.prepare_historical_section_source()
+                        self.assertEqual(section.missing_section_source(command, (first, second, parent)), [])
 
     def test_maintained_verifiers_replay_their_pinned_section_tree(self):
         self.assertTrue(__debug__, "Geometry source verification requires Python assertions.")

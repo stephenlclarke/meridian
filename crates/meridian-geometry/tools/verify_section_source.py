@@ -15,6 +15,7 @@ from restore_section_control import restore_section_control
 from pathlib import Path
 
 SECTION_ARRANGEMENT_RS = "section_arrangement.rs"
+SECTION_UPSTREAM = "https://github.com/stephenlclarke/meridian.git"
 SECTION_REPLAY_REVISION = "a92cbd4ff2726db421f6774e4737fed8aab60f0d"
 SECTION_PARENT_REVISION = "ca17759fccc176f79b594ce99fb2fbb1ed374c0c"
 # Exact Git revisions requested by the archived section source verifier chain.
@@ -234,10 +235,9 @@ def prepare_historical_section_source():
         parents = SECTION_SOURCE_PARENTS if revision == SECTION_PARENT_REVISION else ()
         required = (revision, *parents)
         if missing_section_source(git, required):
-            subprocess.run(
-                [*git, "fetch", "--no-tags", "--no-recurse-submodules", *depth, "origin", ref],
-                check=True,
-            )
+            fetch = [*git, "fetch", "--no-tags", "--no-recurse-submodules", *depth]
+            if subprocess.run([*fetch, "origin", ref], check=False).returncode:
+                subprocess.run([*fetch, SECTION_UPSTREAM, ref], check=True)
             fetched = subprocess.check_output(
                 [*git, "rev-parse", "FETCH_HEAD^{commit}"], text=True
             ).strip()
