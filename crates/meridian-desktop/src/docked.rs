@@ -573,47 +573,7 @@ impl Docked {
                 self.pending = None;
                 self.feedback = "Cancelled; no purchase or fitting change".into();
             }
-            ui::Request::ConfirmReview(token) => {
-                if self
-                    .pending
-                    .as_ref()
-                    .is_some_and(|review| review.fit_awaiting_presentation)
-                {
-                    return Err("Wait for the Fit review to draw".into());
-                }
-                let pending = self.pending.take().ok_or("No current review")?;
-                if pending.view.token != token || pending.anchor != Anchor::capture(world)? {
-                    self.feedback = "Values changed; open a fresh review".into();
-                    return Ok(());
-                }
-                match pending.intent {
-                    Intent::Route(target) => {
-                        if world.active_route_progress().is_some() {
-                            profile.navigation_route(None)?;
-                        }
-                        self.route = Some(target);
-                        self.feedback = "Destination selected; launch and press J to jump".into();
-                    }
-                    Intent::Recorder(review) => self.feedback = profile.recorder(review)?,
-                    Intent::Relief(review) => self.feedback = profile.field_relief(review)?,
-                    Intent::Repair(review) => self.feedback = profile.repair_loan(review)?,
-                    Intent::Clinic(review) => self.feedback = profile.clinic(review)?,
-                    Intent::Change(action) => {
-                        self.feedback = profile.command(action)?;
-                        self.remember_stored_fit(&profile.world, action);
-                        if matches!(
-                            action,
-                            Action::Module(ModuleAction::Dispatch(_) | ModuleAction::Bonded(_))
-                        ) {
-                            // Publishing a dispatch replaces the offers with contacts, or vice versa.
-                            self.screens.reset_equipment_selection();
-                            if let Err(error) = self.open_freight_board(profile, true) {
-                                self.feedback.push_str(&format!(" | {error}"));
-                            }
-                        }
-                    }
-                }
-            }
+            ui::Request::ConfirmReview(token) => self.confirm_station_review(profile, token)?,
             ui::Request::SetNavigationRoute(plan) => {
                 self.feedback = profile.navigation_route(Some(&plan))?;
                 self.route = None;
@@ -643,140 +603,10 @@ impl Docked {
                     station_services::Command::RefillFuel,
                 ))?;
             }
-            ui::Request::ReviewRecorder(cancel) => {
-                use meridian_core::RecorderAction;
-                if self.screen() != ui::Screen::System
-                    || self.screens.selected_system()
-                        != meridian_core::navigation::SystemId::CEDAMAR
-                {
-                    return Err("Select the current Cedamar orbital".into());
-                }
-                let action = if cancel {
-                    RecorderAction::Cancel
-                } else if world.recorder_permitted() {
-                    RecorderAction::Receive
-                } else {
-                    RecorderAction::Permit
-                };
-                let review = world.review_recorder(action)?;
-                let title = match action {
-                    RecorderAction::Permit => "SENN / accept depot retrieval permission",
-                    RecorderAction::Receive => "SENN / return original depot property",
-                    RecorderAction::Cancel => "SENN / cancel and return held property",
-                };
-                return self.review(world,Intent::Recorder(review),title,vec!["CDR-001 • one protected tonne • Cedamar–Celalen–Cedamar • 650 CR".into(),"Select CDR-001 in front view and hold its surface at 250–1,500 m. Then fly a slow pass with the recorder below the nose.".into()]);
-            }
-            ui::Request::ReviewRelief => {
-                if self.screen() != ui::Screen::System
-                    || world
-                        .current_dock_context()
-                        .is_none_or(|d| d.system() != self.screens.selected_system())
-                {
-                    return Err("Open System at the current relief station".into());
-                }
-                let review = world.review_field_relief_desk()?;
-                let title = match review.action {
-                    meridian_core::ReliefAction::Collect => "Collect four original tonnes",
-                    meridian_core::ReliefAction::Return => "Return the four original materials",
-                    meridian_core::ReliefAction::Install => "Install original regulator materials",
-                    meridian_core::ReliefAction::Receive => {
-                        "Receive the current engineer's inspection"
-                    }
-                };
-                let route = review
-                    .route
-                    .iter()
-                    .map(|s| format!("G01-S{:03}", s.system))
-                    .collect::<Vec<_>>()
-                    .join(" → ");
-                let details = vec![
-                    format!(
-                        "Consignment {} of 2 | four serialised one-tonne originals",
-                        review.batch
-                    ),
-                    route,
-                    "Each installed regulator restores 10 energy per second at Dhole Haven.".into(),
-                    format!(
-                        "{} CR on engineer reception | H0 | no deadline",
-                        review.payment_tenths / 10
-                    ),
-                ];
-                return self.review(world, Intent::Relief(review), title, details);
-            }
+            ui::Request::ReviewRecorder(cancel) => self.review_recorder_desk(world, cancel)?,
+            ui::Request::ReviewRelief => self.review_relief_desk(world)?,
             ui::Request::ReviewClinic | ui::Request::ReviewSeeds | ui::Request::ReviewRepair => {
-                if self.screen() != ui::Screen::System
-                    || world
-                        .current_dock_context()
-                        .is_none_or(|dock| dock.system() != self.screens.selected_system())
-                {
-                    return Err("Open the service at the current main orbital".into());
-                }
-                if matches!(request, ui::Request::ReviewRepair) {
-                    let review = world.review_repair_desk()?;
-                    let title = match review.action {
-                        meridian_core::RepairAction::Collect => "Collect failed controller",
-                        meridian_core::RepairAction::Restore(_) => "Repair original relay",
-                        meridian_core::RepairAction::Return(_) => "Return serviced controller",
-                    };
-                    return self.review(
-                        world,
-                        Intent::Repair(review),
-                        title,
-                        vec![
-                            format!(
-                                "Cedamar repair unit {} of 6 | 2 tonnes | transport only",
-                                review.serial
-                            ),
-                            "Original owner: Cedamar. Workshop: Celalen main orbital.".into(),
-                            "No deposit, workshop fee or deadline. Owner pays 610 CR on return."
-                                .into(),
-                        ],
-                    );
-                }
-                if matches!(request, ui::Request::ReviewSeeds) {
-                    let review = world.review_seed_desk()?;
-                    let title = match review.action {
-                        meridian_core::ClinicAction::Collect => {
-                            "Accept release from Custodian Lysa Verin"
-                        }
-                        meridian_core::ClinicAction::VerifyArrival(_) => {
-                            "Confirm arrival at Cedamar seed bank"
-                        }
-                        meridian_core::ClinicAction::Receive(_) => {
-                            "Hand the seed lot to Custodian Oren Hale"
-                        }
-                    };
-                    return self.review(world,Intent::Clinic(review),title,vec![
-                        format!("Celalen seed bank | lot {} of 6 | 3 tonnes",review.serial),
-                        "Lysa Verin releases each lot. Oren Hale receives it at Cedamar main orbital.".into(),
-                        format!("Integrity: {} armed-flight seconds remaining",review.remaining_ticks.div_ceil(60)),
-                        "605 CR on receipt (510 + 95 for one leg).".into(),
-                    ]);
-                }
-                let review = world.review_clinic_desk()?;
-                let stage = match review.action {
-                    meridian_core::ClinicAction::Collect => "Collect original sealed sample",
-                    meridian_core::ClinicAction::VerifyArrival(_) => "Verify this sample's arrival",
-                    meridian_core::ClinicAction::Receive(_) => "Hand this sample to the clinic",
-                };
-                self.review(
-                    world,
-                    Intent::Clinic(review),
-                    stage,
-                    vec![
-                        format!(
-                            "Cedamar sample {} of 6 | one protected tonne",
-                            review.serial
-                        ),
-                        "Celalen main orbital | hazard tier 0 | no passenger berth".into(),
-                        format!(
-                            "Integrity: {} armed-flight seconds left",
-                            review.remaining_ticks.div_ceil(60)
-                        ),
-                        "405 CR at qualifying reception (320 + 85 for one leg).".into(),
-                        "A spoiled or lost sample earns no fee. Stock is finite.".into(),
-                    ],
-                )?;
+                self.review_wayfarer_desk(world, request)?
             }
             ui::Request::ReviewRoute(target) => {
                 let (distance, fuel) = direct_leg(world, target)?;
@@ -797,64 +627,7 @@ impl Docked {
                 commodity,
                 buy,
                 quantity,
-            } => {
-                let quote = world
-                    .commodity_quote(commodity)
-                    .ok_or("No current commodity offer")?;
-                let definition = commodity
-                    .definition()
-                    .map_err(crate::market::content_error)?;
-                let price = if buy {
-                    quote.ask_tenths
-                } else {
-                    quote.bid_tenths
-                };
-                let command = station_services::CommodityTrade {
-                    commodity,
-                    quantity,
-                    side: if buy {
-                        station_services::TradeSide::Buy
-                    } else {
-                        station_services::TradeSide::Sell
-                    },
-                };
-                let total = u64::from(price)
-                    .checked_mul(quantity)
-                    .ok_or("Trade total is too large")?;
-                let cash = world.credits_tenths().ok_or("No commander wallet")?;
-                let credited = total.min(u64::from(u32::MAX - cash));
-                let settlement = if buy {
-                    format!("Pay {}.{} CR in total", total / 10, total % 10)
-                } else {
-                    format!(
-                        "Gross {}.{} CR; actual credit {}.{} CR",
-                        total / 10,
-                        total % 10,
-                        credited / 10,
-                        credited % 10
-                    )
-                };
-                self.review(
-                    world,
-                    Intent::Change(Action::CommodityTrade(command)),
-                    if buy {
-                        "Buy commodity"
-                    } else {
-                        "Sell commodity"
-                    },
-                    vec![
-                        format!(
-                            "{}: {quantity} {} | {}.{} CR each",
-                            definition.name,
-                            definition.unit.symbol(),
-                            price / 10,
-                            price % 10
-                        ),
-                        settlement,
-                        "Confirm trades all requested units or none".into(),
-                    ],
-                )?;
-            }
+            } => self.review_commodity(world, commodity, buy, quantity)?,
             ui::Request::InspectEquipmentSlot(slot) => {
                 let panel = equipment_panel(world, &self.slot, &self.feedback)?;
                 if !panel.slots.iter().any(|s| s.id == slot && s.available) {
@@ -890,6 +663,255 @@ impl Docked {
         }
         Ok(())
     }
+    fn current_system_service_visible(&self, world: &World) -> bool {
+        self.screen() == ui::Screen::System
+            && world
+                .current_dock_context()
+                .is_some_and(|dock| dock.system() == self.screens.selected_system())
+    }
+
+    fn confirm_station_review(&mut self, profile: &mut Profile, token: u64) -> Result<(), String> {
+        let world = &profile.world;
+        if self
+            .pending
+            .as_ref()
+            .is_some_and(|review| review.fit_awaiting_presentation)
+        {
+            return Err("Wait for the Fit review to draw".into());
+        }
+        let pending = self.pending.take().ok_or("No current review")?;
+        if pending.view.token != token || pending.anchor != Anchor::capture(world)? {
+            self.feedback = "Values changed; open a fresh review".into();
+            return Ok(());
+        }
+        match pending.intent {
+            Intent::Route(target) => {
+                if world.active_route_progress().is_some() {
+                    profile.navigation_route(None)?;
+                }
+                self.route = Some(target);
+                self.feedback = "Destination selected; launch and press J to jump".into();
+            }
+            Intent::Recorder(review) => self.feedback = profile.recorder(review)?,
+            Intent::Relief(review) => self.feedback = profile.field_relief(review)?,
+            Intent::Repair(review) => self.feedback = profile.repair_loan(review)?,
+            Intent::Clinic(review) => self.feedback = profile.clinic(review)?,
+            Intent::Change(action) => {
+                self.feedback = profile.command(action)?;
+                self.remember_stored_fit(&profile.world, action);
+                if matches!(
+                    action,
+                    Action::Module(ModuleAction::Dispatch(_) | ModuleAction::Bonded(_))
+                ) {
+                    // Publishing a dispatch replaces the offers with contacts, or vice versa.
+                    self.screens.reset_equipment_selection();
+                    if let Err(error) = self.open_freight_board(profile, true) {
+                        self.feedback.push_str(&format!(" | {error}"));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn review_recorder_desk(&mut self, world: &World, cancel: bool) -> Result<(), String> {
+        use meridian_core::RecorderAction;
+        if self.screen() != ui::Screen::System
+            || self.screens.selected_system() != meridian_core::navigation::SystemId::CEDAMAR
+        {
+            return Err("Select the current Cedamar orbital".into());
+        }
+        let action = if cancel {
+            RecorderAction::Cancel
+        } else if world.recorder_permitted() {
+            RecorderAction::Receive
+        } else {
+            RecorderAction::Permit
+        };
+        let review = world.review_recorder(action)?;
+        let title = match action {
+            RecorderAction::Permit => "SENN / accept depot retrieval permission",
+            RecorderAction::Receive => "SENN / return original depot property",
+            RecorderAction::Cancel => "SENN / cancel and return held property",
+        };
+        self.review(world,Intent::Recorder(review),title,vec!["CDR-001 • one protected tonne • Cedamar–Celalen–Cedamar • 650 CR".into(),"Select CDR-001 in front view and hold its surface at 250–1,500 m. Then fly a slow pass with the recorder below the nose.".into()])
+    }
+
+    fn review_relief_desk(&mut self, world: &World) -> Result<(), String> {
+        if !self.current_system_service_visible(world) {
+            return Err("Open System at the current relief station".into());
+        }
+        let review = world.review_field_relief_desk()?;
+        let title = match review.action {
+            meridian_core::ReliefAction::Collect => "Collect four original tonnes",
+            meridian_core::ReliefAction::Return => "Return the four original materials",
+            meridian_core::ReliefAction::Install => "Install original regulator materials",
+            meridian_core::ReliefAction::Receive => "Receive the current engineer's inspection",
+        };
+        let route = review
+            .route
+            .iter()
+            .map(|s| format!("G01-S{:03}", s.system))
+            .collect::<Vec<_>>()
+            .join(" → ");
+        let details = vec![
+            format!(
+                "Consignment {} of 2 | four serialised one-tonne originals",
+                review.batch
+            ),
+            route,
+            "Each installed regulator restores 10 energy per second at Dhole Haven.".into(),
+            format!(
+                "{} CR on engineer reception | H0 | no deadline",
+                review.payment_tenths / 10
+            ),
+        ];
+        self.review(world, Intent::Relief(review), title, details)
+    }
+
+    fn review_wayfarer_desk(&mut self, world: &World, request: ui::Request) -> Result<(), String> {
+        if !self.current_system_service_visible(world) {
+            return Err("Open the service at the current main orbital".into());
+        }
+        if matches!(request, ui::Request::ReviewRepair) {
+            let review = world.review_repair_desk()?;
+            let title = match review.action {
+                meridian_core::RepairAction::Collect => "Collect failed controller",
+                meridian_core::RepairAction::Restore(_) => "Repair original relay",
+                meridian_core::RepairAction::Return(_) => "Return serviced controller",
+            };
+            return self.review(
+                world,
+                Intent::Repair(review),
+                title,
+                vec![
+                    format!(
+                        "Cedamar repair unit {} of 6 | 2 tonnes | transport only",
+                        review.serial
+                    ),
+                    "Original owner: Cedamar. Workshop: Celalen main orbital.".into(),
+                    "No deposit, workshop fee or deadline. Owner pays 610 CR on return.".into(),
+                ],
+            );
+        }
+        if matches!(request, ui::Request::ReviewSeeds) {
+            let review = world.review_seed_desk()?;
+            let title = match review.action {
+                meridian_core::ClinicAction::Collect => "Accept release from Custodian Lysa Verin",
+                meridian_core::ClinicAction::VerifyArrival(_) => {
+                    "Confirm arrival at Cedamar seed bank"
+                }
+                meridian_core::ClinicAction::Receive(_) => {
+                    "Hand the seed lot to Custodian Oren Hale"
+                }
+            };
+            return self.review(
+                world,
+                Intent::Clinic(review),
+                title,
+                vec![
+                    format!("Celalen seed bank | lot {} of 6 | 3 tonnes", review.serial),
+                    "Lysa Verin releases each lot. Oren Hale receives it at Cedamar main orbital."
+                        .into(),
+                    format!(
+                        "Integrity: {} armed-flight seconds remaining",
+                        review.remaining_ticks.div_ceil(60)
+                    ),
+                    "605 CR on receipt (510 + 95 for one leg).".into(),
+                ],
+            );
+        }
+        let review = world.review_clinic_desk()?;
+        let stage = match review.action {
+            meridian_core::ClinicAction::Collect => "Collect original sealed sample",
+            meridian_core::ClinicAction::VerifyArrival(_) => "Verify this sample's arrival",
+            meridian_core::ClinicAction::Receive(_) => "Hand this sample to the clinic",
+        };
+        self.review(
+            world,
+            Intent::Clinic(review),
+            stage,
+            vec![
+                format!(
+                    "Cedamar sample {} of 6 | one protected tonne",
+                    review.serial
+                ),
+                "Celalen main orbital | hazard tier 0 | no passenger berth".into(),
+                format!(
+                    "Integrity: {} armed-flight seconds left",
+                    review.remaining_ticks.div_ceil(60)
+                ),
+                "405 CR at qualifying reception (320 + 85 for one leg).".into(),
+                "A spoiled or lost sample earns no fee. Stock is finite.".into(),
+            ],
+        )
+    }
+
+    fn review_commodity(
+        &mut self,
+        world: &World,
+        commodity: station_services::CommodityId,
+        buy: bool,
+        quantity: u64,
+    ) -> Result<(), String> {
+        let quote = world
+            .commodity_quote(commodity)
+            .ok_or("No current commodity offer")?;
+        let definition = commodity
+            .definition()
+            .map_err(crate::market::content_error)?;
+        let price = if buy {
+            quote.ask_tenths
+        } else {
+            quote.bid_tenths
+        };
+        let command = station_services::CommodityTrade {
+            commodity,
+            quantity,
+            side: if buy {
+                station_services::TradeSide::Buy
+            } else {
+                station_services::TradeSide::Sell
+            },
+        };
+        let total = u64::from(price)
+            .checked_mul(quantity)
+            .ok_or("Trade total is too large")?;
+        let cash = world.credits_tenths().ok_or("No commander wallet")?;
+        let credited = total.min(u64::from(u32::MAX - cash));
+        let settlement = if buy {
+            format!("Pay {}.{} CR in total", total / 10, total % 10)
+        } else {
+            format!(
+                "Gross {}.{} CR; actual credit {}.{} CR",
+                total / 10,
+                total % 10,
+                credited / 10,
+                credited % 10
+            )
+        };
+        self.review(
+            world,
+            Intent::Change(Action::CommodityTrade(command)),
+            if buy {
+                "Buy commodity"
+            } else {
+                "Sell commodity"
+            },
+            vec![
+                format!(
+                    "{}: {quantity} {} | {}.{} CR each",
+                    definition.name,
+                    definition.unit.symbol(),
+                    price / 10,
+                    price % 10
+                ),
+                settlement,
+                "Confirm trades all requested units or none".into(),
+            ],
+        )
+    }
+
     fn review_equipment(
         &mut self,
         world: &World,
