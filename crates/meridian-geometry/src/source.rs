@@ -336,24 +336,7 @@ mod tests {
                         String::new(),
                         &mut b,
                     )?;
-                    let mut expected = std::collections::BTreeSet::new();
-                    for corner in &corners {
-                        if corner.point[2].is_zero() {
-                            expected.insert(corner.point.clone());
-                        }
-                    }
-                    for i in 0..3 {
-                        for j in i + 1..3 {
-                            let p = &corners[i].point;
-                            let q = &corners[j].point;
-                            if (&p[2] * &q[2]).is_negative() {
-                                let weight = &p[2] / (&p[2] - &q[2]);
-                                expected.insert(std::array::from_fn(|k| {
-                                    (integer(1) - &weight) * &p[k] + &weight * &q[k]
-                                }));
-                            }
-                        }
-                    }
+                    let expected = signed_contact_points(&corners);
                     let actual = plane.section(&other, &mut b)?;
                     if x == 0 && y == 0 && z == 0 {
                         assert!(actual.1);
@@ -371,5 +354,27 @@ mod tests {
             }
         }
         Ok(())
+    }
+
+    fn signed_contact_points(corners: &[Vertex; 3]) -> std::collections::BTreeSet<Point3> {
+        let mut expected = std::collections::BTreeSet::new();
+        for corner in corners {
+            if corner.point[2].is_zero() {
+                expected.insert(corner.point.clone());
+            }
+        }
+        for i in 0..3 {
+            for j in i + 1..3 {
+                let p = &corners[i].point;
+                let q = &corners[j].point;
+                if (&p[2] * &q[2]).is_negative() {
+                    let weight = &p[2] / (&p[2] - &q[2]);
+                    expected.insert(std::array::from_fn(|k| {
+                        (integer(1) - &weight) * &p[k] + &weight * &q[k]
+                    }));
+                }
+            }
+        }
+        expected
     }
 }

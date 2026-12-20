@@ -1,5 +1,5 @@
 //! One-sided closed sections, scoped to one original facet's outward plane.
-use super::{Bounds, ComponentBounds, FacetBoundsIndex, log_cost};
+use super::{Bounds, BoundsNode, ComponentBounds, FacetBoundsIndex, log_cost};
 use crate::exact::{add, orient, point, project, scale, sub};
 use crate::{Budget, Facet, Failure, FailureKind, Point2, Segment, integer};
 use num_traits::{Signed, Zero};
@@ -363,20 +363,15 @@ impl FacetBoundsIndex {
                 // A uniform owner is exact metadata about this source range,
                 // including unordered inputs. Excluded owners cannot supply an
                 // outward section; physical cuts remain independently eligible.
-                let owner_allowed = if outward_possible && !owner_known {
-                    if let Some(owner) = node.owner {
-                        if empty_own && owner == face.id().component {
-                            false
-                        } else {
-                            log_cost(owners.len(), b)?;
-                            owners.contains_key(&owner)
-                        }
-                    } else {
-                        true
-                    }
-                } else {
-                    outward_possible
-                };
+                let excluded = empty_own.then_some(face.id().component);
+                let owner_allowed = admits_outward_owner(
+                    outward_possible,
+                    owner_known,
+                    node.owner,
+                    excluded,
+                    owners,
+                    b,
+                )?;
                 let owner_known = owner_known || node.owner.is_some();
                 let outward_possible =
                     outward_possible && owner_allowed && plane.meets(&node.bounds, b)?;
@@ -387,29 +382,14 @@ impl FacetBoundsIndex {
                     pending.push((right, physical_possible, outward_possible, owner_known));
                     pending.push((left, physical_possible, outward_possible, owner_known));
                 } else {
-                    for position in node.start..node.end {
-                        b.step(1)?;
-                        let ordinal = self.source_ordinal(position);
-                        let bounds = &self.facets[ordinal];
-                        let physical = physical_possible && finite.meets(bounds, b)?;
-                        let outward = if outward_possible
-                            && !(empty_own
-                                && originals[ordinal].id().component == face.id().component)
-                        {
-                            let owner_allowed = if node.owner.is_some() {
-                                true
-                            } else {
-                                log_cost(owners.len(), b)?;
-                                owners.contains_key(&originals[ordinal].id().component)
-                            };
-                            owner_allowed && plane.meets(bounds, b)?
-                        } else {
-                            false
-                        };
-                        if physical || outward {
-                            result.push((ordinal, physical, outward));
-                        }
-                    }
+                    let selection = SectionLeaf {
+                        physical_possible,
+                        outward_possible,
+                        finite,
+                        owners,
+                        originals,
+                    };
+                    self.append_support_leaf(node, selection, &mut result, &plane, excluded, b)?;
                 }
             }
             self.source_order(result, 3, |record| record.0, b)
@@ -440,16 +420,14 @@ impl FacetBoundsIndex {
                 // A uniform owner is exact metadata about this source range,
                 // including unordered inputs. Excluded owners cannot supply an
                 // outward section; physical cuts remain independently eligible.
-                let owner_allowed = if outward_possible && !owner_known {
-                    if let Some(owner) = node.owner {
-                        log_cost(owners.len(), b)?;
-                        owners.contains_key(&owner)
-                    } else {
-                        true
-                    }
-                } else {
-                    outward_possible
-                };
+                let owner_allowed = admits_outward_owner(
+                    outward_possible,
+                    owner_known,
+                    node.owner,
+                    None,
+                    owners,
+                    b,
+                )?;
                 let owner_known = owner_known || node.owner.is_some();
                 let outward_possible =
                     outward_possible && owner_allowed && plane.meets(&node.bounds, b)?;
@@ -460,32 +438,127 @@ impl FacetBoundsIndex {
                     pending.push((right, physical_possible, outward_possible, owner_known));
                     pending.push((left, physical_possible, outward_possible, owner_known));
                 } else {
-                    for position in node.start..node.end {
-                        b.step(1)?;
-                        let ordinal = self.source_ordinal(position);
-                        let bounds = &self.facets[ordinal];
-                        let physical = physical_possible && finite.meets(bounds, b)?;
-                        let outward = if outward_possible {
-                            let owner_allowed = if node.owner.is_some() {
-                                true
-                            } else {
-                                log_cost(owners.len(), b)?;
-                                owners.contains_key(&originals[ordinal].id().component)
-                            };
-                            owner_allowed
-                                && b.with_retained(96, |b| distances.outward(ordinal, b))?
-                        } else {
-                            false
-                        };
-                        if physical || outward {
-                            result.push((ordinal, physical, outward));
-                        }
-                    }
+                    let selection = SectionLeaf {
+                        physical_possible,
+                        outward_possible,
+                        finite,
+                        owners,
+                        originals,
+                    };
+                    self.append_cached_leaf(node, selection, &mut result, distances, b)?;
                 }
             }
             self.source_order(result, 3, |record| record.0, b)
         })
     }
+
+    #[cfg(test)]
+    fn append_support_leaf(
+        &self,
+        node: &BoundsNode,
+        selection: SectionLeaf<'_>,
+        result: &mut Vec<(usize, bool, bool)>,
+        plane: &OutwardPlane<'_>,
+        excluded: Option<u32>,
+        b: &mut Budget,
+    ) -> Result<(), Failure> {
+        let SectionLeaf {
+            physical_possible,
+            outward_possible,
+            finite,
+            owners,
+            originals,
+        } = selection;
+        for position in node.start..node.end {
+            b.step(1)?;
+            let ordinal = self.source_ordinal(position);
+            let bounds = &self.facets[ordinal];
+            let physical = physical_possible && finite.meets(bounds, b)?;
+            let outward = if outward_possible && excluded != Some(originals[ordinal].id().component)
+            {
+                let owner_allowed = if node.owner.is_some() {
+                    true
+                } else {
+                    log_cost(owners.len(), b)?;
+                    owners.contains_key(&originals[ordinal].id().component)
+                };
+                owner_allowed && plane.meets(bounds, b)?
+            } else {
+                false
+            };
+            if physical || outward {
+                result.push((ordinal, physical, outward));
+            }
+        }
+        Ok(())
+    }
+
+    fn append_cached_leaf(
+        &self,
+        node: &BoundsNode,
+        selection: SectionLeaf<'_>,
+        result: &mut Vec<(usize, bool, bool)>,
+        distances: &mut vertex_distances::Plane<'_, '_, '_>,
+        b: &mut Budget,
+    ) -> Result<(), Failure> {
+        let SectionLeaf {
+            physical_possible,
+            outward_possible,
+            finite,
+            owners,
+            originals,
+        } = selection;
+        for position in node.start..node.end {
+            b.step(1)?;
+            let ordinal = self.source_ordinal(position);
+            let bounds = &self.facets[ordinal];
+            let physical = physical_possible && finite.meets(bounds, b)?;
+            let outward = if outward_possible {
+                let owner_allowed = if node.owner.is_some() {
+                    true
+                } else {
+                    log_cost(owners.len(), b)?;
+                    owners.contains_key(&originals[ordinal].id().component)
+                };
+                owner_allowed && b.with_retained(96, |b| distances.outward(ordinal, b))?
+            } else {
+                false
+            };
+            if physical || outward {
+                result.push((ordinal, physical, outward));
+            }
+        }
+        Ok(())
+    }
+}
+
+struct SectionLeaf<'a> {
+    physical_possible: bool,
+    outward_possible: bool,
+    finite: &'a Bounds,
+    owners: &'a BTreeMap<u32, Vec<Segment>>,
+    originals: &'a [Facet],
+}
+
+fn admits_outward_owner(
+    outward_possible: bool,
+    owner_known: bool,
+    owner: Option<u32>,
+    excluded: Option<u32>,
+    owners: &BTreeMap<u32, Vec<Segment>>,
+    b: &mut Budget,
+) -> Result<bool, Failure> {
+    if !outward_possible || owner_known {
+        return Ok(outward_possible);
+    }
+    let Some(owner) = owner else {
+        return Ok(true);
+    };
+    if Some(owner) == excluded {
+        return Ok(false);
+    }
+    log_cost(owners.len(), b)?;
+    Ok(owners.contains_key(&owner))
 }
 
 pub(super) type JointSection = (Vec<[crate::Point3; 2]>, bool, Option<Segment>);
@@ -600,88 +673,14 @@ fn joint_section_source_admitted(
         b.step(1)?;
         distances.push(face.distance(&vertex.point));
     }
-    if distances.iter().all(Zero::is_zero) {
-        let edges = if physical {
-            (0..3)
-                .map(|i| {
-                    [
-                        other.vertices()[i].point.clone(),
-                        other.vertices()[(i + 1) % 3].point.clone(),
-                    ]
-                })
-                .collect()
-        } else {
-            Vec::new()
-        };
-        return Ok((edges, true, None));
-    }
-    b.step(1)?;
-    let signs: [(bool, bool); 3] =
-        std::array::from_fn(|i| (distances[i].is_positive(), distances[i].is_zero()));
-    let uniform = if physical {
-        signs.iter().all(|(positive, _)| *positive)
-            || signs.iter().all(|(positive, zero)| !positive && !zero)
-    } else {
-        signs.iter().all(|(positive, _)| *positive) || signs.iter().all(|(positive, _)| !positive)
-    };
-    if uniform {
-        return Ok((Vec::new(), false, None));
-    }
-    let mut hits = std::collections::BTreeSet::new();
-    let mut limiting = Vec::with_capacity(2);
-    for i in 0..3 {
-        b.step(1)?;
-        let j = (i + 1) % 3;
-        if physical && signs[i].1 {
-            hits.insert(other.vertices()[i].point.clone());
-        }
-        let original_crossing = physical && !signs[i].1 && !signs[j].1 && signs[i].0 != signs[j].0;
-        let outward_crossing = outward && signs[i].0 != signs[j].0;
-        if !original_crossing && !outward_crossing {
-            continue;
-        }
-        let hit = if signs[i].1 {
-            other.vertices()[i].point.clone()
-        } else if signs[j].1 {
-            other.vertices()[j].point.clone()
-        } else {
-            let t = &distances[i] / (&distances[i] - &distances[j]);
-            add(
-                &other.vertices()[i].point,
-                &scale(
-                    &sub(&other.vertices()[j].point, &other.vertices()[i].point),
-                    &t,
-                ),
-            )
-        };
-        point(&hit, b)?;
-        if original_crossing {
-            hits.insert(hit.clone());
-        }
-        if outward_crossing {
-            limiting.push(project(&hit, face.axis()));
-        }
-    }
-    let physical = if physical {
-        b.step(hits.len() as u64)?;
-        match (hits.first(), hits.last()) {
-            (Some(a), Some(c)) => vec![[a.clone(), c.clone()]],
-            _ => Vec::new(),
-        }
-    } else {
-        Vec::new()
-    };
-    let limiting = match limiting.as_slice() {
-        [] => None,
-        [a, c] => Some([a.clone(), c.clone()]),
-        _ => {
-            return Err(b.fail(
-                FailureKind::UncertifiedContact,
-                "one-sided triangle has incomplete section",
-            ));
-        }
-    };
-    Ok((physical, false, limiting))
+    joint_section_distances_admitted(
+        face,
+        other,
+        physical,
+        outward,
+        [&distances[0], &distances[1], &distances[2]],
+        b,
+    )
 }
 
 fn joint_section_distances(
@@ -744,20 +743,7 @@ fn joint_section_distances_admitted(
         if !original_crossing && !outward_crossing {
             continue;
         }
-        let hit = if signs[i].1 {
-            other.vertices()[i].point.clone()
-        } else if signs[j].1 {
-            other.vertices()[j].point.clone()
-        } else {
-            let t = distances[i] / (distances[i] - distances[j]);
-            add(
-                &other.vertices()[i].point,
-                &scale(
-                    &sub(&other.vertices()[j].point, &other.vertices()[i].point),
-                    &t,
-                ),
-            )
-        };
+        let hit = joint_crossing_point(other, distances, signs, i, j);
         point(&hit, b)?;
         if original_crossing {
             hits.insert(hit.clone());
@@ -786,6 +772,29 @@ fn joint_section_distances_admitted(
         }
     };
     Ok((physical, false, limiting))
+}
+
+fn joint_crossing_point(
+    other: &Facet,
+    distances: [&crate::Rational; 3],
+    signs: [(bool, bool); 3],
+    i: usize,
+    j: usize,
+) -> crate::Point3 {
+    if signs[i].1 {
+        other.vertices()[i].point.clone()
+    } else if signs[j].1 {
+        other.vertices()[j].point.clone()
+    } else {
+        let t = distances[i] / (distances[i] - distances[j]);
+        add(
+            &other.vertices()[i].point,
+            &scale(
+                &sub(&other.vertices()[j].point, &other.vertices()[i].point),
+                &t,
+            ),
+        )
+    }
 }
 
 impl Frame {
@@ -1745,46 +1754,47 @@ mod tests {
                 for c in -1..=1 {
                     for d in -1..=1 {
                         let other = triangle([[0, 0, a], [2, 0, c], [0, 2, d]], 0, 0)?;
-                        for physical in [false, true] {
-                            for outward in [false, true] {
-                                let mut old = Budget::new(Limits::default())?;
-                                let expected_physical = if physical {
-                                    Some(face.section(&other, &mut old)?)
-                                } else {
-                                    None
-                                };
-                                let expected_outward = if outward {
-                                    limiting_segment(&face, &other, &mut old)?
-                                } else {
-                                    None
-                                };
-                                let mut new = Budget::new(Limits::default())?;
-                                let (segments, coplanar, limiting) = new
-                                    .with_retained(96, |b| {
-                                        joint_section(&face, &other, physical, outward, b)
-                                    })?;
-                                if let Some((expected, same_plane)) = expected_physical {
-                                    assert_eq!(
-                                        segments, expected,
-                                        "physical distances={a},{c},{d}"
-                                    );
-                                    assert_eq!(coplanar, same_plane);
-                                } else {
-                                    assert!(segments.is_empty());
-                                }
-                                assert_eq!(
-                                    limiting, expected_outward,
-                                    "limiting distances={a},{c},{d}"
-                                );
-                                if physical && outward {
-                                    assert!(
-                                        new.operations() < old.operations(),
-                                        "shared calculation must eliminate duplicate charged work"
-                                    );
-                                }
-                            }
-                        }
+                        compare_joint_section_modes(&face, &other, [a, c, d])?;
                     }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn compare_joint_section_modes(
+        face: &Facet,
+        other: &Facet,
+        [a, c, d]: [i64; 3],
+    ) -> Result<(), Failure> {
+        for physical in [false, true] {
+            for outward in [false, true] {
+                let mut old = Budget::new(Limits::default())?;
+                let expected_physical = if physical {
+                    Some(face.section(other, &mut old)?)
+                } else {
+                    None
+                };
+                let expected_outward = if outward {
+                    limiting_segment(face, other, &mut old)?
+                } else {
+                    None
+                };
+                let mut new = Budget::new(Limits::default())?;
+                let (segments, coplanar, limiting) =
+                    new.with_retained(96, |b| joint_section(face, other, physical, outward, b))?;
+                if let Some((expected, same_plane)) = expected_physical {
+                    assert_eq!(segments, expected, "physical distances={a},{c},{d}");
+                    assert_eq!(coplanar, same_plane);
+                } else {
+                    assert!(segments.is_empty());
+                }
+                assert_eq!(limiting, expected_outward, "limiting distances={a},{c},{d}");
+                if physical && outward {
+                    assert!(
+                        new.operations() < old.operations(),
+                        "shared calculation must eliminate duplicate charged work"
+                    );
                 }
             }
         }
