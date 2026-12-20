@@ -152,12 +152,13 @@ pub use weapons::{
     PULSE_COOLDOWN_TICKS, PULSE_RANGE, PulseContact, PulseLaserSnapshot, PulseShot,
 };
 
-use crate::docking::StationPose;
+use crate::docking::{RigidPose, StationPose};
 use crate::freight::g02::{CommanderAccount, FreshCommanderIds, StarterComponent};
 use crate::navigation::{
     CommanderId, CompletedJump, DockContext, DockOrigin, NavigationError, NavigationSnapshot,
     NavigationState, OriginalNavigation, PlayerShipId, SystemId,
 };
+use crate::station::remote_utility::Contact as StationContact;
 use crate::station::{
     DISTANCE_PER_SPEED_UNIT, FlightMode, FlightStart, MotionRefusal, OriginalStationData,
     StationError, flight_pose,
@@ -836,183 +837,160 @@ impl World {
             return Err(StepError::NonFiniteState);
         }
         if self.celestial_blocks_motion(next.position) {
-            let mut stopped = self.state;
-            stopped.tick = next.tick;
-            stopped.speed = 0.0;
-            stopped.motion_refusal = Some(MotionRefusal::CelestialContact);
-            return self.publish_step(
-                stopped,
-                Some(solar::Motion::Stopped {
-                    input,
-                    kind: solar::StopKind::Celestial,
-                }),
+            return self.publish_motion_refusal(
+                next.tick,
+                input,
+                self.state.mode,
+                MotionRefusal::CelestialContact,
+                solar::StopKind::Celestial,
             );
         }
-        if let Some(data) = &self.station_data {
-            let before = flight_pose(self.state.position, self.state.orientation)
-                .ok_or(StepError::NonFiniteState)?;
-            let after =
-                flight_pose(next.position, next.orientation).ok_or(StepError::NonFiniteState)?;
-            let angular_travel = f64::from(
-                input.pitch.abs() * pitch_rate
-                    + input.yaw.abs() * yaw_rate
-                    + input.roll.abs() * roll_rate,
-            ) * f64::from(FIXED_DELTA_SECONDS);
-            if !self.traffic_and_renas_mule_motion_clear(before, after, angular_travel) {
-                let mut stopped = self.state;
-                stopped.tick = next.tick;
-                stopped.speed = 0.0;
-                stopped.motion_refusal = Some(MotionRefusal::NpcContact);
-                let kind = if self.traffic_motion_clear(before, after) {
-                    solar::StopKind::Mule
-                } else {
-                    solar::StopKind::Traffic
-                };
-                return self.publish_step(stopped, Some(solar::Motion::Stopped { input, kind }));
+        let Some(data) = &self.station_data else {
+            return self.publish_step(next, Some(solar::Motion::Active(input)));
+        };
+        let before = flight_pose(self.state.position, self.state.orientation)
+            .ok_or(StepError::NonFiniteState)?;
+        let after =
+            flight_pose(next.position, next.orientation).ok_or(StepError::NonFiniteState)?;
+        let angular_travel = f64::from(
+            input.pitch.abs() * pitch_rate
+                + input.yaw.abs() * yaw_rate
+                + input.roll.abs() * roll_rate,
+        ) * f64::from(FIXED_DELTA_SECONDS);
+        if let Some((reason, kind)) =
+            self.actor_motion_refusal(data, next.tick, before, after, angular_travel)
+        {
+            return self.publish_motion_refusal(next.tick, input, self.state.mode, reason, kind);
+        }
+        let roll_speed = input.roll * roll_rate;
+        let contact = data
+            .station_contact(
+                self.current_utility_present(),
+                before,
+                after,
+                f64::from(next.speed * DISTANCE_PER_SPEED_UNIT),
+                f64::from(roll_speed),
+                angular_travel,
+            )
+            .map_err(|_| StepError::InvalidMode)?;
+        self.publish_station_contact(next, input, roll_speed, angular_travel, contact)
+    }
+
+    fn actor_motion_refusal(
+        &self,
+        data: &OriginalStationData,
+        tick: u64,
+        before: RigidPose,
+        after: RigidPose,
+        angular_travel: f64,
+    ) -> Option<(MotionRefusal, solar::StopKind)> {
+        use solar::StopKind;
+        if !self.traffic_and_renas_mule_motion_clear(before, after, angular_travel) {
+            let kind = if self.traffic_motion_clear(before, after) {
+                StopKind::Mule
+            } else {
+                StopKind::Traffic
+            };
+            return Some((MotionRefusal::NpcContact, kind));
+        }
+        if self.navigation.is_some_and(|nav| {
+            self.induction_actor_blocks_motion(
+                nav.snapshot(0).system,
+                tick,
+                data,
+                before,
+                after,
+                angular_travel,
+            )
+        }) {
+            return Some((MotionRefusal::NpcContact, StopKind::Ark));
+        }
+        if !self.mining_motion_clear(before, after, angular_travel) {
+            return Some((MotionRefusal::AsteroidContact, StopKind::Asteroid));
+        }
+        if self
+            .charter_fixtures()
+            .into_iter()
+            .flatten()
+            .any(|fixture| !fixture.motion_clear(data, before, after, angular_travel))
+        {
+            return Some((
+                MotionRefusal::CharterFixtureContact,
+                StopKind::CharterFixture,
+            ));
+        }
+        if let Some(owner) = self.combat_identity()
+            && !self.recorder_motion_clear(owner.system, tick, data, before, after, angular_travel)
+        {
+            return Some((MotionRefusal::NpcContact, StopKind::RecoveryActor));
+        }
+        if self.combat_identity().is_some_and(|owner| {
+            !self.contract_sweep_clear(
+                data,
+                owner.system,
+                self.state.tick,
+                before,
+                after,
+                angular_travel,
+            )
+        }) {
+            return Some((MotionRefusal::NpcContact, StopKind::ContractFixture));
+        }
+        None
+    }
+
+    fn publish_motion_refusal(
+        &mut self,
+        tick: u64,
+        input: FlightInput,
+        mode: FlightMode,
+        reason: MotionRefusal,
+        kind: solar::StopKind,
+    ) -> Result<(), StepError> {
+        let mut stopped = self.state;
+        stopped.tick = tick;
+        stopped.speed = 0.0;
+        stopped.mode = mode;
+        stopped.motion_refusal = Some(reason);
+        self.publish_step(stopped, Some(solar::Motion::Stopped { input, kind }))
+    }
+
+    fn publish_station_contact(
+        &mut self,
+        mut next: Snapshot,
+        input: FlightInput,
+        roll_speed: f32,
+        angular_travel: f64,
+        contact: StationContact,
+    ) -> Result<(), StepError> {
+        let active_motion = Some(solar::Motion::Active(input));
+        match contact {
+            StationContact::Enter(origin) => {
+                let sweep =
+                    remote_utility::Sweep::capture(self.state, next, roll_speed, angular_travel);
+                next.mode = FlightMode::Docked;
+                next.speed = 0.0;
+                self.publish_station_step(next, active_motion, Some((origin, sweep)))
             }
-            if self.navigation.is_some_and(|nav| {
-                self.induction_actor_blocks_motion(
-                    nav.snapshot(0).system,
-                    next.tick,
-                    data,
-                    before,
-                    after,
-                    angular_travel,
-                )
-            }) {
-                let mut stopped = self.state;
-                stopped.tick = next.tick;
-                stopped.speed = 0.0;
-                stopped.motion_refusal = Some(MotionRefusal::NpcContact);
-                return self.publish_step(
-                    stopped,
-                    Some(solar::Motion::Stopped {
-                        input,
-                        kind: solar::StopKind::Ark,
-                    }),
-                );
-            }
-            if !self.mining_motion_clear(before, after, angular_travel) {
-                let mut stopped = self.state;
-                stopped.tick = next.tick;
-                stopped.speed = 0.0;
-                stopped.motion_refusal = Some(MotionRefusal::AsteroidContact);
-                return self.publish_step(
-                    stopped,
-                    Some(solar::Motion::Stopped {
-                        input,
-                        kind: solar::StopKind::Asteroid,
-                    }),
-                );
-            }
-            if self
-                .charter_fixtures()
-                .into_iter()
-                .flatten()
-                .any(|fixture| !fixture.motion_clear(data, before, after, angular_travel))
-            {
-                let mut stopped = self.state;
-                stopped.tick = next.tick;
-                stopped.speed = 0.0;
-                stopped.motion_refusal = Some(MotionRefusal::CharterFixtureContact);
-                return self.publish_step(
-                    stopped,
-                    Some(solar::Motion::Stopped {
-                        input,
-                        kind: solar::StopKind::CharterFixture,
-                    }),
-                );
-            }
-            if let Some(owner) = self.combat_identity()
-                && !self.recorder_motion_clear(
-                    owner.system,
-                    next.tick,
-                    data,
-                    before,
-                    after,
-                    angular_travel,
-                )
-            {
-                let mut stopped = self.state;
-                stopped.tick = next.tick;
-                stopped.speed = 0.;
-                stopped.motion_refusal = Some(MotionRefusal::NpcContact);
-                return self.publish_step(
-                    stopped,
-                    Some(solar::Motion::Stopped {
-                        input,
-                        kind: solar::StopKind::RecoveryActor,
-                    }),
-                );
-            }
-            if self.combat_identity().is_some_and(|owner| {
-                !self.contract_sweep_clear(
-                    data,
-                    owner.system,
-                    self.state.tick,
-                    before,
-                    after,
-                    angular_travel,
-                )
-            }) {
-                let mut stopped = self.state;
-                stopped.tick = next.tick;
-                stopped.speed = 0.0;
-                stopped.motion_refusal = Some(MotionRefusal::NpcContact);
-                return self.publish_step(
-                    stopped,
-                    Some(solar::Motion::Stopped {
-                        input,
-                        kind: solar::StopKind::ContractFixture,
-                    }),
-                );
-            }
-            use crate::station::remote_utility::Contact;
-            let utility = self.current_utility_present();
-            let contact = data
-                .station_contact(
-                    utility,
-                    before,
-                    after,
-                    f64::from(next.speed * DISTANCE_PER_SPEED_UNIT),
-                    f64::from(input.roll * roll_rate),
-                    angular_travel,
-                )
-                .map_err(|_| StepError::InvalidMode)?;
-            match contact {
-                Contact::Enter(origin) => {
-                    let sweep = remote_utility::Sweep::capture(
-                        self.state,
-                        next,
-                        input.roll * roll_rate,
-                        angular_travel,
-                    );
-                    next.mode = FlightMode::Docked;
-                    next.speed = 0.0;
-                    return self.publish_station_step(
-                        next,
-                        Some(solar::Motion::Active(input)),
-                        Some((origin, sweep)),
-                    );
-                }
-                Contact::Obstruction | Contact::UnsafeEntry => {
-                    let (reason, kind) = if contact == Contact::Obstruction {
-                        (MotionRefusal::StationContact, solar::StopKind::Station)
-                    } else {
-                        (MotionRefusal::EntryConditions, solar::StopKind::Entry)
-                    };
-                    let mut stopped = self.state;
-                    stopped.tick = next.tick;
-                    stopped.speed = 0.0;
-                    stopped.mode = FlightMode::Flight;
-                    stopped.motion_refusal = Some(reason);
-                    return self
-                        .publish_step(stopped, Some(solar::Motion::Stopped { input, kind }));
-                }
-                Contact::Clear => next.mode = FlightMode::Flight,
+            StationContact::Obstruction => self.publish_motion_refusal(
+                next.tick,
+                input,
+                FlightMode::Flight,
+                MotionRefusal::StationContact,
+                solar::StopKind::Station,
+            ),
+            StationContact::UnsafeEntry => self.publish_motion_refusal(
+                next.tick,
+                input,
+                FlightMode::Flight,
+                MotionRefusal::EntryConditions,
+                solar::StopKind::Entry,
+            ),
+            StationContact::Clear => {
+                next.mode = FlightMode::Flight;
+                self.publish_step(next, active_motion)
             }
         }
-        self.publish_step(next, Some(solar::Motion::Active(input)))
     }
 
     fn celestial_blocks_motion(&self, position: [f32; 3]) -> bool {
