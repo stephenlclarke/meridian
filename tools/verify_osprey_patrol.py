@@ -2,14 +2,8 @@
 
 import sys
 
-from prepare_osprey_patrol import INTEGRATION, ORIGINAL, collision_inputs, encode_json, load_source, prepare, require
-from hull_candidate_replay import (
-    CandidateInventory,
-    section as section,
-    verify_candidate,
-    verify_contacts,
-    verify_routes,
-)
+import prepare_osprey_patrol as source
+from hull_candidate_replay import CandidateInventory, section as section, verify_original_routes
 
 OVERLAPS = {(0, 21),
  (0, 22),
@@ -46,21 +40,8 @@ ROUTES = {"dorsal", "ventral", "port-outboard", "starboard-outboard",
 
 
 def verify():
-    _, _, _, source_models, bindings = load_source()
-    _, _, _, _, names, scaled = collision_inputs()
-    streams = prepare()
-    for name in ("source.vertices", "source-triangles.bin", "source-piece-membership.bin"):
-        require((ORIGINAL / name).read_bytes() == streams[name], f"changed SH154 proof input: {name}")
-    owners = bindings[1:]
-    fixed, wells, arcs = verify_candidate(
-        ORIGINAL / "GENERATED-COLLISION.json", source_models[1:], owners, INVENTORY, HULL
-    )
-    scaled_models = [model for model, _ in scaled[1:]]
-    contacts = verify_contacts(INTEGRATION, scaled_models, owners, OVERLAPS, HULL)
-    clearance = verify_routes(INTEGRATION / "CONTACT-CANDIDATE.json", names, scaled, ROUTES, HULL)
-    return {"clearanceMillimetres": clearance, "originalOverlaps": contacts,
-            "unchangedNativeParts": fixed, "recessedNativeWells": wells, "retainedArcs": arcs}
+    return verify_original_routes(source, "SH154", HULL, INVENTORY, OVERLAPS, ROUTES)
 
 
 if __name__ == "__main__":
-    sys.stdout.buffer.write(encode_json(verify()))
+    sys.stdout.buffer.write(source.encode_json(verify()))

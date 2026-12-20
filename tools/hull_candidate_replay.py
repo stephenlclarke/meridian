@@ -40,6 +40,30 @@ def verify_routes(path, names, scaled, expected_names, hull):
     return guarded
 
 
+def verify_original_routes(source, source_id, hull, inventory, overlaps, routes):
+    _, _, _, models, bindings = source.load_source()
+    _, _, _, _, names, scaled = source.collision_inputs()
+    streams = source.prepare()
+    for name in ("source.vertices", "source-triangles.bin", "source-piece-membership.bin"):
+        require((source.ORIGINAL / name).read_bytes() == streams[name],
+                f"changed {source_id} proof input: {name}")
+
+    owners = bindings[1:]
+    fixed, wells, arcs = verify_candidate(
+        source.ORIGINAL / "GENERATED-COLLISION.json", models[1:], owners, inventory, hull
+    )
+    scaled_models = [model for model, _ in scaled[1:]]
+    contacts = verify_contacts(source.INTEGRATION, scaled_models, owners, overlaps, hull)
+    clearance = verify_routes(source.INTEGRATION / "CONTACT-CANDIDATE.json", names, scaled, routes, hull)
+    return {
+        "clearanceMillimetres": clearance,
+        "originalOverlaps": contacts,
+        "unchangedNativeParts": fixed,
+        "recessedNativeWells": wells,
+        "retainedArcs": arcs,
+    }
+
+
 def section(model, owner):
     start = owner["vertexStart"]
     faces = slice(owner["faceStart"], owner["faceStart"] + owner["faceCount"])
