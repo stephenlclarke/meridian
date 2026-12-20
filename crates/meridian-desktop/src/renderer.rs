@@ -3,12 +3,13 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
-use meridian_core::docking::{DockingPort, StationPose};
+use meridian_core::docking::{DockingPort, RigidPose, StationPose};
 use meridian_core::{FlightView, PracticeBeaconSnapshot, PulseShot, Snapshot};
 use wgpu::util::DeviceExt;
 use winit::{dpi::PhysicalSize, event_loop::OwnedDisplayHandle, window::Window};
 
 use crate::mesh::{self, Vertex};
+use crate::mule_render::showroom::{FlightModel, FlightModelPass};
 use crate::{asteroid_render, hud};
 mod targeting;
 
@@ -90,6 +91,294 @@ impl PendingProjection {
             write(projection);
         }
     }
+}
+
+struct FlightModelFrame<'a> {
+    device: &'a wgpu::Device,
+    queue: &'a wgpu::Queue,
+    format: wgpu::TextureFormat,
+    flight_view: FlightView,
+    size: PhysicalSize<u32>,
+    tick: u64,
+}
+
+impl FlightModelFrame<'_> {
+    fn projection(&self) -> [f32; 4] {
+        flight_projection(self.size.width, self.size.height)
+    }
+
+    fn view(&self, camera: RigidPose) -> crate::mule_render::View {
+        crate::mule_render::View {
+            camera,
+            flight: self.flight_view,
+            projection: self.projection(),
+            tick: self.tick,
+        }
+    }
+
+    fn prepare_mule(
+        &self,
+        slot: &mut Option<crate::mule_render::Pass>,
+        mule: Option<crate::mule_render::Placement<'_>>,
+        station: Option<mesh::StationRender<'_>>,
+        snapshot: &Snapshot,
+    ) -> Result<(), String> {
+        if let (Some(placement), Some(station)) = (mule, station) {
+            let scene = placement.for_camera(|| mesh::scene_camera_pose(snapshot, station))?;
+            let camera = scene.observer;
+            if slot.is_none() {
+                *slot = Some(crate::mule_render::Pass::new(
+                    self.device,
+                    self.queue,
+                    self.format,
+                    scene,
+                )?);
+            }
+            if let Some(pass) = slot {
+                pass.prepare(self.queue, Some(scene), self.view(camera))?;
+            }
+        } else if let Some(pass) = slot {
+            pass.hide();
+        }
+        Ok(())
+    }
+
+    fn prepare_ark(
+        &self,
+        slot: &mut Option<FlightModelPass>,
+        pose: Option<RigidPose>,
+        station: Option<mesh::StationRender<'_>>,
+        snapshot: &Snapshot,
+    ) -> Result<(), String> {
+        if let Some((pose, station)) = pose.zip(station) {
+            if slot.is_none() {
+                *slot = Some(FlightModelPass::new(
+                    self.device,
+                    self.queue,
+                    self.format,
+                    FlightModel::Saiga,
+                )?);
+            }
+            if let Some(pass) = slot {
+                let camera = mesh::scene_camera_pose(snapshot, station)?;
+                pass.prepare(self.queue, pose, self.view(camera))?;
+            }
+        } else if let Some(pass) = slot {
+            pass.hide();
+        }
+        Ok(())
+    }
+
+    fn prepare_cevilis(
+        &self,
+        slots: &mut [Option<FlightModelPass>; 3],
+        actors: Option<[meridian_core::CevilisActor; 3]>,
+        station: Option<mesh::StationRender<'_>>,
+        snapshot: &Snapshot,
+    ) -> Result<(), String> {
+        if let Some((actors, station)) = actors.zip(station) {
+            let camera = mesh::scene_camera_pose(snapshot, station)?;
+            for (pass, actor) in slots.iter_mut().zip(actors) {
+                if !actor.present {
+                    if let Some(pass) = pass {
+                        pass.hide();
+                    }
+                    continue;
+                }
+                if pass.is_none() {
+                    let model = match actor.role {
+                        meridian_core::CevilisRole::Tender | meridian_core::CevilisRole::Launch => {
+                            FlightModel::Okapi
+                        }
+                        meridian_core::CevilisRole::Recorder => FlightModel::CustodyRecorder,
+                    };
+                    *pass = Some(FlightModelPass::new(
+                        self.device,
+                        self.queue,
+                        self.format,
+                        model,
+                    )?);
+                }
+                if let Some(pass) = pass {
+                    pass.prepare(self.queue, actor.pose, self.view(camera))?;
+                }
+            }
+        } else {
+            for pass in slots.iter_mut().flatten() {
+                pass.hide();
+            }
+        }
+        Ok(())
+    }
+
+    #[cfg(feature = "medusa-contact-validation")]
+    fn prepare_contact(
+        &self,
+        slot: &mut Option<crate::mule_render::showroom::medusa_contact::ContactPass>,
+        frame: Option<&meridian_core::mule::medusa_validation::Frame>,
+        internal_observer: Option<RigidPose>,
+    ) -> Result<Option<RigidPose>, String> {
+        if let Some(frame) = frame {
+            if frame.tick != self.tick {
+                return Err("Stale SH171 contact frame".into());
+            }
+            if slot.is_none() {
+                *slot = Some(
+                    crate::mule_render::showroom::medusa_contact::ContactPass::new(
+                        self.device,
+                        self.queue,
+                        self.format,
+                        frame,
+                    )?,
+                );
+            }
+            let pass = slot.as_mut().ok_or("Missing SH171 contact pass")?;
+            pass.prepare(self.queue, frame, self.projection())?;
+            Ok(Some(frame.camera))
+        } else {
+            *slot = None;
+            Ok(internal_observer)
+        }
+    }
+
+    fn prepare_player(
+        &self,
+        slot: &mut Option<FlightModelPass>,
+        player_hull: meridian_core::PlayerHullKind,
+        station: Option<mesh::StationRender<'_>>,
+        snapshot: &Snapshot,
+        internal_observer: Option<RigidPose>,
+    ) -> Result<(), String> {
+        let medusa_camera = if let Some(station) = station {
+            mesh::medusa_chase_camera(snapshot, station)?
+        } else if player_hull == meridian_core::PlayerHullKind::Medusa {
+            return Err("Active Medusa has no station presentation frame".into());
+        } else {
+            None
+        };
+        if let Some(camera) = medusa_camera.filter(|_| internal_observer.is_none()) {
+            if slot.is_none() {
+                *slot = Some(FlightModelPass::new(
+                    self.device,
+                    self.queue,
+                    self.format,
+                    FlightModel::Medusa,
+                )?);
+            }
+            if let Some(pass) = slot {
+                pass.prepare(self.queue, mesh::player_pose(snapshot), self.view(camera))?;
+            }
+        } else if let Some(pass) = slot {
+            pass.hide();
+        }
+        Ok(())
+    }
+
+    fn prepare_recovery(
+        &self,
+        slots: &mut [Option<FlightModelPass>; 5],
+        recovery: &[meridian_core::PellActor],
+        feeders: &[meridian_core::FeederActor],
+        station: Option<mesh::StationRender<'_>>,
+        snapshot: &Snapshot,
+        internal_observer: Option<RigidPose>,
+    ) -> Result<(), String> {
+        for pass in slots.iter_mut().flatten() {
+            pass.hide();
+        }
+        if let Some(station) = station
+            && (!recovery.is_empty() || !feeders.is_empty())
+        {
+            let camera = internal_observer.unwrap_or(mesh::scene_camera_pose(snapshot, station)?);
+            let pell = recovery.iter().map(|a| {
+                let i = match a.id.body {
+                    meridian_core::PellBody::Cradle => 0,
+                    meridian_core::PellBody::Controller => 1,
+                    meridian_core::PellBody::Regulator => 2,
+                };
+                (i, a.pose, a.id.body.model())
+            });
+            let feeders = feeders.iter().map(|a| {
+                (
+                    3 + a.id.role as usize,
+                    a.pose,
+                    meridian_core::station::recovery::RecoveryModel::RenasFeeder,
+                )
+            });
+            for (index, pose, model) in pell.chain(feeders) {
+                let slot = &mut slots[index];
+                if slot.is_none() {
+                    *slot = Some(FlightModelPass::recovery(
+                        self.device,
+                        self.queue,
+                        self.format,
+                        model,
+                    )?);
+                }
+                if let Some(pass) = slot {
+                    pass.prepare(self.queue, pose, self.view(camera))?;
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+fn append_flight_effects(
+    snapshot: &Snapshot,
+    station: mesh::StationRender<'_>,
+    effects: SceneEffects<'_>,
+    ship: &[Vertex],
+    beam_view: FlightView,
+    observer: Option<RigidPose>,
+    frame: &mut Vec<Vertex>,
+) -> Result<(), String> {
+    let additional_start = frame.len();
+    for fixture in effects.charter.into_iter().flatten() {
+        mesh::append_charter_apparatus(snapshot, station, fixture, frame)?;
+    }
+    if let Some(beacons) = effects.practice {
+        mesh::append_practice_beacons(snapshot, station, beacons, frame)?;
+    }
+    mesh::append_newt_bodies(
+        mesh::outlook_vertices()?,
+        snapshot,
+        station,
+        effects.outlook.iter().copied(),
+        frame,
+    )?;
+    mesh::append_newt_bodies(
+        mesh::rescue_vertices()?,
+        snapshot,
+        station,
+        effects.rescue.iter().map(|actor| actor.pose),
+        frame,
+    )?;
+    mesh::append_missiles(snapshot, station, effects.missiles, frame)?;
+    if let Some(traffic) = effects.traffic {
+        mesh::traffic::append(snapshot, station, ship, traffic, beam_view, frame)?;
+    }
+    if let Some(shot) = effects.pulse
+        && !effects
+            .traffic
+            .is_some_and(|scene| mesh::traffic::contains_pulse(scene, snapshot.tick, shot))
+    {
+        mesh::append_pulse(snapshot, station, shot, beam_view, frame)?;
+    }
+    if let Some(mining) = effects.mining {
+        let sun = effects
+            .celestial
+            .and_then(|scene| scene.sun.map(|sun| sun.position));
+        mining.append(snapshot, station, sun, frame)?;
+    }
+    if let Some(observer) = observer {
+        mesh::reframe_observer(
+            &mut frame[additional_start..],
+            mesh::scene_camera_pose(snapshot, station)?,
+            observer,
+        )?;
+    }
+    Ok(())
 }
 
 pub struct Renderer {
@@ -695,21 +984,6 @@ impl Renderer {
         station: Option<StationScene<'_>>,
         effects: SceneEffects<'_>,
     ) -> Result<(), String> {
-        let SceneEffects {
-            mule,
-            #[cfg(feature = "medusa-contact-validation")]
-            medusa,
-            traffic,
-            pulse,
-            mining,
-            missiles,
-            practice,
-            charter,
-            outlook,
-            rescue,
-            celestial,
-            ..
-        } = effects;
         let station = station.map(|scene| mesh::StationRender {
             vertices: if scene.remote_dock {
                 &self.remote_utility
@@ -734,219 +1008,38 @@ impl Renderer {
             docked: scene.docked,
             medusa_preview: self.medusa_preview,
         });
-        if let (Some(placement), Some(station)) = (mule, station) {
-            let scene = placement.for_camera(|| mesh::scene_camera_pose(snapshot, station))?;
-            let camera = scene.observer;
-            if self.mule.is_none() {
-                self.mule = Some(crate::mule_render::Pass::new(
-                    &self.device,
-                    &self.queue,
-                    self.config.format,
-                    scene,
-                )?);
-            }
-            if let Some(pass) = &mut self.mule {
-                pass.prepare(
-                    &self.queue,
-                    Some(scene),
-                    crate::mule_render::View {
-                        camera,
-                        flight: self.flight_view,
-                        projection: flight_projection(
-                            self.flight_size.width,
-                            self.flight_size.height,
-                        ),
-                        tick: snapshot.tick,
-                    },
-                )?;
-            }
-        } else if let Some(pass) = &mut self.mule {
-            pass.hide();
-        }
-        if let Some((pose, station)) = effects.ark_pose.zip(station) {
-            use crate::mule_render::showroom::{FlightModel, FlightModelPass};
-            if self.seed_ark.is_none() {
-                self.seed_ark = Some(FlightModelPass::new(
-                    &self.device,
-                    &self.queue,
-                    self.config.format,
-                    FlightModel::Saiga,
-                )?);
-            }
-            if let Some(pass) = &mut self.seed_ark {
-                let camera = mesh::scene_camera_pose(snapshot, station)?;
-                pass.prepare(
-                    &self.queue,
-                    pose,
-                    crate::mule_render::View {
-                        camera,
-                        flight: self.flight_view,
-                        projection: flight_projection(
-                            self.flight_size.width,
-                            self.flight_size.height,
-                        ),
-                        tick: snapshot.tick,
-                    },
-                )?;
-            }
-        } else if let Some(pass) = &mut self.seed_ark {
-            pass.hide();
-        }
-        if let Some((actors, station)) = effects.cevilis_actors.zip(station) {
-            use crate::mule_render::showroom::{FlightModel, FlightModelPass};
-            let camera = mesh::scene_camera_pose(snapshot, station)?;
-            for (pass, actor) in self.cevilis.iter_mut().zip(actors) {
-                if !actor.present {
-                    if let Some(pass) = pass {
-                        pass.hide();
-                    }
-                    continue;
-                }
-                if pass.is_none() {
-                    let model = match actor.role {
-                        meridian_core::CevilisRole::Tender | meridian_core::CevilisRole::Launch => {
-                            FlightModel::Okapi
-                        }
-                        meridian_core::CevilisRole::Recorder => FlightModel::CustodyRecorder,
-                    };
-                    *pass = Some(FlightModelPass::new(
-                        &self.device,
-                        &self.queue,
-                        self.config.format,
-                        model,
-                    )?);
-                }
-                if let Some(pass) = pass {
-                    pass.prepare(
-                        &self.queue,
-                        actor.pose,
-                        crate::mule_render::View {
-                            camera,
-                            flight: self.flight_view,
-                            projection: flight_projection(
-                                self.flight_size.width,
-                                self.flight_size.height,
-                            ),
-                            tick: snapshot.tick,
-                        },
-                    )?;
-                }
-            }
-        } else {
-            for pass in self.cevilis.iter_mut().flatten() {
-                pass.hide();
-            }
-        }
-        let internal_observer = mule.and_then(crate::mule_render::Placement::internal_observer);
+        let models = FlightModelFrame {
+            device: &self.device,
+            queue: &self.queue,
+            format: self.config.format,
+            flight_view: self.flight_view,
+            size: self.flight_size,
+            tick: snapshot.tick,
+        };
+        models.prepare_mule(&mut self.mule, effects.mule, station, snapshot)?;
+        models.prepare_ark(&mut self.seed_ark, effects.ark_pose, station, snapshot)?;
+        models.prepare_cevilis(&mut self.cevilis, effects.cevilis_actors, station, snapshot)?;
+        let internal_observer = effects
+            .mule
+            .and_then(crate::mule_render::Placement::internal_observer);
         #[cfg(feature = "medusa-contact-validation")]
-        let internal_observer = if let Some(frame) = medusa {
-            if frame.tick != snapshot.tick {
-                return Err("Stale SH171 contact frame".into());
-            }
-            if self.medusa.is_none() {
-                self.medusa = Some(
-                    crate::mule_render::showroom::medusa_contact::ContactPass::new(
-                        &self.device,
-                        &self.queue,
-                        self.config.format,
-                        frame,
-                    )?,
-                );
-            }
-            let pass = self.medusa.as_mut().ok_or("Missing SH171 contact pass")?;
-            pass.prepare(
-                &self.queue,
-                frame,
-                flight_projection(self.flight_size.width, self.flight_size.height),
-            )?;
-            Some(frame.camera)
-        } else {
-            self.medusa = None;
-            internal_observer
-        };
-        let medusa_camera = if let Some(station) = station {
-            mesh::medusa_chase_camera(snapshot, station)?
-        } else if self.player_hull == meridian_core::PlayerHullKind::Medusa {
-            return Err("Active Medusa has no station presentation frame".into());
-        } else {
-            None
-        };
-        if let Some(camera) = medusa_camera.filter(|_| internal_observer.is_none()) {
-            if self.player_medusa.is_none() {
-                self.player_medusa = Some(crate::mule_render::showroom::FlightModelPass::new(
-                    &self.device,
-                    &self.queue,
-                    self.config.format,
-                    crate::mule_render::showroom::FlightModel::Medusa,
-                )?);
-            }
-            if let Some(pass) = &mut self.player_medusa {
-                pass.prepare(
-                    &self.queue,
-                    mesh::player_pose(snapshot),
-                    crate::mule_render::View {
-                        camera,
-                        flight: self.flight_view,
-                        projection: flight_projection(
-                            self.flight_size.width,
-                            self.flight_size.height,
-                        ),
-                        tick: snapshot.tick,
-                    },
-                )?;
-            }
-        } else if let Some(pass) = &mut self.player_medusa {
-            pass.hide();
-        }
-        for pass in self.recovery.iter_mut().flatten() {
-            pass.hide();
-        }
-        if let Some(station) = station
-            && (!effects.recovery.is_empty() || !effects.feeders.is_empty())
-        {
-            let camera = internal_observer.unwrap_or(mesh::scene_camera_pose(snapshot, station)?);
-            let pell = effects.recovery.iter().map(|a| {
-                let i = match a.id.body {
-                    meridian_core::PellBody::Cradle => 0,
-                    meridian_core::PellBody::Controller => 1,
-                    meridian_core::PellBody::Regulator => 2,
-                };
-                (i, a.pose, a.id.body.model())
-            });
-            let feeders = effects.feeders.iter().map(|a| {
-                (
-                    3 + a.id.role as usize,
-                    a.pose,
-                    meridian_core::station::recovery::RecoveryModel::RenasFeeder,
-                )
-            });
-            for (index, pose, model) in pell.chain(feeders) {
-                let slot = &mut self.recovery[index];
-                if slot.is_none() {
-                    *slot = Some(crate::mule_render::showroom::FlightModelPass::recovery(
-                        &self.device,
-                        &self.queue,
-                        self.config.format,
-                        model,
-                    )?);
-                }
-                if let Some(pass) = slot {
-                    pass.prepare(
-                        &self.queue,
-                        pose,
-                        crate::mule_render::View {
-                            camera,
-                            flight: self.flight_view,
-                            projection: flight_projection(
-                                self.flight_size.width,
-                                self.flight_size.height,
-                            ),
-                            tick: snapshot.tick,
-                        },
-                    )?;
-                }
-            }
-        }
+        let internal_observer =
+            models.prepare_contact(&mut self.medusa, effects.medusa, internal_observer)?;
+        models.prepare_player(
+            &mut self.player_medusa,
+            self.player_hull,
+            station,
+            snapshot,
+            internal_observer,
+        )?;
+        models.prepare_recovery(
+            &mut self.recovery,
+            effects.recovery,
+            effects.feeders,
+            station,
+            snapshot,
+            internal_observer,
+        )?;
         mesh::frame_vertices_for_observer(
             snapshot,
             &self.ship,
@@ -954,62 +1047,20 @@ impl Renderer {
             internal_observer,
             &mut self.frame,
         )?;
-        let additional_start = self.frame.len();
         if let Some(station) = station {
-            for fixture in charter.into_iter().flatten() {
-                mesh::append_charter_apparatus(snapshot, station, fixture, &mut self.frame)?;
-            }
-        }
-        if let (Some(station), Some(beacons)) = (station, practice) {
-            mesh::append_practice_beacons(snapshot, station, beacons, &mut self.frame)?;
-        }
-        if let Some(station) = station {
-            mesh::append_newt_bodies(
-                mesh::outlook_vertices()?,
+            let beam_view = if self.player_hull == meridian_core::PlayerHullKind::Medusa {
+                self.flight_view
+            } else {
+                FlightView::Front
+            };
+            append_flight_effects(
                 snapshot,
                 station,
-                outlook.iter().copied(),
-                &mut self.frame,
-            )?;
-            mesh::append_newt_bodies(
-                mesh::rescue_vertices()?,
-                snapshot,
-                station,
-                rescue.iter().map(|a| a.pose),
-                &mut self.frame,
-            )?;
-            mesh::append_missiles(snapshot, station, missiles, &mut self.frame)?;
-        }
-        let beam_view = if self.player_hull == meridian_core::PlayerHullKind::Medusa {
-            self.flight_view
-        } else {
-            meridian_core::FlightView::Front
-        };
-        if let (Some(station), Some(traffic)) = (station, traffic) {
-            mesh::traffic::append(
-                snapshot,
-                station,
+                effects,
                 &self.ship,
-                traffic,
                 beam_view,
+                internal_observer,
                 &mut self.frame,
-            )?;
-        }
-        if let (Some(station), Some(shot)) = (station, pulse)
-            && !traffic
-                .is_some_and(|scene| mesh::traffic::contains_pulse(scene, snapshot.tick, shot))
-        {
-            mesh::append_pulse(snapshot, station, shot, beam_view, &mut self.frame)?;
-        }
-        if let (Some(station), Some(mining)) = (station, mining) {
-            let sun = celestial.and_then(|scene| scene.sun.map(|sun| sun.position));
-            mining.append(snapshot, station, sun, &mut self.frame)?;
-        }
-        if let (Some(observer), Some(station)) = (internal_observer, station) {
-            mesh::reframe_observer(
-                &mut self.frame[additional_start..],
-                mesh::scene_camera_pose(snapshot, station)?,
-                observer,
             )?;
         }
         mesh::apply_flight_view(self.flight_view, &mut self.frame);
