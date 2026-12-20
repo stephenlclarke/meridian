@@ -32,6 +32,21 @@ def inputs():
     return source, owners, budget, frozen
 
 
+def reindex_face(model, part, face, group, table, remapped):
+    vertices, groups = remapped
+    indices = []
+    for i in face:
+        if not part["vertexStart"] <= i < part["vertexStart"]+part["vertexCount"]:
+            raise ValueError("Triangle crosses a creator part")
+        key = group, i
+        if key not in table:
+            table[key] = len(vertices)
+            vertices.append(model["vertices"][i])
+            groups.append(group)
+        indices.append(table[key])
+    return indices
+
+
 def grouped(model, parts, first):
     """Keep each solid local. Split every recessed well into four walls and a base."""
     vertices, triangles, groups = [], [], []
@@ -43,17 +58,7 @@ def grouped(model, parts, first):
             raise ValueError("Noncontiguous creator face range")
         for offset, face in enumerate(model["faces"][start:start+n]):
             group = first + (offset//4 if well else 0)
-            indices = []
-            for i in face:
-                if not part["vertexStart"] <= i < part["vertexStart"]+part["vertexCount"]:
-                    raise ValueError("Triangle crosses a creator part")
-                key = group, i
-                if key not in table:
-                    table[key] = len(vertices)
-                    vertices.append(model["vertices"][i])
-                    groups.append(group)
-                indices.append(table[key])
-            triangles.append(indices)
+            triangles.append(reindex_face(model, part, face, group, table, (vertices, groups)))
         first += 5 if well else 1
     if len(triangles) != len(model["faces"]):
         raise ValueError("Lost creator triangles")

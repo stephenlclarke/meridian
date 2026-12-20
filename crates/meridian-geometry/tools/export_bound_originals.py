@@ -19,6 +19,35 @@ def load(path, name):
     return module
 
 
+def authenticated_inputs(project, plan):
+    inputs = {}
+    for key, pin in plan['inputs'].items():
+        data = (project / pin['path']).read_bytes()
+        if len(data) != pin['bytes'] or hashlib.sha256(data).hexdigest() != pin['sha256']:
+            raise ValueError('Changed authenticated original input')
+        inputs[key] = data
+    return inputs
+
+
+def original_facets(model, ownership):
+    encoded = []
+    for part in ownership['models']['nativeDesign']['parts']:
+        first = part['faceStart']
+        for local, index in enumerate(range(first, first + part['faceCount'])):
+            indices = model['faces'][index]
+            texture = dict(model['faceTextures'][index])
+            uv = texture.pop('uv')
+            style = json.dumps({'material': model['faceMaterials'][index], 'texture': texture},
+                               sort_keys=True, separators=(',', ':')).encode().hex()
+            numbers = []
+            for point, texcoord in zip(indices, uv, strict=True):
+                numbers.extend(Fraction(str(value)) for value in model['vertices'][point] + texcoord)
+            fields = [str(part['index']), str(local), style]
+            fields.extend(f'{value.numerator}/{value.denominator}' for value in numbers)
+            encoded.append(' '.join(fields))
+    return encoded
+
+
 def export(project, binding_path, destination):
     binding_bytes = binding_path.read_bytes()
     if hashlib.sha256(binding_bytes).hexdigest() != SOURCE_SHA:
@@ -37,30 +66,11 @@ def export(project, binding_path, destination):
         recipe_bytes = (project / recipe_path).read_bytes()
         if hashlib.sha256(recipe_bytes).hexdigest() != binding['files'][recipe_path]:
             raise ValueError('Changed recipe')
-        inputs = {}
-        for key, pin in plan['inputs'].items():
-            data = (project / pin['path']).read_bytes()
-            if len(data) != pin['bytes'] or hashlib.sha256(data).hexdigest() != pin['sha256']:
-                raise ValueError('Changed authenticated original input')
-            inputs[key] = data
+        inputs = authenticated_inputs(project, plan)
         recipe = load(project / recipe_path, 'bound_' + ident)
         source, ownership = recipe.authenticate_inputs(**inputs)
         model = source['nativeDesign']
-        encoded = []
-        for part in ownership['models']['nativeDesign']['parts']:
-            first = part['faceStart']
-            for local, index in enumerate(range(first, first + part['faceCount'])):
-                indices = model['faces'][index]
-                texture = dict(model['faceTextures'][index])
-                uv = texture.pop('uv')
-                style = json.dumps({'material': model['faceMaterials'][index], 'texture': texture},
-                                   sort_keys=True, separators=(',', ':')).encode().hex()
-                numbers = []
-                for point, texcoord in zip(indices, uv, strict=True):
-                    numbers.extend(Fraction(str(value)) for value in model['vertices'][point] + texcoord)
-                fields = [str(part['index']), str(local), style]
-                fields.extend(f'{value.numerator}/{value.denominator}' for value in numbers)
-                encoded.append(' '.join(fields))
+        encoded = original_facets(model, ownership)
         payload = ('meridian-exact-facets-v1 ' + str(len(encoded)) + '\n' + '\n'.join(encoded) + '\n').encode()
         (destination / (ident + '.facets')).write_bytes(payload)
         rows.append({'id': ident, 'sourceRevision': HEAD, 'sourceBindingSHA256': SOURCE_SHA,

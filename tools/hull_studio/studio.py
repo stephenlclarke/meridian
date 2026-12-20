@@ -134,32 +134,9 @@ class GamePreview:
         rendered = threading.Event()
         failure = []
 
-        def monitor():
-            last_line = ""
-            try:
-                with child.stdout as messages:
-                    for raw in messages:
-                        line = raw.decode(errors="replace").strip()
-                        if line == "MERIDIAN_HULL_STUDIO_READY":
-                            rendered.set()
-                            startup.set()
-                        elif line:
-                            last_line = line[-1000:]
-                status = child.wait()
-                if not rendered.is_set():
-                    failure.append(
-                        last_line
-                        or f"Game exited with status {status} before rendering"
-                    )
-            finally:
-                try:
-                    workspace.cleanup()
-                finally:
-                    with self.lock:
-                        self.running = False
-                    startup.set()
-
-        threading.Thread(target=monitor, daemon=False).start()
+        threading.Thread(
+            target=self.monitor_game, args=(child, workspace, startup, rendered, failure), daemon=False,
+        ).start()
         if not startup.wait(45):
             raise RuntimeError(
                 "The game is still starting; its Showroom window has not confirmed a frame"
@@ -169,6 +146,30 @@ class GamePreview:
                 f"Showroom did not open: {failure[0] if failure else 'game startup interrupted'}"
             )
 
+    def monitor_game(self, child, workspace, startup, rendered, failure):
+        last_line = ""
+        try:
+            with child.stdout as messages:
+                for raw in messages:
+                    line = raw.decode(errors="replace").strip()
+                    if line == "MERIDIAN_HULL_STUDIO_READY":
+                        rendered.set()
+                        startup.set()
+                    elif line:
+                        last_line = line[-1000:]
+            status = child.wait()
+            if not rendered.is_set():
+                failure.append(
+                    last_line
+                    or f"Game exited with status {status} before rendering"
+                )
+        finally:
+            try:
+                workspace.cleanup()
+            finally:
+                with self.lock:
+                    self.running = False
+                startup.set()
 
 class StudioRequest(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
@@ -217,20 +218,30 @@ class StudioRequest(BaseHTTPRequestHandler):
             return self.respond(404, encode({"error": "Unknown resource"}))
         self.respond(200, path.read_bytes(), mime)
 
+    def discard_locality_rejected_upload(self):
+        # Winsock can reset a closed socket with unread request data,
+        # discarding its 403 response. Drain bounded input without parsing it.
+        try:
+            remaining = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            remaining = 0
+        if 0 < remaining <= MAX_UPLOAD_BYTES:
+            while remaining:
+                block = self.rfile.read(min(65536, remaining))
+                if not block:
+                    break
+                remaining -= len(block)
+
+    def quit_studio(self, body):
+        if body != {}:
+            raise ValueError("Expected an empty object")
+        self.respond(200, encode({"closed": True}))
+        threading.Thread(target=self.server.shutdown, daemon=True).start()
+
+
     def do_POST(self):
         if not self.local():
-            # Winsock can reset a closed socket with unread request data,
-            # discarding its 403 response. Drain bounded input without parsing it.
-            try:
-                remaining = int(self.headers.get("Content-Length", "0"))
-            except ValueError:
-                remaining = 0
-            if 0 < remaining <= MAX_UPLOAD_BYTES:
-                while remaining:
-                    block = self.rfile.read(min(65536, remaining))
-                    if not block:
-                        break
-                    remaining -= len(block)
+            self.discard_locality_rejected_upload()
             return self.respond(403, encode({"error": "Use the local Studio address"}))
         route = urlsplit(self.path).path
         if route not in ("/api/build", API_EXPORT, "/api/quit", "/api/showroom"):
@@ -245,10 +256,7 @@ class StudioRequest(BaseHTTPRequestHandler):
                 )
             body = parse(self.rfile.read(length))
             if route == "/api/quit":
-                if body != {}:
-                    raise ValueError("Expected an empty object")
-                self.respond(200, encode({"closed": True}))
-                threading.Thread(target=self.server.shutdown, daemon=True).start()
+                self.quit_studio(body)
                 return
             if not isinstance(body, dict) or set(body) != {"definition"}:
                 raise ValueError("Expected an object with a definition field")
@@ -269,10 +277,37 @@ class StudioRequest(BaseHTTPRequestHandler):
             return self.respond(422, encode({"error": str(error)}))
         except (OSError, RuntimeError) as error:
             return self.respond(503, encode({"error": str(error)}))
+        return self.send_validated_package(route, package, report)
+
+    def send_validated_package(self, route, package, report):
         if route == API_EXPORT:
             return self.respond(200, encode(package), attachment=True)
         inspect_surface(package, report)
         self.respond(200, encode({"package": package, "report": report}))
+
+
+def export_package(parser, sample, validator, destination):
+    try:
+        definition = flight_export_definition(parse(sample))
+    except ValueError as error:
+        parser.error(str(error))
+    package, report = build(definition, validator)
+    with tempfile.NamedTemporaryFile(
+        dir=destination.parent, delete=False
+    ) as stream:
+        temporary = Path(stream.name)
+        try:
+            stream.write(encode(package))
+            stream.flush()
+            os.fsync(stream.fileno())
+        except BaseException:
+            temporary.unlink(missing_ok=True)
+            raise
+    try:
+        os.replace(temporary, destination)
+    finally:
+        temporary.unlink(missing_ok=True)
+    print(json.dumps(report))
 
 
 def main():
@@ -311,27 +346,7 @@ def main():
         else reference_bytes()
     )
     if args.export:
-        try:
-            definition = flight_export_definition(parse(sample))
-        except ValueError as error:
-            parser.error(str(error))
-        package, report = build(definition, validator)
-        with tempfile.NamedTemporaryFile(
-            dir=args.export.parent, delete=False
-        ) as stream:
-            temporary = Path(stream.name)
-            try:
-                stream.write(encode(package))
-                stream.flush()
-                os.fsync(stream.fileno())
-            except BaseException:
-                temporary.unlink(missing_ok=True)
-                raise
-        try:
-            os.replace(temporary, args.export)
-        finally:
-            temporary.unlink(missing_ok=True)
-        print(json.dumps(report))
+        export_package(parser, sample, validator, args.export)
         return
     with ThreadingHTTPServer(("127.0.0.1", args.port), StudioRequest) as server:
         game = (

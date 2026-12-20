@@ -8,6 +8,16 @@ from hull_joint_replay import verify_overlap_joints
 from verify_eagle_cruiser_geometry import separating_planes
 
 
+def capsule_levels(model, parts):
+    levels = []
+    for index in (0, 5):
+        part = parts[index]
+        first = part["vertexStart"]
+        end = first + part["vertexCount"]
+        levels.append([Fraction(point[1]) for point in model["vertices"][first:end]])
+    return min(levels[1]) - max(levels[0])
+
+
 def verify():
     _, _, _, _, names, scaled = collision_inputs()
     _, _, _, _, part_sets = load_source()
@@ -47,14 +57,6 @@ def verify():
     for routes in contact["routeClearanceMillimetres"].values():
         require(set(routes) == set(guarded) and all(isinstance(m,int) and m >= guarded[name] for name,m in routes.items()),
                 "changed Aurochs independent clearance")
-    def capsule_levels(model, parts):
-        levels = []
-        for index in (0, 5):
-            part = parts[index]
-            first = part["vertexStart"]
-            end = first + part["vertexCount"]
-            levels.append([Fraction(point[1]) for point in model["vertices"][first:end]])
-        return min(levels[1]) - max(levels[0])
 
     gaps = [capsule_levels(model, parts)
             for model, parts in zip((original, candidate), part_sets[1:], strict=True)]

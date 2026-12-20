@@ -10,6 +10,20 @@ from dzo_collar_support import collar_cloud, original_joint_names, swept_triangl
 from verify_eagle_cruiser_geometry import inside_y, separating_planes
 
 
+def occupied_collar_centres(names, vertices, faces, membership, detail_faces):
+    centers = {}
+    for side, x in (("port", -7.865), ("starboard", 7.865)):
+        slot = names.index(f"{side}-float")
+        for end, z in (("aft", -14.549), ("forward", 13.451)):
+            point = (x, -.96, z)
+            result = centers[f"{side}-{end}"] = {"pointMetres": list(point)}
+            for lod, part_faces in (("detailed", faces[:detail_faces]), ("native", faces[detail_faces:])):
+                triangles = [[vertices[i] for i in face] for face in part_faces if all(membership[i] == slot for i in face)]
+                require(len(triangles) == (384 if lod == "detailed" else 32), "wrong Dzo Mk II float surface")
+                result[lod] = list(inside_y(tuple(map(Fraction, point)), triangles))
+    return centers
+
+
 def verify():
     derived = prepare()
     for name in ("source.vertices", "source-triangles.bin", "source-piece-membership.bin", "collision-piece-membership.bin", "COLLISION-PIECES.json"):
@@ -38,16 +52,7 @@ def verify():
         bindings, names, vertices, faces, membership, (detail_vertices, detail_faces), "Dzo Mk II",
     )
     require(len(set(checked)) == len(checked) == 6, "wrong Dzo Mk II original joint count")
-    centers = {}
-    for side, x in (("port", -7.865), ("starboard", 7.865)):
-        slot = names.index(f"{side}-float")
-        for end, z in (("aft", -14.549), ("forward", 13.451)):
-            point = (x, -.96, z)
-            result = centers[f"{side}-{end}"] = {"pointMetres": list(point)}
-            for lod, part_faces in (("detailed", faces[:detail_faces]), ("native", faces[detail_faces:])):
-                triangles = [[vertices[i] for i in face] for face in part_faces if all(membership[i] == slot for i in face)]
-                require(len(triangles) == (384 if lod == "detailed" else 32), "wrong Dzo Mk II float surface")
-                result[lod] = list(inside_y(tuple(map(Fraction, point)), triangles))
+    centers = occupied_collar_centres(names, vertices, faces, membership, detail_faces)
     collisions = collar_cloud(derived, vertices, faces, 56, 512, "Dzo Mk II")
     refinements = {}
     split_routes = json.loads((INTEGRATION / "SPLIT-ROUTES.json").read_bytes())

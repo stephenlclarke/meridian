@@ -36,6 +36,24 @@ def authenticated(inputs):
     )
 
 
+def boring_head_label(part, model, ordinary, last_collar_z):
+    name = part["name"]
+    pts = model["vertices"][part["vertexStart"]:part["vertexStart"]+part["vertexCount"]]
+    xs = [p[0] for p in pts]
+    require(max(xs)<0 or min(xs)>0, "Boring-head side crosses the original center")
+    side = "negative X" if max(xs)<0 else "positive X"
+    label = f"{name} ({side})"
+    ordinal = ordinary[label]
+    ordinary[label] += 1
+    if name == "boring head collar":
+        z = min(p[2] for p in pts)
+        require(side not in last_collar_z or last_collar_z[side] < z, "Changed axial collar order")
+        last_collar_z[side] = z
+        return f"{label} axial {ordinal}"
+    require(ordinal == 0, f"Duplicate side-local structure: {label}")
+    return label
+
+
 def local_piece_names(parts, variant, model):
     """Keep the two boring heads and each axial collar independently owned."""
     ordinary = Counter()
@@ -45,21 +63,7 @@ def local_piece_names(parts, variant, model):
         if "/service-well-" in name:
             yield f'{variant}: {name.split("/recess-service-strut-",1)[0]}'
         elif name in {"boring-head structural support", "boring head", "boring head collar"}:
-            pts = model["vertices"][part["vertexStart"]:part["vertexStart"]+part["vertexCount"]]
-            xs = [p[0] for p in pts]
-            require(max(xs)<0 or min(xs)>0, "Boring-head side crosses the original center")
-            side = "negative X" if max(xs)<0 else "positive X"
-            label = f"{name} ({side})"
-            ordinal = ordinary[label]
-            ordinary[label] += 1
-            if name == "boring head collar":
-                z = min(p[2] for p in pts)
-                require(side not in last_collar_z or last_collar_z[side] < z, "Changed axial collar order")
-                last_collar_z[side] = z
-                yield f"{label} axial {ordinal}"
-            else:
-                require(ordinal == 0, f"Duplicate side-local structure: {label}")
-                yield label
+            yield boring_head_label(part, model, ordinary, last_collar_z)
         else:
             require(ordinary[name] == 0, f"Unresolved repeated creator name: {name}")
             ordinary[name] += 1

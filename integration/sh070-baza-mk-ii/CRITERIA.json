@@ -159,7 +159,7 @@
     "integration/sh070-baza-mk-ii/SUPPORT-FAN.json": "604c7ec88ed87691bd6e280402676ab5066cb816820b662f9cb9f3768bc37429",
     "integration/sh070-baza-mk-ii/SURFACE-FIT.json": "ca689646ff2490fb173b153562048772bf037b5e14740260fbd42ac4bc284516",
     "tools/atomic_asset_output.py": "2d13803823645d3bdea7c855af958eb54d7ebe513ec1bcb0af34e82870164bf0",
-    "tools/banteng_art_mesh.py": "ef5c0f538510486238d69dc301da80026fc93326767b38c50a04756ab9890a09",
+    "tools/banteng_art_mesh.py": "dcdf7bbf6808a2edc865a0770527512262f211642d743038660c236a56780272",
     "tools/encode_goshawk_visual.py": "9e524e9a32a237d71d212c8b5c34ecf12cde5a8e08885b1d03991b95c278f61c",
     "tools/import_goshawk_envelope_source.py": "14b530725629ee3eaa5b3fd69f01fe00fe371564a1a52cb398d3969142db977e",
     "tools/measure_banteng_geometry.py": "ca11035f17ef55353b08d4a309c7ab3d3d5789fa0eaf2109ba7ae91378e3046a",

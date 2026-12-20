@@ -75,6 +75,11 @@ test('the Studio keeps build status, source groups, inspection and clearance res
   assert.equal(get('report-status-text').textContent, 'Not built / Not validated');
   assert.equal(get('group-summary').textContent, 'Auto / unset · build to assign components');
   assert.equal(get('clearance-result-list').children[0].children[1].textContent, 'Unchecked');
+  assert.deepEqual(get('diagnostics-list').children.map(li => li.children[1]), [
+    'Build has not been run yet.',
+    'Validation has not been run yet.',
+    '2 clearance paths defined; run Build & validate to check clearance.',
+  ]);
   assert.equal(get('export-button').disabled, true);
 
   await get('build-button').fire('click');

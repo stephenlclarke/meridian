@@ -68,6 +68,23 @@ def _initial_simplex(points):
     return a, b, c, d
 
 
+def _visible_horizon(points, point, faces):
+    retained = []
+    horizon = {}
+    for triangle, normal in faces:
+        a, b, c = triangle
+        if _dot(normal, _subtract(point, points[a])) <= _EPSILON:
+            retained.append((triangle, normal))
+            continue
+        for u, v in ((a, b), (b, c), (c, a)):
+            key = (min(u, v), max(u, v))
+            if key in horizon:
+                del horizon[key]
+            else:
+                horizon[key] = (u, v)
+    return retained, horizon
+
+
 def _convex_hull(points):
     """Incremental outward triangulation of a small normalized sample cloud."""
     a, b, c, d = _initial_simplex(points)
@@ -78,19 +95,7 @@ def _convex_hull(points):
     for i, point in enumerate(points):
         if i in seed:
             continue
-        retained = []
-        horizon = {}
-        for triangle, normal in faces:
-            a, b, c = triangle
-            if _dot(normal, _subtract(point, points[a])) <= _EPSILON:
-                retained.append((triangle, normal))
-                continue
-            for u, v in ((a, b), (b, c), (c, a)):
-                key = (min(u, v), max(u, v))
-                if key in horizon:
-                    del horizon[key]
-                else:
-                    horizon[key] = (u, v)
+        retained, horizon = _visible_horizon(points, point, faces)
         faces = retained + [_face(points, u, v, i, inside) for u, v in horizon.values()]
     return [triangle for triangle, _ in faces]
 

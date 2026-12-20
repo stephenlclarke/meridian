@@ -25,22 +25,7 @@ def assertions(value):
     return result
 
 
-def verify():
-    f = CRATE / 'fixtures/face-contact-reference'
-    pins = json.loads((f / 'FROZEN.json').read_text())
-    inverse = json.loads((CRATE / 'integration/face-contact-correction/INVERSE-EDITS.json').read_text())
-    for name, pin in pins['files'].items():
-        data = (f / name).read_bytes()
-        assert len(data) == pin['bytes'] and hashlib.sha256(data).hexdigest() == pin['sha256']
-        relative = 'crates/meridian-geometry/src/' + name.removeprefix('before-')
-        assert data == subprocess.check_output(['git', '-C', str(REPO), 'show', pins['parent'] + ':' + relative])
-    for name, edits in inverse.items():
-        lines = restore_separated(name, (CRATE / 'src' / name).read_text()).splitlines(True)
-        for edit in reversed(edits):
-            a, z = edit['afterStart'], edit['afterEnd']
-            assert ''.join(lines[a:z]) == edit['after']
-            lines[a:z] = edit['before'].splitlines(True)
-        assert ''.join(lines) == (f / ('before-' + name)).read_text()
+def verify_convex_adjustments(f):
     old_math = (f / 'before-convex_sections.rs').read_text()
     math = restore_separated('convex_sections.rs', (CRATE / 'src/convex_sections.rs').read_text())
     assert old_math.count('integer') == 1
@@ -75,6 +60,33 @@ def verify():
     refusal = normalized(body(after, 'fn corner_refusal<T>('))
     assert 'Err(failure)=>failure' in refusal and 'Ok(_)=>panic!' in refusal
     assert '.unwrap' not in after and '.expect' not in after and '#[allow' not in after
+
+
+def verify_pinned_files(f, pins):
+    for name, pin in pins['files'].items():
+        data = (f / name).read_bytes()
+        assert len(data) == pin['bytes'] and hashlib.sha256(data).hexdigest() == pin['sha256']
+        relative = 'crates/meridian-geometry/src/' + name.removeprefix('before-')
+        assert data == subprocess.check_output(['git', '-C', str(REPO), 'show', pins['parent'] + ':' + relative])
+
+
+def verify_inverse(f, inverse):
+    for name, edits in inverse.items():
+        lines = restore_separated(name, (CRATE / 'src' / name).read_text()).splitlines(True)
+        for edit in reversed(edits):
+            a, z = edit['afterStart'], edit['afterEnd']
+            assert ''.join(lines[a:z]) == edit['after']
+            lines[a:z] = edit['before'].splitlines(True)
+        assert ''.join(lines) == (f / ('before-' + name)).read_text()
+
+
+def verify():
+    f = CRATE / 'fixtures/face-contact-reference'
+    pins = json.loads((f / 'FROZEN.json').read_text())
+    inverse = json.loads((CRATE / 'integration/face-contact-correction/INVERSE-EDITS.json').read_text())
+    verify_pinned_files(f, pins)
+    verify_inverse(f, inverse)
+    verify_convex_adjustments(f)
     # Every pre-existing file in src/tests except the two bounded files is exact.
     for relative in subprocess.check_output(['git', '-C', str(REPO), 'ls-tree', '-r', '--name-only', pins['parent'], '--', 'crates/meridian-geometry/src', 'crates/meridian-geometry/tests'], text=True).splitlines():
         if Path(relative).name not in inverse:

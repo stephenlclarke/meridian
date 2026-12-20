@@ -159,7 +159,7 @@
     "integration/sh069-baza-fighter/SUPPORT-FAN.json": "1eb693178ef079a042a1c28217681f7e611e98606516a0e5fdb82c3dc2274741",
     "integration/sh069-baza-fighter/SURFACE-FIT.json": "fb56997bb1c8f9de46ecd3229f656f0ab71862f92073c7df24433112636e4a00",
     "tools/atomic_asset_output.py": "2d13803823645d3bdea7c855af958eb54d7ebe513ec1bcb0af34e82870164bf0",
-    "tools/banteng_art_mesh.py": "ef5c0f538510486238d69dc301da80026fc93326767b38c50a04756ab9890a09",
+    "tools/banteng_art_mesh.py": "dcdf7bbf6808a2edc865a0770527512262f211642d743038660c236a56780272",
     "tools/encode_goshawk_visual.py": "9e524e9a32a237d71d212c8b5c34ecf12cde5a8e08885b1d03991b95c278f61c",
     "tools/import_goshawk_envelope_source.py": "14b530725629ee3eaa5b3fd69f01fe00fe371564a1a52cb398d3969142db977e",
     "tools/measure_banteng_geometry.py": "ca11035f17ef55353b08d4a309c7ab3d3d5789fa0eaf2109ba7ae91378e3046a",

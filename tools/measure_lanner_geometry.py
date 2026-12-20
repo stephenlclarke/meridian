@@ -83,6 +83,26 @@ def reference_records(mode, scaled, support_ids, count):
                                   mode, scaled, support_ids, count, "Lanner")
 
 
+def verify_reference_topology(triangles, used, key, label):
+    # A single closed spherical surface is required, as well as the exact
+    # outward orientation, paired edges and sub-micrometre radial bound below.
+    edges = {tuple(sorted((a, b))) for a, b, c in triangles for a, b in ((a, b), (b, c), (c, a))}
+    neighbours = {i: set() for i in used}
+    for a, b in edges:
+        neighbours[a].add(b)
+        neighbours[b].add(a)
+    reached, pending = set(), [next(iter(used))]
+    while pending:
+        vertex = pending.pop()
+        if vertex not in reached:
+            reached.add(vertex)
+            pending.extend(neighbours[vertex] - reached)
+    if reached != used:
+        raise ValueError(f"Disconnected {label} reference topology: {key}")
+    if len(used) - len(edges) + len(triangles) != 2:
+        raise ValueError(f"{label} reference topology is not a closed sphere: {key}")
+
+
 def validated_reference_fan(record, key, scaled, point_ids, label="Lanner"):
     """Revalidate the preserved outward fan against exactly the original support points."""
     if (not isinstance(record, dict) or set(record) != {"part", "occurrence", "sourceIndices", "pointsSha256", "triangles"}
@@ -106,23 +126,7 @@ def validated_reference_fan(record, key, scaled, point_ids, label="Lanner"):
     _, first = np.unique(points, axis=0, return_index=True)
     if not used <= set(first.tolist()):
         raise ValueError(f"{label} reference fan uses a duplicate point representative: {key}")
-    # A single closed spherical surface is required, as well as the exact
-    # outward orientation, paired edges and sub-micrometre radial bound below.
-    edges = {tuple(sorted((a, b))) for a, b, c in triangles for a, b in ((a, b), (b, c), (c, a))}
-    neighbours = {i: set() for i in used}
-    for a, b in edges:
-        neighbours[a].add(b)
-        neighbours[b].add(a)
-    reached, pending = set(), [next(iter(used))]
-    while pending:
-        vertex = pending.pop()
-        if vertex not in reached:
-            reached.add(vertex)
-            pending.extend(neighbours[vertex] - reached)
-    if reached != used:
-        raise ValueError(f"Disconnected {label} reference topology: {key}")
-    if len(used) - len(edges) + len(triangles) != 2:
-        raise ValueError(f"{label} reference topology is not a closed sphere: {key}")
+    verify_reference_topology(triangles, used, key, label)
     try:
         bound_fan(points, triangles)
     except AssertionError as error:

@@ -601,6 +601,21 @@ def verify_closed_surface(triangles):
     verify_shell_nesting(triangles)
 
 
+def physical_witness(witness, cells, incidence, sectors, protected, require_source_region):
+    for point in protected - sectors.keys():
+        if any(all(cross2(a, b, point) >= 0 for a, b in
+                   zip(cell, cell[1:] + cell[:1], strict=True)) for cell in cells):
+            raise ValueError('Rust result witness lost a protected point')
+    physical = [tuple(evidence_points(segment, size=2)) for segment in witness['physicalSegments']]
+    for segment in physical:
+        require_source_region(segment)
+        for cell in cells:
+            clipped = clip_segment(segment, cell)
+            if clipped is not None:
+                verify_physical_segment(clipped, incidence, sectors)
+    return physical
+
+
 def certified_triangles(witness, source, originals, source_bounds):
     original = originals[source][1]
     axis = source_projection(original)
@@ -617,17 +632,7 @@ def certified_triangles(witness, source, originals, source_bounds):
     incidence, sectors = triangle_incidence(triangles)
     protected = {point for point in evidence_points(witness['protectedPoints'])}
     require_source_region(protected)
-    for point in protected - sectors.keys():
-        if any(all(cross2(a, b, point) >= 0 for a, b in
-                   zip(cell, cell[1:] + cell[:1], strict=True)) for cell in cells):
-            raise ValueError('Rust result witness lost a protected point')
-    physical = [tuple(evidence_points(segment, size=2)) for segment in witness['physicalSegments']]
-    for segment in physical:
-        require_source_region(segment)
-        for cell in cells:
-            clipped = clip_segment(segment, cell)
-            if clipped is not None:
-                verify_physical_segment(clipped, incidence, sectors)
+    physical = physical_witness(witness, cells, incidence, sectors, protected, require_source_region)
     edges = {tuple(sorted(side)) for side in sides}
     if not edges.issubset(tuple(sorted(segment)) for segment in physical):
         raise ValueError('Rust result witness omitted a physical source edge')

@@ -81,18 +81,24 @@ def authenticate(folder):
     return resource,exact,raw
 
 
+def side_components(side, detail):
+    labels = []
+    labels.extend(f'{side}-window-{i}' for i in range(24))
+    labels.append(f'{side}-wing')
+    for i in range(12 if detail else 4):
+        labels.extend([f'{side}-wing-{"detail" if detail else "native"}-panel-{i}']*(4 if detail else 1))
+    labels.extend([f'{side}-drive']*2)
+    for name, count in (('nacelle-panel',27),('body-panel',16)):
+        for i in range(count):
+            labels.extend([f'{side}-{name}-{i}']*(4 if detail else 1))
+    labels.append(f'{side}-fore-tube')
+    return labels
+
+
 def label_components(detail):
     labels = ['fuselage','opaque-cockpit','glazing-band','aft-glazing-rim','fore-glazing-rim']
     for side in ('starboard','port'):
-        labels.extend(f'{side}-window-{i}' for i in range(24))
-        labels.append(f'{side}-wing')
-        for i in range(12 if detail else 4):
-            labels.extend([f'{side}-wing-{"detail" if detail else "native"}-panel-{i}']*(4 if detail else 1))
-        labels.extend([f'{side}-drive']*2)
-        for name, count in (('nacelle-panel',27),('body-panel',16)):
-            for i in range(count):
-                labels.extend([f'{side}-{name}-{i}']*(4 if detail else 1))
-        labels.append(f'{side}-fore-tube')
+        labels.extend(side_components(side, detail))
     return labels
 
 

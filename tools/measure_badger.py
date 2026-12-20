@@ -49,6 +49,30 @@ def measure_fit(vertices, meshes, groups):
     }
 
 
+def overlapping_collar_spans(points, count):
+    spans = []
+    for span in range(count):
+        assignment = []
+        for rings, width, major in zip(points, (12, 4), (64, 8), strict=True):
+            require(len(rings) == width * major, "wrong original Badger collar sampling")
+            step = major // count
+            assignment.extend(rings[(ring % major) * width + side]
+                              for ring in range(span * step, (span + 1) * step + 1)
+                              for side in range(width))
+        spans.append(sorted(assignment))
+    return spans
+
+
+def verify_collar_triangles(meshes, points, spans):
+    memberships = [set(span) for span in spans]
+    for (offset, mesh), lod_points in zip(meshes.values(), points, strict=True):
+        collars_faces = mesh.faces[np.isin(mesh.faces + offset, lod_points).all(1)]
+        expected = 1536 if offset == 0 else 64
+        require(len(collars_faces) == expected, "changed Badger collar triangle count")
+        require(all(any(set(face + offset) <= span for span in memberships) for face in collars_faces),
+                "uncovered Badger collar triangle")
+
+
 def collar_options(vertices, meshes, groups):
     baseline = json.loads((INTEGRATION / "SURFACE-FIT.json").read_bytes())
     targets = baseline["minimumRefinementTargetsMillimetres"]
@@ -64,23 +88,8 @@ def collar_options(vertices, meshes, groups):
         points = (archive[archive < 3012], archive[archive >= 3012])
         options[name] = {"intactUpperMillimetres": baseline["pieces"][name]}
         for count in (4, 8):
-            spans = []
-            for span in range(count):
-                assignment = []
-                for rings, width, major in zip(points, (12, 4), (64, 8), strict=True):
-                    require(len(rings) == width * major, "wrong original Badger collar sampling")
-                    step = major // count
-                    assignment.extend(rings[(ring % major) * width + side]
-                                      for ring in range(span * step, (span + 1) * step + 1)
-                                      for side in range(width))
-                spans.append(sorted(assignment))
-            memberships = [set(span) for span in spans]
-            for (offset, mesh), lod_points in zip(meshes.values(), points, strict=True):
-                collars_faces = mesh.faces[np.isin(mesh.faces + offset, lod_points).all(1)]
-                expected = 1536 if offset == 0 else 64
-                require(len(collars_faces) == expected, "changed Badger collar triangle count")
-                require(all(any(set(face + offset) <= span for span in memberships) for face in collars_faces),
-                        "uncovered Badger collar triangle")
+            spans = overlapping_collar_spans(points, count)
+            verify_collar_triangles(meshes, points, spans)
             fans = [make_fan(vertices, np.asarray(span)) for span in spans]
             options[name][f"{count}SpansUpperMillimetres"] = {
                 lod: max(adaptive_upper(index, vertices[fan], targets[lod]) for fan in fans)

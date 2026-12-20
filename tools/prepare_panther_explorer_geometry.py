@@ -96,6 +96,22 @@ def curve_bands(mesh, curves, rings, stride, cuts):
     return bands
 
 
+def assign_support_vertices(face, slot, vertices, membership, duplicates):
+    remapped = []
+    for index in face:
+        if membership[index] is None:
+            membership[index] = slot
+        if membership[index] != slot:
+            key = (index, slot)
+            if key not in duplicates:
+                duplicates[key] = len(vertices)
+                vertices.append(vertices[index])
+                membership.append(slot)
+            index = duplicates[key]
+        remapped.append(index)
+    return remapped
+
+
 def support_mesh(mesh, labels, counts, slots, curves):
     groups = components(mesh)
     require(len(groups) == counts[2], 'wrong original component count')
@@ -111,19 +127,7 @@ def support_mesh(mesh, labels, counts, slots, curves):
         label = source_labels[face[0]]
         require(all(source_labels[i] == label for i in face), 'triangle leaves its source component')
         slot = slots[curves.get(number, label)]
-        remapped = []
-        for index in face:
-            if membership[index] is None:
-                membership[index] = slot
-            if membership[index] != slot:
-                key = (index, slot)
-                if key not in duplicates:
-                    duplicates[key] = len(vertices)
-                    vertices.append(vertices[index])
-                    membership.append(slot)
-                index = duplicates[key]
-            remapped.append(index)
-        faces.append(remapped)
+        faces.append(assign_support_vertices(face, slot, vertices, membership, duplicates))
     return vertices, faces, bytes(membership)
 
 

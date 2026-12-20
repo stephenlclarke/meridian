@@ -10,6 +10,27 @@ from prepare_llama import INTEGRATION, ORIGINAL, encode_json, prepare, require
 from verify_eagle_cruiser_geometry import inside_y, separating_planes
 
 
+def nozzle_contact_faces(source, span, point, directions):
+    vertices, faces, membership = source
+    start, end = span
+    x, y, z = point
+    found = {}
+    for index in range(start, end):
+        face = faces[index]
+        slot = membership[face[0]]
+        if slot not in directions or not all(membership[i] == slot and vertices[i][2] == z for i in face):
+            continue
+        a, b, c = [vertices[i] for i in face]
+        outward = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+        if not all(((q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0])) * outward > 0
+                   for p, q in ((a, b), (b, c), (c, a))):
+            continue
+        require(outward * directions[slot] > 0 and slot not in found, "wrong Llama nozzle cap orientation")
+        found[slot] = index - start
+    require(set(found) == set(directions), "missing original Llama nozzle cap contact")
+    return found
+
+
 def prove_nozzle_contacts(vertices, faces, membership, names, detail_faces):
     z = Fraction(-23)
     result = {}
@@ -21,20 +42,7 @@ def prove_nozzle_contacts(vertices, faces, membership, names, detail_faces):
         directions = {names.index(f"{stem}-hull"): -1, names.index(f"{stem}-nozzle"): 1}
         original_faces = {}
         for lod, start, end in (("detailed", 0, detail_faces), ("native", detail_faces, len(faces))):
-            found = {}
-            for index in range(start, end):
-                face = faces[index]
-                slot = membership[face[0]]
-                if slot not in directions or not all(membership[i] == slot and vertices[i][2] == z for i in face):
-                    continue
-                a, b, c = [vertices[i] for i in face]
-                outward = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
-                if not all(((q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0])) * outward > 0
-                           for p, q in ((a, b), (b, c), (c, a))):
-                    continue
-                require(outward * directions[slot] > 0 and slot not in found, "wrong Llama nozzle cap orientation")
-                found[slot] = index - start
-            require(set(found) == set(directions), "missing original Llama nozzle cap contact")
+            found = nozzle_contact_faces((vertices, faces, membership), (start, end), (x, y, z), directions)
             original_faces[lod] = {names[slot]: index for slot, index in found.items()}
         result[stem] = {"pointMetres": [float(x), float(y), float(z)], "originalFaces": original_faces}
     return result

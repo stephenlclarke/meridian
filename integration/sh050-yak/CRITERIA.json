@@ -105,7 +105,7 @@
     "tools/verify_eagle_cruiser_geometry.py": "cb053ee5873fee62ee456bb3776e98d29b2cbb44c7344599bc617a8579164d43",
     "tools/lanner_art_mesh.py": "4600bc2e8d4795399b4cc38db5d1a9bcdef8ad343225dd6cd70259ef33a58908",
     "tools/prepare_lanner_geometry.py": "3e1dc0ba15e493f8d53f385c7e2e166420e0082228b355547b3810fb028cdbc8",
-    "tools/measure_lanner_geometry.py": "45326f785da9a22d151626ecfaf70373708468ae5b6fca4cfd20a2a383c822e6",
+    "tools/measure_lanner_geometry.py": "4ee255af0bccc1e79464ad10da8cb271bd8780c3547c2fe2ebb8831822aa7aa4",
     "tools/yak_art_mesh.py": "bcad55f6531a55e2551c0342e81ffcf3561d0839e555a985acddc8e58bde6b6d",
     "tools/prepare_yak_geometry.py": "9d8b3df2aa0c280f8851cc6e49f48a035f197da98432d1392cebd52d1d2ac215",
     "tools/verify_yak_geometry.py": "23033fc0271d4168ca3742e2104df6607837f6d42ffa48750559084a51f5825c",

@@ -24,7 +24,7 @@
     "integration/sh033-panther-scout/CLEARANCE-FIXTURES.json": "389103167825a301322414f8261605dad03fe38cb490cd37afea07a4738ec7a3",
     "integration/sh033-panther-scout/VALIDATOR-RECEIPT.json": "715e726a40c41f9d35c531f636601ea9df142acdc7e2643a7e8d0a8fd87fa641",
     "tools/measure_panther_scout.py": "600ac293e98b004ba6a659f42452ffdb1e033844cbf21d2771f98dc0f45113f2",
-    "tools/measure_panther_scout_fit.py": "69b142944477b212f1f9a78fe176122119ba375f9990ad58f3e8979f0684252e",
+    "tools/measure_panther_scout_fit.py": "9a69092ecfdfdf11d40365e077ed1c2553431d051e2c3ca9b28424a7772e6100",
     "tools/prepare_panther_scout_studio.py": "714652121a9edc111dfba87553077fbfec5f96ba366fd22aaabd751ebc1909b4",
     "tools/atomic_asset_output.py": "2d13803823645d3bdea7c855af958eb54d7ebe513ec1bcb0af34e82870164bf0",
     "tools/verify_panther_scout_station.py": "da36d6589da3892530fd36ffa13fbb3f00c43fa33e93cadfa9bd84f6b7806bba",

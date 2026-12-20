@@ -118,6 +118,31 @@ def group_labels(mesh, parts):
     return labels
 
 
+def local_collision_slots(mesh, records, major, minor, named_slots):
+    labels = group_labels(mesh, records)
+    slots = []
+    for index, record in enumerate(records):
+        first = record["vertexStart"]
+        count = record["vertexCount"]
+        name = labels[first]
+        if index < 2:
+            require(record["name"] == "closed structural hoop" and count == major * minor,
+                    "changed original Buzzard Mk II hoop sampling")
+            spans = [named_slots.setdefault((*name, arc), len(named_slots)) for arc in range(8)]
+            for row in range(major):
+                span, phase = divmod(row, major // 8)
+                primary = spans[span]
+                previous = spans[(span - 1) % 8]
+                slots.extend([(primary,) if phase else tuple(sorted((primary, previous)))] * minor)
+        else:
+            slot = named_slots.setdefault(name, len(named_slots))
+            slots.extend([(slot,)] * count)
+    require(len(slots) == len(mesh["vertices"]) and
+            all(set.intersection(*(set(slots[index]) for index in face)) for face in mesh["faces"]),
+            "Buzzard Mk II vertex crossed its local hoop or creator part")
+    return slots
+
+
 def collision_inputs():
     provenance, inputs, resource, references, parts = load_source()
     memberships = []
@@ -125,27 +150,7 @@ def collision_inputs():
     for mesh, records, (major, minor) in zip(
         references, parts, ((48, 12), (24, 8), (8, 4)), strict=True
     ):
-        labels = group_labels(mesh, records)
-        slots = []
-        for index, record in enumerate(records):
-            first = record["vertexStart"]
-            count = record["vertexCount"]
-            name = labels[first]
-            if index < 2:
-                require(record["name"] == "closed structural hoop" and count == major * minor,
-                        "changed original Buzzard Mk II hoop sampling")
-                spans = [named_slots.setdefault((*name, arc), len(named_slots)) for arc in range(8)]
-                for row in range(major):
-                    span, phase = divmod(row, major // 8)
-                    primary = spans[span]
-                    previous = spans[(span - 1) % 8]
-                    slots.extend([(primary,) if phase else tuple(sorted((primary, previous)))] * minor)
-            else:
-                slot = named_slots.setdefault(name, len(named_slots))
-                slots.extend([(slot,)] * count)
-        require(len(slots) == len(mesh["vertices"]) and
-                all(set.intersection(*(set(slots[index]) for index in face)) for face in mesh["faces"]),
-                "Buzzard Mk II vertex crossed its local hoop or creator part")
+        slots = local_collision_slots(mesh, records, major, minor, named_slots)
         memberships.append(slots)
     names = [f"{name} {ordinal} span {arc[0] + 1}" if arc else (name if ordinal == 1 else f"{name} ({ordinal})")
              for name, ordinal, *arc in named_slots]
