@@ -3,16 +3,31 @@ set -euo pipefail
 PYTHON=${PYTHON:-python}
 validator=${1:?Specify the locked meridian-hull-tool binary}
 
-mkdir -p coverage
 coverage_output="${COVERAGE_FILE:-.coverage}.studio"
-# Remove only the published outputs of an earlier run in this checkout.
+# Validate every output before removing any report from an earlier run.
 "$PYTHON" -B - "$coverage_output" <<'PYTHON'
 from pathlib import Path
 import sys
 
-for output in (sys.argv[1], "coverage/studio-smoke.log", "coverage/studio-http-coverage.txt", "coverage/studio-smoke.xml"):
-    Path(output).unlink(missing_ok=True)
+sys.path.insert(0, str(Path(".github/scripts").resolve(strict=True)))
+from coverage_workspace import ROOT, workspace_path
+
+if Path.cwd() != ROOT:
+    raise SystemExit("Run Studio coverage from the Meridian checkout root")
+database = Path(sys.argv[1])
+if database.is_absolute():
+    try:
+        database = database.relative_to(ROOT)
+    except ValueError:
+        raise SystemExit("The Studio coverage database must be inside the checkout") from None
+outputs = [
+    workspace_path(relative)
+    for relative in (database, "coverage/studio-smoke.log", "coverage/studio-http-coverage.txt", "coverage/studio-smoke.xml")
+]
+for output in outputs:
+    output.unlink(missing_ok=True)
 PYTHON
+mkdir -p coverage
 work=$(mktemp -d "$PWD/coverage/studio-python.XXXXXXXX")
 cat > "$work/coveragerc" <<'CFG'
 [run]
