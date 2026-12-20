@@ -13,6 +13,25 @@ struct SeparatingSections<'a> {
     plane: OutwardPlane<'a>,
 }
 
+impl SeparatingSections<'_> {
+    fn may_supply_section(
+        &self,
+        outward_possible: bool,
+        owner_known: bool,
+        owner: Option<u32>,
+        b: &mut Budget,
+    ) -> Result<bool, Failure> {
+        if !outward_possible || owner_known {
+            return Ok(outward_possible);
+        }
+        let Some(owner) = owner else {
+            return Ok(true);
+        };
+        log_cost(self.owners.len(), b)?;
+        Ok(self.owners.contains_key(&owner))
+    }
+}
+
 impl FacetBoundsIndex {
     pub(super) fn physical_separating(
         &self,
@@ -120,16 +139,8 @@ impl FacetBoundsIndex {
                 // A uniform owner is exact metadata about this source range,
                 // including unordered inputs. Excluded owners cannot supply an
                 // outward section; physical cuts remain independently eligible.
-                let owner_allowed = if outward_possible && !owner_known {
-                    if let Some(owner) = node.owner {
-                        log_cost(owners.len(), b)?;
-                        owners.contains_key(&owner)
-                    } else {
-                        true
-                    }
-                } else {
-                    outward_possible
-                };
+                let owner_allowed =
+                    filter.may_supply_section(outward_possible, owner_known, node.owner, b)?;
                 let owner_known = owner_known || node.owner.is_some();
                 let outward_possible =
                     outward_possible && owner_allowed && filter.plane.meets(&node.bounds, b)?;

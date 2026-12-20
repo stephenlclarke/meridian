@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "market-receipt-validation",
+  "kind": "inverse",
+  "undoBefore": [
+    "c08-induction-admission",
+    "equipment-fuel-storage",
+    "orbital-fuel-services",
+    "scanner-preview"
+  ],
+  "undoAfter": [],
+  "manifest": "integration/market-receipt-validation/PROTECTED-CORE-INVERSE.json",
+  "sha256": "860b16511d0e6b001d90571194acd6759b4350f4f83926c044b152fd081bdfdf",
+  "base": "c518522d8fe345d0b64ffe044a1e968118650d72",
+  "label": "ordered station receipt replay and validation"
+}

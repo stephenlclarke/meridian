@@ -690,6 +690,57 @@ fn search(s: &DockedScreens, f: &mut Frame) {
         None,
     );
 }
+fn chart_markers(
+    s: &DockedScreens,
+    c: &Context<'_>,
+    layout: &ChartLayout,
+    current: SystemId,
+    f: &mut Frame,
+) {
+    let palette = [
+        Ink::Red,
+        Ink::RedOrange,
+        Ink::Orange,
+        Ink::Gold,
+        Ink::Yellow,
+        Ink::Lime,
+        Ink::Leaf,
+        Ink::Green,
+    ];
+    for w in c
+        .catalogue
+        .worlds
+        .iter()
+        .filter(|w| w.id.galaxy == s.galaxy)
+    {
+        let p = layout.point(w);
+        if !layout.plot.contains(p) {
+            continue;
+        }
+        let selected = w.id == s.selected_world;
+        f.markers.push(Marker {
+            system: w.id,
+            point: p,
+            clip: layout.plot,
+            radius: if s.local {
+                (f64::from(w.radius_km) * 0.0017).clamp(4.0, 12.0)
+            } else {
+                (f64::from(w.radius_km) * 0.0004).clamp(1.3, 2.8)
+            },
+            ink: palette[match s.map_colour {
+                1 => usize::from(w.government_index),
+                2 => (usize::from(w.technology.saturating_sub(1)) * 7 / 19).min(7),
+                _ => usize::from(7 - w.economy_index),
+            }],
+            current: w.id == current,
+            selected,
+        });
+        if selected {
+            label(f, w.name, p[0] + 6.0, p[1] + 6.0, Ink::Yellow, layout.plot);
+        }
+    }
+}
+
 fn chart(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
     let Some(nav) = c.world.snapshot().navigation else {
         return;
@@ -734,48 +785,7 @@ fn chart(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
         true,
         None,
     );
-    let palette = [
-        Ink::Red,
-        Ink::RedOrange,
-        Ink::Orange,
-        Ink::Gold,
-        Ink::Yellow,
-        Ink::Lime,
-        Ink::Leaf,
-        Ink::Green,
-    ];
-    for w in c
-        .catalogue
-        .worlds
-        .iter()
-        .filter(|w| w.id.galaxy == s.galaxy)
-    {
-        let p = layout.point(w);
-        if !layout.plot.contains(p) {
-            continue;
-        }
-        let selected = w.id == s.selected_world;
-        f.markers.push(Marker {
-            system: w.id,
-            point: p,
-            clip: layout.plot,
-            radius: if s.local {
-                (f64::from(w.radius_km) * 0.0017).clamp(4.0, 12.0)
-            } else {
-                (f64::from(w.radius_km) * 0.0004).clamp(1.3, 2.8)
-            },
-            ink: palette[match s.map_colour {
-                1 => usize::from(w.government_index),
-                2 => (usize::from(w.technology.saturating_sub(1)) * 7 / 19).min(7),
-                _ => usize::from(7 - w.economy_index),
-            }],
-            current: w.id == nav.system,
-            selected,
-        });
-        if selected {
-            label(f, w.name, p[0] + 6.0, p[1] + 6.0, Ink::Yellow, layout.plot);
-        }
-    }
+    chart_markers(s, c, &layout, nav.system, f);
     if nav.system.galaxy == s.galaxy {
         for (range, ink) in [
             (c.full_reach_ly, Ink::Blue),

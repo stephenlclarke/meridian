@@ -592,47 +592,7 @@ pub fn append(c: &Cockpit, width: u32, height: u32, out: &mut Vec<Vertex>) {
         if c.destroyed { RED } else { GREEN },
         size,
     );
-    let x = (size[0] * 0.38).floor();
-    label(out, "Missiles", x, l.top + 8.0, l.scale, YELLOW, size);
-    let mut next = x + 8.0 * 6.0 * l.scale + 8.0;
-    if c.missiles == 0 {
-        label(out, "None", next, l.top + 8.0, l.scale, [1.0; 3], size);
-        next += 4.0 * 6.0 * l.scale;
-    } else {
-        let points = [
-            [5.0, 0.0],
-            [2.0, 4.0],
-            [2.0, 9.0],
-            [0.0, 12.0],
-            [5.0, 10.0],
-            [10.0, 12.0],
-            [8.0, 9.0],
-            [8.0, 4.0],
-            [5.0, 0.0],
-        ];
-        for _ in 0..c.missiles {
-            let scale = l.instrument_scale / 1.5;
-            for pair in points.windows(2) {
-                line(
-                    out,
-                    [next + pair[0][0] * scale, l.top + 8.0 + pair[0][1] * scale],
-                    [next + pair[1][0] * scale, l.top + 8.0 + pair[1][1] * scale],
-                    if c.armed { RED } else { GREEN },
-                    size,
-                );
-            }
-            next += 14.0 * scale;
-        }
-    }
-    label(
-        out,
-        if c.armed { "Armed" } else { "Unarmed" },
-        next + 8.0,
-        l.top + 8.0,
-        l.scale,
-        if c.armed { RED } else { [1.0; 3] },
-        size,
-    );
+    append_missile_status(out, c, l, size);
     let left = [
         ("FRONT SHIELD", c.shield[0], GREEN),
         ("REAR SHIELD", c.shield[1], GREEN),
@@ -754,6 +714,50 @@ pub fn append(c: &Cockpit, width: u32, height: u32, out: &mut Vec<Vertex>) {
             size,
         );
     }
+}
+
+fn append_missile_status(out: &mut Vec<Vertex>, c: &Cockpit, l: Layout, size: [f32; 2]) {
+    let x = (size[0] * 0.38).floor();
+    label(out, "Missiles", x, l.top + 8.0, l.scale, YELLOW, size);
+    let mut next = x + 8.0 * 6.0 * l.scale + 8.0;
+    if c.missiles == 0 {
+        label(out, "None", next, l.top + 8.0, l.scale, [1.0; 3], size);
+        next += 4.0 * 6.0 * l.scale;
+    } else {
+        let points = [
+            [5.0, 0.0],
+            [2.0, 4.0],
+            [2.0, 9.0],
+            [0.0, 12.0],
+            [5.0, 10.0],
+            [10.0, 12.0],
+            [8.0, 9.0],
+            [8.0, 4.0],
+            [5.0, 0.0],
+        ];
+        for _ in 0..c.missiles {
+            let scale = l.instrument_scale / 1.5;
+            for pair in points.windows(2) {
+                line(
+                    out,
+                    [next + pair[0][0] * scale, l.top + 8.0 + pair[0][1] * scale],
+                    [next + pair[1][0] * scale, l.top + 8.0 + pair[1][1] * scale],
+                    if c.armed { RED } else { GREEN },
+                    size,
+                );
+            }
+            next += 14.0 * scale;
+        }
+    }
+    label(
+        out,
+        if c.armed { "Armed" } else { "Unarmed" },
+        next + 8.0,
+        l.top + 8.0,
+        l.scale,
+        if c.armed { RED } else { [1.0; 3] },
+        size,
+    );
 }
 
 fn append_station_navigation(out: &mut Vec<Vertex>, c: &Cockpit, l: Layout, size: [f32; 2]) {
