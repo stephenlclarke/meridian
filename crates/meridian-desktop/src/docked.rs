@@ -1361,6 +1361,183 @@ fn base_row(node: &str, name: &str, group: &str) -> ui::EquipmentRow {
         can_store: false,
     }
 }
+fn append_cabin_readout(
+    world: &World,
+    item: u64,
+    grade: meridian_core::CabinGrade,
+    row: &mut ui::EquipmentRow,
+) {
+    row.compatibility = "Separate 5t accommodation module | 1 equipment unit".into();
+    row.readout.push(format!(
+        "{} places | {}",
+        grade.places(),
+        if grade.supports_awake() {
+            "Awake or stasis"
+        } else {
+            "Stasis only"
+        }
+    ));
+    if let Some(cabin) = world
+        .passenger_cabins()
+        .and_then(|cabins| cabins.into_iter().find(|cabin| cabin.item == item))
+    {
+        if cabin.fitted {
+            row.readout.push(format!(
+                "Life support: {} | Stasis: {}",
+                if cabin.life_support_working {
+                    "working"
+                } else {
+                    "unavailable"
+                },
+                if cabin.stasis_working {
+                    "working"
+                } else {
+                    "unavailable"
+                }
+            ));
+        }
+        row.readout.push(format!(
+            "Free awake / stasis places {}/{}",
+            cabin.free_awake_places, cabin.free_stasis_places
+        ));
+        if let Some(person) = cabin.passenger {
+            row.readout
+                .push(format!("Private reservation: {}", person.name));
+        }
+    }
+}
+
+fn append_owned_module_readout(
+    world: &World,
+    item: &meridian_core::OwnedModule,
+    hull: &str,
+    row: &mut ui::EquipmentRow,
+) {
+    if item.kind == ModuleKind::FuelStorage {
+        row.compatibility = "Repeatable physical tank; 1 utility mount and 1 equipment unit".into();
+        row.readout
+            .push("Adds 7.0 LY of tank fuel; refuel separately".into());
+        if let Some(ModuleSlot::FuelStorage(index)) = item.slot {
+            row.readout
+                .push(format!("Fitted tank position {}", index + 1));
+        }
+    } else if let ModuleKind::Cabin(grade) = item.kind {
+        append_cabin_readout(world, item.id, grade, row);
+    } else if item.kind == ModuleKind::SalvageCutter {
+        row.compatibility =
+            format!("Unique {hull} work utility; 1 shared mount and 1 equipment unit");
+        row.readout
+            .push("Requires lawful salvage custody; not a combat laser".into());
+    } else if item.kind == ModuleKind::Ecm {
+        row.compatibility = format!("Unique {hull} utility; 1 shared mount and 1 equipment unit");
+        row.readout
+            .push("K: activate E.C.M. in flight | Requires more than 22 energy".into());
+    } else if let ModuleKind::Shield(grade) = item.kind {
+        row.compatibility = format!("Owned {hull} shield module; one fitted shield required");
+        row.readout.push(format!(
+            "Capacity {} per bank | Recharge unchanged",
+            grade.capacity() / 100
+        ));
+    } else if let ModuleKind::Drive(grade) = item.kind {
+        row.compatibility = format!("Owned {hull} hyperspace drive; one fitted drive required");
+        row.readout.push(format!(
+            "Spool {}s | Station mass lock {}",
+            grade.spool_ticks() / 60,
+            grade.mass_lock_distance()
+        ));
+    } else if let Some(reach) = item.kind.navigation_reach_ly() {
+        row.compatibility = format!("Owned {hull} navigation module");
+        row.readout.push(format!("Module jump limit {reach} LY"));
+    } else if matches!(item.kind, ModuleKind::Targeting(_)) {
+        row.compatibility = format!("Owned {hull} computer module");
+        row.readout.push("Equipment units 1".into());
+    } else if matches!(
+        item.kind,
+        ModuleKind::MiningTargeting | ModuleKind::SalvageTargeting
+    ) {
+        row.compatibility = format!("Independent {hull} fitting; requires a fitted targeting core");
+        row.readout.push(
+            if item.kind == ModuleKind::MiningTargeting {
+                "Live rock hold and pending ore tracking"
+            } else {
+                "Tracking verified local wrecks"
+            }
+            .into(),
+        );
+    } else {
+        row.compatibility =
+            format!("Owned {hull} module; fitting preserves shared energy and heat");
+    }
+    if let Some(profile) = item.kind.laser_profile() {
+        row.readout.push(format!(
+            "Damage {} | Range 6000 | Fire interval {:.1}s",
+            profile.damage_hundredths() / 100,
+            f64::from(profile.cooldown_ticks()) / 60.0
+        ));
+    }
+    if let Some(multiplier) = item.kind.energy_recharge_multiplier() {
+        row.readout.push(format!(
+            "Recharge {multiplier}x basic | Energy capacity 380"
+        ));
+    }
+}
+
+fn append_module_offer_readout(
+    offer: &meridian_core::ModuleOffer,
+    hull: &str,
+    utility_mounts: u16,
+    row: &mut ui::EquipmentRow,
+) {
+    if let Some(required) = offer.prerequisite {
+        row.readout.push(format!(
+            "Requires {}{}",
+            if offer.slot == ModuleSlot::Drive {
+                "fitted "
+            } else {
+                "owned "
+            },
+            required.name()
+        ));
+    }
+    if let ModuleKind::Drive(grade) = offer.kind {
+        row.readout.push(format!(
+            "Spool {}s | Station mass lock {}",
+            grade.spool_ticks() / 60,
+            grade.mass_lock_distance()
+        ));
+    }
+    if let ModuleKind::Shield(grade) = offer.kind {
+        row.readout.push(format!(
+            "Capacity {} per bank | Recharge unchanged",
+            grade.capacity() / 100
+        ));
+    }
+    if offer.kind == ModuleKind::FuelStorage {
+        row.readout
+            .push("Adds 7.0 LY of tank fuel; fuel not included".into());
+        row.readout.push(format!(
+            "Normal {hull}: {} shared utility mounts; global ownership cap 4",
+            utility_mounts
+        ));
+    } else if let ModuleKind::Cabin(grade) = offer.kind {
+        row.readout.push(format!(
+            "5t | {} places | {}",
+            grade.places(),
+            if grade.supports_awake() {
+                "Awake or stasis"
+            } else {
+                "Stasis only"
+            }
+        ));
+    }
+    if offer.kind == ModuleKind::Ecm {
+        row.readout
+            .push("Unique utility; 1 shared mount | E.C.M. is distinct from EMP".into());
+        row.readout
+            .push("Manual field ends owned standard missiles; incoming NPC defence open".into());
+    }
+}
+
 fn module_rows(
     world: &World,
     modules: &meridian_core::ModularEquipmentSnapshot,
@@ -1409,113 +1586,7 @@ fn module_rows(
         row.fitted = u32::from(item.slot.is_some());
         row.readout
             .push(crate::xyzzy::provenance(item.provenance).into());
-        if item.kind == ModuleKind::FuelStorage {
-            row.compatibility =
-                "Repeatable physical tank; 1 utility mount and 1 equipment unit".into();
-            row.readout
-                .push("Adds 7.0 LY of tank fuel; refuel separately".into());
-            if let Some(ModuleSlot::FuelStorage(index)) = item.slot {
-                row.readout
-                    .push(format!("Fitted tank position {}", index + 1));
-            }
-        } else if let ModuleKind::Cabin(grade) = item.kind {
-            row.compatibility = "Separate 5t accommodation module | 1 equipment unit".into();
-            row.readout.push(format!(
-                "{} places | {}",
-                grade.places(),
-                if grade.supports_awake() {
-                    "Awake or stasis"
-                } else {
-                    "Stasis only"
-                }
-            ));
-            if let Some(cabin) = world
-                .passenger_cabins()
-                .and_then(|cabins| cabins.into_iter().find(|cabin| cabin.item == item.id))
-            {
-                if cabin.fitted {
-                    row.readout.push(format!(
-                        "Life support: {} | Stasis: {}",
-                        if cabin.life_support_working {
-                            "working"
-                        } else {
-                            "unavailable"
-                        },
-                        if cabin.stasis_working {
-                            "working"
-                        } else {
-                            "unavailable"
-                        }
-                    ));
-                }
-                row.readout.push(format!(
-                    "Free awake / stasis places {}/{}",
-                    cabin.free_awake_places, cabin.free_stasis_places
-                ));
-                if let Some(person) = cabin.passenger {
-                    row.readout
-                        .push(format!("Private reservation: {}", person.name));
-                }
-            }
-        } else if item.kind == ModuleKind::SalvageCutter {
-            row.compatibility =
-                format!("Unique {hull} work utility; 1 shared mount and 1 equipment unit");
-            row.readout
-                .push("Requires lawful salvage custody; not a combat laser".into());
-        } else if item.kind == ModuleKind::Ecm {
-            row.compatibility =
-                format!("Unique {hull} utility; 1 shared mount and 1 equipment unit");
-            row.readout
-                .push("K: activate E.C.M. in flight | Requires more than 22 energy".into());
-        } else if let ModuleKind::Shield(grade) = item.kind {
-            row.compatibility = format!("Owned {hull} shield module; one fitted shield required");
-            row.readout.push(format!(
-                "Capacity {} per bank | Recharge unchanged",
-                grade.capacity() / 100
-            ));
-        } else if let ModuleKind::Drive(grade) = item.kind {
-            row.compatibility = format!("Owned {hull} hyperspace drive; one fitted drive required");
-            row.readout.push(format!(
-                "Spool {}s | Station mass lock {}",
-                grade.spool_ticks() / 60,
-                grade.mass_lock_distance()
-            ));
-        } else if let Some(reach) = item.kind.navigation_reach_ly() {
-            row.compatibility = format!("Owned {hull} navigation module");
-            row.readout.push(format!("Module jump limit {reach} LY"));
-        } else if matches!(item.kind, ModuleKind::Targeting(_)) {
-            row.compatibility = format!("Owned {hull} computer module");
-            row.readout.push("Equipment units 1".into());
-        } else if matches!(
-            item.kind,
-            ModuleKind::MiningTargeting | ModuleKind::SalvageTargeting
-        ) {
-            row.compatibility =
-                format!("Independent {hull} fitting; requires a fitted targeting core");
-            row.readout.push(
-                if item.kind == ModuleKind::MiningTargeting {
-                    "Live rock hold and pending ore tracking"
-                } else {
-                    "Tracking verified local wrecks"
-                }
-                .into(),
-            );
-        } else {
-            row.compatibility =
-                format!("Owned {hull} module; fitting preserves shared energy and heat");
-        }
-        if let Some(profile) = item.kind.laser_profile() {
-            row.readout.push(format!(
-                "Damage {} | Range 6000 | Fire interval {:.1}s",
-                profile.damage_hundredths() / 100,
-                f64::from(profile.cooldown_ticks()) / 60.0
-            ));
-        }
-        if let Some(multiplier) = item.kind.energy_recharge_multiplier() {
-            row.readout.push(format!(
-                "Recharge {multiplier}x basic | Energy capacity 380"
-            ));
-        }
+        append_owned_module_readout(world, item, hull, &mut row);
         row.can_store = world
             .review_module(ModuleAction::Store { item: item.id }, tick)
             .is_ok();
@@ -1546,55 +1617,7 @@ fn module_rows(
             "Requires technology {} | Current {} | Equipment units {}",
             offer.required_technology, offer.technology, offer.equipment_units
         );
-        if let Some(required) = offer.prerequisite {
-            row.readout.push(format!(
-                "Requires {}{}",
-                if offer.slot == ModuleSlot::Drive {
-                    "fitted "
-                } else {
-                    "owned "
-                },
-                required.name()
-            ));
-        }
-        if let ModuleKind::Drive(grade) = offer.kind {
-            row.readout.push(format!(
-                "Spool {}s | Station mass lock {}",
-                grade.spool_ticks() / 60,
-                grade.mass_lock_distance()
-            ));
-        }
-        if let ModuleKind::Shield(grade) = offer.kind {
-            row.readout.push(format!(
-                "Capacity {} per bank | Recharge unchanged",
-                grade.capacity() / 100
-            ));
-        }
-        if offer.kind == ModuleKind::FuelStorage {
-            row.readout
-                .push("Adds 7.0 LY of tank fuel; fuel not included".into());
-            row.readout.push(format!(
-                "Normal {hull}: {} shared utility mounts; global ownership cap 4",
-                modules.utility_mounts_capacity
-            ));
-        } else if let ModuleKind::Cabin(grade) = offer.kind {
-            row.readout.push(format!(
-                "5t | {} places | {}",
-                grade.places(),
-                if grade.supports_awake() {
-                    "Awake or stasis"
-                } else {
-                    "Stasis only"
-                }
-            ));
-        }
-        if offer.kind == ModuleKind::Ecm {
-            row.readout
-                .push("Unique utility; 1 shared mount | E.C.M. is distinct from EMP".into());
-            row.readout.push(
-                "Manual field ends owned standard missiles; incoming NPC defence open".into(),
-            );
-        }
+        append_module_offer_readout(offer, hull, modules.utility_mounts_capacity, &mut row);
         let action = module_purchase(offer.kind, laser_facing);
         let admission = world.review_module(action, tick);
         row.can_buy = admission.is_ok();
