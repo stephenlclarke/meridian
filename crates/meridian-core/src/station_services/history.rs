@@ -1,11 +1,12 @@
 //! Retained player service receipts, independent of the secret journal and final wallet.
 use super::{
-    CommodityId, DockContext, DockOrigin, Event, FUEL_PRICE_TENTHS, MarketSite, StationMarkets,
-    fuels_without_market, record_accounting,
+    CommodityId, DockContext, DockOrigin, Event, FUEL_PRICE_TENTHS, MarketData, MarketSite,
+    StationMarkets, fuels_without_market, record_accounting,
 };
 use crate::flight::{AccountEffect, AccountEvent};
 use crate::save::{MAX_SAVE_BYTES, Reader, SaveError, Writer};
 pub(super) const MAX_RECEIPTS: usize = MAX_SAVE_BYTES / 25;
+const INVALID_RECEIPT_PREFIX: SaveError = SaveError::InvalidState("service transaction prefix");
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Receipt {
     pub(super) revision: u64,
@@ -101,7 +102,7 @@ impl StationMarkets {
         &self,
         intakes: &[super::CargoIntake],
     ) -> Result<(), SaveError> {
-        let invalid = SaveError::InvalidState("service transaction prefix");
+        let invalid = INVALID_RECEIPT_PREFIX;
         if self.receipts.len() > MAX_RECEIPTS || self.receipts.len() as u64 != self.data.revision {
             return Err(invalid);
         }
@@ -139,78 +140,7 @@ impl StationMarkets {
             {
                 return Err(invalid);
             }
-            if let Event::OrbitalRefuelled { berth, tick, .. } = receipt.event
-                && (berth.owner().seed() != self.data.owner
-                    || berth.origin() != DockOrigin::PhysicalEntry
-                    || berth.tick() > tick
-                    || !fuels_without_market(berth.system()))
-            {
-                return Err(invalid);
-            }
-            let (site, commodity, bought, amount) = match receipt.event {
-                Event::BoughtFood { site, paid_tenths } => {
-                    (site, CommodityId::Food, true, paid_tenths)
-                }
-                Event::SoldFood {
-                    site, bid_tenths, ..
-                } => (site, CommodityId::Food, false, bid_tenths),
-                Event::BoughtCommodity {
-                    site,
-                    commodity,
-                    paid_tenths,
-                } => (site, commodity, true, paid_tenths),
-                Event::SoldCommodity {
-                    site,
-                    commodity,
-                    bid_tenths,
-                    ..
-                } => (site, commodity, false, bid_tenths),
-                Event::Refuelled {
-                    added_fuel_tenths,
-                    paid_tenths,
-                    ..
-                }
-                | Event::OrbitalRefuelled {
-                    added_fuel_tenths,
-                    paid_tenths,
-                    ..
-                } => {
-                    if added_fuel_tenths > crate::navigation::MAX_FUEL_CAPACITY
-                        || paid_tenths != u32::from(added_fuel_tenths) * FUEL_PRICE_TENTHS
-                    {
-                        return Err(invalid);
-                    }
-                    record_accounting(&mut replay, receipt.event).map_err(|_| invalid)?;
-                    previous = receipt.revision;
-                    continue;
-                }
-            };
-            if commodity == CommodityId::Food
-                && matches!(
-                    receipt.event,
-                    Event::BoughtCommodity { .. } | Event::SoldCommodity { .. }
-                )
-            {
-                return Err(invalid);
-            }
-            let held = &mut held[commodity.index()];
-            *held = if bought {
-                held.checked_add(1)
-            } else {
-                held.checked_sub(1)
-            }
-            .ok_or(invalid)?;
-            let quote = self.commodity_quote(site, commodity);
-            if amount
-                != if bought {
-                    quote.ask_tenths
-                } else {
-                    quote.bid_tenths
-                }
-            {
-                return Err(invalid);
-            }
-            record_accounting(&mut replay, receipt.event).map_err(|_| invalid)?;
+            self.replay_receipt(receipt.event, &mut replay, &mut held)?;
             previous = receipt.revision;
         }
         if replay.bought != self.data.bought
@@ -225,6 +155,82 @@ impl StationMarkets {
             return Err(invalid);
         }
         Ok(())
+    }
+    fn replay_receipt(
+        &self,
+        event: Event,
+        replay: &mut MarketData,
+        held: &mut [u64; 17],
+    ) -> Result<(), SaveError> {
+        let invalid = INVALID_RECEIPT_PREFIX;
+        if let Event::OrbitalRefuelled { berth, tick, .. } = event
+            && (berth.owner().seed() != self.data.owner
+                || berth.origin() != DockOrigin::PhysicalEntry
+                || berth.tick() > tick
+                || !fuels_without_market(berth.system()))
+        {
+            return Err(invalid);
+        }
+        let (site, commodity, bought, amount) = match event {
+            Event::BoughtFood { site, paid_tenths } => (site, CommodityId::Food, true, paid_tenths),
+            Event::SoldFood {
+                site, bid_tenths, ..
+            } => (site, CommodityId::Food, false, bid_tenths),
+            Event::BoughtCommodity {
+                site,
+                commodity,
+                paid_tenths,
+            } => (site, commodity, true, paid_tenths),
+            Event::SoldCommodity {
+                site,
+                commodity,
+                bid_tenths,
+                ..
+            } => (site, commodity, false, bid_tenths),
+            Event::Refuelled {
+                added_fuel_tenths,
+                paid_tenths,
+                ..
+            }
+            | Event::OrbitalRefuelled {
+                added_fuel_tenths,
+                paid_tenths,
+                ..
+            } => {
+                if added_fuel_tenths > crate::navigation::MAX_FUEL_CAPACITY
+                    || paid_tenths != u32::from(added_fuel_tenths) * FUEL_PRICE_TENTHS
+                {
+                    return Err(invalid);
+                }
+                return record_accounting(replay, event).map_err(|_| invalid);
+            }
+        };
+        if commodity == CommodityId::Food
+            && matches!(
+                event,
+                Event::BoughtCommodity { .. } | Event::SoldCommodity { .. }
+            )
+        {
+            return Err(invalid);
+        }
+        let held = &mut held[commodity.index()];
+        *held = if bought {
+            held.checked_add(1)
+        } else {
+            held.checked_sub(1)
+        }
+        .ok_or(invalid)?;
+        let quote = self.commodity_quote(site, commodity);
+        if amount
+            != if bought {
+                quote.ask_tenths
+            } else {
+                quote.bid_tenths
+            }
+        {
+            return Err(invalid);
+        }
+        record_accounting(replay, event).map_err(|_| invalid)
     }
     pub(super) fn encode_receipts(&self, w: &mut Writer) {
         w.u32(self.receipts.len() as u32);
