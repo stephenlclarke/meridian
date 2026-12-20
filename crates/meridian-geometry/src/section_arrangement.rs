@@ -118,6 +118,249 @@ fn clip_reusing_endpoints(
     Ok(Some(key([a, c])))
 }
 
+type SectionSegments = (BTreeSet<Segment>, BTreeSet<Point2>, BTreeSet<Rational>);
+type VerticalContacts = BTreeMap<Rational, Vec<[Rational; 2]>>;
+
+fn validate_section_domain(
+    domain: &[Point2],
+    barriers: &[Segment],
+    b: &mut Budget,
+) -> Result<(), Failure> {
+    b.state([
+        domain.len() * 4 + barriers.len() * 6 + 64,
+        barriers.len(),
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+    ]);
+    b.step(1)?;
+    b.guard(domain.len())?;
+    b.guard(barriers.len())?;
+    b.guard(domain.len() * 4 + barriers.len() * 6 + 64)?;
+    if domain.len() < 3 {
+        return Err(b.fail(
+            FailureKind::InvalidInput,
+            "facet needs a positive convex domain",
+        ));
+    }
+    for (i, a) in domain.iter().enumerate() {
+        point(a, b)?;
+        if a == &domain[(i + 1) % domain.len()] {
+            return Err(b.fail(FailureKind::Degenerate, "duplicate domain corner"));
+        }
+        for p in domain {
+            if orient(a, &domain[(i + 1) % domain.len()], p, b)?.is_negative() {
+                return Err(b.fail(
+                    FailureKind::InvalidInput,
+                    "nonconvex or reversed facet domain",
+                ));
+            }
+        }
+    }
+    if area(domain, b)? <= integer(0) {
+        return Err(b.fail(FailureKind::Degenerate, "zero-area domain"));
+    }
+    Ok(())
+}
+
+fn clip_section_segments(
+    domain: &[Point2],
+    barriers: &[Segment],
+    reuse: bool,
+    b: &mut Budget,
+) -> Result<SectionSegments, Failure> {
+    let mut segments = BTreeSet::new();
+    let mut protected = BTreeSet::new();
+    let mut events = BTreeSet::new();
+    let base = domain.len() * 4 + barriers.len() * 6 + 64;
+    for (ordinal, segment) in (0..domain.len())
+        .map(|i| [domain[i].clone(), domain[(i + 1) % domain.len()].clone()])
+        .chain(barriers.iter().cloned())
+        .enumerate()
+    {
+        let clipped = if reuse && ordinal < domain.len() {
+            // Domain validation already proved both original corners and
+            // every domain edge lies in this closed convex domain.
+            b.step(1)?;
+            Some(key(segment))
+        } else if reuse {
+            clip_reusing_endpoints(domain, &segment, b)?
+        } else {
+            clip(domain, &segment, b)?
+        };
+        if let Some(value) = clipped {
+            b.state([
+                base,
+                segments.len(),
+                0,
+                protected.len(),
+                events.len(),
+                0,
+                0,
+                0,
+            ]);
+            b.guard(base + 32 * (segments.len() + protected.len() + events.len() + 1))?;
+            tree_work(segments.len(), b)?;
+            for p in &value {
+                tree_work(protected.len(), b)?;
+                protected.insert(p.clone());
+                tree_work(events.len(), b)?;
+                events.insert(p[0].clone());
+            }
+            segments.insert(value);
+        }
+    }
+    Ok((segments, protected, events))
+}
+
+struct SectionBounds {
+    base: usize,
+    protected: usize,
+    events: usize,
+}
+
+fn add_vertical_contact_chords(
+    domain: &[Point2],
+    physical: &BTreeSet<Segment>,
+    segments: &mut BTreeSet<Segment>,
+    counts: SectionBounds,
+    work: &mut ArrangementWork,
+    b: &mut Budget,
+) -> Result<VerticalContacts, Failure> {
+    let SectionBounds {
+        base,
+        protected: protected_count,
+        events: event_count,
+    } = counts;
+    let mut vertical: VerticalContacts = BTreeMap::new();
+    for [a, c] in physical {
+        b.step(1)?;
+        if a[0] != c[0] {
+            continue;
+        }
+        b.state([
+            base,
+            segments.len(),
+            physical.len(),
+            protected_count,
+            event_count,
+            0,
+            0,
+            0,
+        ]);
+        b.guard(base + 32 * (segments.len() + protected_count + event_count + physical.len() + 1))?;
+        tree_work(vertical.len(), b)?;
+        vertical
+            .entry(a[0].clone())
+            .or_default()
+            .push([a[1].clone(), c[1].clone()]);
+        let left = domain
+            .iter()
+            .map(|p| &p[0])
+            .min()
+            .ok_or_else(|| b.fail(FailureKind::InvalidInput, "missing domain"))?;
+        let right = domain
+            .iter()
+            .map(|p| &p[0])
+            .max()
+            .ok_or_else(|| b.fail(FailureKind::InvalidInput, "missing domain"))?;
+        for p in [a, c] {
+            if let Some(chord) = clip(
+                domain,
+                &[[left.clone(), p[1].clone()], [right.clone(), p[1].clone()]],
+                b,
+            )? {
+                tree_work(segments.len(), b)?;
+                segments.insert(chord);
+            }
+            if a == c {
+                work.point_contact_chords += 1;
+            } else {
+                work.vertical_contact_chords += 1;
+            }
+        }
+    }
+    b.state([
+        base,
+        segments.len(),
+        physical.len(),
+        protected_count,
+        event_count,
+        0,
+        0,
+        0,
+    ]);
+    b.guard(base + 32 * (segments.len() + protected_count + event_count + physical.len() + 1))?;
+    Ok(vertical)
+}
+
+fn collect_crossings(
+    ordered: &[Segment],
+    physical: &BTreeSet<Segment>,
+    protected: &mut BTreeSet<Point2>,
+    events: &mut BTreeSet<Rational>,
+    base: usize,
+    work: &mut ArrangementWork,
+    b: &mut Budget,
+) -> Result<(), Failure> {
+    b.phase(BudgetPhase::ArrangementPairs);
+    b.state([
+        base,
+        ordered.len(),
+        physical.len(),
+        protected.len(),
+        events.len(),
+        0,
+        0,
+        0,
+    ]);
+    for (i, [a, c]) in ordered.iter().enumerate() {
+        for [d, e] in &ordered[i + 1..] {
+            b.state([
+                base,
+                ordered.len(),
+                physical.len(),
+                protected.len(),
+                events.len(),
+                work.segment_pairs as usize,
+                0,
+                0,
+            ]);
+            b.step(1)?;
+            work.segment_pairs += 1;
+            let first = sub(c, a);
+            let second = sub(e, d);
+            let den = cross2(&first, &second);
+            if den.is_zero() {
+                continue;
+            }
+            let t = cross2(&sub(d, a), &second) / &den;
+            let u = cross2(&sub(d, a), &first) / &den;
+            if t < integer(0) || t > integer(1) || u < integer(0) || u > integer(1) {
+                continue;
+            }
+            let hit = add(a, &scale(&first, &t));
+            point(&hit, b)?;
+            b.guard(
+                base + 32 * (ordered.len() + protected.len() + events.len() + physical.len() + 1),
+            )?;
+            tree_work(events.len(), b)?;
+            events.insert(hit[0].clone());
+            tree_work(physical.len() * 2, b)?;
+            if physical.contains(&key([a.clone(), c.clone()]))
+                && physical.contains(&key([d.clone(), e.clone()]))
+            {
+                tree_work(protected.len(), b)?;
+                protected.insert(hit);
+            }
+        }
+    }
+    Ok(())
+}
+
 impl Arrangement {
     /// Finite clipped constraints and exact sampling, ported from PlanarArrangement.
     /// `visible` receives a strict interior sample of one fully noded atomic region.
@@ -156,204 +399,35 @@ impl Arrangement {
     where
         F: FnMut(&Point2, &mut Budget) -> Result<bool, Failure>,
     {
-        b.state([
-            domain.len() * 4 + barriers.len() * 6 + 64,
-            barriers.len(),
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-        ]);
-        b.step(1)?;
-        b.guard(domain.len())?;
-        b.guard(barriers.len())?;
-        b.guard(domain.len() * 4 + barriers.len() * 6 + 64)?;
-        if domain.len() < 3 {
-            return Err(b.fail(
-                FailureKind::InvalidInput,
-                "facet needs a positive convex domain",
-            ));
-        }
-        for (i, a) in domain.iter().enumerate() {
-            point(a, b)?;
-            if a == &domain[(i + 1) % domain.len()] {
-                return Err(b.fail(FailureKind::Degenerate, "duplicate domain corner"));
-            }
-            for p in domain {
-                if orient(a, &domain[(i + 1) % domain.len()], p, b)?.is_negative() {
-                    return Err(b.fail(
-                        FailureKind::InvalidInput,
-                        "nonconvex or reversed facet domain",
-                    ));
-                }
-            }
-        }
-        if area(domain, b)? <= integer(0) {
-            return Err(b.fail(FailureKind::Degenerate, "zero-area domain"));
-        }
-        let mut segments = BTreeSet::new();
-        let mut protected = BTreeSet::new();
-        let mut events = BTreeSet::new();
+        validate_section_domain(domain, barriers, b)?;
+        let (segments, mut protected, mut events) =
+            clip_section_segments(domain, barriers, reuse, b)?;
         let mut work = ArrangementWork::default();
-        let mut base = domain.len() * 4 + barriers.len() * 6 + 64;
-        for (ordinal, segment) in (0..domain.len())
-            .map(|i| [domain[i].clone(), domain[(i + 1) % domain.len()].clone()])
-            .chain(barriers.iter().cloned())
-            .enumerate()
-        {
-            let clipped = if reuse && ordinal < domain.len() {
-                // Domain validation already proved both original corners and
-                // every domain edge lies in this closed convex domain.
-                b.step(1)?;
-                Some(key(segment))
-            } else if reuse {
-                clip_reusing_endpoints(domain, &segment, b)?
-            } else {
-                clip(domain, &segment, b)?
-            };
-            if let Some(value) = clipped {
-                b.state([
-                    base,
-                    segments.len(),
-                    0,
-                    protected.len(),
-                    events.len(),
-                    0,
-                    0,
-                    0,
-                ]);
-                b.guard(base + 32 * (segments.len() + protected.len() + events.len() + 1))?;
-                tree_work(segments.len(), b)?;
-                for p in &value {
-                    tree_work(protected.len(), b)?;
-                    protected.insert(p.clone());
-                    tree_work(events.len(), b)?;
-                    events.insert(p[0].clone());
-                }
-                segments.insert(value);
-            }
-        }
         let physical = segments.clone();
-        base += physical.len() * 6;
-        let mut vertical: BTreeMap<Rational, Vec<[Rational; 2]>> = BTreeMap::new();
-        for [a, c] in &physical {
-            b.step(1)?;
-            if a[0] != c[0] {
-                continue;
-            }
-            b.state([
+        let mut base = domain.len() * 4 + barriers.len() * 6 + 64 + physical.len() * 6;
+        let mut segments = segments;
+        let vertical = add_vertical_contact_chords(
+            domain,
+            &physical,
+            &mut segments,
+            SectionBounds {
                 base,
-                segments.len(),
-                physical.len(),
-                protected.len(),
-                events.len(),
-                0,
-                0,
-                0,
-            ]);
-            b.guard(
-                base + 32 * (segments.len() + protected.len() + events.len() + physical.len() + 1),
-            )?;
-            tree_work(vertical.len(), b)?;
-            vertical
-                .entry(a[0].clone())
-                .or_default()
-                .push([a[1].clone(), c[1].clone()]);
-            let left = domain
-                .iter()
-                .map(|p| &p[0])
-                .min()
-                .ok_or_else(|| b.fail(FailureKind::InvalidInput, "missing domain"))?;
-            let right = domain
-                .iter()
-                .map(|p| &p[0])
-                .max()
-                .ok_or_else(|| b.fail(FailureKind::InvalidInput, "missing domain"))?;
-            for p in [a, c] {
-                if let Some(chord) = clip(
-                    domain,
-                    &[[left.clone(), p[1].clone()], [right.clone(), p[1].clone()]],
-                    b,
-                )? {
-                    tree_work(segments.len(), b)?;
-                    segments.insert(chord);
-                }
-                if a == c {
-                    work.point_contact_chords += 1;
-                } else {
-                    work.vertical_contact_chords += 1;
-                }
-            }
-        }
-        b.state([
-            base,
-            segments.len(),
-            physical.len(),
-            protected.len(),
-            events.len(),
-            0,
-            0,
-            0,
-        ]);
-        b.guard(
-            base + 32 * (segments.len() + protected.len() + events.len() + physical.len() + 1),
+                protected: protected.len(),
+                events: events.len(),
+            },
+            &mut work,
+            b,
         )?;
         let ordered: Vec<_> = segments.into_iter().collect();
-        b.phase(BudgetPhase::ArrangementPairs);
-        b.state([
+        collect_crossings(
+            &ordered,
+            &physical,
+            &mut protected,
+            &mut events,
             base,
-            ordered.len(),
-            physical.len(),
-            protected.len(),
-            events.len(),
-            0,
-            0,
-            0,
-        ]);
-        for (i, [a, c]) in ordered.iter().enumerate() {
-            for [d, e] in &ordered[i + 1..] {
-                b.state([
-                    base,
-                    ordered.len(),
-                    physical.len(),
-                    protected.len(),
-                    events.len(),
-                    work.segment_pairs as usize,
-                    0,
-                    0,
-                ]);
-                b.step(1)?;
-                work.segment_pairs += 1;
-                let first = sub(c, a);
-                let second = sub(e, d);
-                let den = cross2(&first, &second);
-                if den.is_zero() {
-                    continue;
-                }
-                let t = cross2(&sub(d, a), &second) / &den;
-                let u = cross2(&sub(d, a), &first) / &den;
-                if t < integer(0) || t > integer(1) || u < integer(0) || u > integer(1) {
-                    continue;
-                }
-                let hit = add(a, &scale(&first, &t));
-                point(&hit, b)?;
-                b.guard(
-                    base + 32
-                        * (ordered.len() + protected.len() + events.len() + physical.len() + 1),
-                )?;
-                tree_work(events.len(), b)?;
-                events.insert(hit[0].clone());
-                tree_work(physical.len() * 2, b)?;
-                if physical.contains(&key([a.clone(), c.clone()]))
-                    && physical.contains(&key([d.clone(), e.clone()]))
-                {
-                    tree_work(protected.len(), b)?;
-                    protected.insert(hit);
-                }
-            }
-        }
+            &mut work,
+            b,
+        )?;
         let events: Vec<_> = events.into_iter().collect();
         base += 32 * (ordered.len() + protected.len() + events.len() + physical.len() + 1);
         let mut cells = Vec::new();
