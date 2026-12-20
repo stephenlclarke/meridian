@@ -394,32 +394,8 @@ impl State {
         let bay = account.equipment_state();
         let freight = &world.freight_session.as_ref().ok_or(INVALID)?.state;
         let mut changes = Vec::new();
-        let mut cargo = 0_i16;
-        for (revision, delta) in markets
-            .cargo_mass_events()
-            .into_iter()
-            .chain(
-                world
-                    .cargo_intakes(self)
-                    .into_iter()
-                    .filter_map(crate::station_services::CargoIntake::mass_event),
-            )
-            .chain(world.cold_chain.mass_events())
-            .chain(world.seeds.mass_events())
-            .chain(world.repair_loop.mass_events())
-            .chain(world.field_relief.mass_events())
-            .chain(world.record_recovery.mass_events())
-            .chain(world.extraction.iter().flat_map(|s| s.mass_events()))
-            .chain(world.pell.iter().flat_map(|s| s.mass_events()))
-            .chain(world.isolation.iter().flat_map(|s| s.mass_events()))
-            .chain(world.c08.mass_events())
-        {
-            if revision <= anchor.revision {
-                cargo = cargo.checked_add(delta).ok_or(INVALID)?;
-            } else {
-                changes.push((revision, Change::Cargo(delta)));
-            }
-        }
+        let mut cargo =
+            self.collect_cargo_changes(world, markets, anchor.revision, &mut changes)?;
         let purchase = bay.account_event().map(|event| event.revision);
         if !self.cargo_anchor_is_proven(anchor.revision, anchor.bay_revision)
             || (anchor.bay_revision > 0)
@@ -457,81 +433,16 @@ impl State {
             &self.history.freight,
             account.revision(),
         )?;
-        let mut old_freight = 0_i16;
-        let mut last_exact = anchor.freight_sequence == 0;
-        for event in freight.cargo_mass_events() {
-            let (sequence, receipt, delta) = (event.sequence, event.revision, event.delta);
-            if sequence <= anchor.freight_sequence {
-                if receipt.is_some_and(|revision| revision > anchor.revision) {
-                    return Err(INVALID);
-                }
-                old_freight = old_freight.checked_add(delta).ok_or(INVALID)?;
-                last_exact = receipt.is_some();
-            } else {
-                let record = self
-                    .history
-                    .freight
-                    .iter()
-                    .find(|record| record.sequence == sequence)
-                    .ok_or(INVALID)?;
-                let revision = record.revision;
-                if receipt.is_some_and(|recorded| recorded != revision)
-                    || record.dock.system().galaxy != event.system.galaxy
-                    || record.dock.system().system != event.system.system
-                    || event
-                        .dock_sequence
-                        .is_some_and(|sequence| sequence != record.dock.sequence())
-                {
-                    return Err(INVALID);
-                }
-                changes.push((revision, Change::Freight(delta)));
-            }
-        }
-        if old_freight < 0 || !last_exact {
-            return Err(INVALID);
-        }
+        let old_freight = self
+            .history
+            .collect_freight_changes(freight, anchor, &mut changes)?;
         cargo = cargo.checked_add(old_freight).ok_or(INVALID)?;
-        let mut ledger = self.born_ledger(first.dock.owner().seed())?;
-        let mut counters = [0; 2];
-        let mut fitted_units = 0;
-        let mut cabin_mass = 0;
-        for event in &self.events {
-            let previous_tanks = ledger.fuel_storage_count();
-            ledger.replay(*event, &mut counters).map_err(|_| INVALID)?;
-            if ledger.fuel_storage_count() > previous_tanks
-                && world
-                    .xyzzy
-                    .authorizes_max_tanks(event.dock, event.tick, event.revision)
-            {
-                ledger.mark_test_tanks();
-            }
-            let units =
-                ledger
-                    .fitted_units()
-                    .saturating_sub(if self.passenger_aboard_at(event.revision) {
-                        0
-                    } else {
-                        ledger.test_tank_count()
-                    });
-            if event.revision <= anchor.revision {
-                fitted_units = units;
-                cabin_mass = ledger.contract_hold_tonnes();
-            } else {
-                if !matches!(event.action, ModuleAction::FlightLaserExchange { .. })
-                    && !self.history.owns_berth(event.dock)
-                {
-                    return Err(INVALID);
-                }
-                changes.push((
-                    event.revision,
-                    Change::Fit(
-                        units,
-                        ledger.contract_hold_tonnes(),
-                        ledger.bonded.active().is_some(),
-                    ),
-                ));
-            }
-        }
+        let (mut fitted_units, mut cabin_mass) = self.collect_fit_changes(
+            world,
+            first.dock.owner().seed(),
+            anchor.revision,
+            &mut changes,
+        )?;
         // A plan changes reserved mass without changing the account revision. Join its
         // start to the same revision as a preceding actual cargo/fit change, or add a
         // check-only prefix if no actual mass changed at that revision.
@@ -598,9 +509,136 @@ impl State {
         }
         Ok(())
     }
+    fn collect_cargo_changes(
+        &self,
+        world: &World,
+        markets: &StationMarkets,
+        anchor_revision: u64,
+        changes: &mut Vec<(u64, Change)>,
+    ) -> Result<i16, SaveError> {
+        let mut cargo = 0_i16;
+        for (revision, delta) in markets
+            .cargo_mass_events()
+            .into_iter()
+            .chain(
+                world
+                    .cargo_intakes(self)
+                    .into_iter()
+                    .filter_map(crate::station_services::CargoIntake::mass_event),
+            )
+            .chain(world.cold_chain.mass_events())
+            .chain(world.seeds.mass_events())
+            .chain(world.repair_loop.mass_events())
+            .chain(world.field_relief.mass_events())
+            .chain(world.record_recovery.mass_events())
+            .chain(world.extraction.iter().flat_map(|s| s.mass_events()))
+            .chain(world.pell.iter().flat_map(|s| s.mass_events()))
+            .chain(world.isolation.iter().flat_map(|s| s.mass_events()))
+            .chain(world.c08.mass_events())
+        {
+            if revision <= anchor_revision {
+                cargo = cargo.checked_add(delta).ok_or(INVALID)?;
+            } else {
+                changes.push((revision, Change::Cargo(delta)));
+            }
+        }
+        Ok(cargo)
+    }
+
+    fn collect_fit_changes(
+        &self,
+        world: &World,
+        commander_seed: u64,
+        anchor_revision: u64,
+        changes: &mut Vec<(u64, Change)>,
+    ) -> Result<(u16, u16), SaveError> {
+        let mut ledger = self.born_ledger(commander_seed)?;
+        let mut counters = [0; 2];
+        let mut fitted_units = 0;
+        let mut cabin_mass = 0;
+        for event in &self.events {
+            let previous_tanks = ledger.fuel_storage_count();
+            ledger.replay(*event, &mut counters).map_err(|_| INVALID)?;
+            if ledger.fuel_storage_count() > previous_tanks
+                && world
+                    .xyzzy
+                    .authorizes_max_tanks(event.dock, event.tick, event.revision)
+            {
+                ledger.mark_test_tanks();
+            }
+            let units =
+                ledger
+                    .fitted_units()
+                    .saturating_sub(if self.passenger_aboard_at(event.revision) {
+                        0
+                    } else {
+                        ledger.test_tank_count()
+                    });
+            if event.revision <= anchor_revision {
+                fitted_units = units;
+                cabin_mass = ledger.contract_hold_tonnes();
+            } else {
+                if !matches!(event.action, ModuleAction::FlightLaserExchange { .. })
+                    && !self.history.owns_berth(event.dock)
+                {
+                    return Err(INVALID);
+                }
+                changes.push((
+                    event.revision,
+                    Change::Fit(
+                        units,
+                        ledger.contract_hold_tonnes(),
+                        ledger.bonded.active().is_some(),
+                    ),
+                ));
+            }
+        }
+        Ok((fitted_units, cabin_mass))
+    }
 }
 
 impl History {
+    fn collect_freight_changes(
+        &self,
+        freight: &crate::freight::g02::State,
+        anchor: Anchor,
+        changes: &mut Vec<(u64, Change)>,
+    ) -> Result<i16, SaveError> {
+        let mut old_freight = 0_i16;
+        let mut last_exact = anchor.freight_sequence == 0;
+        for event in freight.cargo_mass_events() {
+            let (sequence, receipt, delta) = (event.sequence, event.revision, event.delta);
+            if sequence <= anchor.freight_sequence {
+                if receipt.is_some_and(|revision| revision > anchor.revision) {
+                    return Err(INVALID);
+                }
+                old_freight = old_freight.checked_add(delta).ok_or(INVALID)?;
+                last_exact = receipt.is_some();
+            } else {
+                let record = self
+                    .freight
+                    .iter()
+                    .find(|record| record.sequence == sequence)
+                    .ok_or(INVALID)?;
+                let revision = record.revision;
+                if receipt.is_some_and(|recorded| recorded != revision)
+                    || record.dock.system().galaxy != event.system.galaxy
+                    || record.dock.system().system != event.system.system
+                    || event
+                        .dock_sequence
+                        .is_some_and(|sequence| sequence != record.dock.sequence())
+                {
+                    return Err(INVALID);
+                }
+                changes.push((revision, Change::Freight(delta)));
+            }
+        }
+        if old_freight < 0 || !last_exact {
+            return Err(INVALID);
+        }
+        Ok(old_freight)
+    }
+
     fn validate_sequence(
         &self,
         anchor_revision: u64,
