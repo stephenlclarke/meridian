@@ -20,6 +20,7 @@ STARBOARD_NOZZLE = 'starboard nozzle'
 ROOT = Path(__file__).resolve().parents[1]
 ORIGINAL = ROOT / "assets/fleet/sh130"
 INTEGRATION = ROOT / "integration/sh130-marmot-prospector"
+HULL_NAME = "Marmot Prospector"
 STUDIO_NAME = "MARMOT-PROSPECTOR-STUDIO.json"
 REVISION = "a11fe16924d87d06021816f9037952afcbac08db"
 SOURCE_HASHES = {'resource.toml': '868e1c743931bb52e3b8fb820368ca972ab1ca5d165bfbc13992caa5824222d5',
@@ -142,7 +143,7 @@ def collision_inputs():
         (detailed,native), (tuple(range(len(SHAPE_NAMES))), NATIVE_COMPONENTS), RING_SAMPLING, strict=True
     ):
         membership = local_collision_membership(
-            model, authored, (major, minor), (SHAPE_NAMES, COLLARS, COLLAR_SPANS), slots, "Marmot Prospector",
+            model, authored, (major, minor), (SHAPE_NAMES, COLLARS, COLLAR_SPANS), slots, HULL_NAME,
         )
         meshes.append((model, membership))
     require(len(names) == 52 and [len(model["vertices"]) for model,_ in meshes] == [4306,250],
@@ -180,7 +181,7 @@ def studio_definition(provenance, inputs, resource, detailed, native, detail_mem
         probes.append({"name": route["name"], "start": start, "end": end, "radiusMetres": PROBE_RADIUS})
 
     return {
-        "schema": 1, "id": "SH130", "name": "Marmot Prospector", "metresPerUnit": 1, "roundingMetres": RADIUS,
+        "schema": 1, "id": "SH130", "name": HULL_NAME, "metresPerUnit": 1, "roundingMetres": RADIUS,
         "detail": studio_mesh(detailed, detail_membership), "native": studio_mesh(native, native_membership),
         "materials": [
             {"name": m["name"], "rgb": [m["colour"] >> shift & 255 for shift in (24, 16, 8)],
@@ -237,7 +238,7 @@ def prepare():
     )
     streams[STUDIO_NAME] = encode_json(definition)
     streams["SOURCE-GEOMETRY.json"] = encode_json({
-        "id": "SH130", "name": "Marmot Prospector", "sourceUnits": "metres", "revision": REVISION,
+        "id": "SH130", "name": HULL_NAME, "sourceUnits": "metres", "revision": REVISION,
         "references": {"detailed": [4306, 8484, 35], "native": [250, 448, 16]},
         "nativeFaceLimit": 512, "groups": 52, "collarCountEachLevel": 3, "dualMembershipVertices": DUAL_MEMBERSHIPS, "roundingMetres": RADIUS, "pins": SOURCE_HASHES,
         "outputs": {name: pin(data) for name, data in streams.items()},

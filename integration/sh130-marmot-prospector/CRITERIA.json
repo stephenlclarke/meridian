@@ -188,7 +188,7 @@
     "tools/measure_marmot_prospector.py": "32497a30bd054251f6fc4b5043155b079a836910a19c522f0b25960af50721ac",
     "tools/prepare_eagle_cruiser_geometry.py": "c3f6567768f98b16a1cb4cf6fe11acc79f5307a24f93dcecb95c3dff5cc1606b",
     "tools/closed_collar_replay.py": "0d975ab97303bc42bd4f94c11872d8045cc772d5fcb6aacc62aa81e1528619f9",
-    "tools/prepare_marmot_prospector.py": "0274d41b456ae500795830b5c6d78b04da93b0d48ae09809f535edd75d9faeea",
+    "tools/prepare_marmot_prospector.py": "6003438920243356f4bf1b9e8369021748ee813d7df3c5a3fb74aa62d7f22b35",
     "tools/verify_eagle_cruiser_geometry.py": "cb053ee5873fee62ee456bb3776e98d29b2cbb44c7344599bc617a8579164d43",
     "tools/verify_marmot_prospector.py": "15ec3aff21ee61a1e54e5f20be4ff50d2e7364a917215af4deccbda2e8a2987b",
     "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6",
