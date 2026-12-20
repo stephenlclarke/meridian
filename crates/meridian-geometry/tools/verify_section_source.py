@@ -16,7 +16,11 @@ from pathlib import Path
 
 SECTION_ARRANGEMENT_RS = "section_arrangement.rs"
 SECTION_REPLAY_REVISION = "a92cbd4ff2726db421f6774e4737fed8aab60f0d"
-SECTION_REPLAY_REF = "refs/tags/archive/meridian-2026-12-17/feat/rust-geometry-join"
+SECTION_ARCHIVES = (
+    (SECTION_REPLAY_REVISION, "refs/tags/archive/meridian-2026-12-17/feat/rust-geometry-join"),
+    # The historical checks also read independent source parents outside the section branch.
+    ("ca17759fccc176f79b594ce99fb2fbb1ed374c0c", "refs/tags/archive/meridian-geometry/section-source-parents-ca17759f"),
+)
 
 CRATE = Path(__file__).resolve().parents[1]
 REPO = CRATE.parents[1]
@@ -186,22 +190,22 @@ def verify():
 
 def prepare_historical_section_source():
     git = ["git", "-C", str(REPO)]
-    for revision in (SECTION_REPLAY_REVISION, PARENT):
+    for revision, ref in SECTION_ARCHIVES:
         if subprocess.run(
             [*git, "cat-file", "-e", f"{revision}^{{commit}}"],
             stderr=subprocess.DEVNULL,
             check=False,
-        ).returncode:
-            subprocess.run(
-                [*git, "fetch", "--no-tags", "--no-recurse-submodules", "origin", SECTION_REPLAY_REF],
-                check=True,
-            )
-            fetched = subprocess.check_output(
-                [*git, "rev-parse", "FETCH_HEAD^{commit}"], text=True
-            ).strip()
-            if fetched != SECTION_REPLAY_REVISION:
-                raise ValueError("The historical section tag disagrees with the pinned commit")
-            break
+        ).returncode == 0:
+            continue
+        subprocess.run(
+            [*git, "fetch", "--no-tags", "--no-recurse-submodules", "origin", ref],
+            check=True,
+        )
+        fetched = subprocess.check_output(
+            [*git, "rev-parse", "FETCH_HEAD^{commit}"], text=True
+        ).strip()
+        if fetched != revision:
+            raise ValueError(f"Historical geometry archive disagrees with its pinned commit: {ref}")
 
 
 @contextmanager
