@@ -77,45 +77,56 @@ impl<'a> InteriorCertificates<'a> {
                 drop(faces);
                 b.release(group_members);
                 if let Some(planes) = planes {
-                    if result.is_none() {
-                        b.retain(16)?;
-                        result = Some(Self {
-                            owners: Vec::new(),
-                            members: 16,
-                        });
-                    }
-                    let table = result.as_mut().ok_or_else(|| {
-                        b.fail(crate::FailureKind::InvalidWitness, "missing support table")
-                    })?;
-                    let (mut low, mut high) = (0, table.owners.len());
-                    while low < high {
-                        b.step(1)?;
-                        let middle = low + (high - low) / 2;
-                        if table.owners[middle].id < id {
-                            low = middle + 1;
-                        } else {
-                            high = middle;
-                        }
-                    }
-                    b.state([
-                        table.members,
-                        table.owners.len(),
-                        low,
-                        planes.len(),
-                        0,
-                        0,
-                        32,
-                        0,
-                    ]);
-                    b.step((table.owners.len() - low + 1) as u64)?;
-                    table.members += 16 + planes.len();
-                    table.owners.insert(low, Owner { id, bounds, planes });
+                    Self::insert_section_owner(&mut result, id, bounds, planes, b)?;
                 }
             }
             Ok(())
         })?;
         Ok(result)
     }
+    fn insert_section_owner(
+        result: &mut Option<Self>,
+        id: u32,
+        bounds: &'a Bounds,
+        planes: Vec<&'a Facet>,
+        b: &mut Budget,
+    ) -> Result<(), Failure> {
+        if result.is_none() {
+            b.retain(16)?;
+            *result = Some(Self {
+                owners: Vec::new(),
+                members: 16,
+            });
+        }
+        let table = result
+            .as_mut()
+            .ok_or_else(|| b.fail(crate::FailureKind::InvalidWitness, "missing support table"))?;
+        let (mut low, mut high) = (0, table.owners.len());
+        while low < high {
+            b.step(1)?;
+            let middle = low + (high - low) / 2;
+            if table.owners[middle].id < id {
+                low = middle + 1;
+            } else {
+                high = middle;
+            }
+        }
+        b.state([
+            table.members,
+            table.owners.len(),
+            low,
+            planes.len(),
+            0,
+            0,
+            32,
+            0,
+        ]);
+        b.step((table.owners.len() - low + 1) as u64)?;
+        table.members += 16 + planes.len();
+        table.owners.insert(low, Owner { id, bounds, planes });
+        Ok(())
+    }
+
     pub(super) fn section_owners(&self) -> impl Iterator<Item = (u32, &Bounds, &[&Facet])> {
         self.owners
             .iter()
