@@ -10,8 +10,9 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 
+from coverage_workspace import ROOT, workspace_path
 
-ROOT = Path(__file__).resolve().parents[2]
+
 SOURCE = ROOT / "assets/branding/raster.cpp"
 
 
@@ -57,12 +58,13 @@ def write_report(lcov, destination):
         if branches[number]:
             line.set("branchesToCover", str(branches[number]))
             line.set("coveredBranches", str(covered_branches[number]))
-    destination.parent.mkdir(parents=True, exist_ok=True)
     ET.ElementTree(report).write(destination, encoding="utf-8", xml_declaration=True)
     print(f"Medusa raster exercised {sum(lines.values())}/{len(lines)} executable lines.")
 
 
-def collect(destination, llvm_bin):
+def collect(llvm_bin):
+    destination = workspace_path("coverage/branding-sonar.xml")
+    raw_report = workspace_path("coverage/branding-sonar-llvm.lcov")
     compiler = llvm_tool("clang++", llvm_bin)
     profdata = llvm_tool("llvm-profdata", llvm_bin)
     cov = llvm_tool("llvm-cov", llvm_bin)
@@ -85,13 +87,12 @@ def collect(destination, llvm_bin):
             cov, "export", work / "raster.instrumented", "-instr-profile", profile, "-format=lcov",
         ], cwd=ROOT, text=True)
         destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.with_name(f"{destination.stem}-llvm.lcov").write_text(lcov, encoding="utf-8")
+        raw_report.write_text(lcov, encoding="utf-8")
         write_report(lcov, destination)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=ROOT / "coverage/branding-sonar.xml")
     parser.add_argument("--llvm-bin", type=Path, help="Directory containing the matching Clang and LLVM tools.")
     args = parser.parse_args()
-    collect(args.output, args.llvm_bin)
+    collect(args.llvm_bin)
