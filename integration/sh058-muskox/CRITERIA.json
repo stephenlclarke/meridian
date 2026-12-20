@@ -46,7 +46,7 @@
     "tools/measure_muskox.py": "3dd2e343d57096f8d905a5690370a3e93eb77ddf82247e726538984598da1f0b",
     "tools/prepare_muskox.py": "215f0a62636b088929a48831d0d1ea7e6a041f58c892ff74d169120be4a88da7",
     "tools/verify_muskox.py": "7fcde74853ff1fa9ac41c26c93eaebb8674d71e408f9b8a7e88a129a736be06b",
-    "tools/original_hull_joint_proof.py": "a54b988144429b19826a1153b9b6a5f500a146afb3c56c498769f002f6174010",
+    "tools/original_hull_joint_proof.py": "d72f4d84f3c33d4feb774216e2c0c41bcd843ac7775d2f83a41478a0fe44c7ee",
     "tools/dzo_collar_support.py": "6f67837c7b180722afc341614dc37873fae633f9dbb5bce5b7e79b25ed175bc6",
     "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6",
     "tools/hull_contact_geometry.py": "07606202e6a298ad375a7504991fe6fb93da6a07f9b5cc4a22167bd570b07839"

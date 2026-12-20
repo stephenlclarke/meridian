@@ -183,7 +183,9 @@
     "tools/prepare_eagle_cruiser_geometry.py": "c3f6567768f98b16a1cb4cf6fe11acc79f5307a24f93dcecb95c3dff5cc1606b",
     "tools/prepare_carabao_freighter.py": "69439ab1e085f2562a72de4938dc924f80290404ead951302ef03b8653eaad51",
     "tools/verify_eagle_cruiser_geometry.py": "cb053ee5873fee62ee456bb3776e98d29b2cbb44c7344599bc617a8579164d43",
-    "tools/verify_carabao_freighter.py": "f5a64e7796869f9772ea04ea6d967019e3532ece547d3e599144197beb824171",
+    "tools/carabao_joint_proof.py": "a5879e308ed66f4169c12c9c0fef1246a400ebcc3743ac72e5e85a0c1165fe8c",
+    "tools/original_hull_joint_proof.py": "d72f4d84f3c33d4feb774216e2c0c41bcd843ac7775d2f83a41478a0fe44c7ee",
+    "tools/verify_carabao_freighter.py": "9370a524510ed1b83efa56f12786f3bb93818434ad02425b81b843b1d615add0",
     "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6",
     "tools/hull_contact_geometry.py": "07606202e6a298ad375a7504991fe6fb93da6a07f9b5cc4a22167bd570b07839"
   }

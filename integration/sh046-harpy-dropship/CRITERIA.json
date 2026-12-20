@@ -46,7 +46,7 @@
     "tools/measure_harpy_dropship.py": "42298788076b005d36a7eaa369ad000d94752b22ac0fc9d61dc8f5adaa3f8362",
     "tools/prepare_harpy_dropship.py": "a6237fe4073332bcbce930b755a29d222dea7c099283f7e34756ae8bcc298dfc",
     "tools/verify_harpy_dropship.py": "6d6833cda667a0bbcdad8bd62c03e01a952966ce3b218e9fe00a5ee8a4597555",
-    "tools/original_hull_joint_proof.py": "a54b988144429b19826a1153b9b6a5f500a146afb3c56c498769f002f6174010",
+    "tools/original_hull_joint_proof.py": "d72f4d84f3c33d4feb774216e2c0c41bcd843ac7775d2f83a41478a0fe44c7ee",
     "tools/dzo_collar_support.py": "6f67837c7b180722afc341614dc37873fae633f9dbb5bce5b7e79b25ed175bc6",
     "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6",
     "tools/hull_contact_geometry.py": "07606202e6a298ad375a7504991fe6fb93da6a07f9b5cc4a22167bd570b07839"

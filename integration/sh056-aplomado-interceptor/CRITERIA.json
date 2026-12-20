@@ -46,7 +46,7 @@
     "tools/measure_aplomado_interceptor.py": "968a20bfb3ec7c2c47af00584aab357dbb676111272a1e3428c2a3502599223f",
     "tools/prepare_aplomado_interceptor.py": "5d5725d8d0e678da6c9dd6dc89a55e9f2e1e79b7aa91e4c6ad3d424c11795ce5",
     "tools/verify_aplomado_interceptor.py": "a4993f8e734712050e0bafe8613306467d4e1cc8ea6aaae0c83af436345932bc",
-    "tools/original_hull_joint_proof.py": "a54b988144429b19826a1153b9b6a5f500a146afb3c56c498769f002f6174010",
+    "tools/original_hull_joint_proof.py": "d72f4d84f3c33d4feb774216e2c0c41bcd843ac7775d2f83a41478a0fe44c7ee",
     "tools/dzo_collar_support.py": "6f67837c7b180722afc341614dc37873fae633f9dbb5bce5b7e79b25ed175bc6",
     "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6",
     "tools/hull_contact_geometry.py": "07606202e6a298ad375a7504991fe6fb93da6a07f9b5cc4a22167bd570b07839"
