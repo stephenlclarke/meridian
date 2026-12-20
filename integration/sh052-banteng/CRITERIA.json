@@ -97,7 +97,7 @@
     "tools/banteng_art_mesh.py": "ef5c0f538510486238d69dc301da80026fc93326767b38c50a04756ab9890a09",
     "tools/prepare_banteng_geometry.py": "30366a23a0deff7856d45719267e8cf57cfed24b1cea7e3655d998253afec972",
     "tools/verify_banteng_geometry.py": "b12c8b597d0c7918a39bfa323bd47022be59ca69a59c39612992b30c47de8b14",
-    "tools/measure_banteng_geometry.py": "9356864e227302598fcae4e833ecb706b1ed8a5e600cbb4076b7165dc1e54bea",
+    "tools/measure_banteng_geometry.py": "ca11035f17ef55353b08d4a309c7ab3d3d5789fa0eaf2109ba7ae91378e3046a",
     "tools/prepare_banteng_candidate.py": "451ce0cae1007b6258cf1a5ec2387f06cb0d38b5da8546398c3c97e275efb8cf",
     "tools/hull_contact_geometry.py": "07606202e6a298ad375a7504991fe6fb93da6a07f9b5cc4a22167bd570b07839"
   },

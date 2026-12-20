@@ -11,7 +11,7 @@ import numpy as np
 import trimesh
 
 from wombat_art_mesh import SCALE, assemble
-from measure_banteng_geometry import adaptive_upper, section, solid, upper
+from measure_banteng_geometry import FidelityControls, NativeFidelity, adaptive_upper, upper
 from measure_lanner_geometry import load_reference_records, validated_reference_fan
 from prepare_wombat_geometry import INTEGRATION, ORIGINAL, build
 from vulture_mk_i_exact_fit import grid_index
@@ -70,53 +70,12 @@ def compare(candidate_path):
     original = source["nativeDesign"]
     detailed = source["design"]
     parts = json.loads((INTEGRATION / "ORIGINAL-OWNERSHIP.json").read_bytes())["models"]["nativeDesign"]["parts"]
-    derivative = json.loads(candidate_path.read_bytes())
-    candidate = derivative["nativeCandidate"]
-    remaining = {item["originalPartIndex"]: item for item in derivative["parts"]}
-    omitted = set(derivative["omittedBlindWellParts"])
-    assert len(original["faces"]) == 1024 and len(candidate["faces"]) == 496
-    assert set(remaining) | omitted == set(range(32)) and not set(remaining) & omitted
-    whole_candidate = trimesh.Trimesh(np.asarray(candidate["vertices"]) * float(SCALE), candidate["faces"], process=False)
-    whole_archive = trimesh.Trimesh(np.asarray(original["vertices"]) * float(SCALE), original["faces"], process=False)
+    controls = FidelityControls("Wombat", SCALE, (1024, 496), 32, "omitted independent inboard pod blind well")
+    fidelity = NativeFidelity(controls, original, json.loads(candidate_path.read_bytes()))
     whole_detail = surface((detailed["vertices"], detailed["faces"]))
-    candidate_index = grid_index(whole_candidate)
-    archive_index = grid_index(whole_archive)
     detail_index = grid_index(whole_detail)
-    rows = []
-    depths = {}
-    for index, part in enumerate(parts):
-        frozen = section(original, part)
-        old = surface(frozen)
-        solid(old)
-        if index in omitted:
-            if part["creatorMethod"] != "Mesh.well":
-                raise ValueError("A Wombat omission is not a blind well")
-            upper_bounds = {"archiveToCandidate": upper(old, candidate_index)}
-            depths[str(index)] = well_depth(frozen[0])
-            mode = "omitted independent inboard pod blind well"
-        else:
-            choice = remaining[index]
-            proposed = section(candidate, choice)
-            new = surface(proposed)
-            solid(new)
-            if set(proposed[2]) != set(frozen[2]):
-                raise ValueError("Wombat material identifiers changed")
-            mode = choice["mode"]
-            if mode == "original":
-                if proposed != frozen:
-                    raise ValueError("A fixed Wombat part differs from the source")
-                upper_bounds = {"candidateToArchive": 0, "archiveToCandidate": 0}
-            else:
-                if part["creatorMethod"] != "Hull.loft / Hull.solid":
-                    raise ValueError("Wombat resampling affected an unrelated part")
-                rows_original = [frozen[0][i:i + 12] for i in range(0, len(frozen[0]), 12)]
-                rows_candidate = [proposed[0][i:i + 4] for i in range(0, len(proposed[0]), 4)]
-                for first, second in zip(rows_original, rows_candidate, strict=True):
-                    if second != [first[i] for i in (0, 3, 6, 9)]:
-                        raise ValueError("Wombat retained ring station or extrema moved")
-                upper_bounds = {"candidateToArchive": upper(new, archive_index),
-                                "archiveToCandidate": upper(old, candidate_index)}
-        rows.append({"index": index, "name": part["name"], "mode": mode, "verifiedUpperMillimetres": upper_bounds})
+    rows, depths = fidelity.parts(parts, read_depth=well_depth)
+    candidate = fidelity.candidate
     archived_projection = projection_deltas(original, candidate)
     if any(any(row) for row in archived_projection["axisExtremaAbsoluteDeltaMillimetres"]):
         raise ValueError("Wombat candidate moved the archived native axis extrema")
@@ -125,7 +84,7 @@ def compare(candidate_path):
         "candidateNativeFaces": len(candidate["faces"]),
         "fixedParts": sum(item["mode"] == "original" for item in rows),
         "resampledParts": sum(item["mode"] == "resampled original longitudinal stations" for item in rows),
-        "omittedBlindWellParts": len(omitted),
+        "omittedBlindWellParts": len(fidelity.omitted),
         "omittedWellDepths": depths,
         "silhouette": {
             "directionsPerOrthographicView": 16,
@@ -136,12 +95,12 @@ def compare(candidate_path):
             key: max(row["verifiedUpperMillimetres"].get(key, 0) for row in rows)
             for key in ("candidateToArchive", "archiveToCandidate")
         } | {
-            "candidateToDetailed": upper(whole_candidate, detail_index),
-            "detailedToCandidate": upper(whole_detail, candidate_index),
+            "candidateToDetailed": upper(fidelity.candidate_mesh, detail_index),
+            "detailedToCandidate": upper(whole_detail, fidelity.candidate_index),
         },
         "archivedOriginalComparisonUpperMillimetres": {
-            "archivedNativeToDetailed": upper(whole_archive, detail_index),
-            "detailedToArchivedNative": upper(whole_detail, archive_index),
+            "archivedNativeToDetailed": upper(fidelity.archive_mesh, detail_index),
+            "detailedToArchivedNative": upper(whole_detail, fidelity.archive_index),
         },
         "parts": rows,
     }
