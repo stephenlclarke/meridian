@@ -4,6 +4,15 @@ PYTHON=${PYTHON:-python}
 validator=${1:?Specify the locked meridian-hull-tool binary}
 
 mkdir -p coverage
+coverage_output="${COVERAGE_FILE:-.coverage}.studio"
+# Remove only the published outputs of an earlier run in this checkout.
+"$PYTHON" -B - "$coverage_output" <<'PYTHON'
+from pathlib import Path
+import sys
+
+for output in (sys.argv[1], "coverage/studio-smoke.log", "coverage/studio-http-coverage.txt", "coverage/studio-smoke.xml"):
+    Path(output).unlink(missing_ok=True)
+PYTHON
 work=$(mktemp -d "$PWD/coverage/studio-python.XXXXXXXX")
 cat > "$work/coveragerc" <<'CFG'
 [run]
@@ -45,5 +54,6 @@ print(f"Studio subprocess executed {len(lines)} lines, including do_GET, do_POST
 PY
 
 COVERAGE_FILE="$work/.coverage" "$PYTHON" -B -m coverage xml --rcfile="$work/coveragerc" \
-  -o coverage/studio-smoke.xml
-mv "$work/.coverage" "${COVERAGE_FILE:-.coverage}.studio"
+  -o "$work/studio-smoke.xml"
+mv "$work/.coverage" "$coverage_output"
+mv "$work/studio-smoke.xml" coverage/studio-smoke.xml
