@@ -1,0 +1,206 @@
+{
+  "base": "e4d1c944719b29a8bd5139a09253a39c2a01d3cb",
+  "files": {
+    "flight/persistence.rs": {
+      "beforeSHA256": "c1d2c47a19686971b33ccfa0970a4889391e9486d986c9eb44137d5e69435cd3",
+      "afterSHA256": "cda0e5b83e6832ce548e9aa4a8828757da2754a92644f7520c7356d010ff744e",
+      "hunks": [
+        {
+          "offset": 23321,
+          "before": "",
+          "after": "        let paired = self.other_charter.mandate.is_some();\n        self.encode_saved_header(&mut w, paired);\n        write_flight(&mut w, &self.state);\n        self.navigation\n            .ok_or(SaveError::NoCommander)?\n            .encode_save(&mut w);\n        commerce\n            .account\n            .ok_or(SaveError::NoCommander)?\n            .encode_save(&mut w);\n        self.freight_session\n            .as_ref()\n            .ok_or(SaveError::NoCommander)?\n            .encode_save(&mut w);\n        commerce\n            .markets\n            .ok_or(SaveError::NoCommander)?\n            .encode_save(&mut w);\n        self.xyzzy.encode(&mut w);\n        commerce.emp.encode(&mut w);\n        commerce.modular.encode(&mut w);\n        commerce.ammunition.encode(&mut w);\n        commerce.lesson.encode(&mut w);\n        lesson.encode(&mut w);\n        self.missiles.encode(&mut w);\n        practice::lifecycle::encode_history(&mut w, history, trace);\n        w.option(practice.as_ref(), |w, practice| {\n            practice.encode_reception(w)\n        });\n        w.option(practice.as_ref(), |w, practice| practice.encode(w));\n        self.combat.encode(&mut w);\n        w.option(practice.and_then(|p| p.ordinary_hit).as_ref(), |w, hit| {\n            hit.encode(w)\n        });\n        self.pulse.encode_save(&mut w);\n        self.traffic.encode(&mut w);\n        self.damage.encode(&mut w);\n        self.mining.encode(&mut w);\n        self.jump_journal.encode(&mut w);\n        self.encode_navigation_extensions(&mut w);\n        self.encode_charter_extensions(&mut w, paired);\n        self.encode_contract_extensions(&mut w)?;\n        self.encode_induction(&mut w)?;\n        // The checksum remains part of the original fixed ordinary budget.\n        if w.bytes.len() + 8 + self.ordinary_save_reserve() > MAX_SAVE_BYTES {\n            return Err(SaveError::TooLarge);\n        }\n        Ok(w)\n    }\n\n    fn encode_saved_header(&self, w: &mut Writer, paired: bool) {\n"
+        },
+        {
+          "offset": 27039,
+          "before": "        let paired = self.other_charter.mandate.is_some();\n",
+          "after": ""
+        },
+        {
+          "offset": 28435,
+          "before": "        write_flight(&mut w, &self.state);\n        self.navigation\n            .ok_or(SaveError::NoCommander)?\n            .encode_save(&mut w);\n        commerce\n            .account\n            .ok_or(SaveError::NoCommander)?\n            .encode_save(&mut w);\n        self.freight_session\n            .as_ref()\n            .ok_or(SaveError::NoCommander)?\n            .encode_save(&mut w);\n        commerce\n            .markets\n            .ok_or(SaveError::NoCommander)?\n            .encode_save(&mut w);\n        self.xyzzy.encode(&mut w);\n        commerce.emp.encode(&mut w);\n        commerce.modular.encode(&mut w);\n        commerce.ammunition.encode(&mut w);\n        commerce.lesson.encode(&mut w);\n        lesson.encode(&mut w);\n        self.missiles.encode(&mut w);\n        practice::lifecycle::encode_history(&mut w, history, trace);\n        w.option(practice.as_ref(), |w, practice| {\n            practice.encode_reception(w)\n        });\n        w.option(practice.as_ref(), |w, practice| practice.encode(w));\n        self.combat.encode(&mut w);\n        w.option(practice.and_then(|p| p.ordinary_hit).as_ref(), |w, hit| {\n            hit.encode(w)\n        });\n        self.pulse.encode_save(&mut w);\n        self.traffic.encode(&mut w);\n        self.damage.encode(&mut w);\n        self.mining.encode(&mut w);\n        self.jump_journal.encode(&mut w);\n",
+          "after": "    }\n\n    fn encode_navigation_extensions(&self, w: &mut Writer) {\n"
+        },
+        {
+          "offset": 28607,
+          "before": "            self.mining.encode_collections(&mut w);\n",
+          "after": "            self.mining.encode_collections(w);\n"
+        },
+        {
+          "offset": 28763,
+          "before": "            route.encode_save(&mut w);\n",
+          "after": "            route.encode_save(w);\n"
+        },
+        {
+          "offset": 29005,
+          "before": "            self.ecm.encode(&mut w);\n",
+          "after": "            self.ecm.encode(w);\n"
+        },
+        {
+          "offset": 29047,
+          "before": "",
+          "after": "    }\n\n    fn encode_charter_extensions(&self, w: &mut Writer, paired: bool) {\n"
+        },
+        {
+          "offset": 29313,
+          "before": "                encode_charter(case, &mut w);\n",
+          "after": "                encode_charter(case, w);\n"
+        },
+        {
+          "offset": 29385,
+          "before": "            encode_charter(&self.charter_inquiry, &mut w);\n",
+          "after": "            encode_charter(&self.charter_inquiry, w);\n"
+        },
+        {
+          "offset": 29538,
+          "before": "            self.discovery.encode(&mut w);\n",
+          "after": "            self.discovery.encode(w);\n"
+        },
+        {
+          "offset": 29687,
+          "before": "            permission.encode(&mut w);\n",
+          "after": "            permission.encode(w);\n"
+        },
+        {
+          "offset": 29829,
+          "before": "            self.utility_berths.encode(&mut w);\n",
+          "after": "            self.utility_berths.encode(w);\n"
+        },
+        {
+          "offset": 29985,
+          "before": "            birth.encode(&mut w);\n",
+          "after": "            birth.encode(w);\n"
+        },
+        {
+          "offset": 30134,
+          "before": "            self.utility_condition.encode(&mut w);\n",
+          "after": "            self.utility_condition.encode(w);\n"
+        },
+        {
+          "offset": 30190,
+          "before": "",
+          "after": "    }\n\n    fn encode_contract_extensions(&self, w: &mut Writer) -> Result<(), SaveError> {\n"
+        },
+        {
+          "offset": 30369,
+          "before": "            self.cold_chain.encode(&mut w);\n",
+          "after": "            self.cold_chain.encode(w);\n"
+        },
+        {
+          "offset": 30499,
+          "before": "            self.seeds.encode(&mut w);\n",
+          "after": "            self.seeds.encode(w);\n"
+        },
+        {
+          "offset": 30638,
+          "before": "            self.record_recovery.encode(&mut w);\n",
+          "after": "            self.record_recovery.encode(w);\n"
+        },
+        {
+          "offset": 30782,
+          "before": "            self.field_relief.encode(&mut w);\n",
+          "after": "            self.field_relief.encode(w);\n"
+        },
+        {
+          "offset": 30922,
+          "before": "            self.repair_loop.encode(&mut w);\n",
+          "after": "            self.repair_loop.encode(w);\n"
+        },
+        {
+          "offset": 31061,
+          "before": "            self.defensive.encode(&mut w);\n",
+          "after": "            self.defensive.encode(w);\n"
+        },
+        {
+          "offset": 31191,
+          "before": "            self.warrant.encode(&mut w);\n",
+          "after": "            self.warrant.encode(w);\n"
+        },
+        {
+          "offset": 31336,
+          "before": "            self.occupied_salvage.encode(&mut w);\n",
+          "after": "            self.occupied_salvage.encode(w);\n"
+        },
+        {
+          "offset": 31472,
+          "before": "            s.encode(&mut w);\n",
+          "after": "            s.encode(w);\n"
+        },
+        {
+          "offset": 31592,
+          "before": "            s.encode_record(&mut w)?;\n",
+          "after": "            s.encode_record(w)?;\n"
+        },
+        {
+          "offset": 31717,
+          "before": "            pell.write(&mut w)?;\n",
+          "after": "            pell.write(w)?;\n"
+        },
+        {
+          "offset": 31839,
+          "before": "            s.write(&mut w, self.navigation)?;\n",
+          "after": "            s.write(w, self.navigation)?;\n"
+        },
+        {
+          "offset": 31986,
+          "before": "            self.contribution.encode(&mut w);\n",
+          "after": "            self.contribution.encode(w);\n"
+        },
+        {
+          "offset": 32037,
+          "before": "        if let Some(commission) = self.c08.commission {\n            w.bytes.extend(INDUCTION_COMMISSION);\n            commission.encode(&mut w);\n            if let Some(sample) = self.c08.sample {\n                sample.encode(&mut w);\n",
+          "after": "        Ok(())\n    }\n\n    fn encode_induction(&self, w: &mut Writer) -> Result<(), SaveError> {\n        let Some(commission) = self.c08.commission else {\n            return Ok(());\n        };\n        w.bytes.extend(INDUCTION_COMMISSION);\n        commission.encode(w);\n        if let Some(sample) = self.c08.sample {\n            sample.encode(w);\n        }\n        if let Some(cassette) = self.c08.cassette {\n            cassette.encode(w);\n        }\n        if let Some(key) = self.c08.seed_key {\n            key.encode(w);\n        }\n        if let Some(ark) = &self.c08.ark {\n            ark.encode(w);\n        }\n        if let Some(body) = self.c08.ark_body {\n            body.encode(w);\n        }\n        if self.c08.first_leg.opening.is_some() || !self.c08.first_leg.motion.empty() {\n            w.option(self.c08.first_leg.charge.as_ref(), |w, c| c.encode(w));\n        } else if let Some(charge) = self.c08.first_leg.charge {\n            charge.encode(w);\n        }\n\n        if self.c08.first_leg.motion.empty() {\n            if let Some(opening) = self.c08.first_leg.opening {\n                opening.encode(w);\n"
+        },
+        {
+          "offset": 33169,
+          "before": "            if let Some(cassette) = self.c08.cassette {\n                cassette.encode(&mut w);\n            }\n            if let Some(key) = self.c08.seed_key {\n                key.encode(&mut w);\n            }\n            if let Some(ark) = &self.c08.ark {\n                ark.encode(&mut w);\n            }\n            if let Some(body) = self.c08.ark_body {\n                body.encode(&mut w);\n            }\n            if self.c08.first_leg.opening.is_some() || !self.c08.first_leg.motion.empty() {\n                w.option(self.c08.first_leg.charge.as_ref(), |w, c| c.encode(w));\n            } else if let Some(charge) = self.c08.first_leg.charge {\n                charge.encode(&mut w);\n            }\n            if !self.c08.first_leg.motion.empty() {\n                w.option(self.c08.first_leg.opening.as_ref(), |w, o| o.encode(w));\n                self.c08.first_leg.motion.encode(&mut w)?;\n                if let Some(arrival) = self.c08.first_leg.arrival {\n                    arrival.encode(&mut w);\n                    if !self.c08.first_leg.course.empty() {\n                        self.c08.first_leg.course.encode(&mut w)?;\n                        if let Some(sale) = self.c08.ark_purchase {\n                            sale.encode(&mut w);\n                            if let Some(launch) = self.c08.ark_relaunch {\n                                launch.encode(&mut w);\n                                if !self.c08.ark_egress.empty() {\n                                    self.c08.ark_egress.encode(&mut w)?;\n                                    if self.c08.final_leg.started() {\n                                        self.c08.final_leg.encode(&mut w)?;\n                                        if let Some(log) = self.c08.crew_log {\n                                            log.encode(&mut w);\n                                            w.option(self.c08.crew_admission.as_ref(), |w, a| {\n                                                a.encode(w)\n                                            });\n                                            if let Some(row) = self.c08.recorder {\n                                                row.encode(&mut w);\n                                                if let Some(escort) = &self.c08.rescue {\n                                                    escort.encode(&mut w);\n                                                    if self.c08.rescue_flight.started() {\n                                                        self.encode_rescue_journey(&mut w)?;\n                                                        if let Some(auth) = self.c08.utility {\n                                                            auth.encode(&mut w)\n                                                        }\n                                                    }\n                                                }\n                                            }\n                                        }\n                                    }\n                                }\n                            }\n                        }\n                    }\n                }\n            } else if let Some(opening) = self.c08.first_leg.opening {\n                opening.encode(&mut w);\n",
+          "after": "            return Ok(());\n        }\n        w.option(self.c08.first_leg.opening.as_ref(), |w, opening| {\n            opening.encode(w);\n        });\n        self.c08.first_leg.motion.encode(w)?;\n        let Some(arrival) = self.c08.first_leg.arrival else {\n            return Ok(());\n        };\n        arrival.encode(w);\n        if self.c08.first_leg.course.empty() {\n            return Ok(());\n        }\n        self.c08.first_leg.course.encode(w)?;\n        self.encode_induction_outbound(w)\n    }\n\n    fn encode_induction_outbound(&self, w: &mut Writer) -> Result<(), SaveError> {\n        let Some(sale) = self.c08.ark_purchase else {\n            return Ok(());\n        };\n        sale.encode(w);\n        let Some(launch) = self.c08.ark_relaunch else {\n            return Ok(());\n        };\n        launch.encode(w);\n        if self.c08.ark_egress.empty() {\n            return Ok(());\n        }\n        self.c08.ark_egress.encode(w)?;\n        if !self.c08.final_leg.started() {\n            return Ok(());\n        }\n        self.c08.final_leg.encode(w)?;\n        let Some(log) = self.c08.crew_log else {\n            return Ok(());\n        };\n        log.encode(w);\n        w.option(self.c08.crew_admission.as_ref(), |w, admission| {\n            admission.encode(w);\n        });\n        let Some(row) = self.c08.recorder else {\n            return Ok(());\n        };\n        row.encode(w);\n        let Some(escort) = &self.c08.rescue else {\n            return Ok(());\n        };\n        escort.encode(w);\n        if self.c08.rescue_flight.started() {\n            self.encode_rescue_journey(w)?;\n            if let Some(auth) = self.c08.utility {\n                auth.encode(w);\n"
+        },
+        {
+          "offset": 34871,
+          "before": "        // The checksum remains part of the original fixed ordinary budget.\n        if w.bytes.len() + 8 + self.ordinary_save_reserve() > MAX_SAVE_BYTES {\n            return Err(SaveError::TooLarge);\n        }\n        Ok(w)\n",
+          "after": "        Ok(())\n"
+        },
+        {
+          "offset": 63944,
+          "before": "        validate_flight_speed(&self.state, self.player_hull_kind().flight_rates().0)?;\n        if self.celestial_snapshot().is_some_and(|scene| {\n            [scene.planet, scene.sun].into_iter().any(|body| {\n                body.blocks_motion(\n                    self.state.position,\n                    self.state.position,\n                    station.player_radius(),\n                )\n            })\n        }) {\n            return Err(SaveError::InvalidState(\n                \"player intersects physical celestial surface\",\n            ));\n        }\n        if self.state.station != Some(station.station_pose()) || self.state.navigation.is_some() {\n            return Err(SaveError::InvalidState(\n                \"immutable station or derived navigation\",\n            ));\n        }\n",
+          "after": "        self.validate_saved_pose(station)?;\n"
+        },
+        {
+          "offset": 64497,
+          "before": "        if let Some(commission) = self.c08.commission {\n            commission.validate(self, nav)?;\n            if let Some(sample) = self.c08.sample {\n                sample.validate(commission, self)?;\n                if let Some(cassette) = self.c08.cassette {\n                    cassette.validate_workshop(sample, self)?;\n                    if let Some(key) = self.c08.seed_key {\n                        key.validate_key(cassette, self)?;\n                        if let Some(ark) = &self.c08.ark {\n                            ark.validate(key, self)?;\n                            if let Some(body) = self.c08.ark_body {\n                                body.validate(ark, self)?;\n                                self.validate_active_ark_leg()?;\n                            }\n                        }\n                    }\n                }\n            }\n        }\n",
+          "after": "        self.validate_saved_induction(nav)?;\n"
+        },
+        {
+          "offset": 67091,
+          "before": "        for (berth, tick) in markets.orbital_refuel_berths() {\n            if berth.owner() != navigation.owner()\n                || berth.ship() != navigation.ship()\n                || berth.sequence() > nav.dock_sequence\n                || berth.visit() > nav.visit\n                || tick > self.state.tick\n            {\n                return Err(SaveError::InvalidState(\"orbital refuel berth\"));\n            }\n            self.jump_journal.validate_passenger_berth(berth, tick)?;\n        }\n",
+          "after": "        self.validate_refuel_berths(navigation, nav, markets)?;\n"
+        },
+        {
+          "offset": 67595,
+          "before": "        self.missiles\n            .validate(self, practice, history, nav.dock_sequence)?;\n        self.combat.validate(self)?;\n        modular.validate_passenger_hull_losses(self)?;\n        if !self.damage.enabled() {\n            self.validate_practice_incidents(practice, history)?;\n            if self\n                .missiles\n                .has_undocked_player_hit(practice, history, nav.dock_sequence)\n            {\n                self.pulse\n                    .validate_damaged_save(self.state.tick, self.state.mode, nav.launches)?;\n            } else {\n                self.pulse\n                    .validate_save(self.state.tick, self.state.mode, nav.launches)?;\n            }\n        }\n",
+          "after": "        self.validate_saved_weapons(practice, history, nav, &modular)?;\n"
+        },
+        {
+          "offset": 67718,
+          "before": "        self.utility_berths.validate(self)?;\n        self.utility_condition.validate(self)?;\n        if let Some(birth) = self.utility_birth {\n            birth.validate(self)?;\n        }\n        self.cold_chain.validate(self)?;\n        self.seeds.validate(self)?;\n        self.repair_loop.validate(self)?;\n        self.record_recovery.validate(self)?;\n        self.field_relief.validate(self)?;\n        if let Some(s) = &self.isolation {\n            s.validate(self)?;\n        }\n        if let Some(pell) = &self.pell {\n            pell.validate(self)?;\n        }\n        if let Some(s) = &self.extraction {\n            s.validate(self)?;\n        }\n",
+          "after": "        self.validate_saved_services()?;\n"
+        },
+        {
+          "offset": 68302,
+          "before": "        if !self.damage.enabled() && !self.traffic.player_hits().is_empty() {\n            return Err(SaveError::InvalidState(\n                \"NPC player hit has no resource birth provenance\",\n            ));\n        }\n        self.traffic.validate_with_hull_change(\n            nav.owner,\n            self.state.tick,\n            self.combat.emissions,\n            station,\n            markets,\n            self.xyzzy_medusa_issue().map(|(dock, _, _)| dock.visit()),\n        )?;\n        self.validate_traffic_player_scenes()?;\n        self.occupied_salvage.validate(self, commerce.modular)?;\n        self.validate_npc_missile_receipts()?;\n        self.validate_mining_work(commerce.modular)?;\n        if self.state.mode != FlightMode::Docked {\n            let pose = super::flight_pose(self.state.position, self.state.orientation)\n                .ok_or(SaveError::InvalidState(\"traffic player pose\"))?;\n            if !self.traffic_motion_clear(pose, pose) {\n                return Err(SaveError::InvalidState(\n                    \"saved player hull intersects traffic\",\n                ));\n            }\n        }\n",
+          "after": "        self.validate_saved_traffic(nav, station, markets, commerce.modular)?;\n"
+        },
+        {
+          "offset": 73913,
+          "before": "",
+          "after": "        self.validate_saved_berth_pose(navigation)?;\n        Ok(nav)\n    }\n\n    fn validate_saved_pose(&self, station: &OriginalStationData) -> Result<(), SaveError> {\n        validate_flight_speed(&self.state, self.player_hull_kind().flight_rates().0)?;\n        if self.celestial_snapshot().is_some_and(|scene| {\n            [scene.planet, scene.sun].into_iter().any(|body| {\n                body.blocks_motion(\n                    self.state.position,\n                    self.state.position,\n                    station.player_radius(),\n                )\n            })\n        }) {\n            return Err(SaveError::InvalidState(\n                \"player intersects physical celestial surface\",\n            ));\n        }\n        if self.state.station != Some(station.station_pose()) || self.state.navigation.is_some() {\n            return Err(SaveError::InvalidState(\n                \"immutable station or derived navigation\",\n            ));\n        }\n        Ok(())\n    }\n\n    fn validate_refuel_berths(\n        &self,\n        navigation: NavigationState,\n        nav: crate::navigation::SavedNavigationSummary,\n        markets: &StationMarkets,\n    ) -> Result<(), SaveError> {\n        for (berth, tick) in markets.orbital_refuel_berths() {\n            if berth.owner() != navigation.owner()\n                || berth.ship() != navigation.ship()\n                || berth.sequence() > nav.dock_sequence\n                || berth.visit() > nav.visit\n                || tick > self.state.tick\n            {\n                return Err(SaveError::InvalidState(\"orbital refuel berth\"));\n            }\n            self.jump_journal.validate_passenger_berth(berth, tick)?;\n        }\n        Ok(())\n    }\n\n    fn validate_saved_weapons(\n        &self,\n        practice: Option<practice::Practice>,\n        history: &[practice::Practice],\n        nav: crate::navigation::SavedNavigationSummary,\n        modular: &super::modular::Ledger,\n    ) -> Result<(), SaveError> {\n        self.missiles\n            .validate(self, practice, history, nav.dock_sequence)?;\n        self.combat.validate(self)?;\n        modular.validate_passenger_hull_losses(self)?;\n        if !self.damage.enabled() {\n            self.validate_practice_incidents(practice, history)?;\n            if self\n                .missiles\n                .has_undocked_player_hit(practice, history, nav.dock_sequence)\n            {\n                self.pulse\n                    .validate_damaged_save(self.state.tick, self.state.mode, nav.launches)?;\n            } else {\n                self.pulse\n                    .validate_save(self.state.tick, self.state.mode, nav.launches)?;\n            }\n        }\n        Ok(())\n    }\n\n    fn validate_saved_services(&self) -> Result<(), SaveError> {\n        self.utility_berths.validate(self)?;\n        self.utility_condition.validate(self)?;\n        if let Some(birth) = self.utility_birth {\n            birth.validate(self)?;\n        }\n        self.cold_chain.validate(self)?;\n        self.seeds.validate(self)?;\n        self.repair_loop.validate(self)?;\n        self.record_recovery.validate(self)?;\n        self.field_relief.validate(self)?;\n        if let Some(s) = &self.isolation {\n            s.validate(self)?;\n        }\n        if let Some(pell) = &self.pell {\n            pell.validate(self)?;\n        }\n        if let Some(s) = &self.extraction {\n            s.validate(self)?;\n        }\n        Ok(())\n    }\n\n    fn validate_saved_traffic(\n        &self,\n        nav: crate::navigation::SavedNavigationSummary,\n        station: &OriginalStationData,\n        markets: &StationMarkets,\n        modular: &super::modular::State,\n    ) -> Result<(), SaveError> {\n        if !self.damage.enabled() && !self.traffic.player_hits().is_empty() {\n            return Err(SaveError::InvalidState(\n                \"NPC player hit has no resource birth provenance\",\n            ));\n        }\n        self.traffic.validate_with_hull_change(\n            nav.owner,\n            self.state.tick,\n            self.combat.emissions,\n            station,\n            markets,\n            self.xyzzy_medusa_issue().map(|(dock, _, _)| dock.visit()),\n        )?;\n        self.validate_traffic_player_scenes()?;\n        self.occupied_salvage.validate(self, modular)?;\n        self.validate_npc_missile_receipts()?;\n        self.validate_mining_work(modular)?;\n        if self.state.mode != FlightMode::Docked {\n            let pose = super::flight_pose(self.state.position, self.state.orientation)\n                .ok_or(SaveError::InvalidState(\"traffic player pose\"))?;\n            if !self.traffic_motion_clear(pose, pose) {\n                return Err(SaveError::InvalidState(\n                    \"saved player hull intersects traffic\",\n                ));\n            }\n        }\n        Ok(())\n    }\n\n    fn validate_saved_berth_pose(&self, navigation: NavigationState) -> Result<(), SaveError> {\n"
+        },
+        {
+          "offset": 79280,
+          "before": "        Ok(nav)\n",
+          "after": "        Ok(())\n    }\n\n    fn validate_saved_induction(\n        &self,\n        nav: crate::navigation::SavedNavigationSummary,\n    ) -> Result<(), SaveError> {\n        let Some(commission) = self.c08.commission else {\n            return Ok(());\n        };\n        commission.validate(self, nav)?;\n        let Some(sample) = self.c08.sample else {\n            return Ok(());\n        };\n        sample.validate(commission, self)?;\n        let Some(cassette) = self.c08.cassette else {\n            return Ok(());\n        };\n        cassette.validate_workshop(sample, self)?;\n        let Some(key) = self.c08.seed_key else {\n            return Ok(());\n        };\n        key.validate_key(cassette, self)?;\n        let Some(ark) = &self.c08.ark else {\n            return Ok(());\n        };\n        ark.validate(key, self)?;\n        if let Some(body) = self.c08.ark_body {\n            body.validate(ark, self)?;\n            self.validate_active_ark_leg()?;\n        }\n        Ok(())\n"
+        }
+      ]
+    }
+  }
+}
