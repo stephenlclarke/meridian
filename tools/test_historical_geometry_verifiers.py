@@ -35,6 +35,30 @@ def load_verifier(name):
 
 
 class HistoricalGeometryVerifiers(unittest.TestCase):
+    def test_geometry_fixture_accepts_only_git_checkout_line_endings(self):
+        with patch.object(sys, "path", [str(TOOLS), *sys.path]):
+            section = load_verifier("verify_section_source")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            repository = root / "checkout"
+            subprocess.run(["git", "init", "-q", str(repository)], check=True)
+            command = ["git", "-C", str(repository), "-c", "core.autocrlf=true"]
+            archived = root / "FROZEN.json"
+            current = repository / archived.name
+            archived.write_bytes(b'{\n  "files": {}\n}\n')
+            pristine = archived.read_bytes()
+            expanded = pristine.replace(b"\n", b"\r\n")
+            current.write_bytes(expanded)
+            section.verify_checkout_fixture(command, archived, current, current.name)
+            for changed in (expanded.replace(b"files", b"other"), expanded.replace(b"\r\n", b"\n", 1)):
+                with self.subTest(changed=changed), self.assertRaisesRegex(ValueError, "fixture bytes changed"):
+                    current.write_bytes(changed)
+                    section.verify_checkout_fixture(command, archived, current, current.name)
+            current.write_bytes(expanded)
+            (repository / ".gitattributes").write_text("FROZEN.json -text\n")
+            with self.assertRaisesRegex(ValueError, "fixture bytes changed"):
+                section.verify_checkout_fixture(command, archived, current, current.name)
+
     def test_preparation_repairs_shallow_archive_tips(self):
         selectors = set(subprocess.check_output(["git", "rev-parse", "--local-env-vars"], text=True).splitlines())
         isolated = {name: value for name, value in os.environ.items() if name not in selectors}

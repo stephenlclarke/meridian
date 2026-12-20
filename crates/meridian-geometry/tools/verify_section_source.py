@@ -247,6 +247,21 @@ def prepare_historical_section_source():
                 raise ValueError(f"Missing original geometry source after fetching {ref}: {missing}")
 
 
+def verify_checkout_fixture(git, archived, current, git_path):
+    expected = archived.read_bytes()
+    actual = current.read_bytes()
+    if actual == expected:
+        return
+    # Existing Windows checkouts can contain Git's ordinary CRLF expansion.
+    # Admit only that exact expansion, and only when Git maps it to the pinned blob.
+    if b"\r" not in expected and actual == expected.replace(b"\n", b"\r\n"):
+        actual_id = subprocess.check_output([*git, "hash-object", f"--path={git_path}", str(current)])
+        expected_id = subprocess.check_output([*git, "hash-object", "--no-filters", str(archived)])
+        if actual_id == expected_id:
+            return
+    raise ValueError(f"Historical section fixture bytes changed: {git_path}")
+
+
 @contextmanager
 def historical_section_checkout():
     revision = SECTION_REPLAY_REVISION
@@ -280,8 +295,7 @@ def historical_section_checkout():
         for fixture in (archived / "fixtures").rglob("*"):
             if fixture.is_file():
                 relative = fixture.relative_to(archived)
-                if fixture.read_bytes() != (CRATE / relative).read_bytes():
-                    raise ValueError(f"Historical section fixture bytes changed: {relative}")
+                verify_checkout_fixture(git, fixture, CRATE / relative, f"{crate_path}/{relative.as_posix()}")
         env = dict(os.environ, GIT_DIR=git_dir)
         env.pop("GIT_WORK_TREE", None)
         env.pop("PYTHONOPTIMIZE", None)
