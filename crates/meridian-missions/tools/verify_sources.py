@@ -114,7 +114,7 @@ def verify_vendor_catalogue(workspace, vendored):
                 raise ValueError('Upstream source classification differs')
 
 
-def verify(reference: Path | None) -> dict:
+def verify_compatibility_corpus() -> tuple[int, int, int]:
     corpus = ROOT / 'tests/compat'
     if sha((corpus / 'MANIFEST.json').read_bytes()) != CORPUS_SHA:
         raise ValueError('Frozen G2 manifest changed')
@@ -131,6 +131,10 @@ def verify(reference: Path | None) -> dict:
     compiled = (corpus / 'lua/modules-closed-cache.lua').read_bytes()
     if compiled[:compiled.index(b'\n-- ')] != prelude:
         raise ValueError('Original closed-module prelude differs from independent fixture')
+    return len(payloads), len(cases), len(prelude)
+
+
+def verify_retained_sources() -> int:
     notices = read_json(ROOT / 'notices/DEPENDENCIES.json')['dependencies']
     for dependency in notices:
         for notice in dependency['notices']:
@@ -151,26 +155,36 @@ def verify(reference: Path | None) -> dict:
         read_json(path)
     for path in ROOT.rglob('*.toml'):
         tomllib.loads(path.read_text())
+    return len(notices)
+
+
+def verify_original_sources(reference: Path | None) -> int:
     source = read_json(ROOT / 'SOURCE.json')
-    checked = 0
-    if reference is not None:
-        directory = reference.resolve(strict=True)
-        if not directory.is_dir():
-            raise ValueError('Reference object database must be a directory')
-        for item in source['references']:
-            if not re.fullmatch(r'Sources/[A-Za-z0-9_./-]+', item['path']) or '..' in item['path'].split('/'):
-                raise ValueError('Non-selected source path')
-            raw = subprocess.check_output(
-                ['git', '--no-pager', 'show', '--no-ext-diff', '--no-textconv', REVISION + ':' + item['path']],
-                cwd=directory,
-            )
-            if (len(raw), sha(raw)) != (item['bytes'], item['sha256']):
-                raise ValueError('Pinned original source changed')
-            checked += 1
+    if reference is None:
+        return 0
+    directory = reference.resolve(strict=True)
+    if not directory.is_dir():
+        raise ValueError('Reference object database must be a directory')
+    for item in source['references']:
+        if not re.fullmatch(r'Sources/[A-Za-z0-9_./-]+', item['path']) or '..' in item['path'].split('/'):
+            raise ValueError('Non-selected source path')
+        raw = subprocess.check_output(
+            ['git', '--no-pager', 'show', '--no-ext-diff', '--no-textconv', REVISION + ':' + item['path']],
+            cwd=directory,
+        )
+        if (len(raw), sha(raw)) != (item['bytes'], item['sha256']):
+            raise ValueError('Pinned original source changed')
+    return len(source['references'])
+
+
+def verify(reference: Path | None) -> dict:
+    payloads, cases, prelude_bytes = verify_compatibility_corpus()
+    notices = verify_retained_sources()
+    checked = verify_original_sources(reference)
     shared_lock = verify_shared_lock()
-    return {'sharedLock': shared_lock, 'status': 'SOURCE_ARTIFACT_CHECK_PASS_ONLY', 'corpusPayloads': len(payloads),
-            'frozenInvocationsAuthored': len(cases), 'noticePackages': len(notices),
-            'originalSourcesChecked': checked, 'modulePreludeBytes': len(prelude),
+    return {'sharedLock': shared_lock, 'status': 'SOURCE_ARTIFACT_CHECK_PASS_ONLY', 'corpusPayloads': payloads,
+            'frozenInvocationsAuthored': cases, 'noticePackages': notices,
+            'originalSourcesChecked': checked, 'modulePreludeBytes': prelude_bytes,
             'nativeCompilerTestsClippyCoverage': 'UNRUN; existing owner execution required'}
 
 
