@@ -19,7 +19,7 @@ def verify():
     routes = json.loads((INTEGRATION / "CONTACT-CANDIDATE.json").read_bytes())
     clearances = verify_clearances(routes, names, vertices, membership, LAYOUT)
     bindings = json.loads((INTEGRATION / "ORIGINAL-JOINTS.json").read_bytes())
-    checked = verify_joints(bindings, *geometry, LAYOUT)
+    checked = verify_joints(bindings, geometry, LAYOUT)
     spacing = interbay_spacing(vertices, membership, names, LAYOUT.hull)
     rails = prove_rail_contacts(vertices, faces, membership, names, LAYOUT)
     return {

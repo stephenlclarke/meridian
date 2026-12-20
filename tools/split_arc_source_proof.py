@@ -1,12 +1,23 @@
 """Replay original split-arc topology, guarded routes and source overlaps."""
 
 from collections import Counter
+from dataclasses import dataclass
 from fractions import Fraction
 import json
 
 from dzo_collar_support import swept_triangle
 from hull_contact_geometry import require
 from verify_eagle_cruiser_geometry import inside_y, separating_planes
+
+
+@dataclass(frozen=True)
+class OriginalArcLayout:
+    identity: str
+    hull: str
+    ring_sampling: tuple[tuple[int, int], ...]
+    bow_gap_z: float
+    aperture_x: float
+    overlaps: frozenset[tuple[int, int]]
 
 
 def arc_topology(model, ring, major, minor, hull):
@@ -72,12 +83,11 @@ def verify_overlaps(recorded, scaled, part_sets, expected, hull):
 
 
 def verify_apertures(recorded, scaled, part_sets, layout):
-    hull, ring_sampling, bow_gap_z, aperture_x = layout
     topology, aperture = {}, {}
     for lod,(model,_),parts,(major,minor) in zip(
-        ("detailed","archivedNative","candidateNative"),scaled,part_sets,ring_sampling,strict=True
+        ("detailed","archivedNative","candidateNative"),scaled,part_sets,layout.ring_sampling,strict=True
     ):
-        topology[lod] = arc_topology(model, parts[0], major, minor, hull)
+        topology[lod] = arc_topology(model, parts[0], major, minor, layout.hull)
         ring = model["vertices"][:major*minor]
         clouds = [ring[i*minor:(i+2)*minor] for i in range(major-1)]
         for piece in parts[1:]:
@@ -85,8 +95,8 @@ def verify_apertures(recorded, scaled, part_sets, layout):
             clouds.append(model["vertices"][first:first+piece["vertexCount"]])
         clouds = [[tuple(map(Fraction,p)) for p in cloud] for cloud in clouds]
         aperture[lod] = {}
-        probes = [("bow-gap",0,bow_gap_z)] + [
-            (f"{side}-aperture-{z:+}",sign*aperture_x,z)
+        probes = [("bow-gap",0,layout.bow_gap_z)] + [
+            (f"{side}-aperture-{z:+}",sign*layout.aperture_x,z)
             for side,sign in (("port",-1),("starboard",1)) for z in (-4,0,4)
         ]
         for route,x,z in probes:
@@ -99,12 +109,12 @@ def verify_apertures(recorded, scaled, part_sets, layout):
     return topology, aperture
 
 
-def verify_arc_source(original, integration, derived, names, scaled, part_sets, layout, identity, expected):
+def verify_arc_source(original, integration, derived, names, scaled, part_sets, layout):
     for name in ("source.vertices", "source-triangles.bin", "collision-piece-membership.bin"):
-        require((original / name).read_bytes() == derived[name], f"changed {identity} proof input: {name}")
-    guarded = verify_routes(integration, names, scaled, layout[0])
+        require((original / name).read_bytes() == derived[name], f"changed {layout.identity} proof input: {name}")
+    guarded = verify_routes(integration, names, scaled, layout.hull)
     contact = json.loads((integration / "CANDIDATE-CONTACTS-AND-APERTURE.json").read_bytes())
-    contacts = verify_overlaps(contact["contacts"], scaled, part_sets, expected, layout[0])
+    contacts = verify_overlaps(contact["contacts"], scaled, part_sets, layout.overlaps, layout.hull)
     topology, aperture = verify_apertures(contact["aperture"], scaled, part_sets, layout)
     return {"clearanceMillimetres": guarded, "originalOverlaps": sorted(contacts),
             "openArcEulerCharacteristic": topology, "independentApertureMillimetres": aperture}

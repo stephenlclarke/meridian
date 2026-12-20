@@ -20,10 +20,10 @@ def verify():
     routes = json.loads((INTEGRATION / "CONTACT-CANDIDATE.json").read_bytes())
     clearances = verify_clearances(routes, names, vertices, membership, LAYOUT)
     bindings = json.loads((INTEGRATION / "ORIGINAL-JOINTS.json").read_bytes())
-    checked = verify_joints(bindings, *geometry, LAYOUT)
+    checked = verify_joints(bindings, geometry, LAYOUT)
     require("passenger-spine-to-cabin" in checked, "missing original shared Highliner joints")
     rail_source = json.loads((INTEGRATION / "DETAILED-SPINE-JOINTS.json").read_bytes())
-    spine_contacts = verify_joints(rail_source, *geometry, replace(LAYOUT, joints=2),
+    spine_contacts = verify_joints(rail_source, geometry, replace(LAYOUT, joints=2),
                                    source_lods=frozenset(("detailed",)))
     require(set(spine_contacts) == {"port-spine-rail", "starboard-spine-rail"}, "missing original Highliner rail joints")
     rail_slots = {names.index(name) for name in spine_contacts}

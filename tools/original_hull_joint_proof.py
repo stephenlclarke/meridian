@@ -32,7 +32,8 @@ def verify_clearances(routes, names, vertices, membership, layout):
     return clearances
 
 
-def verify_joint_supports(point, supports, lod, faces, vertices, membership, names, layout):
+def verify_joint_supports(point, supports, lod, geometry, layout):
+    faces, vertices, membership, names = geometry
     require(len(supports) == 2, "joint must be shared by two source solids")
     if lod == "detailed":
         offset, first, last = 0, 0, layout.detail_vertices
@@ -49,7 +50,7 @@ def verify_joint_supports(point, supports, lod, faces, vertices, membership, nam
         require(list(hits) == proof["hitCountsAboveBelow"], f"changed {layout.hull} original joint")
 
 
-def verify_joints(bindings, faces, vertices, membership, names, layout, *,
+def verify_joints(bindings, geometry, layout, *,
                   source_lods=frozenset(("detailed", "native"))):
     checked = []
     for joint in bindings:
@@ -59,7 +60,7 @@ def verify_joints(bindings, faces, vertices, membership, names, layout, *,
         detailed = set(original_faces["detailed"])
         require(all(set(parts) == detailed for parts in original_faces.values()), "joint solids differ by mesh")
         for lod, supports in original_faces.items():
-            verify_joint_supports(point, supports, lod, faces, vertices, membership, names, layout)
+            verify_joint_supports(point, supports, lod, geometry, layout)
         checked.append(joint["name"])
     require(len(set(checked)) == len(checked) == layout.joints, f"wrong {layout.hull} original joint count")
     return checked
@@ -76,9 +77,10 @@ def load_original_contact_geometry(original, derived, layout):
 
 
 def verify_original_contacts(original, integration, derived, layout):
-    faces, vertices, membership, names = load_original_contact_geometry(original, derived, layout)
+    geometry = load_original_contact_geometry(original, derived, layout)
+    _, vertices, membership, names = geometry
     routes = json.loads((integration / "CONTACT-CANDIDATE.json").read_bytes())
     clearances = verify_clearances(routes, names, vertices, membership, layout)
     bindings = json.loads((integration / "ORIGINAL-JOINTS.json").read_bytes())
-    checked = verify_joints(bindings, faces, vertices, membership, names, layout)
+    checked = verify_joints(bindings, geometry, layout)
     return {"clearanceMillimetres": clearances, "sourceJointNames": checked}

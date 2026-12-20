@@ -47,7 +47,7 @@ def verify():
     routes = json.loads((INTEGRATION / "CONTACT-CANDIDATE.json").read_bytes())
     clearances = verify_clearances(routes, names, vertices, membership, LAYOUT)
     bindings = json.loads((INTEGRATION / "ORIGINAL-JOINTS.json").read_bytes())
-    checked = verify_joints(bindings, *geometry, LAYOUT)
+    checked = verify_joints(bindings, geometry, LAYOUT)
     contacts = prove_rail_contacts(vertices, faces, membership, names, LAYOUT.detail_faces)
     return {"clearanceMillimetres": clearances, "sourceJointNames": checked, "detailedFlushRailContacts": contacts}
 

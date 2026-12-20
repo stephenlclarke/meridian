@@ -170,7 +170,7 @@
     "tools/measure_baza_fighter.py": "489a933d70a6a84c721f935e4abc133935ac9b491ae8818c01604907dbd24ba0",
     "tools/prepare_baza_fighter.py": "d12ef0c71c49e29ee9335ebe6efc2fa12f0d8d03e329c687f755fba6095fd590",
     "tools/verify_baza_fighter.py": "845a151f5ede52144b3432e0895fd7b783ddcabf0075b68e09e3834a7dca12eb",
-    "tools/original_hull_joint_proof.py": "d72f4d84f3c33d4feb774216e2c0c41bcd843ac7775d2f83a41478a0fe44c7ee",
+    "tools/original_hull_joint_proof.py": "3effc965d025cda4fe4db98c972d6275223bf58740080c26352b3a6f054f93fe",
     "tools/dzo_collar_support.py": "6f67837c7b180722afc341614dc37873fae633f9dbb5bce5b7e79b25ed175bc6",
     "tools/hull_contact_geometry.py": "07606202e6a298ad375a7504991fe6fb93da6a07f9b5cc4a22167bd570b07839"
   }
