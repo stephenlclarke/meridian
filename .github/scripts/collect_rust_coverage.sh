@@ -11,8 +11,7 @@ cargo build --locked -p meridian-desktop --bin meridian-desktop --example inspec
 target_dir="$CARGO_LLVM_COV_TARGET_DIR"
 [[ "$target_dir" = "$PWD/target" ]]
 cargo build --locked -p meridian-hull-tool
-"$PYTHON" -B -m coverage run --parallel-mode tools/hull_studio/smoke.py \
-  --validator "$target_dir/debug/meridian-hull-tool" | tee coverage/studio-smoke.log
+bash .github/scripts/collect_studio_coverage.sh "$target_dir/debug/meridian-hull-tool"
 mapfile -t lavapipe < <(dpkg -L mesa-vulkan-drivers | grep -E '/lvp_icd(\.[^.]+)?\.json$')
 [[ "${#lavapipe[@]}" -eq 1 ]]
 [[ -f "${lavapipe[0]}" ]]
