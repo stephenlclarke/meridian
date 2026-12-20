@@ -1,7 +1,7 @@
 //! Drive the charter desk keys with a fresh commander and ordinary public flight
 //! controls. An explicitly selected empty directory can retain the earned saves
 //! for a foreground desktop run. The test always performs the same journey.
-use super::*;
+use super::{App, FlightInput, KeyCode, TestDirectory, World, launched, ok, open};
 use meridian_core::docking::Vec3;
 
 fn press(app: &mut App, key: KeyCode) {

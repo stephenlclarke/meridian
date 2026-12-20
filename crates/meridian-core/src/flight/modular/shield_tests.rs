@@ -1,6 +1,8 @@
 #![allow(clippy::unwrap_used)]
 
-use super::*;
+use super::{
+    ModuleAction, ModuleError, ModuleKind, ModuleProvenance, ModuleSlot, OwnedModule, World,
+};
 use crate::flight::equipment::tests::{earned_world, journey};
 use crate::flight::missiles::tests::{fly_axis, stop};
 use crate::flight::practice::tests::launch;

@@ -1,6 +1,9 @@
 #![allow(clippy::unwrap_used)]
 
-use super::*;
+use super::{
+    CabinGrade, DockContext, ModuleAction, ModuleError, ModuleKind, ModuleReview, ModuleSlot,
+    PASSAGE_CLUE_ID, PassageStatus, PassengerAction, Reader, State, World, Writer, cabins,
+};
 use crate::flight::equipment::tests::{earned_world, journey};
 use crate::navigation::SystemId;
 
