@@ -94,15 +94,19 @@ def load_approval(path, commit, run):
     if not isinstance(record["platforms"], dict) or set(record["platforms"]) != {"macos", "windows"}:
         raise ValueError("Preview 12 approval requires both platforms")
     for platform, entry in record["platforms"].items():
-        if not isinstance(entry, dict) or set(entry) != {"archiveSha256", "compiledSource", "members"}:
-            raise ValueError(f"Invalid Preview 12 {platform} approval schema")
-        _hex(entry["archiveSha256"], 64)
-        compiled = _hex(entry["compiledSource"], 40)
-        if run("git", "rev-parse", f"{compiled}^{{tree}}") != tree:
-            raise ValueError(f"Preview 12 {platform} compiler source differs from release tree")
-        if not isinstance(entry["members"], list) or not 0 < len(entry["members"]) <= MAX_ENTRIES:
-            raise ValueError(f"Invalid Preview 12 {platform} member approval")
+        _verify_platform_approval(platform, entry, tree, run)
     return record, hashlib.sha256(data).hexdigest()
+
+
+def _verify_platform_approval(platform, entry, tree, run):
+    if not isinstance(entry, dict) or set(entry) != {"archiveSha256", "compiledSource", "members"}:
+        raise ValueError(f"Invalid Preview 12 {platform} approval schema")
+    _hex(entry["archiveSha256"], 64)
+    compiled = _hex(entry["compiledSource"], 40)
+    if run("git", "rev-parse", f"{compiled}^{{tree}}") != tree:
+        raise ValueError(f"Preview 12 {platform} compiler source differs from release tree")
+    if not isinstance(entry["members"], list) or not 0 < len(entry["members"]) <= MAX_ENTRIES:
+        raise ValueError(f"Invalid Preview 12 {platform} member approval")
 
 
 def _member_name(name):
@@ -173,29 +177,33 @@ def _check_links(members, links):
     for name, target in links.items():
         if name.split("/")[:2] != studio_root:
             raise ValueError(f"Preview 12 symlinks are only allowed inside Studio: {name}")
-        pending = target.split("/")
-        prefix = name.split("/")[:-1]
-        expansions = 0
-        while pending:
-            part = pending.pop(0)
-            if part in ("", "."):
-                continue
-            if part == "..":
-                if len(prefix) <= len(studio_root):
-                    raise ValueError(f"Preview 12 symlink escapes Studio: {name}")
-                prefix.pop()
-                continue
-            prefix.append(part)
-            current = "/".join(prefix)
-            if current in links:
-                prefix.pop()
-                pending = links[current].split("/") + pending
-                expansions += 1
-                if expansions > 40:
-                    raise ValueError(f"Preview 12 symlink cycle: {name}")
-        resolved = "/".join(prefix)
+        resolved = _resolve_studio_link(name, target, links, len(studio_root))
         if resolved not in logical and not any(path.startswith(resolved + "/") for path in logical):
             raise ValueError(f"Preview 12 symlink has no packaged target: {name}")
+
+
+def _resolve_studio_link(name, target, links, root_depth):
+    pending = target.split("/")
+    prefix = name.split("/")[:-1]
+    expansions = 0
+    while pending:
+        part = pending.pop(0)
+        if part in ("", "."):
+            continue
+        if part == "..":
+            if len(prefix) <= root_depth:
+                raise ValueError(f"Preview 12 symlink escapes Studio: {name}")
+            prefix.pop()
+            continue
+        prefix.append(part)
+        current = "/".join(prefix)
+        if current in links:
+            prefix.pop()
+            pending = links[current].split("/") + pending
+            expansions += 1
+            if expansions > 40:
+                raise ValueError(f"Preview 12 symlink cycle: {name}")
+    return "/".join(prefix)
 
 
 def _check_appledouble(members):
@@ -222,43 +230,10 @@ def verify_inventory(archive, platform, approval):
             raise ValueError(f"Preview 12 {platform} raw ZIP inventory differs or exceeds limit")
         for info in infos:
             name = info.filename
-            if info.orig_filename != name or info.flag_bits & 1:
-                raise ValueError(f"Truncated or encrypted Preview 12 ZIP member: {name}")
-            _check_logical_path(name, platform)
-            key = unicodedata.normalize("NFC", name.removesuffix("/")).casefold()
-            if key in folded:
-                raise ValueError(f"Duplicate or case-colliding Preview 12 ZIP path: {name}")
-            folded.add(key)
-            leaf = PurePosixPath(name.removesuffix("/"))
-            for parent in (leaf, *leaf.parents):
-                if parent.as_posix() == ".":
-                    continue
-                parent_key = unicodedata.normalize("NFC", parent.as_posix()).casefold()
-                if folded_prefixes.setdefault(parent_key, parent.as_posix()) != parent.as_posix():
-                    raise ValueError(f"Case-colliding Preview 12 ZIP parent: {name}")
-            mode = info.external_attr >> 16
-            kind = _member_kind(name, mode, info.file_size)
-            row = expected.get(name)
-            if row is None or (kind, mode, info.file_size) != (row["kind"], row["mode"], row["size"]):
-                raise ValueError(f"Preview 12 unapproved ZIP member: {name}")
-            if kind == "symlink":
-                if platform != "macos" or info.file_size > 4096:
-                    raise ValueError(f"Unexpected Preview 12 symlink: {name}")
-                data = bundle.read(info)
-                target = data.decode("utf-8")
-                if not target or target.startswith("/") or "\\" in target or "\0" in target or ":" in target:
-                    raise ValueError(f"Unsafe Preview 12 symlink target: {name}")
+            row = _verify_zip_member_metadata(info, platform, expected, folded, folded_prefixes)
+            sha, target = _zip_member_digest(bundle, info, row["kind"], platform)
+            if target is not None:
                 links[name] = target
-                sha = hashlib.sha256(data).hexdigest()
-            elif kind == "file":
-                with bundle.open(info) as stream:
-                    sha = hashlib.file_digest(stream, "sha256").hexdigest()
-                if name.startswith(APPLEDOUBLE_PREFIX):
-                    with bundle.open(info) as stream:
-                        if stream.read(8) != b"\x00\x05\x16\x07\x00\x02\x00\x00" or info.file_size < 26:
-                            raise ValueError(f"Invalid Preview 12 AppleDouble header: {name}")
-            else:
-                sha = None
             if sha != row["sha256"]:
                 raise ValueError(f"Preview 12 ZIP member digest differs: {name}")
             actual[name] = row
@@ -268,6 +243,57 @@ def verify_inventory(archive, platform, approval):
     if platform == "macos":
         _check_appledouble(actual)
     return actual, links
+
+
+def _verify_zip_member_metadata(info, platform, expected, folded, folded_prefixes):
+    name = info.filename
+    if info.orig_filename != name or info.flag_bits & 1:
+        raise ValueError(f"Truncated or encrypted Preview 12 ZIP member: {name}")
+    _check_logical_path(name, platform)
+    _record_zip_path(name, folded, folded_prefixes)
+    mode = info.external_attr >> 16
+    kind = _member_kind(name, mode, info.file_size)
+    row = expected.get(name)
+    if row is None or (kind, mode, info.file_size) != (row["kind"], row["mode"], row["size"]):
+        raise ValueError(f"Preview 12 unapproved ZIP member: {name}")
+    return row
+
+
+def _record_zip_path(name, folded, folded_prefixes):
+    normal_path = name.removesuffix("/")
+    key = unicodedata.normalize("NFC", normal_path).casefold()
+    if key in folded:
+        raise ValueError(f"Duplicate or case-colliding Preview 12 ZIP path: {name}")
+    folded.add(key)
+    leaf = PurePosixPath(normal_path)
+    for parent in (leaf, *leaf.parents):
+        path = parent.as_posix()
+        if path == ".":
+            continue
+        parent_key = unicodedata.normalize("NFC", path).casefold()
+        if folded_prefixes.setdefault(parent_key, path) != path:
+            raise ValueError(f"Case-colliding Preview 12 ZIP parent: {name}")
+
+
+def _zip_member_digest(bundle, info, kind, platform):
+    name = info.filename
+    if kind == "symlink":
+        if platform != "macos" or info.file_size > 4096:
+            raise ValueError(f"Unexpected Preview 12 symlink: {name}")
+        data = bundle.read(info)
+        target = data.decode("utf-8")
+        if not target or target.startswith("/") or "\\" in target or "\0" in target or ":" in target:
+            raise ValueError(f"Unsafe Preview 12 symlink target: {name}")
+        return hashlib.sha256(data).hexdigest(), target
+    if kind == "file":
+        with bundle.open(info) as stream:
+            sha = hashlib.file_digest(stream, "sha256").hexdigest()
+        if name.startswith(APPLEDOUBLE_PREFIX):
+            with bundle.open(info) as stream:
+                if stream.read(8) != b"\x00\x05\x16\x07\x00\x02\x00\x00" or info.file_size < 26:
+                    raise ValueError(f"Invalid Preview 12 AppleDouble header: {name}")
+        return sha, None
+    return None, None
 
 
 def _files(members):
@@ -298,23 +324,20 @@ def _namespace(app, compiled):
 
 def _verify_mac_layout(members, compiled):
     files = _files(members)
-    top = {name.split("/", 1)[0] for name in files}
-    for name in members:
-        if name.startswith(ROOT + "/") and name != ROOT + "/":
-            top.add(name.removeprefix(ROOT + "/").split("/", 1)[0])
+    relative = [_member_name(name)[1:] for name in members if name.startswith(ROOT + "/")]
+    top = {parts[0] for parts in relative if parts}
     if top != MAC_TOP:
         raise ValueError("Preview 12 Mac wrapper inventory differs from approved layout")
-    actual_bundles = set()
-    for name in members:
-        if not name.startswith(ROOT + "/"):
-            continue
-        parts = _member_name(name)[1:]
-        for index, part in enumerate(parts):
-            if part.casefold().endswith(".app"):
-                actual_bundles.add("/".join(parts[:index + 1]))
-    if actual_bundles != set(_bundle_specs(compiled)):
+    actual_bundles = {
+        "/".join(parts[:index + 1])
+        for parts in relative
+        for index, part in enumerate(parts)
+        if part.casefold().endswith(".app")
+    }
+    specs = _bundle_specs(compiled)
+    if actual_bundles != set(specs):
         raise ValueError("Preview 12 Mac bundle set differs from approved layout")
-    for path, (_, executable) in _bundle_specs(compiled).items():
+    for path, (_, executable) in specs.items():
         for suffix in ("Contents/Info.plist", f"Contents/MacOS/{executable}", "Contents/_CodeSignature/CodeResources"):
             _required_file(files, f"{path}/{suffix}")
     for app in (FLEET, MEDUSA):
@@ -341,22 +364,25 @@ def _extract_inventory(scratch, members, links):
                 continue
             if name not in expected_payload:
                 raise ValueError(f"Extracted Preview 12 Mac member was not approved: {name}")
-            row = expected_payload[name]
-            if stat.S_ISLNK(mode) and row["kind"] == "symlink":
-                target = os.readlink(path)
-                if target != links[name] or not path.resolve(strict=True).is_relative_to((scratch / ROOT / STUDIO).resolve(strict=True)):
-                    raise ValueError(f"Extracted Preview 12 Mac symlink differs: {name}")
-                data = os.fsencode(target)
-                actual_size, actual_sha = len(data), hashlib.sha256(data).hexdigest()
-            elif stat.S_ISREG(mode) and row["kind"] == "file":
-                actual_size, actual_sha = path.stat().st_size, _digest(path)
-            else:
-                raise ValueError(f"Extracted Preview 12 Mac member type differs: {name}")
-            if (actual_size, actual_sha) != (row["size"], row["sha256"]) or (row["mode"] and stat.S_IMODE(mode) != stat.S_IMODE(row["mode"])):
-                raise ValueError(f"Extracted Preview 12 Mac member bytes/mode differ: {name}")
+            _verify_extracted_member(scratch / ROOT / STUDIO, path, name, mode, expected_payload[name], links)
             actual_payload.add(name)
     if actual_dirs != expected_dirs or actual_payload != set(expected_payload):
         raise ValueError("Extracted Preview 12 Mac inventory differs from approved raw inventory")
+
+
+def _verify_extracted_member(studio, path, name, mode, row, links):
+    if stat.S_ISLNK(mode) and row["kind"] == "symlink":
+        target = os.readlink(path)
+        if target != links[name] or not path.resolve(strict=True).is_relative_to(studio.resolve(strict=True)):
+            raise ValueError(f"Extracted Preview 12 Mac symlink differs: {name}")
+        data = os.fsencode(target)
+        actual_size, actual_sha = len(data), hashlib.sha256(data).hexdigest()
+    elif stat.S_ISREG(mode) and row["kind"] == "file":
+        actual_size, actual_sha = path.stat().st_size, _digest(path)
+    else:
+        raise ValueError(f"Extracted Preview 12 Mac member type differs: {name}")
+    if (actual_size, actual_sha) != (row["size"], row["sha256"]) or (row["mode"] and stat.S_IMODE(mode) != stat.S_IMODE(row["mode"])):
+        raise ValueError(f"Extracted Preview 12 Mac member bytes/mode differ: {name}")
 
 
 def _checked_output(executable, *args):
@@ -412,21 +438,29 @@ def _verify_mac_identity(scratch, commit, tree, compiled):
         top = name != SHOWROOM
         info = _verify_mac_bundle(wrapper / name, identifier, executable, top)
         if top:
-            record = apps[name]
-            if record.get("bundleIdentifier") != identifier or record.get("appleNotaryStatus") != "Accepted":
-                raise ValueError(f"Preview 12 Mac notarization receipt differs: {name}")
-            try:
-                submission = uuid.UUID(record.get("appleNotarySubmissionID", ""))
-            except (ValueError, TypeError, AttributeError) as error:
-                raise ValueError(f"Invalid Preview 12 Mac notarization submission ID: {name}") from error
+            submission = _notary_submission(name, apps[name], identifier)
             if submission in submission_ids:
                 raise ValueError("Preview 12 Mac requires distinct notarization submissions")
             submission_ids.add(submission)
         if name in (FLEET, MEDUSA):
-            if (info.get("MeridianSourceRevision"), info.get("MeridianSourceTree"), info.get("MeridianCompiledRevision")) != (commit, tree, compiled) or info.get("MeridianSaveNamespace") != _namespace(name, compiled):
-                raise ValueError(f"Preview 12 Mac game source/save binding differs: {name}")
-            _verify_macho_arm64(wrapper / name / "Contents/MacOS/Meridian")
+            _verify_mac_game(wrapper, name, info, commit, tree, compiled)
     _verify_macho_arm64(wrapper / MAC_VALIDATOR)
+
+
+def _notary_submission(name, record, identifier):
+    if record.get("bundleIdentifier") != identifier or record.get("appleNotaryStatus") != "Accepted":
+        raise ValueError(f"Preview 12 Mac notarization receipt differs: {name}")
+    try:
+        return uuid.UUID(record.get("appleNotarySubmissionID", ""))
+    except (ValueError, TypeError, AttributeError) as error:
+        raise ValueError(f"Invalid Preview 12 Mac notarization submission ID: {name}") from error
+
+
+def _verify_mac_game(wrapper, name, info, commit, tree, compiled):
+    source_fields = (info.get("MeridianSourceRevision"), info.get("MeridianSourceTree"), info.get("MeridianCompiledRevision"))
+    if source_fields != (commit, tree, compiled) or info.get("MeridianSaveNamespace") != _namespace(name, compiled):
+        raise ValueError(f"Preview 12 Mac game source/save binding differs: {name}")
+    _verify_macho_arm64(wrapper / name / "Contents/MacOS/Meridian")
 
 
 def verify_macos(archive, approval, commit, tree, run, source_notices=None):
@@ -544,38 +578,56 @@ def _verify_studio_runtime(bundle, members, platform, commit, tree, compiled):
         if parts[0] != studio or path in runtime:
             raise ValueError(f"Preview 12 {platform} unapproved Studio runtime path: {path}")
         runtime[path] = item
-        kind = item.get("kind")
-        raw_name = f"{ROOT}/{path.removesuffix('/')}" + ("/" if kind == "directory" else "")
-        row = members.get(raw_name)
-        if kind == "directory" and row is None and any(p.startswith(raw_name) for p in members):
-            if item.get("bytes") == 0 and item.get("sha256") is None:
-                continue  # implicit ZIP directory; actual contained paths are all approved
-        if row is None or (row["kind"], row["size"], row["sha256"]) != (kind, item.get("bytes"), item.get("sha256")):
-            raise ValueError(f"Preview 12 {platform} Studio runtime differs from approved archive: {path}")
-        if stat.S_IMODE(_runtime_mode(item.get("mode"))) != stat.S_IMODE(row["mode"]):
-            raise ValueError(f"Preview 12 {platform} Studio runtime mode differs: {path}")
-        if kind == "symlink" and item.get("target") != bundle.read(raw_name).decode("utf-8"):
-            raise ValueError(f"Preview 12 {platform} Studio runtime symlink target differs: {path}")
-        if platform == "macos" and kind == "file":
-            with bundle.open(raw_name) as stream:
-                header = stream.read(32)
-            macho_magic = {b"\xcf\xfa\xed\xfe", b"\xfe\xed\xfa\xcf", b"\xce\xfa\xed\xfe", b"\xfe\xed\xfa\xce", b"\xca\xfe\xba\xbe", b"\xbe\xba\xfe\xca", b"\xca\xfe\xba\xbf", b"\xbf\xba\xfe\xca"}
-            if header[:4] in macho_magic or path.endswith((".dylib", ".so")) or (".framework/" in path and PurePosixPath(path).name == "Python"):
-                _verify_macho_header(header, path, {2, 6, 8})
+        _verify_studio_runtime_member(bundle, members, platform, path, item)
     if platform == "windows":
-        actual = {path for path in files if path.casefold().endswith((".dll", ".pyd"))}
-        declared = {path for path in runtime if path.casefold().endswith((".dll", ".pyd"))}
-        if actual != WINDOWS_NATIVE_RUNTIME or declared != WINDOWS_NATIVE_RUNTIME:
-            raise ValueError("Preview 12 Windows DLL/PYD inventory differs from approved Studio list")
-        for path in actual:
-            item = runtime[path]
-            if not path.startswith(WINDOWS_STUDIO + "/_internal/") or not item.get("componentId") or not item.get("sourceArtifact") or not item.get("noticePaths"):
-                raise ValueError(f"Preview 12 Windows runtime lacks exact Studio source/notice binding: {path}")
-            for notice in item["noticePaths"]:
-                _member_name(notice)
-                _required_file(files, notice)
-            _verify_pe(bundle, path)
+        _verify_windows_runtime_inventory(bundle, files, runtime)
     return runtime
+
+
+def _verify_studio_runtime_member(bundle, members, platform, path, item):
+    kind = item.get("kind")
+    raw_name = f"{ROOT}/{path.removesuffix('/')}" + ("/" if kind == "directory" else "")
+    row = members.get(raw_name)
+    size, sha = item.get("bytes"), item.get("sha256")
+    if (kind == "directory" and row is None and size == 0 and sha is None
+            and any(p.startswith(raw_name) for p in members)):
+        return  # implicit ZIP directory; actual contained paths are all approved
+    if row is None or (row["kind"], row["size"], row["sha256"]) != (kind, size, sha):
+        raise ValueError(f"Preview 12 {platform} Studio runtime differs from approved archive: {path}")
+    if stat.S_IMODE(_runtime_mode(item.get("mode"))) != stat.S_IMODE(row["mode"]):
+        raise ValueError(f"Preview 12 {platform} Studio runtime mode differs: {path}")
+    if kind == "symlink" and item.get("target") != bundle.read(raw_name).decode("utf-8"):
+        raise ValueError(f"Preview 12 {platform} Studio runtime symlink target differs: {path}")
+    if platform == "macos" and kind == "file":
+        _verify_mac_runtime_header(bundle, raw_name, path)
+
+
+def _verify_mac_runtime_header(bundle, raw_name, path):
+    with bundle.open(raw_name) as stream:
+        header = stream.read(32)
+    macho_magic = {
+        b"\xcf\xfa\xed\xfe", b"\xfe\xed\xfa\xcf", b"\xce\xfa\xed\xfe", b"\xfe\xed\xfa\xce",
+        b"\xca\xfe\xba\xbe", b"\xbe\xba\xfe\xca", b"\xca\xfe\xba\xbf", b"\xbf\xba\xfe\xca",
+    }
+    is_framework_python = ".framework/" in path and PurePosixPath(path).name == "Python"
+    if header[:4] in macho_magic or path.endswith((".dylib", ".so")) or is_framework_python:
+        _verify_macho_header(header, path, {2, 6, 8})
+
+
+def _verify_windows_runtime_inventory(bundle, files, runtime):
+    actual = {path for path in files if path.casefold().endswith((".dll", ".pyd"))}
+    declared = {path for path in runtime if path.casefold().endswith((".dll", ".pyd"))}
+    if actual != WINDOWS_NATIVE_RUNTIME or declared != WINDOWS_NATIVE_RUNTIME:
+        raise ValueError("Preview 12 Windows DLL/PYD inventory differs from approved Studio list")
+    for path in actual:
+        item = runtime[path]
+        if (not path.startswith(WINDOWS_STUDIO + "/_internal/") or not item.get("componentId")
+                or not item.get("sourceArtifact") or not item.get("noticePaths")):
+            raise ValueError(f"Preview 12 Windows runtime lacks exact Studio source/notice binding: {path}")
+        for notice in item["noticePaths"]:
+            _member_name(notice)
+            _required_file(files, notice)
+        _verify_pe(bundle, path)
 
 
 def _verify_pe(bundle, path):
