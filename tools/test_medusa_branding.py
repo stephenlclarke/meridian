@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -19,7 +20,7 @@ SPEC = importlib.util.spec_from_file_location(
 BRANDING = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(BRANDING)
 MANIFEST = json.loads(BRANDING.MANIFEST.read_text())
-COMPILER = shutil.which("clang++") or shutil.which("c++")
+COMPILER = os.environ.get("MERIDIAN_BRANDING_CLANGXX") or shutil.which("clang++") or shutil.which("c++")
 
 
 class MedusaBrandingTests(unittest.TestCase):
@@ -124,6 +125,15 @@ class MedusaBrandingTests(unittest.TestCase):
         run_compiler = BRANDING.run
         verify = BRANDING.verify
 
+        def build_raster(_command, *args):
+            directory = os.environ.get("MERIDIAN_BRANDING_COVERAGE_DIR")
+            if directory is None:
+                run_compiler(COMPILER, *args)
+                return
+            self.assertEqual(args[-2], "-o")
+            run_compiler(COMPILER, "-fprofile-instr-generate", "-fcoverage-mapping", *args)
+            shutil.copyfile(args[-1], Path(directory) / "raster.instrumented")
+
         def check_pixels(data, expected, label):
             if label != "medusa.rgba":
                 verify(data, expected, label)
@@ -151,11 +161,7 @@ class MedusaBrandingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as scratch:
             output = Path(scratch) / "verified"
             with (
-                patch.object(
-                    BRANDING,
-                    "run",
-                    side_effect=lambda _command, *args: run_compiler(COMPILER, *args),
-                ),
+                patch.object(BRANDING, "run", side_effect=build_raster),
                 patch.object(
                     BRANDING, "package", side_effect=assemble_at_platform_boundary
                 ) as package_outputs,
