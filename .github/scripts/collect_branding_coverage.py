@@ -17,14 +17,14 @@ SOURCE = ROOT / "assets/branding/raster.cpp"
 
 def llvm_tool(name, directory):
     if directory is not None:
-        path = directory / name
+        path = directory.resolve() / name
     elif sys.platform == "darwin":
         path = Path(subprocess.check_output(["xcrun", "--find", name], text=True).strip())
     else:
         path = Path(shutil.which(name) or name)
     if not path.is_file():
         raise SystemExit(f"LLVM tool is unavailable: {name}")
-    return path
+    return path.absolute()
 
 
 def raster_counts(lcov):
@@ -85,6 +85,7 @@ def collect(destination, llvm_bin):
             cov, "export", work / "raster.instrumented", "-instr-profile", profile, "-format=lcov",
         ], cwd=ROOT, text=True)
         write_report(lcov, destination)
+        destination.with_name(f"{destination.stem}-llvm.lcov").write_text(lcov, encoding="utf-8")
 
 
 if __name__ == "__main__":
