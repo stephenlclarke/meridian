@@ -400,12 +400,11 @@ impl Arrangement {
         F: FnMut(&Point2, &mut Budget) -> Result<bool, Failure>,
     {
         validate_section_domain(domain, barriers, b)?;
-        let (segments, mut protected, mut events) =
+        let (mut segments, mut protected, mut events) =
             clip_section_segments(domain, barriers, reuse, b)?;
         let mut work = ArrangementWork::default();
         let physical = segments.clone();
         let mut base = domain.len() * 4 + barriers.len() * 6 + 64 + physical.len() * 6;
-        let mut segments = segments;
         let vertical = add_vertical_contact_chords(
             domain,
             &physical,
@@ -430,185 +429,15 @@ impl Arrangement {
         )?;
         let events: Vec<_> = events.into_iter().collect();
         base += 32 * (ordered.len() + protected.len() + events.len() + physical.len() + 1);
-        let mut cells = Vec::new();
-        let mut active: BTreeMap<[Rational; 3], Run> = BTreeMap::new();
-        let mut members = 0;
-        b.phase(BudgetPhase::ArrangementSlabs);
-        for event in events.windows(2) {
-            b.step(1)?;
-            work.slabs += 1;
-            let (left, right) = (&event[0], &event[1]);
-            let middle = (left + right) / integer(2);
-            let mut levels = BTreeMap::new();
-            for [a, c] in &ordered {
-                b.step(1)?;
-                if !(a[0] < middle && middle < c[0]) {
-                    continue;
-                }
-                let slope = (&c[1] - &a[1]) / (&c[0] - &a[0]);
-                let intercept = &a[1] - &slope * &a[0];
-                b.state([
-                    base,
-                    ordered.len(),
-                    physical.len(),
-                    protected.len(),
-                    events.len(),
-                    members,
-                    levels.len(),
-                    active.len(),
-                ]);
-                b.guard(base + 16 * (members + levels.len() + 1))?;
-                tree_work(levels.len(), b)?;
-                levels.insert(&slope * &middle + &intercept, [slope, intercept]);
-            }
-            let levels: Vec<_> = levels.into_iter().collect();
-            let mut following = BTreeMap::new();
-            for bands in levels.windows(2) {
-                let [(bottom, lower), (top, upper)] = [&bands[0], &bands[1]];
-                let sample = [middle.clone(), (bottom + top) / integer(2)];
-                point(&sample, b)?;
-                if !inside(domain, &sample, true, b)? {
-                    continue;
-                }
-                b.step(1)?;
-                work.classified_cells += 1;
-                b.state([
-                    base,
-                    ordered.len(),
-                    physical.len(),
-                    protected.len(),
-                    events.len(),
-                    members,
-                    levels.len(),
-                    following.len() + active.len(),
-                ]);
-                let exposed = b.with_retained(
-                    base + 16 * (members + levels.len() + following.len() + active.len() + 1),
-                    |local| visible(&sample, local),
-                )?;
-                if !exposed {
-                    continue;
-                }
-                // Admit four prospective corner records before constructing
-                // or transferring them; the callback's scratch is gone here.
-                b.guard(base + 16 * (members + levels.len() + following.len() + active.len() + 5))?;
-                let lo_left = [left.clone(), &lower[0] * left + &lower[1]];
-                let lo_right = [right.clone(), &lower[0] * right + &lower[1]];
-                let hi_left = [left.clone(), &upper[0] * left + &upper[1]];
-                let hi_right = [right.clone(), &upper[0] * right + &upper[1]];
-                for p in [&lo_left, &lo_right, &hi_left, &hi_right] {
-                    point(p, b)?;
-                }
-                tree_work(active.len(), b)?;
-                let mut run = if lo_left[1] < hi_left[1] {
-                    active.remove(&[left.clone(), lo_left[1].clone(), hi_left[1].clone()])
-                } else {
-                    None
-                };
-                if let Some(previous) = run.as_ref() {
-                    let mut blocked = false;
-                    for [low, high] in vertical.get(left).into_iter().flatten() {
-                        b.step(1)?;
-                        let low = low.max(&lo_left[1]);
-                        let high = high.min(&hi_left[1]);
-                        if low < high || low == high && lo_left[1] < *low && *low < hi_left[1] {
-                            blocked = true;
-                            break;
-                        }
-                    }
-                    let n = previous.lower.len();
-                    let m = previous.upper.len();
-                    let convex =
-                        orient(&previous.lower[n - 2], &previous.lower[n - 1], &lo_right, b)?
-                            >= integer(0)
-                            && orient(
-                                &previous.upper[m - 2],
-                                &previous.upper[m - 1],
-                                &hi_right,
-                                b,
-                            )? <= integer(0);
-                    if (blocked || !convex)
-                        && let Some(done) = run.take()
-                    {
-                        finish(done, &mut cells, &mut members, &mut work, b)?;
-                    }
-                }
-                let mut run = match run {
-                    Some(mut old) => {
-                        extend(
-                            &mut old.lower,
-                            lo_right.clone(),
-                            &protected,
-                            &mut members,
-                            b,
-                        )?;
-                        extend(
-                            &mut old.upper,
-                            hi_right.clone(),
-                            &protected,
-                            &mut members,
-                            b,
-                        )?;
-                        work.strips_extended += 1;
-                        old
-                    }
-                    None => {
-                        members += 4;
-                        Run {
-                            lower: vec![lo_left, lo_right.clone()],
-                            upper: vec![hi_left, hi_right.clone()],
-                        }
-                    }
-                };
-                b.state([
-                    base,
-                    ordered.len(),
-                    physical.len(),
-                    protected.len(),
-                    events.len(),
-                    members,
-                    levels.len(),
-                    following.len() + active.len(),
-                ]);
-                b.guard(base + 16 * (members + levels.len() + following.len() + active.len() + 1))?;
-                if lo_right[1] < hi_right[1] {
-                    tree_work(following.len(), b)?;
-                    if following
-                        .insert(
-                            [right.clone(), lo_right[1].clone(), hi_right[1].clone()],
-                            run,
-                        )
-                        .is_some()
-                    {
-                        return Err(b.fail(
-                            FailureKind::InvalidWitness,
-                            "overlapping complete vertical sides",
-                        ));
-                    }
-                } else {
-                    finish(
-                        std::mem::replace(
-                            &mut run,
-                            Run {
-                                lower: Vec::new(),
-                                upper: Vec::new(),
-                            },
-                        ),
-                        &mut cells,
-                        &mut members,
-                        &mut work,
-                        b,
-                    )?;
-                }
-            }
-            for run in active.into_values() {
-                finish(run, &mut cells, &mut members, &mut work, b)?;
-            }
-            active = following;
+        let cells = SectionSlabs {
+            base,
+            ordered: &ordered,
+            physical_count: physical.len(),
+            protected: &protected,
+            events: &events,
+            vertical: &vertical,
         }
-        for run in active.into_values() {
-            finish(run, &mut cells, &mut members, &mut work, b)?;
-        }
+        .publish(domain, &mut visible, &mut work, b)?;
         Ok(Self {
             cells,
             physical,
@@ -617,6 +446,259 @@ impl Arrangement {
         })
     }
 }
+type ActiveRuns = BTreeMap<[Rational; 3], Run>;
+type SlabLevels = Vec<(Rational, [Rational; 2])>;
+
+struct SectionSlabs<'a> {
+    base: usize,
+    ordered: &'a [Segment],
+    physical_count: usize,
+    protected: &'a BTreeSet<Point2>,
+    events: &'a [Rational],
+    vertical: &'a VerticalContacts,
+}
+
+#[derive(Default)]
+struct SlabOutput {
+    cells: Vec<Cell>,
+    active: ActiveRuns,
+    members: usize,
+}
+
+impl SectionSlabs<'_> {
+    fn publish<F>(
+        self,
+        domain: &[Point2],
+        visible: &mut F,
+        work: &mut ArrangementWork,
+        b: &mut Budget,
+    ) -> Result<Vec<Cell>, Failure>
+    where
+        F: FnMut(&Point2, &mut Budget) -> Result<bool, Failure>,
+    {
+        let mut output = SlabOutput::default();
+        b.phase(BudgetPhase::ArrangementSlabs);
+        for event in self.events.windows(2) {
+            b.step(1)?;
+            work.slabs += 1;
+            self.publish_slab(
+                domain,
+                [&event[0], &event[1]],
+                &mut output,
+                work,
+                visible,
+                b,
+            )?;
+        }
+        for run in output.active.into_values() {
+            finish(run, &mut output.cells, &mut output.members, work, b)?;
+        }
+        Ok(output.cells)
+    }
+
+    fn levels(
+        &self,
+        middle: &Rational,
+        members: usize,
+        active_count: usize,
+        b: &mut Budget,
+    ) -> Result<SlabLevels, Failure> {
+        let mut levels = BTreeMap::new();
+        for [a, c] in self.ordered {
+            b.step(1)?;
+            if !(a[0] < *middle && *middle < c[0]) {
+                continue;
+            }
+            let slope = (&c[1] - &a[1]) / (&c[0] - &a[0]);
+            let intercept = &a[1] - &slope * &a[0];
+            b.state([
+                self.base,
+                self.ordered.len(),
+                self.physical_count,
+                self.protected.len(),
+                self.events.len(),
+                members,
+                levels.len(),
+                active_count,
+            ]);
+            b.guard(self.base + 16 * (members + levels.len() + 1))?;
+            tree_work(levels.len(), b)?;
+            levels.insert(&slope * middle + &intercept, [slope, intercept]);
+        }
+        Ok(levels.into_iter().collect())
+    }
+
+    fn publish_slab<F>(
+        &self,
+        domain: &[Point2],
+        [left, right]: [&Rational; 2],
+        output: &mut SlabOutput,
+        work: &mut ArrangementWork,
+        visible: &mut F,
+        b: &mut Budget,
+    ) -> Result<(), Failure>
+    where
+        F: FnMut(&Point2, &mut Budget) -> Result<bool, Failure>,
+    {
+        let SlabOutput {
+            cells,
+            active,
+            members,
+        } = output;
+        let middle = (left + right) / integer(2);
+        let levels = self.levels(&middle, *members, active.len(), b)?;
+        let mut following = BTreeMap::new();
+        for bands in levels.windows(2) {
+            let [(bottom, lower), (top, upper)] = [&bands[0], &bands[1]];
+            let sample = [middle.clone(), (bottom + top) / integer(2)];
+            point(&sample, b)?;
+            if !inside(domain, &sample, true, b)? {
+                continue;
+            }
+            b.step(1)?;
+            work.classified_cells += 1;
+            b.state([
+                self.base,
+                self.ordered.len(),
+                self.physical_count,
+                self.protected.len(),
+                self.events.len(),
+                *members,
+                levels.len(),
+                following.len() + active.len(),
+            ]);
+            let exposed = b.with_retained(
+                self.base + 16 * (*members + levels.len() + following.len() + active.len() + 1),
+                |local| visible(&sample, local),
+            )?;
+            if !exposed {
+                continue;
+            }
+            // Admit four prospective corner records before constructing
+            // or transferring them; the callback's scratch is gone here.
+            b.guard(
+                self.base + 16 * (*members + levels.len() + following.len() + active.len() + 5),
+            )?;
+            let lo_left = [left.clone(), &lower[0] * left + &lower[1]];
+            let lo_right = [right.clone(), &lower[0] * right + &lower[1]];
+            let hi_left = [left.clone(), &upper[0] * left + &upper[1]];
+            let hi_right = [right.clone(), &upper[0] * right + &upper[1]];
+            for p in [&lo_left, &lo_right, &hi_left, &hi_right] {
+                point(p, b)?;
+            }
+            tree_work(active.len(), b)?;
+            let mut run = if lo_left[1] < hi_left[1] {
+                active.remove(&[left.clone(), lo_left[1].clone(), hi_left[1].clone()])
+            } else {
+                None
+            };
+            if let Some(previous) = run.as_ref() {
+                let contacts = self.vertical.get(left).into_iter().flatten();
+                if !strip_can_extend(
+                    previous,
+                    contacts,
+                    [&lo_left, &hi_left],
+                    [&lo_right, &hi_right],
+                    b,
+                )? && let Some(done) = run.take()
+                {
+                    finish(done, cells, members, work, b)?;
+                }
+            }
+            let run = extend_strip(
+                run,
+                [lo_left, hi_left],
+                [&lo_right, &hi_right],
+                self.protected,
+                members,
+                work,
+                b,
+            )?;
+            b.state([
+                self.base,
+                self.ordered.len(),
+                self.physical_count,
+                self.protected.len(),
+                self.events.len(),
+                *members,
+                levels.len(),
+                following.len() + active.len(),
+            ]);
+            b.guard(
+                self.base + 16 * (*members + levels.len() + following.len() + active.len() + 1),
+            )?;
+            if lo_right[1] < hi_right[1] {
+                tree_work(following.len(), b)?;
+                if following
+                    .insert(
+                        [right.clone(), lo_right[1].clone(), hi_right[1].clone()],
+                        run,
+                    )
+                    .is_some()
+                {
+                    return Err(b.fail(
+                        FailureKind::InvalidWitness,
+                        "overlapping complete vertical sides",
+                    ));
+                }
+            } else {
+                finish(run, cells, members, work, b)?;
+            }
+        }
+        for run in std::mem::take(active).into_values() {
+            finish(run, cells, members, work, b)?;
+        }
+        *active = following;
+        Ok(())
+    }
+}
+
+fn strip_can_extend<'a>(
+    previous: &Run,
+    contacts: impl Iterator<Item = &'a [Rational; 2]>,
+    [lo_left, hi_left]: [&Point2; 2],
+    [lo_right, hi_right]: [&Point2; 2],
+    b: &mut Budget,
+) -> Result<bool, Failure> {
+    let mut blocked = false;
+    for [low, high] in contacts {
+        b.step(1)?;
+        let low = low.max(&lo_left[1]);
+        let high = high.min(&hi_left[1]);
+        if low < high || low == high && lo_left[1] < *low && *low < hi_left[1] {
+            blocked = true;
+            break;
+        }
+    }
+    let n = previous.lower.len();
+    let m = previous.upper.len();
+    let convex = orient(&previous.lower[n - 2], &previous.lower[n - 1], lo_right, b)? >= integer(0)
+        && orient(&previous.upper[m - 2], &previous.upper[m - 1], hi_right, b)? <= integer(0);
+    Ok(!blocked && convex)
+}
+
+fn extend_strip(
+    run: Option<Run>,
+    [lo_left, hi_left]: [Point2; 2],
+    [lo_right, hi_right]: [&Point2; 2],
+    protected: &BTreeSet<Point2>,
+    members: &mut usize,
+    work: &mut ArrangementWork,
+    b: &mut Budget,
+) -> Result<Run, Failure> {
+    if let Some(mut old) = run {
+        extend(&mut old.lower, lo_right.clone(), protected, members, b)?;
+        extend(&mut old.upper, hi_right.clone(), protected, members, b)?;
+        work.strips_extended += 1;
+        return Ok(old);
+    }
+    *members += 4;
+    Ok(Run {
+        lower: vec![lo_left, lo_right.clone()],
+        upper: vec![hi_left, hi_right.clone()],
+    })
+}
+
 fn extend(
     chain: &mut Cell,
     p: Point2,
