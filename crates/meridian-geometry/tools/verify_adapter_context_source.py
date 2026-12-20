@@ -11,8 +11,7 @@ def normalized(text):
     return re.sub(r"\s+", "", text)
 
 
-def verify():
-    crate = Path(__file__).resolve().parents[1]
+def verify(crate=Path(__file__).resolve().parents[1]):
     reference = crate / "fixtures/adapter-context-reference"
     for name in ["sections.rs", "section_arrangement.rs", "region.rs", "certificate.rs"]:
         old = (reference / ("before-" + name)).read_text()
@@ -41,16 +40,14 @@ def verify():
         restored = restored.replace("let before = self.operations;", "")
         restored = restored.replace("let caller = std::panic::Location::caller();", "")
         restored = re.sub(
-            r"self.phase_operations\[self.phase as usize\]\s*=.*?;",
+            r"self.phase_operations\[self.phase as usize\]\s*=[^;]*;",
             "",
             restored,
-            flags=re.S,
         )
         restored = re.sub(
-            r"\.ok_or_else\(\|\|\s*\{\s*(self.fail\(.*?\))\s*\}\s*\)",
+            r"\.ok_or_else\(\|\|\s*\{\s*(self\.fail\([^)]*\))\s*\}\s*\)",
             r".ok_or_else(||\1)",
             restored,
-            flags=re.S,
         )
         assert normalized(old) == normalized(restored), signature
 
