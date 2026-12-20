@@ -185,9 +185,10 @@
     "tools/measure_lanner_geometry.py": "4ee255af0bccc1e79464ad10da8cb271bd8780c3547c2fe2ebb8831822aa7aa4",
     "tools/measure_hawk.py": "831ec957cab3b1c7243d7998b3491d19314b269070f0a16f7723569b22cc8c3e",
     "tools/prepare_eagle_cruiser_geometry.py": "c3f6567768f98b16a1cb4cf6fe11acc79f5307a24f93dcecb95c3dff5cc1606b",
-    "tools/prepare_hawk.py": "308b547b137cf4590c0b64484dc9aab4f4a600e60927b44443027cb6afac9d94",
+    "tools/closed_collar_replay.py": "0d975ab97303bc42bd4f94c11872d8045cc772d5fcb6aacc62aa81e1528619f9",
+    "tools/prepare_hawk.py": "1d6ab4e3d9de60fa99a703257bae15dbc810f4a903db8ca7f45232bd4f30551c",
     "tools/verify_eagle_cruiser_geometry.py": "cb053ee5873fee62ee456bb3776e98d29b2cbb44c7344599bc617a8579164d43",
-    "tools/verify_hawk.py": "923eaf08e9046c91464552eeeae34cfb6353f8fa2b77b747eda98e2b57ea4b6c",
+    "tools/verify_hawk.py": "8d53e542a851a97e583b0c07c135591cc142220c6ceb7612e96d01c4360956c1",
     "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6",
     "tools/hull_contact_geometry.py": "07606202e6a298ad375a7504991fe6fb93da6a07f9b5cc4a22167bd570b07839"
   }

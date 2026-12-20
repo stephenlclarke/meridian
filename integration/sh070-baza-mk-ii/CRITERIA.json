@@ -169,7 +169,7 @@
     "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6",
     "tools/measure_baza_mk_ii.py": "e23046a321c38cc8c2fa2153b43796b25add540db3293b487d7f02446e872c47",
     "tools/prepare_baza_mk_ii.py": "30744fc9484cca67ae46f0732e94139bbc719e603f8dfa4dfd7610502ac97536",
-    "tools/hull_joint_replay.py": "2c05701b1c5d47434f67842ce85f476ee565c94a151d528ca0660b8d72c2f2fb",
+    "tools/hull_joint_replay.py": "d8f7a654a977582ed7fed6ec6c9ca3510801aa246ce47f4958e43512591e61d3",
     "tools/verify_baza_mk_ii.py": "51c74c1d3f4eeffaa51354c1abb49d95a621f12fb8c06c53cffdf2101775f955",
     "tools/hull_contact_geometry.py": "07606202e6a298ad375a7504991fe6fb93da6a07f9b5cc4a22167bd570b07839"
   },

@@ -10,6 +10,7 @@ import tomllib
 
 from atomic_asset_output import checked_directory, checked_file, replace_output
 from encode_goshawk_visual import TEXTURES
+from closed_collar_replay import local_collision_membership
 from import_goshawk_envelope_source import components
 from prepare_eagle_cruiser_geometry import encode_visual
 
@@ -130,26 +131,6 @@ def load_source():
     return provenance, inputs, resource, detailed, native
 
 
-def local_collision_membership(model, authored, major, minor, slots):
-    membership = [None] * len(model["vertices"])
-    for group, source_index in zip(components(model), authored, strict=True):
-        if source_index in COLLARS:
-            require(group == list(range(group[0],group[0]+major*minor)),
-                    "changed Marmot Prospector collar source grid")
-            base = COLLARS.index(source_index) * COLLAR_SPANS
-            for local,index in enumerate(group):
-                span, phase = divmod(local // minor, major // COLLAR_SPANS)
-                primary = base + span
-                previous = base + (span - 1) % COLLAR_SPANS
-                membership[index] = (primary,) if phase else tuple(sorted((primary, previous)))
-        else:
-            for index in group:
-                membership[index] = (slots[SHAPE_NAMES[source_index]],)
-    require(all(set.intersection(*(set(membership[index]) for index in face)) for face in model["faces"]),
-            "Marmot Prospector triangle spans its local supports")
-    return membership
-
-
 def collision_inputs():
     provenance, inputs, resource, detailed, native = load_source()
     ordinary = tuple(dict.fromkeys(name for i,name in enumerate(SHAPE_NAMES) if i not in COLLARS))
@@ -160,7 +141,9 @@ def collision_inputs():
     for model, authored, (major, minor) in zip(
         (detailed,native), (tuple(range(len(SHAPE_NAMES))), NATIVE_COMPONENTS), RING_SAMPLING, strict=True
     ):
-        membership = local_collision_membership(model, authored, major, minor, slots)
+        membership = local_collision_membership(
+            model, authored, (major, minor), (SHAPE_NAMES, COLLARS, COLLAR_SPANS), slots, "Marmot Prospector",
+        )
         meshes.append((model, membership))
     require(len(names) == 52 and [len(model["vertices"]) for model,_ in meshes] == [4306,250],
             "changed Marmot Prospector support or vertex count")

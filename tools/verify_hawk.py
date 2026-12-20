@@ -7,16 +7,10 @@ from math import isqrt
 import struct
 import sys
 
+from closed_collar_replay import collar_ray_hits
 from import_goshawk_envelope_source import components
 from prepare_hawk import ABSENT, COLLARS, INTEGRATION, NATIVE_COMPONENTS, ORIGINAL, encode_json, load_source, prepare, require
 from verify_eagle_cruiser_geometry import inside_y, separating_planes
-
-try:
-    from hull_contact_geometry import projected_weights
-except ModuleNotFoundError as error:
-    if error.name != "hull_contact_geometry":
-        raise
-    from verify_eagle_cruiser_geometry import projected_weights
 
 
 def original_parts(model):
@@ -96,18 +90,6 @@ def verify_geometry(detail, native):
     require(shared <= overlaps["design"], "changed Hawk shared overlap set")
     return {"sourceOverlapPairs": {lod:sorted(pairs) for lod,pairs in overlaps.items()},
             "sharedOverlapCount": len(shared), "detailedOnlyOverlapCount": len(overlaps["design"] - shared)}
-
-
-def collar_ray_hits(triangles, x, y, z):
-    hits = []
-    for triangle in triangles:
-        weights = projected_weights([(a, c) for a, _, c in triangle], x, z)
-        if weights is None or min(weights) < 0:
-            continue
-        height = sum(weight * vertex[1] for weight, vertex in zip(weights, triangle, strict=True))
-        require(min(weights) > 0 and height != y, "Marmot collar parity meets an edge or face")
-        hits.append(height > y)
-    return (sum(hits), len(hits) - sum(hits))
 
 
 def verify_collar_bores(detail, native, supports):

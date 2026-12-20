@@ -64,3 +64,24 @@ def source_part_parity(model, parts, point):
                  for row in model["faces"][first:end]]
         parity.append(list(inside_y(point, faces)))
     return parity
+
+
+def nozzle_contact_faces(source, span, point, directions, require, hull):
+    vertices, faces, membership = source
+    start, end = span
+    x, y, z = point
+    found = {}
+    for index in range(start, end):
+        face = faces[index]
+        slot = membership[face[0]]
+        if slot not in directions or not all(membership[i] == slot and vertices[i][2] == z for i in face):
+            continue
+        a, b, c = [vertices[i] for i in face]
+        outward = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+        if not all(((q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0])) * outward > 0
+                   for p, q in ((a, b), (b, c), (c, a))):
+            continue
+        require(outward * directions[slot] > 0 and slot not in found, f"wrong {hull} nozzle cap orientation")
+        found[slot] = index - start
+    require(set(found) == set(directions), f"missing original {hull} nozzle cap contact")
+    return found
