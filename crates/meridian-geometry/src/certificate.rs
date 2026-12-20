@@ -900,63 +900,7 @@ fn occupied(
             if facing.is_negative() {
                 direction = scale(&direction, &integer(-1));
             }
-            let result = if group.facets <= 4 * FacetBoundsIndex::LEAF_SIZE {
-                // A flat scan avoids tree overhead for small original owners.
-                let source = group.source_facets(originals, *owner, b)?;
-                ray_parity(source.map(|(_, facet)| facet), p, &direction, b)?
-            } else {
-                let repeated = match index.planes {
-                    Some(planes) => {
-                        let count = planes.count(*owner, b)?;
-                        // Count initialization, one computation per equation and
-                        // this lookup against the maximum saved coordinate checks.
-                        planes
-                            .can_amortize(group.facets, count)
-                            .then_some((planes, count))
-                    }
-                    None => None,
-                };
-                if let Some((planes, count)) = repeated {
-                    let faces = group.source_facets(originals, *owner, b)?;
-                    let result = if index.caches.can_reuse(planes, count) {
-                        index.caches.parity(
-                            CachedRay {
-                                groups: planes,
-                                owner: *owner,
-                                count,
-                                origin: p,
-                                direction: &direction,
-                            },
-                            faces,
-                            b,
-                        )?
-                    } else {
-                        planes.parity(count, faces, p, &direction, b)?
-                    };
-                    match result {
-                        None => continue,
-                        Some(true) => return Ok(true),
-                        Some(false) => break,
-                    }
-                }
-                b.with_retained(originals.len(), |b| {
-                    let candidates = index.spatial.ray_intersections(
-                        p,
-                        &direction,
-                        originals,
-                        *owner,
-                        &group.bounds,
-                        b,
-                    )?;
-                    ray_parity(
-                        candidates.into_iter().map(|ordinal| &originals[ordinal]),
-                        p,
-                        &direction,
-                        b,
-                    )
-                })?
-            };
-            match result {
+            match index.owner_parity(p, &direction, originals, *owner, group, b)? {
                 None => continue,
                 Some(true) => return Ok(true),
                 Some(false) => break,
@@ -965,6 +909,64 @@ fn occupied(
     }
     Ok(false)
 }
+
+impl OccupancyIndex<'_> {
+    fn owner_parity(
+        &mut self,
+        origin: &Point3,
+        direction: &Point3,
+        originals: &[Facet],
+        owner: u32,
+        group: &ComponentBounds,
+        b: &mut Budget,
+    ) -> Result<Option<bool>, Failure> {
+        if group.facets <= 4 * FacetBoundsIndex::LEAF_SIZE {
+            // A flat scan avoids tree overhead for small original owners.
+            let source = group.source_facets(originals, owner, b)?;
+            return ray_parity(source.map(|(_, facet)| facet), origin, direction, b);
+        }
+        if let Some(planes) = self.planes {
+            let count = planes.count(owner, b)?;
+            // Count initialization, one computation per equation and this
+            // lookup against the maximum saved coordinate checks.
+            if planes.can_amortize(group.facets, count) {
+                let faces = group.source_facets(originals, owner, b)?;
+                return if self.caches.can_reuse(planes, count) {
+                    self.caches.parity(
+                        CachedRay {
+                            groups: planes,
+                            owner,
+                            count,
+                            origin,
+                            direction,
+                        },
+                        faces,
+                        b,
+                    )
+                } else {
+                    planes.parity(count, faces, origin, direction, b)
+                };
+            }
+        }
+        b.with_retained(originals.len(), |b| {
+            let candidates = self.spatial.ray_intersections(
+                origin,
+                direction,
+                originals,
+                owner,
+                &group.bounds,
+                b,
+            )?;
+            ray_parity(
+                candidates.into_iter().map(|ordinal| &originals[ordinal]),
+                origin,
+                direction,
+                b,
+            )
+        })
+    }
+}
+
 fn visible(
     face: &Facet,
     sample: &Point2,
@@ -1132,29 +1134,41 @@ fn protected_facet_link(
             if seen.contains(&seed) {
                 continue;
             }
-            let mut pending = vec![seed];
-            let mut component = Vec::new();
-            while let Some(index) = pending.pop() {
-                budget.step(1)?;
-                log_cost(seen.len(), budget)?;
-                if !seen.insert(index) {
-                    continue;
-                }
-                component.push(sectors[index].clone());
-                for endpoint in &sectors[index] {
-                    log_cost(incident.len(), budget)?;
-                    for next in &incident[endpoint] {
-                        budget.step(1)?;
-                        if !seen.contains(next) {
-                            pending.push(*next);
-                        }
-                    }
-                }
-            }
+            let component =
+                collect_facet_link_component(sectors, &incident, &mut seen, seed, budget)?;
             connected_link(&component, !boundary, budget)?;
         }
         Ok(())
     })
+}
+
+fn collect_facet_link_component(
+    sectors: &[[Point2; 2]],
+    incident: &BTreeMap<Point2, Vec<usize>>,
+    seen: &mut BTreeSet<usize>,
+    seed: usize,
+    b: &mut Budget,
+) -> Result<Vec<[Point2; 2]>, Failure> {
+    let mut pending = vec![seed];
+    let mut component = Vec::new();
+    while let Some(index) = pending.pop() {
+        b.step(1)?;
+        log_cost(seen.len(), b)?;
+        if !seen.insert(index) {
+            continue;
+        }
+        component.push(sectors[index].clone());
+        for endpoint in &sectors[index] {
+            log_cost(incident.len(), b)?;
+            for next in &incident[endpoint] {
+                b.step(1)?;
+                if !seen.contains(next) {
+                    pending.push(*next);
+                }
+            }
+        }
+    }
+    Ok(component)
 }
 
 fn facet_stars(
