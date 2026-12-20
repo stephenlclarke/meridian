@@ -155,8 +155,8 @@ pub use weapons::{
 use crate::docking::StationPose;
 use crate::freight::g02::{CommanderAccount, FreshCommanderIds, StarterComponent};
 use crate::navigation::{
-    CommanderId, DockContext, NavigationError, NavigationSnapshot, NavigationState,
-    OriginalNavigation, PlayerShipId, SystemId,
+    CommanderId, CompletedJump, DockContext, DockOrigin, NavigationError, NavigationSnapshot,
+    NavigationState, OriginalNavigation, PlayerShipId, SystemId,
 };
 use crate::station::{
     DISTANCE_PER_SPEED_UNIT, FlightMode, FlightStart, MotionRefusal, OriginalStationData,
@@ -1034,110 +1034,156 @@ impl World {
     ) -> Result<(), StepError> {
         self.publish_station_step(next, motion, None)
     }
-    fn publish_station_step(
-        &mut self,
-        mut next: Snapshot,
-        motion: Option<solar::Motion>,
-        entry_contact: Option<(crate::navigation::DockOrigin, remote_utility::Sweep)>,
-    ) -> Result<(), StepError> {
-        let recorder_start = self.recorder_sample(false);
-        let flight_reception_start = self.flight_reception_start();
-        let mut navigation = self.navigation;
-        let mut mission_epoch = None;
-        let mut planned_debit = None;
-        let mut completed_leg = None;
-        let entry = next.mode == FlightMode::Docked && self.state.mode != FlightMode::Docked;
-        if let Some(state) = &mut navigation {
-            let account = self
-                .commander_account
-                .as_ref()
-                .ok_or(StepError::NonFiniteState)?;
-            if !Self::has_bound_drive(*state, account) {
-                return Err(StepError::NonFiniteState);
-            }
-            // Fitting is station-only. The pending binding is checked when opened, on
-            // Continue, and once more before arrival; do not replay the ledger every tick.
-            let fitted_drive = if state
-                .snapshot(0)
-                .travel
-                .is_some_and(|travel| travel.remaining_ticks == 1)
-                && !entry
-            {
-                self.modular
-                    .ledger(self, account)
-                    .map_err(|_| StepError::NonFiniteState)?
-                    .drive()
-            } else {
-                None
-            };
-            let arrival_debit = state
-                .step_at_station(
-                    entry_contact.map(|(origin, _)| origin),
-                    next.tick,
-                    account.fuel_tenths(),
-                    fitted_drive,
-                )
-                .map_err(|_| StepError::NonFiniteState)?;
-            if entry || arrival_debit.is_some() {
-                mission_epoch = self
-                    .freight_session
-                    .as_ref()
-                    .map(|session| session.next_epoch())
-                    .transpose()
-                    .map_err(|_| StepError::TickOverflow)?;
-            }
-            if let Some(debit) = arrival_debit {
-                let account = self
-                    .commander_account
-                    .as_ref()
-                    .ok_or(StepError::NonFiniteState)?;
-                let source = self.navigation.ok_or(StepError::NonFiniteState)?;
-                let grade = self
-                    .modular
-                    .ledger(self, account)
-                    .map_err(|_| StepError::NonFiniteState)?
-                    .navigation_grade();
-                if !self.jump_journal.has_room() {
-                    return Err(StepError::TickOverflow);
-                }
-                completed_leg = Some(crate::navigation::CompletedJump::arrived(
-                    source,
-                    *state,
-                    debit,
-                    next.tick,
-                    (grade, fitted_drive.ok_or(StepError::NonFiniteState)?.1),
-                    account
-                        .revision()
-                        .checked_add(1)
-                        .ok_or(StepError::TickOverflow)?,
-                    self.combat
-                        .physical_tick()
-                        .checked_add(1)
-                        .ok_or(StepError::TickOverflow)?,
-                ));
-                planned_debit = Some(debit);
-                // Source arrival places the station16000 ahead. This is its equivalent
-                // station-local frame, not an earned dock or a proximity teleport.
-                next.position = [0.0, 0.0, 16000.0];
-                next.orientation = [0.0, 1.0, 0.0, 0.0];
-                next.mode = FlightMode::Flight;
-                next.motion_refusal = None;
-            }
-        }
-        let previous_mining_system = self.combat_identity().map(|o| o.system);
-        let mining = match (self.combat_identity(), navigation) {
-            (Some(source), Some(nav)) => {
-                self.mining
-                    .prepare_departure(source, nav.snapshot(0).system, next.tick)
-            }
-            _ => self.mining.clone(),
+    fn prepare_station_navigation(
+        &self,
+        next: &mut Snapshot,
+        entry: bool,
+        origin: Option<DockOrigin>,
+    ) -> Result<StationNavigation, StepError> {
+        let Some(source) = self.navigation else {
+            return Ok(StationNavigation::default());
         };
-        let mut prepared = self.prepare_missile_step(next, navigation, &self.traffic)?;
-        let mut traffic = self.prepare_traffic_step(next, navigation, &prepared)?;
-        if let Some((traffic, _)) = &traffic {
-            prepared.traffic = traffic.clone();
+        let mut state = source;
+        let account = self
+            .commander_account
+            .as_ref()
+            .ok_or(StepError::NonFiniteState)?;
+        if !Self::has_bound_drive(state, account) {
+            return Err(StepError::NonFiniteState);
         }
-        if let Some((traffic, _)) = &traffic {
+        // Fitting is station-only. The pending binding is checked when opened, on
+        // Continue, and once more before arrival; do not replay the ledger every tick.
+        let fitted_drive = if state
+            .snapshot(0)
+            .travel
+            .is_some_and(|travel| travel.remaining_ticks == 1)
+            && !entry
+        {
+            self.modular
+                .ledger(self, account)
+                .map_err(|_| StepError::NonFiniteState)?
+                .drive()
+        } else {
+            None
+        };
+        let planned_debit = state
+            .step_at_station(origin, next.tick, account.fuel_tenths(), fitted_drive)
+            .map_err(|_| StepError::NonFiniteState)?;
+        let mission_epoch = if entry || planned_debit.is_some() {
+            self.freight_session
+                .as_ref()
+                .map(|session| session.next_epoch())
+                .transpose()
+                .map_err(|_| StepError::TickOverflow)?
+        } else {
+            None
+        };
+        let completed_leg = if let Some(debit) = planned_debit {
+            let grade = self
+                .modular
+                .ledger(self, account)
+                .map_err(|_| StepError::NonFiniteState)?
+                .navigation_grade();
+            if !self.jump_journal.has_room() {
+                return Err(StepError::TickOverflow);
+            }
+            let leg = CompletedJump::arrived(
+                source,
+                state,
+                debit,
+                next.tick,
+                (grade, fitted_drive.ok_or(StepError::NonFiniteState)?.1),
+                account
+                    .revision()
+                    .checked_add(1)
+                    .ok_or(StepError::TickOverflow)?,
+                self.combat
+                    .physical_tick()
+                    .checked_add(1)
+                    .ok_or(StepError::TickOverflow)?,
+            );
+            // Arrival places the station 16000 units ahead in its local frame.
+            // A separate physical entry earns the dock.
+            next.position = [0.0, 0.0, 16000.0];
+            next.orientation = [0.0, 1.0, 0.0, 0.0];
+            next.mode = FlightMode::Flight;
+            next.motion_refusal = None;
+            Some(leg)
+        } else {
+            None
+        };
+        Ok(StationNavigation {
+            navigation: Some(state),
+            mission_epoch,
+            planned_debit,
+            completed_leg,
+        })
+    }
+
+    fn prepare_utility_birth(
+        &self,
+        next: Snapshot,
+        navigation: Option<NavigationState>,
+        arrived: bool,
+        prepared: &missiles::PreparedStep,
+    ) -> Result<Option<field_relief::Birth>, StepError> {
+        let Some(nav) = navigation.map(|state| state.snapshot(0)).filter(|nav| {
+            arrived
+                && nav.system == SystemId::MAMANAR
+                && self.utility_energy_at(self.combat.physical_tick()) > 0
+        }) else {
+            return Ok(self.utility_birth);
+        };
+        let data = self
+            .station_data
+            .as_ref()
+            .ok_or(StepError::NonFiniteState)?;
+        let anchor = next.station.ok_or(StepError::NonFiniteState)?.pose.position;
+        let system = self
+            .navigation_catalogue
+            .as_ref()
+            .ok_or(StepError::NonFiniteState)?
+            .system(nav.system)
+            .map_err(|_| StepError::NonFiniteState)?;
+        let sky = crate::celestial::scene(system, nav.visit, next.tick, anchor);
+        let [x, y, z] = next.position.map(f64::from);
+        if !data
+            .accepts_utility_population(
+                anchor,
+                sky,
+                crate::docking::Vec3::new(x, y, z),
+                prepared.traffic.snapshot(nav.system),
+            )
+            .map_err(|_| StepError::NonFiniteState)?
+        {
+            return Err(StepError::NonFiniteState);
+        }
+        if self.utility_birth.is_some() {
+            return Ok(self.utility_birth);
+        }
+        Ok(Some(field_relief::Birth::admitted(
+            self.commander_id().ok_or(StepError::NonFiniteState)?.seed(),
+            nav.visit,
+            next.tick,
+            prepared.combat.physical_tick(),
+        )))
+    }
+
+    fn prepare_station_traffic(
+        &self,
+        next: Snapshot,
+        navigation: Option<NavigationState>,
+        prepared: &mut missiles::PreparedStep,
+    ) -> Result<
+        Option<(
+            crate::traffic::State,
+            crate::station_services::StationMarkets,
+        )>,
+        StepError,
+    > {
+        let result = self.prepare_traffic_step(next, navigation, prepared)?;
+        if let Some((traffic, _)) = &result {
+            prepared.traffic = traffic.clone();
             for hit in traffic
                 .player_hits()
                 .iter()
@@ -1154,6 +1200,57 @@ impl World {
             prepared.practice,
             prepared.pulse.alive(),
         );
+        Ok(result)
+    }
+
+    fn prepare_station_solar_account(
+        &self,
+        gained_fuel: u16,
+        planned_debit: Option<u16>,
+    ) -> Result<Option<CommanderAccount>, StepError> {
+        if gained_fuel == 0 {
+            return Ok(None);
+        }
+        if planned_debit.is_some() {
+            return Err(StepError::NonFiniteState);
+        }
+        self.commander_account
+            .as_ref()
+            .ok_or(StepError::NonFiniteState)?
+            .prepare_solar_fuel(gained_fuel)
+            .map(Some)
+            .map_err(|_| StepError::NonFiniteState)
+    }
+
+    fn publish_station_step(
+        &mut self,
+        mut next: Snapshot,
+        motion: Option<solar::Motion>,
+        entry_contact: Option<(crate::navigation::DockOrigin, remote_utility::Sweep)>,
+    ) -> Result<(), StepError> {
+        let recorder_start = self.recorder_sample(false);
+        let flight_reception_start = self.flight_reception_start();
+        let entry = next.mode == FlightMode::Docked && self.state.mode != FlightMode::Docked;
+        let StationNavigation {
+            navigation,
+            mission_epoch,
+            planned_debit,
+            completed_leg,
+        } = self.prepare_station_navigation(
+            &mut next,
+            entry,
+            entry_contact.map(|(origin, _)| origin),
+        )?;
+        let previous_mining_system = self.combat_identity().map(|o| o.system);
+        let mining = match (self.combat_identity(), navigation) {
+            (Some(source), Some(nav)) => {
+                self.mining
+                    .prepare_departure(source, nav.snapshot(0).system, next.tick)
+            }
+            _ => self.mining.clone(),
+        };
+        let mut prepared = self.prepare_missile_step(next, navigation, &self.traffic)?;
+        let mut traffic = self.prepare_station_traffic(next, navigation, &mut prepared)?;
         let cancelled_ecm_jump = entry
             && self
                 .navigation
@@ -1203,62 +1300,12 @@ impl World {
                 false,
             );
         }
-        let solar_account = if gained_fuel == 0 {
-            None
-        } else {
-            if planned_debit.is_some() {
-                return Err(StepError::NonFiniteState);
-            }
-            Some(
-                self.commander_account
-                    .as_ref()
-                    .ok_or(StepError::NonFiniteState)?
-                    .prepare_solar_fuel(gained_fuel)
-                    .map_err(|_| StepError::NonFiniteState)?,
-            )
-        };
+        let solar_account = self.prepare_station_solar_account(gained_fuel, planned_debit)?;
         if let Some((traffic, _)) = &mut traffic {
             *traffic = prepared.traffic.clone();
         }
-        let mut utility_birth = self.utility_birth;
-        if completed_leg.is_some()
-            && let Some(nav) = navigation.map(|state| state.snapshot(0))
-            && nav.system == crate::navigation::SystemId::MAMANAR
-            && self.utility_energy_at(self.combat.physical_tick()) > 0
-        {
-            let data = self
-                .station_data
-                .as_ref()
-                .ok_or(StepError::NonFiniteState)?;
-            let anchor = next.station.ok_or(StepError::NonFiniteState)?.pose.position;
-            let system = self
-                .navigation_catalogue
-                .as_ref()
-                .ok_or(StepError::NonFiniteState)?
-                .system(nav.system)
-                .map_err(|_| StepError::NonFiniteState)?;
-            let sky = crate::celestial::scene(system, nav.visit, next.tick, anchor);
-            let [x, y, z] = next.position.map(f64::from);
-            if !data
-                .accepts_utility_population(
-                    anchor,
-                    sky,
-                    crate::docking::Vec3::new(x, y, z),
-                    prepared.traffic.snapshot(nav.system),
-                )
-                .map_err(|_| StepError::NonFiniteState)?
-            {
-                return Err(StepError::NonFiniteState);
-            }
-            if utility_birth.is_none() {
-                utility_birth = Some(field_relief::Birth::admitted(
-                    self.commander_id().ok_or(StepError::NonFiniteState)?.seed(),
-                    nav.visit,
-                    next.tick,
-                    prepared.combat.physical_tick(),
-                ));
-            }
-        }
+        let utility_birth =
+            self.prepare_utility_birth(next, navigation, completed_leg.is_some(), &prepared)?;
         let navigation_trade =
             self.prepare_navigation_trade_step(navigation, planned_debit, next.tick)?;
         if (entry && !self.modular.has_berth_room())
@@ -1320,20 +1367,7 @@ impl World {
         } else {
             return Err(StepError::TickOverflow);
         }
-        if let Some(debit) = planned_debit {
-            self.commander_account
-                .as_mut()
-                .ok_or(StepError::NonFiniteState)?
-                .debit_fuel(debit)
-                .map_err(|_| StepError::NonFiniteState)?;
-        }
-        if let Some(account) = solar_account {
-            self.commander_account = Some(account);
-        }
-        // The receipt and the existing navigation, dock and wallet changes publish together.
-        if let Some(leg) = completed_leg {
-            self.jump_journal.append(leg);
-        }
+        self.commit_station_account(planned_debit, solar_account, completed_leg)?;
         // No fallible operation follows the first account mutation.
         if let Some((_, markets)) = traffic {
             self.station_markets = Some(markets);
@@ -1368,23 +1402,7 @@ impl World {
             s.observe_rotation(self.state.orientation, next.orientation);
         }
         self.pell_rotation(self.state.orientation, next.orientation);
-        self.rescue_motion = match motion {
-            Some(solar::Motion::Active(input))
-                if next.motion_refusal.is_none()
-                    && self.state.mode == FlightMode::Flight
-                    && next.mode == FlightMode::Flight
-                    && completed_leg.is_none() =>
-            {
-                let (_, _, pitch, yaw, roll) = self.player_hull_kind().flight_rates();
-                Some((
-                    next.tick,
-                    f64::from(
-                        input.pitch.abs() * pitch + input.yaw.abs() * yaw + input.roll.abs() * roll,
-                    ),
-                ))
-            }
-            _ => None,
-        };
+        self.rescue_motion = self.station_rescue_motion(next, motion, completed_leg.is_some());
         self.state = next;
         self.navigation = navigation;
         if released_emp {
@@ -1393,16 +1411,7 @@ impl World {
         if let Some(hit) = self.combat.last_impact().filter(|h| h.tick == next.tick) {
             self.defensive_ordinary_impact(hit);
         }
-        if entry && let Some(dock) = navigation.and_then(NavigationState::dock) {
-            if let Some((crate::navigation::DockOrigin::RemoteUtilityEntry, sweep)) = entry_contact
-            {
-                self.utility_berths.record(dock, sweep);
-            }
-            self.modular.record_berth(dock);
-        }
-        if entry || completed_leg.is_some() {
-            self.reconcile_navigation_route(entry);
-        }
+        self.finish_station_berth(navigation, entry, completed_leg.is_some(), entry_contact);
         self.refresh_deferred_renas_mule();
         self.observe_clinic();
         self.observe_repair_loan_loss();
@@ -1431,6 +1440,79 @@ impl World {
         }
         Ok(())
     }
+    fn commit_station_account(
+        &mut self,
+        planned_debit: Option<u16>,
+        solar_account: Option<CommanderAccount>,
+        completed_leg: Option<CompletedJump>,
+    ) -> Result<(), StepError> {
+        if let Some(debit) = planned_debit {
+            self.commander_account
+                .as_mut()
+                .ok_or(StepError::NonFiniteState)?
+                .debit_fuel(debit)
+                .map_err(|_| StepError::NonFiniteState)?;
+        }
+        if let Some(account) = solar_account {
+            self.commander_account = Some(account);
+        }
+        // The receipt and the existing navigation, dock and wallet changes publish together.
+        if let Some(leg) = completed_leg {
+            self.jump_journal.append(leg);
+        }
+        Ok(())
+    }
+
+    fn station_rescue_motion(
+        &self,
+        next: Snapshot,
+        motion: Option<solar::Motion>,
+        arrived: bool,
+    ) -> Option<(u64, f64)> {
+        match motion {
+            Some(solar::Motion::Active(input))
+                if next.motion_refusal.is_none()
+                    && self.state.mode == FlightMode::Flight
+                    && next.mode == FlightMode::Flight
+                    && !arrived =>
+            {
+                let (_, _, pitch, yaw, roll) = self.player_hull_kind().flight_rates();
+                Some((
+                    next.tick,
+                    f64::from(
+                        input.pitch.abs() * pitch + input.yaw.abs() * yaw + input.roll.abs() * roll,
+                    ),
+                ))
+            }
+            _ => None,
+        }
+    }
+
+    fn finish_station_berth(
+        &mut self,
+        navigation: Option<NavigationState>,
+        entry: bool,
+        arrived: bool,
+        entry_contact: Option<(DockOrigin, remote_utility::Sweep)>,
+    ) {
+        if entry && let Some(dock) = navigation.and_then(NavigationState::dock) {
+            if let Some((DockOrigin::RemoteUtilityEntry, sweep)) = entry_contact {
+                self.utility_berths.record(dock, sweep);
+            }
+            self.modular.record_berth(dock);
+        }
+        if entry || arrived {
+            self.reconcile_navigation_route(entry);
+        }
+    }
+}
+
+#[derive(Default)]
+struct StationNavigation {
+    navigation: Option<NavigationState>,
+    mission_epoch: Option<u64>,
+    planned_debit: Option<u16>,
+    completed_leg: Option<CompletedJump>,
 }
 
 fn axis_rotation(axis: usize, angle: f32) -> [f32; 4] {
