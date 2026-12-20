@@ -84,8 +84,9 @@ def collect(destination, llvm_bin):
         lcov = subprocess.check_output([
             cov, "export", work / "raster.instrumented", "-instr-profile", profile, "-format=lcov",
         ], cwd=ROOT, text=True)
-        write_report(lcov, destination)
+        destination.parent.mkdir(parents=True, exist_ok=True)
         destination.with_name(f"{destination.stem}-llvm.lcov").write_text(lcov, encoding="utf-8")
+        write_report(lcov, destination)
 
 
 if __name__ == "__main__":
