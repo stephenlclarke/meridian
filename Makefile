@@ -1,4 +1,4 @@
-.PHONY: coverage-paths hull-studio-coverage docs-check fmt fmt-check check test clippy assets-check ci ci-rust ci-local ci-linux-vm run preview-plan preview-release
+.PHONY: coverage-paths hull-studio-coverage branding-coverage docs-check fmt fmt-check check test clippy assets-check ci ci-rust ci-local ci-linux-vm run preview-plan preview-release
 
 PYTHON ?= python3
 
@@ -31,7 +31,7 @@ ci: docs-check fmt-check assets-check check test clippy
 
 ci-rust: fmt-check check test clippy
 
-ci-local: docs-check ci-rust hull-studio-coverage
+ci-local: docs-check ci-rust hull-studio-coverage branding-coverage
 	PYTHON="$(PYTHON)" COVERAGE_LANE=python bash .github/scripts/collect_coverage.sh
 
 hull-studio-coverage:
@@ -39,6 +39,9 @@ hull-studio-coverage:
 	node --test --experimental-test-coverage --test-reporter=tap --test-reporter-destination=stdout \
 	  --test-reporter=lcov \
 	  --test-reporter-destination=coverage/hull-studio.lcov tools/hull_studio/web/*.test.mjs
+
+branding-coverage:
+	"$(PYTHON)" -B .github/scripts/collect_branding_coverage.py
 
 ci-linux-vm:
 	bash .github/scripts/local_linux_ci.sh
