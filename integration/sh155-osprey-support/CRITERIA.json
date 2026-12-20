@@ -221,6 +221,7 @@
     ]
   },
   "replayPins": {
+    "tools/hull_source_replay.py": "716a816e21f4759e1e713832d73831e1fcf2cfc5e46bae4e9a1ae9097d932937",
     "tools/fleet_hull_measurement.py": "3570747d9f650efc7d0e4f88352e9fd32e42ab394f4669100223fbac0c1be6b7",
     "tools/directed_hull_fit.py": "dbd5d45e5052453646b752695815d6cb53c6ccb2c3ad6694451a4c7e19fa8bf7",
     "integration/sh155-osprey-support/OSPREY-SUPPORT-STUDIO.json": "167943248e70c01efed9a6c7a0df17af8f5bd4591dd7d5ce901eecd24bc42cd2",
@@ -245,7 +246,7 @@
     "tools/measure_lanner_geometry.py": "55d13a28602e6ed791adecd85ff43f3c8a7fbe118cf0977272e1747422c2408d",
     "tools/measure_osprey_support.py": "807c5dd6002a7f65c99dbad1e6725d94fe34e0bf2bd78458090c9c95be17b513",
     "tools/prepare_eagle_cruiser_geometry.py": "c3f6567768f98b16a1cb4cf6fe11acc79f5307a24f93dcecb95c3dff5cc1606b",
-    "tools/prepare_osprey_support.py": "0e657e32ea7ab11426508665f8d93c30dd75d2de305ee429d7e4b5e110f09568",
+    "tools/prepare_osprey_support.py": "8b4d6a39cb5b01efb0018d1543dffa40768ba137feefcc021dacd6a42c3daa1f",
     "tools/verify_eagle_cruiser_geometry.py": "cb053ee5873fee62ee456bb3776e98d29b2cbb44c7344599bc617a8579164d43",
     "tools/rebuild_osprey_support.py": "2c4486829e0bd37844f6d7d407c771b8f90b6fd091a0229efab9050eeea304b3",
     "tools/verify_osprey_support.py": "1ce782517c986204ea3500b9e5988c4436ece585dd4f5efe50ce23712e9a5200",

@@ -190,6 +190,7 @@
     }
   },
   "replayPins": {
+    "tools/hull_source_replay.py": "716a816e21f4759e1e713832d73831e1fcf2cfc5e46bae4e9a1ae9097d932937",
     "tools/fleet_hull_measurement.py": "3570747d9f650efc7d0e4f88352e9fd32e42ab394f4669100223fbac0c1be6b7",
     "tools/directed_hull_fit.py": "dbd5d45e5052453646b752695815d6cb53c6ccb2c3ad6694451a4c7e19fa8bf7",
     "integration/sh166-camel-rescue/CAMEL-RESCUE-STUDIO.json": "9cd9959a555996eaa35f2821652e2a7bcc1afc951e99bf3c5bd9c04b9e3b22b7",
@@ -214,7 +215,7 @@
     "tools/measure_lanner_geometry.py": "55d13a28602e6ed791adecd85ff43f3c8a7fbe118cf0977272e1747422c2408d",
     "tools/measure_camel_rescue.py": "9ce91665695ab436c90d8593bd83ca3922fb6cfb1dfcb8dd105c87a944b92800",
     "tools/prepare_eagle_cruiser_geometry.py": "c3f6567768f98b16a1cb4cf6fe11acc79f5307a24f93dcecb95c3dff5cc1606b",
-    "tools/prepare_camel_rescue.py": "6b9fb0b6a98a85a79758a3a4d1ed8e353ddb20277af658646541038a479fdae5",
+    "tools/prepare_camel_rescue.py": "f74d2847960c2f168a395f1a3c5bf8651b2b22a6b1f2ed0b01503c43c57dd07c",
     "tools/verify_eagle_cruiser_geometry.py": "cb053ee5873fee62ee456bb3776e98d29b2cbb44c7344599bc617a8579164d43",
     "tools/rebuild_camel_rescue.py": "a017d4bbb9fa4dcfbbe5f521f08c5650a60a5a0aec730bf91f18b2ab6035bf23",
     "tools/verify_camel_rescue.py": "a51a9129ee871092663a35ff1caeaabecffb7c8e08136f208e6fa556e5107a8c",

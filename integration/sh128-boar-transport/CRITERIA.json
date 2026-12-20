@@ -187,6 +187,7 @@
     }
   },
   "replayPins": {
+    "tools/hull_source_replay.py": "716a816e21f4759e1e713832d73831e1fcf2cfc5e46bae4e9a1ae9097d932937",
     "tools/fleet_hull_measurement.py": "3570747d9f650efc7d0e4f88352e9fd32e42ab394f4669100223fbac0c1be6b7",
     "tools/directed_hull_fit.py": "dbd5d45e5052453646b752695815d6cb53c6ccb2c3ad6694451a4c7e19fa8bf7",
     "integration/sh128-boar-transport/BOAR-TRANSPORT-STUDIO.json": "4915495c526d762ae444128a1c0a452d147292127cf16578a79e0ee4f8b643ed",
@@ -211,7 +212,7 @@
     "tools/measure_lanner_geometry.py": "55d13a28602e6ed791adecd85ff43f3c8a7fbe118cf0977272e1747422c2408d",
     "tools/measure_boar_transport.py": "f893524f40258b3047abb66699ed5e050997e4f5fda25aa2ed107aacfb74eeb5",
     "tools/prepare_eagle_cruiser_geometry.py": "c3f6567768f98b16a1cb4cf6fe11acc79f5307a24f93dcecb95c3dff5cc1606b",
-    "tools/prepare_boar_transport.py": "65243bfe7d11248d7ff94900cf7a027944970d6efd1a62333dae1a04c616629e",
+    "tools/prepare_boar_transport.py": "d14f9a89b20e47282a128ee6013f1179992eeb4c62990713fc345bab446635c1",
     "tools/verify_eagle_cruiser_geometry.py": "cb053ee5873fee62ee456bb3776e98d29b2cbb44c7344599bc617a8579164d43",
     "tools/rebuild_boar_transport.py": "6a351db83e4e766d64ab056257854cb152f1e46273a338a0ba88cdd3c99d6fc8",
     "tools/verify_boar_transport.py": "3f3f8a37ad4a4977ac3ccd733f035eefb0da46f0985b698ab6de56fb399bc02b",

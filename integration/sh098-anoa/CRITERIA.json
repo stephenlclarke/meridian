@@ -198,6 +198,7 @@
     }
   },
   "replayPins": {
+    "tools/hull_source_replay.py": "716a816e21f4759e1e713832d73831e1fcf2cfc5e46bae4e9a1ae9097d932937",
     "tools/fleet_hull_measurement.py": "3570747d9f650efc7d0e4f88352e9fd32e42ab394f4669100223fbac0c1be6b7",
     "tools/directed_hull_fit.py": "dbd5d45e5052453646b752695815d6cb53c6ccb2c3ad6694451a4c7e19fa8bf7",
     "integration/sh098-anoa/ANOA-STUDIO.json": "0d937caa9ab24ae6313f2751f255afadc7d787d6949079477b7ff15b441db282",
@@ -222,7 +223,7 @@
     "tools/measure_lanner_geometry.py": "55d13a28602e6ed791adecd85ff43f3c8a7fbe118cf0977272e1747422c2408d",
     "tools/measure_anoa.py": "77c78394e466bad6255e20ac764e7eda7eae5b6bd469b9873a70d5b63f2d0ec9",
     "tools/prepare_eagle_cruiser_geometry.py": "c3f6567768f98b16a1cb4cf6fe11acc79f5307a24f93dcecb95c3dff5cc1606b",
-    "tools/prepare_anoa.py": "0440b8b8e69a8cf66f398ae0dbaebe4aa040ab604a51a171c8ee9cb33ce145e5",
+    "tools/prepare_anoa.py": "ff52c0859af9a662703d7cdf9616516ad29bbadfd95aa499f427914465300f64",
     "tools/verify_eagle_cruiser_geometry.py": "cb053ee5873fee62ee456bb3776e98d29b2cbb44c7344599bc617a8579164d43",
     "tools/verify_anoa.py": "0eb70ccfc96996f9eb4761fd1148e9007979ce3db8847f88e12317592cba2325",
     "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6",

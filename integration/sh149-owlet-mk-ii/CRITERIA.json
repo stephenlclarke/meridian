@@ -190,6 +190,7 @@
     }
   },
   "replayPins": {
+    "tools/hull_source_replay.py": "716a816e21f4759e1e713832d73831e1fcf2cfc5e46bae4e9a1ae9097d932937",
     "tools/fleet_hull_measurement.py": "3570747d9f650efc7d0e4f88352e9fd32e42ab394f4669100223fbac0c1be6b7",
     "tools/directed_hull_fit.py": "dbd5d45e5052453646b752695815d6cb53c6ccb2c3ad6694451a4c7e19fa8bf7",
     "integration/sh149-owlet-mk-ii/OWLET-MK-II-STUDIO.json": "0e294d002eaf773cd9f8d3c9b8132392dc843660fbce2dd28aa8ca57c998fcf4",
@@ -214,7 +215,7 @@
     "tools/measure_lanner_geometry.py": "55d13a28602e6ed791adecd85ff43f3c8a7fbe118cf0977272e1747422c2408d",
     "tools/measure_owlet_mk_ii.py": "132f244354e5de8004496f3eaa005dac3fb1ff0db251bb1ac9e694e97c66d404",
     "tools/prepare_eagle_cruiser_geometry.py": "c3f6567768f98b16a1cb4cf6fe11acc79f5307a24f93dcecb95c3dff5cc1606b",
-    "tools/prepare_owlet_mk_ii.py": "31abfca007f4d302cc98a5d6592e03fc743acf92a4d6131122c44d73270b53f0",
+    "tools/prepare_owlet_mk_ii.py": "3d63e51f86ad3bda6e2b3b1b5a805c40752f3f0cfc72315de478d5d18e825e58",
     "tools/verify_eagle_cruiser_geometry.py": "cb053ee5873fee62ee456bb3776e98d29b2cbb44c7344599bc617a8579164d43",
     "tools/rebuild_owlet_mk_ii.py": "47a35ea69a7d3c426c20aa49d7827ca951f21f15861faccd0d1b6a6fa38daf60",
     "tools/verify_owlet_mk_ii.py": "726c172cc45c4f9a9fdd0caf4977a8498d3f04128a64c4a78c8356f4e8fe14ef",

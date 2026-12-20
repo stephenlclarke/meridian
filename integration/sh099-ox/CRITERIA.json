@@ -164,6 +164,7 @@
     }
   },
   "replayPins": {
+    "tools/hull_source_replay.py": "716a816e21f4759e1e713832d73831e1fcf2cfc5e46bae4e9a1ae9097d932937",
     "assets/fleet/sh099/SOURCE-GEOMETRY.json": "9ee245d0fc867dde7382cd07ecefcfc75a4683314fb05dd4421e1a6955212c5f",
     "integration/sh099-ox/OX-STUDIO.json": "208efc5cdeaaafb1e0e23f942c12aa9894ce6d84a9ee6de1614cd8da61d062a3",
     "integration/sh099-ox/FROZEN-SOURCES.json": "82b19800136f393ab052ee172583b0949e288ccc374d88d402367a317a732c20",
@@ -183,7 +184,7 @@
     "tools/measure_lanner_geometry.py": "55d13a28602e6ed791adecd85ff43f3c8a7fbe118cf0977272e1747422c2408d",
     "tools/measure_ox.py": "54b18b98d6e8348177888f6540d1337c7d0245bac4f6ba5db697a26200334114",
     "tools/prepare_eagle_cruiser_geometry.py": "c3f6567768f98b16a1cb4cf6fe11acc79f5307a24f93dcecb95c3dff5cc1606b",
-    "tools/prepare_ox.py": "1ddc44231df543de2555949cfefc46799d888cffc930f6a4a4c6b0c5f0633fad",
+    "tools/prepare_ox.py": "80e8209fe1adb89fab525925b2f02262391df01f81dd985376116e6ea42349d1",
     "tools/verify_eagle_cruiser_geometry.py": "cb053ee5873fee62ee456bb3776e98d29b2cbb44c7344599bc617a8579164d43",
     "tools/verify_ox.py": "20cfdd759162e47d2888722a5fd841f622d2c9dc045bc37344874fa0b1ee50c2",
     "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6",

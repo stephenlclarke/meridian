@@ -190,6 +190,7 @@
     }
   },
   "replayPins": {
+    "tools/hull_source_replay.py": "716a816e21f4759e1e713832d73831e1fcf2cfc5e46bae4e9a1ae9097d932937",
     "tools/fleet_hull_measurement.py": "3570747d9f650efc7d0e4f88352e9fd32e42ab394f4669100223fbac0c1be6b7",
     "tools/directed_hull_fit.py": "dbd5d45e5052453646b752695815d6cb53c6ccb2c3ad6694451a4c7e19fa8bf7",
     "integration/sh157-wolf-scout/WOLF-SCOUT-STUDIO.json": "e73138f80091152c274218b12b8b9e12c52ccc48790676fc73a897c7325acc3f",
@@ -214,7 +215,7 @@
     "tools/measure_lanner_geometry.py": "55d13a28602e6ed791adecd85ff43f3c8a7fbe118cf0977272e1747422c2408d",
     "tools/measure_wolf_scout.py": "ea78d65f64ebc39e72ca45bd15fad45b1ef9de840da46d1333dd10e642a49801",
     "tools/prepare_eagle_cruiser_geometry.py": "c3f6567768f98b16a1cb4cf6fe11acc79f5307a24f93dcecb95c3dff5cc1606b",
-    "tools/prepare_wolf_scout.py": "4e8703c48ddfe9b9a07b1402bbf976c769ecc3d5f0c703c2b935daeae797ca21",
+    "tools/prepare_wolf_scout.py": "d5c0c844645c8615ad3abb76ad44865bc1df45fc611366509bb1950b60a22bd8",
     "tools/verify_eagle_cruiser_geometry.py": "cb053ee5873fee62ee456bb3776e98d29b2cbb44c7344599bc617a8579164d43",
     "tools/rebuild_wolf_scout.py": "1c052c66e68ae791df4908add14f51d6e5e5dd5a174d3a6e6b3733f88239ae71",
     "tools/verify_wolf_scout.py": "62e7e1d00bb6b3a5ee898fd9e14150e8c7fd443308c75e65a84ab50fe617844d",

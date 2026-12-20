@@ -221,6 +221,7 @@
     ]
   },
   "replayPins": {
+    "tools/hull_source_replay.py": "716a816e21f4759e1e713832d73831e1fcf2cfc5e46bae4e9a1ae9097d932937",
     "tools/fleet_hull_measurement.py": "3570747d9f650efc7d0e4f88352e9fd32e42ab394f4669100223fbac0c1be6b7",
     "tools/directed_hull_fit.py": "dbd5d45e5052453646b752695815d6cb53c6ccb2c3ad6694451a4c7e19fa8bf7",
     "integration/sh151-lynx-escort/LYNX-ESCORT-STUDIO.json": "887fb279d8bdfea857b66cfdd8ca87dc871f034243811802b4611636e664371d",
@@ -245,7 +246,7 @@
     "tools/measure_lanner_geometry.py": "55d13a28602e6ed791adecd85ff43f3c8a7fbe118cf0977272e1747422c2408d",
     "tools/measure_lynx_escort.py": "e2e58f561c39534d04f459ef64f1c2615911f57b588a25e2531afd6f68412ec0",
     "tools/prepare_eagle_cruiser_geometry.py": "c3f6567768f98b16a1cb4cf6fe11acc79f5307a24f93dcecb95c3dff5cc1606b",
-    "tools/prepare_lynx_escort.py": "dde14b65272524a7b13446d70a04ecb74444dfa07332fcee1642b310662f1a7d",
+    "tools/prepare_lynx_escort.py": "72431927495601262981e7924167bb1c44fe9847ea5ebcbce6f33cabf08142c8",
     "tools/verify_eagle_cruiser_geometry.py": "cb053ee5873fee62ee456bb3776e98d29b2cbb44c7344599bc617a8579164d43",
     "tools/rebuild_lynx_escort.py": "bb2f2ad5af672d2ba28e4ef2217a78752ddecaec37969acb5d7b61560c3d5495",
     "tools/verify_lynx_escort.py": "af28d1c74f93eb8fe5a23364ada9cb16d097514d344c9a981a61d19c44f89d2e",

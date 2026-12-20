@@ -190,6 +190,7 @@
     }
   },
   "replayPins": {
+    "tools/hull_source_replay.py": "716a816e21f4759e1e713832d73831e1fcf2cfc5e46bae4e9a1ae9097d932937",
     "tools/fleet_hull_measurement.py": "3570747d9f650efc7d0e4f88352e9fd32e42ab394f4669100223fbac0c1be6b7",
     "tools/directed_hull_fit.py": "dbd5d45e5052453646b752695815d6cb53c6ccb2c3ad6694451a4c7e19fa8bf7",
     "integration/sh160-wolf-cutter/WOLF-CUTTER-STUDIO.json": "8bb404e86f4efac5eb7202399649de38b8363f9640d745936788fc53fcc14d70",
@@ -214,7 +215,7 @@
     "tools/measure_lanner_geometry.py": "55d13a28602e6ed791adecd85ff43f3c8a7fbe118cf0977272e1747422c2408d",
     "tools/measure_wolf_cutter.py": "e46eaa00147a6be49487ff403f39826c621d2549b55293c490546d8978685e7b",
     "tools/prepare_eagle_cruiser_geometry.py": "c3f6567768f98b16a1cb4cf6fe11acc79f5307a24f93dcecb95c3dff5cc1606b",
-    "tools/prepare_wolf_cutter.py": "5136c552799af3785c5314dd4d3e53bd44d5ceab35175ba7cca3b650c3be9908",
+    "tools/prepare_wolf_cutter.py": "6f9e05434413e5d7fe08faa706db5a79f49c723e079fac6ed899d8e768f9100d",
     "tools/verify_eagle_cruiser_geometry.py": "cb053ee5873fee62ee456bb3776e98d29b2cbb44c7344599bc617a8579164d43",
     "tools/rebuild_wolf_cutter.py": "2f18cf5e142a3f41007a3f1110a5d56c26a07decfe5cc8f721970e67c400ed01",
     "tools/verify_wolf_cutter.py": "4e2566f5e5830b1e80c130dc5147639d1079c4dabb40601416b58564e8b4f661",

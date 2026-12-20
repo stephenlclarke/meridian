@@ -13,6 +13,7 @@ import tomllib
 from atomic_asset_output import checked_directory, checked_file, replace_output
 from encode_goshawk_visual import TEXTURES
 from prepare_eagle_cruiser_geometry import encode_visual
+from hull_source_replay import read_pinned_hull_inputs
 
 ROOT = Path(__file__).resolve().parents[1]
 ORIGINAL = ROOT / "assets/fleet/sh159"
@@ -51,19 +52,10 @@ def pin(data):
 
 
 def load_source():
-    provenance = json.loads((INTEGRATION / "FROZEN-SOURCES.json").read_bytes())
-    if provenance["revision"] != REVISION or set(provenance["paths"]) != set(SOURCE_HASHES):
-        raise ValueError("Changed frozen SH159 origin")
-    inputs = {}
-    for name in SOURCE_HASHES:
-        parent = INTEGRATION if name.startswith("LEGACY-") else ORIGINAL
-        if name.endswith(".rgba"):
-            parent = ROOT / "assets/fleet/sh001"
-        inputs[name] = (parent / name).read_bytes()
-    for name, data in inputs.items():
-        expected = provenance["paths"][name]
-        if pin(data) != {"bytes": expected["bytes"], "sha256": SOURCE_HASHES[name]} or expected["sha256"] != SOURCE_HASHES[name]:
-            raise ValueError(f"Changed original SH159 source {name}")
+    provenance, inputs = read_pinned_hull_inputs(
+        INTEGRATION, ORIGINAL, ROOT / "assets/fleet/sh001",
+        hull="SH159", revision=REVISION, source_hashes=SOURCE_HASHES,
+    )
     resource = tomllib.loads(inputs["resource.toml"].decode())
     detailed, native = resource["design"], resource["nativeDesign"]
     archive = json.loads(inputs["native-export.json"])

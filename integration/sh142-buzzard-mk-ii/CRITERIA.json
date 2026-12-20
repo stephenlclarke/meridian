@@ -189,6 +189,7 @@
     }
   },
   "replayPins": {
+    "tools/hull_source_replay.py": "716a816e21f4759e1e713832d73831e1fcf2cfc5e46bae4e9a1ae9097d932937",
     "tools/fleet_hull_measurement.py": "3570747d9f650efc7d0e4f88352e9fd32e42ab394f4669100223fbac0c1be6b7",
     "tools/directed_hull_fit.py": "dbd5d45e5052453646b752695815d6cb53c6ccb2c3ad6694451a4c7e19fa8bf7",
     "integration/sh142-buzzard-mk-ii/BUZZARD-MK-II-STUDIO.json": "2ab32e8cbfa93c06bbbf41a5350c83ed125456aca029be870af6e70d45116f08",
@@ -215,7 +216,7 @@
     "tools/measure_lanner_geometry.py": "55d13a28602e6ed791adecd85ff43f3c8a7fbe118cf0977272e1747422c2408d",
     "tools/measure_buzzard_mk_ii.py": "fe6e920701736307ec2dffd7f2bbcbc2d0c09f8c1a224b020780b7654fea5265",
     "tools/prepare_eagle_cruiser_geometry.py": "c3f6567768f98b16a1cb4cf6fe11acc79f5307a24f93dcecb95c3dff5cc1606b",
-    "tools/prepare_buzzard_mk_ii.py": "a61f1c38a233e52d2a98593d1f2299f095be8edacbdd4b059bf34ab0c263700c",
+    "tools/prepare_buzzard_mk_ii.py": "1384ae4caccbb67cd44ae5144c5032f62acf30cd595e7c92eedd711918b1b86f",
     "tools/verify_eagle_cruiser_geometry.py": "cb053ee5873fee62ee456bb3776e98d29b2cbb44c7344599bc617a8579164d43",
     "tools/rebuild_buzzard_mk_ii.py": "e19b00582c69981096de96c59e5713969f5e73600b104b8277b2f59cf8ef55e1",
     "tools/verify_buzzard_mk_ii.py": "f057a3bfbb62a270be47cdc2ab232ecb34661293e5225f09eef3d8556abc41ce",

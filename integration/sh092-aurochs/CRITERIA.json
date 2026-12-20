@@ -160,6 +160,7 @@
     }
   },
   "replayPins": {
+    "tools/hull_source_replay.py": "716a816e21f4759e1e713832d73831e1fcf2cfc5e46bae4e9a1ae9097d932937",
     "integration/sh092-aurochs/AUROCHS-STUDIO.json": "9884197c893a334f4385d4b05dbe0d20bfd6f80d345d1b6d2eb653b36fa51f50",
     "integration/sh092-aurochs/FROZEN-SOURCES.json": "5df60fb35b05f39a3011f5213cc3a3ba3049c209e56ae28a55ce00cb87924217",
     "integration/sh092-aurochs/CONTACT-CANDIDATE.json": "16df956a4170de6beec543a98884bdee304a700bb69320383bf72118ba85d3e2",
@@ -180,7 +181,7 @@
     "tools/measure_lanner_geometry.py": "55d13a28602e6ed791adecd85ff43f3c8a7fbe118cf0977272e1747422c2408d",
     "tools/measure_aurochs.py": "4cd22f7c86fe8986a392c1086e91c377dacda7cace72300f41a9d985aa3a8660",
     "tools/prepare_eagle_cruiser_geometry.py": "c3f6567768f98b16a1cb4cf6fe11acc79f5307a24f93dcecb95c3dff5cc1606b",
-    "tools/prepare_aurochs.py": "12a095a644e6dda0688cf2ce17290a9a3b4be9379bff4280d08c9b387dcff903",
+    "tools/prepare_aurochs.py": "59fba77c6d9b08b93aaf02d2eb830ec760fc8397b34be553c198555be1e43a0d",
     "tools/verify_eagle_cruiser_geometry.py": "cb053ee5873fee62ee456bb3776e98d29b2cbb44c7344599bc617a8579164d43",
     "tools/verify_aurochs.py": "d79bbb4d5d87c387c0be0e4bb06a41e1cb4a428cab77bfc8161fce87938a1617",
     "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6",

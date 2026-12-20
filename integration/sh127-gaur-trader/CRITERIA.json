@@ -188,6 +188,7 @@
     }
   },
   "replayPins": {
+    "tools/hull_source_replay.py": "716a816e21f4759e1e713832d73831e1fcf2cfc5e46bae4e9a1ae9097d932937",
     "tools/fleet_hull_measurement.py": "3570747d9f650efc7d0e4f88352e9fd32e42ab394f4669100223fbac0c1be6b7",
     "tools/directed_hull_fit.py": "dbd5d45e5052453646b752695815d6cb53c6ccb2c3ad6694451a4c7e19fa8bf7",
     "integration/sh127-gaur-trader/GAUR-TRADER-STUDIO.json": "e116c2231623c5c19079df4fc782565bf31f50eb4025440378c23f34879f6d4f",
@@ -212,7 +213,7 @@
     "tools/measure_lanner_geometry.py": "55d13a28602e6ed791adecd85ff43f3c8a7fbe118cf0977272e1747422c2408d",
     "tools/measure_gaur_trader.py": "06271bc4c052ac312e335fc6f03c17c08af506389aaa4c4ab09f29487c12df1d",
     "tools/prepare_eagle_cruiser_geometry.py": "c3f6567768f98b16a1cb4cf6fe11acc79f5307a24f93dcecb95c3dff5cc1606b",
-    "tools/prepare_gaur_trader.py": "2bc9de3eb3e3d076b605a44a89ab92490d1d1a15361a3e8bb2f9df7b3cc9e597",
+    "tools/prepare_gaur_trader.py": "cb694be3e688b3f1b88e79b2241b3d4674d65ff104e535c30480db0e3d5101e9",
     "tools/verify_eagle_cruiser_geometry.py": "cb053ee5873fee62ee456bb3776e98d29b2cbb44c7344599bc617a8579164d43",
     "tools/rebuild_gaur_trader.py": "c7ac74598771e80b5c1969e5712dff3039530dc5c205759cdebcd1d3077adc28",
     "tools/verify_gaur_trader.py": "0a2812768fb2ac3a36caf5bcaeedcb93417b99de215af3ef529c0097709feacf",

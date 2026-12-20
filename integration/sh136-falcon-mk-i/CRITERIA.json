@@ -187,6 +187,7 @@
     }
   },
   "replayPins": {
+    "tools/hull_source_replay.py": "716a816e21f4759e1e713832d73831e1fcf2cfc5e46bae4e9a1ae9097d932937",
     "tools/fleet_hull_measurement.py": "3570747d9f650efc7d0e4f88352e9fd32e42ab394f4669100223fbac0c1be6b7",
     "tools/directed_hull_fit.py": "dbd5d45e5052453646b752695815d6cb53c6ccb2c3ad6694451a4c7e19fa8bf7",
     "integration/sh136-falcon-mk-i/FALCON-MK-I-STUDIO.json": "61bbffa97974d3ffe271fd5ea2fe48ed04949cd7eca0311301bea5b7da1d98b5",
@@ -211,7 +212,7 @@
     "tools/measure_lanner_geometry.py": "55d13a28602e6ed791adecd85ff43f3c8a7fbe118cf0977272e1747422c2408d",
     "tools/measure_falcon_mk_i.py": "ee3c104d816d99067659fdf76c858edfb5fd5535d49ac161d0b6a4252f29de81",
     "tools/prepare_eagle_cruiser_geometry.py": "c3f6567768f98b16a1cb4cf6fe11acc79f5307a24f93dcecb95c3dff5cc1606b",
-    "tools/prepare_falcon_mk_i.py": "1e8f9b21d2a239b2345b1c945c45ca32f4fee85e8ad7e7bcf755071cedd469c2",
+    "tools/prepare_falcon_mk_i.py": "d19c20a4af50e41709f13fa966af7c24cd8493d9605f4b56011d6fe04ab86a20",
     "tools/verify_eagle_cruiser_geometry.py": "cb053ee5873fee62ee456bb3776e98d29b2cbb44c7344599bc617a8579164d43",
     "tools/rebuild_falcon_mk_i.py": "d397efd9f084c6a9345245eeee2c38f4269ce8447415aed4e3267d62f2ecebd5",
     "tools/verify_falcon_mk_i.py": "5e26e983444313e7693c2f103b15cfeda2cceb2385c4854b42074dbd055e1960",

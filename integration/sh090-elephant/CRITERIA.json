@@ -179,6 +179,7 @@
     }
   },
   "replayPins": {
+    "tools/hull_source_replay.py": "716a816e21f4759e1e713832d73831e1fcf2cfc5e46bae4e9a1ae9097d932937",
     "tools/fleet_hull_measurement.py": "3570747d9f650efc7d0e4f88352e9fd32e42ab394f4669100223fbac0c1be6b7",
     "tools/directed_hull_fit.py": "dbd5d45e5052453646b752695815d6cb53c6ccb2c3ad6694451a4c7e19fa8bf7",
     "integration/sh090-elephant/ELEPHANT-STUDIO.json": "703b2479522092ae3d8bbb0efd32bf9470467edfbd1d0239650e8e6a98c8d834",
@@ -204,7 +205,7 @@
     "tools/measure_lanner_geometry.py": "55d13a28602e6ed791adecd85ff43f3c8a7fbe118cf0977272e1747422c2408d",
     "tools/measure_elephant.py": "6da2744076afb9359ef40b1267d942217981e6f302de371486044112ac3cf91e",
     "tools/prepare_eagle_cruiser_geometry.py": "c3f6567768f98b16a1cb4cf6fe11acc79f5307a24f93dcecb95c3dff5cc1606b",
-    "tools/prepare_elephant.py": "b5fa35b094f1969378e233cd4043172c3cbd42bce334c639b9a11f51bf93c32e",
+    "tools/prepare_elephant.py": "cf217bd7e4eb2bb46e77965f1a929b74c4dd669000a25836c03723d3e616b629",
     "tools/verify_eagle_cruiser_geometry.py": "cb053ee5873fee62ee456bb3776e98d29b2cbb44c7344599bc617a8579164d43",
     "tools/verify_elephant.py": "40f2deb6855119c6353f7d7099851f2fecc3f162b031e0d38b03c962bcc9237f",
     "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6",

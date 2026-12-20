@@ -1,9 +1,38 @@
 """Shared reconstruction of source-bound metre hull definitions and visual streams."""
+import hashlib
+import json
 import math
+from pathlib import Path
 import struct
 
 from encode_goshawk_visual import TEXTURES
 from hull_contact_geometry import require
+
+
+def read_pinned_hull_inputs(
+    integration: Path, original: Path, shared_atlas: Path, *,
+    hull: str, revision: str, source_hashes: dict[str, str],
+) -> tuple[dict, dict[str, bytes]]:
+    """Authenticate the archived sources before a recipe decodes them."""
+    provenance = json.loads((integration / 'FROZEN-SOURCES.json').read_bytes())
+    pins = provenance['paths']
+    if provenance['revision'] != revision or pins.keys() != source_hashes.keys():
+        raise ValueError(f'Changed frozen {hull} origin')
+
+    inputs = {}
+    for name in source_hashes:
+        folder = integration if name.startswith('LEGACY-') else original
+        if name.endswith('.rgba'):
+            folder = shared_atlas
+        inputs[name] = (folder / name).read_bytes()
+
+    for name, data in inputs.items():
+        expected = source_hashes[name]
+        pin = pins[name]
+        if (len(data) != pin['bytes'] or hashlib.sha256(data).hexdigest() != expected
+                or pin['sha256'] != expected):
+            raise ValueError(f'Changed original {hull} source {name}')
+    return provenance, inputs
 
 
 def clearance_probes(routes, clearance, radius):

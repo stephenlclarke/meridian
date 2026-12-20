@@ -161,6 +161,7 @@
     }
   },
   "replayPins": {
+    "tools/hull_source_replay.py": "716a816e21f4759e1e713832d73831e1fcf2cfc5e46bae4e9a1ae9097d932937",
     "integration/sh095-shikra-interdictor/SHIKRA-INTERDICTOR-STUDIO.json": "45befefff1904666952340f0715206188c44a923c0754712c6d7d606d306cca1",
     "integration/sh095-shikra-interdictor/FROZEN-SOURCES.json": "eff8e4ba40f1aee32e3826d5fe78ba907aff1aa3274a0969d0ef41a0c350cb20",
     "integration/sh095-shikra-interdictor/CONTACT-CANDIDATE.json": "c5c3254a1d3256f1ed6c9c3f07d111ee4d22f92c6cf15da06ac4efa5df667d16",
@@ -181,7 +182,7 @@
     "tools/measure_lanner_geometry.py": "55d13a28602e6ed791adecd85ff43f3c8a7fbe118cf0977272e1747422c2408d",
     "tools/measure_shikra_interdictor.py": "c9bc9435155838049f4e59089fed3aa4e7461f51f20204c11f0d46f98ff88438",
     "tools/prepare_eagle_cruiser_geometry.py": "c3f6567768f98b16a1cb4cf6fe11acc79f5307a24f93dcecb95c3dff5cc1606b",
-    "tools/prepare_shikra_interdictor.py": "7ab181434481d5a8d3ea9a50c7d6f1f126979e4c5dd017ee36c4c2e05d6cb232",
+    "tools/prepare_shikra_interdictor.py": "dc4bcd149bca798f9f081ffdd6c78b5254839aa713cda53ae8790cd1da2757d3",
     "tools/verify_eagle_cruiser_geometry.py": "cb053ee5873fee62ee456bb3776e98d29b2cbb44c7344599bc617a8579164d43",
     "tools/verify_shikra_interdictor.py": "c6c87e307b9118e31ff3193a8979f8ca28997a4d24bae124740c911c7b17526f",
     "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6",
