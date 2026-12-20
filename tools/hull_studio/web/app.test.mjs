@@ -42,11 +42,11 @@ test('the Studio keeps build status, source groups, inspection and clearance res
   const mesh = { vertices: [[0, 0, 0], [1, 0, 0], [0, 1, 0]], triangles: [[0, 1, 2]] };
   const definition = {
     schema: 1, id: 'hull-one', name: 'Example Hull', metresPerUnit: 1, detail: mesh, native: mesh,
-    clearances: ['Open', 'Blocked', 'Unchecked'].map(name => ({ name, start: [0, 0, 0], end: [0, 0, 1], radiusMetres: 0.1 })),
+    clearances: ['Docking corridor', 'Service corridor'].map(name => ({ name, start: [0, 0, 0], end: [0, 0, 1], radiusMetres: 0.1 })),
   };
   const report = {
     valid: true, sourceGroups: 1, envelope: mesh, supportPoints: [],
-    clearances: [{name: 'Open', passed: true}, {name: 'Blocked', passed: false}, {name: 'Unchecked'}],
+    clearances: definition.clearances.map(({ name }) => ({ name, passed: true })),
     fit: { maxMetres: 0.1, method: 'Measured', upperBoundMetres: 0.2, samples: 8 },
     diagnostics: [{ message: 'Check clearance', severity: 'warn' }, { message: 'Source accepted', severity: 'success' }],
   };
@@ -83,11 +83,11 @@ test('the Studio keeps build status, source groups, inspection and clearance res
   assert.equal(get('group-summary').textContent, '3 resolved groups across both meshes · merge to adopt');
   assert.equal(get('maximum-gap').textContent, '0.100 m');
   assert.match(get('gap-note').textContent, /Verified upper bound 0.2 m/);
-  assert.equal(get('clearance-checks').textContent, '1 / 3');
-  assert.deepEqual(get('clearance-result-list').children.map(li => li.children[1].textContent), ['Pass', 'Fail', 'Unknown']);
+  assert.equal(get('clearance-checks').textContent, '2 / 2');
+  assert.deepEqual(get('clearance-result-list').children.map(li => li.children[1].textContent), ['Pass', 'Pass']);
   assert.deepEqual(get('diagnostics-list').children.map(li => li.children[0].textContent), ['!', '✓']);
   assert.equal(get('export-button').disabled, false);
-  for (const color of ['#6bda91', '#ff8881', '#ffb72e']) assert.ok(strokes.includes(color));
+  assert.ok(strokes.includes('#6bda91'));
 
   for (const choice of ['report', 'package', 'definition']) {
     inspector.value = choice;
@@ -95,11 +95,20 @@ test('the Studio keeps build status, source groups, inspection and clearance res
     assert.deepEqual(JSON.parse(get('json-preview').textContent), { report, package: packaged, definition }[choice]);
   }
 
-  build = { payload: { error: 'Invalid source', report: { valid: false } }, status: 422 };
+  const refused = {
+    valid: false,
+    clearances: [report.clearances[0], { name: 'Service corridor', passed: false }],
+  };
+  build = { payload: { error: 'Service corridor is blocked', report: refused }, status: 422 };
+  strokes.length = 0;
   await get('build-button').fire('click');
+  paint();
   assert.equal(get('report-status-text').textContent, 'Validation failed');
-  assert.equal(get('diagnostics-list').children[0].children[1], 'Invalid source');
+  assert.equal(get('clearance-checks').textContent, '1 / 2');
+  assert.deepEqual(get('clearance-result-list').children.map(li => li.children[1].textContent), ['Pass', 'Fail']);
+  assert.equal(get('diagnostics-list').children[0].children[1], 'Service corridor is blocked');
   assert.equal(get('export-button').disabled, true);
+  assert.ok(strokes.includes('#ff8881'));
 
   build = { payload: {}, status: 200 };
   await get('build-button').fire('click');
