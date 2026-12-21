@@ -62,6 +62,7 @@ open_root = bind(kernel, "CreateFileW", w.HANDLE,
 close = bind(kernel, "CloseHandle", w.BOOL, w.HANDLE)
 get_info = bind(kernel, "GetFileInformationByHandleEx", w.BOOL, w.HANDLE, c.c_int, c.c_void_p, w.DWORD)
 get_final_path = bind(kernel, "GetFinalPathNameByHandleW", w.DWORD, w.HANDLE, w.LPWSTR, w.DWORD, w.DWORD)
+compare_name = bind(kernel, "CompareStringOrdinal", c.c_int, w.LPCWSTR, c.c_int, w.LPCWSTR, c.c_int, w.BOOL)
 write_file = bind(kernel, "WriteFile", w.BOOL,
                   w.HANDLE, c.c_void_p, w.DWORD, c.POINTER(w.DWORD), c.c_void_p)
 flush = bind(kernel, "FlushFileBuffers", w.BOOL, w.HANDLE)
@@ -153,7 +154,7 @@ def rename_file(file, parent, name):
         raise c.WinError(win_error_code(result))
 
 
-def existing_name(file):
+def verified_existing_name(file, requested):
     size = get_final_path(file, None, 0, VOLUME_NAME_NONE)
     if not size:
         raise c.WinError(c.get_last_error())
@@ -163,7 +164,13 @@ def existing_name(file):
         raise c.WinError(c.get_last_error())
     if length >= size:
         raise OSError("Studio export name changed during validation")
-    return PureWindowsPath(buffer.value).name
+    existing = PureWindowsPath(buffer.value).name
+    relation = compare_name(existing, -1, requested, -1, True)
+    if not relation:
+        raise c.WinError(c.get_last_error())
+    if relation != 2:  # CSTR_EQUAL
+        raise ValueError("Use the existing export file's full name to replace it")
+    return existing
 
 
 def publish(parent, temporary, target, payload):
@@ -175,8 +182,7 @@ def publish(parent, temporary, target, payload):
         try:
             if is_directory(existing):
                 raise ValueError("Studio export refuses to replace a directory")
-            if PureWindowsPath(existing_name(existing)) != PureWindowsPath(target):
-                raise ValueError("Use the existing export file's full name to replace it")
+            target = verified_existing_name(existing, target)
         finally:
             close(existing)
 

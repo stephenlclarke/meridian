@@ -211,6 +211,20 @@ class HullStudioTests(unittest.TestCase):
                 with self.assertRaisesRegex(studio.argparse.ArgumentTypeError, "full Windows drive path"):
                     studio.export_destination(requested)
 
+    @unittest.skipUnless(os.name == "nt", "Requires Windows filename comparison")
+    def test_cli_replaces_a_windows_export_using_native_case_equivalence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            result = root / "Σ.json"
+            result.write_bytes(b"previous export")
+            requested = root / "ς.json"
+            if not requested.is_file():
+                self.skipTest("The volume distinguishes these filename spellings")
+            with studio.open_export_directory(requested.parent) as directory:
+                studio.write_export(requested, directory, b"new export")
+            self.assertEqual(result.read_bytes(), b"new export")
+            self.assertEqual([file.name for file in root.iterdir()], [result.name])
+
     @unittest.skipUnless(os.name == "nt", "Requires Windows short filenames")
     def test_cli_refuses_to_replace_existing_exports_through_a_windows_short_name(self):
         import ctypes
