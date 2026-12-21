@@ -48,10 +48,6 @@ class RenameInformation(c.Structure):
     ]
 
 
-class AlternateName(c.Structure):
-    _fields_ = [("length", w.ULONG), ("name", c.c_ushort * 13)]
-
-
 def bind(library, name, result, *arguments):
     function = getattr(library, name)
     function.argtypes = arguments
@@ -75,8 +71,6 @@ nt_create = bind(ntdll, "NtCreateFile", w.LONG,
                  c.c_void_p, w.ULONG, w.ULONG, w.ULONG, w.ULONG, c.c_void_p, w.ULONG)
 nt_set_info = bind(ntdll, "NtSetInformationFile", w.LONG,
                    w.HANDLE, c.POINTER(IoStatus), c.c_void_p, w.ULONG, c.c_int)
-nt_query_info = bind(ntdll, "NtQueryInformationFile", w.LONG,
-                     w.HANDLE, c.POINTER(IoStatus), c.c_void_p, w.ULONG, c.c_int)
 win_error_code = bind(ntdll, "RtlNtStatusToDosError", w.ULONG, w.LONG)
 
 
@@ -160,23 +154,6 @@ def rename_file(file, parent, name):
         raise c.WinError(win_error_code(result))
 
 
-def has_alternate_name(file):
-    info = AlternateName()
-    result = nt_query_info(file, c.byref(IoStatus()), c.byref(info), c.sizeof(info), 21)  # FileAlternateNameInformation
-    if result >= 0:
-        return info.length > 0
-    unavailable = {
-        0xC0000002,  # STATUS_NOT_IMPLEMENTED
-        0xC0000003,  # STATUS_INVALID_INFO_CLASS
-        0xC0000010,  # STATUS_INVALID_DEVICE_REQUEST
-        0xC0000034,  # STATUS_OBJECT_NAME_NOT_FOUND
-        0xC00000BB,  # STATUS_NOT_SUPPORTED
-    }
-    if (result & 0xFFFFFFFF) not in unavailable:
-        raise c.WinError(win_error_code(result))
-    return False
-
-
 def verified_existing_name(file, requested):
     size = get_final_path(file, None, 0, VOLUME_NAME_NONE)
     if not size:
@@ -191,9 +168,7 @@ def verified_existing_name(file, requested):
     relation = compare_name(existing, -1, requested, -1, True)
     if not relation:
         raise c.WinError(c.get_last_error())
-    # Lookup has already applied the volume's name rules. Only a file with a
-    # separate short name needs an unambiguous full-name comparison.
-    if relation != 2 and has_alternate_name(file):  # CSTR_EQUAL
+    if relation != 2:  # CSTR_EQUAL
         raise ValueError("Use the existing export file's full name to replace it")
     return existing
 
