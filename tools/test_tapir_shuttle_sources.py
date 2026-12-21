@@ -39,12 +39,18 @@ class TapirShuttleSources(unittest.TestCase):
             tie_path.write_bytes(original + b"\n")
             with self.assertRaisesRegex(ValueError, "pinned source"):
                 load_replay_ties(integration)
+            pin = f"integration/{integration.name}/{tie_path.name}"
+            duplicate_field = b'{"sectionGrowth": [],\n' + original[1:]
+            tie_path.write_bytes(duplicate_field)
+            criteria["replayPins"][pin] = prep.pin(duplicate_field)["sha256"]
+            criteria_path.write_bytes(prep.encode_json(criteria))
+            with self.assertRaisesRegex(ValueError, "duplicate field"):
+                load_replay_ties(integration)
             for key in ("vertexAdditions", "sectionGrowth"):
                 with self.subTest(key=key):
                     duplicate = ties | {key: [ties[key][0], *ties[key]]}
                     data = prep.encode_json(duplicate)
                     tie_path.write_bytes(data)
-                    pin = f"integration/{integration.name}/{tie_path.name}"
                     criteria["replayPins"][pin] = prep.pin(data)["sha256"]
                     criteria_path.write_bytes(prep.encode_json(criteria))
                     with self.assertRaisesRegex(ValueError, "duplicate decision"):

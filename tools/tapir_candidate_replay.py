@@ -289,14 +289,22 @@ def retained_witnesses(archive, exact_parts):
     return witnesses
 
 
+def unique_replay_fields(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("Tapir replay metadata contains a duplicate field")
+    return fields
+
+
 def load_replay_ties(integration):
     path = integration / "REPLAY-TIES.json"
     data = path.read_bytes()
-    criteria = json.loads((integration / "CRITERIA.json").read_bytes())
+    criteria = json.loads((integration / "CRITERIA.json").read_bytes(),
+                          object_pairs_hook=unique_replay_fields)
     pin = criteria["replayPins"].get(f"integration/{integration.name}/{path.name}")
     if hashlib.sha256(data).hexdigest() != pin:
         raise ValueError("Tapir score ties do not match the pinned source")
-    ties = json.loads(data)
+    ties = json.loads(data, object_pairs_hook=unique_replay_fields)
     additions = {(part, tuple(active)): (criterion, winner)
                  for part, active, criterion, winner in ties["vertexAdditions"]}
     growth = {faces: (0, winner) for faces, winner in ties["sectionGrowth"]}
