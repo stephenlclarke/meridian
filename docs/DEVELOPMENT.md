@@ -85,7 +85,9 @@ Require approval for all external contributors in the repository's Actions setti
 2. Merge and resolve the entire batch locally. Run the MacBook and Linux guest lanes in parallel when capacity allows. Run native Windows checks on the Dell. Record the tested commit and run the local Sonar gate before advancing local main.
 3. When publishing, open or update one integration PR for the qualified batch. Run GitHub CI on that combined commit. Keep the original PRs and their branch bases until the batch lands and the published main gate passes.
 
-GitHub runs the full Linux Python suite in the required Coverage reports job. The macOS and Windows Rust jobs still run their own Python suite. This removes one duplicate Linux Python run from each full GitHub run.
+GitHub runs formatting once on Linux. Strict all-targets Clippy covers the compiler checks. The Linux native coverage job records its Clippy JSON, and macOS and Windows keep strict Clippy for their own targets. The macOS and Windows Python jobs keep the ordinary tests and reduce the expensive [hull replays](../.github/scripts/python_ci_suite.py). Both check the complete hull measurement pin inventory in the native checkout and replay the archived geometry family plus Serval, Zebu, Rabbit Explorer and both Tapir hulls byte for byte. Windows runs the Hull Studio tests in its minimum-Python and Sonar coverage steps.
+
+The full Linux Python suite runs in four independent coverage jobs with shallow checkouts. Only the shard that runs the historical geometry verifier fetches its pinned archive. Ordinary modules run once, while each hull measurement shard validates every replay CLI and expected receipt and runs its own share of the byte comparisons. A separate job records instrumented Rust, the native window, Hull Studio HTTP coverage and branding coverage. The required Coverage reports job checks all producers and combines their raw data before Sonar imports it on main. Each producer retains an attempt-specific artifact and passes its immutable ID to the jobs that consume it.
 
 ## Review and integration
 
@@ -143,16 +145,7 @@ Changes confined to `docs/meridian/` run documentation checks and acknowledge
 the required Rust checks without building. Coverage and main SonarQube wait for
 the next change that requires a build. Mixed changes and manually dispatched
 coverage runs retain their normal checks.
-For a coverage timing trial, dispatch CI twice on the same commit with
-`coverage_trial=serial` and `coverage_trial=parallel`. Each trial runs only
-the Coverage reports job. The parallel schedule uses one runner and a second
-checkout for the Python suite. Compare test counts, LCOV and Python XML covered
-lines, job time and queue time before adopting a faster schedule. Full CI
-uses the parallel schedule. In a paired trial, collection fell from 53m00s
-to 44m54s. Both runs exercised the same tests and covered the same Python
-and Rust lines. The native frame hit counts varied. The runner image revisions
-also differed. See the [serial run](https://github.com/stephenlclarke/meridian/actions/runs/45843663640)
-and [parallel run](https://github.com/stephenlclarke/meridian/actions/runs/45843658736).
+Dispatch [Native coverage and timing trials](../.github/workflows/coverage-native.yml) on the same commit with `schedule=serial` or `schedule=parallel` to compare the two historical single-runner schedules. Each trial runs the Rust and native renderer coverage job with the full Python suite. The parallel trial uses a second checkout for Python. The normal CI run uses independent Python shards and publishes the required Coverage reports check. Compare test identities, LCOV and Python XML covered lines, job time and queue time when changing the schedule. In the original single-runner trial, collection fell from 53m00s to 44m54s with the same covered Python and Rust lines. The native frame hit counts and runner image revisions varied. See the [serial run](https://github.com/stephenlclarke/meridian/actions/runs/45843663640) and [parallel run](https://github.com/stephenlclarke/meridian/actions/runs/45843658736).
 
 ### Recovering a hosted macOS allocation failure
 
