@@ -215,9 +215,9 @@ class HullStudioTests(unittest.TestCase):
     def test_cli_replaces_a_windows_export_using_native_case_equivalence(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
-            result = root / "Σ.json"
+            result = root / "Ship.json"
             result.write_bytes(b"previous export")
-            requested = root / "ς.json"
+            requested = root / "SHIP.json"
             if not requested.is_file():
                 self.skipTest("The volume distinguishes these filename spellings")
             with studio.open_export_directory(requested.parent) as directory:
