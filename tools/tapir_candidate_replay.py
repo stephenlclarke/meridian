@@ -289,6 +289,22 @@ def retained_witnesses(archive, exact_parts):
     return witnesses
 
 
+def load_replay_ties(integration):
+    path = integration / "REPLAY-TIES.json"
+    data = path.read_bytes()
+    criteria = json.loads((integration / "CRITERIA.json").read_bytes())
+    pin = criteria["replayPins"].get(f"integration/{integration.name}/{path.name}")
+    if hashlib.sha256(data).hexdigest() != pin:
+        raise ValueError("Tapir score ties do not match the pinned source")
+    ties = json.loads(data)
+    additions = {(part, tuple(active)): (criterion, winner)
+                 for part, active, criterion, winner in ties["vertexAdditions"]}
+    growth = {faces: (0, winner) for faces, winner in ties["sectionGrowth"]}
+    if len(additions) != len(ties["vertexAdditions"]) or len(growth) != len(ties["sectionGrowth"]):
+        raise ValueError("Tapir score ties contain a duplicate decision")
+    return additions, growth
+
+
 def replay_candidate(*, label, hull_id, scale, source_sha256, owner_sha256, original_path, integration):
     resource = (original_path / "resource.toml").read_bytes()
     owner = (integration / "ORIGINAL-OWNERSHIP.json").read_bytes()
@@ -302,10 +318,7 @@ def replay_candidate(*, label, hull_id, scale, source_sha256, owner_sha256, orig
     sections = [section(original,part) for part in parts]
     collars = {index:collar_section(sections[index]) for index in COLLARS}
     archive = constrain_collars(original, collars, archive, scale, label)
-    ties = json.loads((integration / "REPLAY-TIES.json").read_bytes())
-    additions = {(part, tuple(active)): (criterion, winner)
-                 for part, active, criterion, winner in ties["vertexAdditions"]}
-    growth = {faces: (0, winner) for faces, winner in ties["sectionGrowth"]}
+    additions, growth = load_replay_ties(integration)
     selected = shape_budget(sections, parts, archive, collars, scale, additions, growth)
     output, bindings, detached, exact_parts = build_candidate(original, parts, sections, collars, selected, scale, hull_id)
     witnesses = retained_witnesses(archive, exact_parts)
