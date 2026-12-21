@@ -197,6 +197,13 @@ class HullStudioTests(unittest.TestCase):
                         studio.export_destination(requested)
             self.assertEqual(list(root.iterdir()), [])
 
+    @unittest.skipUnless(os.name == "nt", "Requires Windows file names")
+    def test_cli_export_refuses_reserved_windows_names(self):
+        for requested in ("NUL.json", "ship.json:stream"):
+            with self.subTest(requested=requested):
+                with self.assertRaisesRegex(studio.argparse.ArgumentTypeError, "ordinary Windows filename"):
+                    studio.export_destination(requested)
+
     def test_cli_export_refuses_links(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
@@ -248,6 +255,19 @@ class HullStudioTests(unittest.TestCase):
             self.assertEqual(list(published.parent.iterdir()), [published])
             if os.name != "nt":
                 self.assertEqual(list(output.iterdir()), [])
+
+    def test_cli_export_preserves_the_previous_file_when_atomic_replace_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            result = root / "result.json"
+            result.write_bytes(b"previous export")
+            replace = "windows_export.rename_file" if os.name == "nt" else "os.replace"
+            with studio.open_export_directory(root) as directory:
+                with mock.patch(replace, side_effect=OSError("Publication refused")):
+                    with self.assertRaisesRegex(OSError, "Publication refused"):
+                        studio.write_export(result, directory, b"new export")
+            self.assertEqual(result.read_bytes(), b"previous export")
+            self.assertEqual(list(root.iterdir()), [result])
 
     @unittest.skipIf(os.name == "nt", "Windows holds the working directory open")
     def test_relative_export_uses_the_working_directory_after_it_moves(self):

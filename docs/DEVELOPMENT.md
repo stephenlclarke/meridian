@@ -53,6 +53,8 @@ make ci-local PYTHON=python
 
 The MacBook runs documentation lint, Rust format, all-target check, workspace tests, strict Clippy, Python coverage, Hull Studio JavaScript coverage and native Medusa raster coverage. Hull Studio writes its LCOV report to `coverage/hull-studio.lcov`. The Python lane prints its report directory under `coverage/`. That directory contains the test log, raw coverage data and XML.
 
+The Windows CI job measures Hull Studio's native file publication during its existing desktop test lane. The main Sonar scan reads that report alongside the Linux Python coverage and native renderer reports.
+
 Recreate the raster report with `make branding-coverage PYTHON=python`. This uses Clang and its matching LLVM tools and saves `coverage/branding-sonar.xml` alongside `coverage/branding-sonar-llvm.lcov`. To import the raster measurements in a local coverage-enabled scan of committed main, add `-Dsonar.coverageReportPaths="$PWD/coverage/branding-sonar.xml"` to the scanner arguments. Hosted main CI supplies the same option after generating the report.
 
 Run Linux on the MacBook in a dedicated Ubuntu Lima guest with host mounts and SSH agent forwarding disabled. Provision the pinned Rust toolchain with LLVM tools, cargo-llvm-cov 0.9.1, Coverage.py 7.17.3 and the Ubuntu build and X11 packages in the [CI workflow](../.github/workflows/ci.yml). Fill the guest's Cargo cache with `cargo fetch --locked` during setup. Set `CI_LINUX_PYTHON` to the Python executable in the guest's coverage environment if it differs from `python3`.

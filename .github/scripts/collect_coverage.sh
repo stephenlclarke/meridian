@@ -71,5 +71,6 @@ case "${COVERAGE_SCHEDULE:?}" in
 esac
 
 "$PYTHON" -m coverage combine
-"$PYTHON" -m coverage xml -o coverage/python.xml
+# This backend runs in the Windows job and supplies its own measured report.
+"$PYTHON" -m coverage xml --omit='*/windows_export.py' -o coverage/python.xml
 "$PYTHON" -m coverage report tools/measure_goshawk_surface_fit.py

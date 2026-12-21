@@ -1,7 +1,7 @@
 """Edit, validate and export Meridian ship definitions on this computer."""
 
 import argparse
-from contextlib import contextmanager, ExitStack
+from contextlib import contextmanager
 import json
 import os
 import stat
@@ -293,6 +293,8 @@ def export_destination(raw):
     requested = Path(raw)
     if not requested.name or ".." in requested.parts:
         raise argparse.ArgumentTypeError("Studio export requires a file path without parent traversal")
+    if os.name == "nt" and os.path.isreserved(requested.name):
+        raise argparse.ArgumentTypeError("Studio export requires an ordinary Windows filename")
     try:
         if requested.is_absolute():
             # Recognise the macOS system alias without trusting TMPDIR.
@@ -315,43 +317,11 @@ def export_destination(raw):
 
 
 @contextmanager
-def keep_windows_export_directory(parent):
-    from ctypes import WinDLL, WinError, c_void_p
-    from ctypes import wintypes
-
-    kernel = WinDLL("kernel32", use_last_error=True)
-    open_directory = kernel.CreateFileW
-    open_directory.argtypes = (
-        wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, c_void_p,
-        wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE,
-    )
-    open_directory.restype = wintypes.HANDLE
-    close = kernel.CloseHandle
-    close.argtypes = (wintypes.HANDLE,)
-    close.restype = wintypes.BOOL
-    traverse = 0x20  # FILE_TRAVERSE participates in sharing checks without listing the directory.
-    share_read_and_write = 3  # Allow publication while denying replacement of the directory itself.
-    open_existing = 3
-    directory_without_following_reparse = 0x02200000  # BACKUP_SEMANTICS | OPEN_REPARSE_POINT
-
-    with ExitStack() as handles:
-        for directory in (*reversed(parent.parents), parent):
-            handle = open_directory(
-                os.fspath(directory), traverse, share_read_and_write, None,
-                open_existing, directory_without_following_reparse, None,
-            )
-            if handle == c_void_p(-1).value:
-                raise WinError()
-            handles.callback(close, handle)
-            if directory.lstat().st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
-                raise ValueError("Studio export refuses directory redirects")
-        yield None
-
-
-@contextmanager
 def open_export_directory(parent):
     if os.name == "nt":
-        with keep_windows_export_directory(parent.absolute()) as directory:
+        from windows_export import open_directory
+
+        with open_directory(parent.absolute()) as directory:
             yield directory
         return
 
@@ -372,9 +342,11 @@ def open_export_directory(parent):
 def write_export(destination, directory, payload):
     temporary = f".meridian-{uuid4().hex}.tmp"
     target = destination.name
-    if directory is None:
-        temporary = destination.with_name(temporary)
-        target = destination
+    if os.name == "nt":
+        from windows_export import publish
+
+        publish(directory, temporary, target, payload)
+        return
     try:
         existing = os.stat(target, dir_fd=directory, follow_symlinks=False)
     except FileNotFoundError:
@@ -382,7 +354,7 @@ def write_export(destination, directory, payload):
     else:
         if not stat.S_ISREG(existing.st_mode):
             raise ValueError("Studio export refuses to replace a symbolic link or non-file")
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
     descriptor = os.open(temporary, flags, mode=0o600, dir_fd=directory)
     try:
         with os.fdopen(descriptor, "wb") as stream:
