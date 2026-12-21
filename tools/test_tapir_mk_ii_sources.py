@@ -6,10 +6,14 @@ import unittest
 from unittest.mock import patch
 
 import prepare_tapir_mk_ii as prep
+import rebuild_tapir_mk_ii as rebuild
 import verify_tapir_mk_ii as proof
 
 
 class TapirMkIISources(unittest.TestCase):
+    def test_rebuild_matches_pinned_collision_and_overlaps(self):
+        rebuild.main()
+
     def test_pinned_originals_and_distinct_candidate(self):
         provenance, inputs, _, models, parts = prep.load_source()
         for name, data in inputs.items():

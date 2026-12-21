@@ -17,6 +17,10 @@ from measure_banteng_geometry import section, solid
 from verify_eagle_cruiser_geometry import inside_y
 
 BUDGET = 512
+# Qhull and BLAS differ by a few ulps on the pinned macOS and Ubuntu wheels.
+# This bound applies to score ranking. Contact tests still use their specified clearance.
+SCORE_ROUNDOFF = 1e-12
+SHUTTLE_CASING = "engine_pair/positive side/propulsion casing"
 
 
 def model_parts(model, label):
@@ -77,24 +81,39 @@ def minimize(points, witnesses, ids):
                 choices.append(score)
         if not choices:
             break
-        _, ids = min(choices)
+        best = min(score for score, _ in choices)
+        ids = min(indices for score, indices in choices if score <= best + SCORE_ROUNDOFF)
     return ids
 
 
-def choose_addition(points, indices, options, required):
-    remaining = [i for i in options if i not in indices]
-    if not remaining:
-        return None
-    best = None
-    for index in remaining:
+def score_winner(scores, recorded_tie=None):
+    """Rank real scores in priority order and certify any recorded choice."""
+    if not scores:
+        raise ValueError("Tapir rebuild has no eligible candidate")
+    candidates = list(scores)
+    for criterion in range(len(scores[candidates[0]])):
+        best = min(scores[index][criterion] for index in candidates)
+        candidates = [index for index in candidates
+                      if scores[index][criterion] <= best + SCORE_ROUNDOFF]
+        if recorded_tie is not None and criterion == recorded_tie[0]:
+            winner = recorded_tie[1]
+            if len(candidates) < 2 or winner not in candidates:
+                raise ValueError(f"Recorded Tapir choice {winner} is outside its score tie")
+            return winner
+    if recorded_tie is not None:
+        raise ValueError("Recorded Tapir tie has an unknown score criterion")
+    return min(candidates)
+
+
+def choose_addition(points, indices, options, required, recorded_tie):
+    scores = {}
+    for index in (i for i in options if i not in indices):
         ids = sorted([*indices, index])
         hull = hull_of(points, ids)
         error = np.maximum(plane_distance(points,hull),0)
         missing = np.maximum(plane_distance(required,hull)+.0001,0) if len(required) else []
-        score = (max(missing,default=0.), float(max(error)), float(np.mean(error**2)), index)
-        if best is None or score < best[0]:
-            best = (score, ids)
-    return best
+        scores[index] = (max(missing, default=0.), float(max(error)), float(np.mean(error**2)))
+    return sorted([*indices, score_winner(scores, recorded_tie)])
 
 
 COLLARS = (0,)
@@ -179,7 +198,7 @@ def constrain_collars(native, collars, archive, scale, label):
     return constraints
 
 
-def shape_budget(sections, parts, overlaps, collars, scale):
+def shape_budget(sections, parts, overlaps, collars, scale, additions, growth):
     required = defaultdict(list)
     for row in overlaps:
         for index in row["parts"]:
@@ -193,7 +212,8 @@ def shape_budget(sections, parts, overlaps, collars, scale):
         options = sorted(map(int,ConvexHull(points).vertices))
         ids = start_indices(points,options)
         while len(witnesses) and max(plane_distance(witnesses,hull_of(points,ids))) >= -.0001:
-            _, ids = choose_addition(points,ids,options,witnesses)
+            tie = additions.pop((index, tuple(ids)), None)
+            ids = choose_addition(points, ids, options, witnesses, tie)
         states[index] = [points, witnesses, options, minimize(points,witnesses,ids)]
     fixed = sum(part["faceCount"] for part in parts if part["index"] not in states and part["index"] not in collars)
     fixed += sum(len(row[1]) for row in collars.values())
@@ -202,19 +222,32 @@ def shape_budget(sections, parts, overlaps, collars, scale):
     print("minimum",faces(), {i:len(state[-1]) for i,state in states.items()},flush=True)
     assert faces() <= BUDGET, ("constraints require", faces())
     while faces() < BUDGET:
-        def worst(state):
-            points, _, _, ids = state
-            return max(plane_distance(points,hull_of(points,ids)))
-        growable = [i for i,state in states.items() if len(state[2])>len(state[3])]
-        index = max(growable, key=lambda i, worst=worst: worst(states[i]))
+        scores = {}
+        for index, (points, _, options, ids) in states.items():
+            if len(options) > len(ids):
+                scores[index] = (-max(plane_distance(points, hull_of(points, ids))),)
+        index = score_winner(scores, growth.pop(faces(), None))
         points, witnesses, options, ids = states[index]
-        _, ids = choose_addition(points, ids, options, witnesses)
-        states[index][3] = ids
+        tie = additions.pop((index, tuple(ids)), None)
+        states[index][3] = choose_addition(points, ids, options, witnesses, tie)
+    if additions or growth:
+        raise ValueError("Tapir rebuild did not reach all recorded score ties")
     print("faces", faces(), "selected sizes", {i:len(row[3]) for i,row in states.items()},flush=True)
     return {i:row[3] for i,row in states.items()}
 
 
-def build_candidate(original, parts, sections, collars, selected, scale):
+def rebuild_shuttle_casing(row, ids):
+    vertices, faces, materials, mappings = row
+    points = np.asarray(vertices)
+    # Centre the near-coplanar cap for Qhull and surface lookup. Keep the
+    # authored vertex coordinates when serialising the rebuilt casing.
+    origin = (points.min(axis=0) + points.max(axis=0)) / 2
+    centred = ((points - origin).tolist(), faces, materials, mappings)
+    _, patch, materials, mappings = rebuilt_section(centred, ids)
+    return [vertices[index] for index in ids], patch, materials, mappings
+
+
+def build_candidate(original, parts, sections, collars, selected, scale, hull_id):
     keys = ("vertices", "faces", "faceMaterials", "faceTextures")
     output = original | {key:[] for key in keys}
     bindings = []
@@ -225,7 +258,9 @@ def build_candidate(original, parts, sections, collars, selected, scale):
         if index in collars:
             derived = collars[index]
         elif ids is not None:
-            derived = rebuilt_section(row, ids)
+            rebuild = (rebuild_shuttle_casing if hull_id == "SH105" and part["name"] == SHUTTLE_CASING
+                       else rebuilt_section)
+            derived = rebuild(row, ids)
         else:
             derived = row
         vertices, faces, materials, mappings = derived
@@ -267,8 +302,12 @@ def replay_candidate(*, label, hull_id, scale, source_sha256, owner_sha256, orig
     sections = [section(original,part) for part in parts]
     collars = {index:collar_section(sections[index]) for index in COLLARS}
     archive = constrain_collars(original, collars, archive, scale, label)
-    selected = shape_budget(sections, parts, archive, collars, scale)
-    output, bindings, detached, exact_parts = build_candidate(original, parts, sections, collars, selected, scale)
+    ties = json.loads((integration / "REPLAY-TIES.json").read_bytes())
+    additions = {(part, tuple(active)): (criterion, winner)
+                 for part, active, criterion, winner in ties["vertexAdditions"]}
+    growth = {faces: (0, winner) for faces, winner in ties["sectionGrowth"]}
+    selected = shape_budget(sections, parts, archive, collars, scale, additions, growth)
+    output, bindings, detached, exact_parts = build_candidate(original, parts, sections, collars, selected, scale, hull_id)
     witnesses = retained_witnesses(archive, exact_parts)
     assert len(output["faces"]) == BUDGET
     print("retained",len(witnesses),"material subsets",detached,flush=True)
