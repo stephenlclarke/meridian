@@ -55,13 +55,40 @@ jobs:
       !cancelled() &&
       (github.event_name != 'workflow_dispatch' || inputs.coverage_trial == 'normal')
     name: Rust (${{ matrix.os }})
-    # Public PRs stay on GitHub runners. Use make ci-local for the MacBook lane.
-    runs-on: ${{ needs.changes.outputs.meridian_docs_only == 'true' && 'ubuntu-latest' || matrix.os }}
+    # The host verifies the run and job again before registering a one-job VM.
+    runs-on: >-
+      ${{ needs.changes.outputs.meridian_docs_only == 'true' && 'ubuntu-latest' ||
+          (matrix.os == 'macos-latest' &&
+           vars.MERIDIAN_MBP_RUNNER == 'enabled' &&
+           github.repository == 'stephenlclarke/meridian' &&
+           github.actor_id == '22142777' && github.triggering_actor == 'stephenlclarke' &&
+           ((github.event_name == 'pull_request' &&
+             github.event.pull_request.head.repo.full_name == github.repository &&
+             github.event.pull_request.user.id == 22142777 &&
+             github.event.pull_request.base.ref == 'main') ||
+            (github.event_name == 'push' && github.ref == 'refs/heads/main')) &&
+           fromJSON(format('["self-hosted","macOS","ARM64","meridian-mbp","meridian-{0}-{1}"]', github.run_id, github.run_attempt))) ||
+          matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
+      - name: Verify disposable macOS guest
+        if: runner.environment == 'self-hosted'
+        shell: bash
+        run: |
+          set -eu
+          test "$(uname -m)" = arm64
+          test "$(id -un)" = meridianci
+          test ! -e /Users/sclarke
+          test ! -e "/Volumes/My Shared Files"
+          test -z "${SSH_AUTH_SOCK:-}${GH_TOKEN:-}${GITHUB_TOKEN:-}"
+          if grep -qi virtiofs <<< "$(mount)" || sudo -n true 2>/dev/null; then
+            echo 'The Meridian guest has a shared filesystem or passwordless administrator access.' >&2
+            exit 1
+          fi
+          echo 'Verified the isolated Meridian macOS ARM64 guest.'
       - name: Acknowledge the docs-only change
         if: needs.changes.outputs.meridian_docs_only == 'true'
         run: printf '%s\n' 'Only docs/meridian changed. Documentation checks still run.'
@@ -78,9 +105,15 @@ jobs:
         run: python -B -m unittest tools.test_hull_studio -v
       # Coverage reports already runs the full Python suite on Linux.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os != 'Linux'
+        if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os != 'Linux' && runner.environment != 'self-hosted'
         with:
           python-version: '3.13'
+      - name: Activate Python in the disposable guest
+        if: runner.environment == 'self-hosted'
+        shell: bash
+        run: |
+          /opt/meridian-ci/bin/python3.13 -m venv "$RUNNER_TEMP/meridian-python"
+          printf '%s\n' "$RUNNER_TEMP/meridian-python/bin" >> "$GITHUB_PATH"
       - name: Install pinned Windows Python test and coverage dependencies
         if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os == 'Windows'
         run: |
