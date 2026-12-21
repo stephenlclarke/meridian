@@ -50,6 +50,14 @@ def verify_source(project, manifest):
                  'crates/meridian-geometry/integration/WHOLE-FIVE-CRITERIA.json']
     if any(name not in files for name in required):
         raise ValueError('Source binding misses harness/library/input or workspace files')
+    verify_source_paths(project, files)
+    helper = project / 'crates/meridian-geometry/tools/run_original_five.py'
+    if helper.resolve() != Path(__file__).resolve():
+        raise ValueError('Execute the helper from the verified frozen source')
+    return head, tree
+
+
+def verify_source_paths(project, files):
     for name, pin in files.items():
         relative = Path(name)
         if relative.is_absolute() or '..' in relative.parts:
@@ -60,11 +68,6 @@ def verify_source(project, manifest):
         expected = pin['sha256'] if isinstance(pin, dict) else pin
         if digest(path) != expected:
             raise ValueError('Source binding mismatch: ' + name)
-    helper = project / 'crates/meridian-geometry/tools/run_original_five.py'
-    if helper.resolve() != Path(__file__).resolve():
-        raise ValueError('Execute the helper from the verified frozen source')
-    return head, tree
-
 
 def verify_original_exports(project):
     fixtures = project / 'crates/meridian-geometry/fixtures'
@@ -88,20 +91,7 @@ def check_guard_refusal(row, charged):
         raise ValueError('Rust terminal guard refusal lacks its rejection snapshot')
     if rejection.get('source') != row['failure']['source']:
         raise ValueError('Rust terminal guard snapshot names a different source')
-    limits = rejection['activeLimits']
-    values = [rejection[key] for key in (
-        'operationBase', 'storageBase', 'operationsBefore', 'operationsAfter',
-        'attemptedOperations', 'retainedBeforeCleanup', 'attemptedScratch')]
-    values += [limits['operations'], limits['storageMemberships']]
-    if any(type(value) is not int or value < 0 for value in values):
-        raise ValueError('Rust terminal guard measurements must be non-negative integers')
-    operation_base, storage_base, before, after, attempt, retained, scratch, ops, storage = values
-    if operation_base + ops != 2000000 or storage_base + storage != 100000:
-        raise ValueError('Rust terminal snapshot changed the remaining allowance')
-    if operation_base + after != charged:
-        raise ValueError('Rust terminal snapshot operations differ from its case total')
-    if retained > storage or storage_base + retained > row['peakAdmittedReservationMemberships']:
-        raise ValueError('Rust terminal guard snapshot exceeds admitted storage')
+    _, storage_base, before, after, attempt, retained, scratch, ops, storage = verified_rejection_fields(row, rejection, charged)
     if kind == 'Operations':
         if not before <= ops < after == before + attempt or scratch != 0:
             raise ValueError('Rust terminal operation refusal did not cross its work limit')
@@ -113,82 +103,33 @@ def check_guard_refusal(row, charged):
             raise ValueError('Rust terminal storage refusal did not cross its storage limit')
 
 
+def verified_rejection_fields(row, rejection, charged):
+    limits = rejection['activeLimits']
+    values = [rejection[key] for key in (
+        'operationBase', 'storageBase', 'operationsBefore', 'operationsAfter',
+        'attemptedOperations', 'retainedBeforeCleanup', 'attemptedScratch')]
+    values += [limits['operations'], limits['storageMemberships']]
+    if any(type(value) is not int or value < 0 for value in values):
+        raise ValueError('Rust terminal guard measurements must be non-negative integers')
+    operation_base, storage_base, _, after, _, retained, _, ops, storage = values
+    if operation_base + ops != 2000000 or storage_base + storage != 100000:
+        raise ValueError('Rust terminal snapshot changed the remaining allowance')
+    if operation_base + after != charged:
+        raise ValueError('Rust terminal snapshot operations differ from its case total')
+    if retained > storage or storage_base + retained > row['peakAdmittedReservationMemberships']:
+        raise ValueError('Rust terminal guard snapshot exceeds admitted storage')
+    return values
+
+
 def validate_terminal(terminal, code, exports):
     names = ('bound_original_decode', 'original_construction', 'source_and_affine_fields',
              'complete_facet_certificates', 'closed_topology_and_limits')
     ids = ('SH010', 'SH011', 'SH016', 'SH017', 'SH166')
     if terminal['declaredBodies'] != 25 or [row['id'] for row in terminal['cases']] != list(ids):
         raise ValueError('Rust terminal changed declared cases or body count')
-    counts = dict.fromkeys(('PASS', 'REFUSED', 'FAIL', 'UNRUN'), 0)
+    counts = {'PASS': 0, 'REFUSED': 0, 'FAIL': 0, 'UNRUN': 0}
     for row in terminal['cases']:
-        expected_limits = dict(operations=2000000, storageMemberships=100000, rationalBits=4096, triangles=512)
-        if row.get('limits') != expected_limits:
-            raise ValueError('Rust terminal changed a frozen case limit')
-        if [body['name'] for body in row['bodies']] != list(names):
-            raise ValueError('Rust terminal changed per-case criteria')
-        statuses = [body['status'] for body in row['bodies']]
-        charged = 0
-        body_peak = 0
-        for body in row['bodies']:
-            if body['status'] not in counts or body['sourceAsset'] != row['id']:
-                raise ValueError('Rust terminal body identity or status mismatch')
-            if body['sourceInputSHA256'] != exports[row['id']]:
-                raise ValueError('Rust terminal body changed bound original input')
-            counts[body['status']] += 1
-            delta, peak = body['chargedOperationDelta'], body['peakStorageAtBodyTerminal']
-            if body['status'] == 'UNRUN':
-                if delta is not None or peak is not None:
-                    raise ValueError('Rust terminal reports measurements for an unrun body')
-                continue
-            if type(delta) is not int or type(peak) is not int or min(delta, peak) < 0:
-                raise ValueError('Rust terminal body measurements must be non-negative integers')
-            charged += delta
-            body_peak = max(body_peak, peak)
-            if body['status'] == 'PASS' and (charged > 2000000 or peak > 100000):
-                raise ValueError('Rust terminal body passed beyond its declared resource limits')
-        if type(row['operations']) is not int or row['operations'] != charged:
-            raise ValueError('Rust terminal case operations differ from its body measurements')
-        for index, status in enumerate(statuses):
-            if status != 'PASS' and any(value != 'UNRUN' for value in statuses[index+1:]):
-                raise ValueError('Rust terminal ran checks after a failed dependency')
-        failures = [status for status in statuses if status in ('FAIL', 'REFUSED')]
-        failure = row.get('failure')
-        if failures:
-            if len(failures) != 1 or not isinstance(failure, dict):
-                raise ValueError('Rust terminal failed body lacks one typed failure')
-            guard_kinds = ('Operations', 'Storage', 'Rational', 'TriangleLimit')
-            semantic_kinds = ('InvalidInput', 'Degenerate', 'ConflictingFields', 'NonManifold',
-                              'UncertifiedContact', 'InvalidWitness')
-            kind = failure.get('kind')
-            if kind not in guard_kinds + semantic_kinds:
-                raise ValueError('Rust terminal failure kind is missing or unknown')
-            expected_status = 'REFUSED' if kind in guard_kinds else 'FAIL'
-            if failures[0] != expected_status:
-                raise ValueError('Rust terminal typed failure disagrees with body status')
-            if type(failure.get('operationsAtRefusal')) is not int or failure['operationsAtRefusal'] != charged:
-                raise ValueError('Rust terminal failure operations disagree with its case total')
-            if charged > 2000000 and kind != 'Operations':
-                raise ValueError('Rust terminal exceeded operations without operation refusal')
-            check_guard_refusal(row, charged)
-        elif failure is not None or any(status != 'PASS' for status in statuses):
-            raise ValueError('Rust terminal incomplete case lacks a typed failure')
-        if row['completeCandidateReturned'] != (statuses[1] == 'PASS'):
-            raise ValueError('Rust terminal candidate disagrees with construction')
-        if row['allCandidateChecksPassed'] != all(value == 'PASS' for value in statuses):
-            raise ValueError('Rust terminal candidate-check summary mismatch')
-        attempted = row['peakStorageMemberships']
-        admitted = row['peakAdmittedReservationMemberships']
-        retained = row['retainedBudgetMembershipsAtTerminal']
-        if any(type(value) is not int for value in (attempted, admitted, retained)):
-            raise ValueError('Rust terminal storage counters must be exact integers')
-        if not 0 <= retained <= admitted <= min(attempted, 100000):
-            raise ValueError('Rust terminal confuses admitted storage with a refused attempt')
-        if attempted != body_peak:
-            raise ValueError('Rust terminal case peak differs from its body measurements')
-        if attempted > 100000 and (failure is None or failure['kind'] != 'Storage'):
-            raise ValueError('Rust terminal exceeded storage without storage refusal')
-        if row['fleetAdmission']:
-            raise ValueError('Rust terminal grants fleet admission')
+        validate_terminal_case(row, names, exports, counts)
     for status, key in [('PASS', 'bodiesPass'), ('REFUSED', 'bodiesRefused'),
                         ('FAIL', 'bodiesFail'), ('UNRUN', 'bodiesUnrun')]:
         if terminal[key] != counts[status]:
@@ -201,6 +142,103 @@ def validate_terminal(terminal, code, exports):
         raise ValueError('Rust process status disagrees with case outcomes')
     if terminal['all171Accepted'] or terminal['nativeAcceptance']:
         raise ValueError('Rust terminal grants broader acceptance')
+
+
+def validate_terminal_case(row, names, exports, counts):
+    expected_limits = {'operations': 2000000, 'storageMemberships': 100000, 'rationalBits': 4096, 'triangles': 512}
+    if row.get('limits') != expected_limits:
+        raise ValueError('Rust terminal changed a frozen case limit')
+    if [body['name'] for body in row['bodies']] != list(names):
+        raise ValueError('Rust terminal changed per-case criteria')
+    statuses = [body['status'] for body in row['bodies']]
+    charged, body_peak = validate_terminal_bodies(row, exports, counts)
+    if type(row['operations']) is not int or row['operations'] != charged:
+        raise ValueError('Rust terminal case operations differ from its body measurements')
+    failure = validate_terminal_failure(row, statuses, charged)
+    validate_case_summary(row, statuses, failure, body_peak)
+
+
+def validate_terminal_bodies(row, exports, counts):
+    charged = 0
+    body_peak = 0
+    for body in row['bodies']:
+        if body['status'] not in counts or body['sourceAsset'] != row['id']:
+            raise ValueError('Rust terminal body identity or status mismatch')
+        if body['sourceInputSHA256'] != exports[row['id']]:
+            raise ValueError('Rust terminal body changed bound original input')
+        counts[body['status']] += 1
+        measurement = terminal_body_measurement(body)
+        if measurement is None:
+            continue
+        delta, peak = measurement
+        charged += delta
+        body_peak = max(body_peak, peak)
+        if body['status'] == 'PASS' and (charged > 2000000 or peak > 100000):
+            raise ValueError('Rust terminal body passed beyond its declared resource limits')
+    return charged, body_peak
+
+
+def terminal_body_measurement(body):
+    delta, peak = body['chargedOperationDelta'], body['peakStorageAtBodyTerminal']
+    if body['status'] == 'UNRUN':
+        if delta is not None or peak is not None:
+            raise ValueError('Rust terminal reports measurements for an unrun body')
+        return None
+    if type(delta) is not int or type(peak) is not int or min(delta, peak) < 0:
+        raise ValueError('Rust terminal body measurements must be non-negative integers')
+    return delta, peak
+
+
+def validate_terminal_failure(row, statuses, charged):
+    for index, status in enumerate(statuses):
+        if status != 'PASS' and any(value != 'UNRUN' for value in statuses[index+1:]):
+            raise ValueError('Rust terminal ran checks after a failed dependency')
+    failures = [status for status in statuses if status in ('FAIL', 'REFUSED')]
+    failure = row.get('failure')
+    if failures:
+        if len(failures) != 1 or not isinstance(failure, dict):
+            raise ValueError('Rust terminal failed body lacks one typed failure')
+        validate_typed_refusal(row, failures[0], failure, charged)
+    elif failure is not None or any(status != 'PASS' for status in statuses):
+        raise ValueError('Rust terminal incomplete case lacks a typed failure')
+    return failure
+
+
+def validate_typed_refusal(row, status, failure, charged):
+    guard_kinds = ('Operations', 'Storage', 'Rational', 'TriangleLimit')
+    semantic_kinds = ('InvalidInput', 'Degenerate', 'ConflictingFields', 'NonManifold',
+                      'UncertifiedContact', 'InvalidWitness')
+    kind = failure.get('kind')
+    if kind not in guard_kinds + semantic_kinds:
+        raise ValueError('Rust terminal failure kind is missing or unknown')
+    expected_status = 'REFUSED' if kind in guard_kinds else 'FAIL'
+    if status != expected_status:
+        raise ValueError('Rust terminal typed failure disagrees with body status')
+    if type(failure.get('operationsAtRefusal')) is not int or failure['operationsAtRefusal'] != charged:
+        raise ValueError('Rust terminal failure operations disagree with its case total')
+    if charged > 2000000 and kind != 'Operations':
+        raise ValueError('Rust terminal exceeded operations without operation refusal')
+    check_guard_refusal(row, charged)
+
+
+def validate_case_summary(row, statuses, failure, body_peak):
+    if row['completeCandidateReturned'] != (statuses[1] == 'PASS'):
+        raise ValueError('Rust terminal candidate disagrees with construction')
+    if row['allCandidateChecksPassed'] != all(value == 'PASS' for value in statuses):
+        raise ValueError('Rust terminal candidate-check summary mismatch')
+    attempted = row['peakStorageMemberships']
+    admitted = row['peakAdmittedReservationMemberships']
+    retained = row['retainedBudgetMembershipsAtTerminal']
+    if any(type(value) is not int for value in (attempted, admitted, retained)):
+        raise ValueError('Rust terminal storage counters must be exact integers')
+    if not 0 <= retained <= admitted <= min(attempted, 100000):
+        raise ValueError('Rust terminal confuses admitted storage with a refused attempt')
+    if attempted != body_peak:
+        raise ValueError('Rust terminal case peak differs from its body measurements')
+    if attempted > 100000 and (failure is None or failure['kind'] != 'Storage'):
+        raise ValueError('Rust terminal exceeded storage without storage refusal')
+    if row['fleetAdmission']:
+        raise ValueError('Rust terminal grants fleet admission')
 
 
 def exact_rational(value, *, coordinate=False):
@@ -463,6 +501,19 @@ def physical_contact_points(segments):
 
 
 def shell_contains(shell, point):
+    planes = shell_planes(shell, point)
+
+    # A direction must miss edges and faces coplanar with the starting point.
+    # On (1, n, n²), each face and its three edges can rule out at most eight n values.
+    for n in range(1, 8 * len(planes) + 2):
+        direction = (1, n, n * n)
+        parity = shell_ray_parity(planes, direction)
+        if parity is not None:
+            return parity
+    raise ValueError('Rust result shell containment could not be certified')
+
+
+def shell_planes(shell, point):
     planes = []
     for a, b, c in shell:
         ab, ac = subtract_points(b, a), subtract_points(c, a)
@@ -476,40 +527,42 @@ def shell_contains(shell, point):
                    for start, end in ((x, y), (y, z), (z, x))):
                 raise ValueError('Rust result contains touching closed shells')
         planes.append((ab, ac, offset, normal, distance))
+    return planes
 
-    # A direction must miss edges and faces coplanar with the starting point.
-    # On (1, n, n²), each face and its three edges can rule out at most eight n values.
-    for n in range(1, 8 * len(planes) + 2):
-        direction = (1, n, n * n)
-        hits = 0
-        for ab, ac, offset, normal, distance in planes:
-            denominator = -xyz_dot(normal, direction)
-            if denominator == 0 and distance == 0:
-                break
-            if denominator == 0 or distance * denominator <= 0:
-                continue
-            u = xyz_dot(offset, xyz_cross(direction, ac))
-            v = xyz_dot(direction, xyz_cross(offset, ab))
-            weights = (u * denominator, v * denominator, (denominator - u - v) * denominator)
-            if min(weights) < 0:
-                continue
-            if min(weights) == 0:
-                break
-            hits += 1
-        else:
-            return hits % 2 == 1
-    raise ValueError('Rust result shell containment could not be certified')
+
+def shell_ray_parity(planes, direction):
+    hits = 0
+    for ab, ac, offset, normal, distance in planes:
+        denominator = -xyz_dot(normal, direction)
+        if denominator == 0 and distance == 0:
+            return None
+        if denominator == 0 or distance * denominator <= 0:
+            continue
+        u = xyz_dot(offset, xyz_cross(direction, ac))
+        v = xyz_dot(direction, xyz_cross(offset, ab))
+        weights = (u * denominator, v * denominator, (denominator - u - v) * denominator)
+        if min(weights) < 0:
+            continue
+        if min(weights) == 0:
+            return None
+        hits += 1
+    return hits % 2 == 1
 
 
 def verify_shell_nesting(triangles):
-    neighbours = [[] for _ in triangles]
-    edges = {}
-    for index, (a, b, c) in enumerate(triangles):
-        for pair in ((a, b), (b, c), (c, a)):
-            neighbour = edges.setdefault(tuple(sorted(pair)), index)
-            if neighbour != index:
-                neighbours[index].append(neighbour)
-                neighbours[neighbour].append(index)
+    shells = connected_shells(triangles)
+    for shell, _ in shells:
+        point = shell[0][0]
+        depth = sum(shell_contains(other, point) for other, bounds in shells
+                    if other is not shell and all(low <= coordinate <= high
+                                                 for coordinate, (low, high) in zip(point, bounds, strict=True)))
+        volume = sum(map(signed_volume_term, shell))
+        if volume == 0 or (volume < 0) != (depth % 2 == 1):
+            raise ValueError('Rust result shell winding disagrees with its containment depth')
+
+
+def connected_shells(triangles):
+    neighbours = shell_neighbours(triangles)
     unseen = set(range(len(triangles)))
     shells = []
     while unseen:
@@ -524,15 +577,19 @@ def verify_shell_nesting(triangles):
                     pending.append(neighbour)
         vertices = [point for face in shell for point in face]
         shells.append((shell, bounds_xyz(vertices)))
+    return shells
 
-    for shell, _ in shells:
-        point = shell[0][0]
-        depth = sum(shell_contains(other, point) for other, bounds in shells
-                    if other is not shell and all(low <= coordinate <= high
-                                                 for coordinate, (low, high) in zip(point, bounds, strict=True)))
-        volume = sum(map(signed_volume_term, shell))
-        if volume == 0 or (volume < 0) != (depth % 2 == 1):
-            raise ValueError('Rust result shell winding disagrees with its containment depth')
+
+def shell_neighbours(triangles):
+    neighbours = [[] for _ in triangles]
+    edges = {}
+    for index, (a, b, c) in enumerate(triangles):
+        for pair in ((a, b), (b, c), (c, a)):
+            neighbour = edges.setdefault(tuple(sorted(pair)), index)
+            if neighbour != index:
+                neighbours[index].append(neighbour)
+                neighbours[neighbour].append(index)
+    return neighbours
 
 
 def verify_closed_surface(triangles):
@@ -542,6 +599,21 @@ def verify_closed_surface(triangles):
     for neighbours in sectors.values():
         verify_link(neighbours, boundary=False)
     verify_shell_nesting(triangles)
+
+
+def physical_witness(witness, cells, incidence, sectors, protected, require_source_region):
+    for point in protected - sectors.keys():
+        if any(all(cross2(a, b, point) >= 0 for a, b in
+                   zip(cell, cell[1:] + cell[:1], strict=True)) for cell in cells):
+            raise ValueError('Rust result witness lost a protected point')
+    physical = [tuple(evidence_points(segment, size=2)) for segment in witness['physicalSegments']]
+    for segment in physical:
+        require_source_region(segment)
+        for cell in cells:
+            clipped = clip_segment(segment, cell)
+            if clipped is not None:
+                verify_physical_segment(clipped, incidence, sectors)
+    return physical
 
 
 def certified_triangles(witness, source, originals, source_bounds):
@@ -556,6 +628,27 @@ def certified_triangles(witness, source, originals, source_bounds):
                for point in points for first, last in sides):
             raise ValueError('Rust result witness point lies outside its original facet')
 
+    cells, triangles = classified_witness_regions(witness, require_source_region)
+    incidence, sectors = triangle_incidence(triangles)
+    protected = {point for point in evidence_points(witness['protectedPoints'])}
+    require_source_region(protected)
+    physical = physical_witness(witness, cells, incidence, sectors, protected, require_source_region)
+    edges = {tuple(sorted(side)) for side in sides}
+    if not edges.issubset(tuple(sorted(segment)) for segment in physical):
+        raise ValueError('Rust result witness omitted a physical source edge')
+    if any(point not in protected for segment in physical for point in segment):
+        raise ValueError('Rust result witness omitted a protected physical endpoint')
+    domain = [a, b, c] if winding > 0 else [c, b, a]
+    expected_segments = source_physical_segments(source, originals, source_bounds, domain, axis)
+    if {tuple(sorted(segment)) for segment in physical} != expected_segments:
+        raise ValueError('Rust result physical segments disagree with original facet sections')
+    if protected != physical_contact_points(expected_segments):
+        raise ValueError('Rust result protected points disagree with original physical contacts')
+    verify_contact_stars(witness['contactStars'], incidence, sectors, protected)
+    return Counter(tuple(sorted(triangle)) for triangle in triangles)
+
+
+def classified_witness_regions(witness, require_source_region):
     cells = [evidence_points(cell, minimum=3) for cell in witness['classifiedCells']]
     expected = exact_rational(witness['twiceArea'])
     if expected <= 0 or not cells or any(twice_area(cell) <= 0 for cell in cells):
@@ -577,33 +670,7 @@ def certified_triangles(witness, source, originals, source_bounds):
                  for triangle in triangles for cell in cells)
     if shared != expected:
         raise ValueError('Rust result witness regions disagree')
-    incidence, sectors = triangle_incidence(triangles)
-    protected = set(evidence_points(witness['protectedPoints']))
-    require_source_region(protected)
-    for point in protected - sectors.keys():
-        if any(all(cross2(a, b, point) >= 0 for a, b in
-                   zip(cell, cell[1:] + cell[:1], strict=True)) for cell in cells):
-            raise ValueError('Rust result witness lost a protected point')
-    physical = [tuple(evidence_points(segment, size=2)) for segment in witness['physicalSegments']]
-    for segment in physical:
-        require_source_region(segment)
-        for cell in cells:
-            clipped = clip_segment(segment, cell)
-            if clipped is not None:
-                verify_physical_segment(clipped, incidence, sectors)
-    edges = {tuple(sorted(side)) for side in sides}
-    if not edges.issubset(tuple(sorted(segment)) for segment in physical):
-        raise ValueError('Rust result witness omitted a physical source edge')
-    if any(point not in protected for segment in physical for point in segment):
-        raise ValueError('Rust result witness omitted a protected physical endpoint')
-    domain = [a, b, c] if winding > 0 else [c, b, a]
-    expected_segments = source_physical_segments(source, originals, source_bounds, domain, axis)
-    if set(tuple(sorted(segment)) for segment in physical) != expected_segments:
-        raise ValueError('Rust result physical segments disagree with original facet sections')
-    if protected != physical_contact_points(expected_segments):
-        raise ValueError('Rust result protected points disagree with original physical contacts')
-    verify_contact_stars(witness['contactStars'], incidence, sectors, protected)
-    return Counter(tuple(sorted(triangle)) for triangle in triangles)
+    return cells, triangles
 
 
 def signed_volume_term(triangle):
@@ -636,6 +703,11 @@ def verify_candidate(source_file, mesh_file, witness_file):
     certificate = json.loads(witness_file.read_bytes())
     if volume <= 0 or exact_rational(certificate['exactVolume']) != volume:
         raise ValueError('Rust result exact volume disagrees with the candidate geometry')
+    validate_candidate_witnesses(certificate, emitted, originals, source_bounds)
+    verify_closed_surface(geometry)
+
+
+def validate_candidate_witnesses(certificate, emitted, originals, source_bounds):
     if not isinstance(certificate['witnesses'], list) or not certificate['witnesses']:
         raise ValueError('Rust result has no candidate witnesses')
     certified = {}
@@ -648,7 +720,6 @@ def verify_candidate(source_file, mesh_file, witness_file):
         certified[source] = certified_triangles(witness, source, originals, source_bounds)
     if emitted != certified:
         raise ValueError('Rust result candidate and witnesses disagree')
-    verify_closed_surface(geometry)
 
 
 def verify_result_files(project, results, terminal, binding_file):

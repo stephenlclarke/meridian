@@ -350,42 +350,12 @@ impl Session {
 
     pub fn command(&mut self, world: &mut World, action: Action) -> Result<String, String> {
         let chart_selection = if let Action::ChartTradeLesson(target) = action {
-            let berth = world
-                .current_dock_context()
-                .ok_or("Choose a destination at a main orbital")?;
-            if let Some(state) = world.navigation_trade_snapshot()
-                && let Some(attempt) = state.attempts.last().filter(|a| Some(a.id) == state.active)
-            {
-                if attempt.plan.is_some() {
-                    return Err(
-                        "The current trade lesson already has a confirmed destination.".into(),
-                    );
-                }
-                if attempt.issuing_dock.system() != berth.system() {
-                    return Err("Choose the trade destination at the issuing berth.".into());
-                }
-            }
-            Some((berth.system(), target))
+            Some((Self::chart_trade_origin(world)?, target))
         } else {
             None
         };
-        if matches!(action, Action::Review) && self.pending_trade.is_some() {
-            return Ok("Trade lesson review. Enter confirms and saves. B goes back.".into());
-        }
-        if matches!(action, Action::Review) && self.pending_flight.is_some() {
-            return Ok("Flight lesson review. Enter confirms and saves. B goes back.".into());
-        }
-        if self.pending_trade.take().is_some() && matches!(action, Action::Back) {
-            return Ok("Trade lesson review cancelled.".into());
-        }
-        if self.pending_defensive.take().is_some() && matches!(action, Action::Back) {
-            return Ok("Defensive flight review cancelled".into());
-        }
-        if self.pending_flight.take().is_some() && matches!(action, Action::Back) {
-            return Ok("Flight lesson review cancelled.".into());
-        }
-        if self.pending_practice.take().is_some() && matches!(action, Action::Back) {
-            return Ok("Practice review cancelled.".into());
+        if let Some(message) = self.pending_lesson_action(action) {
+            return Ok(message.into());
         }
         match action {
             Action::Emp(_)
@@ -401,19 +371,9 @@ impl Session {
             }
             Action::TradeLessonDetails
             | Action::MarketTradeLesson(_)
-            | Action::ChartTradeLesson(_) => {
-                self.invalidate();
-                if let Some(commodity) = crate::trade_lesson::confirmed_commodity(world) {
-                    self.selected_commodity = commodity;
-                } else if let Action::MarketTradeLesson(id) = action {
-                    self.selected_commodity = id;
-                }
-                if let Some(selection) = chart_selection {
-                    self.trade_destination = Some(selection);
-                }
-                self.show_trade_lesson = true;
-                Ok("Navigation and trade lesson. R reviews the next station action.".into())
-            }
+            | Action::ChartTradeLesson(_) => Ok(self
+                .browse_trade_lesson(world, action, chart_selection)
+                .into()),
             Action::DefensiveDetails => {
                 self.invalidate();
                 self.defensive_details = true;
@@ -567,29 +527,7 @@ impl Session {
                 .into())
             }
             Action::PreviousCommodity | Action::NextCommodity => {
-                let lesson = self.show_trade_lesson;
-                if lesson && let Some(commodity) = crate::trade_lesson::confirmed_commodity(world) {
-                    self.selected_commodity = commodity;
-                    return Ok("The confirmed lesson keeps its planned commodity.".into());
-                }
-                self.invalidate();
-                let order = CommodityId::display_order().map_err(crate::market::content_error)?;
-                let index = order
-                    .iter()
-                    .position(|id| *id == self.selected_commodity)
-                    .ok_or("Selected commodity is absent from the original market order")?;
-                let offset = if matches!(action, Action::NextCommodity) {
-                    1
-                } else {
-                    order.len() - 1
-                };
-                self.selected_commodity = order[(index + offset) % order.len()];
-                self.show_trade_lesson = lesson;
-                self.market_open = !lesson;
-                Ok(
-                    "Commodity selected; G buys one native unit, Shift+G sells one native unit."
-                        .into(),
-                )
+                self.move_market_selection(world, action)
             }
             Action::BuySelected | Action::SellSelected => {
                 self.invalidate();
@@ -641,6 +579,88 @@ impl Session {
                     .map_err(|e| e.to_string())
             }
         }
+    }
+
+    fn chart_trade_origin(world: &World) -> Result<SystemId, String> {
+        let berth = world
+            .current_dock_context()
+            .ok_or("Choose a destination at a main orbital")?;
+        if let Some(state) = world.navigation_trade_snapshot()
+            && let Some(attempt) = state.attempts.last().filter(|a| Some(a.id) == state.active)
+        {
+            if attempt.plan.is_some() {
+                return Err("The current trade lesson already has a confirmed destination.".into());
+            }
+            if attempt.issuing_dock.system() != berth.system() {
+                return Err("Choose the trade destination at the issuing berth.".into());
+            }
+        }
+        Ok(berth.system())
+    }
+
+    fn pending_lesson_action(&mut self, action: Action) -> Option<&'static str> {
+        if matches!(action, Action::Review) && self.pending_trade.is_some() {
+            return Some("Trade lesson review. Enter confirms and saves. B goes back.");
+        }
+        if matches!(action, Action::Review) && self.pending_flight.is_some() {
+            return Some("Flight lesson review. Enter confirms and saves. B goes back.");
+        }
+        // Leaving a review clears its opaque token even when the action is not Back.
+        if self.pending_trade.take().is_some() && matches!(action, Action::Back) {
+            return Some("Trade lesson review cancelled.");
+        }
+        if self.pending_defensive.take().is_some() && matches!(action, Action::Back) {
+            return Some("Defensive flight review cancelled");
+        }
+        if self.pending_flight.take().is_some() && matches!(action, Action::Back) {
+            return Some("Flight lesson review cancelled.");
+        }
+        if self.pending_practice.take().is_some() && matches!(action, Action::Back) {
+            return Some("Practice review cancelled.");
+        }
+        None
+    }
+
+    fn browse_trade_lesson(
+        &mut self,
+        world: &World,
+        action: Action,
+        chart_selection: Option<(SystemId, SystemId)>,
+    ) -> &'static str {
+        self.invalidate();
+        if let Some(commodity) = crate::trade_lesson::confirmed_commodity(world) {
+            self.selected_commodity = commodity;
+        } else if let Action::MarketTradeLesson(id) = action {
+            self.selected_commodity = id;
+        }
+        if let Some(selection) = chart_selection {
+            self.trade_destination = Some(selection);
+        }
+        self.show_trade_lesson = true;
+        "Navigation and trade lesson. R reviews the next station action."
+    }
+
+    fn move_market_selection(&mut self, world: &World, action: Action) -> Result<String, String> {
+        let lesson = self.show_trade_lesson;
+        if lesson && let Some(commodity) = crate::trade_lesson::confirmed_commodity(world) {
+            self.selected_commodity = commodity;
+            return Ok("The confirmed lesson keeps its planned commodity.".into());
+        }
+        self.invalidate();
+        let order = CommodityId::display_order().map_err(crate::market::content_error)?;
+        let index = order
+            .iter()
+            .position(|id| *id == self.selected_commodity)
+            .ok_or("Selected commodity is absent from the original market order")?;
+        let offset = if matches!(action, Action::NextCommodity) {
+            1
+        } else {
+            order.len() - 1
+        };
+        self.selected_commodity = order[(index + offset) % order.len()];
+        self.show_trade_lesson = lesson;
+        self.market_open = !lesson;
+        Ok("Commodity selected; G buys one native unit, Shift+G sells one native unit.".into())
     }
 
     fn append_mission_panel(&self, world: &World, lines: &mut Vec<String>) -> bool {

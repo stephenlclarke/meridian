@@ -4,7 +4,18 @@ import json
 import sys
 
 from prepare_aurochs import INTEGRATION, ORIGINAL, collision_inputs, encode_json, load_source, prepare, require
-from verify_eagle_cruiser_geometry import inside_y, separating_planes
+from hull_joint_replay import verify_overlap_joints
+from verify_eagle_cruiser_geometry import separating_planes
+
+
+def capsule_levels(model, parts):
+    levels = []
+    for index in (0, 5):
+        part = parts[index]
+        first = part["vertexStart"]
+        end = first + part["vertexCount"]
+        levels.append([Fraction(point[1]) for point in model["vertices"][first:end]])
+    return min(levels[1]) - max(levels[0])
 
 
 def verify():
@@ -37,25 +48,8 @@ def verify():
     contact = json.loads((INTEGRATION/"CANDIDATE-CONTACTS-AND-CLEARANCE.json").read_bytes())
     require(not contact["contacts"]["lost"] and not contact["contacts"]["unresolved"], "unresolved original Aurochs join")
     original, candidate = [row[0] for row in scaled[1:]]
-    contacts = set()
-    for bond in contact["contacts"]["retained"]:
-        a, b = bond["parts"]
-        verified = []
-        for model,parts,key in ((original,part_sets[1],"archivedOverlap"),
-                                (candidate,part_sets[2],"candidateOverlap")):
-            require([parts[i]["name"] for i in (a,b)] == bond["names"], "changed Aurochs joint identity")
-            witness = bond[key]
-            point = tuple(map(Fraction,witness["pointMetres"]))
-            parity = []
-            for part in (parts[a],parts[b]):
-                first = part["faceStart"]
-                end = first + part["faceCount"]
-                faces = [[tuple(map(Fraction,model["vertices"][i])) for i in row]
-                         for row in model["faces"][first:end]]
-                parity.append(list(inside_y(point,faces)))
-            verified.append(parity == witness["hitCountsAboveBelow"])
-        require(all(verified), "changed Aurochs original overlap")
-        contacts.add((a,b))
+    contacts = verify_overlap_joints(contact["contacts"]["retained"], original, candidate,
+                                     part_sets, "archivedOverlap", require, "Aurochs")
     require(contacts == {(0,12),(0,13),(0,14),(0,15),(0,16),(0,17),(1,16),(2,13),(5,10),(10,11),(12,13),(15,16)},
             "missing Aurochs original overlap witness")
     require(set(contact["routeClearanceMillimetres"]) == {"detailed","archivedNative","candidateNative"},
@@ -63,14 +57,6 @@ def verify():
     for routes in contact["routeClearanceMillimetres"].values():
         require(set(routes) == set(guarded) and all(isinstance(m,int) and m >= guarded[name] for name,m in routes.items()),
                 "changed Aurochs independent clearance")
-    def capsule_levels(model, parts):
-        levels = []
-        for index in (0, 5):
-            part = parts[index]
-            first = part["vertexStart"]
-            end = first + part["vertexCount"]
-            levels.append([Fraction(point[1]) for point in model["vertices"][first:end]])
-        return min(levels[1]) - max(levels[0])
 
     gaps = [capsule_levels(model, parts)
             for model, parts in zip((original, candidate), part_sets[1:], strict=True)]

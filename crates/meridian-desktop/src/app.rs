@@ -624,20 +624,7 @@ impl App {
                 .is_none_or(|panel| panel.title == "Commander details")
             && self.game.world.wayfarer_induction_offer().is_some()
         {
-            let review = self.game.world.review_wayfarer_induction();
-            let action = review.as_ref().ok().map(|r| r.action());
-            let result = review.as_ref().err().copied();
-            self.game.session.c08_review = review.ok();
-            let mut panel = crate::help::Panel::wayfarer_commission(action, result);
-            if let Some(ticks) = self.game.world.wayfarer_clinic_ticks_remaining() {
-                panel.lines.push(format!(
-                    "Sealed cooling unit: {} s of flight left.",
-                    ticks.div_ceil(60)
-                ));
-            }
-            self.help = Some(panel);
-            self.clear_held_input();
-            self.request_redraw();
+            self.open_wayfarer_induction_review();
             return true;
         }
         if self
@@ -645,90 +632,10 @@ impl App {
             .as_ref()
             .is_some_and(|p| p.title == crate::help::CHARTER_INQUIRY)
         {
-            if self.charter_review.is_none()
-                && !repeat
-                && code == KeyCode::KeyT
-                && self.game.world.charter_measured_receivers() == 3
-            {
-                let result = self.game.world.arm_charter_trial().map_or_else(
-                    |e| e,
-                    |()| "Trial armed. Sight receivers 1, 2 and 3 in order.",
-                );
-                let (_, mut panel) = self.game.charter_review_panel();
-                panel.lines.push(result.into());
-                self.help = Some(panel);
-            } else if self.charter_review.is_none()
-                && !repeat
-                && matches!(code, KeyCode::ArrowLeft | KeyCode::ArrowRight)
-                && self.game.world.charter_measured_receivers() == 3
-            {
-                let message = self
-                    .game
-                    .turn_charter_repeater(code == KeyCode::ArrowRight)
-                    .unwrap_or_else(|err| err);
-                let (_, mut panel) = self.game.charter_review_panel();
-                panel.lines.push(message);
-                self.help = Some(panel);
-            } else if !repeat && code == KeyCode::Enter {
-                if let Some(review) = self.charter_reception.take() {
-                    let result = self
-                        .game
-                        .confirm_charter_reception(review)
-                        .unwrap_or_else(|e| e);
-                    let (_, mut panel) = self.game.charter_review_panel();
-                    panel.lines.push(result);
-                    self.help = Some(panel);
-                    self.charter_reception = self.game.world.review_charter_reception().ok();
-                } else if let Some(review) = self.charter_review.take() {
-                    let message = self
-                        .game
-                        .confirm_charter(review)
-                        .unwrap_or_else(|error| error);
-                    self.help = Some(crate::help::Panel::charter_status(&message));
-                }
-            } else if !repeat && (code == KeyCode::Escape || journal || toggle) {
-                self.charter_review = None;
-                self.charter_reception = None;
-                self.help = None;
-                self.clear_held_input();
-            }
-            self.request_redraw();
+            self.route_charter_help(code, repeat, journal || toggle);
             return true;
         }
-        if let Some(panel) = &self.help {
-            if !repeat
-                && code == KeyCode::Enter
-                && panel.title == crate::help::WAYFARER_INDUCTION
-                && self.game.session.c08_review.is_some()
-            {
-                let result = self
-                    .game
-                    .confirm_wayfarer_commission()
-                    .unwrap_or_else(|error| error);
-                self.help = Some(crate::help::Panel::wayfarer_commission(None, Some(&result)));
-                self.request_redraw();
-                return true;
-            }
-            if !repeat && code == KeyCode::KeyN && panel.title == crate::help::FLIGHT_STATUS {
-                self.notice_placement = self.notice_placement.next();
-                self.help = Some(self.flight_status_panel());
-                self.request_redraw();
-                return true;
-            }
-            if !repeat
-                && code == KeyCode::KeyI
-                && panel.title.starts_with(crate::help::FLIGHT_CONTROLS)
-            {
-                self.help = Some(self.flight_status_panel());
-                self.request_redraw();
-                return true;
-            }
-            if !repeat && (toggle || journal || code == KeyCode::KeyH || code == KeyCode::Escape) {
-                self.help = None;
-                self.game.session.c08_review = None;
-                self.clear_held_input();
-                self.request_redraw();
-            }
+        if self.route_visible_help(code, repeat, journal || toggle) {
             return true;
         }
         if journal && self.game.playing() && self.xyzzy.is_none() {
@@ -748,6 +655,112 @@ impl App {
             return true;
         }
         false
+    }
+
+    fn open_wayfarer_induction_review(&mut self) {
+        let review = self.game.world.review_wayfarer_induction();
+        let action = review.as_ref().ok().map(|r| r.action());
+        let result = review.as_ref().err().copied();
+        self.game.session.c08_review = review.ok();
+        let mut panel = crate::help::Panel::wayfarer_commission(action, result);
+        if let Some(ticks) = self.game.world.wayfarer_clinic_ticks_remaining() {
+            panel.lines.push(format!(
+                "Sealed cooling unit: {} s of flight left.",
+                ticks.div_ceil(60)
+            ));
+        }
+        self.help = Some(panel);
+        self.clear_held_input();
+        self.request_redraw();
+    }
+
+    fn route_charter_help(&mut self, code: KeyCode, repeat: bool, close: bool) {
+        if self.charter_review.is_none()
+            && !repeat
+            && code == KeyCode::KeyT
+            && self.game.world.charter_measured_receivers() == 3
+        {
+            let result = self.game.world.arm_charter_trial().map_or_else(
+                |e| e,
+                |()| "Trial armed. Sight receivers 1, 2 and 3 in order.",
+            );
+            let (_, mut panel) = self.game.charter_review_panel();
+            panel.lines.push(result.into());
+            self.help = Some(panel);
+        } else if self.charter_review.is_none()
+            && !repeat
+            && matches!(code, KeyCode::ArrowLeft | KeyCode::ArrowRight)
+            && self.game.world.charter_measured_receivers() == 3
+        {
+            let message = self
+                .game
+                .turn_charter_repeater(code == KeyCode::ArrowRight)
+                .unwrap_or_else(|err| err);
+            let (_, mut panel) = self.game.charter_review_panel();
+            panel.lines.push(message);
+            self.help = Some(panel);
+        } else if !repeat && code == KeyCode::Enter {
+            if let Some(review) = self.charter_reception.take() {
+                let result = self
+                    .game
+                    .confirm_charter_reception(review)
+                    .unwrap_or_else(|e| e);
+                let (_, mut panel) = self.game.charter_review_panel();
+                panel.lines.push(result);
+                self.help = Some(panel);
+                self.charter_reception = self.game.world.review_charter_reception().ok();
+            } else if let Some(review) = self.charter_review.take() {
+                let message = self
+                    .game
+                    .confirm_charter(review)
+                    .unwrap_or_else(|error| error);
+                self.help = Some(crate::help::Panel::charter_status(&message));
+            }
+        } else if !repeat && (code == KeyCode::Escape || close) {
+            self.charter_review = None;
+            self.charter_reception = None;
+            self.help = None;
+            self.clear_held_input();
+        }
+        self.request_redraw();
+    }
+
+    fn route_visible_help(&mut self, code: KeyCode, repeat: bool, close: bool) -> bool {
+        let Some(panel) = &self.help else {
+            return false;
+        };
+        if !repeat
+            && code == KeyCode::Enter
+            && panel.title == crate::help::WAYFARER_INDUCTION
+            && self.game.session.c08_review.is_some()
+        {
+            let result = self
+                .game
+                .confirm_wayfarer_commission()
+                .unwrap_or_else(|error| error);
+            self.help = Some(crate::help::Panel::wayfarer_commission(None, Some(&result)));
+            self.request_redraw();
+            return true;
+        }
+        if !repeat && code == KeyCode::KeyN && panel.title == crate::help::FLIGHT_STATUS {
+            self.notice_placement = self.notice_placement.next();
+            self.help = Some(self.flight_status_panel());
+            self.request_redraw();
+            return true;
+        }
+        if !repeat && code == KeyCode::KeyI && panel.title.starts_with(crate::help::FLIGHT_CONTROLS)
+        {
+            self.help = Some(self.flight_status_panel());
+            self.request_redraw();
+            return true;
+        }
+        if !repeat && (close || code == KeyCode::KeyH || code == KeyCode::Escape) {
+            self.help = None;
+            self.game.session.c08_review = None;
+            self.clear_held_input();
+            self.request_redraw();
+        }
+        true
     }
 
     fn route_xyzzy(&mut self, code: KeyCode, repeat: bool) -> bool {
@@ -1025,99 +1038,9 @@ impl App {
 
     // Returns false for shared profile and window shortcuts handled by key().
     fn commander_key(&mut self, code: KeyCode) -> bool {
-        use meridian_core::ExtractionAction;
-        if let Some(review) = self.isolation_review {
-            match code {
-                KeyCode::Escape | KeyCode::KeyB => self.isolation_review = None,
-                KeyCode::Enter => match self.game.settle_isolation(review) {
-                    Ok(m) => {
-                        self.isolation_review = None;
-                        self.notice.set(m)
-                    }
-                    Err(e) => self.notice.warn(e),
-                },
-                _ => {}
-            }
-            return true;
-        }
-        if let Some(review) = self.pell_review {
-            match code {
-                KeyCode::Escape | KeyCode::KeyB => self.pell_review = None,
-                KeyCode::Enter => match self.game.settle_pell(review) {
-                    Ok(message) => {
-                        self.pell_review = None;
-                        self.notice.set(message)
-                    }
-                    Err(e) => self.notice.warn(e),
-                },
-                _ => {}
-            }
-            return true;
-        }
-        if let Some(review) = self.extraction_review {
-            match code {
-                KeyCode::Escape | KeyCode::KeyB => self.extraction_review = None,
-                KeyCode::Enter => match self.game.settle_extraction(review) {
-                    Ok(message) => {
-                        self.extraction_review = None;
-                        self.notice.set(message)
-                    }
-                    Err(reason) => self.notice.warn(reason),
-                },
-                _ => {}
-            }
-            return true;
-        }
         use meridian_core::SurveyAction;
-        if let Some(review) = self.survey_review {
-            match code {
-                KeyCode::Escape | KeyCode::KeyB => self.survey_review = None,
-                KeyCode::Enter => match self.game.settle_survey(review) {
-                    Ok(message) => {
-                        self.survey_review = None;
-                        self.notice.set(message)
-                    }
-                    Err(reason) => self.notice.warn(reason),
-                },
-                _ => {}
-            }
-            return true;
-        }
-        if let Some(review) = self.contribution_review {
-            match code {
-                KeyCode::KeyB | KeyCode::Escape => {
-                    self.contribution_review = None;
-                    self.notice
-                        .set("Contribution review closed. No credits transferred.".into());
-                }
-                KeyCode::Enter | KeyCode::KeyX => {
-                    let donate = code == KeyCode::Enter;
-                    match self.game.settle_contribution(review, donate) {
-                        Ok(message) => self.notice.set(message),
-                        Err(message) => self.notice.warn(message),
-                    }
-                    self.contribution_review = None;
-                }
-                _ => {}
-            }
-            return true;
-        }
-        if let Some(review) = &self.venn_review {
-            match code {
-                KeyCode::Escape | KeyCode::KeyB => {
-                    self.venn_review = None;
-                    self.notice = Notice::default();
-                }
-                KeyCode::Enter => {
-                    let message = self
-                        .game
-                        .accept_venn(review)
-                        .unwrap_or_else(|reason| reason);
-                    self.venn_review = None;
-                    self.notice.set(message);
-                }
-                _ => {}
-            }
+        if self.route_commander_active_contract(code) || self.route_commander_active_reception(code)
+        {
             return true;
         }
         if code == KeyCode::KeyR
@@ -1146,55 +1069,8 @@ impl App {
             return true;
         }
 
-        if self.game.playing() && !self.game.is_medusa_preview() {
-            use meridian_core::IsolationAction;
-            self.isolation_review = match code {
-                KeyCode::KeyV if self.modifiers.shift_key() => self
-                    .game
-                    .world
-                    .review_isolation(IsolationAction::Return)
-                    .or_else(|| self.game.world.review_isolation(IsolationAction::Borrow)),
-                KeyCode::KeyY if self.modifiers.shift_key() => {
-                    self.game.world.review_isolation(IsolationAction::EndUnpaid)
-                }
-                _ => None,
-            };
-            if self.isolation_review.is_some() {
-                self.notice = Notice::default();
-                return true;
-            }
-            self.pell_review = match code {
-                KeyCode::KeyJ => self
-                    .game
-                    .world
-                    .review_pell(meridian_core::PellAction::Receive)
-                    .or_else(|| {
-                        self.game
-                            .world
-                            .review_pell(meridian_core::PellAction::Accept)
-                    }),
-                KeyCode::KeyK => self
-                    .game
-                    .world
-                    .review_pell(meridian_core::PellAction::Cancel),
-                _ => None,
-            };
-            if self.pell_review.is_some() {
-                self.notice = Notice::default();
-                return true;
-            }
-            self.extraction_review = match code {
-                KeyCode::KeyM => self.game.world.next_extraction_review(),
-                KeyCode::KeyU => self
-                    .game
-                    .world
-                    .review_measured_extraction(ExtractionAction::Return),
-                _ => None,
-            };
-            if self.extraction_review.is_some() {
-                self.notice = Notice::default();
-                return true;
-            }
+        if self.route_commander_contract_offer(code) {
+            return true;
         }
         let action = match code {
             KeyCode::KeyY if !self.modifiers.shift_key() => self
@@ -1255,6 +1131,162 @@ impl App {
             _ => {}
         }
         true
+    }
+
+    fn route_commander_active_contract(&mut self, code: KeyCode) -> bool {
+        if let Some(review) = self.isolation_review {
+            match code {
+                KeyCode::Escape | KeyCode::KeyB => self.isolation_review = None,
+                KeyCode::Enter => match self.game.settle_isolation(review) {
+                    Ok(m) => {
+                        self.isolation_review = None;
+                        self.notice.set(m)
+                    }
+                    Err(e) => self.notice.warn(e),
+                },
+                _ => {}
+            }
+            return true;
+        }
+        if let Some(review) = self.pell_review {
+            match code {
+                KeyCode::Escape | KeyCode::KeyB => self.pell_review = None,
+                KeyCode::Enter => match self.game.settle_pell(review) {
+                    Ok(message) => {
+                        self.pell_review = None;
+                        self.notice.set(message)
+                    }
+                    Err(e) => self.notice.warn(e),
+                },
+                _ => {}
+            }
+            return true;
+        }
+        if let Some(review) = self.extraction_review {
+            match code {
+                KeyCode::Escape | KeyCode::KeyB => self.extraction_review = None,
+                KeyCode::Enter => match self.game.settle_extraction(review) {
+                    Ok(message) => {
+                        self.extraction_review = None;
+                        self.notice.set(message)
+                    }
+                    Err(reason) => self.notice.warn(reason),
+                },
+                _ => {}
+            }
+            return true;
+        }
+        false
+    }
+
+    fn route_commander_active_reception(&mut self, code: KeyCode) -> bool {
+        if let Some(review) = self.survey_review {
+            match code {
+                KeyCode::Escape | KeyCode::KeyB => self.survey_review = None,
+                KeyCode::Enter => match self.game.settle_survey(review) {
+                    Ok(message) => {
+                        self.survey_review = None;
+                        self.notice.set(message)
+                    }
+                    Err(reason) => self.notice.warn(reason),
+                },
+                _ => {}
+            }
+            return true;
+        }
+        if let Some(review) = self.contribution_review {
+            match code {
+                KeyCode::KeyB | KeyCode::Escape => {
+                    self.contribution_review = None;
+                    self.notice
+                        .set("Contribution review closed. No credits transferred.".into());
+                }
+                KeyCode::Enter | KeyCode::KeyX => {
+                    let donate = code == KeyCode::Enter;
+                    match self.game.settle_contribution(review, donate) {
+                        Ok(message) => self.notice.set(message),
+                        Err(message) => self.notice.warn(message),
+                    }
+                    self.contribution_review = None;
+                }
+                _ => {}
+            }
+            return true;
+        }
+        if let Some(review) = &self.venn_review {
+            match code {
+                KeyCode::Escape | KeyCode::KeyB => {
+                    self.venn_review = None;
+                    self.notice = Notice::default();
+                }
+                KeyCode::Enter => {
+                    let message = self
+                        .game
+                        .accept_venn(review)
+                        .unwrap_or_else(|reason| reason);
+                    self.venn_review = None;
+                    self.notice.set(message);
+                }
+                _ => {}
+            }
+            return true;
+        }
+        false
+    }
+
+    fn route_commander_contract_offer(&mut self, code: KeyCode) -> bool {
+        use meridian_core::ExtractionAction;
+        if self.game.playing() && !self.game.is_medusa_preview() {
+            use meridian_core::IsolationAction;
+            self.isolation_review = match code {
+                KeyCode::KeyV if self.modifiers.shift_key() => self
+                    .game
+                    .world
+                    .review_isolation(IsolationAction::Return)
+                    .or_else(|| self.game.world.review_isolation(IsolationAction::Borrow)),
+                KeyCode::KeyY if self.modifiers.shift_key() => {
+                    self.game.world.review_isolation(IsolationAction::EndUnpaid)
+                }
+                _ => None,
+            };
+            if self.isolation_review.is_some() {
+                self.notice = Notice::default();
+                return true;
+            }
+            self.pell_review = match code {
+                KeyCode::KeyJ => self
+                    .game
+                    .world
+                    .review_pell(meridian_core::PellAction::Receive)
+                    .or_else(|| {
+                        self.game
+                            .world
+                            .review_pell(meridian_core::PellAction::Accept)
+                    }),
+                KeyCode::KeyK => self
+                    .game
+                    .world
+                    .review_pell(meridian_core::PellAction::Cancel),
+                _ => None,
+            };
+            if self.pell_review.is_some() {
+                self.notice = Notice::default();
+                return true;
+            }
+            self.extraction_review = match code {
+                KeyCode::KeyM => self.game.world.next_extraction_review(),
+                KeyCode::KeyU => self
+                    .game
+                    .world
+                    .review_measured_extraction(ExtractionAction::Return),
+                _ => None,
+            };
+            if self.extraction_review.is_some() {
+                self.notice = Notice::default();
+                return true;
+            }
+        }
+        false
     }
 
     fn launch_from_commander(&mut self) {
@@ -1908,21 +1940,7 @@ impl App {
             }
         }
         if self.game.is_internal_validation() {
-            #[cfg(feature = "medusa-contact-validation")]
-            if self.game.world.medusa_validation_frame().is_some() {
-                return self.medusa_validation_keyboard(code, state, repeat);
-            }
-            self.keys.clear();
-            self.held_fire_intent = FireIntent::Contextual;
-            return (state == ElementState::Pressed
-                && self.focused
-                && !self.occluded
-                && !repeat
-                && matches!(
-                    code,
-                    KeyCode::Escape | KeyCode::KeyQ | KeyCode::KeyP | KeyCode::Period
-                ))
-            .then_some(code);
+            return self.route_validation_keyboard(code, state, repeat);
         }
         if state == ElementState::Pressed
             && self.focused
@@ -1932,74 +1950,24 @@ impl App {
             return None;
         }
         if self.game.is_medusa_preview() {
-            if state == ElementState::Released {
-                self.keys.remove(&code);
-                return None;
-            }
-            if !self.focused || self.occluded || repeat {
-                return None;
-            }
-            let held = matches!(
-                code,
-                KeyCode::ArrowUp
-                    | KeyCode::ArrowDown
-                    | KeyCode::KeyA
-                    | KeyCode::KeyD
-                    | KeyCode::KeyQ
-                    | KeyCode::KeyE
-                    | KeyCode::KeyW
-                    | KeyCode::KeyS
-                    | KeyCode::Space
-            );
-            if held {
-                self.keys.insert(code);
-            }
-            return Some(code);
+            return self.route_preview_keyboard(code, state, repeat);
         }
         if state == ElementState::Released {
-            self.keys.remove(&code);
-            if code == KeyCode::KeyZ {
-                self.held_fire_intent = FireIntent::Contextual;
-            }
-            if code == KeyCode::KeyU && self.occupied_cut.is_none() {
-                self.cancel_emp_input();
-            }
+            self.release_flight_key(code);
             return None;
         }
         if !self.focused || self.occluded {
             return None;
         }
-        if self.route_occupied_cut(code, repeat) {
-            return None;
-        }
-        if self.flight_route_key(code, repeat) {
-            return None;
-        }
-        if self.route_audio_toggle(code, repeat) {
-            return None;
-        }
-        if self.route_help(code, repeat, text) {
-            return None;
-        }
-        if self.route_xyzzy(code, repeat) {
-            return None;
-        }
-        if self.menu_active()
-            && self.docked.as_ref().is_some_and(Docked::search_active)
-            && let Some(text) = text.filter(|s| s.chars().all(|c| !c.is_control()))
+        if self.route_occupied_cut(code, repeat)
+            || self.flight_route_key(code, repeat)
+            || self.route_audio_toggle(code, repeat)
+            || self.route_help(code, repeat, text)
+            || self.route_xyzzy(code, repeat)
         {
-            self.menu_input(ui::Input::Text(text.to_string()));
             return None;
         }
-        if self.menu_active() && self.docked.as_ref().is_some_and(Docked::benchmark_open) {
-            if !repeat || matches!(code, KeyCode::PageUp | KeyCode::PageDown) {
-                let shift = self.modifiers.shift_key();
-                if let Some(menu) = &self.docked
-                    && let Some(key) = crate::docked::key(code, shift, menu.screen())
-                {
-                    self.menu_input(ui::Input::Key(key));
-                }
-            }
+        if self.route_docked_menu_text(code, repeat, text) {
             return None;
         }
         if self.route_training_shortcut(code, repeat) {
@@ -2008,32 +1976,7 @@ impl App {
         if self.commander_open {
             return (!repeat).then_some(code);
         }
-        if code == KeyCode::Digit7
-            && self.menu_active()
-            && let Some(menu) = self
-                .docked
-                .as_mut()
-                .filter(|menu| matches!(menu.screen(), ui::Screen::Trading | ui::Screen::Galaxy))
-        {
-            if !repeat {
-                match menu.open_trade_lesson(&mut self.game) {
-                    Ok(message) => self.notice.set(message),
-                    Err(error) => menu.feedback(error),
-                }
-                self.request_redraw();
-            }
-            return None;
-        }
-        if code == KeyCode::KeyP
-            && self.menu_active()
-            && self
-                .docked
-                .as_ref()
-                .is_some_and(|menu| menu.screen() == ui::Screen::Galaxy)
-        {
-            if !repeat {
-                self.menu_input(ui::Input::Key(ui::Key::ProfitScan));
-            }
+        if self.route_docked_review_key(code, repeat) {
             return None;
         }
         if repeat
@@ -2049,32 +1992,159 @@ impl App {
         {
             return None;
         }
-        if code == KeyCode::KeyZ && self.simulation_active() && !self.keys.contains(&code) {
-            if !self.menu_active() {
-                self.keys.insert(code);
-            }
-            self.held_fire_intent = match self.requested_front_mining_combat() {
-                Some(_) if automatic_mining_selected(&self.game.world) => {
-                    self.notice
-                        .set("Press Delete to release automatic mining before firing".into());
-                    self.request_redraw();
-                    FireIntent::Idle
-                }
-                Some(item) if local_flight(&self.game.world) => FireIntent::FrontMiningCombat(item),
-                Some(_) => FireIntent::Idle,
-                None => FireIntent::Contextual,
-            };
-            if self.held_fire_intent == FireIntent::Contextual
-                && let Some(work) = self.use_manual_tool()
-            {
-                self.held_fire_intent = FireIntent::ManualWork(work);
-                return None;
-            }
+        if code == KeyCode::KeyZ
+            && self.simulation_active()
+            && !self.keys.contains(&code)
+            && self.press_flight_trigger(code)
+        {
+            return None;
         }
         if !self.menu_active() {
             self.keys.insert(code);
         }
         Some(code)
+    }
+
+    fn route_validation_keyboard(
+        &mut self,
+        code: KeyCode,
+        state: ElementState,
+        repeat: bool,
+    ) -> Option<KeyCode> {
+        #[cfg(feature = "medusa-contact-validation")]
+        if self.game.world.medusa_validation_frame().is_some() {
+            return self.medusa_validation_keyboard(code, state, repeat);
+        }
+        self.keys.clear();
+        self.held_fire_intent = FireIntent::Contextual;
+        (state == ElementState::Pressed
+            && self.focused
+            && !self.occluded
+            && !repeat
+            && matches!(
+                code,
+                KeyCode::Escape | KeyCode::KeyQ | KeyCode::KeyP | KeyCode::Period
+            ))
+        .then_some(code)
+    }
+
+    fn route_preview_keyboard(
+        &mut self,
+        code: KeyCode,
+        state: ElementState,
+        repeat: bool,
+    ) -> Option<KeyCode> {
+        if state == ElementState::Released {
+            self.keys.remove(&code);
+            return None;
+        }
+        if !self.focused || self.occluded || repeat {
+            return None;
+        }
+        let held = matches!(
+            code,
+            KeyCode::ArrowUp
+                | KeyCode::ArrowDown
+                | KeyCode::KeyA
+                | KeyCode::KeyD
+                | KeyCode::KeyQ
+                | KeyCode::KeyE
+                | KeyCode::KeyW
+                | KeyCode::KeyS
+                | KeyCode::Space
+        );
+        if held {
+            self.keys.insert(code);
+        }
+        Some(code)
+    }
+
+    fn release_flight_key(&mut self, code: KeyCode) {
+        self.keys.remove(&code);
+        if code == KeyCode::KeyZ {
+            self.held_fire_intent = FireIntent::Contextual;
+        }
+        if code == KeyCode::KeyU && self.occupied_cut.is_none() {
+            self.cancel_emp_input();
+        }
+    }
+
+    fn route_docked_menu_text(&mut self, code: KeyCode, repeat: bool, text: Option<&str>) -> bool {
+        if self.menu_active()
+            && self.docked.as_ref().is_some_and(Docked::search_active)
+            && let Some(text) = text.filter(|s| s.chars().all(|c| !c.is_control()))
+        {
+            self.menu_input(ui::Input::Text(text.to_string()));
+            return true;
+        }
+        if self.menu_active() && self.docked.as_ref().is_some_and(Docked::benchmark_open) {
+            if !repeat || matches!(code, KeyCode::PageUp | KeyCode::PageDown) {
+                let shift = self.modifiers.shift_key();
+                if let Some(menu) = &self.docked
+                    && let Some(key) = crate::docked::key(code, shift, menu.screen())
+                {
+                    self.menu_input(ui::Input::Key(key));
+                }
+            }
+            return true;
+        }
+        false
+    }
+
+    fn route_docked_review_key(&mut self, code: KeyCode, repeat: bool) -> bool {
+        if code == KeyCode::Digit7
+            && self.menu_active()
+            && let Some(menu) = self
+                .docked
+                .as_mut()
+                .filter(|menu| matches!(menu.screen(), ui::Screen::Trading | ui::Screen::Galaxy))
+        {
+            if !repeat {
+                match menu.open_trade_lesson(&mut self.game) {
+                    Ok(message) => self.notice.set(message),
+                    Err(error) => menu.feedback(error),
+                }
+                self.request_redraw();
+            }
+            return true;
+        }
+        if code == KeyCode::KeyP
+            && self.menu_active()
+            && self
+                .docked
+                .as_ref()
+                .is_some_and(|menu| menu.screen() == ui::Screen::Galaxy)
+        {
+            if !repeat {
+                self.menu_input(ui::Input::Key(ui::Key::ProfitScan));
+            }
+            return true;
+        }
+        false
+    }
+
+    fn press_flight_trigger(&mut self, code: KeyCode) -> bool {
+        if !self.menu_active() {
+            self.keys.insert(code);
+        }
+        self.held_fire_intent = match self.requested_front_mining_combat() {
+            Some(_) if automatic_mining_selected(&self.game.world) => {
+                self.notice
+                    .set("Press Delete to release automatic mining before firing".into());
+                self.request_redraw();
+                FireIntent::Idle
+            }
+            Some(item) if local_flight(&self.game.world) => FireIntent::FrontMiningCombat(item),
+            Some(_) => FireIntent::Idle,
+            None => FireIntent::Contextual,
+        };
+        if self.held_fire_intent == FireIntent::Contextual
+            && let Some(work) = self.use_manual_tool()
+        {
+            self.held_fire_intent = FireIntent::ManualWork(work);
+            return true;
+        }
+        false
     }
 
     fn requested_front_mining_combat(&self) -> Option<u64> {
@@ -2405,6 +2475,61 @@ impl App {
         )
     }
 
+    fn presentation_cockpit(
+        &self,
+        snapshot: meridian_core::Snapshot,
+    ) -> Result<Option<crate::hud::cockpit::Cockpit>, String> {
+        if self.game.playing()
+            && !self.commander_open
+            && !self.game.is_internal_validation()
+            && !self.game.is_medusa_preview()
+        {
+            crate::hud::cockpit::Cockpit::capture_with_trigger(
+                &self.game.world,
+                snapshot,
+                self.cockpit_trigger(),
+            )
+            .map(Some)
+        } else {
+            Ok(None)
+        }
+    }
+
+    fn station_scene(world: &World, snapshot: meridian_core::Snapshot) -> Option<StationScene<'_>> {
+        snapshot
+            .station
+            .zip(world.station_port())
+            .map(|(mut pose, port)| {
+                let remote_dock = world.at_remote_utility();
+                if remote_dock {
+                    pose.pose.position = meridian_core::station::remote_utility::OFFSET;
+                }
+                StationScene {
+                    senn_bodies: world
+                        .recorder_encounter()
+                        .map(|_| (world.recorder_cradle_intact(), world.recorder_in_space())),
+                    utility_alive: world
+                        .remote_utility_energy_hundredths()
+                        .is_some_and(|hp| hp > 0),
+                    remote_dock,
+                    pose,
+                    port,
+                    docked: snapshot.mode == FlightMode::Docked,
+                }
+            })
+    }
+
+    fn preview_docked_planet(
+        &mut self,
+        frame: Option<&crate::docked_screens::Frame>,
+    ) -> Result<Option<crate::celestial::Scene>, &'static str> {
+        let Some(request) = frame.and_then(|f| f.planets.first()) else {
+            return Ok(None);
+        };
+        self.celestial
+            .preview(self.game.world.celestial_snapshot(), request.system)
+    }
+
     fn draw_prepared_frame(
         &mut self,
         event_loop: &ActiveEventLoop,
@@ -2430,25 +2555,12 @@ impl App {
             None
         };
         let traffic = self.game.world.traffic_snapshot();
-        let mut cockpit = if self.game.playing()
-            && !self.commander_open
-            && !self.game.is_internal_validation()
-            && !self.game.is_medusa_preview()
-        {
-            let trigger = self.cockpit_trigger();
-            match crate::hud::cockpit::Cockpit::capture_with_trigger(
-                &self.game.world,
-                snapshot,
-                trigger,
-            ) {
-                Ok(cockpit) => Some(cockpit),
-                Err(error) => {
-                    self.fail(event_loop, error);
-                    return;
-                }
+        let mut cockpit = match self.presentation_cockpit(snapshot) {
+            Ok(cockpit) => cockpit,
+            Err(error) => {
+                self.fail(event_loop, error);
+                return;
             }
-        } else {
-            None
         };
         self.missile_bodies.clear();
         self.missile_bodies.extend(
@@ -2468,21 +2580,13 @@ impl App {
             }
         };
 
-        let docked_planet =
-            if let Some(request) = docked_frame.as_ref().and_then(|f| f.planets.first()) {
-                match self
-                    .celestial
-                    .preview(self.game.world.celestial_snapshot(), request.system)
-                {
-                    Ok(scene) => scene,
-                    Err(error) => {
-                        self.fail(event_loop, error);
-                        return;
-                    }
-                }
-            } else {
-                None
-            };
+        let docked_planet = match self.preview_docked_planet(docked_frame.as_ref()) {
+            Ok(scene) => scene,
+            Err(error) => {
+                self.fail(event_loop, error);
+                return;
+            }
+        };
         let xyzzy_panel = self
             .xyzzy
             .as_ref()
@@ -2504,33 +2608,7 @@ impl App {
                 .is_some_and(|frame| frame.screen.is_none());
         if let Some(renderer) = &mut self.renderer {
             renderer.window.set_title(&title);
-            let station =
-                snapshot
-                    .station
-                    .zip(self.game.world.station_port())
-                    .map(|(mut pose, port)| {
-                        let remote_dock = self.game.world.at_remote_utility();
-                        if remote_dock {
-                            pose.pose.position = meridian_core::station::remote_utility::OFFSET;
-                        }
-                        StationScene {
-                            senn_bodies: self.game.world.recorder_encounter().map(|_| {
-                                (
-                                    self.game.world.recorder_cradle_intact(),
-                                    self.game.world.recorder_in_space(),
-                                )
-                            }),
-                            utility_alive: self
-                                .game
-                                .world
-                                .remote_utility_energy_hundredths()
-                                .is_some_and(|hp| hp > 0),
-                            remote_dock,
-                            pose,
-                            port,
-                            docked: snapshot.mode == FlightMode::Docked,
-                        }
-                    });
+            let station = Self::station_scene(&self.game.world, snapshot);
             let mule_frame = self.game.world.mule_actor_snapshot();
             let mule_scene = mule_presentation::current_placement(
                 &self.game.world,

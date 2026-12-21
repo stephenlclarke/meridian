@@ -116,6 +116,46 @@ def loop_faces(start,major,tube):
             yield [a,c,d]
 
 
+def assign_source_component(faces, group, ids, detailed_index, variant, assignments):
+    if detailed_index==2:
+        major,tube=(64,12) if variant=="detailed" else (8,4)
+        require(len(group)==major*tube and [faces[j] for j in ids]==list(loop_faces(group[0],major,tube)),"Changed elliptical loop adjacency or winding")
+        for local,j in enumerate(ids):
+            assignments[j]=2+(local//(2*tube))//(major//8)
+    else:
+        for j in ids:
+            assignments[j]=component_piece(detailed_index)
+
+
+def assign_original_faces(faces, groups, by_component, variant):
+    assignments=[None]*len(faces)
+    rows=[]
+    for i,group in enumerate(groups):
+        detailed_index=i if variant=="detailed" else NATIVE_COMPONENT_TO_DETAILED[i]
+        ids=by_component[i]
+        require(group==list(range(group[0],group[0]+len(group))) and ids==list(range(ids[0],ids[0]+len(ids))),"Noncontiguous authenticated component")
+        assign_source_component(faces, group, ids, detailed_index, variant, assignments)
+        rows.append({"component":i,"derivedLabel":DETAILED_NAMES[detailed_index],"startVertex":group[0],"vertexCount":len(group),"startFace":ids[0],"faceCount":len(ids),"pieces":sorted({assignments[j] for j in ids})})
+    return assignments,rows
+
+
+def original_support_vertices(faces, assignments, groups, count, variant):
+    per_piece=defaultdict(set)
+    for face,piece in zip(faces,assignments,strict=True):
+        per_piece[piece].update(face)
+    require(set().union(*per_piece.values())==set(range(count)),"Unassigned source vertices")
+    # Only the shared loop boundaries duplicate source indices in the support stream.
+    counts=defaultdict(int)
+    for indices in per_piece.values():
+        for i in indices:
+            counts[i]+=1
+    loop=groups[2]; major,tube=(64,12) if variant=="detailed" else (8,4)
+    seam={loop[0]+ring*tube+i for ring in range(0,major,major//8) for i in range(tube)}
+    require({i for i,c in counts.items() if c!=1}==seam and all(counts[i]==2 for i in seam),"Changed duplicated loop seam")
+    support=[(piece,i) for piece,indices in sorted(per_piece.items()) for i in sorted(indices)]
+    return support
+
+
 def stage_variant(model,variant,expected):
     count,face_count,component_count=expected
     points=[tuple(float(x) for x in p) for p in model["vertices"]]
@@ -135,35 +175,9 @@ def stage_variant(model,variant,expected):
         group=vertex_component[face[0]]
         require(all(vertex_component[v]==group for v in face),"Invalid original component")
         by_component[group].append(i)
-    assignments=[None]*face_count
-    rows=[]
-    for i,group in enumerate(groups):
-        detailed_index=i if variant=="detailed" else NATIVE_COMPONENT_TO_DETAILED[i]
-        ids=by_component[i]
-        require(group==list(range(group[0],group[0]+len(group))) and ids==list(range(ids[0],ids[0]+len(ids))),"Noncontiguous authenticated component")
-        if detailed_index==2:
-            major,tube=(64,12) if variant=="detailed" else (8,4)
-            require(len(group)==major*tube and [faces[j] for j in ids]==list(loop_faces(group[0],major,tube)),"Changed elliptical loop adjacency or winding")
-            for local,j in enumerate(ids):
-                assignments[j]=2+(local//(2*tube))//(major//8)
-        else:
-            for j in ids:
-                assignments[j]=component_piece(detailed_index)
-        rows.append({"component":i,"derivedLabel":DETAILED_NAMES[detailed_index],"startVertex":group[0],"vertexCount":len(group),"startFace":ids[0],"faceCount":len(ids),"pieces":sorted({assignments[j] for j in ids})})
+    assignments,rows=assign_original_faces(faces,groups,by_component,variant)
     require(all(x is not None for x in assignments),"Unassigned original faces")
-    per_piece=defaultdict(set)
-    for face,piece in zip(faces,assignments,strict=True):
-        per_piece[piece].update(face)
-    require(set().union(*per_piece.values())==set(range(count)),"Unassigned source vertices")
-    # Only the shared loop boundaries duplicate source indices in the support stream.
-    counts=defaultdict(int)
-    for indices in per_piece.values():
-        for i in indices:
-            counts[i]+=1
-    loop=groups[2]; major,tube=(64,12) if variant=="detailed" else (8,4)
-    seam={loop[0]+ring*tube+i for ring in range(0,major,major//8) for i in range(tube)}
-    require({i for i,c in counts.items() if c!=1}==seam and all(counts[i]==2 for i in seam),"Changed duplicated loop seam")
-    support=[(piece,i) for piece,indices in sorted(per_piece.items()) for i in sorted(indices)]
+    support=original_support_vertices(faces,assignments,groups,count,variant)
     return points,faces,assignments,support,rows
 
 

@@ -1,5 +1,11 @@
-use super::*;
-use crate::profile::tests::{TestDirectory, open};
+use crate::{
+    docked::{Action, Docked, Intent, key, ui},
+    profile::{
+        Profile,
+        tests::{TestDirectory, open},
+    },
+};
+use meridian_core::{ModuleAction, ModuleSlot, World};
 use winit::keyboard::KeyCode;
 
 fn ok<T, E: core::fmt::Debug>(value: Result<T, E>) -> T {

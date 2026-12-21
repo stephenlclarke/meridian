@@ -61,7 +61,7 @@ def refinement_targets(pieces, meshes):
 
     Cutoff controls refinement only. It is never presented as a certificate.
     """
-    estimate = {key: 0. for key in meshes}
+    estimate = dict.fromkeys(meshes, 0.0)
     for piece in pieces:
         triangles = fit.split(fit.split(piece['triangles']))
         probes = np.concatenate((triangles.mean(axis=1), piece['vertices']))

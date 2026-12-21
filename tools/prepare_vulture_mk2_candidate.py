@@ -101,12 +101,15 @@ def native_mesh(model):
     for group, points in sorted(groups.items()):
         # Spend the remaining faces on the broad primary surface rather than
         # merging independent parts or sacrificing the hollow collar split.
-        budget = 32 if group[0]==0 else 8 if group[0] in (2,3,4) else 12
+        if group[0] == 0:
+            budget = 32
+        else:
+            budget = 8 if group[0] in (2, 3, 4) else 12
         reduced, faces = reduced_piece(points,budget)
         triangles.extend([[i+len(vertices) for i in face] for face in faces])
         vertices.extend(reduced); memberships.extend([group]*len(reduced))
     require(len(triangles)<=512,'Derived native exceeds unchanged contract')
-    require(set(group[0] for group in groups)==set(NATIVE_PARTS.values()),'Omitted distinct major part')
+    require({group[0] for group in groups}==set(NATIVE_PARTS.values()),'Omitted distinct major part')
     return vertices, triangles, memberships
 
 

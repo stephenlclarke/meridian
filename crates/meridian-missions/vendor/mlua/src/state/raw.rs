@@ -120,7 +120,7 @@ impl RawLua {
     #[inline(always)]
     pub(crate) fn main_state(&self) -> *mut ffi::lua_State {
         self.main_state
-            .map(|state| state.as_ptr())
+            .map(NonNull::as_ptr)
             .unwrap_or_else(|| self.state())
     }
 

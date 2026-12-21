@@ -128,6 +128,15 @@ pub struct TargetingSnapshot {
     pub fields: Vec<(&'static str, String)>,
 }
 
+type TargetDisplay = (
+    TargetMode,
+    &'static str,
+    RigidPose,
+    Option<&'static str>,
+    Option<&'static str>,
+    Vec<(&'static str, String)>,
+);
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Candidate {
     Ship(NpcSnapshot),
@@ -973,30 +982,8 @@ impl World {
             }
             return;
         }
-        if !mining_lock {
-            if self.restore_auto_mining_tool().is_err() {
-                self.targeting.work_status = Some("Tool change unavailable");
-                return;
-            }
-        } else if let Err(err) = self.select_auto_mining_tool() {
-            self.targeting.work_status = Some(match err {
-                crate::mining::MiningError::ProtectedActivity => "Protected activity",
-                crate::mining::MiningError::NoCompatibleFittedTool => "Fit mining laser",
-                _ => "Tool change unavailable",
-            });
-            return;
-        }
-        if let Some(id) = wreck
-            && let Err(error) = self.select_auto_salvage_tool(id)
-        {
-            self.targeting.work_status = Some(match error {
-                super::ModuleError::MissingItem => "Salvage cutter required",
-                super::ModuleError::Capacity => "No free cutter mount",
-                super::ModuleError::MissingPrerequisite if self.fitted_fuel_scoops().is_none() => {
-                    "Scoops not fitted"
-                }
-                _ => "Cutter unavailable",
-            });
+        if let Err(status) = self.prepare_selected_work_tool(mining_lock, wreck) {
+            self.targeting.work_status = Some(status);
             return;
         }
         let Some(work) = work else {
@@ -1044,6 +1031,37 @@ impl World {
                 WorkTargetId::Feeder(_) | WorkTargetId::Pell(_) | WorkTargetId::Ore(_) => return,
             }
         });
+    }
+
+    fn prepare_selected_work_tool(
+        &mut self,
+        mining_lock: bool,
+        wreck: Option<NpcId>,
+    ) -> Result<(), &'static str> {
+        if !mining_lock {
+            if self.restore_auto_mining_tool().is_err() {
+                return Err("Tool change unavailable");
+            }
+        } else if let Err(err) = self.select_auto_mining_tool() {
+            return Err(match err {
+                crate::mining::MiningError::ProtectedActivity => "Protected activity",
+                crate::mining::MiningError::NoCompatibleFittedTool => "Fit mining laser",
+                _ => "Tool change unavailable",
+            });
+        }
+        if let Some(id) = wreck
+            && let Err(error) = self.select_auto_salvage_tool(id)
+        {
+            return Err(match error {
+                super::ModuleError::MissingItem => "Salvage cutter required",
+                super::ModuleError::Capacity => "No free cutter mount",
+                super::ModuleError::MissingPrerequisite if self.fitted_fuel_scoops().is_none() => {
+                    "Scoops not fitted"
+                }
+                _ => "Cutter unavailable",
+            });
+        }
+        Ok(())
     }
 
     /// One selected live actor, not an owned missile lock. Manual steering releases tracking;
@@ -1200,48 +1218,7 @@ impl World {
                     fields,
                 )
             }
-            Candidate::Ship(actor) => {
-                let identified = tier >= TargetingTier::Identification;
-                let model = identified.then_some(match actor.hull_id {
-                    "SH025" => "Peregrine Mk V",
-                    "SH001" => "Mule",
-                    _ => "Unidentified craft",
-                });
-                let status = if actor.electrical_disabled {
-                    Some("EMP disabled")
-                } else if identified {
-                    Some(if actor.population == Population::Pirate {
-                        "Hostile"
-                    } else {
-                        "Neutral"
-                    })
-                } else {
-                    None
-                };
-                let local_system = self
-                    .navigation_catalogue
-                    .as_ref()
-                    .and_then(|catalogue| catalogue.system(actor.id.system()).ok())
-                    .map(|system| system.name);
-                let player = super::flight_pose(self.state.position, self.state.orientation)?;
-                let tolerance = 1.5 / (f64::from(self.targeting.size[1].max(1)) * 0.8);
-                let guidance = if target_bearing(player, actor.pose.position)
-                    .into_iter()
-                    .all(|angle| angle.abs() <= tolerance)
-                {
-                    "Tracking"
-                } else {
-                    "Facing target"
-                };
-                (
-                    TargetMode::Tracking,
-                    guidance,
-                    actor.pose,
-                    model,
-                    status,
-                    ship_fields(actor, tier, local_system),
-                )
-            }
+            Candidate::Ship(actor) => self.ship_target_display(actor, tier)?,
             Candidate::Recorder(_, pose) => {
                 let p = super::flight_pose(self.state.position, self.state.orientation)?;
                 let delta = offset(pose.position, p.position);
@@ -1258,88 +1235,9 @@ impl World {
                     vec![("Range", format!("{:.0} m", delta.dot(delta).sqrt()))],
                 )
             }
-            Candidate::Station(_, pose) => {
-                let detailed = tier >= TargetingTier::Identification;
-                let player = super::flight_pose(self.state.position, self.state.orientation)?;
-                let delta = offset(pose.pose.position, player.position);
-                let status =
-                    self.auto_docking_status()
-                        .unwrap_or(if self.station_docking_assistance() {
-                            "Aligning for docking"
-                        } else {
-                            "Station bearing"
-                        });
-                let fields = if detailed {
-                    vec![
-                        (
-                            "Entrance",
-                            if status == "Ready" {
-                                "Ready"
-                            } else {
-                                "Aligning"
-                            }
-                            .into(),
-                        ),
-                        (
-                            "Rotation",
-                            format!("{:.1} deg/s", pose.rotation_rate.to_degrees()),
-                        ),
-                        ("Range", format!("{:.0} units", delta.dot(delta).sqrt())),
-                    ]
-                } else {
-                    Vec::new()
-                };
-                (
-                    TargetMode::Station,
-                    status,
-                    pose.model_pose().ok()?,
-                    detailed.then_some("Space station"),
-                    detailed.then_some(status),
-                    fields,
-                )
-            }
+            Candidate::Station(_, pose) => self.station_target_display(pose, tier)?,
             Candidate::Work(selected) => {
-                let work = displayed_work.unwrap_or(selected);
-                let (model, guidance) = match work.role {
-                    WorkTargetRole::RockHold => ("Asteroid", "Rock guidance"),
-                    WorkTargetRole::OreTracking => ("Ore", "Ore tracking"),
-                    WorkTargetRole::IsolationContact => ("Renas feeder", "Programmer contact"),
-                    WorkTargetRole::DepotRecovery => ("PELL", "Depot recovery"),
-                    WorkTargetRole::WreckTracking => ("Wreck", "Wreck tracking"),
-                };
-                let mut pose = RigidPose {
-                    position: work.position,
-                    orientation: crate::docking::Basis3::IDENTITY,
-                };
-                if let WorkTargetId::Wreck(id) = work.id
-                    && let Some(actor) = self
-                        .traffic_snapshot()
-                        .and_then(|traffic| traffic.actors.into_iter().find(|actor| actor.id == id))
-                {
-                    pose = actor.pose;
-                }
-                let identified = tier >= TargetingTier::Identification;
-                // The selected work record can follow a released fragment away from its rock.
-                let kind = match work.id {
-                    WorkTargetId::Asteroid(_) => Some("rock"),
-                    WorkTargetId::Feeder(_) => Some("feeder"),
-                    WorkTargetId::Pell(_) | WorkTargetId::Ore(_) => Some("cargo"),
-                    WorkTargetId::Wreck(_) => None,
-                };
-                let fields = match (identified, kind) {
-                    (true, Some(kind)) => {
-                        vec![("Type", kind.into()), ("Custody", "abandoned".into())]
-                    }
-                    _ => Vec::new(),
-                };
-                (
-                    TargetMode::Work(work.role),
-                    guidance,
-                    pose,
-                    identified.then_some(model),
-                    None,
-                    fields,
-                )
+                self.work_target_display(displayed_work.unwrap_or(selected), tier)
             }
         };
         Some(TargetingSnapshot {
@@ -1363,6 +1261,141 @@ impl World {
             status,
             fields,
         })
+    }
+
+    fn ship_target_display(
+        &self,
+        actor: NpcSnapshot,
+        tier: TargetingTier,
+    ) -> Option<TargetDisplay> {
+        let identified = tier >= TargetingTier::Identification;
+        let model = identified.then_some(match actor.hull_id {
+            "SH025" => "Peregrine Mk V",
+            "SH001" => "Mule",
+            _ => "Unidentified craft",
+        });
+        let status = if actor.electrical_disabled {
+            Some("EMP disabled")
+        } else if identified {
+            Some(if actor.population == Population::Pirate {
+                "Hostile"
+            } else {
+                "Neutral"
+            })
+        } else {
+            None
+        };
+        let local_system = self
+            .navigation_catalogue
+            .as_ref()
+            .and_then(|catalogue| catalogue.system(actor.id.system()).ok())
+            .map(|system| system.name);
+        let player = super::flight_pose(self.state.position, self.state.orientation)?;
+        let tolerance = 1.5 / (f64::from(self.targeting.size[1].max(1)) * 0.8);
+        let guidance = if target_bearing(player, actor.pose.position)
+            .into_iter()
+            .all(|angle| angle.abs() <= tolerance)
+        {
+            "Tracking"
+        } else {
+            "Facing target"
+        };
+        Some((
+            TargetMode::Tracking,
+            guidance,
+            actor.pose,
+            model,
+            status,
+            ship_fields(actor, tier, local_system),
+        ))
+    }
+
+    fn station_target_display(
+        &self,
+        pose: crate::docking::StationPose,
+        tier: TargetingTier,
+    ) -> Option<TargetDisplay> {
+        let detailed = tier >= TargetingTier::Identification;
+        let player = super::flight_pose(self.state.position, self.state.orientation)?;
+        let delta = offset(pose.pose.position, player.position);
+        let status = self
+            .auto_docking_status()
+            .unwrap_or(if self.station_docking_assistance() {
+                "Aligning for docking"
+            } else {
+                "Station bearing"
+            });
+        let fields = if detailed {
+            vec![
+                (
+                    "Entrance",
+                    if status == "Ready" {
+                        "Ready"
+                    } else {
+                        "Aligning"
+                    }
+                    .into(),
+                ),
+                (
+                    "Rotation",
+                    format!("{:.1} deg/s", pose.rotation_rate.to_degrees()),
+                ),
+                ("Range", format!("{:.0} units", delta.dot(delta).sqrt())),
+            ]
+        } else {
+            Vec::new()
+        };
+        Some((
+            TargetMode::Station,
+            status,
+            pose.model_pose().ok()?,
+            detailed.then_some("Space station"),
+            detailed.then_some(status),
+            fields,
+        ))
+    }
+
+    fn work_target_display(&self, work: WorkTarget, tier: TargetingTier) -> TargetDisplay {
+        let (model, guidance) = match work.role {
+            WorkTargetRole::RockHold => ("Asteroid", "Rock guidance"),
+            WorkTargetRole::OreTracking => ("Ore", "Ore tracking"),
+            WorkTargetRole::IsolationContact => ("Renas feeder", "Programmer contact"),
+            WorkTargetRole::DepotRecovery => ("PELL", "Depot recovery"),
+            WorkTargetRole::WreckTracking => ("Wreck", "Wreck tracking"),
+        };
+        let mut pose = RigidPose {
+            position: work.position,
+            orientation: crate::docking::Basis3::IDENTITY,
+        };
+        if let WorkTargetId::Wreck(id) = work.id
+            && let Some(actor) = self
+                .traffic_snapshot()
+                .and_then(|traffic| traffic.actors.into_iter().find(|actor| actor.id == id))
+        {
+            pose = actor.pose;
+        }
+        let identified = tier >= TargetingTier::Identification;
+        // The selected work record can follow a released fragment away from its rock.
+        let kind = match work.id {
+            WorkTargetId::Asteroid(_) => Some("rock"),
+            WorkTargetId::Feeder(_) => Some("feeder"),
+            WorkTargetId::Pell(_) | WorkTargetId::Ore(_) => Some("cargo"),
+            WorkTargetId::Wreck(_) => None,
+        };
+        let fields = match (identified, kind) {
+            (true, Some(kind)) => {
+                vec![("Type", kind.into()), ("Custody", "abandoned".into())]
+            }
+            _ => Vec::new(),
+        };
+        (
+            TargetMode::Work(work.role),
+            guidance,
+            pose,
+            identified.then_some(model),
+            None,
+            fields,
+        )
     }
 
     /// Explicit T command: copy an eligible selected ship into the existing in-game lock.

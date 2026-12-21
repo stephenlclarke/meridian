@@ -1,5 +1,8 @@
 //! The one-time loan, visited feeder pair and meters resume together. The live arm never resumes.
-use super::*;
+use super::{
+    Desk, DockOrigin, End, Feeder, INVALID, Meter, OriginalNavigation, SaveError, State, SystemId,
+    Visit, World, contact, stock_jump_fuel_cost,
+};
 use crate::save::{Reader, Writer};
 
 // Two independent histories of 256 segments (60 bytes each),

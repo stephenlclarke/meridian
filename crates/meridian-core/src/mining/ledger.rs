@@ -239,6 +239,12 @@ impl State {
             prior_clock = hit.physical_tick;
             prior_emission = hit.emission;
         }
+        self.validate_release_timeline()?;
+        self.validate_admissions()?;
+        self.validate_ore_strikes()?;
+        self.validate_collections()
+    }
+    fn validate_release_timeline(&self) -> Result<(), SaveError> {
         if self.native_releases >> BELT_BODY_COUNT != 0 {
             return Err(INVALID);
         }
@@ -253,9 +259,7 @@ impl State {
                 }
             }
         }
-        self.validate_admissions()?;
-        self.validate_ore_strikes()?;
-        self.validate_collections()
+        Ok(())
     }
     pub(super) fn terminal_stroke(&self, slot: usize) -> Option<&MiningStroke> {
         let body = self.body(slot)?;

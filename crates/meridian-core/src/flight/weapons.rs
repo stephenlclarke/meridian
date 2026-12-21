@@ -692,12 +692,11 @@ impl World {
         }
         self.request_discharge(expected_tick, pulse_only, super::FlightView::Front)
     }
-    fn request_discharge(
+    fn admit_discharge(
         &mut self,
         expected_tick: u64,
         pulse_only: bool,
-        facing: super::FlightView,
-    ) -> Result<PulseShot, FireError> {
+    ) -> Result<(u64, super::OrdinaryWeapon), FireError> {
         if expected_tick != self.state.tick {
             return Err(FireError::StaleCommand);
         }
@@ -722,6 +721,16 @@ impl World {
             return Err(FireError::NoFittedFrontPulseLaser);
         }
         self.pulse.prepare_laser_discharge(weapon)?;
+        Ok((fitted_item_id, weapon))
+    }
+
+    fn request_discharge(
+        &mut self,
+        expected_tick: u64,
+        pulse_only: bool,
+        facing: super::FlightView,
+    ) -> Result<PulseShot, FireError> {
+        let (fitted_item_id, weapon) = self.admit_discharge(expected_tick, pulse_only)?;
         let pose = flight_pose(self.state.position, self.state.orientation)
             .ok_or(FireError::InvalidGeometry)?;
         let pose = facing.laser_ray(pose);

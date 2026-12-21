@@ -10,7 +10,7 @@ import tomllib
 import numpy as np
 import trimesh
 
-from measure_banteng_geometry import adaptive_upper, section, solid, upper
+from measure_banteng_geometry import FidelityControls, NativeFidelity, adaptive_upper, solid, upper
 from prepare_banteng_candidate import closed
 from measure_lanner_geometry import load_reference_records, validated_reference_fan
 from prepare_saiga_geometry import INTEGRATION, ORIGINAL, build
@@ -77,65 +77,24 @@ def validate_surface(mesh, creator_method):
         raise ValueError("Saiga collar lost its closed genus-one topology")
 
 
+def validate_collar(original, candidate):
+    expected = [original[station * 8 + side] for station in range(0, 24, 3) for side in range(0, 8, 2)]
+    if candidate != expected:
+        raise ValueError("Saiga collar projection extrema changed")
+
+
 def compare(candidate_path):
     source = tomllib.loads((ORIGINAL / "resource.toml").read_text())
     original = source["nativeDesign"]
     detailed = source["design"]
     parts = json.loads((INTEGRATION / "ORIGINAL-OWNERSHIP.json").read_bytes())["models"]["nativeDesign"]["parts"]
-    derivative = json.loads(candidate_path.read_bytes())
-    candidate = derivative["nativeCandidate"]
-    remaining = {item["originalPartIndex"]: item for item in derivative["parts"]}
-    omitted = set(derivative["omittedBlindWellParts"])
-    assert len(original["faces"]) == 1720 and len(candidate["faces"]) == 512
-    assert set(remaining) | omitted == set(range(28)) and not set(remaining) & omitted
-    whole_candidate = trimesh.Trimesh(np.asarray(candidate["vertices"]) * float(SCALE), candidate["faces"], process=False)
-    whole_archive = trimesh.Trimesh(np.asarray(original["vertices"]) * float(SCALE), original["faces"], process=False)
+    controls = FidelityControls("Saiga", SCALE, (1720, 512), 28,
+                               "omitted independent inboard blind well", validate_collar)
+    fidelity = NativeFidelity(controls, original, json.loads(candidate_path.read_bytes()))
     whole_detail = surface((detailed["vertices"], detailed["faces"]))
-    candidate_index = grid_index(whole_candidate)
-    archive_index = grid_index(whole_archive)
     detail_index = grid_index(whole_detail)
-    rows = []
-    depths = {}
-    for index, part in enumerate(parts):
-        frozen = section(original, part)
-        old = surface(frozen)
-        validate_surface(old, part["creatorMethod"])
-        if index in omitted:
-            if part["creatorMethod"] != "Mesh.well":
-                raise ValueError("A Saiga omission is not a blind well")
-            upper_bounds = {"archiveToCandidate": upper(old, candidate_index)}
-            depths[str(index)] = well_depth(frozen[0])
-            mode = "omitted independent inboard blind well"
-        else:
-            choice = remaining[index]
-            proposed = section(candidate, choice)
-            new = surface(proposed)
-            validate_surface(new, part["creatorMethod"])
-            if set(proposed[2]) != set(frozen[2]):
-                raise ValueError("Saiga material identifiers changed")
-            mode = choice["mode"]
-            if mode == "original":
-                if proposed != frozen:
-                    raise ValueError("A fixed Saiga part differs from the source")
-                upper_bounds = {"candidateToArchive": 0, "archiveToCandidate": 0}
-            elif part["creatorMethod"] == "Mesh.torus / Mesh.raw":
-                original_points = frozen[0]
-                expected = [original_points[station * 8 + side] for station in range(0, 24, 3) for side in range(0, 8, 2)]
-                if proposed[0] != expected:
-                    raise ValueError("Saiga collar projection extrema changed")
-                upper_bounds = {"candidateToArchive": upper(new, archive_index),
-                                "archiveToCandidate": upper(old, candidate_index)}
-            else:
-                if part["creatorMethod"] != "Hull.loft / Hull.solid":
-                    raise ValueError("Saiga resampling affected an unrelated part")
-                rows_original = [frozen[0][i:i + 12] for i in range(0, len(frozen[0]), 12)]
-                rows_candidate = [proposed[0][i:i + 4] for i in range(0, len(proposed[0]), 4)]
-                for first, second in zip(rows_original, rows_candidate, strict=True):
-                    if second != [first[i] for i in (0, 3, 6, 9)]:
-                        raise ValueError("Saiga retained ring station or extrema moved")
-                upper_bounds = {"candidateToArchive": upper(new, archive_index),
-                                "archiveToCandidate": upper(old, candidate_index)}
-        rows.append({"index": index, "name": part["name"], "mode": mode, "verifiedUpperMillimetres": upper_bounds})
+    rows, depths = fidelity.parts(parts, read_depth=well_depth, validate=validate_surface)
+    candidate = fidelity.candidate
     archived_projection = projection_deltas(original, candidate)
     if any(any(row) for row in archived_projection["axisExtremaAbsoluteDeltaMillimetres"]):
         raise ValueError("Saiga candidate moved the archived native axis extrema")
@@ -145,7 +104,7 @@ def compare(candidate_path):
         "fixedParts": sum(item["mode"] == "original" for item in rows),
         "resampledParts": sum(item["mode"] == "resampled original longitudinal stations" for item in rows),
         "resampledCollars": sum(item["mode"] == "resampled original toroidal rings" for item in rows),
-        "omittedBlindWellParts": len(omitted),
+        "omittedBlindWellParts": len(fidelity.omitted),
         "omittedWellDepths": depths,
         "silhouette": {
             "directionsPerOrthographicView": 16,
@@ -156,12 +115,12 @@ def compare(candidate_path):
             key: max(row["verifiedUpperMillimetres"].get(key, 0) for row in rows)
             for key in ("candidateToArchive", "archiveToCandidate")
         } | {
-            "candidateToDetailed": upper(whole_candidate, detail_index),
-            "detailedToCandidate": upper(whole_detail, candidate_index),
+            "candidateToDetailed": upper(fidelity.candidate_mesh, detail_index),
+            "detailedToCandidate": upper(whole_detail, fidelity.candidate_index),
         },
         "archivedOriginalComparisonUpperMillimetres": {
-            "archivedNativeToDetailed": upper(whole_archive, detail_index),
-            "detailedToArchivedNative": upper(whole_detail, archive_index),
+            "archivedNativeToDetailed": upper(fidelity.archive_mesh, detail_index),
+            "detailedToArchivedNative": upper(whole_detail, fidelity.archive_index),
         },
         "parts": rows,
     }

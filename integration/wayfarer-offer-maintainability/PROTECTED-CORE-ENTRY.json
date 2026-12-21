@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "wayfarer-offer-maintainability",
+  "kind": "inverse",
+  "undoBefore": [
+    "c08-commission",
+    "c08-induction-admission",
+    "c08-induction-continuation",
+    "hollow-manifest-trade-lead",
+    "local-integration-reconciliation",
+    "orbital-fuel-services"
+  ],
+  "undoAfter": [],
+  "manifest": "integration/wayfarer-offer-maintainability/PROTECTED-CORE-INVERSE.json",
+  "sha256": "1d77c17140bf5a4bb3986e526e11add5381e775beb5a9a4f403199dc109fef43",
+  "base": "f2d372775a1fe962b2c414021dc0a0dc7e5eb0f0",
+  "label": "Wayfarer offer routing refactor"
+}

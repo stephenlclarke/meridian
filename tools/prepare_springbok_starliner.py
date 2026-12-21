@@ -1,8 +1,6 @@
 """Build the SH088 collision, visual, and Studio streams from pinned originals."""
 
 import argparse
-from bisect import bisect_right
-from collections import Counter
 from fractions import Fraction
 from hashlib import sha256
 import json
@@ -13,10 +11,13 @@ import tomllib
 
 from atomic_asset_output import checked_directory, checked_file, replace_output
 from encode_goshawk_visual import TEXTURES
-from banteng_art_mesh import group_labels
 from prepare_eagle_cruiser_geometry import encode_visual
+from hull_source_replay import read_pinned_hull_inputs
 
-OPEN_CURVED_LOOP = "open curved loop"
+from open_loop_replay import support_inputs
+
+HULL_NAME = "Springbok Starliner"
+
 
 ROOT = Path(__file__).resolve().parents[1]
 ORIGINAL = ROOT / "assets/fleet/sh088"
@@ -60,19 +61,10 @@ def pin(data):
 
 
 def load_source():
-    provenance = json.loads((INTEGRATION / "FROZEN-SOURCES.json").read_bytes())
-    if provenance["revision"] != REVISION or set(provenance["paths"]) != set(SOURCE_HASHES):
-        raise ValueError("Changed frozen SH088 origin")
-    inputs = {}
-    for name in SOURCE_HASHES:
-        parent = INTEGRATION if name.startswith("LEGACY-") else ORIGINAL
-        if name.endswith(".rgba"):
-            parent = ROOT / "assets/fleet/sh001"
-        inputs[name] = (parent / name).read_bytes()
-    for name, data in inputs.items():
-        expected = provenance["paths"][name]
-        if pin(data) != {"bytes": expected["bytes"], "sha256": SOURCE_HASHES[name]} or expected["sha256"] != SOURCE_HASHES[name]:
-            raise ValueError(f"Changed original SH088 source {name}")
+    provenance, inputs = read_pinned_hull_inputs(
+        INTEGRATION, ORIGINAL, ROOT / "assets/fleet/sh001",
+        hull="SH088", revision=REVISION, source_hashes=SOURCE_HASHES,
+    )
     resource = tomllib.loads(inputs["resource.toml"].decode())
     detailed, native = resource["design"], resource["nativeDesign"]
     archive = json.loads(inputs["native-export.json"])
@@ -114,34 +106,7 @@ def load_source():
 
 def collision_inputs():
     provenance, inputs, resource, references, parts = load_source()
-    labels = [group_labels(mesh, records) for mesh, records in zip(references, parts, strict=True)]
-    ordinary = dict.fromkeys(label for values in labels for label in values if label[0] != OPEN_CURVED_LOOP)
-    counts = Counter(label[0] for label in ordinary)
-    names = [f"open arc span {i+1}" for i in range(ARC_SPANS)] + [
-        label if counts[label] == 1 else f"{label} [{number}]" for label, number in ordinary
-    ]
-    slots = {label: i for i, label in enumerate(ordinary, ARC_SPANS)}
-    require(len(names) == len(set(names)) == 37, "changed Springbok Starliner support inventory")
-    meshes = []
-    for mesh, records, group_names, (major, minor) in zip(references, parts, labels, RING_SAMPLING, strict=True):
-        require(records[0]["name"] == OPEN_CURVED_LOOP and records[0]["vertexCount"] == major*minor,
-                "wrong Springbok Starliner closed-loop inventory")
-        limits = [(i*(major-1)+ARC_SPANS//2)//ARC_SPANS for i in range(ARC_SPANS+1)]
-        members = []
-        for i, label in enumerate(group_names):
-            if label[0] == OPEN_CURVED_LOOP:
-                row = i // minor
-                group = min(bisect_right(limits,row)-1,ARC_SPANS-1)
-                is_seam = 0 < group and row == limits[group]
-                members.append((group-1,group) if is_seam else (group,))
-            else:
-                members.append((slots[label],))
-        require(all(set.intersection(*(set(members[i]) for i in tri)) for tri in mesh["faces"]),
-                "Springbok Starliner source triangle crosses collision supports")
-        meshes.append((dict(mesh, vertices=[[a*float(SCALE) for a in point] for point in mesh["vertices"]]), members))
-    require([len(mesh["vertices"]) for mesh, _ in meshes] == [1460, 488, 284], "changed Springbok Starliner vertices")
-    require(sum(len(row)==2 for _, membership in meshes for row in membership) == 264,
-            "changed Springbok Starliner shield seams")
+    names, meshes = support_inputs(references, parts, RING_SAMPLING, ARC_SPANS, SCALE, HULL_NAME)
     return provenance, inputs, resource, references, names, meshes
 
 
@@ -174,7 +139,7 @@ def studio_definition(provenance, inputs, resource, detailed, candidate, streams
         probes.append({"name": route["name"], "start": start, "end": end, "radiusMetres": PROBE_RADIUS})
 
     return {
-        "schema": 1, "id": "SH088", "name": "Springbok Starliner", "metresPerUnit": 1, "roundingMetres": RADIUS,
+        "schema": 1, "id": "SH088", "name": HULL_NAME, "metresPerUnit": 1, "roundingMetres": RADIUS,
         "detail": studio_mesh(*detailed), "native": studio_mesh(*candidate),
         "materials": [
             {"name": m["name"], "rgb": [m["colour"] >> shift & 255 for shift in (24, 16, 8)],
@@ -232,7 +197,7 @@ def prepare():
             "Springbok Starliner local support fan spans pieces")
     streams[STUDIO_NAME] = encode_json(studio_definition(provenance, inputs, resource, detail, candidate, streams))
     streams["SOURCE-GEOMETRY.json"] = encode_json({
-        "id": "SH088", "name": "Springbok Starliner", "sourceScaleRatio": [SCALE.numerator, SCALE.denominator], "revision": REVISION,
+        "id": "SH088", "name": HULL_NAME, "sourceScaleRatio": [SCALE.numerator, SCALE.denominator], "revision": REVISION,
         "references": {"detailed": [1460, 2672, 62], "archivedNative": [488, 912, 16], "candidateNative": [284, 504, 16]},
         "nativeFaceLimit": 512, "groups": len(names), "dualMembershipVertices": 264, "roundingMetres": RADIUS,
         "pins": SOURCE_HASHES | {"GENERATED-COLLISION.json": CANDIDATE_SHA, "ORIGINAL-OWNERSHIP.json": OWNERSHIP_SHA},

@@ -1,8 +1,36 @@
 //! Strict original-support separation removes only constraints whose finite clip is empty.
 use super::{Bounds, FacetBoundsIndex, OutwardPlane, log_cost};
+use crate::certificate::BoundsNode;
 use crate::certificate::convex_sections::Rows;
 use crate::{Budget, Facet, Failure, Segment};
 use std::collections::BTreeMap;
+
+struct SeparatingSections<'a> {
+    finite: &'a Bounds,
+    owners: &'a BTreeMap<u32, Vec<Segment>>,
+    originals: &'a [Facet],
+    rows: &'a Rows,
+    plane: OutwardPlane<'a>,
+}
+
+impl SeparatingSections<'_> {
+    fn may_supply_section(
+        &self,
+        outward_possible: bool,
+        owner_known: bool,
+        owner: Option<u32>,
+        b: &mut Budget,
+    ) -> Result<bool, Failure> {
+        if !outward_possible || owner_known {
+            return Ok(outward_possible);
+        }
+        let Some(owner) = owner else {
+            return Ok(true);
+        };
+        log_cost(self.owners.len(), b)?;
+        Ok(self.owners.contains_key(&owner))
+    }
+}
 
 impl FacetBoundsIndex {
     pub(super) fn physical_separating(
@@ -66,7 +94,13 @@ impl FacetBoundsIndex {
         b: &mut Budget,
     ) -> Result<Vec<(usize, bool, bool)>, Failure> {
         b.with_retained(Self::stack_members(self.facets.len()) + 8, |b| {
-            let plane = OutwardPlane::new(face, b)?;
+            let filter = SeparatingSections {
+                finite,
+                owners,
+                originals,
+                rows,
+                plane: OutwardPlane::new(face, b)?,
+            };
             // Five fields per pending node fit the existing eight-membership
             // per-depth bound. Carry both exclusions to the descendants.
             let mut pending = vec![(self.root, true, true, false, false)];
@@ -105,19 +139,11 @@ impl FacetBoundsIndex {
                 // A uniform owner is exact metadata about this source range,
                 // including unordered inputs. Excluded owners cannot supply an
                 // outward section; physical cuts remain independently eligible.
-                let owner_allowed = if outward_possible && !owner_known {
-                    if let Some(owner) = node.owner {
-                        log_cost(owners.len(), b)?;
-                        owners.contains_key(&owner)
-                    } else {
-                        true
-                    }
-                } else {
-                    outward_possible
-                };
+                let owner_allowed =
+                    filter.may_supply_section(outward_possible, owner_known, node.owner, b)?;
                 let owner_known = owner_known || node.owner.is_some();
                 let outward_possible =
-                    outward_possible && owner_allowed && plane.meets(&node.bounds, b)?;
+                    outward_possible && owner_allowed && filter.plane.meets(&node.bounds, b)?;
                 if !physical_possible && !outward_possible {
                     continue;
                 }
@@ -137,32 +163,54 @@ impl FacetBoundsIndex {
                         physical_known,
                     ));
                 } else {
-                    for position in node.start..node.end {
-                        b.step(1)?;
-                        let ordinal = self.source_ordinal(position);
-                        let bounds = &self.facets[ordinal];
-                        let physical = physical_possible
-                            && finite.meets(bounds, b)?
-                            && (physical_known
-                                || !rows.separated(originals[ordinal].id().component, b)?);
-                        let outward = if outward_possible {
-                            let owner_allowed = if node.owner.is_some() {
-                                true
-                            } else {
-                                log_cost(owners.len(), b)?;
-                                owners.contains_key(&originals[ordinal].id().component)
-                            };
-                            owner_allowed && plane.meets(bounds, b)?
-                        } else {
-                            false
-                        };
-                        if physical || outward {
-                            result.push((ordinal, physical, outward));
-                        }
-                    }
+                    self.append_separating_sections(
+                        node,
+                        (physical_possible, outward_possible, physical_known),
+                        &filter,
+                        &mut result,
+                        b,
+                    )?;
                 }
             }
             self.source_order(result, 3, |record| record.0, b)
         })
+    }
+
+    fn append_separating_sections(
+        &self,
+        node: &BoundsNode,
+        (physical_possible, outward_possible, physical_known): (bool, bool, bool),
+        filter: &SeparatingSections<'_>,
+        result: &mut Vec<(usize, bool, bool)>,
+        b: &mut Budget,
+    ) -> Result<(), Failure> {
+        for position in node.start..node.end {
+            b.step(1)?;
+            let ordinal = self.source_ordinal(position);
+            let bounds = &self.facets[ordinal];
+            let physical = physical_possible
+                && filter.finite.meets(bounds, b)?
+                && (physical_known
+                    || !filter
+                        .rows
+                        .separated(filter.originals[ordinal].id().component, b)?);
+            let outward = if outward_possible {
+                let owner_allowed = if node.owner.is_some() {
+                    true
+                } else {
+                    log_cost(filter.owners.len(), b)?;
+                    filter
+                        .owners
+                        .contains_key(&filter.originals[ordinal].id().component)
+                };
+                owner_allowed && filter.plane.meets(bounds, b)?
+            } else {
+                false
+            };
+            if physical || outward {
+                result.push((ordinal, physical, outward));
+            }
+        }
+        Ok(())
     }
 }

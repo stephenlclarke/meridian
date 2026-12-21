@@ -161,11 +161,9 @@ fn rear_damage_and_true_berth_reset_are_exact_with_retained_weapon_cooldown() {
 }
 #[test]
 fn elapsed_resource_replay_matches_fixed_ticks_on_both_hulls() {
-    use crate::FlightMode;
     use crate::flight::weapons::{ENERGY_CAPACITY_HUNDREDTHS, MEDUSA_ENERGY};
 
     for capacity in [ENERGY_CAPACITY_HUNDREDTHS, MEDUSA_ENERGY] {
-        let medusa = capacity == MEDUSA_ENERGY;
         let mut full = Pools::default();
         full.pulse.replay_berth(capacity);
         let mut damaged = full;
@@ -179,50 +177,11 @@ fn elapsed_resource_replay_matches_fixed_ticks_on_both_hulls() {
 
         for opening in [full, damaged] {
             for rate in [7, 14, 21, 28] {
-                let medusa_per_second = u64::from(rate / 7) * 470;
                 for start in [0, 1, 59, 61] {
                     for elapsed in [0, 1, 5, 6, 18, 255, 10_000] {
                         for berth in [false, true].into_iter().filter(|b| !b || elapsed != 0) {
-                            let mut fixed = opening;
-                            for tick in start..start + elapsed {
-                                let docking = berth && tick + 1 == start + elapsed;
-                                let next = if docking {
-                                    FlightMode::Docked
-                                } else {
-                                    FlightMode::Flight
-                                };
-                                let recharge = if medusa {
-                                    ((tick + 1) * medusa_per_second / 60
-                                        - tick * medusa_per_second / 60)
-                                        as u16
-                                } else {
-                                    rate
-                                };
-                                fixed
-                                    .pulse
-                                    .advance(FlightMode::Flight, next, recharge, capacity);
-                                if docking {
-                                    fixed.shields.fill();
-                                } else {
-                                    fixed.shields.advance_for_hull(tick, 1, medusa);
-                                }
-                            }
-
-                            let mut replayed = opening;
-                            ok(advance_with_rate(
-                                &mut replayed,
-                                start,
-                                elapsed,
-                                rate,
-                                capacity,
-                            ));
-                            if berth {
-                                replayed.pulse.replay_berth(capacity);
-                                replayed.shields.fill();
-                            }
-                            assert_eq!(
-                                replayed, fixed,
-                                "capacity {capacity}, rate {rate}, start {start}, elapsed {elapsed}, berth {berth}"
+                            compare_fixed_resource_ticks(
+                                opening, capacity, rate, start, elapsed, berth,
                             );
                         }
                     }
@@ -230,6 +189,59 @@ fn elapsed_resource_replay_matches_fixed_ticks_on_both_hulls() {
             }
         }
     }
+}
+
+fn compare_fixed_resource_ticks(
+    opening: Pools,
+    capacity: u16,
+    rate: u16,
+    start: u64,
+    elapsed: u64,
+    berth: bool,
+) {
+    use crate::FlightMode;
+    use crate::flight::weapons::MEDUSA_ENERGY;
+    let medusa = capacity == MEDUSA_ENERGY;
+    let medusa_per_second = u64::from(rate / 7) * 470;
+    let mut fixed = opening;
+    for tick in start..start + elapsed {
+        let docking = berth && tick + 1 == start + elapsed;
+        let next = if docking {
+            FlightMode::Docked
+        } else {
+            FlightMode::Flight
+        };
+        let recharge = if medusa {
+            ((tick + 1) * medusa_per_second / 60 - tick * medusa_per_second / 60) as u16
+        } else {
+            rate
+        };
+        fixed
+            .pulse
+            .advance(FlightMode::Flight, next, recharge, capacity);
+        if docking {
+            fixed.shields.fill();
+        } else {
+            fixed.shields.advance_for_hull(tick, 1, medusa);
+        }
+    }
+
+    let mut replayed = opening;
+    ok(advance_with_rate(
+        &mut replayed,
+        start,
+        elapsed,
+        rate,
+        capacity,
+    ));
+    if berth {
+        replayed.pulse.replay_berth(capacity);
+        replayed.shields.fill();
+    }
+    assert_eq!(
+        replayed, fixed,
+        "capacity {capacity}, rate {rate}, start {start}, elapsed {elapsed}, berth {berth}"
+    );
 }
 
 #[test]

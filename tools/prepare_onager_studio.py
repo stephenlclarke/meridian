@@ -27,7 +27,7 @@ def definition():
         probes.extend(clearance_probes([route], distances, radius))
 
     def mesh(source, membership):
-        return dict(vertices=source['vertices'], triangles=source['faces'], groups=list(membership))
+        return {'vertices': source['vertices'], 'triangles': source['faces'], 'groups': list(membership)}
 
     speed = tomllib.loads((ASSETS / 'resource.toml').read_text())['game']['speed']
     result = studio_definition(

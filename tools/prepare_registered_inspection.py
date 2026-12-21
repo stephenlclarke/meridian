@@ -32,12 +32,12 @@ def mesh(model, start):
     for group, indices in enumerate(parts, start):
         for index in indices:
             groups[index] = group
-    return dict(vertices=model["vertices"], triangles=model["faces"], groups=groups), start + len(parts)
+    return {"vertices": model["vertices"], "triangles": model["faces"], "groups": groups}, start + len(parts)
 
 
 def definition(receipt):
     identity = receipt["id"]
-    if not re.fullmatch(r"SH[0-9]{3}", identity):
+    if not re.fullmatch(r"SH\d{3}", identity, flags=re.ASCII):
         raise ValueError("Invalid original catalogue ID")
     folder = checked_directory(ROOT / "assets/fleet" / identity.lower())
     resource = checked_file(folder / "resource.toml")
@@ -58,14 +58,14 @@ def definition(receipt):
     materials = []
     for material in high["materials"]:
         red, green, blue, alpha = material["colour"].to_bytes(4, "big")
-        materials.append(dict(name=material["name"], rgb=[red, green, blue], alpha=alpha, emissive=material["emissive"]))
-    package = dict(schema=2, id=identity, name=source["name"], metresPerUnit=float(Fraction(receipt["metresPerUnitExact"])),
-                   roundingMetres=.02, detail=detail, native=native, materials=materials, faceMaterials=high["faceMaterials"],
-                   nativeFaceMaterials=low["faceMaterials"], engineering=None, flight={"maxSpeed": None}, clearances=[],
-                   provenance=receipt)
+        materials.append({"name": material["name"], "rgb": [red, green, blue], "alpha": alpha, "emissive": material["emissive"]})
+    package = {"schema": 2, "id": identity, "name": source["name"], "metresPerUnit": float(Fraction(receipt["metresPerUnitExact"])),
+                   "roundingMetres": .02, "detail": detail, "native": native, "materials": materials, "faceMaterials": high["faceMaterials"],
+                   "nativeFaceMaterials": low["faceMaterials"], "engineering": None, "flight": {"maxSpeed": None}, "clearances": [],
+                   "provenance": receipt}
     if "faceTextures" in high:
         assets = [item["asset"] for item in high["textures"]]
-        package["faceTextures"] = [dict(uv=row["uv"], texture=assets[row["texture"]] if row["texture"] >= 0 else None)
+        package["faceTextures"] = [{"uv": row["uv"], "texture": assets[row["texture"]] if row["texture"] >= 0 else None}
                                    for row in high["faceTextures"]]
     return package
 

@@ -6,6 +6,18 @@ from fractions import Fraction
 SCALE = Fraction(20_000, 1_661)
 
 
+def checked_face_boundary(mesh, part, first_vertex, last_face):
+    if part["vertexStart"] != first_vertex or part["faceStart"] != last_face:
+        raise ValueError("Changed Banteng creator part boundaries")
+    last_vertex = first_vertex + part["vertexCount"]
+    faces = mesh["faces"][last_face:last_face + part["faceCount"]]
+    if len(faces) != part["faceCount"] or not all(
+        first_vertex <= index < last_vertex for face in faces for index in face
+    ):
+        raise ValueError("A Banteng face crosses its creator part")
+    return last_face + len(faces)
+
+
 def group_labels(mesh, records):
     labels = []
     occurrences = Counter()
@@ -13,15 +25,7 @@ def group_labels(mesh, records):
     current_well = None
     for part in records:
         name, count = part["name"], part["vertexCount"]
-        if part["vertexStart"] != len(labels) or part["faceStart"] != last_face:
-            raise ValueError("Changed Banteng creator part boundaries")
-        first_vertex, last_vertex = len(labels), len(labels) + count
-        faces = mesh["faces"][last_face:last_face + part["faceCount"]]
-        if len(faces) != part["faceCount"] or not all(
-            first_vertex <= index < last_vertex for face in faces for index in face
-        ):
-            raise ValueError("A Banteng face crosses its creator part")
-        last_face += len(faces)
+        last_face = checked_face_boundary(mesh, part, len(labels), last_face)
         occurrences[name] += 1
         if "/recess-service-strut-" in name:
             parent = name.rsplit("/", 1)[0]

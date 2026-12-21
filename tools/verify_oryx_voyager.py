@@ -7,7 +7,7 @@ import struct
 import sys
 
 from prepare_oryx_voyager import INTEGRATION, ORIGINAL, encode_json, prepare, require
-from dzo_collar_support import ABSENT
+from dzo_collar_support import collar_cloud, original_joint_names, swept_triangle
 from verify_eagle_cruiser_geometry import inside_y, separating_planes
 
 
@@ -27,9 +27,7 @@ def verify():
     routes = json.loads((INTEGRATION / "CONTACT-CANDIDATE.json").read_bytes())
     clearances = {}
     for route in routes:
-        triangle = [tuple(map(Fraction, p)) for p in route["triangle"]]
-        travel = tuple(map(Fraction, route["travel"]))
-        sweep = triangle + [tuple(a - b for a, b in zip(p, travel, strict=True)) for p in triangle]
+        sweep = swept_triangle(route)
         distance = separating_planes(pieces, sweep, route["axes"])
         require(distance == route["clearanceMillimetres"] and distance > 100, "changed Oryx Voyager sweep")
         clearances[route["name"]] = distance
@@ -37,26 +35,9 @@ def verify():
 
     faces = list(struct.iter_unpack("<3I", derived["source-triangles.bin"]))
     bindings = json.loads((INTEGRATION / "ORIGINAL-JOINTS.json").read_bytes())
-    checked = []
-    for joint in bindings:
-        point = tuple(map(Fraction, joint["pointMetres"]))
-        require(set(joint["originalFaces"]) == {"detailed", "native"}, "missing joint source mesh")
-        require(set(joint["originalFaces"]["detailed"]) == set(joint["originalFaces"]["native"]),
-                "joint solids differ by mesh")
-        for lod, supports in joint["originalFaces"].items():
-            require(len(supports) == 2, "joint must be shared by two source solids")
-            offset = 0 if lod == "detailed" else detail_faces
-            first, last = (0, detail_vertices) if lod == "detailed" else (detail_vertices, len(vertices))
-            for name, proof in supports.items():
-                start, end = (offset + i for i in proof["faceRange"])
-                slot = names.index(name)
-                source_indices = faces[start:end]
-                require(bool(source_indices) and all(first <= i < last and membership[i] == slot
-                        for triangle in source_indices for i in triangle), "joint faces leave original solid")
-                triangles = [[vertices[i] for i in triangle] for triangle in source_indices]
-                require(list(inside_y(point, triangles)) == proof["hitCountsAboveBelow"],
-                        "changed Oryx Voyager original joint")
-        checked.append(joint["name"])
+    checked = original_joint_names(
+        bindings, names, vertices, faces, membership, (detail_vertices, detail_faces), "Oryx Voyager",
+    )
     require(len(set(checked)) == len(checked) == 5, "wrong Oryx Voyager original joint count")
     ring = names.index("ring-wing")
     hull = names.index("central-hull")
@@ -75,17 +56,7 @@ def verify():
         topology[lod] = {"vertices": vertex_count, "faces": len(ring_faces), "eulerCharacteristic": 0}
         center_hull = [[vertices[i] for i in face] for face in source if all(membership[i] == hull for i in face)]
         occupied[lod] = list(inside_y(tuple(map(Fraction, center)), center_hull))
-    collision_names = json.loads(derived["COLLISION-PIECES.json"])["pieces"]
-    collisions = [[] for _ in collision_names]
-    memberships = list(struct.iter_unpack("<2B", derived["collision-piece-membership.bin"]))
-    require(len(collisions) == 31 and sum(second != ABSENT for _, second in memberships) == 128,
-            "wrong Oryx Voyager local collar spans")
-    for point, pair in zip(vertices, memberships, strict=True):
-        for group in pair:
-            if group != ABSENT:
-                collisions[group].append(point)
-    require(all(any(slot != ABSENT and all(slot in memberships[i] for i in face)
-                    for slot in memberships[face[0]]) for face in faces), "uncovered Oryx Voyager source faces")
+    collisions = collar_cloud(derived, vertices, faces, 31, 128, "Oryx Voyager")
     refinements = {}
     split_routes = json.loads((INTEGRATION / "SPLIT-ROUTES.json").read_bytes())
     original_routes = {row["name"]: row for row in routes}
@@ -95,9 +66,7 @@ def verify():
             route = original_routes[name]
             require((route["triangle"], route["travel"]) == (split["triangle"], split["travel"]),
                     "changed Oryx Voyager exterior inspection sweep")
-        triangle = [tuple(map(Fraction, p)) for p in split["triangle"]]
-        travel = tuple(map(Fraction, split["travel"]))
-        sweep = triangle + [tuple(a - b for a, b in zip(p, travel, strict=True)) for p in triangle]
+        sweep = swept_triangle(split)
         guard = separating_planes(collisions, sweep, split["axes"])
         require(guard == split["clearanceMillimetres"] and guard >= clearances.get(name, 100),
                 "changed Oryx Voyager local ring span clearance")

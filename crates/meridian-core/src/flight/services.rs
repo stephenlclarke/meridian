@@ -32,74 +32,9 @@ impl World {
         }
         let station = self.current_dock_context()?.system();
         if self.c08.commission.is_some() {
-            if station == SystemId::ENRON
-                && cfg!(c08_original_utility_pack)
-                && self.c08.crew_received.is_some()
-            {
-                return Some(if self.c08.utility.is_some() {
-                    "The Enron crew has assigned its three service kits."
-                } else {
-                    "Enron utility crew: review maintenance of three external controls."
-                });
-            }
-            if station == SystemId::ENMADAN
-                && self.wayfarer_rescue_berth() == Some(SystemId::ENMADAN)
-            {
-                return Some(if self.c08.crew_received.is_some() {
-                    "Enmadan received both crew and their original recorder."
-                } else {
-                    "Enmadan receiving: review the two crew and their original recorder."
-                });
-            }
-            if station == SystemId::CEVILIS
-                && cfg!(c08_original_crew_log_pack)
-                && self.c08.recorder.is_some_and(|r| r.lost.is_none())
-            {
-                return Some(if self.c08.rescue.is_some() {
-                    "Rescue escort registered for Enmadan."
-                } else {
-                    "Cevilis custodian: review the marked rescue launch escort."
-                });
-            }
-            if ![
-                SystemId::AVENOR,
-                SystemId::RENAS,
-                SystemId::NAVIDOR,
-                SystemId::ENMADAN,
-                SystemId::ENLIRIN,
-                SystemId::LARERIA,
-            ]
-            .contains(&station)
-            {
-                return None;
-            }
-            if station == SystemId::ENLIRIN
-                && self.c08.seed_key.is_none()
-                && self
-                    .c08
-                    .cassette
-                    .and_then(super::c08_induction::clinic::Consignment::received)
-                    .is_some()
-            {
-                return Some("Enlirin seed custodian: review the one-tonne vault key loan.");
-            }
-            if self.wayfarer_ark_returned_escrow_tenths().is_some() {
-                return self.wayfarer_vault_key_state();
-            }
-            if station == SystemId::LARERIA && self.ark_ready_at_lareria() {
-                return Some(
-                    "Lareria receiving: review the registered ark and original loaned key.",
-                );
-            }
-            if self.c08.ark.is_some() {
-                return Some("Enlirin’s seed ark is registered for Lareria.");
-            }
-            return Some(
-                self.wayfarer_vault_key_state()
-                    .or_else(|| self.wayfarer_workshop_state())
-                    .or_else(|| self.wayfarer_clinic_state())
-                    .unwrap_or("Senn: Commission filed. Report to the Renas clinic."),
-            );
+            return self
+                .wayfarer_escort_offer(station)
+                .or_else(|| self.wayfarer_commission_offer(station));
         }
         if station != SystemId::AVENOR {
             return None;
@@ -118,6 +53,77 @@ impl World {
             return Some("Wayfarer induction: free one tonne for the clinic sample.");
         }
         Some("Wayfarer induction: eligible for Senn’s Renas to Navidor commission.")
+    }
+
+    fn wayfarer_escort_offer(&self, station: SystemId) -> Option<&'static str> {
+        if station == SystemId::ENRON
+            && cfg!(c08_original_utility_pack)
+            && self.c08.crew_received.is_some()
+        {
+            return Some(if self.c08.utility.is_some() {
+                "The Enron crew has assigned its three service kits."
+            } else {
+                "Enron utility crew: review maintenance of three external controls."
+            });
+        }
+        if station == SystemId::ENMADAN && self.wayfarer_rescue_berth() == Some(SystemId::ENMADAN) {
+            return Some(if self.c08.crew_received.is_some() {
+                "Enmadan received both crew and their original recorder."
+            } else {
+                "Enmadan receiving: review the two crew and their original recorder."
+            });
+        }
+        if station == SystemId::CEVILIS
+            && cfg!(c08_original_crew_log_pack)
+            && self.c08.recorder.is_some_and(|r| r.lost.is_none())
+        {
+            return Some(if self.c08.rescue.is_some() {
+                "Rescue escort registered for Enmadan."
+            } else {
+                "Cevilis custodian: review the marked rescue launch escort."
+            });
+        }
+        None
+    }
+
+    fn wayfarer_commission_offer(&self, station: SystemId) -> Option<&'static str> {
+        if ![
+            SystemId::AVENOR,
+            SystemId::RENAS,
+            SystemId::NAVIDOR,
+            SystemId::ENMADAN,
+            SystemId::ENLIRIN,
+            SystemId::LARERIA,
+        ]
+        .contains(&station)
+        {
+            return None;
+        }
+        if station == SystemId::ENLIRIN
+            && self.c08.seed_key.is_none()
+            && self
+                .c08
+                .cassette
+                .and_then(super::c08_induction::clinic::Consignment::received)
+                .is_some()
+        {
+            return Some("Enlirin seed custodian: review the one-tonne vault key loan.");
+        }
+        if self.wayfarer_ark_returned_escrow_tenths().is_some() {
+            return self.wayfarer_vault_key_state();
+        }
+        if station == SystemId::LARERIA && self.ark_ready_at_lareria() {
+            return Some("Lareria receiving: review the registered ark and original loaned key.");
+        }
+        if self.c08.ark.is_some() {
+            return Some("Enlirin’s seed ark is registered for Lareria.");
+        }
+        Some(
+            self.wayfarer_vault_key_state()
+                .or_else(|| self.wayfarer_workshop_state())
+                .or_else(|| self.wayfarer_clinic_state())
+                .unwrap_or("Senn: Commission filed. Report to the Renas clinic."),
+        )
     }
 
     pub fn station_refuelling_available(&self) -> bool {

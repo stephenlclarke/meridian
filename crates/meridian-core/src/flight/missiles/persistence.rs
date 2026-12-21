@@ -23,6 +23,61 @@ use crate::save::{Reader, SaveError, Writer};
 const INVALID: SaveError = SaveError::InvalidState("missile custody, motion or contact evidence");
 type SolidContact = (Option<f64>, Option<(f64, MissileContact)>, Option<f64>);
 
+fn encode_motion(w: &mut Writer, m: &Motion, version: u16) {
+    vector(w, m.position);
+    scalar(w, m.travel);
+    w.u16(m.age);
+    w.bool(m.cleared);
+    super::super::persistence::write_flight(w, &m.flight);
+    w.bool(m.player_alive);
+    if version >= 12 {
+        w.u16(m.bodies.len() as u16);
+    }
+    for body in &m.bodies {
+        w.option(body.as_ref(), |w, b| {
+            b.id.encode(w);
+            vector(w, b.position);
+        });
+    }
+    if version >= 15 {
+        w.option(m.npc_scene.as_ref(), |w, s| s.encode(w));
+    }
+}
+
+fn encode_beam(w: &mut Writer, b: &Beam, version: u16) {
+    let s = b.shot;
+    // Emission ordinals fit in the ordinary event ledger. The high bit
+    // introduces the firing pose while keeping earlier beam records readable.
+    let pose_flag = if b.mounted_pose.is_some() { 1 << 63 } else { 0 };
+    w.u64(b.emission | pose_flag);
+    if let Some(pose) = b.mounted_pose {
+        for word in pose {
+            w.u32(word);
+        }
+    }
+    w.u64(s.tick);
+    w.u64(s.fitted_item_id);
+    vector(w, s.origin);
+    vector(w, s.direction);
+    vector(w, s.end);
+    if version >= 12 {
+        w.u16(b.bodies.len() as u16);
+    }
+    for body in &b.bodies {
+        w.option(body.as_ref(), |w, b| {
+            b.id.encode(w);
+            vector(w, b.position);
+        });
+    }
+    if let PulseContact::Projectile { id, distance } = s.contact {
+        id.encode(w);
+        scalar(w, distance);
+    }
+    if version >= 15 {
+        w.option(b.npc_scene.as_ref(), |w, s| s.encode(w));
+    }
+}
+
 /// Both retained homing paths query station first, then the eligible native player mesh.
 /// A tie keeps the station; the caller retains its own exact save refusal boundary.
 pub(super) fn retained_solid_contact(
@@ -358,59 +413,10 @@ impl State {
                 projectile(w, p, version)
             });
             w.option(self.motions[i].as_ref(), |w, m| {
-                vector(w, m.position);
-                scalar(w, m.travel);
-                w.u16(m.age);
-                w.bool(m.cleared);
-                super::super::persistence::write_flight(w, &m.flight);
-                w.bool(m.player_alive);
-                if version >= 12 {
-                    w.u16(m.bodies.len() as u16);
-                }
-                for body in &m.bodies {
-                    w.option(body.as_ref(), |w, b| {
-                        b.id.encode(w);
-                        vector(w, b.position);
-                    });
-                }
-                if version >= 15 {
-                    w.option(m.npc_scene.as_ref(), |w, s| s.encode(w));
-                }
+                encode_motion(w, m, version)
             });
             w.option(self.impacts[i].as_ref(), |w, h| h.encode(w));
-            w.option(self.beams[i].as_ref(), |w, b| {
-                let s = b.shot;
-                // Emission ordinals fit in the ordinary event ledger. The high bit
-                // introduces the firing pose while keeping earlier beam records readable.
-                let pose_flag = if b.mounted_pose.is_some() { 1 << 63 } else { 0 };
-                w.u64(b.emission | pose_flag);
-                if let Some(pose) = b.mounted_pose {
-                    for word in pose {
-                        w.u32(word);
-                    }
-                }
-                w.u64(s.tick);
-                w.u64(s.fitted_item_id);
-                vector(w, s.origin);
-                vector(w, s.direction);
-                vector(w, s.end);
-                if version >= 12 {
-                    w.u16(b.bodies.len() as u16);
-                }
-                for body in &b.bodies {
-                    w.option(body.as_ref(), |w, b| {
-                        b.id.encode(w);
-                        vector(w, b.position);
-                    });
-                }
-                if let PulseContact::Projectile { id, distance } = s.contact {
-                    id.encode(w);
-                    scalar(w, distance);
-                }
-                if version >= 15 {
-                    w.option(b.npc_scene.as_ref(), |w, s| s.encode(w));
-                }
-            });
+            w.option(self.beams[i].as_ref(), |w, b| encode_beam(w, b, version));
             if version >= 15 {
                 w.option(self.npc_launches[i].as_ref(), |w, e| e.encode(w));
             }

@@ -3,7 +3,7 @@
 import argparse
 import json
 
-from original_hull_station_fit import same_witness, verify as verify_station_fit
+from original_hull_station_fit import ClearanceChannel, same_witness, verify as verify_station_fit
 from prepare_mole_prospector import ASSETS, COUNTS, MAGIC, MANIFEST_SHA, PIECE_COUNT, ROOT, json_bytes, require
 
 DESTINATION = ROOT / "integration/sh017-mole-prospector/FIT-WITNESS.json"
@@ -14,8 +14,10 @@ def verify():
         ASSETS, ROOT, hull="SH017", manifest_sha=MANIFEST_SHA, magic_bytes=MAGIC,
         counts=COUNTS, piece_count=PIECE_COUNT, aligned_minimum=40,
         off_minimum=1.5, full_off_minimum=0.69, rail_vertex=1776,
-        channel_key="toolCradleChannel", channel=[(-0.15, -4, 17), (0.15, -4, 17), (0, -3.7, 17)],
-        channel_travel=8, channel_minimum=2.72,
+        channel=ClearanceChannel(
+            "toolCradleChannel", ([(-0.15, -4, 17), (0.15, -4, 17), (0, -3.7, 17)],),
+            travel=8, minimum=2.72,
+        ),
     )
 
 

@@ -195,7 +195,7 @@ pub use mlua_derive::lua_module;
 compile_error!("`send` feature is not supported in module mode");
 
 pub(crate) mod private {
-    use super::*;
+    use super::{AnyUserData, Error, Lua, Table};
 
     pub trait Sealed {}
 

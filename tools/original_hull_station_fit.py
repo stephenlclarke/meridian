@@ -1,4 +1,5 @@
 """Independent station and opening clearance witnesses for SH010, SH021 and SH022."""
+from dataclasses import dataclass
 import hashlib
 import json
 import math
@@ -79,9 +80,17 @@ def clearance_witness(groups, face_groups, channel, channel_travel, channel_mini
     }
 
 
+@dataclass(frozen=True)
+class ClearanceChannel:
+    key: str
+    triangles: tuple[list[tuple[float, float, float]], ...]
+    travel: float
+    minimum: float
+
+
 def verify(assets, root, *, hull, manifest_sha, magic_bytes, counts, piece_count,
-           aligned_minimum, off_minimum, channel_key, channel, channel_travel,
-           channel_minimum, rail_vertex, full_off_minimum=None, additional_channels=()):
+           aligned_minimum, off_minimum, channel: ClearanceChannel, rail_vertex,
+           full_off_minimum=None):
     source = json.loads(pinned(assets / "MANIFEST.json", manifest_sha))
     enc = source["encoded"]
     points_raw = pinned(assets / SOURCE_VERTICES, enc[SOURCE_VERTICES]["sha256"])
@@ -100,16 +109,16 @@ def verify(assets, root, *, hull, manifest_sha, magic_bytes, counts, piece_count
         face_groups[group].append([vertices[i] for i in face])
     require(all(groups) and len(faces) == sum(count[1] for count in counts), "Incomplete union")
     witnesses = [
-        clearance_witness(groups, face_groups, triangle, channel_travel, channel_minimum, f"{hull} {channel_key}")
-        for triangle in (channel, *additional_channels)
+        clearance_witness(groups, face_groups, triangle, channel.travel, channel.minimum, f"{hull} {channel.key}")
+        for triangle in channel.triangles
     ]
-    channel_witness = witnesses if additional_channels else witnesses[0]
+    channel_witness = witnesses if len(witnesses) > 1 else witnesses[0]
 
     return station_witness(
         root, hull=hull, source_sha=enc[SOURCE_VERTICES]["sha256"], vertices=vertices,
         face_count=len(faces), groups=groups, rail_vertex=rail_vertex,
         aligned_minimum=aligned_minimum, off_minimum=off_minimum, full_off_minimum=full_off_minimum,
-        channels={channel_key: channel_witness},
+        channels={channel.key: channel_witness},
     )
 
 

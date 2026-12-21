@@ -1,5 +1,5 @@
 //! The archived Scout and the station both use their shipped production collision path.
-use super::*;
+use super::{Basis3, OriginalStationData, RigidPose, Vec3};
 use crate::hull_package::{Clearance, HullPackage, validate_package};
 
 fn scout() -> HullPackage {

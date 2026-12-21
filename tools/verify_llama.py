@@ -6,6 +6,7 @@ from math import isqrt
 import struct
 import sys
 
+from hull_joint_replay import nozzle_contact_faces
 from prepare_llama import INTEGRATION, ORIGINAL, encode_json, prepare, require
 from verify_eagle_cruiser_geometry import inside_y, separating_planes
 
@@ -21,20 +22,7 @@ def prove_nozzle_contacts(vertices, faces, membership, names, detail_faces):
         directions = {names.index(f"{stem}-hull"): -1, names.index(f"{stem}-nozzle"): 1}
         original_faces = {}
         for lod, start, end in (("detailed", 0, detail_faces), ("native", detail_faces, len(faces))):
-            found = {}
-            for index in range(start, end):
-                face = faces[index]
-                slot = membership[face[0]]
-                if slot not in directions or not all(membership[i] == slot and vertices[i][2] == z for i in face):
-                    continue
-                a, b, c = [vertices[i] for i in face]
-                outward = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
-                if not all(((q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0])) * outward > 0
-                           for p, q in ((a, b), (b, c), (c, a))):
-                    continue
-                require(outward * directions[slot] > 0 and slot not in found, "wrong Llama nozzle cap orientation")
-                found[slot] = index - start
-            require(set(found) == set(directions), "missing original Llama nozzle cap contact")
+            found = nozzle_contact_faces((vertices, faces, membership), (start, end), (x, y, z), directions, require, "Llama")
             original_faces[lod] = {names[slot]: index for slot, index in found.items()}
         result[stem] = {"pointMetres": [float(x), float(y), float(z)], "originalFaces": original_faces}
     return result
@@ -50,7 +38,7 @@ def prove_crossbeam_separation(vertices, membership, names, detail_vertices):
         for slot, point in zip(membership[start:end], vertices[start:end], strict=True):
             pieces[slot].append(point)
 
-        def project(point):
+        def project(point, axis=axis):
             return sum(a * b for a, b in zip(axis, point, strict=True))
 
         crossbeam = min(map(project, pieces[names.index("crossbeam")]))

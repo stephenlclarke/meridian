@@ -438,6 +438,54 @@ pub fn validate_inspection_package(package: &HullPackage) -> ValidationReport {
     validate_with_native_limit(package, MAX_DETAILED_FACES)
 }
 
+fn validate_clearance_routes(package: &HullPackage, report: &mut ValidationReport) -> bool {
+    let mut names = BTreeSet::new();
+    let mut routes_valid = true;
+    for route in &package.clearances {
+        let valid = valid_text(&route.name)
+            && names.insert(&route.name)
+            && finite_coordinate(route.start)
+            && finite_coordinate(route.end)
+            && route.radius_metres.is_finite()
+            && route.radius_metres >= 0.0
+            && route.radius_metres <= COORDINATE_LIMIT_METRES;
+        if !valid {
+            routes_valid = false;
+        }
+        report.clearances.push(ClearanceResult {
+            name: route.name.clone(),
+            passed: false,
+        });
+    }
+    if !routes_valid {
+        report.reject("Invalid or duplicate clearance name, endpoint or radius");
+    }
+    routes_valid
+}
+
+fn validate_detailed_preview(
+    package: &HullPackage,
+    detail: &[[f64; 3]],
+    report: &mut ValidationReport,
+) -> bool {
+    // The desktop will use this exact presentation fit, so f64-valid geometry that
+    // collapses in the actual f32 vertex stream cannot pass Studio preflight.
+    let fit = match PreviewFit::new(detail) {
+        Ok(fit) => fit,
+        Err(error) => {
+            report.reject(format!("Detailed preview: {error}"));
+            return false;
+        }
+    };
+    for (index, &triangle) in package.detail.triangles.iter().enumerate() {
+        if let Err(error) = fit.triangle(triangle) {
+            report.reject(format!("Detailed preview triangle {index}: {error}"));
+            return false;
+        }
+    }
+    true
+}
+
 fn validate_with_native_limit(package: &HullPackage, native_face_limit: usize) -> ValidationReport {
     let mut report = ValidationReport::default();
     if !valid_text(&package.id) || !valid_text(&package.name) {
@@ -476,27 +524,7 @@ fn validate_with_native_limit(package: &HullPackage, native_face_limit: usize) -
         report.reject("Too many declared clearance routes");
         return report;
     }
-    let mut names = BTreeSet::new();
-    let mut routes_valid = true;
-    for route in &package.clearances {
-        let valid = valid_text(&route.name)
-            && names.insert(&route.name)
-            && finite_coordinate(route.start)
-            && finite_coordinate(route.end)
-            && route.radius_metres.is_finite()
-            && route.radius_metres >= 0.0
-            && route.radius_metres <= COORDINATE_LIMIT_METRES;
-        if !valid {
-            routes_valid = false;
-        }
-        report.clearances.push(ClearanceResult {
-            name: route.name.clone(),
-            passed: false,
-        });
-    }
-    if !routes_valid {
-        report.reject("Invalid or duplicate clearance name, endpoint or radius");
-    }
+    let routes_valid = validate_clearance_routes(package, &mut report);
     if !valid_scale || !valid_rounding {
         return report;
     }
@@ -517,20 +545,8 @@ fn validate_with_native_limit(package: &HullPackage, native_face_limit: usize) -
     let (Some(detail), Some(native)) = (detail, native) else {
         return report;
     };
-    // The desktop will use this exact presentation fit, so f64-valid geometry that
-    // collapses in the actual f32 vertex stream cannot pass Studio preflight.
-    let fit = match PreviewFit::new(&detail) {
-        Ok(fit) => fit,
-        Err(error) => {
-            report.reject(format!("Detailed preview: {error}"));
-            return report;
-        }
-    };
-    for (index, &triangle) in package.detail.triangles.iter().enumerate() {
-        if let Err(error) = fit.triangle(triangle) {
-            report.reject(format!("Detailed preview triangle {index}: {error}"));
-            return report;
-        }
+    if !validate_detailed_preview(package, &detail, &mut report) {
+        return report;
     }
     let mut groups = BTreeMap::<u32, Vec<[f64; 3]>>::new();
     for (vertices, labels) in [

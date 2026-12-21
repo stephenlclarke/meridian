@@ -1,5 +1,7 @@
 //! Replay both pilots on the same native ticks. Loading cannot inject a receipt or refuel a ship.
-use super::*;
+use super::{
+    Carrier, ConvoyTransport, FlightInput, OriginalNavigation, OriginalStationData, World,
+};
 use crate::save::{Reader, Writer};
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Command {

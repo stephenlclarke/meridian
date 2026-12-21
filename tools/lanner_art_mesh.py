@@ -71,7 +71,7 @@ def partition(mesh, labels, slots):
                 groups.append(slot)
             mapped.append(derived)
         triangles.append(mapped)
-    if {index for index, _ in old_index_slots} != set(range(len(mesh["vertices"]))):
+    if {key[0] for key in old_index_slots} != set(range(len(mesh["vertices"]))):
         raise ValueError("Unreferenced original Lanner point")
     for original, derived in zip(mesh["faces"], triangles, strict=True):
         if [mesh["vertices"][index] for index in original] != [vertices[index] for index in derived]:

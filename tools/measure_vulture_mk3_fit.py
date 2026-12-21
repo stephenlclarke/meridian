@@ -56,7 +56,7 @@ def make_pieces(points, ids):
 
 
 def cutoff_for_union(pieces, meshes):
-    result={name:0. for name in meshes}
+    result = dict.fromkeys(meshes, 0.0)
     for piece in pieces:
         tris=fit.split(fit.split(piece['triangles']))
         samples=np.concatenate((tris.mean(axis=1),piece['vertices']))

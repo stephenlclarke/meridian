@@ -1,5 +1,5 @@
 #![allow(clippy::unwrap_used)]
-use super::*;
+use super::{ModuleAction, ModuleError, ModuleKind, ModuleProvenance, OwnedModule, World};
 use crate::flight::equipment::tests::{earned_world, journey};
 use crate::freight::g02::{Choice, Command, Event as FreightEvent};
 use crate::navigation::{FUEL_CAPACITY, MAX_FUEL_CAPACITY, SystemId};

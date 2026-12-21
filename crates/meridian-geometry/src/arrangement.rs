@@ -92,102 +92,168 @@ impl Arrangement {
     where
         F: FnMut(&Point2, &mut Budget) -> Result<bool, Failure>,
     {
+        validate_domain(domain, barriers, b)?;
+        let (geometry, events) = prepare_original_sweep(domain, barriers, b)?;
+        geometry.finish_arrangement(domain, &events, &mut visible, b)
+    }
+}
+
+fn validate_domain(domain: &[Point2], barriers: &[Segment], b: &mut Budget) -> Result<(), Failure> {
+    b.step(1)?;
+    b.guard(domain.len())?;
+    b.guard(barriers.len())?;
+    b.guard(domain.len() * 4 + barriers.len() * 6 + 64)?;
+    if domain.len() < 3 {
+        return Err(b.fail(
+            FailureKind::InvalidInput,
+            "facet needs a positive convex domain",
+        ));
+    }
+    for corner in domain {
+        point(corner, b)?;
+    }
+    for (i, a) in domain.iter().enumerate() {
+        if a == &domain[(i + 1) % domain.len()] {
+            return Err(b.fail(FailureKind::Degenerate, "duplicate domain corner"));
+        }
+        for p in domain {
+            if orient(a, &domain[(i + 1) % domain.len()], p, b)?.is_negative() {
+                return Err(b.fail(
+                    FailureKind::InvalidInput,
+                    "nonconvex or reversed facet domain",
+                ));
+            }
+        }
+    }
+    if area(domain, b)? <= integer(0) {
+        return Err(b.fail(FailureKind::Degenerate, "zero-area domain"));
+    }
+    Ok(())
+}
+
+type VerticalEdges = BTreeMap<Rational, Vec<[Rational; 2]>>;
+type ActiveStrips = BTreeMap<[Rational; 3], Run>;
+type BandLevels = Vec<(Rational, [Rational; 2])>;
+
+struct OriginalSweep {
+    ordered: Vec<Segment>,
+    physical: BTreeSet<Segment>,
+    protected: BTreeSet<Point2>,
+    vertical: VerticalEdges,
+    base: usize,
+    work: ArrangementWork,
+}
+
+#[derive(Default)]
+struct StripOutput {
+    cells: Vec<Cell>,
+    active: ActiveStrips,
+    members: usize,
+}
+
+fn prepare_original_sweep(
+    domain: &[Point2],
+    barriers: &[Segment],
+    b: &mut Budget,
+) -> Result<(OriginalSweep, Vec<Rational>), Failure> {
+    let mut segments = BTreeSet::new();
+    let mut protected = BTreeSet::new();
+    let mut events = BTreeSet::new();
+    let mut work = ArrangementWork::default();
+    let mut base = domain.len() * 4 + barriers.len() * 6 + 64;
+    for segment in (0..domain.len())
+        .map(|i| [domain[i].clone(), domain[(i + 1) % domain.len()].clone()])
+        .chain(barriers.iter().cloned())
+    {
+        if let Some(value) = clip(domain, &segment, b)? {
+            b.guard(base + 32 * (segments.len() + protected.len() + events.len() + 1))?;
+            tree_work(segments.len(), b)?;
+            for p in &value {
+                tree_work(protected.len(), b)?;
+                protected.insert(p.clone());
+                tree_work(events.len(), b)?;
+                events.insert(p[0].clone());
+            }
+            segments.insert(value);
+        }
+    }
+    let physical = segments.clone();
+    base += physical.len() * 6;
+    let mut vertical: BTreeMap<Rational, Vec<[Rational; 2]>> = BTreeMap::new();
+    for [a, c] in &physical {
         b.step(1)?;
-        b.guard(domain.len())?;
-        b.guard(barriers.len())?;
-        b.guard(domain.len() * 4 + barriers.len() * 6 + 64)?;
-        if domain.len() < 3 {
-            return Err(b.fail(
-                FailureKind::InvalidInput,
-                "facet needs a positive convex domain",
-            ));
-        }
-        for corner in domain {
-            point(corner, b)?;
-        }
-        for (i, a) in domain.iter().enumerate() {
-            if a == &domain[(i + 1) % domain.len()] {
-                return Err(b.fail(FailureKind::Degenerate, "duplicate domain corner"));
-            }
-            for p in domain {
-                if orient(a, &domain[(i + 1) % domain.len()], p, b)?.is_negative() {
-                    return Err(b.fail(
-                        FailureKind::InvalidInput,
-                        "nonconvex or reversed facet domain",
-                    ));
-                }
-            }
-        }
-        if area(domain, b)? <= integer(0) {
-            return Err(b.fail(FailureKind::Degenerate, "zero-area domain"));
-        }
-        let mut segments = BTreeSet::new();
-        let mut protected = BTreeSet::new();
-        let mut events = BTreeSet::new();
-        let mut work = ArrangementWork::default();
-        let mut base = domain.len() * 4 + barriers.len() * 6 + 64;
-        for segment in (0..domain.len())
-            .map(|i| [domain[i].clone(), domain[(i + 1) % domain.len()].clone()])
-            .chain(barriers.iter().cloned())
-        {
-            if let Some(value) = clip(domain, &segment, b)? {
-                b.guard(base + 32 * (segments.len() + protected.len() + events.len() + 1))?;
-                tree_work(segments.len(), b)?;
-                for p in &value {
-                    tree_work(protected.len(), b)?;
-                    protected.insert(p.clone());
-                    tree_work(events.len(), b)?;
-                    events.insert(p[0].clone());
-                }
-                segments.insert(value);
-            }
-        }
-        let physical = segments.clone();
-        base += physical.len() * 6;
-        let mut vertical: BTreeMap<Rational, Vec<[Rational; 2]>> = BTreeMap::new();
-        for [a, c] in &physical {
-            b.step(1)?;
-            if a[0] != c[0] {
-                continue;
-            }
-            b.guard(
-                base + 32 * (segments.len() + protected.len() + events.len() + physical.len() + 1),
-            )?;
-            tree_work(vertical.len(), b)?;
-            vertical
-                .entry(a[0].clone())
-                .or_default()
-                .push([a[1].clone(), c[1].clone()]);
-            let left = domain
-                .iter()
-                .map(|p| &p[0])
-                .min()
-                .ok_or_else(|| b.fail(FailureKind::InvalidInput, "missing domain"))?;
-            let right = domain
-                .iter()
-                .map(|p| &p[0])
-                .max()
-                .ok_or_else(|| b.fail(FailureKind::InvalidInput, "missing domain"))?;
-            for p in [a, c] {
-                if let Some(chord) = clip(
-                    domain,
-                    &[[left.clone(), p[1].clone()], [right.clone(), p[1].clone()]],
-                    b,
-                )? {
-                    tree_work(segments.len(), b)?;
-                    segments.insert(chord);
-                }
-                if a == c {
-                    work.point_contact_chords += 1;
-                } else {
-                    work.vertical_contact_chords += 1;
-                }
-            }
+        if a[0] != c[0] {
+            continue;
         }
         b.guard(
             base + 32 * (segments.len() + protected.len() + events.len() + physical.len() + 1),
         )?;
-        let ordered: Vec<_> = segments.into_iter().collect();
+        tree_work(vertical.len(), b)?;
+        vertical
+            .entry(a[0].clone())
+            .or_default()
+            .push([a[1].clone(), c[1].clone()]);
+        let left = domain
+            .iter()
+            .map(|p| &p[0])
+            .min()
+            .ok_or_else(|| b.fail(FailureKind::InvalidInput, "missing domain"))?;
+        let right = domain
+            .iter()
+            .map(|p| &p[0])
+            .max()
+            .ok_or_else(|| b.fail(FailureKind::InvalidInput, "missing domain"))?;
+        for p in [a, c] {
+            if let Some(chord) = clip(
+                domain,
+                &[[left.clone(), p[1].clone()], [right.clone(), p[1].clone()]],
+                b,
+            )? {
+                tree_work(segments.len(), b)?;
+                segments.insert(chord);
+            }
+            if a == c {
+                work.point_contact_chords += 1;
+            } else {
+                work.vertical_contact_chords += 1;
+            }
+        }
+    }
+    b.guard(base + 32 * (segments.len() + protected.len() + events.len() + physical.len() + 1))?;
+    let ordered: Vec<_> = segments.into_iter().collect();
+    let mut geometry = OriginalSweep {
+        ordered,
+        physical,
+        protected,
+        vertical,
+        base,
+        work,
+    };
+    geometry.insert_crossing_events(&mut events, b)?;
+    let events: Vec<_> = events.into_iter().collect();
+    geometry.base += 32
+        * (geometry.ordered.len()
+            + geometry.protected.len()
+            + events.len()
+            + geometry.physical.len()
+            + 1);
+    Ok((geometry, events))
+}
+
+impl OriginalSweep {
+    fn insert_crossing_events(
+        &mut self,
+        events: &mut BTreeSet<Rational>,
+        b: &mut Budget,
+    ) -> Result<(), Failure> {
+        let Self {
+            ordered,
+            physical,
+            protected,
+            work,
+            base,
+            ..
+        } = self;
         for (i, [a, c]) in ordered.iter().enumerate() {
             for [d, e] in &ordered[i + 1..] {
                 b.step(1)?;
@@ -206,8 +272,12 @@ impl Arrangement {
                 let hit = add(a, &scale(&first, &t));
                 point(&hit, b)?;
                 b.guard(
-                    base + 32
-                        * (ordered.len() + protected.len() + events.len() + physical.len() + 1),
+                    *base
+                        + 32 * (ordered.len()
+                            + protected.len()
+                            + events.len()
+                            + physical.len()
+                            + 1),
                 )?;
                 tree_work(events.len(), b)?;
                 events.insert(hit[0].clone());
@@ -220,145 +290,194 @@ impl Arrangement {
                 }
             }
         }
-        let events: Vec<_> = events.into_iter().collect();
-        base += 32 * (ordered.len() + protected.len() + events.len() + physical.len() + 1);
-        let mut cells = Vec::new();
-        let mut active: BTreeMap<[Rational; 3], Run> = BTreeMap::new();
-        let mut members = 0;
+        Ok(())
+    }
+
+    fn finish_arrangement<F>(
+        mut self,
+        domain: &[Point2],
+        events: &[Rational],
+        visible: &mut F,
+        b: &mut Budget,
+    ) -> Result<Arrangement, Failure>
+    where
+        F: FnMut(&Point2, &mut Budget) -> Result<bool, Failure>,
+    {
+        let mut output = StripOutput::default();
         for event in events.windows(2) {
             b.step(1)?;
-            work.slabs += 1;
-            let (left, right) = (&event[0], &event[1]);
-            let middle = (left + right) / integer(2);
-            let mut levels = BTreeMap::new();
-            for [a, c] in &ordered {
-                b.step(1)?;
-                if !(a[0] < middle && middle < c[0]) {
-                    continue;
-                }
-                let slope = (&c[1] - &a[1]) / (&c[0] - &a[0]);
-                let intercept = &a[1] - &slope * &a[0];
-                b.guard(base + 16 * (members + levels.len() + 1))?;
-                tree_work(levels.len(), b)?;
-                levels.insert(&slope * &middle + &intercept, [slope, intercept]);
-            }
-            let levels: Vec<_> = levels.into_iter().collect();
-            let mut following = BTreeMap::new();
-            for bands in levels.windows(2) {
-                let [(bottom, lower), (top, upper)] = [&bands[0], &bands[1]];
-                let sample = [middle.clone(), (bottom + top) / integer(2)];
-                point(&sample, b)?;
-                if !inside(domain, &sample, true, b)? {
-                    continue;
-                }
-                b.step(1)?;
-                work.classified_cells += 1;
-                let live =
-                    base + 16 * (members + levels.len() + following.len() + active.len() + 1);
-                if !b.with_external_reservation(live, |budget| visible(&sample, budget))? {
-                    continue;
-                }
-                b.guard(live + 16 * 4)?;
-                let lo_left = [left.clone(), &lower[0] * left + &lower[1]];
-                let lo_right = [right.clone(), &lower[0] * right + &lower[1]];
-                let hi_left = [left.clone(), &upper[0] * left + &upper[1]];
-                let hi_right = [right.clone(), &upper[0] * right + &upper[1]];
-                for p in [&lo_left, &lo_right, &hi_left, &hi_right] {
-                    point(p, b)?;
-                }
-                tree_work(active.len(), b)?;
-                let mut run = if lo_left[1] < hi_left[1] {
-                    active.remove(&[left.clone(), lo_left[1].clone(), hi_left[1].clone()])
-                } else {
-                    None
-                };
-                if let Some(previous) = run.as_ref() {
-                    let mut blocked = false;
-                    for [low, high] in vertical.get(left).into_iter().flatten() {
-                        b.step(1)?;
-                        let low = low.max(&lo_left[1]);
-                        let high = high.min(&hi_left[1]);
-                        if low < high || low == high && lo_left[1] < *low && *low < hi_left[1] {
-                            blocked = true;
-                            break;
-                        }
-                    }
-                    let n = previous.lower.len();
-                    let m = previous.upper.len();
-                    let convex =
-                        orient(&previous.lower[n - 2], &previous.lower[n - 1], &lo_right, b)?
-                            >= integer(0)
-                            && orient(
-                                &previous.upper[m - 2],
-                                &previous.upper[m - 1],
-                                &hi_right,
-                                b,
-                            )? <= integer(0);
-                    if (blocked || !convex)
-                        && let Some(done) = run.take()
-                    {
-                        finish(done, &mut cells, &mut work, b)?;
-                    }
-                }
-                let mut run = match run {
-                    Some(mut old) => {
-                        extend(&mut old.lower, lo_right.clone(), &protected, b)?;
-                        extend(&mut old.upper, hi_right.clone(), &protected, b)?;
-                        work.strips_extended += 1;
-                        old
-                    }
-                    None => Run {
-                        lower: vec![lo_left, lo_right.clone()],
-                        upper: vec![hi_left, hi_right.clone()],
-                    },
-                };
-                members += 4;
-                b.guard(base + 16 * (members + levels.len() + following.len() + active.len() + 1))?;
-                if lo_right[1] < hi_right[1] {
-                    tree_work(following.len(), b)?;
-                    if following
-                        .insert(
-                            [right.clone(), lo_right[1].clone(), hi_right[1].clone()],
-                            run,
-                        )
-                        .is_some()
-                    {
-                        return Err(b.fail(
-                            FailureKind::InvalidWitness,
-                            "overlapping complete vertical sides",
-                        ));
-                    }
-                } else {
-                    finish(
-                        std::mem::replace(
-                            &mut run,
-                            Run {
-                                lower: Vec::new(),
-                                upper: Vec::new(),
-                            },
-                        ),
-                        &mut cells,
-                        &mut work,
-                        b,
-                    )?;
-                }
-            }
-            for run in active.into_values() {
-                finish(run, &mut cells, &mut work, b)?;
-            }
-            active = following;
+            self.work.slabs += 1;
+            self.collect_visible_strips(domain, [&event[0], &event[1]], &mut output, visible, b)?;
         }
-        for run in active.into_values() {
-            finish(run, &mut cells, &mut work, b)?;
+        for run in output.active.into_values() {
+            finish(run, &mut output.cells, &mut self.work, b)?;
         }
-        Ok(Self {
+        Ok(Arrangement {
+            cells: output.cells,
+            physical: self.physical,
+            protected: self.protected,
+            work: self.work,
+        })
+    }
+
+    fn interval_levels(
+        &self,
+        middle: &Rational,
+        members: usize,
+        b: &mut Budget,
+    ) -> Result<BandLevels, Failure> {
+        let mut levels = BTreeMap::new();
+        for [a, c] in &self.ordered {
+            b.step(1)?;
+            if !(a[0] < *middle && *middle < c[0]) {
+                continue;
+            }
+            let slope = (&c[1] - &a[1]) / (&c[0] - &a[0]);
+            let intercept = &a[1] - &slope * &a[0];
+            b.guard(self.base + 16 * (members + levels.len() + 1))?;
+            tree_work(levels.len(), b)?;
+            levels.insert(&slope * middle + &intercept, [slope, intercept]);
+        }
+        Ok(levels.into_iter().collect())
+    }
+
+    fn collect_visible_strips<F>(
+        &mut self,
+        domain: &[Point2],
+        [left, right]: [&Rational; 2],
+        output: &mut StripOutput,
+        visible: &mut F,
+        b: &mut Budget,
+    ) -> Result<(), Failure>
+    where
+        F: FnMut(&Point2, &mut Budget) -> Result<bool, Failure>,
+    {
+        let StripOutput {
             cells,
-            physical,
-            protected,
-            work,
+            members,
+            active,
+        } = output;
+        let middle = (left + right) / integer(2);
+        let levels = self.interval_levels(&middle, *members, b)?;
+        let mut following = BTreeMap::new();
+        for bands in levels.windows(2) {
+            let [(bottom, lower), (top, upper)] = [&bands[0], &bands[1]];
+            let sample = [middle.clone(), (bottom + top) / integer(2)];
+            point(&sample, b)?;
+            if !inside(domain, &sample, true, b)? {
+                continue;
+            }
+            b.step(1)?;
+            self.work.classified_cells += 1;
+            let live =
+                self.base + 16 * (*members + levels.len() + following.len() + active.len() + 1);
+            if !b.with_external_reservation(live, |budget| visible(&sample, budget))? {
+                continue;
+            }
+            b.guard(live + 16 * 4)?;
+            let lo_left = [left.clone(), &lower[0] * left + &lower[1]];
+            let lo_right = [right.clone(), &lower[0] * right + &lower[1]];
+            let hi_left = [left.clone(), &upper[0] * left + &upper[1]];
+            let hi_right = [right.clone(), &upper[0] * right + &upper[1]];
+            for p in [&lo_left, &lo_right, &hi_left, &hi_right] {
+                point(p, b)?;
+            }
+            tree_work(active.len(), b)?;
+            let mut run = if lo_left[1] < hi_left[1] {
+                active.remove(&[left.clone(), lo_left[1].clone(), hi_left[1].clone()])
+            } else {
+                None
+            };
+            if let Some(previous) = run.as_ref()
+                && self.retire_strip(
+                    previous,
+                    [&lo_left, &hi_left],
+                    [&lo_right, &hi_right],
+                    left,
+                    b,
+                )?
+                && let Some(done) = run.take()
+            {
+                finish(done, cells, &mut self.work, b)?;
+            }
+            let run = self.resume_strip(run, [lo_left, hi_left], [&lo_right, &hi_right], b)?;
+            *members += 4;
+            b.guard(
+                self.base + 16 * (*members + levels.len() + following.len() + active.len() + 1),
+            )?;
+            if lo_right[1] < hi_right[1] {
+                tree_work(following.len(), b)?;
+                if following
+                    .insert(
+                        [right.clone(), lo_right[1].clone(), hi_right[1].clone()],
+                        run,
+                    )
+                    .is_some()
+                {
+                    return Err(b.fail(
+                        FailureKind::InvalidWitness,
+                        "overlapping complete vertical sides",
+                    ));
+                }
+            } else {
+                finish(run, cells, &mut self.work, b)?;
+            }
+        }
+        for run in std::mem::take(active).into_values() {
+            finish(run, cells, &mut self.work, b)?;
+        }
+        *active = following;
+        Ok(())
+    }
+
+    fn retire_strip(
+        &self,
+        previous: &Run,
+        [lo_left, hi_left]: [&Point2; 2],
+        [lo_right, hi_right]: [&Point2; 2],
+        left: &Rational,
+        b: &mut Budget,
+    ) -> Result<bool, Failure> {
+        let mut blocked = false;
+        for [low, high] in self.vertical.get(left).into_iter().flatten() {
+            b.step(1)?;
+            let low = low.max(&lo_left[1]);
+            let high = high.min(&hi_left[1]);
+            if low < high || low == high && lo_left[1] < *low && *low < hi_left[1] {
+                blocked = true;
+                break;
+            }
+        }
+        let n = previous.lower.len();
+        let m = previous.upper.len();
+        let convex = orient(&previous.lower[n - 2], &previous.lower[n - 1], lo_right, b)?
+            >= integer(0)
+            && orient(&previous.upper[m - 2], &previous.upper[m - 1], hi_right, b)? <= integer(0);
+        Ok(blocked || !convex)
+    }
+
+    fn resume_strip(
+        &mut self,
+        run: Option<Run>,
+        [lo_left, hi_left]: [Point2; 2],
+        [lo_right, hi_right]: [&Point2; 2],
+        b: &mut Budget,
+    ) -> Result<Run, Failure> {
+        Ok(match run {
+            Some(mut old) => {
+                extend(&mut old.lower, lo_right.clone(), &self.protected, b)?;
+                extend(&mut old.upper, hi_right.clone(), &self.protected, b)?;
+                self.work.strips_extended += 1;
+                old
+            }
+            None => Run {
+                lower: vec![lo_left, lo_right.clone()],
+                upper: vec![hi_left, hi_right.clone()],
+            },
         })
     }
 }
+
 fn extend(
     chain: &mut Cell,
     p: Point2,

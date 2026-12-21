@@ -1,5 +1,11 @@
 """Preserve each original Dzo collar triangle with overlapping local supports."""
 
+from fractions import Fraction
+import json
+import struct
+
+from hull_contact_geometry import inside_y, require
+
 COLLARS = tuple(f"{side}-{end}-collar" for side in ("port", "starboard") for end in ("aft", "forward"))
 SPAN_COUNT = 8
 ABSENT = 255
@@ -42,3 +48,54 @@ def collision_geometry(names, membership, triangles, detailed_count):
         raise ValueError("An original Dzo triangle crosses the selected supports")
     packed = bytes(slot for row in slots for slot in (row if len(row) == 2 else [row[0], ABSENT]))
     return list(groups), packed
+
+def original_joint_names(bindings, names, vertices, faces, membership, detail_counts, hull):
+    """Check each joint against both complete original indexed solids."""
+    detail_vertices, detail_faces = detail_counts
+    checked = []
+    for joint in bindings:
+        point = tuple(map(Fraction, joint["pointMetres"]))
+        face_sets = joint["originalFaces"]
+        require(set(face_sets) == {"detailed", "native"}, "missing joint source mesh")
+        require(set(face_sets["detailed"]) == set(face_sets["native"]), "joint solids differ by mesh")
+        for lod, supports in face_sets.items():
+            require(len(supports) == 2, "joint must be shared by two source solids")
+            offset = 0 if lod == "detailed" else detail_faces
+            first, last = (0, detail_vertices) if lod == "detailed" else (detail_vertices, len(vertices))
+            for name, proof in supports.items():
+                start, end = (offset + index for index in proof["faceRange"])
+                slot = names.index(name)
+                indices = faces[start:end]
+                require(bool(indices) and all(
+                    first <= index < last and membership[index] == slot
+                    for face in indices for index in face
+                ), "joint faces leave original solid")
+                triangles = [[vertices[index] for index in face] for face in indices]
+                require(list(inside_y(point, triangles)) == proof["hitCountsAboveBelow"],
+                        f"changed {hull} original joint")
+        checked.append(joint["name"])
+    return checked
+
+
+def collar_cloud(derived, vertices, faces, piece_count, seam_count, hull):
+    """Check each split collar face still belongs to a complete original span."""
+    names = json.loads(derived["COLLISION-PIECES.json"])["pieces"]
+    collisions = [[] for _ in names]
+    memberships = list(struct.iter_unpack("<2B", derived["collision-piece-membership.bin"]))
+    require(len(collisions) == piece_count and sum(second != ABSENT for _, second in memberships) == seam_count,
+            f"wrong {hull} local collar spans")
+    for point, pair in zip(vertices, memberships, strict=True):
+        for group in pair:
+            if group != ABSENT:
+                collisions[group].append(point)
+    require(all(
+        any(slot != ABSENT and all(slot in memberships[index] for index in face)
+            for slot in memberships[face[0]]) for face in faces
+    ), f"uncovered {hull} source faces")
+    return collisions
+
+
+def swept_triangle(route):
+    triangle = [tuple(map(Fraction, point)) for point in route["triangle"]]
+    travel = tuple(map(Fraction, route["travel"]))
+    return triangle + [tuple(a - b for a, b in zip(point, travel, strict=True)) for point in triangle]

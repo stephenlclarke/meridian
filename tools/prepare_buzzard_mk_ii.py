@@ -13,6 +13,7 @@ import tomllib
 from atomic_asset_output import checked_directory, checked_file, replace_output
 from encode_goshawk_visual import TEXTURES
 from prepare_eagle_cruiser_geometry import encode_visual
+from hull_source_replay import read_pinned_hull_inputs
 
 ROOT = Path(__file__).resolve().parents[1]
 ORIGINAL = ROOT / "assets/fleet/sh142"
@@ -51,19 +52,10 @@ def pin(data):
 
 
 def load_source():
-    provenance = json.loads((INTEGRATION / "FROZEN-SOURCES.json").read_bytes())
-    if provenance["revision"] != REVISION or set(provenance["paths"]) != set(SOURCE_HASHES):
-        raise ValueError("Changed frozen SH142 origin")
-    inputs = {}
-    for name in SOURCE_HASHES:
-        parent = INTEGRATION if name.startswith("LEGACY-") else ORIGINAL
-        if name.endswith(".rgba"):
-            parent = ROOT / "assets/fleet/sh001"
-        inputs[name] = (parent / name).read_bytes()
-    for name, data in inputs.items():
-        expected = provenance["paths"][name]
-        if pin(data) != {"bytes": expected["bytes"], "sha256": SOURCE_HASHES[name]} or expected["sha256"] != SOURCE_HASHES[name]:
-            raise ValueError(f"Changed original SH142 source {name}")
+    provenance, inputs = read_pinned_hull_inputs(
+        INTEGRATION, ORIGINAL, ROOT / "assets/fleet/sh001",
+        hull="SH142", revision=REVISION, source_hashes=SOURCE_HASHES,
+    )
     resource = tomllib.loads(inputs["resource.toml"].decode())
     detailed, native = resource["design"], resource["nativeDesign"]
     archive = json.loads(inputs["native-export.json"])
@@ -126,6 +118,31 @@ def group_labels(mesh, parts):
     return labels
 
 
+def local_collision_slots(mesh, records, major, minor, named_slots):
+    labels = group_labels(mesh, records)
+    slots = []
+    for index, record in enumerate(records):
+        first = record["vertexStart"]
+        count = record["vertexCount"]
+        name = labels[first]
+        if index < 2:
+            require(record["name"] == "closed structural hoop" and count == major * minor,
+                    "changed original Buzzard Mk II hoop sampling")
+            spans = [named_slots.setdefault((*name, arc), len(named_slots)) for arc in range(8)]
+            for row in range(major):
+                span, phase = divmod(row, major // 8)
+                primary = spans[span]
+                previous = spans[(span - 1) % 8]
+                slots.extend([(primary,) if phase else tuple(sorted((primary, previous)))] * minor)
+        else:
+            slot = named_slots.setdefault(name, len(named_slots))
+            slots.extend([(slot,)] * count)
+    require(len(slots) == len(mesh["vertices"]) and
+            all(set.intersection(*(set(slots[index]) for index in face)) for face in mesh["faces"]),
+            "Buzzard Mk II vertex crossed its local hoop or creator part")
+    return slots
+
+
 def collision_inputs():
     provenance, inputs, resource, references, parts = load_source()
     memberships = []
@@ -133,27 +150,7 @@ def collision_inputs():
     for mesh, records, (major, minor) in zip(
         references, parts, ((48, 12), (24, 8), (8, 4)), strict=True
     ):
-        labels = group_labels(mesh, records)
-        slots = []
-        for index, record in enumerate(records):
-            first = record["vertexStart"]
-            count = record["vertexCount"]
-            name = labels[first]
-            if index < 2:
-                require(record["name"] == "closed structural hoop" and count == major * minor,
-                        "changed original Buzzard Mk II hoop sampling")
-                spans = [named_slots.setdefault((*name, arc), len(named_slots)) for arc in range(8)]
-                for row in range(major):
-                    span, phase = divmod(row, major // 8)
-                    primary = spans[span]
-                    previous = spans[(span - 1) % 8]
-                    slots.extend([(primary,) if phase else tuple(sorted((primary, previous)))] * minor)
-            else:
-                slot = named_slots.setdefault(name, len(named_slots))
-                slots.extend([(slot,)] * count)
-        require(len(slots) == len(mesh["vertices"]) and
-                all(set.intersection(*(set(slots[index]) for index in face)) for face in mesh["faces"]),
-                "Buzzard Mk II vertex crossed its local hoop or creator part")
+        slots = local_collision_slots(mesh, records, major, minor, named_slots)
         memberships.append(slots)
     names = [f"{name} {ordinal} span {arc[0] + 1}" if arc else (name if ordinal == 1 else f"{name} ({ordinal})")
              for name, ordinal, *arc in named_slots]

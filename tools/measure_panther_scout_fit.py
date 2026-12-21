@@ -15,22 +15,7 @@ from prepare_panther_scout_studio import ASSETS, OUTPUT, authenticated, definiti
 TARGET_MM = {'detailed': 600, 'native': 2200}
 
 
-def audit():
-    """Independent source triangles for distances; exact support certificates for bounds."""
-    source, _ = authenticated(ASSETS)
-    package = definition()
-    require(package == json.loads(OUTPUT.read_bytes()), 'Changed Scout package')
-    detailed, native = source['design'], source['nativeDesign']
-    original = np.asarray(detailed['vertices'] + native['vertices'], dtype=np.float64)
-    meshes = {
-        'detailed': (0, trimesh.Trimesh(detailed['vertices'], detailed['faces'], process=False)),
-        'native': (len(detailed['vertices']), trimesh.Trimesh(native['vertices'], native['faces'], process=False)),
-    }
-    # The collision package may duplicate a seam index. Map each support point
-    # to its first identical coordinate in the independent original input.
-    ids = {}
-    for index, point in enumerate(original):
-        ids.setdefault(tuple(point), index)
+def certified_supports(package, ids):
     names = package['provenance']['groupNames']
     groups = [set() for _ in names]
     for mesh in (package['detail'], package['native']):
@@ -45,7 +30,10 @@ def audit():
             raise ValueError('Unable to certify Scout source support ' + name) from error
         piece['sourceIds'] = np.asarray([ids[tuple(point)] for point in unique])
         pieces.append(piece)
-    integer_points, scale, exact = fit.integer_source(original, meshes)
+    return names, pieces
+
+
+def exposed_support_proofs(names, pieces, meshes, exact, scale):
     witnesses = {key: [] for key in meshes}
     rows = []
     for name, piece in zip(names, pieces, strict=True):
@@ -67,6 +55,28 @@ def audit():
         upper = max(row['comparisons'][key]['fullRoundedPieceUpperMillimetres'] for row in rows)
         summary[key] = {'largestSample': largest[0][0], 'fullUpperMillimetres': upper,
                         'refinementTargetMillimetres': TARGET_MM[key]}
+    return rows, summary
+
+
+def audit():
+    """Independent source triangles for distances; exact support certificates for bounds."""
+    source, _ = authenticated(ASSETS)
+    package = definition()
+    require(package == json.loads(OUTPUT.read_bytes()), 'Changed Scout package')
+    detailed, native = source['design'], source['nativeDesign']
+    original = np.asarray(detailed['vertices'] + native['vertices'], dtype=np.float64)
+    meshes = {
+        'detailed': (0, trimesh.Trimesh(detailed['vertices'], detailed['faces'], process=False)),
+        'native': (len(detailed['vertices']), trimesh.Trimesh(native['vertices'], native['faces'], process=False)),
+    }
+    # The collision package may duplicate a seam index. Map each support point
+    # to its first identical coordinate in the independent original input.
+    ids = {}
+    for index, point in enumerate(original):
+        ids.setdefault(tuple(point), index)
+    names, pieces = certified_supports(package, ids)
+    integer_points, scale, exact = fit.integer_source(original, meshes)
+    rows, summary = exposed_support_proofs(names, pieces, meshes, exact, scale)
     difference = {}
     for target, source_indices in [('detailed', range(len(detailed['vertices']), len(original))),
                                    ('native', range(len(detailed['vertices'])))]:

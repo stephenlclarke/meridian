@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "id": "flight-admission-maintainability",
+  "kind": "inverse",
+  "undoBefore": [
+    "defensive-flight",
+    "equipment-stock-ecm",
+    "equipment-stock-ecm-field",
+    "fleet-medusa-contacts",
+    "fleet-medusa-lasers",
+    "fleet-xyzzy-medusa",
+    "g09-identified-salvage",
+    "g11-external-isolation",
+    "g12-measured-extraction",
+    "mission-save-publication",
+    "mounted-laser-custody",
+    "ordinary-field-relief",
+    "ordinary-ore-contact",
+    "ordinary-record-recovery",
+    "passenger-mission-composition",
+    "player-laser-fittings",
+    "scanner-preview"
+  ],
+  "undoAfter": [],
+  "manifest": "integration/flight-admission-maintainability/PROTECTED-CORE-INVERSE.json",
+  "sha256": "7b17a35711c1a25d388285b75f59948cafa0406591cc610393a13c9bd1f45dcd",
+  "base": "c518522d8fe345d0b64ffe044a1e968118650d72",
+  "label": "mining release and retained flight command checks"
+}

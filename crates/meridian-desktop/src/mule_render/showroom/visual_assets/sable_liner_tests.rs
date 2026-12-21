@@ -1,5 +1,8 @@
 use super::super::super::decode_visual;
-use super::*;
+use super::{
+    SABLE_GEOMETRY_KEY, SH012_FNV, SH012_VERTICES, SH012_VISUAL, VisualTexturePolicy,
+    decode_visual_layers, load, verify_hash,
+};
 
 const SH012_POINTS: &[u8] = include_bytes!("../../../../../../assets/fleet/sh012/source.vertices");
 const SH012_FACES: &[u8] =

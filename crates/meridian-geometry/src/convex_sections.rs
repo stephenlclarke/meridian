@@ -18,6 +18,27 @@ pub(super) struct Rows {
     owners: BTreeMap<u32, Row>,
     members: usize,
 }
+fn projected_plane_separates_facet(
+    face: &Facet,
+    axes: [usize; 2],
+    normal: &Point2,
+    constant: &Rational,
+    mut state: [usize; 8],
+    b: &mut Budget,
+) -> Result<bool, Failure> {
+    for (vertex, point) in face.vertices().iter().enumerate() {
+        state[4] = vertex;
+        b.state(state);
+        b.step(1)?;
+        let distance =
+            &normal[0] * &point.point[axes[0]] + &normal[1] * &point.point[axes[1]] + constant;
+        if !distance.is_positive() {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 impl Rows {
     pub(super) fn build(
         face: &Facet,
@@ -240,28 +261,23 @@ impl Rows {
                     continue;
                 }
                 if !row.separated {
-                    let mut separated = true;
-                    for (vertex, point) in face.vertices().iter().enumerate() {
-                        b.state([
+                    row.separated = projected_plane_separates_facet(
+                        face,
+                        axes,
+                        &normal,
+                        &constant,
+                        [
                             result.members,
                             result.owners.len(),
                             planes.len(),
                             ordinal,
-                            vertex,
+                            0,
                             row.equations.len(),
                             32,
                             0,
-                        ]);
-                        b.step(1)?;
-                        let distance = &normal[0] * &point.point[axes[0]]
-                            + &normal[1] * &point.point[axes[1]]
-                            + &constant;
-                        if !distance.is_positive() {
-                            separated = false;
-                            break;
-                        }
-                    }
-                    row.separated = separated;
+                        ],
+                        b,
+                    )?;
                 }
                 b.step(1)?;
                 b.retain(8)?;

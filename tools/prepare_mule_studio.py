@@ -44,22 +44,22 @@ def definition():
         raise ValueError("Mule calibration differs from its source budget")
 
     def mesh(model, membership):
-        return dict(vertices=model["vertices"], triangles=model["faces"], groups=list(membership))
+        return {"vertices": model["vertices"], "triangles": model["faces"], "groups": list(membership)}
 
     materials = []
     for material in detail["materials"]:
         r, g, b, alpha = material["colour"].to_bytes(4, "big")
-        materials.append(dict(name=material["name"], rgb=[r, g, b], alpha=alpha, emissive=material["emissive"]))
+        materials.append({"name": material["name"], "rgb": [r, g, b], "alpha": alpha, "emissive": material["emissive"]})
     assets = [texture["asset"] for texture in detail["textures"]]
-    textures = [dict(texture=assets[face["texture"]], uv=face["uv"]) for face in detail["faceTextures"]]
-    return dict(schema=2, id=resource["id"], name=resource["name"], metresPerUnit=float(scale), roundingMetres=.02,
-                detail=mesh(detail, groups[:split]), native=mesh(native, groups[split:]), materials=materials,
-                faceMaterials=detail["faceMaterials"], nativeFaceMaterials=native["faceMaterials"], faceTextures=textures,
-                engineering=None, flight=dict(maxSpeed=None), clearances=[],
-                provenance=dict(sourceManifest="assets/fleet/sh001/MANIFEST.json", manifestSHA256=MANIFEST_SHA256,
-                                revision=manifest["sourceRevision"], metresPerUnitExact=str(scale),
-                                originalDesignSHA256=inputs["original-design.toml"]["sha256"],
-                                sourceResourceSHA256=inputs["resource.toml"]["sha256"], license=source("LICENSE").decode()))
+    textures = [{"texture": assets[face["texture"]], "uv": face["uv"]} for face in detail["faceTextures"]]
+    return {"schema": 2, "id": resource["id"], "name": resource["name"], "metresPerUnit": float(scale), "roundingMetres": .02,
+                "detail": mesh(detail, groups[:split]), "native": mesh(native, groups[split:]), "materials": materials,
+                "faceMaterials": detail["faceMaterials"], "nativeFaceMaterials": native["faceMaterials"], "faceTextures": textures,
+                "engineering": None, "flight": {"maxSpeed": None}, "clearances": [],
+                "provenance": {"sourceManifest": "assets/fleet/sh001/MANIFEST.json", "manifestSHA256": MANIFEST_SHA256,
+                                "revision": manifest["sourceRevision"], "metresPerUnitExact": str(scale),
+                                "originalDesignSHA256": inputs["original-design.toml"]["sha256"],
+                                "sourceResourceSHA256": inputs["resource.toml"]["sha256"], "license": source("LICENSE").decode()}}
 
 
 def main():

@@ -6,7 +6,8 @@ import struct
 import sys
 
 from prepare_hog import INTEGRATION, ORIGINAL, encode_json, prepare, require
-from verify_eagle_cruiser_geometry import inside_y, separating_planes
+from hull_joint_replay import verify_mesh_joints
+from verify_eagle_cruiser_geometry import separating_planes
 
 
 def verify():
@@ -35,26 +36,8 @@ def verify():
 
     faces = list(struct.iter_unpack("<3I", derived["source-triangles.bin"]))
     bindings = json.loads((INTEGRATION / "ORIGINAL-JOINTS.json").read_bytes())
-    checked = []
-    for joint in bindings:
-        point = tuple(map(Fraction, joint["pointMetres"]))
-        require(set(joint["originalFaces"]) == {"detailed", "native"}, "missing joint source mesh")
-        require(set(joint["originalFaces"]["detailed"]) == set(joint["originalFaces"]["native"]),
-                "joint solids differ by mesh")
-        for lod, supports in joint["originalFaces"].items():
-            require(len(supports) == 2, "joint must be shared by two source solids")
-            offset = 0 if lod == "detailed" else detail_faces
-            first, last = (0, detail_vertices) if lod == "detailed" else (detail_vertices, len(vertices))
-            for name, proof in supports.items():
-                start, end = (offset + i for i in proof["faceRange"])
-                slot = names.index(name)
-                source_indices = faces[start:end]
-                require(bool(source_indices) and all(first <= i < last and membership[i] == slot
-                        for triangle in source_indices for i in triangle), "joint faces leave original solid")
-                triangles = [[vertices[i] for i in triangle] for triangle in source_indices]
-                require(list(inside_y(point, triangles)) == proof["hitCountsAboveBelow"],
-                        "changed Hog original joint")
-        checked.append(joint["name"])
+    checked = verify_mesh_joints(bindings, (vertices, faces, membership, names),
+                                 (detail_vertices, detail_faces), require, "Hog")
     require(len(set(checked)) == len(checked) == 9, "wrong Hog original joint count")
     gaps = {}
     for label, axis, before, after in (

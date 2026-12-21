@@ -78,10 +78,10 @@
       "tools/verify_okapi_geometry.py": "b14fded01e94ff9821880c919f27d4388a368acfba95ccc92866d422c7ad5222",
       "tools/encode_goshawk_visual.py": "9e524e9a32a237d71d212c8b5c34ecf12cde5a8e08885b1d03991b95c278f61c",
       "tools/import_goshawk_envelope_source.py": "14b530725629ee3eaa5b3fd69f01fe00fe371564a1a52cb398d3969142db977e",
-      "tools/hull_fit_replay.py": "9517df0b9465872f06000fa9837a300f8f41f58e6295d6896c2b3372464ba6e7",
+      "tools/hull_fit_replay.py": "e576794c9af083c264d15e64d04aec3b44a59e93647fbeee973ab2f11c8e8dcc",
       "tools/hull_contact_geometry.py": "07606202e6a298ad375a7504991fe6fb93da6a07f9b5cc4a22167bd570b07839",
-      "tools/hull_contact_replay.py": "c800a3d3daa85ad9c6d16c287516464b867a99dd850bfe5093067f92015e4189",
-      "tools/hull_source_replay.py": "79440244f3f1ad9d2dc21b49f5d337c5160028835903b96e8c59d309cb7f2fae",
+      "tools/hull_contact_replay.py": "ff525a44f47a87e8510816b5d3672d905f5e8ac8c6c501009376fd4961298a64",
+      "tools/hull_source_replay.py": "8b7ef263cb8285e848555b9b00df0586aa31a1e8f3a13986dd3803522088d3c9",
       "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6"
     },
     "fixtures": {
@@ -149,10 +149,10 @@
     "assets/fleet/sh029/SOURCE-GEOMETRY.json": "b68a0357f478afa9e89a57d59bc2bf9f835f1c4f1bd565b9eef0791c5aceda31",
     "assets/fleet/sh029/engineering-budget.json": "f64a24c2863cf047f852d99313ca7ee131ebcda40c3e140f43572d6fbf3aa827",
     "assets/fleet/sh029/finite-empty-reference.json": "ad07ebd5e5ed80be9f5bc62b2da23c6d46892112bb74f0a7ec407016b93b405f",
-    "tools/hull_fit_replay.py": "9517df0b9465872f06000fa9837a300f8f41f58e6295d6896c2b3372464ba6e7",
+    "tools/hull_fit_replay.py": "e576794c9af083c264d15e64d04aec3b44a59e93647fbeee973ab2f11c8e8dcc",
     "tools/hull_contact_geometry.py": "07606202e6a298ad375a7504991fe6fb93da6a07f9b5cc4a22167bd570b07839",
-    "tools/hull_contact_replay.py": "c800a3d3daa85ad9c6d16c287516464b867a99dd850bfe5093067f92015e4189",
-    "tools/hull_source_replay.py": "79440244f3f1ad9d2dc21b49f5d337c5160028835903b96e8c59d309cb7f2fae",
+    "tools/hull_contact_replay.py": "ff525a44f47a87e8510816b5d3672d905f5e8ac8c6c501009376fd4961298a64",
+    "tools/hull_source_replay.py": "8b7ef263cb8285e848555b9b00df0586aa31a1e8f3a13986dd3803522088d3c9",
     "tools/atomic_asset_output.py": "2d13803823645d3bdea7c855af958eb54d7ebe513ec1bcb0af34e82870164bf0"
   },
   "byteReplay": {

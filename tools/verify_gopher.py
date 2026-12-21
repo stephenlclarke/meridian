@@ -20,6 +20,46 @@ def verify_roll_frame(model, span):
     return euler
 
 
+def verify_local_joint_parity(model, rows, name_map, vertices, bindings):
+    for proof in bindings.values():
+        point = tuple(map(Fraction,proof["pointMetres"]))
+        require(len(proof["parts"])==2, "wrong Gopher joint")
+        for name,part in proof["parts"].items():
+            first,last = part["faceRange"]
+            faces = model["faces"][first:last]
+            require(bool(faces) and all(set(rows[i]).intersection(name_map[name])
+                    for face in faces for i in face), "Gopher joint witness leaves its local part")
+            parity = inside_y(point,[[vertices[i] for i in face] for face in faces])
+            require(list(parity)==part["hitCountsAboveBelow"], "changed Gopher original contact")
+
+
+def verify_original_components(models, memberships, names):
+    shared = {
+        "pressure-hull-to-bore-shaft","bore-shaft-to-bore-head","pressure-hull-to-canopy",
+        *(f"{side}-frame-stay-to-{part}" for side in ("port","starboard") for part in ("pressure-hull","roll-frame")),
+        "pressure-hull-to-port-nozzle","pressure-hull-to-starboard-nozzle",
+    }
+    bindings = json.loads((INTEGRATION/"ORIGINAL-JOINTS.json").read_bytes())
+    topology, centre, verified = {}, {}, {}
+    for lod,model,rows in zip(("detailed","native"),models,memberships,strict=True):
+        name_map = {name: [i for i,n in enumerate(names) if n==name or name=="roll-frame" and n.startswith("roll-frame-")]
+                    for name in {*names,"roll-frame"}}
+        rings = set(components(model)[1])
+        face_indices = [i for i,f in enumerate(model["faces"]) if f[0] in rings]
+        require(face_indices == list(range(face_indices[0],face_indices[-1]+1)), "Gopher roll frame lost contiguous faces")
+        topology[lod] = verify_roll_frame(model,(face_indices[0],face_indices[-1]+1))
+        vertices = [tuple(map(Fraction,v)) for v in model["vertices"]]
+        verify_local_joint_parity(model, rows, name_map, vertices, bindings[lod])
+        expected = shared | ({"canopy-to-canopy-ridge"} if lod=="detailed" else set())
+        require(set(bindings[lod]) == expected, "missing Gopher original overlap")
+        verified[lod] = list(bindings[lod])
+        centre_point = tuple(map(Fraction,(0.137,0.232,0.013)))
+        core = [[vertices[i] for i in face] for face in model["faces"]
+                 if all(name_map["pressure-hull"][0] in rows[i] for i in face)]
+        centre[lod] = list(inside_y(centre_point,core))
+    return topology, centre, verified
+
+
 def verify():
     _, _, _, models, names, memberships = collision_inputs()
     derived = prepare()
@@ -43,38 +83,7 @@ def verify():
             "port-inside-frame","starboard-inside-frame","port-outboard","starboard-outboard"},
             "missing Gopher inspection route")
 
-    shared = {
-        "pressure-hull-to-bore-shaft","bore-shaft-to-bore-head","pressure-hull-to-canopy",
-        *(f"{side}-frame-stay-to-{part}" for side in ("port","starboard") for part in ("pressure-hull","roll-frame")),
-        "pressure-hull-to-port-nozzle","pressure-hull-to-starboard-nozzle",
-    }
-    bindings = json.loads((INTEGRATION/"ORIGINAL-JOINTS.json").read_bytes())
-    topology, centre, verified = {}, {}, {}
-    for lod,model,rows in zip(("detailed","native"),models,memberships,strict=True):
-        name_map = {name: [i for i,n in enumerate(names) if n==name or name=="roll-frame" and n.startswith("roll-frame-")]
-                    for name in {*names,"roll-frame"}}
-        rings = set(components(model)[1])
-        face_indices = [i for i,f in enumerate(model["faces"]) if f[0] in rings]
-        require(face_indices == list(range(face_indices[0],face_indices[-1]+1)), "Gopher roll frame lost contiguous faces")
-        topology[lod] = verify_roll_frame(model,(face_indices[0],face_indices[-1]+1))
-        vertices = [tuple(map(Fraction,v)) for v in model["vertices"]]
-        for proof in bindings[lod].values():
-            point = tuple(map(Fraction,proof["pointMetres"]))
-            require(len(proof["parts"])==2, "wrong Gopher joint")
-            for name,part in proof["parts"].items():
-                first,last = part["faceRange"]
-                faces = model["faces"][first:last]
-                require(bool(faces) and all(set(rows[i]).intersection(name_map[name])
-                        for face in faces for i in face), "Gopher joint witness leaves its local part")
-                parity = inside_y(point,[[vertices[i] for i in face] for face in faces])
-                require(list(parity)==part["hitCountsAboveBelow"], "changed Gopher original contact")
-        expected = shared | ({"canopy-to-canopy-ridge"} if lod=="detailed" else set())
-        require(set(bindings[lod]) == expected, "missing Gopher original overlap")
-        verified[lod] = list(bindings[lod])
-        centre_point = tuple(map(Fraction,(0.137,0.232,0.013)))
-        core = [[vertices[i] for i in face] for face in model["faces"]
-                 if all(name_map["pressure-hull"][0] in rows[i] for i in face)]
-        centre[lod] = list(inside_y(centre_point,core))
+    topology, centre, verified = verify_original_components(models, memberships, names)
     return {"clearanceMillimetres":guarded,"rollFrameEulerCharacteristic":topology,
             "pressureHullCentreParity":centre,"originalOverlaps":verified}
 

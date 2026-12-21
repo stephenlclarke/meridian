@@ -154,14 +154,19 @@ function diagnosticsFor(report, definition) {
   if (state.job?.kind === 'build') {
     items.unshift(diagnostic('Building and validating the current source…'));
   } else if (!report && !state.error) {
-    items.push(diagnostic('Build has not been run yet.'), diagnostic('Validation has not been run yet.'));
-    const count = Array.isArray(definition?.clearances) ? definition.clearances.length : 0;
-    if (count) {
-      const unit = count === 1 ? 'path' : 'paths';
-      items.push(diagnostic(`${count} clearance ${unit} defined; run Build & validate to check clearance.`, 'warning'));
-    }
+    items.push(...unbuiltDiagnostics(definition));
   } else if (report && !items.length) {
     items.push(emptyDiagnostics(report.valid === true));
+  }
+  return items;
+}
+
+function unbuiltDiagnostics(definition) {
+  const items = [diagnostic('Build has not been run yet.'), diagnostic('Validation has not been run yet.')];
+  const count = Array.isArray(definition?.clearances) ? definition.clearances.length : 0;
+  if (count) {
+    const unit = count === 1 ? 'path' : 'paths';
+    items.push(diagnostic(`${count} clearance ${unit} defined; run Build & validate to check clearance.`, 'warning'));
   }
   return items;
 }

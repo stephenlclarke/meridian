@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "id": "laser-receipt-maintainability",
+  "kind": "inverse",
+  "undoBefore": [
+    "docked-resource-clock",
+    "fleet-medusa-lasers",
+    "fleet-xyzzy-medusa",
+    "g09-identified-salvage",
+    "g11-external-isolation",
+    "mounted-laser-custody",
+    "mounted-naval-replay",
+    "ordinary-field-relief",
+    "ordinary-ore-contact",
+    "ordinary-record-recovery",
+    "passenger-mission-composition",
+    "player-laser-fittings",
+    "retained-interception-clock",
+    "retained-mining-controls",
+    "scanner-preview",
+    "terminal-resource-replay"
+  ],
+  "undoAfter": [],
+  "manifest": "integration/laser-receipt-maintainability/PROTECTED-CORE-INVERSE.json",
+  "sha256": "b1f333bbc2f29ca87258295ad92f86f1f8bbbda3ba583488b8db775ffda81eb1",
+  "base": "3d1e6b4f7456edc879c736a1d7fa4e68e13b15cc",
+  "label": "laser receipt replay phases"
+}

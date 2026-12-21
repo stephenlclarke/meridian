@@ -2,7 +2,7 @@
 //! of ECM commands and their resource receipts.
 use super::{EcmActivation, INVALID, World};
 use crate::flight::{CombatIdentity, FlightMode, Snapshot, solar::Motion};
-use crate::navigation::{JumpTiming, NavigationState, SystemId};
+use crate::navigation::{DriveGrade, EcmJumpStart, JumpTiming, NavigationState, SystemId};
 use crate::save::{MAX_SAVE_BYTES, Reader, SaveError, Writer};
 use crate::traffic::{MissileScene, SceneStage};
 use std::sync::Arc;
@@ -347,29 +347,7 @@ impl Local {
         let mut navigation_starts = world.jump_journal.ecm_starts();
         let mut previous: Option<&Visit> = None;
         for v in self.visits.iter() {
-            if v.owner.owner != current.owner
-                || v.owner.hull != current.hull
-                || v.owner.visit < 2
-                || v.owner.visit > current.visit
-                || v.tick > world.state.tick
-                || v.clock > end
-                || v.clock > v.tick
-                || v.tick - v.clock > world.state.tick.checked_sub(end).ok_or(INVALID)?
-                || previous.is_some_and(|p| {
-                    p.owner.visit >= v.owner.visit
-                        || p.closure
-                            .is_none_or(|c| c.clock() > v.clock || c.tick() > v.tick)
-                        || (matches!(p.closure, Some(Closure::Jump { .. }))
-                            && (p.owner.visit.checked_add(1) != Some(v.owner.visit)
-                                || v.launch.is_some()))
-                })
-                || world.jump_journal.system_at_visit(v.owner.visit, v.tick)? != v.owner.system
-                || modular
-                    .ecm_item_at(current.owner, v.tick, v.owner.visit)
-                    .is_none_or(|item| item.id != v.item)
-            {
-                return Err(INVALID);
-            }
+            Self::validate_visit_identity(world, modular, v, current, previous, end)?;
             let (jumps, arrival) = world.jump_journal.visit_origin(v.owner.visit);
             let launch = v
                 .owner
@@ -388,28 +366,8 @@ impl Local {
             if v.clock < berth {
                 return Err(INVALID);
             }
-            let local_start = match (&v.launch, arrival) {
-                (Some(steps), None) if v.clock == berth => {
-                    let local = self.replay_launch(world, v, steps)?;
-                    if let Some(clock) = local
-                        && launch_clocks.next() != Some(clock)
-                    {
-                        return Err(INVALID);
-                    }
-                    local
-                }
-                (None, Some(clock)) if v.clock == clock => {
-                    let prior = world
-                        .jump_journal
-                        .completed_timing(v.owner.visit - 1)?
-                        .ok_or(INVALID)?;
-                    if prior.arrival_tick != v.tick || prior.arrival_clock != v.clock || prior.destination != v.owner.system
-                        || previous.is_none_or(|p|p.owner.visit.checked_add(1)!=Some(v.owner.visit) || p.item != v.item
-                            || !matches!(p.closure, Some(Closure::Jump{tick,clock}) if tick==v.tick && clock==v.clock)) { return Err(INVALID); }
-                    Some(v.clock)
-                }
-                _ => return Err(INVALID),
-            };
+            let local_start =
+                self.admit_visit(world, v, previous, arrival, berth, &mut launch_clocks)?;
             let drive = modular
                 .drive_at_visit(current.owner, v.tick, v.owner.visit)
                 .ok_or(INVALID)?;
@@ -418,40 +376,7 @@ impl Local {
             } else {
                 None
             };
-            match (completed, pending, next_berth, v.closure) {
-                (Some(t), None, _, Some(Closure::Jump { tick, clock }))
-                    if t.arrival_tick == tick
-                        && t.arrival_clock == clock
-                        && next_berth.is_none_or(|berth| clock < berth)
-                        && v.departure.is_some_and(|d| d.matches(t, v.owner)) => {}
-                (None, Some(t), None, None)
-                    if v.departure.is_some_and(|d| d.matches(t, v.owner)) => {}
-                (
-                    None,
-                    None,
-                    Some(berth),
-                    Some(Closure::Dock {
-                        tick,
-                        clock,
-                        cancelled_jump,
-                    }),
-                ) if berth == clock
-                    && cancelled_jump == v.departure.is_some()
-                    && (v.owner != current
-                        || nav.dock().is_some_and(|dock| dock.tick() == tick)) => {}
-                (None, None, None, None)
-                    if v.owner == current
-                        && world.state.mode != FlightMode::Docked
-                        && v.departure.is_none() => {}
-                _ => return Err(INVALID),
-            }
-            if let Some(c) = v.closure
-                && (c.clock() <= v.clock
-                    || c.clock() > end
-                    || v.tick.checked_add(c.clock() - v.clock) != Some(c.tick()))
-            {
-                return Err(INVALID);
-            }
+            Self::validate_closure(v, world, nav, current, completed, pending, next_berth)?;
             if matches!(
                 v.closure,
                 Some(Closure::Dock {
@@ -469,68 +394,15 @@ impl Local {
             if v.closure.is_none() && v.tick.checked_add(end - v.clock) != Some(world.state.tick) {
                 return Err(INVALID);
             }
-            if let Some(d) = v.departure {
-                // Do not infer the actual command order from the activation or
-                // the local copy of the departure. Navigation sealed this on
-                // admission even when docking later cancelled the spool.
-                if navigation_starts.next()
-                    != Some(crate::navigation::EcmJumpStart {
-                        source: v.owner.system,
-                        destination: d.destination,
-                        visit: v.owner.visit,
-                        tick: d.tick,
-                        clock: d.clock,
-                        spool: d.spool,
-                        before_activation: d.before_jump,
-                    })
-                {
-                    return Err(INVALID);
-                }
-                let same_clock = activations
-                    .iter()
-                    .find(|a| {
-                        a.owner == v.owner && a.physical_tick == d.clock && a.world_tick == d.tick
-                    })
-                    .map(|a| a.sequence);
-                if local_start.is_none_or(|start| d.clock < start)
-                    || d.clock > end
-                    || v.tick
-                        .checked_add(d.clock.checked_sub(v.clock).ok_or(INVALID)?)
-                        != Some(d.tick)
-                    || drive.spool_ticks() != d.spool
-                    || d.destination == v.owner.system
-                    || same_clock != d.before_jump
-                {
-                    return Err(INVALID);
-                }
-                let catalogue = world.navigation_catalogue.as_ref().ok_or(INVALID)?;
-                if catalogue
-                    .distance_ly(v.owner.system, d.destination)
-                    .is_err()
-                {
-                    return Err(INVALID);
-                }
-                if let Some(Closure::Dock { clock, .. }) = v.closure
-                    && (clock <= d.clock || clock - d.clock > u64::from(d.spool))
-                {
-                    return Err(INVALID);
-                }
-            }
-            for a in activations.iter().filter(|a| a.owner == v.owner) {
-                if local_start.is_none_or(|start| a.physical_tick < start)
-                    || a.item != v.item
-                    || v.tick
-                        .checked_add(a.physical_tick.checked_sub(v.clock).ok_or(INVALID)?)
-                        != Some(a.world_tick)
-                    || v.closure.is_some_and(|c| a.physical_tick >= c.clock())
-                    || v.departure.is_some_and(|d| {
-                        a.physical_tick > d.clock
-                            || (a.physical_tick == d.clock && d.before_jump != Some(a.sequence))
-                    })
-                {
-                    return Err(INVALID);
-                }
-            }
+            Self::validate_departure(
+                v,
+                world,
+                drive,
+                local_start,
+                activations,
+                &mut navigation_starts,
+            )?;
+            Self::validate_visit_activations(v, local_start, activations)?;
             previous = Some(v);
         }
         if activations
@@ -559,6 +431,201 @@ impl Local {
         }
         Ok(())
     }
+    fn validate_visit_identity(
+        world: &World,
+        modular: &crate::flight::modular::State,
+        v: &Visit,
+        current: CombatIdentity,
+        previous: Option<&Visit>,
+        end: u64,
+    ) -> Result<(), SaveError> {
+        if v.owner.owner != current.owner
+            || v.owner.hull != current.hull
+            || v.owner.visit < 2
+            || v.owner.visit > current.visit
+            || v.tick > world.state.tick
+            || v.clock > end
+            || v.clock > v.tick
+            || v.tick - v.clock > world.state.tick.checked_sub(end).ok_or(INVALID)?
+            || previous.is_some_and(|p| {
+                p.owner.visit >= v.owner.visit
+                    || p.closure
+                        .is_none_or(|c| c.clock() > v.clock || c.tick() > v.tick)
+                    || (matches!(p.closure, Some(Closure::Jump { .. }))
+                        && (p.owner.visit.checked_add(1) != Some(v.owner.visit)
+                            || v.launch.is_some()))
+            })
+            || world.jump_journal.system_at_visit(v.owner.visit, v.tick)? != v.owner.system
+            || modular
+                .ecm_item_at(current.owner, v.tick, v.owner.visit)
+                .is_none_or(|item| item.id != v.item)
+        {
+            return Err(INVALID);
+        }
+        Ok(())
+    }
+
+    fn admit_visit(
+        &self,
+        world: &World,
+        v: &Visit,
+        previous: Option<&Visit>,
+        arrival: Option<u64>,
+        berth: u64,
+        launch_clocks: &mut impl Iterator<Item = u64>,
+    ) -> Result<Option<u64>, SaveError> {
+        let local_start = match (&v.launch, arrival) {
+            (Some(steps), None) if v.clock == berth => {
+                let local = self.replay_launch(world, v, steps)?;
+                if let Some(clock) = local
+                    && launch_clocks.next() != Some(clock)
+                {
+                    return Err(INVALID);
+                }
+                local
+            }
+            (None, Some(clock)) if v.clock == clock => {
+                let prior = world
+                    .jump_journal
+                    .completed_timing(v.owner.visit - 1)?
+                    .ok_or(INVALID)?;
+                if prior.arrival_tick != v.tick || prior.arrival_clock != v.clock || prior.destination != v.owner.system
+                    || previous.is_none_or(|p|p.owner.visit.checked_add(1)!=Some(v.owner.visit) || p.item != v.item
+                        || !matches!(p.closure, Some(Closure::Jump{tick,clock}) if tick==v.tick && clock==v.clock)) { return Err(INVALID); }
+                Some(v.clock)
+            }
+            _ => return Err(INVALID),
+        };
+        Ok(local_start)
+    }
+
+    fn validate_closure(
+        v: &Visit,
+        world: &World,
+        nav: NavigationState,
+        current: CombatIdentity,
+        completed: Option<JumpTiming>,
+        pending: Option<JumpTiming>,
+        next_berth: Option<u64>,
+    ) -> Result<(), SaveError> {
+        let end = world.combat.physical_tick();
+        match (completed, pending, next_berth, v.closure) {
+            (Some(t), None, _, Some(Closure::Jump { tick, clock }))
+                if t.arrival_tick == tick
+                    && t.arrival_clock == clock
+                    && next_berth.is_none_or(|berth| clock < berth)
+                    && v.departure.is_some_and(|d| d.matches(t, v.owner)) => {}
+            (None, Some(t), None, None) if v.departure.is_some_and(|d| d.matches(t, v.owner)) => {}
+            (
+                None,
+                None,
+                Some(berth),
+                Some(Closure::Dock {
+                    tick,
+                    clock,
+                    cancelled_jump,
+                }),
+            ) if berth == clock
+                && cancelled_jump == v.departure.is_some()
+                && (v.owner != current || nav.dock().is_some_and(|dock| dock.tick() == tick)) => {}
+            (None, None, None, None)
+                if v.owner == current
+                    && world.state.mode != FlightMode::Docked
+                    && v.departure.is_none() => {}
+            _ => return Err(INVALID),
+        }
+        if let Some(c) = v.closure
+            && (c.clock() <= v.clock
+                || c.clock() > end
+                || v.tick.checked_add(c.clock() - v.clock) != Some(c.tick()))
+        {
+            return Err(INVALID);
+        }
+        Ok(())
+    }
+
+    fn validate_departure(
+        v: &Visit,
+        world: &World,
+        drive: DriveGrade,
+        local_start: Option<u64>,
+        activations: &[EcmActivation],
+        navigation_starts: &mut impl Iterator<Item = EcmJumpStart>,
+    ) -> Result<(), SaveError> {
+        let end = world.combat.physical_tick();
+        if let Some(d) = v.departure {
+            // Do not infer the actual command order from the activation or
+            // the local copy of the departure. Navigation sealed this on
+            // admission even when docking later cancelled the spool.
+            if navigation_starts.next()
+                != Some(EcmJumpStart {
+                    source: v.owner.system,
+                    destination: d.destination,
+                    visit: v.owner.visit,
+                    tick: d.tick,
+                    clock: d.clock,
+                    spool: d.spool,
+                    before_activation: d.before_jump,
+                })
+            {
+                return Err(INVALID);
+            }
+            let same_clock = activations
+                .iter()
+                .find(|a| {
+                    a.owner == v.owner && a.physical_tick == d.clock && a.world_tick == d.tick
+                })
+                .map(|a| a.sequence);
+            if local_start.is_none_or(|start| d.clock < start)
+                || d.clock > end
+                || v.tick
+                    .checked_add(d.clock.checked_sub(v.clock).ok_or(INVALID)?)
+                    != Some(d.tick)
+                || drive.spool_ticks() != d.spool
+                || d.destination == v.owner.system
+                || same_clock != d.before_jump
+            {
+                return Err(INVALID);
+            }
+            let catalogue = world.navigation_catalogue.as_ref().ok_or(INVALID)?;
+            if catalogue
+                .distance_ly(v.owner.system, d.destination)
+                .is_err()
+            {
+                return Err(INVALID);
+            }
+            if let Some(Closure::Dock { clock, .. }) = v.closure
+                && (clock <= d.clock || clock - d.clock > u64::from(d.spool))
+            {
+                return Err(INVALID);
+            }
+        }
+        Ok(())
+    }
+
+    fn validate_visit_activations(
+        v: &Visit,
+        local_start: Option<u64>,
+        activations: &[EcmActivation],
+    ) -> Result<(), SaveError> {
+        for a in activations.iter().filter(|a| a.owner == v.owner) {
+            if local_start.is_none_or(|start| a.physical_tick < start)
+                || a.item != v.item
+                || v.tick
+                    .checked_add(a.physical_tick.checked_sub(v.clock).ok_or(INVALID)?)
+                    != Some(a.world_tick)
+                || v.closure.is_some_and(|c| a.physical_tick >= c.clock())
+                || v.departure.is_some_and(|d| {
+                    a.physical_tick > d.clock
+                        || (a.physical_tick == d.clock && d.before_jump != Some(a.sequence))
+                })
+            {
+                return Err(INVALID);
+            }
+        }
+        Ok(())
+    }
+
     fn replay_launch(
         &self,
         world: &World,

@@ -15,6 +15,7 @@ from unittest.mock import Mock, call, patch
 SCRIPTS = Path(__file__).resolve().parents[1] / ".github/scripts"
 with patch.object(sys, "path", [str(SCRIPTS), *sys.path]):
     workspace = importlib.import_module("coverage_workspace")
+    branding = importlib.import_module("collect_branding_coverage")
     checker = importlib.import_module("check_native_coverage")
     smoke = importlib.import_module("native_coverage_smoke")
 
@@ -50,6 +51,29 @@ class NativeCoverageHarnessTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "must not use symlinks"):
             smoke.main()
         self.assertEqual(list(outside.iterdir()), [])
+
+    def test_branding_refuses_symlinks_before_opening_either_report(self):
+        for relative in (
+            "coverage",
+            "coverage/branding-sonar.xml",
+            "coverage/branding-sonar-llvm.lcov",
+        ):
+            with self.subTest(relative=relative):
+                link = self.root / relative
+                link.parent.mkdir(parents=True, exist_ok=True)
+                outside = self.root / "redirected"
+                try:
+                    link.symlink_to(outside, target_is_directory=relative == "coverage")
+                except OSError as error:
+                    self.skipTest(f"Symlinks unavailable: {error}")
+                with patch.object(branding, "llvm_tool") as llvm:
+                    with self.assertRaisesRegex(ValueError, "must not use symlinks"):
+                        branding.collect(None)
+                    llvm.assert_not_called()
+                self.assertFalse(outside.exists())
+                link.unlink()
+                self.assertFalse((self.root / "coverage/branding-sonar.xml").exists())
+                self.assertFalse((self.root / "coverage/branding-sonar-llvm.lcov").exists())
 
     def native_boundary_report(self):
         # Copy real Rust source. Only the four OS/GPU boundary rows receive fixture hits.

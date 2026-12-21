@@ -45,7 +45,9 @@
     "tools/verify_eagle_cruiser_geometry.py": "cb053ee5873fee62ee456bb3776e98d29b2cbb44c7344599bc617a8579164d43",
     "tools/measure_harpy_assault.py": "4d888f59b4cf3020967b40c707741d83fdb9380d1872d4bf3c8675c4437b1098",
     "tools/prepare_harpy_assault.py": "20523c8e786a8ba6f30cde6483c4f7f1dd840c53602167579d03d48912343d93",
-    "tools/verify_harpy_assault.py": "df3c847f351aa89dcee3f69027980df25636ff8264d170defba52c0531faeed7",
+    "tools/verify_harpy_assault.py": "d246408dd95374702a0fc1432e55417eb0ddb4214a79cb2da5c05bba5e17a64f",
+    "tools/original_hull_joint_proof.py": "3effc965d025cda4fe4db98c972d6275223bf58740080c26352b3a6f054f93fe",
+    "tools/dzo_collar_support.py": "6f67837c7b180722afc341614dc37873fae633f9dbb5bce5b7e79b25ed175bc6",
     "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6",
     "tools/hull_contact_geometry.py": "07606202e6a298ad375a7504991fe6fb93da6a07f9b5cc4a22167bd570b07839"
   },

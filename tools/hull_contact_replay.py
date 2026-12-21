@@ -69,5 +69,5 @@ def joint_controls(resource, face_bytes, vertices, fixtures):
             span = slice(*limits)
             require(set(face_materials[span]) == set(material), 'changed source joint material')
             counts.append(inside_y(point, faces[span]))
-        result.append(dict(name=joint['name'], pointMetres=joint['pointMetres'], sourceFaceHitCountsAboveBelow=counts))
+        result.append({'name': joint['name'], 'pointMetres': joint['pointMetres'], 'sourceFaceHitCountsAboveBelow': counts})
     return result

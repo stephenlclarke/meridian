@@ -108,7 +108,7 @@ def original_difference():
     result = {}
     for target, ids in (("detailed", range(split, len(vertices))), ("native", range(split))):
         index = TriangleIndex(triangles[target])
-        def candidate(vertex):
+        def candidate(vertex, index=index):
             distance, faces = index.nearest(exact[vertex])
             return Fraction(*distance), vertex, faces
         distance, vertex, faces = max(map(candidate, ids), key=lambda row: row[0])

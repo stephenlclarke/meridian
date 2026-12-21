@@ -1,4 +1,6 @@
-use super::{geometry::Reading, progress::Sample, *};
+use super::{
+    DefensiveFailure, FlightMode, SystemId, World, geometry::Reading, practice, progress::Sample,
+};
 use crate::{
     docking::{RigidPose, Vec3},
     flight::{DISTANCE_PER_SPEED_UNIT, FlightView, PracticeBeaconSnapshot, flight_pose},

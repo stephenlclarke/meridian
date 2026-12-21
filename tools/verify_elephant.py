@@ -4,7 +4,23 @@ import json
 import sys
 
 from prepare_elephant import CANDIDATE_SHA, INTEGRATION, ORIGINAL, SOURCE_HASHES, collision_inputs, encode_json, load_source, prepare, require
-from verify_eagle_cruiser_geometry import inside_y, separating_planes
+from hull_joint_replay import source_part_parity
+from verify_eagle_cruiser_geometry import separating_planes
+
+
+def verify_retained_overlaps(witnesses, original, candidate, part_sets):
+    contacts = set()
+    for bond in witnesses["retainedOriginalWitnesses"]:
+        a,b = bond["parts"]
+        point = tuple(map(Fraction,bond["pointMetres"]))
+        for model,parts,key in ((original,part_sets[1],"original"),
+                                (candidate,part_sets[2],"candidate")):
+            require([parts[i]["name"] for i in (a,b)] == bond["names"], "changed Elephant joint identity")
+            parity = source_part_parity(model, (parts[a], parts[b]), point)
+            require(parity == bond["exactRayHits"][key], "changed original Elephant overlap")
+        contacts.add((a,b))
+    require(len(contacts)==22, "duplicate Elephant overlap witness")
+    return contacts
 
 
 def verify():
@@ -43,23 +59,7 @@ def verify():
     require(witnesses["candidateSHA256"] == CANDIDATE_SHA and witnesses["sourceMeshSHA256"] == SOURCE_HASHES["resource.toml"],
             "changed Elephant overlap evidence pin")
     original, candidate = [row[0] for row in scaled[1:]]
-    contacts = set()
-    for bond in witnesses["retainedOriginalWitnesses"]:
-        a,b = bond["parts"]
-        point = tuple(map(Fraction,bond["pointMetres"]))
-        for model,parts,key in ((original,part_sets[1],"original"),
-                                (candidate,part_sets[2],"candidate")):
-            require([parts[i]["name"] for i in (a,b)] == bond["names"], "changed Elephant joint identity")
-            parity = []
-            for part in (parts[a],parts[b]):
-                first = part["faceStart"]
-                end = first + part["faceCount"]
-                faces = [[tuple(map(Fraction,model["vertices"][i])) for i in row]
-                         for row in model["faces"][first:end]]
-                parity.append(list(inside_y(point,faces)))
-            require(parity == bond["exactRayHits"][key], "changed original Elephant overlap")
-        contacts.add((a,b))
-    require(len(contacts)==22, "duplicate Elephant overlap witness")
+    contacts = verify_retained_overlaps(witnesses, original, candidate, part_sets)
     for routes in witnesses["routeClearanceMillimetres"].values():
         require(set(routes) == set(guarded) and all(type(mm) is int and mm>100 for mm in routes.values()),
                 "changed Elephant independent clearance")

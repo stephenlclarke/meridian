@@ -68,6 +68,23 @@ def _initial_simplex(points):
     return a, b, c, d
 
 
+def _visible_horizon(points, point, faces):
+    retained = []
+    horizon = {}
+    for triangle, normal in faces:
+        a, b, c = triangle
+        if _dot(normal, _subtract(point, points[a])) <= _EPSILON:
+            retained.append((triangle, normal))
+            continue
+        for u, v in ((a, b), (b, c), (c, a)):
+            key = (min(u, v), max(u, v))
+            if key in horizon:
+                del horizon[key]
+            else:
+                horizon[key] = (u, v)
+    return retained, horizon
+
+
 def _convex_hull(points):
     """Incremental outward triangulation of a small normalized sample cloud."""
     a, b, c, d = _initial_simplex(points)
@@ -78,19 +95,7 @@ def _convex_hull(points):
     for i, point in enumerate(points):
         if i in seed:
             continue
-        retained = []
-        horizon = {}
-        for triangle, normal in faces:
-            a, b, c = triangle
-            if _dot(normal, _subtract(point, points[a])) <= _EPSILON:
-                retained.append((triangle, normal))
-                continue
-            for u, v in ((a, b), (b, c), (c, a)):
-                key = (min(u, v), max(u, v))
-                if key in horizon:
-                    del horizon[key]
-                else:
-                    horizon[key] = (u, v)
+        retained, horizon = _visible_horizon(points, point, faces)
         faces = retained + [_face(points, u, v, i, inside) for u, v in horizon.values()]
     return [triangle for triangle, _ in faces]
 
@@ -107,7 +112,7 @@ def _piece(points, radius):
     r = radius / size
     samples = set()
     for direction in _DIRECTIONS:
-        support = max(local, key=lambda point: _dot(point, direction))
+        support = max(local, key=lambda point, direction=direction: _dot(point, direction))
         samples.add(tuple(value + r * component for value, component in zip(support, direction, strict=True)))
     samples = sorted(samples)
     faces = _convex_hull(samples)
@@ -131,6 +136,23 @@ def _number(value, name):
     return value
 
 
+def _mesh_group_points(mesh, domain, scale):
+    if not isinstance(mesh, dict):
+        raise ValueError(f"Missing {domain} mesh")
+    vertices, membership = mesh.get("vertices"), mesh.get("groups")
+    if not isinstance(vertices, list) or not isinstance(membership, list) or len(vertices) != len(membership):
+        raise ValueError(f"Invalid {domain} group membership")
+    for vertex, group in zip(vertices, membership, strict=True):
+        if type(group) is not int or group < 0:
+            raise ValueError(f"Invalid {domain} group ID")
+        if not isinstance(vertex, list) or len(vertex) != 3:
+            raise ValueError(f"Invalid {domain} vertex")
+        point = tuple(_number(value, f"{domain} vertex") * scale for value in vertex)
+        if not all(isfinite(value) for value in point):
+            raise ValueError(f"Invalid {domain} metre-space vertex")
+        yield group, point
+
+
 def envelope_view(package):
     """Return ``{"vertices": [[x,y,z]], "triangles": [[i,j,k]]}`` in metres.
 
@@ -147,20 +169,7 @@ def envelope_view(package):
         raise ValueError("Expected positive metresPerUnit and nonnegative roundingMetres")
     groups = {}
     for domain in ("detail", "native"):
-        mesh = package.get(domain)
-        if not isinstance(mesh, dict):
-            raise ValueError(f"Missing {domain} mesh")
-        vertices, membership = mesh.get("vertices"), mesh.get("groups")
-        if not isinstance(vertices, list) or not isinstance(membership, list) or len(vertices) != len(membership):
-            raise ValueError(f"Invalid {domain} group membership")
-        for vertex, group in zip(vertices, membership, strict=True):
-            if type(group) is not int or group < 0:
-                raise ValueError(f"Invalid {domain} group ID")
-            if not isinstance(vertex, list) or len(vertex) != 3:
-                raise ValueError(f"Invalid {domain} vertex")
-            point = tuple(_number(value, f"{domain} vertex") * scale for value in vertex)
-            if not all(isfinite(value) for value in point):
-                raise ValueError(f"Invalid {domain} metre-space vertex")
+        for group, point in _mesh_group_points(package.get(domain), domain, scale):
             groups.setdefault(group, []).append(point)
     if not groups:
         raise ValueError("No local support groups")

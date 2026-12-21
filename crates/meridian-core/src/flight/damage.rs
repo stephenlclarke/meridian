@@ -3,7 +3,10 @@ use super::shield::{ShieldGrade, ShieldPools};
 use super::weapons::PulseResources;
 use super::{FireError, FlightMode, OrdinaryTarget, StepError, World};
 use crate::save::{MAX_SAVE_BYTES, Reader, SaveError, Writer};
-use std::{collections::BTreeMap, sync::Arc};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+};
 mod capacity;
 const INVALID: SaveError = SaveError::InvalidState("player resource replay");
 // Nine encoded bytes per event, admitted against the existing whole-save budget.
@@ -738,197 +741,272 @@ fn validate_laser_receipts(
     end: u64,
     lasers: &[LaserSpend],
 ) -> Result<(), SaveError> {
-    let spend = |emission| {
-        lasers
+    let replay = LaserReceipts { world, end, lasers };
+    validate_exclusive_laser_targets(
+        replay.ordinary_hits(),
+        replay.player_beams().map(|(_, _, emission)| emission),
+    )?;
+    let mission = replay.mission_emissions()?;
+    let recovery = replay.recovery_emissions(&mission)?;
+    let mut mounted = BTreeSet::new();
+    replay.missile_contacts(&mut mounted)?;
+    replay.mining_contacts(&mission, &recovery, &mut mounted)?;
+    replay.scripted_contacts(&mission, &recovery)?;
+    replay.ordinary_contacts()?;
+    replay.traffic_contacts(&mut mounted)
+}
+
+struct LaserReceipts<'a> {
+    world: &'a World,
+    end: u64,
+    lasers: &'a [LaserSpend],
+}
+
+impl LaserReceipts<'_> {
+    fn spend(&self, emission: u64) -> Result<&LaserSpend, SaveError> {
+        self.lasers
             .binary_search_by_key(&emission, |shot| shot.emission)
             .ok()
-            .and_then(|index| lasers.get(index))
+            .and_then(|index| self.lasers.get(index))
             .ok_or(INVALID)
-    };
-    let ordinary = world.combat.last_impact().into_iter().chain(
-        world
+    }
+
+    fn ordinary_hits(&self) -> impl Iterator<Item = super::OrdinaryImpact> + '_ {
+        self.world.combat.last_impact().into_iter().chain(
+            self.world
+                .practice
+                .iter()
+                .chain(self.world.practice_history.iter())
+                .filter_map(|practice| practice.ordinary_hit),
+        )
+    }
+
+    fn player_beams(&self) -> impl Iterator<Item = (&crate::traffic::TrafficBeam, u64, u64)> + '_ {
+        self.world
+            .traffic
+            .beam_receipts()
+            .iter()
+            .filter_map(|beam| {
+                if let crate::traffic::BeamSource::Player { item, emission, .. } = beam.source {
+                    Some((beam, item, emission))
+                } else {
+                    None
+                }
+            })
+    }
+
+    fn ordinary_contact(&self, emission: u64) -> bool {
+        self.ordinary_hits().any(|hit| hit.emission == emission)
+            || self.player_beams().any(|(_, _, other)| other == emission)
+    }
+
+    fn combat_contact(&self, emission: u64) -> bool {
+        self.ordinary_contact(emission)
+            || self
+                .world
+                .missiles
+                .laser_interceptions()
+                .any(|(other, _, _)| other == emission)
+    }
+
+    fn mission_emissions(&self) -> Result<BTreeSet<u64>, SaveError> {
+        let mut mission_emissions = BTreeSet::new();
+        let practice_hits = self
+            .world
             .practice
             .iter()
-            .chain(world.practice_history.iter())
-            .filter_map(|practice| practice.ordinary_hit),
-    );
-    let player_beams = world.traffic.beam_receipts().iter().filter_map(|beam| {
-        if let crate::traffic::BeamSource::Player { item, emission, .. } = beam.source {
-            Some((beam, item, emission))
-        } else {
-            None
-        }
-    });
-    validate_exclusive_laser_targets(
-        ordinary.clone(),
-        player_beams.clone().map(|(_, _, emission)| emission),
-    )?;
-    let mut mission_emissions = std::collections::BTreeSet::new();
-    let practice_hits = world
-        .practice
-        .iter()
-        .chain(&world.practice_history)
-        .flat_map(|p| p.integral_hits())
-        .map(|(tick, facing, emission)| (tick, facing, emission, None));
-    let mission_hits = world
-        .outlook_laser_receipts()
-        .chain(world.survey_laser_receipts())
-        .chain(world.rescue_laser_receipts())
-        .map(|(tick, facing, emission, weapon)| (tick, facing, emission, Some(weapon)));
-    for (tick, facing, emission, expected_weapon) in practice_hits.chain(mission_hits) {
-        let shot = spend(emission)?;
-        if world.laser_fit_at_tick(facing, tick, emission) != Some((shot.item, shot.weapon))
-            || expected_weapon.is_some_and(|weapon| weapon != shot.weapon)
-            || shot.clock > tick
-            || end.checked_sub(shot.clock).ok_or(INVALID)?
-                > world.state.tick.checked_sub(tick).ok_or(INVALID)?
-            || !mission_emissions.insert(emission)
-            || ordinary.clone().any(|hit| hit.emission == emission)
-            || player_beams.clone().any(|(_, _, e)| e == emission)
-            || world
-                .missiles
-                .laser_interceptions()
-                .any(|(e, _, _)| e == emission)
-        {
-            return Err(INVALID);
-        }
-    }
-    let mut recovery_emissions = std::collections::BTreeSet::new();
-    for (emission, clock, facing, weapon, item) in world
-        .pell
-        .iter()
-        .flat_map(super::identified_salvage::State::laser_contacts)
-        .chain(
-            world
-                .isolation
-                .iter()
-                .flat_map(super::isolation::State::laser_contacts),
-        )
-    {
-        let shot = spend(emission)?;
-        if !recovery_emissions.insert(emission)
-            || (shot.clock, shot.facing, shot.weapon, shot.item) != (clock, facing, weapon, item)
-            || mission_emissions.contains(&emission)
-            || ordinary.clone().any(|hit| hit.emission == emission)
-            || player_beams.clone().any(|(_, _, e)| e == emission)
-            || world
-                .missiles
-                .laser_interceptions()
-                .any(|(e, _, _)| e == emission)
-        {
-            return Err(INVALID);
-        }
-    }
-    let mut mounted_contacts = std::collections::BTreeSet::new();
-    for (emission, receipt, pose) in world.missiles.laser_interceptions() {
-        let shot = spend(emission)?;
-        if shot.item != receipt.fitted_item_id
-            || !checked_mounted_ray(shot, pose, receipt.origin, receipt.direction)
-            || shot.clock > receipt.tick
-            || end.checked_sub(shot.clock).ok_or(INVALID)?
-                > world.state.tick.checked_sub(receipt.tick).ok_or(INVALID)?
-        {
-            return Err(INVALID);
-        }
-        if let Some(pose) = shot.mounted_pose
-            && (world.missiles.laser_interception_clock(emission) != Some(shot.clock)
-                || (receipt.tick == world.state.tick && pose != mounted_pose(world.state))
-                || !mounted_contacts.insert(emission))
-        {
-            return Err(INVALID);
-        }
-    }
-    for hit in world.mining.ore_strikes() {
-        let shot = spend(hit.emission)?;
-        let ray = hit.ray().ok_or(INVALID)?;
-        if (shot.clock, shot.facing, shot.weapon, shot.item)
-            != (hit.clock, hit.facing, hit.weapon, hit.item)
-            || !checked_mounted_ray(shot, Some(hit.pose), ray.position, ray.orientation.z)
-            || mission_emissions.contains(&hit.emission)
-            || recovery_emissions.contains(&hit.emission)
-            || ordinary
-                .clone()
-                .any(|impact| impact.emission == hit.emission)
-            || player_beams
-                .clone()
-                .any(|(_, _, emission)| emission == hit.emission)
-            || !mounted_contacts.insert(hit.emission)
-        {
-            return Err(INVALID);
-        }
-    }
-    if lasers.iter().filter(|shot| shot.utility).count()
-        != world.utility_condition.strikes().len() + world.record_recovery.strikes().len()
-    {
-        return Err(INVALID);
-    }
-    let mut used_emissions = std::collections::BTreeSet::new();
-    let mut scripted_facing = |emission, clock, weapon| {
-        let shot = spend(emission)?;
-        if !used_emissions.insert(emission)
-            || !shot.utility
-            || (shot.clock, shot.weapon) != (clock, weapon)
-            || mission_emissions.contains(&emission)
-            || recovery_emissions.contains(&emission)
-            || player_beams.clone().any(|(_, _, e)| e == emission)
-            || ordinary.clone().any(|hit| hit.emission == emission)
-            || world
-                .missiles
-                .laser_interceptions()
-                .any(|(e, _, _)| e == emission)
-        {
-            return Err(INVALID);
-        }
-        Ok(shot.facing)
-    };
-    for strike in world.utility_condition.strikes() {
-        strike.validate_ray(
-            world,
-            scripted_facing(strike.emission, strike.clock, strike.weapon)?,
-        )?;
-    }
-    for strike in world.record_recovery.strikes() {
-        strike.validate_ray(
-            world,
-            scripted_facing(strike.emission, strike.clock, strike.weapon)?,
-        )?;
-    }
-    for hit in ordinary {
-        if hit.weapon.is_laser() {
-            let shot = spend(hit.emission)?;
-            if (shot.clock, shot.weapon, shot.item) != (hit.physical_tick, hit.weapon, hit.item) {
+            .chain(&self.world.practice_history)
+            .flat_map(|p| p.integral_hits())
+            .map(|(tick, facing, emission)| (tick, facing, emission, None));
+        let mission_hits = self
+            .world
+            .outlook_laser_receipts()
+            .chain(self.world.survey_laser_receipts())
+            .chain(self.world.rescue_laser_receipts())
+            .map(|(tick, facing, emission, weapon)| (tick, facing, emission, Some(weapon)));
+        for (tick, facing, emission, expected_weapon) in practice_hits.chain(mission_hits) {
+            let shot = self.spend(emission)?;
+            if self.world.laser_fit_at_tick(facing, tick, emission)
+                != Some((shot.item, shot.weapon))
+                || expected_weapon.is_some_and(|weapon| weapon != shot.weapon)
+                || shot.clock > tick
+                || self.end.checked_sub(shot.clock).ok_or(INVALID)?
+                    > self.world.state.tick.checked_sub(tick).ok_or(INVALID)?
+                || !mission_emissions.insert(emission)
+                || self.combat_contact(emission)
+            {
                 return Err(INVALID);
             }
         }
+        Ok(mission_emissions)
     }
-    for (beam, item, emission) in player_beams {
-        let shot = spend(emission)?;
-        let elapsed = world
-            .state
-            .tick
-            .checked_sub(beam.world_tick)
-            .ok_or(INVALID)?;
-        let since_shot = end.checked_sub(shot.clock).ok_or(INVALID)?;
-        if (shot.weapon, shot.item) != (beam.weapon, item)
-            || !checked_mounted_ray(shot, beam.mounted_pose, beam.origin, beam.direction)
-            || shot.clock > beam.world_tick
-            || since_shot > elapsed
+
+    fn recovery_emissions(
+        &self,
+        mission_emissions: &BTreeSet<u64>,
+    ) -> Result<BTreeSet<u64>, SaveError> {
+        let mut recovery_emissions = BTreeSet::new();
+        for (emission, clock, facing, weapon, item) in self
+            .world
+            .pell
+            .iter()
+            .flat_map(super::identified_salvage::State::laser_contacts)
+            .chain(
+                self.world
+                    .isolation
+                    .iter()
+                    .flat_map(super::isolation::State::laser_contacts),
+            )
+        {
+            let shot = self.spend(emission)?;
+            if !recovery_emissions.insert(emission)
+                || (shot.clock, shot.facing, shot.weapon, shot.item)
+                    != (clock, facing, weapon, item)
+                || mission_emissions.contains(&emission)
+                || self.combat_contact(emission)
+            {
+                return Err(INVALID);
+            }
+        }
+        Ok(recovery_emissions)
+    }
+
+    fn missile_contacts(&self, mounted_contacts: &mut BTreeSet<u64>) -> Result<(), SaveError> {
+        for (emission, receipt, pose) in self.world.missiles.laser_interceptions() {
+            let shot = self.spend(emission)?;
+            if shot.item != receipt.fitted_item_id
+                || !checked_mounted_ray(shot, pose, receipt.origin, receipt.direction)
+                || shot.clock > receipt.tick
+                || self.end.checked_sub(shot.clock).ok_or(INVALID)?
+                    > self
+                        .world
+                        .state
+                        .tick
+                        .checked_sub(receipt.tick)
+                        .ok_or(INVALID)?
+            {
+                return Err(INVALID);
+            }
+            if let Some(pose) = shot.mounted_pose
+                && (self.world.missiles.laser_interception_clock(emission) != Some(shot.clock)
+                    || (receipt.tick == self.world.state.tick
+                        && pose != mounted_pose(self.world.state))
+                    || !mounted_contacts.insert(emission))
+            {
+                return Err(INVALID);
+            }
+        }
+        Ok(())
+    }
+
+    fn mining_contacts(
+        &self,
+        mission_emissions: &BTreeSet<u64>,
+        recovery_emissions: &BTreeSet<u64>,
+        mounted_contacts: &mut BTreeSet<u64>,
+    ) -> Result<(), SaveError> {
+        for hit in self.world.mining.ore_strikes() {
+            let shot = self.spend(hit.emission)?;
+            let ray = hit.ray().ok_or(INVALID)?;
+            if (shot.clock, shot.facing, shot.weapon, shot.item)
+                != (hit.clock, hit.facing, hit.weapon, hit.item)
+                || !checked_mounted_ray(shot, Some(hit.pose), ray.position, ray.orientation.z)
+                || mission_emissions.contains(&hit.emission)
+                || recovery_emissions.contains(&hit.emission)
+                || self.ordinary_contact(hit.emission)
+                || !mounted_contacts.insert(hit.emission)
+            {
+                return Err(INVALID);
+            }
+        }
+        Ok(())
+    }
+
+    fn scripted_contacts(
+        &self,
+        mission_emissions: &BTreeSet<u64>,
+        recovery_emissions: &BTreeSet<u64>,
+    ) -> Result<(), SaveError> {
+        if self.lasers.iter().filter(|shot| shot.utility).count()
+            != self.world.utility_condition.strikes().len()
+                + self.world.record_recovery.strikes().len()
         {
             return Err(INVALID);
         }
-        if shot.mounted_pose.is_some() && !mounted_contacts.insert(emission) {
+        let mut used_emissions = BTreeSet::new();
+        let mut scripted_facing = |emission, clock, weapon| {
+            let shot = self.spend(emission)?;
+            if !used_emissions.insert(emission)
+                || !shot.utility
+                || (shot.clock, shot.weapon) != (clock, weapon)
+                || mission_emissions.contains(&emission)
+                || recovery_emissions.contains(&emission)
+                || self.combat_contact(emission)
+            {
+                return Err(INVALID);
+            }
+            Ok(shot.facing)
+        };
+        for strike in self.world.utility_condition.strikes() {
+            strike.validate_ray(
+                self.world,
+                scripted_facing(strike.emission, strike.clock, strike.weapon)?,
+            )?;
+        }
+        for strike in self.world.record_recovery.strikes() {
+            strike.validate_ray(
+                self.world,
+                scripted_facing(strike.emission, strike.clock, strike.weapon)?,
+            )?;
+        }
+        Ok(())
+    }
+
+    fn ordinary_contacts(&self) -> Result<(), SaveError> {
+        for hit in self.ordinary_hits() {
+            if hit.weapon.is_laser() {
+                let shot = self.spend(hit.emission)?;
+                if (shot.clock, shot.weapon, shot.item) != (hit.physical_tick, hit.weapon, hit.item)
+                {
+                    return Err(INVALID);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn traffic_contacts(&self, mounted_contacts: &mut BTreeSet<u64>) -> Result<(), SaveError> {
+        for (beam, item, emission) in self.player_beams() {
+            let shot = self.spend(emission)?;
+            let elapsed = self
+                .world
+                .state
+                .tick
+                .checked_sub(beam.world_tick)
+                .ok_or(INVALID)?;
+            let since_shot = self.end.checked_sub(shot.clock).ok_or(INVALID)?;
+            if (shot.weapon, shot.item) != (beam.weapon, item)
+                || !checked_mounted_ray(shot, beam.mounted_pose, beam.origin, beam.direction)
+                || shot.clock > beam.world_tick
+                || since_shot > elapsed
+            {
+                return Err(INVALID);
+            }
+            if shot.mounted_pose.is_some() && !mounted_contacts.insert(emission) {
+                return Err(INVALID);
+            }
+        }
+        if mounted_contacts.len()
+            != self
+                .lasers
+                .iter()
+                .filter(|shot| shot.mounted_pose.is_some())
+                .count()
+        {
             return Err(INVALID);
         }
+        Ok(())
     }
-    if mounted_contacts.len()
-        != lasers
-            .iter()
-            .filter(|shot| shot.mounted_pose.is_some())
-            .count()
-    {
-        return Err(INVALID);
-    }
-    Ok(())
 }
 
 fn checked_mounted_ray(

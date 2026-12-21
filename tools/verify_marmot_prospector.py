@@ -7,16 +7,10 @@ from math import isqrt
 import struct
 import sys
 
+from closed_collar_replay import collar_ray_hits
 from import_goshawk_envelope_source import components
 from prepare_marmot_prospector import ABSENT, COLLARS, INTEGRATION, NATIVE_COMPONENTS, ORIGINAL, encode_json, load_source, prepare, require
 from verify_eagle_cruiser_geometry import inside_y, separating_planes
-
-try:
-    from hull_contact_geometry import projected_weights
-except ModuleNotFoundError as error:
-    if error.name != "hull_contact_geometry":
-        raise
-    from verify_eagle_cruiser_geometry import projected_weights
 
 
 def original_parts(model):
@@ -105,15 +99,7 @@ def verify_collar_bores(detail, native, supports):
         parts = original_parts(source)
         for c, index in zip(centers, COLLARS, strict=True):
             x, y, z = Fraction(c) + Fraction(13,1000), Fraction(-2), Fraction(17011,1000)
-            hits = []
-            for triangle in parts[index][1]:
-                weights = projected_weights([(a, c) for a, _, c in triangle], x, z)
-                if weights is None or min(weights) < 0:
-                    continue
-                height = sum(weight * vertex[1] for weight, vertex in zip(weights, triangle, strict=True))
-                require(min(weights) > 0 and height != y, "Marmot collar parity meets an edge or face")
-                hits.append(height > y)
-            witnesses = (sum(hits), len(hits) - sum(hits))
+            witnesses = collar_ray_hits(parts[index][1], x, y, z)
             require(all(hit >= 2 and hit % 2 == 0 for hit in witnesses),
                     "original Marmot Prospector collar bore parity changed")
     floors = {}

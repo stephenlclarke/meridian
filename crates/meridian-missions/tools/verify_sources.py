@@ -73,8 +73,12 @@ def verify_shared_lock() -> dict:
         if sha(path.read_bytes()) != member['manifestSHA256']:
             raise ValueError('Shared-lock workspace manifest changed: ' + member['name'])
     references = 0
+    vendored = {}
     for dependency in catalogue['dependencies']:
-        original = lock_ids[(dependency['name'], dependency['version'])]
+        identity = (dependency['name'], dependency['version'])
+        original = lock_ids[identity]
+        if 'source' not in original:
+            vendored[identity] = dependency
         if original.get('source', '').startswith('registry+'):
             if dependency['source'] != original['source'] or dependency['archive']['sha256'] != original['checksum']:
                 raise ValueError('Shared-lock archive/source identity differs')
@@ -84,18 +88,33 @@ def verify_shared_lock() -> dict:
                 if sha(data) != item['sha256'] or len(data) != item.get('bytes', len(data)):
                     raise ValueError('Shared-lock retained evidence changed: ' + item['file'])
                 references += 1
+    verify_vendor_catalogue(workspace, vendored)
+    return {'lockIdentities': len(lock_ids), 'thirdPartyPackages': len(catalogue['dependencies']),
+            'retainedReferences': references, 'scope': 'Factual source/notice custody, not legal or execution clearance'}
+
+
+def verify_vendor_catalogue(workspace, vendored):
     classification = read_json(ROOT / 'notices/shared-lock/VENDOR-CLASSIFICATION.json')
-    for package in classification['packages']:
+    patch = contained(ROOT, 'vendor/meridian.patch')
+    if sha(patch.read_bytes()) != classification['patchSHA256']:
+        raise ValueError('Shared-lock vendor patch differs')
+    packages = classification['packages']
+    classified = {(package['name'], package['version']): package for package in packages}
+    if len(classified) != len(packages) or classified.keys() != vendored.keys():
+        raise ValueError('Shared-lock vendor classification identities differ')
+    for identity, package in classified.items():
+        dependency = vendored[identity]
+        manifest = contained(ROOT, f'vendor/{package["name"]}/Cargo.toml')
+        if sha(manifest.read_bytes()) != dependency.get('effectiveManifestSHA256'):
+            raise ValueError('Shared-lock effective vendor manifest differs: ' + package['name'])
         for item in package['files']:
             if sha(contained(workspace, item['path']).read_bytes()) != item['sha256']:
                 raise ValueError('Retained vendor source changed: ' + item['path'])
             if item['classification'] == 'BYTE_IDENTICAL_UPSTREAM' and item['sha256'] != item['upstreamSHA256']:
                 raise ValueError('Upstream source classification differs')
-    return {'lockIdentities': len(lock_ids), 'thirdPartyPackages': len(catalogue['dependencies']),
-            'retainedReferences': references, 'scope': 'Factual source/notice custody, not legal or execution clearance'}
 
 
-def verify(reference: Path | None) -> dict:
+def verify_compatibility_corpus() -> tuple[int, int, int]:
     corpus = ROOT / 'tests/compat'
     if sha((corpus / 'MANIFEST.json').read_bytes()) != CORPUS_SHA:
         raise ValueError('Frozen G2 manifest changed')
@@ -112,6 +131,10 @@ def verify(reference: Path | None) -> dict:
     compiled = (corpus / 'lua/modules-closed-cache.lua').read_bytes()
     if compiled[:compiled.index(b'\n-- ')] != prelude:
         raise ValueError('Original closed-module prelude differs from independent fixture')
+    return len(payloads), len(cases), len(prelude)
+
+
+def verify_retained_sources() -> int:
     notices = read_json(ROOT / 'notices/DEPENDENCIES.json')['dependencies']
     for dependency in notices:
         for notice in dependency['notices']:
@@ -132,26 +155,36 @@ def verify(reference: Path | None) -> dict:
         read_json(path)
     for path in ROOT.rglob('*.toml'):
         tomllib.loads(path.read_text())
+    return len(notices)
+
+
+def verify_original_sources(reference: Path | None) -> int:
     source = read_json(ROOT / 'SOURCE.json')
-    checked = 0
-    if reference is not None:
-        directory = reference.resolve(strict=True)
-        if not directory.is_dir():
-            raise ValueError('Reference object database must be a directory')
-        for item in source['references']:
-            if not re.fullmatch(r'Sources/[A-Za-z0-9_./-]+', item['path']) or '..' in item['path'].split('/'):
-                raise ValueError('Non-selected source path')
-            raw = subprocess.check_output(
-                ['git', '--no-pager', 'show', '--no-ext-diff', '--no-textconv', REVISION + ':' + item['path']],
-                cwd=directory,
-            )
-            if (len(raw), sha(raw)) != (item['bytes'], item['sha256']):
-                raise ValueError('Pinned original source changed')
-            checked += 1
+    if reference is None:
+        return 0
+    directory = reference.resolve(strict=True)
+    if not directory.is_dir():
+        raise ValueError('Reference object database must be a directory')
+    for item in source['references']:
+        if not re.fullmatch(r'Sources/[A-Za-z0-9_./-]+', item['path']) or '..' in item['path'].split('/'):
+            raise ValueError('Non-selected source path')
+        raw = subprocess.check_output(
+            ['git', '--no-pager', 'show', '--no-ext-diff', '--no-textconv', REVISION + ':' + item['path']],
+            cwd=directory,
+        )
+        if (len(raw), sha(raw)) != (item['bytes'], item['sha256']):
+            raise ValueError('Pinned original source changed')
+    return len(source['references'])
+
+
+def verify(reference: Path | None) -> dict:
+    payloads, cases, prelude_bytes = verify_compatibility_corpus()
+    notices = verify_retained_sources()
+    checked = verify_original_sources(reference)
     shared_lock = verify_shared_lock()
-    return {'sharedLock': shared_lock, 'status': 'SOURCE_ARTIFACT_CHECK_PASS_ONLY', 'corpusPayloads': len(payloads),
-            'frozenInvocationsAuthored': len(cases), 'noticePackages': len(notices),
-            'originalSourcesChecked': checked, 'modulePreludeBytes': len(prelude),
+    return {'sharedLock': shared_lock, 'status': 'SOURCE_ARTIFACT_CHECK_PASS_ONLY', 'corpusPayloads': payloads,
+            'frozenInvocationsAuthored': cases, 'noticePackages': notices,
+            'originalSourcesChecked': checked, 'modulePreludeBytes': prelude_bytes,
             'nativeCompilerTestsClippyCoverage': 'UNRUN; existing owner execution required'}
 
 

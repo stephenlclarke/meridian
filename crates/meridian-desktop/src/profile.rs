@@ -740,199 +740,13 @@ impl Profile {
             return Err("N starts a new commander; C continues the existing save".into());
         }
         if matches!(action, Action::ActivateEcm) {
-            let tick = self.world.snapshot().tick;
-            let prepared = self
-                .world
-                .prepare_ecm(tick)
-                .map_err(|error| error.to_string())?;
-            let terminated = prepared.terminated();
-            let published = self
-                .store
-                .as_ref()
-                .ok_or("Internal validation has no profile storage")?
-                .save(prepared.bytes(), MAX_SAVE_FILE_BYTES)
-                .map_err(|error| format!("E.C.M. activation could not be saved: {error}"))?;
-            prepared.commit();
-            self.has_save = true;
-            self.session.invalidate();
-            return publication_message(
-                published,
-                format!(
-                    "E.C.M. field active; {terminated} standard missiles terminated. Change saved."
-                ),
-            );
+            return self.activate_ecm();
         }
         if let Action::Emp(command) = action {
             return self.emp_equipment(command);
         }
         if let Action::Module(command) = action {
-            let tick = self.world.snapshot().tick;
-            let review = self
-                .world
-                .review_module(command, tick)
-                .map_err(|e| e.to_string())?;
-            let prepared = self
-                .world
-                .prepare_module(review, tick)
-                .map_err(|e| e.to_string())?;
-            let message = match command {
-                meridian_core::ModuleAction::PurchaseMiningLaser => {
-                    "Mining Laser purchased and fitted."
-                }
-                meridian_core::ModuleAction::PurchaseFuelScoops => {
-                    "Fuel Scoops purchased and fitted for physical ore collection."
-                }
-                meridian_core::ModuleAction::GrantStoredMiningLaser
-                | meridian_core::ModuleAction::FlightLaserExchange { .. } => {
-                    "Automatic equipment action."
-                }
-                meridian_core::ModuleAction::PurchaseLaser { .. } => {
-                    "Laser purchased and fitted to the selected mount."
-                }
-                meridian_core::ModuleAction::Purchase { .. } => {
-                    "Owned module purchased and fitted."
-                }
-                meridian_core::ModuleAction::GrantStoredSalvageCutter => {
-                    "Salvage Cutter grant is available only through the explicit test outfit."
-                }
-                meridian_core::ModuleAction::FlightSalvageExchange { .. } => {
-                    "Temporary salvage fit is controlled by the selected lawful recovery."
-                }
-                meridian_core::ModuleAction::Store { .. } => "Owned module stored.",
-                meridian_core::ModuleAction::InstallLaser { .. } => {
-                    "Owned laser fitted to the selected mount."
-                }
-                meridian_core::ModuleAction::Install { .. } => "Owned module fitted.",
-                meridian_core::ModuleAction::Bonded(action) => match action {
-                    meridian_core::freight::BondedAction::OpenBoard => "Bonded offers recorded.",
-                    meridian_core::freight::BondedAction::Accept(_) => {
-                        "Three original Machinery tonnes aboard. TOREN holds the 75 CR bond."
-                    }
-                    meridian_core::freight::BondedAction::ReceiveOne
-                    | meridian_core::freight::BondedAction::ReceiveAll => {
-                        "TOREN workshop receipt saved."
-                    }
-                    meridian_core::freight::BondedAction::Abandon => {
-                        "Remaining original tonnes returned. The 75 CR bond is forfeited."
-                    }
-                },
-                meridian_core::ModuleAction::Dispatch(action) => match action {
-                    meridian_core::freight::DispatchAction::OpenBoard => {
-                        "Dispatch offers recorded."
-                    }
-                    meridian_core::freight::DispatchAction::Collect(_) => {
-                        "Original sealed record aboard. Fly the quoted route."
-                    }
-                    meridian_core::freight::DispatchAction::Receive => {
-                        "Original record delivered. Quoted fee paid."
-                    }
-                    meridian_core::freight::DispatchAction::Abandon => {
-                        "Original record returned to the sender. No payment."
-                    }
-                },
-                meridian_core::ModuleAction::Rescue(action) => match action {
-                    meridian_core::RescueAction::Accept => {
-                        "DAIN reserved two cabins and one tonne. Recover the Cedamar capsules one at a time."
-                    }
-                    meridian_core::RescueAction::ReceiveCapsule => {
-                        "The recovered survivor is in Cedamar care."
-                    }
-                    meridian_core::RescueAction::RequestReplies => {
-                        "Neri Voss and Ilan Rook have replied. Review each answer before boarding."
-                    }
-                    meridian_core::RescueAction::BoardBoth => {
-                        "Both survivors are aboard. Collect the original emergency record before flying to Celalen."
-                    }
-                    meridian_core::RescueAction::ReceiveAll => {
-                        "Celalen received both survivors and their record. 1,020 CR paid."
-                    }
-                    meridian_core::RescueAction::ReturnSafely => {
-                        "Cedamar closed the rescue and released the reservations."
-                    }
-                },
-                meridian_core::ModuleAction::OrbitalEvacuation(action) => match action {
-                    meridian_core::PassengerAction::RequestReplies => {
-                        "The four Avenor residents have replied. Review each reply before boarding."
-                    }
-                    meridian_core::PassengerAction::Board => {
-                        "Four residents aboard. Fly to Renas and present them to station care."
-                    }
-                    meridian_core::PassengerAction::Receive => {
-                        "Renas received all four residents. 1,065 CR paid."
-                    }
-                    meridian_core::PassengerAction::Cancel => {
-                        "All four residents are in Avenor care. Evacuation closed without payment."
-                    }
-                },
-                meridian_core::ModuleAction::OrbitalOutlook(action) => match action {
-                    meridian_core::PassengerAction::RequestReplies => {
-                        "SOREL recorded the current Orbital Outlook replies."
-                    }
-                    meridian_core::PassengerAction::Board => {
-                        "Both original passengers are aboard. Fly to Renas for the three views."
-                    }
-                    meridian_core::PassengerAction::Receive => {
-                        "Avenor care receipt saved. Orbital Outlook paid 870 CR."
-                    }
-                    meridian_core::PassengerAction::Cancel => {
-                        "Both original passengers returned to Avenor care. No fee paid."
-                    }
-                },
-                meridian_core::ModuleAction::Passenger(action) => match action {
-                    meridian_core::PassengerAction::RequestReplies => {
-                        "Mira Talen and Oren Vey have replied. Review their current passage status."
-                    }
-                    meridian_core::PassengerAction::Board => {
-                        "Both consenting original people are aboard in separate private cabins."
-                    }
-                    meridian_core::PassengerAction::Receive => {
-                        "Both original people received at Renas. 610 CR and trusted clue awarded."
-                    }
-                    meridian_core::PassengerAction::Cancel => {
-                        "Both original people released to Avenor. No payment."
-                    }
-                },
-            };
-            if self
-                .store
-                .as_ref()
-                .is_some_and(ProfileStore::preserving_previous_save)
-                && matches!(
-                    command,
-                    meridian_core::ModuleAction::Dispatch(
-                        meridian_core::freight::DispatchAction::OpenBoard
-                    ) | meridian_core::ModuleAction::Bonded(
-                        meridian_core::freight::BondedAction::OpenBoard
-                    )
-                )
-            {
-                // A board can open while browsing. Save or confirmed freight action
-                // publishes these live terms together with the replacement commander.
-                prepared.commit();
-                self.session.invalidate();
-                return Ok(
-                    "Offers set. Previous save kept until you save or confirm an action.".into(),
-                );
-            }
-            let published = self
-                .store
-                .as_ref()
-                .ok_or("Internal validation has no profile storage")?
-                .save(prepared.bytes(), MAX_SAVE_FILE_BYTES)
-                .map_err(|e| format!("Module change could not be saved: {e}"))?;
-            prepared.commit();
-            self.has_save = true;
-            self.session.invalidate();
-            return if matches!(
-                command,
-                meridian_core::ModuleAction::Dispatch(_) | meridian_core::ModuleAction::Bonded(_)
-            ) {
-                // Publication precedes the directory-sync warning. Let the freight
-                // board refresh for the committed record while showing that warning.
-                Ok(freight_publication_message(published, message))
-            } else {
-                publication_message(published, format!("{message} Change saved."))
-            };
+            return self.publish_module_change(command);
         }
         let cargo = match action {
             Action::CargoEquipment(command) => Some(command),
@@ -953,37 +767,7 @@ impl Profile {
             _ => None,
         };
         if let Some(command) = cargo {
-            let tick = self.world.snapshot().tick;
-            let prepared = self
-                .world
-                .prepare_equipment(command, tick)
-                .map_err(|e| e.to_string())?;
-            let event = prepared.event();
-            let published = self
-                .store
-                .as_ref()
-                .ok_or("Internal validation has no profile storage")?
-                .save(prepared.bytes(), MAX_SAVE_FILE_BYTES)
-                .map_err(|e| format!("Cargo equipment change could not be saved: {e}"))?;
-            prepared.commit();
-            self.has_save = true;
-            self.session.invalidate();
-            return publication_message(
-                published,
-                match event {
-                    meridian_core::equipment::Event::Purchased { paid_tenths, .. } => format!(
-                        "Cargo bay purchased and fitted for {}.{} CR. Change saved.",
-                        paid_tenths / 10,
-                        paid_tenths % 10
-                    ),
-                    meridian_core::equipment::Event::Fitted { .. } => {
-                        "Owned cargo bay fitted. Change saved.".into()
-                    }
-                    meridian_core::equipment::Event::Stored { .. } => {
-                        "Owned cargo bay stored. Change saved.".into()
-                    }
-                },
-            );
+            return self.publish_cargo_change(command);
         }
         if let Action::CommodityTrade(trade) = action {
             let tick = self.world.snapshot().tick;
@@ -1065,8 +849,132 @@ impl Profile {
             return publication_message(published, message);
         }
         if matches!(action, Action::Confirm)
-            && let Some(review) = self.session.pending_trade.take()
+            && let Some(message) = self.confirm_lesson()?
         {
+            return Ok(message);
+        }
+        self.session.command(&mut self.world, action)
+    }
+
+    fn activate_ecm(&mut self) -> Result<String, String> {
+        let tick = self.world.snapshot().tick;
+        let prepared = self
+            .world
+            .prepare_ecm(tick)
+            .map_err(|error| error.to_string())?;
+        let terminated = prepared.terminated();
+        let published = self
+            .store
+            .as_ref()
+            .ok_or("Internal validation has no profile storage")?
+            .save(prepared.bytes(), MAX_SAVE_FILE_BYTES)
+            .map_err(|error| format!("E.C.M. activation could not be saved: {error}"))?;
+        prepared.commit();
+        self.has_save = true;
+        self.session.invalidate();
+        publication_message(
+            published,
+            format!(
+                "E.C.M. field active; {terminated} standard missiles terminated. Change saved."
+            ),
+        )
+    }
+
+    fn publish_module_change(
+        &mut self,
+        command: meridian_core::ModuleAction,
+    ) -> Result<String, String> {
+        let tick = self.world.snapshot().tick;
+        let review = self
+            .world
+            .review_module(command, tick)
+            .map_err(|e| e.to_string())?;
+        let prepared = self
+            .world
+            .prepare_module(review, tick)
+            .map_err(|e| e.to_string())?;
+        let message = module_change_message(command);
+        if self
+            .store
+            .as_ref()
+            .is_some_and(ProfileStore::preserving_previous_save)
+            && matches!(
+                command,
+                meridian_core::ModuleAction::Dispatch(
+                    meridian_core::freight::DispatchAction::OpenBoard
+                ) | meridian_core::ModuleAction::Bonded(
+                    meridian_core::freight::BondedAction::OpenBoard
+                )
+            )
+        {
+            // A board can open while browsing. Save or confirmed freight action
+            // publishes these live terms together with the replacement commander.
+            prepared.commit();
+            self.session.invalidate();
+            return Ok(
+                "Offers set. Previous save kept until you save or confirm an action.".into(),
+            );
+        }
+        let published = self
+            .store
+            .as_ref()
+            .ok_or("Internal validation has no profile storage")?
+            .save(prepared.bytes(), MAX_SAVE_FILE_BYTES)
+            .map_err(|e| format!("Module change could not be saved: {e}"))?;
+        prepared.commit();
+        self.has_save = true;
+        self.session.invalidate();
+        if matches!(
+            command,
+            meridian_core::ModuleAction::Dispatch(_) | meridian_core::ModuleAction::Bonded(_)
+        ) {
+            // Publication precedes the directory-sync warning. Let the freight
+            // board refresh for the committed record while showing that warning.
+            Ok(freight_publication_message(published, message))
+        } else {
+            publication_message(published, format!("{message} Change saved."))
+        }
+    }
+
+    fn publish_cargo_change(
+        &mut self,
+        command: meridian_core::equipment::Command,
+    ) -> Result<String, String> {
+        let tick = self.world.snapshot().tick;
+        let prepared = self
+            .world
+            .prepare_equipment(command, tick)
+            .map_err(|e| e.to_string())?;
+        let event = prepared.event();
+        let published = self
+            .store
+            .as_ref()
+            .ok_or("Internal validation has no profile storage")?
+            .save(prepared.bytes(), MAX_SAVE_FILE_BYTES)
+            .map_err(|e| format!("Cargo equipment change could not be saved: {e}"))?;
+        prepared.commit();
+        self.has_save = true;
+        self.session.invalidate();
+        publication_message(
+            published,
+            match event {
+                meridian_core::equipment::Event::Purchased { paid_tenths, .. } => format!(
+                    "Cargo bay purchased and fitted for {}.{} CR. Change saved.",
+                    paid_tenths / 10,
+                    paid_tenths % 10
+                ),
+                meridian_core::equipment::Event::Fitted { .. } => {
+                    "Owned cargo bay fitted. Change saved.".into()
+                }
+                meridian_core::equipment::Event::Stored { .. } => {
+                    "Owned cargo bay stored. Change saved.".into()
+                }
+            },
+        )
+    }
+
+    fn confirm_lesson(&mut self) -> Result<Option<String>, String> {
+        if let Some(review) = self.session.pending_trade.take() {
             let tick = self.world.snapshot().tick;
             let prepared = self
                 .world
@@ -1083,11 +991,10 @@ impl Profile {
             return publication_message(
                 published,
                 "Trade lesson confirmed and saved. 7 shows its state.".into(),
-            );
+            )
+            .map(Some);
         }
-        if matches!(action, Action::Confirm)
-            && let Some(review) = self.session.pending_defensive.take()
-        {
+        if let Some(review) = self.session.pending_defensive.take() {
             let prepared = self
                 .world
                 .prepare_defensive(review, self.world.snapshot().tick)
@@ -1103,11 +1010,10 @@ impl Profile {
             return publication_message(
                 published,
                 "Defensive flight confirmed and saved. Shift+8 shows the course.".into(),
-            );
+            )
+            .map(Some);
         }
-        if matches!(action, Action::Confirm)
-            && let Some(review) = self.session.pending_flight.take()
-        {
+        if let Some(review) = self.session.pending_flight.take() {
             let published = self
                 .store
                 .as_mut()
@@ -1121,12 +1027,12 @@ impl Profile {
                 } => Err(format!(
                     "Flight lesson confirmation was written, but directory synchronization failed: {error}"
                 )),
-                _ => Ok("Flight lesson confirmed and saved. C shows its current state.".into()),
+                _ => Ok(Some(
+                    "Flight lesson confirmed and saved. C shows its current state.".into(),
+                )),
             };
         }
-        if matches!(action, Action::Confirm)
-            && let Some(selection) = self.session.pending_practice.take()
-        {
+        if let Some(selection) = self.session.pending_practice.take() {
             let tick = self.world.snapshot().tick;
             let (prepared, success) = match selection {
                 PracticeSelection::Consent(review) => (
@@ -1157,10 +1063,10 @@ impl Profile {
                 } => Err(format!(
                     "Practice confirmation was written, but directory synchronization failed: {error}"
                 )),
-                _ => Ok(success.into()),
+                _ => Ok(Some(success.into())),
             };
         }
-        self.session.command(&mut self.world, action)
+        Ok(None)
     }
 
     pub fn confirm_occupied_cut(
@@ -2702,6 +2608,117 @@ pub(crate) fn freight_publication_message(published: SaveCommit, message: &str) 
     match publication_message(published, format!("{message} Change saved.")) {
         Ok(saved) => saved,
         Err(warning) => format!("{FREIGHT_SAVE_WARNING} {warning} {message}"),
+    }
+}
+
+fn module_change_message(command: meridian_core::ModuleAction) -> &'static str {
+    match command {
+        meridian_core::ModuleAction::PurchaseMiningLaser => "Mining Laser purchased and fitted.",
+        meridian_core::ModuleAction::PurchaseFuelScoops => {
+            "Fuel Scoops purchased and fitted for physical ore collection."
+        }
+        meridian_core::ModuleAction::GrantStoredMiningLaser
+        | meridian_core::ModuleAction::FlightLaserExchange { .. } => "Automatic equipment action.",
+        meridian_core::ModuleAction::PurchaseLaser { .. } => {
+            "Laser purchased and fitted to the selected mount."
+        }
+        meridian_core::ModuleAction::Purchase { .. } => "Owned module purchased and fitted.",
+        meridian_core::ModuleAction::GrantStoredSalvageCutter => {
+            "Salvage Cutter grant is available only through the explicit test outfit."
+        }
+        meridian_core::ModuleAction::FlightSalvageExchange { .. } => {
+            "Temporary salvage fit is controlled by the selected lawful recovery."
+        }
+        meridian_core::ModuleAction::Store { .. } => "Owned module stored.",
+        meridian_core::ModuleAction::InstallLaser { .. } => {
+            "Owned laser fitted to the selected mount."
+        }
+        meridian_core::ModuleAction::Install { .. } => "Owned module fitted.",
+        meridian_core::ModuleAction::Bonded(action) => match action {
+            meridian_core::freight::BondedAction::OpenBoard => "Bonded offers recorded.",
+            meridian_core::freight::BondedAction::Accept(_) => {
+                "Three original Machinery tonnes aboard. TOREN holds the 75 CR bond."
+            }
+            meridian_core::freight::BondedAction::ReceiveOne
+            | meridian_core::freight::BondedAction::ReceiveAll => "TOREN workshop receipt saved.",
+            meridian_core::freight::BondedAction::Abandon => {
+                "Remaining original tonnes returned. The 75 CR bond is forfeited."
+            }
+        },
+        meridian_core::ModuleAction::Dispatch(action) => match action {
+            meridian_core::freight::DispatchAction::OpenBoard => "Dispatch offers recorded.",
+            meridian_core::freight::DispatchAction::Collect(_) => {
+                "Original sealed record aboard. Fly the quoted route."
+            }
+            meridian_core::freight::DispatchAction::Receive => {
+                "Original record delivered. Quoted fee paid."
+            }
+            meridian_core::freight::DispatchAction::Abandon => {
+                "Original record returned to the sender. No payment."
+            }
+        },
+        meridian_core::ModuleAction::Rescue(action) => match action {
+            meridian_core::RescueAction::Accept => {
+                "DAIN reserved two cabins and one tonne. Recover the Cedamar capsules one at a time."
+            }
+            meridian_core::RescueAction::ReceiveCapsule => {
+                "The recovered survivor is in Cedamar care."
+            }
+            meridian_core::RescueAction::RequestReplies => {
+                "Neri Voss and Ilan Rook have replied. Review each answer before boarding."
+            }
+            meridian_core::RescueAction::BoardBoth => {
+                "Both survivors are aboard. Collect the original emergency record before flying to Celalen."
+            }
+            meridian_core::RescueAction::ReceiveAll => {
+                "Celalen received both survivors and their record. 1,020 CR paid."
+            }
+            meridian_core::RescueAction::ReturnSafely => {
+                "Cedamar closed the rescue and released the reservations."
+            }
+        },
+        meridian_core::ModuleAction::OrbitalEvacuation(action) => match action {
+            meridian_core::PassengerAction::RequestReplies => {
+                "The four Avenor residents have replied. Review each reply before boarding."
+            }
+            meridian_core::PassengerAction::Board => {
+                "Four residents aboard. Fly to Renas and present them to station care."
+            }
+            meridian_core::PassengerAction::Receive => {
+                "Renas received all four residents. 1,065 CR paid."
+            }
+            meridian_core::PassengerAction::Cancel => {
+                "All four residents are in Avenor care. Evacuation closed without payment."
+            }
+        },
+        meridian_core::ModuleAction::OrbitalOutlook(action) => match action {
+            meridian_core::PassengerAction::RequestReplies => {
+                "SOREL recorded the current Orbital Outlook replies."
+            }
+            meridian_core::PassengerAction::Board => {
+                "Both original passengers are aboard. Fly to Renas for the three views."
+            }
+            meridian_core::PassengerAction::Receive => {
+                "Avenor care receipt saved. Orbital Outlook paid 870 CR."
+            }
+            meridian_core::PassengerAction::Cancel => {
+                "Both original passengers returned to Avenor care. No fee paid."
+            }
+        },
+        meridian_core::ModuleAction::Passenger(action) => match action {
+            meridian_core::PassengerAction::RequestReplies => {
+                "Mira Talen and Oren Vey have replied. Review their current passage status."
+            }
+            meridian_core::PassengerAction::Board => {
+                "Both consenting original people are aboard in separate private cabins."
+            }
+            meridian_core::PassengerAction::Receive => {
+                "Both original people received at Renas. 610 CR and trusted clue awarded."
+            }
+            meridian_core::PassengerAction::Cancel => {
+                "Both original people released to Avenor. No payment."
+            }
+        },
     }
 }
 

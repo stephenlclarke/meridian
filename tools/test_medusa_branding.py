@@ -1,7 +1,9 @@
 """Exercise the frozen Medusa source, its renderer and package boundaries."""
 
+import ctypes
 import importlib.util
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -19,7 +21,7 @@ SPEC = importlib.util.spec_from_file_location(
 BRANDING = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(BRANDING)
 MANIFEST = json.loads(BRANDING.MANIFEST.read_text())
-COMPILER = shutil.which("clang++") or shutil.which("c++")
+COMPILER = os.environ.get("MERIDIAN_BRANDING_CLANGXX") or shutil.which("clang++") or shutil.which("c++")
 
 
 class MedusaBrandingTests(unittest.TestCase):
@@ -117,12 +119,47 @@ class MedusaBrandingTests(unittest.TestCase):
                 (directory / "meridian.rc").read_text(), '1 ICON "meridian.ico"\n'
             )
 
+    def check_native_triangle_guard(self, library):
+        draw = ctypes.CDLL(str(library)).medusa_raster
+        draw.restype = None
+        draw.argtypes = [ctypes.c_int] * 2 + [ctypes.c_void_p] * 5
+        # The line crosses pixel centres, so skipping the area guard would
+        # run the inner loop with invalid barycentric weights.
+        vertices = np.array([(0, 0, 0.25), (2, 2, 0.25), (1, 1, 0.25)], dtype=np.float32)
+        faces = np.array([(0, 1, 2)], dtype=np.intc)
+        hits = np.zeros((2, 2), dtype=np.intc)
+        depth = np.zeros((2, 2), dtype=np.float32)
+        weights = np.full((2, 2, 2), 77, dtype=np.float32)
+        buffers = (vertices, faces, hits, depth, weights)
+
+        draw(2, 1, *(buffer.ctypes.data for buffer in buffers))
+        np.testing.assert_array_equal(hits, np.full((2, 2), -1))
+        self.assertTrue(np.isneginf(depth).all())
+        np.testing.assert_array_equal(weights, np.full((2, 2, 2), 77))
+
+        vertices[1:, :2] = [(2, 0), (0, 2)]
+        draw(2, 1, *(buffer.ctypes.data for buffer in buffers))
+        self.assertEqual(hits[0, 0], 0)
+        self.assertEqual(depth[0, 0], 0.25)
+        np.testing.assert_array_equal(weights[0, 0], (0.25, 0.25))
+
     @unittest.skipUnless(
         COMPILER and sys.platform != "win32", "POSIX C++ compiler required"
     )
     def test_native_renderer_and_verified_output_publication(self):
         run_compiler = BRANDING.run
         verify = BRANDING.verify
+
+        def build_raster(_command, *args):
+            directory = os.environ.get("MERIDIAN_BRANDING_COVERAGE_DIR")
+            if directory is None:
+                run_compiler(COMPILER, *args)
+                self.check_native_triangle_guard(args[-1])
+                return
+            self.assertEqual(args[-2], "-o")
+            run_compiler(COMPILER, "-fprofile-instr-generate", "-fcoverage-mapping", *args)
+            shutil.copyfile(args[-1], Path(directory) / "raster.instrumented")
+            self.check_native_triangle_guard(args[-1])
 
         def check_pixels(data, expected, label):
             if label != "medusa.rgba":
@@ -151,11 +188,7 @@ class MedusaBrandingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as scratch:
             output = Path(scratch) / "verified"
             with (
-                patch.object(
-                    BRANDING,
-                    "run",
-                    side_effect=lambda _command, *args: run_compiler(COMPILER, *args),
-                ),
+                patch.object(BRANDING, "run", side_effect=build_raster),
                 patch.object(
                     BRANDING, "package", side_effect=assemble_at_platform_boundary
                 ) as package_outputs,

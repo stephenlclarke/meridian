@@ -5,6 +5,7 @@ from fractions import Fraction
 import json
 import sys
 
+from hull_candidate_replay import strictly_inside_tetra
 from prepare_morepork import INTEGRATION, ORIGINAL, SCALE, collision_inputs, encode_json, load_source, prepare, require
 from verify_eagle_cruiser_geometry import inside_y, separating_planes
 
@@ -60,24 +61,6 @@ def section(model, owner):
         model["faceMaterials"][faces],
         model["faceTextures"][faces],
     )
-
-
-def strictly_inside_tetra(points):
-    a, b, c, d, inner = [tuple(map(Fraction, p)) for p in points]
-
-    def determinant(u, v, w):
-        return u[0] * (v[1]*w[2] - v[2]*w[1]) - u[1] * (v[0]*w[2] - v[2]*w[0]) + u[2] * (v[0]*w[1] - v[1]*w[0])
-
-    def relative(point):
-        return tuple(x-y for x, y in zip(point, a, strict=True))
-
-    u, v, w, x = map(relative, (b, c, d, inner))
-    volume = determinant(u, v, w)
-    if not volume:
-        return False
-    weights = (determinant(x, v, w) / volume, determinant(u, x, w) / volume,
-               determinant(u, v, x) / volume)
-    return all(weight > 0 for weight in weights) and sum(weights) < 1
 
 
 def verify_candidate(original, candidate, parts_old, parts_new):

@@ -13,8 +13,7 @@ from encode_goshawk_visual import TEXTURES
 from import_goshawk_envelope_source import components
 from prepare_eagle_cruiser_geometry import encode_visual
 
-PORT_NOZZLE = 'port nozzle'
-STARBOARD_NOZZLE = 'starboard nozzle'
+from late_fleet_shape_labels import CANOPY_AND_SERVICES, nozzle_labels
 
 ROOT = Path(__file__).resolve().parents[1]
 ORIGINAL = ROOT / "assets/fleet/sh146"
@@ -35,30 +34,11 @@ SOURCE_HASHES = {'resource.toml': '60f47621ff63c3d728305580f8a357ec0b45caac54d29
 SHAPE_NAMES = ('primary pressure body',
  'port nacelle',
  'port brace',
- PORT_NOZZLE,
- PORT_NOZZLE,
- PORT_NOZZLE,
+ *nozzle_labels("port"),
  'starboard nacelle',
  'starboard brace',
- STARBOARD_NOZZLE,
- STARBOARD_NOZZLE,
- STARBOARD_NOZZLE,
- 'canopy',
- 'canopy ridge',
- 'port service line',
- 'port instrument housing',
- 'port louvre 1',
- 'port louvre 2',
- 'port louvre 3',
- 'port louvre 4',
- 'port louvre 5',
- 'starboard service line',
- 'starboard instrument housing',
- 'starboard louvre 1',
- 'starboard louvre 2',
- 'starboard louvre 3',
- 'starboard louvre 4',
- 'starboard louvre 5')
+ *nozzle_labels("starboard"),
+ *CANOPY_AND_SERVICES)
 NATIVE_COMPONENTS = (0, 1, 2, 3, 6, 7, 8, 11)
 RADIUS = .02
 PROBE_RADIUS = .1

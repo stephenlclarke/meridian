@@ -96,6 +96,9 @@ jobs:
         if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os != 'Linux'
         run: |
           python -m pip install --require-hashes --only-binary :all: -r .github/requirements-geometry-ci.txt
+      - name: Fetch the pinned historical geometry source
+        if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os != 'Linux'
+        run: python -B crates/meridian-geometry/tools/verify_section_source.py --fetch-history
       - run: python -B -m unittest discover -s tools -p 'test_*.py' -v
         if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os != 'Linux'
 
@@ -125,7 +128,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libxkbcommon-dev libx11-dev libwayland-dev libasound2-dev pkg-config \
-            xvfb xauth xdotool imagemagick libvulkan1 mesa-vulkan-drivers libxkbcommon-x11-0
+            xvfb xauth xdotool imagemagick libvulkan1 mesa-vulkan-drivers libxkbcommon-x11-0 clang libclang-rt-dev llvm
       - name: Install pinned Rust toolchain
         run: rustup toolchain install 1.99.0 --profile minimal --component llvm-tools-preview --component clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
@@ -140,12 +143,16 @@ jobs:
       - name: Install pinned Python coverage tooling
         run: |
           python -m pip install --require-hashes --only-binary :all: -r .github/requirements-coverage-ci.txt
+      - name: Fetch the pinned historical geometry source
+        run: python -B crates/meridian-geometry/tools/verify_section_source.py --fetch-history
       - name: Collect Rust, native window and Python coverage
         env:
           COVERAGE_SCHEDULE: ${{ inputs.coverage_trial == 'serial' && 'serial' || 'parallel' }}
         run: bash .github/scripts/collect_coverage.sh
       - name: Collect Hull Studio coverage
         run: make hull-studio-coverage
+      - name: Collect native Medusa raster coverage
+        run: python -B .github/scripts/collect_branding_coverage.py --llvm-bin /usr/bin
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -201,5 +208,6 @@ jobs:
             -Dsonar.scanner.socketTimeout=300
             -Dsonar.python.coverage.reportPaths=${{ github.workspace }}/coverage/python-sonar.xml
             -Dsonar.javascript.lcov.reportPaths=${{ github.workspace }}/coverage/hull-studio.lcov
+            -Dsonar.coverageReportPaths=${{ github.workspace }}/coverage/branding-sonar.xml
             -Dsonar.rust.lcov.reportPaths=${{ github.workspace }}/coverage/lcov.info
             -Dsonar.rust.clippyReport.reportPaths=${{ github.workspace }}/coverage/clippy.json

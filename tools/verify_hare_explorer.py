@@ -48,7 +48,7 @@ def prove_native_separation(vertices, membership, names, detail_vertices):
         ):
             name = f"{side}-{part}"
 
-            def project(point):
+            def project(point, axis=axis):
                 return sum(a * b for a, b in zip(axis, point, strict=True))
 
             gap = min(map(project, native[names.index(name)])) - max(map(project, hull))

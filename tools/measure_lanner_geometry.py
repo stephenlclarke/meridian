@@ -1,7 +1,6 @@
 """Measure SH048 candidate fidelity and rounded supports against both reference meshes."""
 
 import argparse
-from collections import Counter
 import hashlib
 import json
 import sys
@@ -22,64 +21,14 @@ REFERENCE_FANS_SHA = "a5d99c432b6dd1f9efdced1935dd501478199878177da440a0a776256b
 REFERENCE_DIAGNOSTIC_SHA = "489a52a30b1c20cb647f6fac4954b395f2b51f4a6567731ba383537b0c32191c"
 
 
-def section(model, part):
-    vertex = part["vertexStart"]
-    end_vertex = vertex + part["vertexCount"]
-    face = part["faceStart"]
-    end_face = face + part["faceCount"]
-    return (
-        model["vertices"][vertex:end_vertex],
-        [[index - vertex for index in triangle] for triangle in model["faces"][face:end_face]],
-        model["faceMaterials"][face:end_face],
-        model["faceTextures"][face:end_face],
-    )
-
-
-def closed_surface(points, triangles):
-    if set(i for triangle in triangles for i in triangle) != set(range(len(points))):
-        raise ValueError("Unreferenced part vertex")
-    directed = Counter((a, b) for a, b, c in triangles for a, b in ((a, b), (b, c), (c, a)))
-    if not all(count == directed[(b, a)] == 1 for (a, b), count in directed.items()):
-        raise ValueError("Source part has an open or inconsistently wound edge")
-    geometry = trimesh.Trimesh(np.asarray(points) * float(SCALE), triangles, process=False)
-    if not (geometry.area_faces > 0).all():
-        raise ValueError("Source part has a degenerate face")
-    return geometry
-
-
 def compare(candidate_path):
+    from retained_hull_fidelity import RetainedPartProfile, fixed_target_upper, retained_part_report
+
     original = tomllib.loads((ORIGINAL / "resource.toml").read_text())["nativeDesign"]
     ownership = json.loads((INTEGRATION / "ORIGINAL-OWNERSHIP.json").read_bytes())["models"]["nativeDesign"]["parts"]
     candidate_doc = json.loads(candidate_path.read_bytes())
-    candidate, parts = candidate_doc["nativeCandidate"], candidate_doc["parts"]
-    if len(original["faces"]) != 936 or not 0 < len(candidate["faces"]) <= 512:
-        raise ValueError("Lanner original or candidate face budget differs")
-    if len(parts) != len(ownership) or len(parts) != 18:
-        raise ValueError("Lanner candidate did not preserve all original parts")
-    rows = []
-    for index, (old, new) in enumerate(zip(ownership, parts, strict=True)):
-        if old["name"] != new["name"]:
-            raise ValueError("Lanner candidate part identity changed")
-        src, proposed = section(original, old), section(candidate, new)
-        old_geom = closed_surface(src[0], src[1])
-        new_geom = closed_surface(proposed[0], proposed[1])
-        if set(src[2]) != set(proposed[2]):
-            raise ValueError("A Lanner candidate part changed its original material set")
-        if src == proposed:
-            if index in EXPECTED_CHANGED:
-                raise ValueError("Candidate did not resample a declared curved part")
-            bounds = {"candidateToArchive": 0, "archiveToCandidate": 0}
-        else:
-            if index not in EXPECTED_CHANGED:
-                raise ValueError("A fixed Lanner candidate part changed source coordinates, faces, materials or UVs")
-            bounds = {
-                "candidateToArchive": full_upper(grid_index(old_geom), new_geom.triangles, 500),
-                "archiveToCandidate": full_upper(grid_index(new_geom), old_geom.triangles, 500),
-            }
-        rows.append({"index": index, "name": old["name"], "originalFaces": len(src[1]),
-                     "candidateFaces": len(proposed[1]), "verifiedUpperMillimetres": bounds})
-    return {"originalArchivedNativeFaces": len(original["faces"]), "candidateNativeFaces": len(candidate["faces"]),
-            "archiveWithin512FaceBudget": False, "nativeCandidateWithin512FaceBudget": True, "parts": rows}
+    profile = RetainedPartProfile("Lanner", SCALE, 936, 18, frozenset(EXPECTED_CHANGED))
+    return retained_part_report(original, ownership, candidate_doc, profile, measure=fixed_target_upper)
 
 
 def make_fan(vertices, indices):
@@ -134,6 +83,26 @@ def reference_records(mode, scaled, support_ids, count):
                                   mode, scaled, support_ids, count, "Lanner")
 
 
+def verify_reference_topology(triangles, used, key, label):
+    # A single closed spherical surface is required, as well as the exact
+    # outward orientation, paired edges and sub-micrometre radial bound below.
+    edges = {tuple(sorted((a, b))) for a, b, c in triangles for a, b in ((a, b), (b, c), (c, a))}
+    neighbours = {i: set() for i in used}
+    for a, b in edges:
+        neighbours[a].add(b)
+        neighbours[b].add(a)
+    reached, pending = set(), [next(iter(used))]
+    while pending:
+        vertex = pending.pop()
+        if vertex not in reached:
+            reached.add(vertex)
+            pending.extend(neighbours[vertex] - reached)
+    if reached != used:
+        raise ValueError(f"Disconnected {label} reference topology: {key}")
+    if len(used) - len(edges) + len(triangles) != 2:
+        raise ValueError(f"{label} reference topology is not a closed sphere: {key}")
+
+
 def validated_reference_fan(record, key, scaled, point_ids, label="Lanner"):
     """Revalidate the preserved outward fan against exactly the original support points."""
     if (not isinstance(record, dict) or set(record) != {"part", "occurrence", "sourceIndices", "pointsSha256", "triangles"}
@@ -157,23 +126,7 @@ def validated_reference_fan(record, key, scaled, point_ids, label="Lanner"):
     _, first = np.unique(points, axis=0, return_index=True)
     if not used <= set(first.tolist()):
         raise ValueError(f"{label} reference fan uses a duplicate point representative: {key}")
-    # A single closed spherical surface is required, as well as the exact
-    # outward orientation, paired edges and sub-micrometre radial bound below.
-    edges = {tuple(sorted((a, b))) for a, b, c in triangles for a, b in ((a, b), (b, c), (c, a))}
-    neighbours = {i: set() for i in used}
-    for a, b in edges:
-        neighbours[a].add(b)
-        neighbours[b].add(a)
-    reached, pending = set(), [next(iter(used))]
-    while pending:
-        vertex = pending.pop()
-        if vertex not in reached:
-            reached.add(vertex)
-            pending.extend(neighbours[vertex] - reached)
-    if reached != used:
-        raise ValueError(f"Disconnected {label} reference topology: {key}")
-    if len(used) - len(edges) + len(triangles) != 2:
-        raise ValueError(f"{label} reference topology is not a closed sphere: {key}")
+    verify_reference_topology(triangles, used, key, label)
     try:
         bound_fan(points, triangles)
     except AssertionError as error:

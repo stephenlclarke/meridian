@@ -2,6 +2,8 @@
 
 import argparse
 from collections import Counter
+from collections.abc import Callable
+from dataclasses import dataclass
 import json
 from math import isqrt
 import sys
@@ -32,11 +34,6 @@ def section(model, part):
     )
 
 
-def surface(section_data):
-    points, faces = section_data[:2]
-    return trimesh.Trimesh(np.asarray(points) * float(SCALE), faces, process=False)
-
-
 def solid(mesh):
     used = set(mesh.faces.flatten().tolist())
     edges = Counter((a, b) for a, b, c in mesh.faces.tolist() for a, b in ((a, b), (b, c), (c, a)))
@@ -60,58 +57,104 @@ def upper(source, index, minimum=1000):
     return full_upper(index, source.triangles, threshold)
 
 
+@dataclass(frozen=True)
+class FidelityControls:
+    hull: str
+    scale: float
+    face_counts: tuple[int, int]
+    part_count: int
+    omission_mode: str = "omitted independent shallow well"
+    validate_collar: Callable | None = None
+
+    def mesh(self, points, faces):
+        return trimesh.Trimesh(np.asarray(points) * float(self.scale), faces, process=False)
+
+
+class NativeFidelity:
+    def __init__(self, controls, source, derivative):
+        self.controls = controls
+        self.archive = source
+        self.candidate = derivative["nativeCandidate"]
+        self.retained = {part["originalPartIndex"]: part for part in derivative["parts"]}
+        self.omitted = set(derivative["omittedBlindWellParts"])
+        assert (len(source["faces"]), len(self.candidate["faces"])) == controls.face_counts
+        assert self.retained.keys() | self.omitted == set(range(controls.part_count))
+        assert not self.retained.keys() & self.omitted
+        self.candidate_mesh = controls.mesh(self.candidate["vertices"], self.candidate["faces"])
+        self.archive_mesh = controls.mesh(source["vertices"], source["faces"])
+        self.candidate_index = grid_index(self.candidate_mesh)
+        self.archive_index = grid_index(self.archive_mesh)
+
+    def parts(self, owners, *, validate=None, read_depth=None):
+        rows, depths = [], {}
+        for index, owner in enumerate(owners):
+            original = section(self.archive, owner)
+            method = owner["creatorMethod"]
+            old = self.controls.mesh(*original[:2])
+            self.validate_surface(old, method, validate)
+            if index in self.omitted:
+                if method != "Mesh.well":
+                    raise ValueError(f"A {self.controls.hull} omission is not a blind well")
+                bounds = {"archiveToCandidate": upper(old, self.candidate_index)}
+                if read_depth is not None:
+                    depths[str(index)] = read_depth(original[0])
+                mode = self.controls.omission_mode
+            else:
+                choice = self.retained[index]
+                mode = choice["mode"]
+                candidate = section(self.candidate, choice)
+                bounds = self.retained_bounds(original, candidate, old, method, mode, validate)
+            rows.append({"index": index, "name": owner["name"], "mode": mode, "verifiedUpperMillimetres": bounds})
+        return rows, depths
+
+    def retained_bounds(self, original, candidate, old, method, mode, validate):
+        new = self.controls.mesh(*candidate[:2])
+        self.validate_surface(new, method, validate)
+        hull = self.controls.hull
+        if set(candidate[2]) != set(original[2]):
+            raise ValueError(f"{hull} material identifiers changed")
+        if mode == "original":
+            if candidate != original:
+                raise ValueError(f"A fixed {hull} part differs from the source")
+            return {"candidateToArchive": 0, "archiveToCandidate": 0}
+        self.validate_resampling(original[0], candidate[0], method)
+        return {"candidateToArchive": upper(new, self.archive_index),
+                "archiveToCandidate": upper(old, self.candidate_index)}
+
+    def validate_resampling(self, original, candidate, method):
+        hull = self.controls.hull
+        if method == "Mesh.torus / Mesh.raw" and self.controls.validate_collar is not None:
+            self.controls.validate_collar(original, candidate)
+            return
+        if method != "Hull.loft / Hull.solid":
+            raise ValueError(f"{hull} resampling affected an unrelated part")
+        original_rings = [original[i:i + 12] for i in range(0, len(original), 12)]
+        candidate_rings = [candidate[i:i + 4] for i in range(0, len(candidate), 4)]
+        for first, second in zip(original_rings, candidate_rings, strict=True):
+            if second != [first[i] for i in (0, 3, 6, 9)]:
+                raise ValueError(f"{hull} retained ring station or extrema moved")
+
+    @staticmethod
+    def validate_surface(mesh, method, validate):
+        if validate is None:
+            solid(mesh)
+        else:
+            validate(mesh, method)
+
+
 def compare(candidate_path):
     original = tomllib.loads((ORIGINAL / "resource.toml").read_text())["nativeDesign"]
     parts = json.loads((INTEGRATION / "ORIGINAL-OWNERSHIP.json").read_bytes())["models"]["nativeDesign"]["parts"]
-    derivative = json.loads(candidate_path.read_bytes())
-    candidate = derivative["nativeCandidate"]
-    remaining = {item["originalPartIndex"]: item for item in derivative["parts"]}
-    omitted = set(derivative["omittedBlindWellParts"])
-    assert len(original["faces"]) == 1332 and len(candidate["faces"]) == 484
-    assert set(remaining) | omitted == set(range(35)) and not set(remaining) & omitted
-    whole_candidate = trimesh.Trimesh(np.asarray(candidate["vertices"]) * float(SCALE), candidate["faces"], process=False)
-    whole_archive = trimesh.Trimesh(np.asarray(original["vertices"]) * float(SCALE), original["faces"], process=False)
-    candidate_index = grid_index(whole_candidate)
-    archive_index = grid_index(whole_archive)
-    rows = []
-    for index, part in enumerate(parts):
-        frozen = section(original, part)
-        old = surface(frozen)
-        solid(old)
-        if index in omitted:
-            if part["creatorMethod"] != "Mesh.well":
-                raise ValueError("A Banteng omission is not a blind well")
-            upper_bounds = {"archiveToCandidate": upper(old, candidate_index)}
-            mode = "omitted independent shallow well"
-        else:
-            choice = remaining[index]
-            proposed = section(candidate, choice)
-            new = surface(proposed)
-            solid(new)
-            if set(proposed[2]) != set(frozen[2]):
-                raise ValueError("Banteng material identifiers changed")
-            mode = choice["mode"]
-            if mode == "original":
-                if proposed != frozen:
-                    raise ValueError("A fixed Banteng part differs from the source")
-                upper_bounds = {"candidateToArchive": 0, "archiveToCandidate": 0}
-            else:
-                if part["creatorMethod"] != "Hull.loft / Hull.solid":
-                    raise ValueError("Banteng resampling affected an unrelated part")
-                rows_original = [frozen[0][i:i + 12] for i in range(0, len(frozen[0]), 12)]
-                rows_candidate = [proposed[0][i:i + 4] for i in range(0, len(proposed[0]), 4)]
-                for first, second in zip(rows_original, rows_candidate, strict=True):
-                    if second != [first[i] for i in (0, 3, 6, 9)]:
-                        raise ValueError("Banteng retained ring station or extrema moved")
-                upper_bounds = {"candidateToArchive": upper(new, archive_index),
-                                "archiveToCandidate": upper(old, candidate_index)}
-        rows.append({"index": index, "name": part["name"], "mode": mode, "verifiedUpperMillimetres": upper_bounds})
+    controls = FidelityControls("Banteng", SCALE, (1332, 484), 35)
+    fidelity = NativeFidelity(controls, original, json.loads(candidate_path.read_bytes()))
+    rows, _ = fidelity.parts(parts)
+    candidate = fidelity.candidate
     return {
         "originalArchivedNativeFaces": len(original["faces"]),
         "candidateNativeFaces": len(candidate["faces"]),
         "fixedParts": sum(item["mode"] == "original" for item in rows),
         "resampledParts": sum(item["mode"] == "resampled original longitudinal stations" for item in rows),
-        "omittedBlindWellParts": len(omitted),
+        "omittedBlindWellParts": len(fidelity.omitted),
         "fullUpperMillimetres": {
             key: max(row["verifiedUpperMillimetres"].get(key, 0) for row in rows)
             for key in ("candidateToArchive", "archiveToCandidate")

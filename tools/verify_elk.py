@@ -4,7 +4,8 @@ import json
 import sys
 
 from prepare_elk import INTEGRATION, ORIGINAL, collision_inputs, encode_json, load_source, prepare, require
-from verify_eagle_cruiser_geometry import inside_y, separating_planes
+from hull_joint_replay import verify_overlap_joints
+from verify_eagle_cruiser_geometry import separating_planes
 
 
 def verify():
@@ -37,25 +38,8 @@ def verify():
     contact = json.loads((INTEGRATION/"CANDIDATE-CONTACTS-AND-CLEARANCE.json").read_bytes())
     require(not contact["contacts"]["lost"] and not contact["contacts"]["unresolved"], "unresolved original Elk join")
     original, candidate = [row[0] for row in scaled[1:]]
-    contacts = set()
-    for bond in contact["contacts"]["retained"]:
-        a, b = bond["parts"]
-        verified = []
-        for model,parts,key in ((original,part_sets[1],"archivedOverlap"),
-                                (candidate,part_sets[2],"candidateOverlap")):
-            require([parts[i]["name"] for i in (a,b)] == bond["names"], "changed Elk joint identity")
-            witness = bond[key]
-            point = tuple(map(Fraction,witness["pointMetres"]))
-            parity = []
-            for part in (parts[a],parts[b]):
-                first = part["faceStart"]
-                end = first + part["faceCount"]
-                faces = [[tuple(map(Fraction,model["vertices"][i])) for i in row]
-                         for row in model["faces"][first:end]]
-                parity.append(list(inside_y(point,faces)))
-            verified.append(parity == witness["hitCountsAboveBelow"])
-        require(all(verified), "changed Elk original overlap")
-        contacts.add((a,b))
+    contacts = verify_overlap_joints(contact["contacts"]["retained"], original, candidate,
+                                     part_sets, "archivedOverlap", require, "Elk")
     require(contacts == {(0,5),(0,8),(0,9),(0,11),(0,12),(5,6),(6,7),(8,9),(11,12)},
             "missing Elk original overlap witness")
     require(set(contact["routeClearanceMillimetres"]) == {"detailed","archivedNative","candidateNative"},

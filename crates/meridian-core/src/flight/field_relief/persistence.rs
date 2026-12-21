@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    Batch, CAPACITY, Contact, DockOrigin, End, EngineerInspection, INVALID, Installation,
+    Materials, Reader, Record, SaveError, State, SystemId, World, Writer,
+};
 impl Record {
     fn encode(self, w: &mut Writer) {
         self.contact.encode(w);
@@ -151,40 +154,11 @@ impl State {
             {
                 return Err(INVALID);
             }
-            let owner = b.issue.contact.dock.owner().seed();
-            let ledger = w.modular.ledger_at_revision(owner, b.issue.revision - 1)?;
-            let tank = w
-                .modular
-                .fuel_capacity_at_revision(owner, b.issue.revision - 1)?;
-            let full = ledger.jump_reach_ly().min(f64::from(tank) / 10.0);
-            if b.first_reach
-                != ledger
-                    .jump_reach_ly()
-                    .min(f64::from(b.fuel_at_issue) / 10.0)
-                || b.full_reach != full
-                || !(0.0..=full).contains(&b.first_reach)
-                || w.navigation_catalogue
-                    .as_ref()
-                    .ok_or(INVALID)?
-                    .fewest_jumps(SystemId::AVENOR, SystemId::MAMANAR, b.first_reach, full)
-                    .map_err(|_| INVALID)?
-                    != b.route
-            {
-                return Err(INVALID);
-            }
+            validate_issue_route(b, w)?;
             let mut latest = b.issue;
-            if let Some(s) = b.installation {
-                s.record.validate(w, false)?;
-                if s.authority
-                    != EngineerInspection::at(w, s.socket, b.materials, s.record, b"install", None)?
-                    || s.socket != installed
-                    || !s.record.follows(latest)
-                    || s.record.contact.dock.visit() <= latest.contact.dock.visit()
-                {
-                    return Err(INVALID);
-                }
+            if let Some(record) = validate_installation(b, w, installed, latest)? {
                 installed += 1;
-                latest = s.record;
+                latest = record;
             }
             match b.end {
                 Some(End::Received(r, authority)) => {
@@ -232,4 +206,52 @@ impl State {
         }
         Ok(())
     }
+}
+
+fn validate_installation(
+    batch: &Batch,
+    w: &World,
+    installed: u8,
+    latest: Record,
+) -> Result<Option<Record>, SaveError> {
+    let Some(s) = batch.installation else {
+        return Ok(None);
+    };
+    s.record.validate(w, false)?;
+    if s.authority
+        != EngineerInspection::at(w, s.socket, batch.materials, s.record, b"install", None)?
+        || s.socket != installed
+        || !s.record.follows(latest)
+        || s.record.contact.dock.visit() <= latest.contact.dock.visit()
+    {
+        return Err(INVALID);
+    }
+    Ok(Some(s.record))
+}
+
+fn validate_issue_route(batch: &Batch, w: &World) -> Result<(), SaveError> {
+    let owner = batch.issue.contact.dock.owner().seed();
+    let ledger = w
+        .modular
+        .ledger_at_revision(owner, batch.issue.revision - 1)?;
+    let tank = w
+        .modular
+        .fuel_capacity_at_revision(owner, batch.issue.revision - 1)?;
+    let full = ledger.jump_reach_ly().min(f64::from(tank) / 10.0);
+    if batch.first_reach
+        != ledger
+            .jump_reach_ly()
+            .min(f64::from(batch.fuel_at_issue) / 10.0)
+        || batch.full_reach != full
+        || !(0.0..=full).contains(&batch.first_reach)
+        || w.navigation_catalogue
+            .as_ref()
+            .ok_or(INVALID)?
+            .fewest_jumps(SystemId::AVENOR, SystemId::MAMANAR, batch.first_reach, full)
+            .map_err(|_| INVALID)?
+            != batch.route
+    {
+        return Err(INVALID);
+    }
+    Ok(())
 }

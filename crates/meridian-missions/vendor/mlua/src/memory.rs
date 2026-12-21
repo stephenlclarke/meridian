@@ -29,7 +29,7 @@ impl MemoryState {
         let mut mem_state = ptr::null_mut();
         ffi::lua_getallocf(state, &mut mem_state);
         mlua_assert!(!mem_state.is_null(), "Luau state has no allocator userdata");
-        mem_state as *mut MemoryState
+        mem_state.cast()
     }
 
     #[cfg(not(feature = "luau"))]
@@ -39,7 +39,7 @@ impl MemoryState {
         if !ptr::fn_addr_eq(ffi::lua_getallocf(state, &mut mem_state), ALLOCATOR) {
             mem_state = ptr::null_mut();
         }
-        mem_state as *mut MemoryState
+        mem_state.cast()
     }
 
     #[inline]

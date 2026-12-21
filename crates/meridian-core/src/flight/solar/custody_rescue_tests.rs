@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    FlightInput, ModuleAction, ModuleKind, SystemId, Vec3, World, aim_3d, cruise, journey,
+    journey_to_orbital, launch, stop,
+};
 use crate::equipment::TargetingTier;
 use crate::{CabinGrade, RescueAction, RescueBody};
 fn approach(w: &mut World, target: Vec3) {

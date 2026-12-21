@@ -5,6 +5,7 @@ from fractions import Fraction
 import json
 import sys
 
+from hull_candidate_replay import strictly_inside_tetra
 from prepare_reindeer_freighter import INTEGRATION, ORIGINAL, SCALE, collision_inputs, encode_json, load_source, prepare, require
 from verify_eagle_cruiser_geometry import inside_y, separating_planes
 
@@ -113,24 +114,6 @@ def section(model, owner):
     )
 
 
-def strictly_inside_tetra(points):
-    a, b, c, d, inner = [tuple(map(Fraction, p)) for p in points]
-
-    def determinant(u, v, w):
-        return u[0] * (v[1]*w[2] - v[2]*w[1]) - u[1] * (v[0]*w[2] - v[2]*w[0]) + u[2] * (v[0]*w[1] - v[1]*w[0])
-
-    def relative(point):
-        return tuple(x-y for x, y in zip(point, a, strict=True))
-
-    u, v, w, x = map(relative, (b, c, d, inner))
-    volume = determinant(u, v, w)
-    if not volume:
-        return False
-    weights = (determinant(x, v, w) / volume, determinant(u, x, w) / volume,
-               determinant(u, v, x) / volume)
-    return all(weight > 0 for weight in weights) and sum(weights) < 1
-
-
 def verify_extended_well(before, after, ids):
     require(len(ids) == len(set(ids)) == 7 and ids[:4] == [0, 1, 2, 3]
             and all(8 <= idx < 12 for idx in ids[4:6]) and 4 <= ids[6] < 8,
@@ -151,6 +134,20 @@ def verify_extended_well(before, after, ids):
             and all(side_of_plane((0, 1, 2), idx) * side_of_plane((0, 1, 2), 6) > 0 for idx in (4, 5)),
             "recess leaves its original opening or backing")
     require(vertices == [before[0][idx] for idx in ids], "changed Reindeer well source vertices")
+
+
+def verify_recessed_well(before, after, ids):
+    rim_faces = 3 if len(ids) == 5 else 4
+    if rim_faces == 3:
+        require(len(ids) == len(set(ids)) == 5 and all(0 <= idx < 4 for idx in ids[:3])
+                and 8 <= ids[3] < 12 and 4 <= ids[4] < 8 and len(after[1]) == 6
+                and after[0] == [before[0][idx] for idx in ids] and strictly_inside_tetra(after[0]),
+                "changed Reindeer six-face well source or backing")
+    else:
+        verify_extended_well(before, after, ids)
+    require(all(material == before[2][16] for material in after[2][:rim_faces])
+            and all(material == before[2][0] for material in after[2][rim_faces:]),
+            "Reindeer well lost its recessed material")
 
 
 def verify_candidate(original, candidate, parts_old, parts_new):
@@ -174,18 +171,7 @@ def verify_candidate(original, candidate, parts_old, parts_new):
             require(index not in selections and index not in wells and before == after,
                     "Reindeer cargo-box envelope must be exact")
         if index in wells:
-            ids = wells[index]
-            rim_faces = 3 if len(ids) == 5 else 4
-            if rim_faces == 3:
-                require(len(ids) == len(set(ids)) == 5 and all(0 <= idx < 4 for idx in ids[:3])
-                        and 8 <= ids[3] < 12 and 4 <= ids[4] < 8 and len(after[1]) == 6
-                        and after[0] == [before[0][idx] for idx in ids] and strictly_inside_tetra(after[0]),
-                        "changed Reindeer six-face well source or backing")
-            else:
-                verify_extended_well(before, after, ids)
-            require(all(material == before[2][16] for material in after[2][:rim_faces])
-                    and all(material == before[2][0] for material in after[2][rim_faces:]),
-                    "Reindeer well lost its recessed material")
+            verify_recessed_well(before, after, wells[index])
         elif index in selections:
             ids = selections[index]
             require(sorted(set(ids)) == ids and 0 <= ids[0] <= ids[-1] < len(before[0])

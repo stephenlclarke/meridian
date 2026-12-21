@@ -3,7 +3,11 @@ use super::{
     NavigationBody, ObjectRecord, OfferQuantity, PlanetPreview, RangeRing, Rect, Review, Screen,
     Stamp, Viewport, controller::DockedScreens, money,
 };
-use meridian_core::{navigation::SystemId, station_services::CommodityId};
+use meridian_core::{
+    ExtractionAction, FlightMode, IsolationAction, PellAction, SurveyAction, World,
+    navigation::{DockContext, OriginalNavigation, SystemId},
+    station_services::CommodityId,
+};
 
 fn fit(text: &str, width: f64) -> String {
     text.chars()
@@ -145,8 +149,6 @@ pub(crate) fn commander_frame(
     pell: Option<meridian_core::PellReview>,
     isolation: Option<meridian_core::IsolationReview>,
 ) -> Frame {
-    use meridian_core::{ExtractionAction, FlightMode, navigation::OriginalNavigation};
-
     let mut f = empty_frame(
         v,
         None,
@@ -158,29 +160,7 @@ pub(crate) fn commander_frame(
     );
     let canvas = v.canvas();
     if matches!(desk, CommanderDesk::Venn) {
-        label(
-            &mut f,
-            "THE GLASS MERIDIAN",
-            16.0,
-            10.0,
-            Ink::Yellow,
-            canvas,
-        );
-        let lines = [
-            "Captain Elara Venn | Avenor main orbital",
-            "Three crews nearly died without either pilot making a navigation error. I need measurements, not a convenient suspect.",
-            "Read both certified Renas clock beacons. Keep the original recorder through the investigation.",
-            "The fee is 4,800 CR after Venn receives the complete evidence and the original recorder at Avenor.",
-            "Enter Confirm commission | B Back",
-        ];
-        let area = Rect::new(16.0, 56.0, v.width - 32.0, v.height - 64.0);
-        let mut y = area.y;
-        for line in lines {
-            for row in wrapped(line, (area.width / 7.5) as usize) {
-                label(&mut f, row, area.x, y, Ink::White, area);
-                y += 18.0;
-            }
-        }
+        render_venn_review(&mut f, v, canvas);
         return f;
     }
     label(&mut f, "COMMANDER DETAILS", 16.0, 10.0, Ink::Yellow, canvas);
@@ -190,7 +170,105 @@ pub(crate) fn commander_frame(
         ink: Ink::Cyan,
         clip: canvas,
     });
-    use meridian_core::SurveyAction;
+    if matches!(desk, CommanderDesk::Contribution) {
+        render_contribution_review(&mut f, canvas);
+        return f;
+    }
+    if let Some((title, detail)) = commander_review_terms(desk, extraction, pell, isolation) {
+        render_commander_review(&mut f, v, title, detail, notice);
+        return f;
+    }
+    let trade_lead = profile.playing() && profile.world.hollow_manifest_trade_lead();
+    let controls = render_commander_details(&mut f, profile, canvas, trade_lead);
+    let controls_top = if trade_lead { 199.0 } else { 175.0 };
+    label(&mut f, controls, 16.0, controls_top, Ink::Cyan, canvas);
+    let mut notice_top = controls_top + 24.0;
+    if profile.playing() && !profile.is_medusa_preview() {
+        notice_top = render_commander_mission_controls(&mut f, &profile.world, canvas, notice_top);
+    }
+    if let Some(notice) = notice {
+        let area = Rect::new(
+            16.0,
+            notice_top,
+            v.width - 32.0,
+            (v.height - notice_top - 32.0).max(0.0),
+        );
+        for (index, row) in wrapped(notice, (area.width / 7.5) as usize)
+            .into_iter()
+            .enumerate()
+        {
+            label(
+                &mut f,
+                row,
+                area.x,
+                area.y + 16.0 * index as f64,
+                Ink::Orange,
+                area,
+            );
+        }
+    }
+    label(
+        &mut f,
+        if profile.playing() {
+            "H / ? HELP | ESC SAVE / QUIT"
+        } else {
+            "H / ? HELP | ESC QUIT"
+        },
+        16.0,
+        v.height - 23.0,
+        Ink::Cyan,
+        canvas,
+    );
+    f
+}
+
+fn render_venn_review(f: &mut Frame, v: Viewport, canvas: Rect) {
+    label(f, "THE GLASS MERIDIAN", 16.0, 10.0, Ink::Yellow, canvas);
+    let lines = [
+        "Captain Elara Venn | Avenor main orbital",
+        "Three crews nearly died without either pilot making a navigation error. I need measurements, not a convenient suspect.",
+        "Read both certified Renas clock beacons. Keep the original recorder through the investigation.",
+        "The fee is 4,800 CR after Venn receives the complete evidence and the original recorder at Avenor.",
+        "Enter Confirm commission | B Back",
+    ];
+    let area = Rect::new(16.0, 56.0, v.width - 32.0, v.height - 64.0);
+    let mut y = area.y;
+    for line in lines {
+        for row in wrapped(line, (area.width / 7.5) as usize) {
+            label(f, row, area.x, y, Ink::White, area);
+            y += 18.0;
+        }
+    }
+}
+
+fn render_contribution_review(f: &mut Frame, canvas: Rect) {
+    let lines = [
+        "CEDAMAR STATION BOARD",
+        "Cedamar Orbital Relief Reserve",
+        "Donate 500 CR from your wallet.",
+        "The reserve acknowledges the transfer.",
+        "No cash reward, refund or standing benefit.",
+        "Enter Donate | X Decline this hour",
+        "B Back",
+    ];
+    for (index, text) in lines.into_iter().enumerate() {
+        label(
+            f,
+            text,
+            16.0,
+            67.0 + index as f64 * 20.0,
+            Ink::White,
+            canvas,
+        );
+    }
+}
+
+fn commander_review_terms(
+    desk: CommanderDesk,
+    extraction: Option<meridian_core::ExtractionReview>,
+    pell: Option<meridian_core::PellReview>,
+    isolation: Option<meridian_core::IsolationReview>,
+) -> Option<(&'static str, &'static str)> {
     let survey_text = match desk {
         CommanderDesk::Survey(review) => Some(match review.action() {
             SurveyAction::Accept => (
@@ -208,30 +286,6 @@ pub(crate) fn commander_frame(
         }),
         _ => None,
     };
-    if matches!(desk, CommanderDesk::Contribution) {
-        let lines = [
-            "CEDAMAR STATION BOARD",
-            "Cedamar Orbital Relief Reserve",
-            "Donate 500 CR from your wallet.",
-            "The reserve acknowledges the transfer.",
-            "No cash reward, refund or standing benefit.",
-            "Enter Donate | X Decline this hour",
-            "B Back",
-        ];
-        for (index, text) in lines.into_iter().enumerate() {
-            label(
-                &mut f,
-                text,
-                16.0,
-                67.0 + index as f64 * 20.0,
-                Ink::White,
-                canvas,
-            );
-        }
-        return f;
-    }
-    use meridian_core::IsolationAction;
-    use meridian_core::PellAction;
     let isolation_text=isolation.map(|review| match review.action{
         IsolationAction::Borrow=>("Borrow Lerr's isolation programmer","Carry the original one-tonne programmer to Renas. Select each feeder with Tab. Face its enclosure at 50-150 m, within 2 degrees and 1 m/s. Press Return to review, then Return to arm. Hold for 20 seconds and verify zero flow for one more second. Return the same programmer to Avenor for 970 CR."),
         IsolationAction::Return=>("Return Lerr's programmer","Return the original tool. Lerr pays 970 CR for both verified feeders. An ended job returns the tool unpaid."),
@@ -260,49 +314,42 @@ pub(crate) fn commander_frame(
                 "Avenor will recover the remaining contract property and close the permit without payment.",
             ),
         });
-    if let Some((title, detail)) = isolation_text
+    isolation_text
         .or(pell_text)
         .or(extraction_text)
         .or(survey_text)
-    {
-        label(&mut f, title, 16.0, 67.0, Ink::Yellow, canvas);
-        let rows = wrapped(detail, ((v.width - 32.0) / 7.5) as usize);
-        for (i, row) in rows.iter().enumerate() {
-            label(
-                &mut f,
-                row,
-                16.0,
-                93.0 + i as f64 * 18.0,
-                Ink::White,
-                canvas,
-            );
-        }
-        let bottom = 112.0 + rows.len() as f64 * 18.0;
-        label(
-            &mut f,
-            "Enter Confirm | B Back",
-            16.0,
-            bottom,
-            Ink::Cyan,
-            canvas,
-        );
-        if let Some(message) = notice {
-            label(&mut f, message, 16.0, bottom + 24.0, Ink::Orange, canvas);
-        }
-        return f;
+}
+
+fn render_commander_review(
+    f: &mut Frame,
+    v: Viewport,
+    title: &str,
+    detail: &str,
+    notice: Option<&str>,
+) {
+    let canvas = v.canvas();
+    label(f, title, 16.0, 67.0, Ink::Yellow, canvas);
+    let rows = wrapped(detail, ((v.width - 32.0) / 7.5) as usize);
+    for (i, row) in rows.iter().enumerate() {
+        label(f, row, 16.0, 93.0 + i as f64 * 18.0, Ink::White, canvas);
     }
-    let trade_lead = profile.playing() && profile.world.hollow_manifest_trade_lead();
-    let controls = if !profile.playing() {
+    let bottom = 112.0 + rows.len() as f64 * 18.0;
+    label(f, "Enter Confirm | B Back", 16.0, bottom, Ink::Cyan, canvas);
+    if let Some(message) = notice {
+        label(f, message, 16.0, bottom + 24.0, Ink::Orange, canvas);
+    }
+}
+
+fn render_commander_details(
+    f: &mut Frame,
+    profile: &crate::profile::Profile,
+    canvas: Rect,
+    trade_lead: bool,
+) -> &'static str {
+    if !profile.playing() {
+        label(f, "SAVE SLOT RECOVERY", 16.0, 67.0, Ink::Orange, canvas);
         label(
-            &mut f,
-            "SAVE SLOT RECOVERY",
-            16.0,
-            67.0,
-            Ink::Orange,
-            canvas,
-        );
-        label(
-            &mut f,
+            f,
             "C Retry loading the existing commander",
             16.0,
             87.0,
@@ -363,18 +410,11 @@ pub(crate) fn commander_frame(
         .into_iter()
         .enumerate()
         {
-            label(
-                &mut f,
-                row,
-                16.0,
-                67.0 + 20.0 * index as f64,
-                Ink::White,
-                canvas,
-            );
+            label(f, row, 16.0, 67.0 + 20.0 * index as f64, Ink::White, canvas);
         }
         if trade_lead {
             label(
-                &mut f,
+                f,
                 "THE HOLLOW MANIFEST | Sale recorded",
                 16.0,
                 147.0,
@@ -382,7 +422,7 @@ pub(crate) fn commander_frame(
                 canvas,
             );
             label(
-                &mut f,
+                f,
                 "Narargan | Galaxy 2 unavailable",
                 16.0,
                 163.0,
@@ -392,156 +432,127 @@ pub(crate) fn commander_frame(
         }
         if berth.is_some() {
             label(
-                &mut f,
+                f,
                 "1 Galaxy | 2 System | 3 Showroom | 4 Market | 5 Equipment",
                 16.0,
                 if trade_lead { 181.0 } else { 155.0 },
                 Ink::Cyan,
                 canvas,
             );
-            if world.review_mutual_contribution().is_some() {
-                "R Cedamar relief (500 CR) | L Launch | I Missions | 7 Trade goal"
-            } else if berth
-                .is_some_and(|dock| dock.system() == meridian_core::navigation::SystemId::AVENOR)
-            {
-                if world.wayfarer_induction_offer().is_some() {
-                    "W Wayfarer desk | V Captain Venn | L Launch | I Missions | 7 Trade goal"
-                } else {
-                    "V Captain Venn | L Launch | I Missions | 7 Trade goal"
-                }
-            } else {
-                "L Launch | I Mission details | 7 Trade goal | Ctrl+S Save | Ctrl+R Reload"
-            }
+            commander_station_commands(world, berth)
         } else {
             "Enter Resume flight | Ctrl+S Save | Ctrl+R Reload"
         }
-    };
-    let controls_top = if trade_lead { 199.0 } else { 175.0 };
-    label(&mut f, controls, 16.0, controls_top, Ink::Cyan, canvas);
-    let mut notice_top = controls_top + 24.0;
-    if profile.playing() && !profile.is_medusa_preview() {
-        let world = &profile.world;
-        for (action, key) in [
-            (
-                IsolationAction::Borrow,
-                "Shift+V Review external isolation work",
-            ),
-            (
-                IsolationAction::Return,
-                "Shift+V Return original programmer",
-            ),
-            (
-                IsolationAction::EndUnpaid,
-                "Shift+Y Review ending isolation work",
-            ),
-        ] {
-            if world.review_isolation(action).is_some() {
-                label(&mut f, key, 16., notice_top, Ink::Cyan, canvas);
-                notice_top += 20.;
-            }
-        }
-        for (action, text) in [
-            (PellAction::Accept, "J Review identified salvage"),
-            (PellAction::Receive, "J Review PELL delivery"),
-            (PellAction::Cancel, "K Review unpaid PELL return"),
-        ] {
-            if world.review_pell(action).is_some() {
-                label(&mut f, text, 16., notice_top, Ink::Cyan, canvas);
-                notice_top += 20.;
-            }
-        }
-        if let Some(review) = world.next_extraction_review() {
-            let title = match review.action {
-                ExtractionAction::Accept => "M Review measured extraction permit",
-                ExtractionAction::Process => "M Review Renas grading",
-                ExtractionAction::Receive => "M Review product delivery",
-                ExtractionAction::Return => unreachable!(),
-            };
-            label(&mut f, title, 16.0, notice_top, Ink::Cyan, canvas);
-            notice_top += 20.0;
-        }
-        if world
-            .review_measured_extraction(ExtractionAction::Return)
-            .is_some()
-        {
-            label(
-                &mut f,
-                "U Review unpaid permit return",
-                16.0,
-                notice_top,
-                Ink::Cyan,
-                canvas,
-            );
-            notice_top += 20.0;
-        }
-        let survey_status = if world
-            .review_consented_survey(SurveyAction::Receive)
-            .is_some()
-        {
-            Some("Y Submit orbital survey | X Review cancellation")
-        } else if world
-            .review_consented_survey(SurveyAction::Accept)
-            .is_some()
-        {
-            Some("Y Review orbital survey permission")
-        } else if world
-            .review_consented_survey(SurveyAction::Cancel)
-            .is_some()
-        {
-            Some("X Review orbital survey cancellation")
+    }
+}
+
+fn commander_station_commands(world: &World, berth: Option<DockContext>) -> &'static str {
+    if world.review_mutual_contribution().is_some() {
+        return "R Cedamar relief (500 CR) | L Launch | I Missions | 7 Trade goal";
+    }
+    if berth.is_some_and(|dock| dock.system() == SystemId::AVENOR) {
+        return if world.wayfarer_induction_offer().is_some() {
+            "W Wayfarer desk | V Captain Venn | L Launch | I Missions | 7 Trade goal"
         } else {
-            world.survey_permission_hint()
+            "V Captain Venn | L Launch | I Missions | 7 Trade goal"
         };
-        if let Some(lost) = world.survey_unread_loss() {
-            label(
-                &mut f,
-                format!("Survey target {lost} lost. Return to Avenor to cancel."),
-                16.0,
-                notice_top,
-                Ink::Orange,
-                canvas,
-            );
-            notice_top += 20.0;
-        }
-        if let Some(status) = survey_status {
-            label(&mut f, status, 16.0, notice_top, Ink::Cyan, canvas);
-            notice_top += 20.0;
+    }
+    "L Launch | I Mission details | 7 Trade goal | Ctrl+S Save | Ctrl+R Reload"
+}
+
+fn render_commander_mission_controls(
+    f: &mut Frame,
+    world: &World,
+    canvas: Rect,
+    mut notice_top: f64,
+) -> f64 {
+    for (action, key) in [
+        (
+            IsolationAction::Borrow,
+            "Shift+V Review external isolation work",
+        ),
+        (
+            IsolationAction::Return,
+            "Shift+V Return original programmer",
+        ),
+        (
+            IsolationAction::EndUnpaid,
+            "Shift+Y Review ending isolation work",
+        ),
+    ] {
+        if world.review_isolation(action).is_some() {
+            label(f, key, 16., notice_top, Ink::Cyan, canvas);
+            notice_top += 20.;
         }
     }
-    if let Some(notice) = notice {
-        let area = Rect::new(
+    for (action, text) in [
+        (PellAction::Accept, "J Review identified salvage"),
+        (PellAction::Receive, "J Review PELL delivery"),
+        (PellAction::Cancel, "K Review unpaid PELL return"),
+    ] {
+        if world.review_pell(action).is_some() {
+            label(f, text, 16., notice_top, Ink::Cyan, canvas);
+            notice_top += 20.;
+        }
+    }
+    if let Some(review) = world.next_extraction_review() {
+        let title = match review.action {
+            ExtractionAction::Accept => "M Review measured extraction permit",
+            ExtractionAction::Process => "M Review Renas grading",
+            ExtractionAction::Receive => "M Review product delivery",
+            ExtractionAction::Return => unreachable!(),
+        };
+        label(f, title, 16.0, notice_top, Ink::Cyan, canvas);
+        notice_top += 20.0;
+    }
+    if world
+        .review_measured_extraction(ExtractionAction::Return)
+        .is_some()
+    {
+        label(
+            f,
+            "U Review unpaid permit return",
             16.0,
             notice_top,
-            v.width - 32.0,
-            (v.height - notice_top - 32.0).max(0.0),
+            Ink::Cyan,
+            canvas,
         );
-        for (index, row) in wrapped(notice, (area.width / 7.5) as usize)
-            .into_iter()
-            .enumerate()
-        {
-            label(
-                &mut f,
-                row,
-                area.x,
-                area.y + 16.0 * index as f64,
-                Ink::Orange,
-                area,
-            );
-        }
+        notice_top += 20.0;
     }
-    label(
-        &mut f,
-        if profile.playing() {
-            "H / ? HELP | ESC SAVE / QUIT"
-        } else {
-            "H / ? HELP | ESC QUIT"
-        },
-        16.0,
-        v.height - 23.0,
-        Ink::Cyan,
-        canvas,
-    );
-    f
+    let survey_status = if world
+        .review_consented_survey(SurveyAction::Receive)
+        .is_some()
+    {
+        Some("Y Submit orbital survey | X Review cancellation")
+    } else if world
+        .review_consented_survey(SurveyAction::Accept)
+        .is_some()
+    {
+        Some("Y Review orbital survey permission")
+    } else if world
+        .review_consented_survey(SurveyAction::Cancel)
+        .is_some()
+    {
+        Some("X Review orbital survey cancellation")
+    } else {
+        world.survey_permission_hint()
+    };
+    if let Some(lost) = world.survey_unread_loss() {
+        label(
+            f,
+            format!("Survey target {lost} lost. Return to Avenor to cancel."),
+            16.0,
+            notice_top,
+            Ink::Orange,
+            canvas,
+        );
+        notice_top += 20.0;
+    }
+    if let Some(status) = survey_status {
+        label(f, status, 16.0, notice_top, Ink::Cyan, canvas);
+        notice_top += 20.0;
+    }
+    notice_top
 }
 
 pub(super) fn project(s: &DockedScreens, c: &Context<'_>, v: Viewport) -> Frame {
@@ -679,6 +690,57 @@ fn search(s: &DockedScreens, f: &mut Frame) {
         None,
     );
 }
+fn chart_markers(
+    s: &DockedScreens,
+    c: &Context<'_>,
+    layout: &ChartLayout,
+    current: SystemId,
+    f: &mut Frame,
+) {
+    let palette = [
+        Ink::Red,
+        Ink::RedOrange,
+        Ink::Orange,
+        Ink::Gold,
+        Ink::Yellow,
+        Ink::Lime,
+        Ink::Leaf,
+        Ink::Green,
+    ];
+    for w in c
+        .catalogue
+        .worlds
+        .iter()
+        .filter(|w| w.id.galaxy == s.galaxy)
+    {
+        let p = layout.point(w);
+        if !layout.plot.contains(p) {
+            continue;
+        }
+        let selected = w.id == s.selected_world;
+        f.markers.push(Marker {
+            system: w.id,
+            point: p,
+            clip: layout.plot,
+            radius: if s.local {
+                (f64::from(w.radius_km) * 0.0017).clamp(4.0, 12.0)
+            } else {
+                (f64::from(w.radius_km) * 0.0004).clamp(1.3, 2.8)
+            },
+            ink: palette[match s.map_colour {
+                1 => usize::from(w.government_index),
+                2 => (usize::from(w.technology.saturating_sub(1)) * 7 / 19).min(7),
+                _ => usize::from(7 - w.economy_index),
+            }],
+            current: w.id == current,
+            selected,
+        });
+        if selected {
+            label(f, w.name, p[0] + 6.0, p[1] + 6.0, Ink::Yellow, layout.plot);
+        }
+    }
+}
+
 fn chart(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
     let Some(nav) = c.world.snapshot().navigation else {
         return;
@@ -723,48 +785,7 @@ fn chart(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
         true,
         None,
     );
-    let palette = [
-        Ink::Red,
-        Ink::RedOrange,
-        Ink::Orange,
-        Ink::Gold,
-        Ink::Yellow,
-        Ink::Lime,
-        Ink::Leaf,
-        Ink::Green,
-    ];
-    for w in c
-        .catalogue
-        .worlds
-        .iter()
-        .filter(|w| w.id.galaxy == s.galaxy)
-    {
-        let p = layout.point(w);
-        if !layout.plot.contains(p) {
-            continue;
-        }
-        let selected = w.id == s.selected_world;
-        f.markers.push(Marker {
-            system: w.id,
-            point: p,
-            clip: layout.plot,
-            radius: if s.local {
-                (f64::from(w.radius_km) * 0.0017).clamp(4.0, 12.0)
-            } else {
-                (f64::from(w.radius_km) * 0.0004).clamp(1.3, 2.8)
-            },
-            ink: palette[match s.map_colour {
-                1 => usize::from(w.government_index),
-                2 => (usize::from(w.technology.saturating_sub(1)) * 7 / 19).min(7),
-                _ => usize::from(7 - w.economy_index),
-            }],
-            current: w.id == nav.system,
-            selected,
-        });
-        if selected {
-            label(f, w.name, p[0] + 6.0, p[1] + 6.0, Ink::Yellow, layout.plot);
-        }
-    }
+    chart_markers(s, c, &layout, nav.system, f);
     if nav.system.galaxy == s.galaxy {
         for (range, ink) in [
             (c.full_reach_ly, Ink::Blue),

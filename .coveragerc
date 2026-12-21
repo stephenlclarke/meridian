@@ -4,8 +4,11 @@ source =
     assets/branding
     tools
     crates/meridian-desktop/src/docked_screens/tools
+    crates/meridian-geometry/tools
 relative_files = True
-omit = tools/test_*.py
+omit =
+    tools/test_*.py
+    crates/meridian-geometry/tools/test_*.py
 
 [report]
 show_missing = True

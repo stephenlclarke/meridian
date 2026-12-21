@@ -308,6 +308,16 @@ tools/hull_contact_geometry.py text eol=lf
 tools/hull_contact_replay.py text eol=lf
 tools/hull_fit_replay.py text eol=lf
 tools/hull_source_replay.py text eol=lf
+tools/hull_joint_replay.py text eol=lf
+tools/hull_section_rebuild.py text eol=lf
+tools/closed_collar_replay.py text eol=lf
+tools/late_fleet_shape_labels.py text eol=lf
+tools/open_loop_replay.py text eol=lf
+tools/hull_candidate_replay.py text eol=lf
+tools/original_hull_joint_proof.py text eol=lf
+tools/carabao_joint_proof.py text eol=lf
+tools/split_arc_source_proof.py text eol=lf
+tools/retained_hull_fidelity.py text eol=lf
 tools/vulture_mk_i_exact_fit.py text eol=lf
 
 # Stag Liner replay helpers have published byte hashes.
@@ -397,6 +407,7 @@ tools/verify_wildebeest.py text eol=lf
 tools/measure_tapir_shuttle.py text eol=lf
 tools/prepare_tapir_shuttle.py text eol=lf
 tools/rebuild_tapir_shuttle.py text eol=lf
+tools/tapir_candidate_replay.py text eol=lf
 tools/verify_tapir_shuttle.py text eol=lf
 
 # Byte-pinned Tapir Mk II replay programs.

@@ -81,18 +81,24 @@ def authenticate(folder):
     return resource,exact,raw
 
 
+def side_components(side, detail):
+    labels = []
+    labels.extend(f'{side}-window-{i}' for i in range(24))
+    labels.append(f'{side}-wing')
+    for i in range(12 if detail else 4):
+        labels.extend([f'{side}-wing-{"detail" if detail else "native"}-panel-{i}']*(4 if detail else 1))
+    labels.extend([f'{side}-drive']*2)
+    for name, count in (('nacelle-panel',27),('body-panel',16)):
+        for i in range(count):
+            labels.extend([f'{side}-{name}-{i}']*(4 if detail else 1))
+    labels.append(f'{side}-fore-tube')
+    return labels
+
+
 def label_components(detail):
     labels = ['fuselage','opaque-cockpit','glazing-band','aft-glazing-rim','fore-glazing-rim']
     for side in ('starboard','port'):
-        labels.extend(f'{side}-window-{i}' for i in range(24))
-        labels.append(f'{side}-wing')
-        for i in range(12 if detail else 4):
-            labels.extend([f'{side}-wing-{"detail" if detail else "native"}-panel-{i}']*(4 if detail else 1))
-        labels.extend([f'{side}-drive']*2)
-        for name, count in (('nacelle-panel',27),('body-panel',16)):
-            for i in range(count):
-                labels.extend([f'{side}-{name}-{i}']*(4 if detail else 1))
-        labels.append(f'{side}-fore-tube')
+        labels.extend(side_components(side, detail))
     return labels
 
 
@@ -175,7 +181,7 @@ def derived_native(mesh, membership):
         materials.extend([next(iter(face_materials))]*len(local))
         part_records.append({'archivedComponent':part,'sourceVertices':kept,'candidateFaceCount':len(local)})
     require(len(faces)==508 and len(faces)<=LIMIT and len(set(source_ids))==len(source_ids), 'Derived native does not meet face cap')
-    require(set(v for face in faces for v in face)==set(range(len(vertices))), 'Unreferenced derived vertex')
+    require({v for face in faces for v in face}==set(range(len(vertices))), 'Unreferenced derived vertex')
     return {'vertices':vertices,'triangles':faces,'groups':groups,'faceMaterials':materials,'sourceVertexIndices':source_ids,'parts':part_records}
 
 

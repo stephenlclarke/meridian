@@ -36,6 +36,7 @@ On native Windows, use the MSVC developer environment:
 cargo check --workspace --all-targets --locked
 cargo test --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
+python -B crates/meridian-geometry/tools/verify_section_source.py --fetch-history
 python -B -m unittest discover -s tools -p 'test_*.py' -v
 ```
 
@@ -50,7 +51,9 @@ python -m pip install --require-hashes --only-binary :all: -r .github/requiremen
 make ci-local PYTHON=python
 ```
 
-The MacBook runs documentation lint, Rust format, all-target check, workspace tests, strict Clippy, Python coverage and Hull Studio JavaScript coverage. Hull Studio writes its LCOV report to `coverage/hull-studio.lcov`. The Python lane prints its report directory under `coverage/`. That directory contains the test log, raw coverage data and XML.
+The MacBook runs documentation lint, Rust format, all-target check, workspace tests, strict Clippy, Python coverage, Hull Studio JavaScript coverage and native Medusa raster coverage. Hull Studio writes its LCOV report to `coverage/hull-studio.lcov`. The Python lane prints its report directory under `coverage/`. That directory contains the test log, raw coverage data and XML.
+
+Recreate the raster report with `make branding-coverage PYTHON=python`. This uses Clang and its matching LLVM tools and saves `coverage/branding-sonar.xml` alongside `coverage/branding-sonar-llvm.lcov`. To import the raster measurements in a local coverage-enabled scan of committed main, add `-Dsonar.coverageReportPaths="$PWD/coverage/branding-sonar.xml"` to the scanner arguments. Hosted main CI supplies the same option after generating the report.
 
 Run Linux on the MacBook in a dedicated Ubuntu Lima guest with host mounts and SSH agent forwarding disabled. Provision the pinned Rust toolchain with LLVM tools, cargo-llvm-cov 0.9.1, Coverage.py 7.17.3 and the Ubuntu build and X11 packages in the [CI workflow](../.github/workflows/ci.yml). Fill the guest's Cargo cache with `cargo fetch --locked` during setup. Set `CI_LINUX_PYTHON` to the Python executable in the guest's coverage environment if it differs from `python3`.
 
@@ -76,11 +79,11 @@ Bundle implementation, meaningful tests, criteria, exact delta and execution pre
 
 Protect main through pull requests, current required GitHub checks, linear history and resolved conversations, with administrator enforcement and no force pushes/deletion. Retain independent source review. Publish SonarQube only from committed main using the exact 40-character SHA as projectVersion/scm.revision, verify Previous version policy and wait for its quality gate. The main-only Sonar job is a postmerge gate.
 
-Sonar excludes the byte-pinned geometry snapshots named `before-*.rs` and `compiled-*-control.rs` under `crates/meridian-geometry/fixtures/`. These are historical inputs and comparison controls authenticated by their `FROZEN.json` manifests. The geometry replays and source pin checks still run in CI. Sonar also omits upstream dependency notice copies and the generated mission catalogue from duplication analysis. Maintained Rust and Python code stays in scope.
+Sonar excludes the byte-pinned geometry snapshots named `before-*.rs` and `compiled-*-control.rs` under `crates/meridian-geometry/fixtures/`. These are historical inputs and comparison controls authenticated by their `FROZEN.json` manifests. The legacy Gazelle physical contract and Zebra candidate recipe and tests are also byte-pinned imports. The geometry replays and source pin checks still run in CI. Sonar also omits upstream dependency notice copies and the generated mission catalogue from duplication analysis. Maintained Rust and Python code stays in scope.
 
 Preview publication runs asynchronously in the existing release session. G1 and Dell retain their packaging and compiler responsibilities; the release operator handles tags, uploads, download verification, receipts and retention. Root continues functionality and integration without waiting for network publication. Each release remains bound to its qualified immutable source; a later main commit does not change an in-flight release. See [preview release ownership](PREVIEW-RELEASES.md).
 
-Coverage artifacts retain their original measurements. `make coverage-paths` creates `coverage/python-sonar.xml` from the raw Python report and binds filenames to the current checkout across Cargo analysis modules. CI uses absolute workspace report paths for module sensors. Verify actual per-file coverage attribution and open findings as well as the overall gate result; an ignored small-change coverage condition does not demonstrate a missing import is fixed. Preserve Previous version and exact-main SHA analysis settings.
+Coverage artifacts retain their original measurements. `make coverage-paths` creates `coverage/python-sonar.xml` from the raw Python report and binds filenames to the current checkout across Cargo analysis modules. CI uses absolute workspace report paths for module sensors. The coverage artefact includes `studio-smoke.xml` for separate line-level measurements from the Hull Studio HTTP smoke. Verify actual per-file coverage attribution and open findings as well as the overall gate result; an ignored small-change coverage condition does not demonstrate a missing import is fixed. Preserve Previous version and exact-main SHA analysis settings.
 
 The Linux coverage job also launches the instrumented desktop under Xvfb with Mesa software Vulkan. It checks that an empty slot opens Commander details before writing a save, then drives System, Trading, Back to HUD, and normal quit through X11. It boots a second ordinary process in the same slot and checks that the first Commander frame matches the fresh frame and the save bytes are unchanged before quit. The job requires the expected presented frames, a decoded isolated starter save, clean exits, and native coverage hits in the viewport, scale, and GPU upload adapters. The coverage artifact contains the captures, backend and process receipt, and the app-only LLVM report alongside the merged unit and native report used by SonarQube.
 

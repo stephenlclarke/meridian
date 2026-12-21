@@ -1,5 +1,8 @@
 //! Bounded PELL history, original item fits and cold account validation.
-use super::*;
+use super::{
+    Anchor, Desk, DockOrigin, Failure, Hit, INVALID, Intake, MAX_HITS, PellBody, RECORD, SaveError,
+    State, SystemId, World, can_intake,
+};
 use crate::save::{Reader, Writer};
 impl State {
     fn encode(&self, w: &mut Writer) {
@@ -166,38 +169,7 @@ impl State {
                 return Err(INVALID);
             }
         }
-        let mut previous = 0;
-        let mut first_package_loss = None;
-        for h in &self.hits {
-            h.site.validate(w)?;
-            let ray = h.facing.laser_ray(h.site.pose().ok_or(INVALID)?);
-            if h.site.system != SystemId::RENAS
-                || h.site.tick <= self.opening.tick
-                || h.emission <= previous
-                || h.emission > w.combat.emissions
-                || !self.present(h.body, h.site.tick, h.emission)
-                || h.body
-                    .model()
-                    .mesh()
-                    .ok_or(INVALID)?
-                    .ray_distance(h.body.pose(), ray, crate::flight::weapons::PULSE_RANGE)
-                    .is_none()
-                || w.historical_fitted_laser_item(h.item, h.site.tick, h.emission)
-                    .and_then(|i| crate::OrdinaryWeapon::from_module(i.kind))
-                    != Some(h.weapon)
-            {
-                return Err(INVALID);
-            }
-            if h.body.index().is_some()
-                && self.energy(h.body, h.site.tick, h.emission) <= h.weapon.damage_hundredths()
-            {
-                first_package_loss.get_or_insert(h.site.tick);
-            }
-            previous = h.emission;
-        }
-        if first_package_loss != self.failure.filter(|f| !f.carrier).map(|f| f.tick) {
-            return Err(INVALID);
-        }
+        self.validate_hits(w)?;
         if let Some(f) = self.failure
             && (f.tick > w.state.tick
                 || f.tick < self.opening.tick
@@ -248,6 +220,42 @@ impl State {
             {
                 return Err(INVALID);
             }
+        }
+        Ok(())
+    }
+
+    fn validate_hits(&self, w: &World) -> Result<(), SaveError> {
+        let mut previous = 0;
+        let mut first_package_loss = None;
+        for h in &self.hits {
+            h.site.validate(w)?;
+            let ray = h.facing.laser_ray(h.site.pose().ok_or(INVALID)?);
+            if h.site.system != SystemId::RENAS
+                || h.site.tick <= self.opening.tick
+                || h.emission <= previous
+                || h.emission > w.combat.emissions
+                || !self.present(h.body, h.site.tick, h.emission)
+                || h.body
+                    .model()
+                    .mesh()
+                    .ok_or(INVALID)?
+                    .ray_distance(h.body.pose(), ray, crate::flight::weapons::PULSE_RANGE)
+                    .is_none()
+                || w.historical_fitted_laser_item(h.item, h.site.tick, h.emission)
+                    .and_then(|i| crate::OrdinaryWeapon::from_module(i.kind))
+                    != Some(h.weapon)
+            {
+                return Err(INVALID);
+            }
+            if h.body.index().is_some()
+                && self.energy(h.body, h.site.tick, h.emission) <= h.weapon.damage_hundredths()
+            {
+                first_package_loss.get_or_insert(h.site.tick);
+            }
+            previous = h.emission;
+        }
+        if first_package_loss != self.failure.filter(|f| !f.carrier).map(|f| f.tick) {
+            return Err(INVALID);
         }
         Ok(())
     }

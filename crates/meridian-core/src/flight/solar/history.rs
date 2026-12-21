@@ -1,4 +1,8 @@
-use super::*;
+use super::{
+    Anchor, ChunkLog, FlightInput, FlightMode, INVALID, Last, LegacyStop, MAX_RUN_STEPS, Motion,
+    MotionFrame, NpcRefusal, Reader, Receipt, Run, SaveError, Snapshot, SolarScoopStatus,
+    SolarSnapshot, State, StopKind, SystemId, THERMAL_LIMIT, World, Writer, accepted_exposure,
+};
 use crate::freight::g02::CommanderAccount;
 
 // One trace is compact: fixed-size runs, a receipt only for a whole unit, and
@@ -745,34 +749,8 @@ impl State {
         account: &CommanderAccount,
         modular: &crate::flight::modular::State,
     ) -> Result<(), SaveError> {
-        if self.encoded_len() > self.file_limit() {
-            return Err(SaveError::TooLarge);
-        }
-        if self.is_empty() {
-            let mut origin = Self::default();
-            origin.initialize_legacy_origin(world)?;
-            return if self.receipts.is_empty()
-                && self.npc_refusals.is_empty()
-                && self.last.is_none()
-                && origin.legacy_origin.is_none()
-            {
-                Ok(())
-            } else {
-                Err(INVALID)
-            };
-        }
-        if !world.damage.enabled() {
-            return Err(INVALID);
-        }
-        if self.legacy_format {
-            return Err(INVALID);
-        }
-        if let Some(origin) = self.legacy_origin {
-            origin.validate(world)?;
-            let sun = Self::sun(world, origin.system, origin.visit, origin.tick)?;
-            if !(1.0..=THERMAL_LIMIT).contains(&origin.frame.ratio_and_nose(sun).0) {
-                return Err(INVALID);
-            }
+        if !self.validate_history_origin(world)? {
+            return Ok(());
         }
         let owner = world.combat_identity().ok_or(INVALID)?.owner;
         let mut previous: Option<Last> = None;
@@ -794,7 +772,6 @@ impl State {
             {
                 return Err(INVALID);
             }
-            let mut condition = SolarSnapshot::default();
             let scene = Self::scene(
                 world,
                 run.opening.system,
@@ -810,96 +787,27 @@ impl State {
             let sun = scene.sun;
             let opening_ratio = run.opening.frame.ratio_and_nose(sun).0;
             let first_of_visit = previous.is_none_or(|last| last.anchor.visit != run.opening.visit);
-            if let Some(last) = previous {
-                if last.condition.cabin_temperature >= 1.0
-                    || run.opening.visit < last.anchor.visit
-                    || run.opening.tick < last.anchor.tick
-                    || run.opening.clock < last.anchor.clock
-                    || run.first_revision < last.revision
-                    || run.opening.tick - run.opening.clock < last.anchor.tick - last.anchor.clock
-                {
-                    return Err(INVALID);
-                }
-                if last.anchor.visit == run.opening.visit {
-                    if run.first_fuel != last.fuel || !last.anchor.near(run.opening) {
-                        return Err(INVALID);
-                    }
-                    condition = last.condition;
-                } else if opening_ratio <= THERMAL_LIMIT {
-                    return Err(INVALID);
-                }
-            } else if opening_ratio <= THERMAL_LIMIT
-                && self
-                    .legacy_origin
-                    .is_none_or(|origin| !origin.near(run.opening))
-            {
-                return Err(INVALID);
-            }
-            let mut anchor = run.opening;
-            let mut fuel = run.first_fuel;
-            let mut revision = run.first_revision;
-            for step in 0..run.steps {
-                let next = replay_motion(
-                    world,
-                    anchor,
-                    run.motion,
-                    &scene,
-                    mule.as_ref(),
-                    &mut witnesses,
-                )?;
-                let (ratio, nose) = next.ratio_and_nose(sun);
-                if !next.valid(world.hull_at_visit(anchor.visit))
-                    || !ratio.is_finite()
-                    || !nose.is_finite()
-                    || ratio <= 1.0
-                    || (first_of_visit
-                        && step == 0
-                        && opening_ratio > THERMAL_LIMIT
-                        && ratio > THERMAL_LIMIT + 0.00001)
-                {
-                    return Err(INVALID);
-                }
-                anchor.tick = anchor.tick.checked_add(1).ok_or(INVALID)?;
-                anchor.clock = anchor.clock.checked_add(1).ok_or(INVALID)?;
-                anchor.frame = next;
-                let (snapshot, gained) = accepted_exposure(
+            let condition = self.validate_run_opening(run, previous, opening_ratio)?;
+            let replayed = replay_solar_steps(
+                run,
+                SolarRunOpening {
                     condition,
-                    ratio,
-                    nose,
-                    f64::from(next.speed),
-                    run.item != 0,
-                    fuel,
-                    run.capacity,
-                );
-                condition = snapshot;
-                if gained != 0 {
-                    revision = revision.checked_add(1).ok_or(INVALID)?;
-                    if receipts.next()
-                        != Some(&Receipt {
-                            revision,
-                            tick: anchor.tick,
-                            before: fuel,
-                            added: gained,
-                        })
-                    {
-                        return Err(INVALID);
-                    }
-                    fuel += gained;
-                }
-                if condition.cabin_temperature >= 1.0 && step + 1 != run.steps {
-                    return Err(INVALID);
-                }
-            }
-            anchor.validate(world)?;
-            if revision > account.revision() {
+                    opening_ratio,
+                    first_of_visit,
+                },
+                SolarReplayScene {
+                    world,
+                    scene: &scene,
+                    mule: mule.as_ref(),
+                },
+                &mut receipts,
+                &mut witnesses,
+            )?;
+            replayed.anchor.validate(world)?;
+            if replayed.revision > account.revision() {
                 return Err(INVALID);
             }
-            previous = Some(Last {
-                anchor,
-                fuel,
-                revision,
-                condition,
-            });
+            previous = Some(replayed);
         }
         if receipts.next().is_some() || witnesses.next().is_some() {
             return Err(INVALID);
@@ -966,6 +874,163 @@ impl State {
         }
         Ok(())
     }
+
+    fn validate_history_origin(&self, world: &World) -> Result<bool, SaveError> {
+        if self.encoded_len() > self.file_limit() {
+            return Err(SaveError::TooLarge);
+        }
+        if self.is_empty() {
+            let mut origin = Self::default();
+            origin.initialize_legacy_origin(world)?;
+            return if self.receipts.is_empty()
+                && self.npc_refusals.is_empty()
+                && self.last.is_none()
+                && origin.legacy_origin.is_none()
+            {
+                Ok(false)
+            } else {
+                Err(INVALID)
+            };
+        }
+        if !world.damage.enabled() {
+            return Err(INVALID);
+        }
+        if self.legacy_format {
+            return Err(INVALID);
+        }
+        if let Some(origin) = self.legacy_origin {
+            origin.validate(world)?;
+            let sun = Self::sun(world, origin.system, origin.visit, origin.tick)?;
+            if !(1.0..=THERMAL_LIMIT).contains(&origin.frame.ratio_and_nose(sun).0) {
+                return Err(INVALID);
+            }
+        }
+        Ok(true)
+    }
+
+    fn validate_run_opening(
+        &self,
+        run: &Run,
+        previous: Option<Last>,
+        opening_ratio: f64,
+    ) -> Result<SolarSnapshot, SaveError> {
+        let mut condition = SolarSnapshot::default();
+        if let Some(last) = previous {
+            if last.condition.cabin_temperature >= 1.0
+                || run.opening.visit < last.anchor.visit
+                || run.opening.tick < last.anchor.tick
+                || run.opening.clock < last.anchor.clock
+                || run.first_revision < last.revision
+                || run.opening.tick - run.opening.clock < last.anchor.tick - last.anchor.clock
+            {
+                return Err(INVALID);
+            }
+            if last.anchor.visit == run.opening.visit {
+                if run.first_fuel != last.fuel || !last.anchor.near(run.opening) {
+                    return Err(INVALID);
+                }
+                condition = last.condition;
+            } else if opening_ratio <= THERMAL_LIMIT {
+                return Err(INVALID);
+            }
+        } else if opening_ratio <= THERMAL_LIMIT
+            && self
+                .legacy_origin
+                .is_none_or(|origin| !origin.near(run.opening))
+        {
+            return Err(INVALID);
+        }
+        Ok(condition)
+    }
+}
+
+struct SolarRunOpening {
+    condition: SolarSnapshot,
+    opening_ratio: f64,
+    first_of_visit: bool,
+}
+
+struct SolarReplayScene<'a> {
+    world: &'a World,
+    scene: &'a crate::celestial::Snapshot,
+    mule: Option<&'a super::super::mule_renas::HistoricMuleCollider>,
+}
+
+fn replay_solar_steps<'a>(
+    run: &Run,
+    opening: SolarRunOpening,
+    geometry: SolarReplayScene<'_>,
+    receipts: &mut impl Iterator<Item = &'a Receipt>,
+    witnesses: &mut impl Iterator<Item = &'a NpcRefusal>,
+) -> Result<Last, SaveError> {
+    let SolarRunOpening {
+        mut condition,
+        opening_ratio,
+        first_of_visit,
+    } = opening;
+    let world = geometry.world;
+    let sun = geometry.scene.sun;
+    let mut anchor = run.opening;
+    let mut fuel = run.first_fuel;
+    let mut revision = run.first_revision;
+    for step in 0..run.steps {
+        let next = replay_motion(
+            world,
+            anchor,
+            run.motion,
+            geometry.scene,
+            geometry.mule,
+            witnesses,
+        )?;
+        let (ratio, nose) = next.ratio_and_nose(sun);
+        if !next.valid(world.hull_at_visit(anchor.visit))
+            || !ratio.is_finite()
+            || !nose.is_finite()
+            || ratio <= 1.0
+            || (first_of_visit
+                && step == 0
+                && opening_ratio > THERMAL_LIMIT
+                && ratio > THERMAL_LIMIT + 0.00001)
+        {
+            return Err(INVALID);
+        }
+        anchor.tick = anchor.tick.checked_add(1).ok_or(INVALID)?;
+        anchor.clock = anchor.clock.checked_add(1).ok_or(INVALID)?;
+        anchor.frame = next;
+        let (snapshot, gained) = accepted_exposure(
+            condition,
+            ratio,
+            nose,
+            f64::from(next.speed),
+            run.item != 0,
+            fuel,
+            run.capacity,
+        );
+        condition = snapshot;
+        if gained != 0 {
+            revision = revision.checked_add(1).ok_or(INVALID)?;
+            if receipts.next()
+                != Some(&Receipt {
+                    revision,
+                    tick: anchor.tick,
+                    before: fuel,
+                    added: gained,
+                })
+            {
+                return Err(INVALID);
+            }
+            fuel += gained;
+        }
+        if condition.cabin_temperature >= 1.0 && step + 1 != run.steps {
+            return Err(INVALID);
+        }
+    }
+    Ok(Last {
+        anchor,
+        fuel,
+        revision,
+        condition,
+    })
 }
 
 #[cfg(test)]

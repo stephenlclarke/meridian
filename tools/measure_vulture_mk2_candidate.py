@@ -14,15 +14,7 @@ from prepare_vulture_mk2_source import ASSETS, authenticated, require
 from prepare_vulture_mk2_candidate import CANDIDATE, definition
 
 
-def audit():
-    source,_,_ = authenticated(ASSETS); candidate = definition()
-    require(candidate==json.loads(CANDIDATE.read_bytes()),'Changed SH038 candidate')
-    scale = candidate['metresPerUnit']; detail,native = source['design'],source['nativeDesign']
-    original = np.asarray(detail['vertices']+native['vertices'])*scale
-    meshes={'detailed':(0,trimesh.Trimesh(original[:len(detail['vertices'])],detail['faces'],process=False)),
-            'native':(len(detail['vertices']),trimesh.Trimesh(original[len(detail['vertices']):],native['faces'],process=False))}
-    source_ids={}
-    for i,p in enumerate(original): source_ids.setdefault(tuple(p),i)
+def candidate_supports(candidate, scale, source_ids):
     names=candidate['provenance']['groupNames']; groups=[set() for _ in names]
     for mesh in (candidate['detail'],candidate['native']):
         for point,group in zip(mesh['vertices'],mesh['groups'],strict=True): groups[group].add(tuple(np.asarray(point)*scale))
@@ -34,7 +26,10 @@ def audit():
         except (AssertionError,ValueError) as error:
             raise ValueError(f'Cannot certify source-local support {name}') from error
         piece['sourceIds']=np.asarray([source_ids[tuple(p)] for p in points]); pieces.append(piece)
-    _,integer_scale,exact=fit.integer_source(original,meshes)
+    return names, pieces
+
+
+def exposed_support_proofs(names, pieces, meshes, exact, integer_scale):
     rows=[]; witnesses={k:[] for k in meshes}
     for name,piece in zip(names,pieces,strict=True):
         samples=fit.exposed_samples(piece,pieces); comparisons={}
@@ -49,6 +44,21 @@ def audit():
         require(bool(largest),'No exposed support witness')
         for row,index,samples,piece in largest: fit.certify_exposed_sample(row,index,samples,piece,pieces,(exact[key],integer_scale))
         summary[key]={'largestSample':largest[0][0],'fullUpperMillimetres':max(row['comparisons'][key]['fullRoundedPieceUpperMillimetres'] for row in rows)}
+    return rows, summary
+
+
+def audit():
+    source,_,_ = authenticated(ASSETS); candidate = definition()
+    require(candidate==json.loads(CANDIDATE.read_bytes()),'Changed SH038 candidate')
+    scale = candidate['metresPerUnit']; detail,native = source['design'],source['nativeDesign']
+    original = np.asarray(detail['vertices']+native['vertices'])*scale
+    meshes={'detailed':(0,trimesh.Trimesh(original[:len(detail['vertices'])],detail['faces'],process=False)),
+            'native':(len(detail['vertices']),trimesh.Trimesh(original[len(detail['vertices']):],native['faces'],process=False))}
+    source_ids={}
+    for i,p in enumerate(original): source_ids.setdefault(tuple(p),i)
+    names, pieces = candidate_supports(candidate, scale, source_ids)
+    _,integer_scale,exact=fit.integer_source(original,meshes)
+    rows, summary = exposed_support_proofs(names, pieces, meshes, exact, integer_scale)
     reduced=trimesh.Trimesh(np.asarray(candidate['native']['vertices'])*scale,candidate['native']['triangles'],process=False)
     comparison={}
     # The visual approximation is distinct from the rounded support bounds.

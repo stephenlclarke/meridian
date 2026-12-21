@@ -198,6 +198,41 @@ impl State {
         {
             return Err(INVALID);
         }
+        self.validate_loss(world, &p)?;
+        if let Some(s) = p.scan {
+            s.validate(world, true)?;
+        }
+        if let Some(c) = p.capture {
+            let s = p.scan.ok_or(INVALID)?;
+            if c.start.clock < s.end.clock {
+                return Err(INVALID);
+            }
+            c.validate(world, false)?;
+        }
+        if p.received && (p.capture.is_none() || p.cancel.is_none()) {
+            return Err(INVALID);
+        }
+        if let Some(c) = p.cancel {
+            if p.scan.is_some_and(|s| s.end.clock > c.contact.clock)
+                || p.capture.is_some_and(|t| {
+                    t.end.clock > c.contact.clock || t.end.visit >= c.contact.dock.visit()
+                })
+            {
+                return Err(INVALID);
+            }
+            c.contact.validate(SystemId::CEDAMAR, world)?;
+            if c.revision <= p.issue.revision
+                || c.contact.tick < p.issue.contact.tick
+                || c.contact.clock < p.issue.contact.clock
+                || c.contact.dock.visit() < p.issue.contact.dock.visit()
+            {
+                return Err(INVALID);
+            }
+        }
+        Ok(())
+    }
+
+    fn validate_loss(&self, world: &World, p: &Permit) -> Result<(), SaveError> {
         if let Some((kind, rev, clock)) = p.loss {
             if p.cancel.is_some()
                 || p.received
@@ -228,36 +263,6 @@ impl State {
                     return Err(INVALID);
                 }
                 _ => {}
-            }
-        }
-        if let Some(s) = p.scan {
-            s.validate(world, true)?;
-        }
-        if let Some(c) = p.capture {
-            let s = p.scan.ok_or(INVALID)?;
-            if c.start.clock < s.end.clock {
-                return Err(INVALID);
-            }
-            c.validate(world, false)?;
-        }
-        if p.received && (p.capture.is_none() || p.cancel.is_none()) {
-            return Err(INVALID);
-        }
-        if let Some(c) = p.cancel {
-            if p.scan.is_some_and(|s| s.end.clock > c.contact.clock)
-                || p.capture.is_some_and(|t| {
-                    t.end.clock > c.contact.clock || t.end.visit >= c.contact.dock.visit()
-                })
-            {
-                return Err(INVALID);
-            }
-            c.contact.validate(SystemId::CEDAMAR, world)?;
-            if c.revision <= p.issue.revision
-                || c.contact.tick < p.issue.contact.tick
-                || c.contact.clock < p.issue.contact.clock
-                || c.contact.dock.visit() < p.issue.contact.dock.visit()
-            {
-                return Err(INVALID);
             }
         }
         Ok(())
