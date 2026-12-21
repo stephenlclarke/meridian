@@ -22,6 +22,7 @@ REPO_ID = 1458978069
 OWNER_ID = 22142777
 WORKFLOW_ID = 419431121
 BASE = "meridian-ci-base"
+ADMISSION_VERSION = "meridian-admission-v2"
 JOB_NAME = "Rust (macos-latest)"
 LABELS = {"self-hosted", "macos", "arm64", "meridian-mbp"}
 SERVICE_PATH = "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
@@ -140,9 +141,19 @@ def wait_for_guest(tart, name, vm):
                 [tart, "exec", name, "/bin/test", "-x", "/opt/meridian-ci/bin/run-job"],
                 timeout=10, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             )
-            return
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
             time.sleep(5)
+            continue
+        try:
+            version = subprocess.check_output(
+                [tart, "exec", name, "/opt/meridian-ci/bin/run-job", "--admission-version"],
+                timeout=10, text=True, stderr=subprocess.DEVNULL,
+            )
+        except subprocess.CalledProcessError as error:
+            raise RuntimeError("Reprovision the macOS base before registering a runner.") from error
+        if version.strip() != ADMISSION_VERSION:
+            raise RuntimeError("Reprovision the macOS base before registering a runner.")
+        return
     raise RuntimeError("The disposable macOS guest did not become ready.")
 
 
@@ -180,9 +191,9 @@ def wait_for_assignment(worker, job, runner_id):
         if worker.poll() is not None:
             raise RuntimeError("The runner exited before GitHub confirmed the assigned macOS job.")
         time.sleep(10)
-    if not unknown:
-        raise RuntimeError("GitHub did not assign the approved macOS job to its VM.")
-    log("GitHub assignment is temporarily unknown. The guest still verifies the job identity.")
+    if unknown:
+        raise RuntimeError("The assignment deadline passed while GitHub job status was unavailable.")
+    raise RuntimeError("GitHub did not assign the approved macOS job to its VM.")
 
 
 def softnet_environment():

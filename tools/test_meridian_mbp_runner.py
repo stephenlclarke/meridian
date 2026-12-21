@@ -93,6 +93,20 @@ class MacBookRunnerAdmissionTests(unittest.TestCase):
         with patch.object(runner, "github", return_value={"runner_id": 23}):
             with self.assertRaisesRegex(RuntimeError, "did not assign"):
                 runner.wait_for_assignment(worker, selected, 22)
+        with (patch.object(runner, "github", side_effect=timeout),
+              patch.object(runner.time, "sleep"),
+              patch.object(runner.time, "monotonic", side_effect=[0, 1, 180])):
+            with self.assertRaisesRegex(RuntimeError, "deadline passed"):
+                runner.wait_for_assignment(worker, selected, 22)
+
+    def test_requires_the_current_guest_admission_version(self):
+        vm = Mock()
+        vm.poll.return_value = None
+        with (patch.object(runner.subprocess, "run"),
+              patch.object(runner.subprocess, "check_output", side_effect=["v1\n", runner.ADMISSION_VERSION + "\n"])):
+            with self.assertRaisesRegex(RuntimeError, "Reprovision"):
+                runner.wait_for_guest("tart", "meridian-job", vm)
+            runner.wait_for_guest("tart", "meridian-job", vm)
 
     def test_cleanup_recovers_registration_by_exact_name(self):
         name = "meridian-job-10-2-1234abcd"

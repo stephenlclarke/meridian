@@ -73,7 +73,12 @@ set -euo pipefail
 reject_job() {
   echo 'Stopping the runner worker before it can execute an unexpected job.' >&2
   # A failed hook alone still permits steps that run after a failure.
-  /usr/bin/pkill -KILL -x -u "$(/usr/bin/id -u)" Runner.Worker || true
+  # macOS pkill ignores ancestors, including the worker that starts this hook.
+  local worker
+  while IFS= read -r worker; do
+    kill -KILL "$worker" || true
+  done < <(/bin/ps -axo uid=,pid=,comm= | /usr/bin/awk -v uid="$(/usr/bin/id -u)" \
+    '$1 == uid && $NF ~ /(^|\/)Runner[.]Worker$/ {print $2}')
 }
 trap reject_job EXIT
 read -r run attempt revision event < /opt/meridian-ci/expected-job
@@ -105,6 +110,10 @@ sudo -n tee "$prefix/bin/run-job" >/dev/null <<'RUN'
 #!/bin/bash
 set -euo pipefail
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+if [[ "$#" -eq 1 && "$1" == --admission-version ]]; then
+  printf '%s\n' meridian-admission-v2
+  exit 0
+fi
 test "$#" -eq 4
 [[ "$1" =~ ^[0-9]+$ && "$2" =~ ^[0-9]+$ && "$3" =~ ^[0-9a-f]{40}$ ]]
 [[ "$4" == push || "$4" == pull_request ]]
