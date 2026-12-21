@@ -296,7 +296,9 @@ def export_destination(raw):
     try:
         if requested.is_absolute():
             # Recognise the macOS system alias without trusting TMPDIR.
-            if sys.platform == "darwin" and requested.is_relative_to("/var/folders"):
+            if sys.platform == "darwin" and (
+                requested.is_relative_to("/var/folders") or requested.is_relative_to("/tmp")
+            ):
                 requested = Path("/private") / requested.relative_to("/")
             root = requested.parent
         else:
@@ -328,14 +330,14 @@ def keep_windows_export_directory(parent):
     close.argtypes = (wintypes.HANDLE,)
     close.restype = wintypes.BOOL
     traverse = 0x20  # FILE_TRAVERSE participates in sharing checks without listing the directory.
-    share_read = 1  # Keep each component from being renamed or changed into a reparse point.
+    share_read_and_write = 3  # Allow publication while denying replacement of the directory itself.
     open_existing = 3
     directory_without_following_reparse = 0x02200000  # BACKUP_SEMANTICS | OPEN_REPARSE_POINT
 
     with ExitStack() as handles:
         for directory in (*reversed(parent.parents), parent):
             handle = open_directory(
-                os.fspath(directory), traverse, share_read, None,
+                os.fspath(directory), traverse, share_read_and_write, None,
                 open_existing, directory_without_following_reparse, None,
             )
             if handle == c_void_p(-1).value:

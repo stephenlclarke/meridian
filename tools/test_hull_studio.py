@@ -174,9 +174,19 @@ class HullStudioTests(unittest.TestCase):
                 mock.patch("builtins.print"),
             ):
                 studio.main()
-            build.assert_called_once_with(definition, validator.resolve())
+                self.assertEqual(destination.read_bytes(), definitions.encode(package))
+                destination.write_bytes(b"previous export")
+                studio.main()
+            self.assertEqual(build.call_args_list, [mock.call(definition, validator.resolve())] * 2)
             self.assertEqual(destination.read_bytes(), definitions.encode(package))
             self.assertEqual(list(destination.parent.iterdir()), [destination])
+
+    @unittest.skipUnless(sys.platform == "darwin", "Requires the macOS system alias")
+    def test_cli_export_accepts_the_mac_system_tmp_alias(self):
+        with tempfile.TemporaryDirectory(dir="/private/tmp") as tmp:
+            explicit = Path(tmp) / "result.json"
+            alias = Path("/tmp") / explicit.relative_to("/private/tmp")
+            self.assertEqual(studio.export_destination(alias), explicit)
 
     def test_cli_export_refuses_parent_traversal_and_non_files(self):
         with tempfile.TemporaryDirectory() as tmp:
