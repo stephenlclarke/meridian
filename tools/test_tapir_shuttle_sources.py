@@ -1,15 +1,61 @@
 """Check exact original Tapir Shuttle references, local supports, and offline inspection streams."""
 import hashlib
 import json
+from pathlib import Path
 import struct
+import tempfile
 import unittest
 from unittest.mock import patch
 
 import prepare_tapir_shuttle as prep
+import rebuild_tapir_shuttle as rebuild
+from tapir_candidate_replay import SCORE_ROUNDOFF, load_replay_ties, score_winner
 import verify_tapir_shuttle as proof
 
 
 class TapirShuttleSources(unittest.TestCase):
+    def test_rebuild_matches_pinned_collision_and_overlaps(self):
+        rebuild.main()
+
+    def test_recorded_tie_requires_a_current_top_ranked_candidate(self):
+        scores = {1: (0.0, 2.0), 2: (0.0, 2.0 + SCORE_ROUNDOFF / 4),
+                  3: (2 * SCORE_ROUNDOFF, 1.0)}
+        self.assertEqual(score_winner(scores), 1)
+        self.assertEqual(score_winner(scores, (1, 2)), 2)
+        for choice in ((1, 3), (1, 4), (2, 1)):
+            with self.subTest(choice=choice), self.assertRaisesRegex(ValueError, "Recorded Tapir"):
+                score_winner(scores, choice)
+
+    def test_rebuild_refuses_unpinned_and_duplicate_tie_records(self):
+        with tempfile.TemporaryDirectory() as directory:
+            integration = Path(directory) / prep.INTEGRATION.name
+            integration.mkdir()
+            criteria_path = integration / "CRITERIA.json"
+            criteria = json.loads((prep.INTEGRATION / criteria_path.name).read_bytes())
+            criteria_path.write_bytes(prep.encode_json(criteria))
+            tie_path = integration / "REPLAY-TIES.json"
+            original = (prep.INTEGRATION / tie_path.name).read_bytes()
+            ties = json.loads(original)
+            tie_path.write_bytes(original + b"\n")
+            with self.assertRaisesRegex(ValueError, "pinned source"):
+                load_replay_ties(integration)
+            pin = f"integration/{integration.name}/{tie_path.name}"
+            duplicate_field = b'{"sectionGrowth": [],\n' + original[1:]
+            tie_path.write_bytes(duplicate_field)
+            criteria["replayPins"][pin] = prep.pin(duplicate_field)["sha256"]
+            criteria_path.write_bytes(prep.encode_json(criteria))
+            with self.assertRaisesRegex(ValueError, "duplicate field"):
+                load_replay_ties(integration)
+            for key in ("vertexAdditions", "sectionGrowth"):
+                with self.subTest(key=key):
+                    duplicate = ties | {key: [ties[key][0], *ties[key]]}
+                    data = prep.encode_json(duplicate)
+                    tie_path.write_bytes(data)
+                    criteria["replayPins"][pin] = prep.pin(data)["sha256"]
+                    criteria_path.write_bytes(prep.encode_json(criteria))
+                    with self.assertRaisesRegex(ValueError, "duplicate decision"):
+                        load_replay_ties(integration)
+
     def test_pinned_originals_and_distinct_candidate(self):
         provenance, inputs, _, models, parts = prep.load_source()
         for name, data in inputs.items():

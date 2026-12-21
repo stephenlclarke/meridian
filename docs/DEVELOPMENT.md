@@ -28,6 +28,8 @@ Hosted tests use CPython 3.13 and verify SHA-256 hashes for the wheels listed in
 
 Compact hull measurement programs use `tools/measure_hull_name.py` alongside `integration/shNNN-hull-name/CRITERIA.json`. The Python replay test discovers these pairs and requires the exact command list for each program. The default pair replays the frozen surface-fit and original-difference receipts. Hulls with a different measurement profile use the modes listed in the test. The `_geometry` programs replay the archive fit, candidate fit and candidate fidelity receipts. Keep the full command list and the program and receipt hashes in the criteria record.
 
+The SH105 and SH106 collision rebuilds use each hull's pinned `REPLAY-TIES.json`. These files record score ties observed when the original rebuild ran on macOS from the named reference revision. A vertex entry records the source part, its current vertex indices, the score criterion and the winning vertex. A growth entry records the current face count and the winning part. The rebuild checks that each recorded choice still ties in every score criterion up to the recorded criterion. It then compares the complete rebuilt collision and retained overlap files byte for byte. Run the two `tools/rebuild_tapir_*.py` scripts with the scientific dependencies above, or run the Tapir source tests.
+
 Linux desktop builds also require ALSA development headers (`libasound2-dev` on Debian/Ubuntu) and `pkg-config` for Rodio/CPAL. A live playback device is not required by the headless unit and Xvfb coverage paths.
 
 On native Windows, use the MSVC developer environment:
