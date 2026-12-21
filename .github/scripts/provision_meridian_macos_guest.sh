@@ -122,15 +122,31 @@ sudo -n tee "$prefix/bin/run-job" >/dev/null <<'RUN'
 #!/bin/bash
 set -euo pipefail
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
-if [[ "$#" -eq 1 && "$1" == --prepare ]]; then
+test "$(id -u)" -eq 0
+prepare_guest() {
   /opt/meridian-ci/bin/seal-guest
-  printf '%s\n' meridian-admission-v3
+  if [[ "$(stat -f %Su /dev/console)" == admin ]]; then
+    # Some cloned images retain a console session even after automatic login is disabled.
+    launchctl bootout "gui/$(id -u admin)" || true
+    for attempt in {1..10}; do
+      if [[ "$(stat -f %Su /dev/console)" != admin ]]; then
+        return
+      fi
+      sleep 1
+    done
+    echo 'The image administrator still has a console session.' >&2
+    return 1
+  fi
+}
+if [[ "$#" -eq 1 && "$1" == --prepare ]]; then
+  prepare_guest
+  printf '%s\n' meridian-admission-v4
   exit 0
 fi
 test "$#" -eq 4
 [[ "$1" =~ ^[0-9]+$ && "$2" =~ ^[0-9]+$ && "$3" =~ ^[0-9a-f]{40}$ ]]
 [[ "$4" == push || "$4" == pull_request ]]
-/opt/meridian-ci/bin/seal-guest
+prepare_guest
 umask 022
 printf '%s %s %s %s\n' "$1" "$2" "$3" "$4" > /opt/meridian-ci/expected-job
 exec /usr/bin/sudo -n -u meridianci /usr/bin/env -i \
@@ -143,3 +159,28 @@ sudo -n chmod 0555 "$prefix/bin/verify-job.sh" "$prefix/bin/run-job"
 sudo -n -u "$account" "$prefix/bin/python3.13" --version
 sudo -n -u "$account" "$prefix/bin/node" --version
 sudo -n -u "$account" env HOME="$home" "$home/.cargo/bin/rustc" +1.99.0 --version
+
+# Start only the host's virtual-socket command service on boot. It does not need a GUI login.
+daemon=/Library/LaunchDaemons/com.stephenclarke.meridian-guest-rpc.plist
+sudo -n tee "$daemon" >/dev/null <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.stephenclarke.meridian-guest-rpc</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/bin/tart-guest-agent</string>
+    <string>--run-rpc</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+</dict>
+</plist>
+PLIST
+sudo -n chown root:wheel "$daemon"
+sudo -n chmod 0644 "$daemon"
+plutil -lint "$daemon"
+sudo -n rm -f /Library/LaunchAgents/org.cirruslabs.tart-guest-agent.plist
+sudo -n "$prefix/bin/seal-guest"
+sync

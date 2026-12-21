@@ -22,7 +22,7 @@ REPO_ID = 1458978069
 OWNER_ID = 22142777
 WORKFLOW_ID = 419431121
 BASE = "meridian-ci-base"
-ADMISSION_VERSION = "meridian-admission-v3"
+ADMISSION_VERSION = "meridian-admission-v4"
 JOB_NAME = "Rust (macos-latest)"
 LABELS = {"self-hosted", "macos", "arm64", "meridian-mbp"}
 SERVICE_PATH = "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
@@ -146,7 +146,7 @@ def wait_for_guest(tart, name, vm):
             continue
         try:
             version = subprocess.check_output(
-                [tart, "exec", name, "/usr/bin/sudo", "-n", "/opt/meridian-ci/bin/run-job", "--prepare"],
+                [tart, "exec", name, "/opt/meridian-ci/bin/run-job", "--prepare"],
                 timeout=20, text=True, stderr=subprocess.DEVNULL,
             )
         except subprocess.CalledProcessError as error:
@@ -158,7 +158,7 @@ def wait_for_guest(tart, name, vm):
 
 
 def listen(tart, name, job, runner_id, registration):
-    command = [tart, "exec", "-i", name, "/usr/bin/sudo", "-n", "/opt/meridian-ci/bin/run-job",
+    command = [tart, "exec", "-i", name, "/opt/meridian-ci/bin/run-job",
                str(job.run), str(job.attempt), job.revision, job.event]
     worker = subprocess.Popen(command, stdin=subprocess.PIPE, text=True)
     try:
@@ -208,10 +208,10 @@ def wait_for_completion(worker, job):
             if row["status"] != "completed":
                 continue
             try:
-                worker.wait(timeout=30)
+                status = worker.wait(timeout=30)
             except subprocess.TimeoutExpired:
                 log("GitHub completed the job but the worker did not exit. Removing its VM.")
-            return
+                return
         if status != 0:
             raise RuntimeError("The macOS runner exited with an error.")
         return

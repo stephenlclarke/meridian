@@ -115,6 +115,10 @@ class MacBookRunnerAdmissionTests(unittest.TestCase):
         with patch.object(runner, "github", return_value={"status": "completed", "conclusion": "cancelled"}):
             runner.wait_for_completion(worker, selected)
         self.assertEqual([call.kwargs["timeout"] for call in worker.wait.call_args_list], [15, 30])
+        worker.wait.side_effect = [subprocess.TimeoutExpired("tart", 15), 1]
+        with patch.object(runner, "github", return_value={"status": "completed"}):
+            with self.assertRaisesRegex(RuntimeError, "runner exited with an error"):
+                runner.wait_for_completion(worker, selected)
 
     def test_cleanup_recovers_registration_by_exact_name(self):
         name = "meridian-job-10-2-1234abcd"
