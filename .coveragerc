@@ -5,6 +5,8 @@ source =
     tools
     crates/meridian-desktop/src/docked_screens/tools
     crates/meridian-geometry/tools
+    crates/meridian-mission-content/tools
+    crates/meridian-missions/tools
 relative_files = True
 omit =
     tools/test_*.py

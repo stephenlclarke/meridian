@@ -1,5 +1,6 @@
 """Authoring imports, measurements and the local validator boundary."""
 
+from contextlib import chdir
 import http.client
 import io
 import json
@@ -173,9 +174,208 @@ class HullStudioTests(unittest.TestCase):
                 mock.patch("builtins.print"),
             ):
                 studio.main()
-            build.assert_called_once_with(definition, validator.resolve())
+                self.assertEqual(destination.read_bytes(), definitions.encode(package))
+                destination.write_bytes(b"previous export")
+                studio.main()
+            self.assertEqual(build.call_args_list, [mock.call(definition, validator.resolve())] * 2)
             self.assertEqual(destination.read_bytes(), definitions.encode(package))
             self.assertEqual(list(destination.parent.iterdir()), [destination])
+
+    @unittest.skipUnless(sys.platform == "darwin", "Requires the macOS system alias")
+    def test_cli_export_accepts_the_mac_system_tmp_alias(self):
+        with tempfile.TemporaryDirectory(dir="/private/tmp") as tmp:
+            explicit = Path(tmp) / "result.json"
+            alias = Path("/tmp") / explicit.relative_to("/private/tmp")
+            self.assertEqual(studio.export_destination(alias), explicit)
+
+    def test_cli_export_refuses_parent_traversal_and_non_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            for requested in ("../keep.json", root, root / "absent" / "new.json"):
+                with self.subTest(requested=requested):
+                    with self.assertRaises(studio.argparse.ArgumentTypeError):
+                        studio.export_destination(requested)
+            self.assertEqual(list(root.iterdir()), [])
+
+    @unittest.skipUnless(os.name == "nt", "Requires Windows file names")
+    def test_cli_export_refuses_reserved_windows_names(self):
+        for requested in ("NUL.json", "ship.json:stream", r"ambiguous.\ship.json", r"ambiguous \ship.json"):
+            with self.subTest(requested=requested):
+                with self.assertRaisesRegex(studio.argparse.ArgumentTypeError, "ordinary Windows filename"):
+                    studio.export_destination(requested)
+
+    @unittest.skipUnless(os.name == "nt", "Requires Windows drive syntax")
+    def test_cli_export_refuses_partial_windows_root_names(self):
+        for requested in (r"\selected\ship.json", r"C:selected\ship.json"):
+            with self.subTest(requested=requested):
+                with self.assertRaisesRegex(studio.argparse.ArgumentTypeError, "full Windows drive path"):
+                    studio.export_destination(requested)
+
+    @unittest.skipUnless(os.name == "nt", "Requires Windows filename comparison")
+    def test_cli_replaces_a_windows_export_using_native_case_equivalence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            result = root / "Ship.json"
+            result.write_bytes(b"previous export")
+            requested = root / "SHIP.json"
+            if not requested.is_file():
+                self.skipTest("The volume distinguishes these filename spellings")
+            with studio.open_export_directory(requested.parent) as directory:
+                studio.write_export(requested, directory, b"new export")
+            self.assertEqual(result.read_bytes(), b"new export")
+            self.assertEqual([file.name for file in root.iterdir()], [result.name])
+
+    @unittest.skipUnless(os.name == "nt", "Requires Windows filename comparison")
+    def test_cli_refuses_when_the_windows_handle_names_a_different_export(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            selected = root / "chosen.obj"
+            other = root / "other.obj"
+            selected.write_bytes(b"chosen export")
+            other.write_bytes(b"different export")
+            reported_name = r"\other.obj"
+
+            def report_name(_handle, buffer, _size, _flags):
+                if buffer is None:
+                    return len(reported_name) + 1
+                buffer.value = reported_name
+                return len(reported_name)
+
+            with studio.open_export_directory(root) as directory:
+                with mock.patch("windows_export.get_final_path", side_effect=report_name):
+                    with self.assertRaisesRegex(ValueError, "existing export file's full name"):
+                        studio.write_export(selected, directory, b"new export")
+            self.assertEqual(selected.read_bytes(), b"chosen export")
+            self.assertEqual(other.read_bytes(), b"different export")
+            self.assertEqual(set(root.iterdir()), {selected, other})
+
+    @unittest.skipUnless(os.name == "nt", "Requires Windows short filenames")
+    def test_cli_refuses_to_replace_existing_exports_through_a_windows_short_name(self):
+        import ctypes
+        from ctypes import wintypes
+
+        short_path = ctypes.WinDLL("kernel32", use_last_error=True).GetShortPathNameW
+        short_path.argtypes = (wintypes.LPCWSTR, wintypes.LPWSTR, wintypes.DWORD)
+        short_path.restype = wintypes.DWORD
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            result = root / "Selected hull export with a long name.json"
+            result.write_bytes(b"previous export")
+            size = short_path(os.fspath(result), None, 0)
+            if not size:
+                raise ctypes.WinError(ctypes.get_last_error())
+            buffer = ctypes.create_unicode_buffer(size)
+            if not short_path(os.fspath(result), buffer, size):
+                raise ctypes.WinError(ctypes.get_last_error())
+            alias = Path(buffer.value)
+            if alias.name == result.name:
+                self.skipTest("The volume does not generate short names")
+            checked = studio.export_destination(alias)
+            with studio.open_export_directory(checked.parent) as directory:
+                with self.assertRaisesRegex(ValueError, "existing export file's full name"):
+                    studio.write_export(checked, directory, b"new export")
+            self.assertEqual(alias.read_bytes(), b"previous export")
+            self.assertEqual(result.read_bytes(), b"previous export")
+            self.assertEqual(list(root.iterdir()), [result])
+
+    def test_cli_export_refuses_links(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            target = root / "keep.json"
+            target.write_bytes(b"existing")
+            output = root / "output"
+            output.mkdir()
+            link = root / "linked.json"
+            redirected = root / "redirected"
+            try:
+                link.symlink_to(target)
+                redirected.symlink_to(output, target_is_directory=True)
+            except OSError as error:
+                if os.name != "nt" or getattr(error, "winerror", None) != 1314:
+                    raise
+                self.skipTest("Windows does not grant symbolic link creation to this account")
+            for requested in (link, redirected / "new.json"):
+                with self.subTest(requested=requested):
+                    with self.assertRaises(studio.argparse.ArgumentTypeError):
+                        studio.export_destination(requested)
+            with mock.patch.object(studio.tempfile, "gettempdir", return_value=os.fspath(redirected)):
+                with self.assertRaises(studio.argparse.ArgumentTypeError):
+                    studio.export_destination(redirected / "new.json")
+            self.assertEqual(target.read_bytes(), b"existing")
+            self.assertEqual(list(output.iterdir()), [])
+
+    def test_cli_export_writes_only_to_the_opened_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            output = root / "output"
+            output.mkdir()
+            moved = root / "moved"
+            result = output / "result.json"
+            package = definitions.prepare(sample())
+
+            def build_during_move(*_):
+                if os.name == "nt":
+                    with self.assertRaises(PermissionError):
+                        output.rename(moved)
+                else:
+                    output.rename(moved)
+                    output.mkdir()
+                return package, {"valid": True}
+
+            with mock.patch.object(studio, "build", side_effect=build_during_move), mock.patch("builtins.print"):
+                studio.export_package(None, definitions.encode(sample()), root / "validator", result)
+            published = result if os.name == "nt" else moved / result.name
+            self.assertEqual(published.read_bytes(), definitions.encode(package))
+            self.assertEqual(list(published.parent.iterdir()), [published])
+            if os.name != "nt":
+                self.assertEqual(list(output.iterdir()), [])
+
+    def test_cli_export_preserves_the_previous_file_when_atomic_replace_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            result = root / "result.json"
+            result.write_bytes(b"previous export")
+            replace = "windows_export.rename_file" if os.name == "nt" else "os.replace"
+            with studio.open_export_directory(root) as directory:
+                with mock.patch(replace, side_effect=OSError("Publication refused")):
+                    with self.assertRaisesRegex(OSError, "Publication refused"):
+                        studio.write_export(result, directory, b"new export")
+            self.assertEqual(result.read_bytes(), b"previous export")
+            self.assertEqual(list(root.iterdir()), [result])
+
+    @unittest.skipIf(os.name == "nt", "Windows holds the working directory open")
+    def test_relative_export_uses_the_working_directory_after_it_moves(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            working = root / "working"
+            working.mkdir()
+            moved = root / "moved"
+            package = definitions.prepare(sample())
+
+            with chdir(working):
+                result = studio.export_destination("result.json")
+                working.rename(moved)
+                working.mkdir()
+                with mock.patch.object(studio, "build", return_value=(package, {})), mock.patch("builtins.print"):
+                    studio.export_package(None, definitions.encode(sample()), root / "validator", result)
+
+            self.assertEqual((moved / "result.json").read_bytes(), definitions.encode(package))
+            self.assertEqual(list(working.iterdir()), [])
+
+    @unittest.skipUnless(hasattr(os, "O_SEARCH") or hasattr(os, "O_PATH"), "Requires search-only directory access")
+    def test_cli_export_works_beneath_a_search_only_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            parent = Path(tmp).resolve() / "search-only"
+            output = parent / "output"
+            output.mkdir(parents=True)
+            result = output / "result.json"
+            parent.chmod(0o100)
+            try:
+                with studio.open_export_directory(output) as directory:
+                    studio.write_export(result, directory, b"package")
+            finally:
+                parent.chmod(0o700)
+            self.assertEqual(result.read_bytes(), b"package")
 
     def test_nearest_sample_uses_face_interiors_and_respects_scale(self):
         face = [[0, 0, 0], [4, 0, 0], [0, 4, 0]]

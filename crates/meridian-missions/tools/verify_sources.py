@@ -79,18 +79,24 @@ def verify_shared_lock() -> dict:
         original = lock_ids[identity]
         if 'source' not in original:
             vendored[identity] = dependency
-        if original.get('source', '').startswith('registry+'):
-            if dependency['source'] != original['source'] or dependency['archive']['sha256'] != original['checksum']:
-                raise ValueError('Shared-lock archive/source identity differs')
-        for section in ('notices', 'sourceEvidence', 'canonicalTerms'):
-            for item in dependency.get(section, []):
-                data = contained(workspace, item['file']).read_bytes()
-                if sha(data) != item['sha256'] or len(data) != item.get('bytes', len(data)):
-                    raise ValueError('Shared-lock retained evidence changed: ' + item['file'])
-                references += 1
+        references += verify_dependency_evidence(workspace, dependency, original)
     verify_vendor_catalogue(workspace, vendored)
     return {'lockIdentities': len(lock_ids), 'thirdPartyPackages': len(catalogue['dependencies']),
             'retainedReferences': references, 'scope': 'Factual source/notice custody, not legal or execution clearance'}
+
+
+def verify_dependency_evidence(workspace, dependency, original):
+    if original.get('source', '').startswith('registry+'):
+        if dependency['source'] != original['source'] or dependency['archive']['sha256'] != original['checksum']:
+            raise ValueError('Shared-lock archive/source identity differs')
+    references = 0
+    for section in ('notices', 'sourceEvidence', 'canonicalTerms'):
+        for item in dependency.get(section, []):
+            data = contained(workspace, item['file']).read_bytes()
+            if sha(data) != item['sha256'] or len(data) != item.get('bytes', len(data)):
+                raise ValueError('Shared-lock retained evidence changed: ' + item['file'])
+            references += 1
+    return references
 
 
 def verify_vendor_catalogue(workspace, vendored):
@@ -140,14 +146,7 @@ def verify_retained_sources() -> int:
         for notice in dependency['notices']:
             if sha(contained(ROOT, notice['file']).read_bytes()) != notice['sha256']:
                 raise ValueError('Retained dependency notice mismatch')
-    vendor = read_json(ROOT / 'VENDOR.json')
-    if sha(contained(ROOT, vendor['patch']['path']).read_bytes()) != vendor['patch']['sha256']:
-        raise ValueError('Dependency patch mismatch')
-    for dependency in vendor['dependencies']:
-        for item in dependency['changes']:
-            raw = contained(ROOT / 'vendor' / dependency['package'], item['path']).read_bytes()
-            if sha(raw) != item['retainedSHA256']:
-                raise ValueError('Patched upstream source changed')
+    verify_retained_vendor_patch()
     for path in (ROOT / 'src').rglob('*.rs'):
         if re.search(r'\bunsafe\s*(?:\{|fn\b|impl\b|extern\b)', path.read_text()):
             raise ValueError('Direct unsafe code in primary runtime crate')
@@ -156,6 +155,17 @@ def verify_retained_sources() -> int:
     for path in ROOT.rglob('*.toml'):
         tomllib.loads(path.read_text())
     return len(notices)
+
+
+def verify_retained_vendor_patch():
+    vendor = read_json(ROOT / 'VENDOR.json')
+    if sha(contained(ROOT, vendor['patch']['path']).read_bytes()) != vendor['patch']['sha256']:
+        raise ValueError('Dependency patch mismatch')
+    for dependency in vendor['dependencies']:
+        for item in dependency['changes']:
+            raw = contained(ROOT / 'vendor' / dependency['package'], item['path']).read_bytes()
+            if sha(raw) != item['retainedSHA256']:
+                raise ValueError('Patched upstream source changed')
 
 
 def verify_original_sources(reference: Path | None) -> int:

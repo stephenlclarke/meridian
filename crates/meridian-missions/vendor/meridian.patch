@@ -296,6 +296,64 @@
 +                Some(seed) => seed,
 +                None => ffi::luaL_makeseed(ptr::null_mut()),
 +            };
+@@ -1178,0 +1183,32 @@
++    unsafe fn push_index_fields(
++        &self,
++        state: *mut ffi::lua_State,
++        metatable_index: c_int,
++        fields: &mut Vec<(String, Result<Value>)>,
++    ) -> Result<()> {
++        let fields_nrec = fields.len();
++        if fields_nrec > 0 {
++            // If `__index` is a table then update it in-place
++            let index_type = ffi::lua_getfield(state, metatable_index, cstr!("__index"));
++            match index_type {
++                ffi::LUA_TNIL | ffi::LUA_TTABLE => {
++                    if index_type == ffi::LUA_TNIL {
++                        // Create a new table
++                        ffi::lua_pop(state, 1);
++                        push_table(state, 0, fields_nrec, true)?;
++                    }
++                    for (k, v) in mem::take(fields) {
++                        v?.push_into_stack(self)?;
++                        rawset_field(state, -2, &k)?;
++                    }
++                    rawset_field(state, metatable_index, "__index")?;
++                }
++                _ => {
++                    ffi::lua_pop(state, 1);
++                    // Fields will be converted to functions and added to field getters
++                }
++            }
++        }
++        Ok(())
++    }
++
+@@ -1212,23 +1248 @@
+-        let fields_nrec = registry.fields.len();
+-        if fields_nrec > 0 {
+-            // If `__index` is a table then update it in-place
+-            let index_type = ffi::lua_getfield(state, metatable_index, cstr!("__index"));
+-            match index_type {
+-                ffi::LUA_TNIL | ffi::LUA_TTABLE => {
+-                    if index_type == ffi::LUA_TNIL {
+-                        // Create a new table
+-                        ffi::lua_pop(state, 1);
+-                        push_table(state, 0, fields_nrec, true)?;
+-                    }
+-                    for (k, v) in mem::take(&mut registry.fields) {
+-                        v?.push_into_stack(self)?;
+-                        rawset_field(state, -2, &k)?;
+-                    }
+-                    rawset_field(state, metatable_index, "__index")?;
+-                }
+-                _ => {
+-                    ffi::lua_pop(state, 1);
+-                    // Fields will be converted to functions and added to field getters
+-                }
+-            }
+-        }
++        self.push_index_fields(state, metatable_index, &mut registry.fields)?;
 --- upstream/mlua/src/state.rs
 +++ vendor/mlua/src/state.rs
 @@ -58 +58 @@
@@ -315,10 +373,7 @@
 +            #[cfg(feature = "lua55")]
 +            hash_seed: None,
 +            allocation_budget: None,
-@@ -263,0 +273,38 @@
-+    }
-+}
-+
+@@ -266,0 +276,38 @@
 +/// Meridian's cumulative allocator budget; no VM handles or native pointers escape.
 +#[derive(Debug)]
 +pub struct AllocationBudget {
@@ -354,6 +409,49 @@
 +    pub(crate) fn record(&self, requested: usize, live: usize) {
 +        self.allocated.fetch_add(requested, std::sync::atomic::Ordering::Relaxed);
 +        self.peak.fetch_max(live, std::sync::atomic::Ordering::Relaxed);
++    }
++}
++
+@@ -1225,9 +1272,5 @@
+-                if let Some(v) = params.pause {
+-                    ffi::lua_gc(state, ffi::LUA_GCPARAM, ffi::LUA_GCPPAUSE, v);
+-                }
+-                if let Some(v) = params.step_multiplier {
+-                    ffi::lua_gc(state, ffi::LUA_GCPARAM, ffi::LUA_GCPSTEPMUL, v);
+-                }
+-                if let Some(v) = params.step_size {
+-                    ffi::lua_gc(state, ffi::LUA_GCPARAM, ffi::LUA_GCPSTEPSIZE, v);
+-                }
++                Self::apply_gc_parameters(state, [
++                    (ffi::LUA_GCPPAUSE, params.pause),
++                    (ffi::LUA_GCPSTEPMUL, params.step_multiplier),
++                    (ffi::LUA_GCPSTEPSIZE, params.step_size),
++                ]);
+@@ -1275,9 +1318,5 @@
+-                if let Some(v) = params.minor_multiplier {
+-                    ffi::lua_gc(state, ffi::LUA_GCPARAM, ffi::LUA_GCPMINORMUL, v);
+-                }
+-                if let Some(v) = params.minor_to_major {
+-                    ffi::lua_gc(state, ffi::LUA_GCPARAM, ffi::LUA_GCPMINORMAJOR, v);
+-                }
+-                if let Some(v) = params.major_to_minor {
+-                    ffi::lua_gc(state, ffi::LUA_GCPARAM, ffi::LUA_GCPMAJORMINOR, v);
+-                }
++                Self::apply_gc_parameters(state, [
++                    (ffi::LUA_GCPMINORMUL, params.minor_multiplier),
++                    (ffi::LUA_GCPMINORMAJOR, params.minor_to_major),
++                    (ffi::LUA_GCPMAJORMINOR, params.major_to_minor),
++                ]);
+@@ -1297,0 +1337,9 @@
++        }
++    }
++
++    #[cfg(feature = "lua55")]
++    unsafe fn apply_gc_parameters(state: *mut ffi::lua_State, params: [(c_int, Option<c_int>); 3]) {
++        for (parameter, value) in params {
++            if let Some(value) = value {
++                ffi::lua_gc(state, ffi::LUA_GCPARAM, parameter, value);
++            }
 --- upstream/mlua-sys/Cargo.toml
 +++ vendor/mlua-sys/Cargo.toml
 @@ -29 +29 @@

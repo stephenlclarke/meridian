@@ -630,7 +630,7 @@ def certified_triangles(witness, source, originals, source_bounds):
 
     cells, triangles = classified_witness_regions(witness, require_source_region)
     incidence, sectors = triangle_incidence(triangles)
-    protected = {point for point in evidence_points(witness['protectedPoints'])}
+    protected = set(evidence_points(witness['protectedPoints']))
     require_source_region(protected)
     physical = physical_witness(witness, cells, incidence, sectors, protected, require_source_region)
     edges = {tuple(sorted(side)) for side in sides}

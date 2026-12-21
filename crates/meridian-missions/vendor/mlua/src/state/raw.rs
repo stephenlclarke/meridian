@@ -1180,6 +1180,38 @@ impl RawLua {
         Ok(id)
     }
 
+    unsafe fn push_index_fields(
+        &self,
+        state: *mut ffi::lua_State,
+        metatable_index: c_int,
+        fields: &mut Vec<(String, Result<Value>)>,
+    ) -> Result<()> {
+        let fields_nrec = fields.len();
+        if fields_nrec > 0 {
+            // If `__index` is a table then update it in-place
+            let index_type = ffi::lua_getfield(state, metatable_index, cstr!("__index"));
+            match index_type {
+                ffi::LUA_TNIL | ffi::LUA_TTABLE => {
+                    if index_type == ffi::LUA_TNIL {
+                        // Create a new table
+                        ffi::lua_pop(state, 1);
+                        push_table(state, 0, fields_nrec, true)?;
+                    }
+                    for (k, v) in mem::take(fields) {
+                        v?.push_into_stack(self)?;
+                        rawset_field(state, -2, &k)?;
+                    }
+                    rawset_field(state, metatable_index, "__index")?;
+                }
+                _ => {
+                    ffi::lua_pop(state, 1);
+                    // Fields will be converted to functions and added to field getters
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) unsafe fn push_userdata_metatable(&self, mut registry: RawUserDataRegistry) -> Result<()> {
         let state = self.state();
         let mut stack_guard = StackGuard::new(state);
@@ -1213,29 +1245,7 @@ impl RawLua {
         }
         let metatable_index = ffi::lua_absindex(state, -1);
 
-        let fields_nrec = registry.fields.len();
-        if fields_nrec > 0 {
-            // If `__index` is a table then update it in-place
-            let index_type = ffi::lua_getfield(state, metatable_index, cstr!("__index"));
-            match index_type {
-                ffi::LUA_TNIL | ffi::LUA_TTABLE => {
-                    if index_type == ffi::LUA_TNIL {
-                        // Create a new table
-                        ffi::lua_pop(state, 1);
-                        push_table(state, 0, fields_nrec, true)?;
-                    }
-                    for (k, v) in mem::take(&mut registry.fields) {
-                        v?.push_into_stack(self)?;
-                        rawset_field(state, -2, &k)?;
-                    }
-                    rawset_field(state, metatable_index, "__index")?;
-                }
-                _ => {
-                    ffi::lua_pop(state, 1);
-                    // Fields will be converted to functions and added to field getters
-                }
-            }
-        }
+        self.push_index_fields(state, metatable_index, &mut registry.fields)?;
 
         let mut field_getters_index = None;
         let field_getters_nrec = registry.field_getters.len() + registry.fields.len();

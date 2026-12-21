@@ -110,5 +110,14 @@ class SharedMissionNoticeTests(unittest.TestCase):
             VERIFIER.verify_shared_lock()
 
 
+class FrozenMissionSourceTests(unittest.TestCase):
+    def test_published_compatibility_corpus_retains_all_named_invocations(self):
+        result = VERIFIER.verify(None)
+        self.assertEqual(result["frozenInvocationsAuthored"], 139)
+        self.assertGreater(result["corpusPayloads"], 0)
+        self.assertGreater(result["noticePackages"], 0)
+        self.assertEqual(result["originalSourcesChecked"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

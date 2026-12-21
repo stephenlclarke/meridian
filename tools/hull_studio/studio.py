@@ -1,8 +1,10 @@
 """Edit, validate and export Meridian ship definitions on this computer."""
 
 import argparse
+from contextlib import contextmanager
 import json
 import os
+import stat
 import subprocess
 import sys
 import tempfile
@@ -11,6 +13,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 from definitions import ROOT, encode, local_definition, parse, prepare, reference_bytes
 from fit import fit_report
@@ -286,27 +289,101 @@ class StudioRequest(BaseHTTPRequestHandler):
         self.respond(200, encode({"package": package, "report": report}))
 
 
+def export_destination(raw):
+    requested = Path(raw)
+    if not requested.name or ".." in requested.parts:
+        raise argparse.ArgumentTypeError("Studio export requires a file path without parent traversal")
+    if os.name == "nt" and requested.anchor and not requested.is_absolute():
+        raise argparse.ArgumentTypeError("Studio export requires a relative path or a full Windows drive path")
+    # Recognise the macOS system aliases without trusting TMPDIR.
+    if sys.platform == "darwin" and (
+        requested.is_relative_to("/var/folders") or requested.is_relative_to("/tmp")
+    ):
+        requested = Path("/private") / requested.relative_to("/")
+    root = requested.parent if requested.is_absolute() else Path.cwd()
+    validate_export_path(root / requested, root)
+    return requested
+
+
+def validate_export_path(checked_path, root):
+    try:
+        if os.name == "nt":
+            from windows_export import check_path_components
+
+            check_path_components(checked_path)
+        else:
+            destination = checked_path.resolve()
+            if not destination.is_relative_to(root) or destination != checked_path:
+                raise ValueError("Studio export refuses symbolic links and directory redirects")
+    except (RuntimeError, OSError) as error:
+        raise argparse.ArgumentTypeError("Studio export requires an existing local output directory") from error
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from error
+    if not checked_path.parent.is_dir() or (checked_path.exists() and not checked_path.is_file()):
+        raise argparse.ArgumentTypeError("Studio export requires a file path in an existing directory")
+
+
+@contextmanager
+def open_export_directory(parent):
+    if os.name == "nt":
+        from windows_export import open_directory
+
+        with open_directory(parent.absolute()) as directory:
+            yield directory
+        return
+
+    search = getattr(os, "O_SEARCH", getattr(os, "O_PATH", os.O_RDONLY))
+    flags = search | os.O_DIRECTORY | os.O_NOFOLLOW
+    descriptor = os.open(parent.anchor or ".", flags)
+    try:
+        components = parent.parts[1:] if parent.anchor else parent.parts
+        for part in components:
+            child = os.open(part, flags, dir_fd=descriptor)
+            os.close(descriptor)
+            descriptor = child
+        yield descriptor
+    finally:
+        os.close(descriptor)
+
+
+def write_export(destination, directory, payload):
+    temporary = f".meridian-{uuid4().hex}.tmp"
+    target = destination.name
+    if os.name == "nt":
+        from windows_export import publish
+
+        publish(directory, temporary, target, payload)
+        return
+    try:
+        existing = os.stat(target, dir_fd=directory, follow_symlinks=False)
+    except FileNotFoundError:
+        pass
+    else:
+        if not stat.S_ISREG(existing.st_mode):
+            raise ValueError("Studio export refuses to replace a symbolic link or non-file")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    descriptor = os.open(temporary, flags, mode=0o600, dir_fd=directory)
+    try:
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, target, src_dir_fd=directory, dst_dir_fd=directory)
+    finally:
+        try:
+            os.unlink(temporary, dir_fd=directory)
+        except FileNotFoundError:
+            pass
+
+
 def export_package(parser, sample, validator, destination):
     try:
         definition = flight_export_definition(parse(sample))
     except ValueError as error:
         parser.error(str(error))
-    package, report = build(definition, validator)
-    with tempfile.NamedTemporaryFile(
-        dir=destination.parent, delete=False
-    ) as stream:
-        temporary = Path(stream.name)
-        try:
-            stream.write(encode(package))
-            stream.flush()
-            os.fsync(stream.fileno())
-        except BaseException:
-            temporary.unlink(missing_ok=True)
-            raise
-    try:
-        os.replace(temporary, destination)
-    finally:
-        temporary.unlink(missing_ok=True)
+    with open_export_directory(destination.parent) as directory:
+        package, report = build(definition, validator)
+        write_export(destination, directory, encode(package))
     print(json.dumps(report))
 
 
@@ -330,7 +407,8 @@ def main():
         help="Open a local definition in place of Peregrine Mk III",
     )
     parser.add_argument(
-        "--export", type=Path, help="Validate and export without opening the editor"
+        "--export", type=export_destination,
+        help="Validate and export to a local file without opening the editor",
     )
     parser.add_argument("--port", type=int, default=0)
     parser.add_argument("--no-browser", action="store_true")
