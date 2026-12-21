@@ -301,15 +301,15 @@ def export_destination(raw):
             root = requested.parent
         else:
             root = Path.cwd()
-            requested = root / requested
-        destination = requested.resolve()
-        if not destination.is_relative_to(root) or destination != requested:
+        checked_path = root / requested
+        destination = checked_path.resolve()
+        if not destination.is_relative_to(root) or destination != checked_path:
             raise argparse.ArgumentTypeError("Studio export refuses symbolic links and directory redirects")
     except (RuntimeError, OSError) as error:
         raise argparse.ArgumentTypeError("Studio export requires an existing local output directory") from error
     if not destination.parent.is_dir() or (destination.exists() and not destination.is_file()):
         raise argparse.ArgumentTypeError("Studio export requires a file path in an existing directory")
-    return destination
+    return requested
 
 
 @contextmanager
@@ -327,6 +327,7 @@ def keep_windows_export_directory(parent):
     close = kernel.CloseHandle
     close.argtypes = (wintypes.HANDLE,)
     close.restype = wintypes.BOOL
+    traverse = 0x20  # FILE_TRAVERSE participates in sharing checks without listing the directory.
     share_read = 1  # Keep each component from being renamed or changed into a reparse point.
     open_existing = 3
     directory_without_following_reparse = 0x02200000  # BACKUP_SEMANTICS | OPEN_REPARSE_POINT
@@ -334,7 +335,7 @@ def keep_windows_export_directory(parent):
     with ExitStack() as handles:
         for directory in (*reversed(parent.parents), parent):
             handle = open_directory(
-                os.fspath(directory), 0, share_read, None,
+                os.fspath(directory), traverse, share_read, None,
                 open_existing, directory_without_following_reparse, None,
             )
             if handle == c_void_p(-1).value:
@@ -348,14 +349,16 @@ def keep_windows_export_directory(parent):
 @contextmanager
 def open_export_directory(parent):
     if os.name == "nt":
-        with keep_windows_export_directory(parent) as directory:
+        with keep_windows_export_directory(parent.absolute()) as directory:
             yield directory
         return
 
-    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
-    descriptor = os.open(parent.anchor, flags)
+    search = getattr(os, "O_SEARCH", getattr(os, "O_PATH", os.O_RDONLY))
+    flags = search | os.O_DIRECTORY | os.O_NOFOLLOW
+    descriptor = os.open(parent.anchor or ".", flags)
     try:
-        for part in parent.parts[1:]:
+        components = parent.parts[1:] if parent.anchor else parent.parts
+        for part in components:
             child = os.open(part, flags, dir_fd=descriptor)
             os.close(descriptor)
             descriptor = child
