@@ -61,7 +61,9 @@ class FrozenImportTests(unittest.TestCase):
             (workspace / "notices").mkdir()
             with patch("subprocess.check_output", side_effect=git):
                 self.assertEqual(IMPORTER(workspace / "reference", workspace), (42, 1, 95))
-            actual = json.loads((workspace / "SOURCE.json").read_bytes())
+            manifest = (workspace / "SOURCE.json").read_bytes()
+            self.assertNotIn(b"\r\n", manifest)
+            actual = json.loads(manifest)
             self.assertEqual(actual["files"], expected["files"])
             self.assertEqual(actual["packs"], expected["packs"])
             self.assertEqual(actual["sourceLicense"], expected["sourceLicense"])

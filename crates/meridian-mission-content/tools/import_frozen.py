@@ -105,7 +105,7 @@ def import_resources(read, pin, paths, folder, destination, manifest, modules):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(raw)
         binding = pin(path)
-        binding['destination'] = str(target.relative_to(destination))
+        binding['destination'] = target.relative_to(destination).as_posix()
         bindings.append(binding)
         role, resource_textures = resource_role(path, relative, raw, binding['sha256'], manifest['module'], modules, models)
         textures.update(resource_textures)
@@ -245,7 +245,7 @@ def import_source(source, destination):
     assert len({p['definition'] for p in packs}) == 43
     originals = sorted([p for p in packs if p['scope'] != 'HistoricalReference'], key=lambda p: (p['priority'], p['definition']))
     historical = [p for p in packs if p['scope'] == 'HistoricalReference']
-    (destination / 'src/generated.rs').write_text(render_registry(originals, historical))
+    (destination / 'src/generated.rs').write_text(render_registry(originals, historical), encoding='utf-8', newline='\n')
     license_bytes = read('LICENSE')
     (destination / 'notices/ORIGINAL-L337-MIT.txt').write_bytes(license_bytes)
     references = [pin(path) for path in sorted(reference_paths)]
@@ -257,7 +257,7 @@ def import_source(source, destination):
                                   'scope': 'Counts are source content/provider entries, not playable missions or 64-mission completion. No native host, catalogue geometry or textures are granted.'},
                   'digestSemantics': 'TextResources digests reproduce ScriptWire(name,length)+original bytes in original order. OriginalGeometryRequired values are exact Swift source pins; canonical original geometry must still be supplied and verified by the controller. Raw file hashes are never relabelled legacy pack digests.',
                   'rightsScope': 'Exact original Stephen Clarke MIT pack bytes and project-authored model resources only. No predecessor/Elite/Oolite mesh, bitmap, Lua or pack import. Existing original author-file, attribution and Apple SDK obligations remain; this is not blanket commercial clearance.'}
-    (destination / 'SOURCE.json').write_text(json.dumps(provenance, indent=2) + '\n')
+    (destination / 'SOURCE.json').write_text(json.dumps(provenance, indent=2) + '\n', encoding='utf-8', newline='\n')
     return len(originals), len(historical), len(bindings)
 
 

@@ -4,6 +4,7 @@ Cargo.lock text eol=lf
 
 # Original mission pack resources are authenticated by their raw bytes.
 crates/meridian-mission-content/packs/** -text
+crates/meridian-mission-content/notices/ORIGINAL-L337-MIT.txt -text
 
 # Elephant source preparation and replay use exact LF bytes.
 tools/measure_elephant.py text eol=lf

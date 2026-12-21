@@ -177,7 +177,16 @@ class HullStudioTests(unittest.TestCase):
             self.assertEqual(destination.read_bytes(), definitions.encode(package))
             self.assertEqual(list(destination.parent.iterdir()), [destination])
 
-    def test_cli_export_refuses_parent_traversal_links_and_non_files(self):
+    def test_cli_export_refuses_parent_traversal_and_non_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            for requested in ("../keep.json", root, root / "absent" / "new.json"):
+                with self.subTest(requested=requested):
+                    with self.assertRaises(studio.argparse.ArgumentTypeError):
+                        studio.export_destination(requested)
+            self.assertEqual(list(root.iterdir()), [])
+
+    def test_cli_export_refuses_links(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             target = root / "keep.json"
@@ -185,10 +194,15 @@ class HullStudioTests(unittest.TestCase):
             output = root / "output"
             output.mkdir()
             link = root / "linked.json"
-            link.symlink_to(target)
             redirected = root / "redirected"
-            redirected.symlink_to(output, target_is_directory=True)
-            for requested in ("../keep.json", link, redirected / "new.json", output):
+            try:
+                link.symlink_to(target)
+                redirected.symlink_to(output, target_is_directory=True)
+            except OSError as error:
+                if os.name != "nt" or getattr(error, "winerror", None) != 1314:
+                    raise
+                self.skipTest("Windows does not grant symbolic link creation to this account")
+            for requested in (link, redirected / "new.json"):
                 with self.subTest(requested=requested):
                     with self.assertRaises(studio.argparse.ArgumentTypeError):
                         studio.export_destination(requested)
