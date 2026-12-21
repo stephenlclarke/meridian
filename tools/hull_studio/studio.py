@@ -293,27 +293,34 @@ def export_destination(raw):
     requested = Path(raw)
     if not requested.name or ".." in requested.parts:
         raise argparse.ArgumentTypeError("Studio export requires a file path without parent traversal")
-    if os.name == "nt" and os.path.isreserved(requested.name):
+    if os.name == "nt" and (os.path.isreserved(requested.name) or (requested.drive and not requested.is_absolute())):
         raise argparse.ArgumentTypeError("Studio export requires an ordinary Windows filename")
+    # Recognise the macOS system aliases without trusting TMPDIR.
+    if sys.platform == "darwin" and (
+        requested.is_relative_to("/var/folders") or requested.is_relative_to("/tmp")
+    ):
+        requested = Path("/private") / requested.relative_to("/")
+    root = requested.parent if requested.is_absolute() else Path.cwd()
+    validate_export_path(root / requested, root)
+    return requested
+
+
+def validate_export_path(checked_path, root):
     try:
-        if requested.is_absolute():
-            # Recognise the macOS system alias without trusting TMPDIR.
-            if sys.platform == "darwin" and (
-                requested.is_relative_to("/var/folders") or requested.is_relative_to("/tmp")
-            ):
-                requested = Path("/private") / requested.relative_to("/")
-            root = requested.parent
+        if os.name == "nt":
+            from windows_export import check_path_components
+
+            check_path_components(checked_path)
         else:
-            root = Path.cwd()
-        checked_path = root / requested
-        destination = checked_path.resolve()
-        if not destination.is_relative_to(root) or destination != checked_path:
-            raise argparse.ArgumentTypeError("Studio export refuses symbolic links and directory redirects")
+            destination = checked_path.resolve()
+            if not destination.is_relative_to(root) or destination != checked_path:
+                raise ValueError("Studio export refuses symbolic links and directory redirects")
     except (RuntimeError, OSError) as error:
         raise argparse.ArgumentTypeError("Studio export requires an existing local output directory") from error
-    if not destination.parent.is_dir() or (destination.exists() and not destination.is_file()):
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from error
+    if not checked_path.parent.is_dir() or (checked_path.exists() and not checked_path.is_file()):
         raise argparse.ArgumentTypeError("Studio export requires a file path in an existing directory")
-    return requested
 
 
 @contextmanager

@@ -70,6 +70,17 @@ nt_set_info = bind(ntdll, "NtSetInformationFile", w.LONG,
 win_error_code = bind(ntdll, "RtlNtStatusToDosError", w.ULONG, w.LONG)
 
 
+def check_path_components(path):
+    # Short DOS names can resolve to different spellings without redirecting.
+    for component in (*reversed(path.parents), path):
+        try:
+            attributes = component.lstat().st_file_attributes
+        except FileNotFoundError:
+            return
+        if attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            raise ValueError("Studio export refuses symbolic links and directory redirects")
+
+
 def open_child(parent, name, access, sharing, disposition=OPEN_EXISTING):
     data = name.encode("utf-16-le")
     name_buffer = c.create_string_buffer(data + b"\0\0")
