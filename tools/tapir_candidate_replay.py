@@ -198,6 +198,14 @@ def constrain_collars(native, collars, archive, scale, label):
     return constraints
 
 
+def choose_section_to_grow(states, recorded_tie):
+    scores = {}
+    for index, (points, _, options, ids) in states.items():
+        if len(options) > len(ids):
+            scores[index] = (-max(plane_distance(points, hull_of(points, ids))),)
+    return score_winner(scores, recorded_tie)
+
+
 def shape_budget(sections, parts, overlaps, collars, scale, additions, growth):
     required = defaultdict(list)
     for row in overlaps:
@@ -222,11 +230,7 @@ def shape_budget(sections, parts, overlaps, collars, scale, additions, growth):
     print("minimum",faces(), {i:len(state[-1]) for i,state in states.items()},flush=True)
     assert faces() <= BUDGET, ("constraints require", faces())
     while faces() < BUDGET:
-        scores = {}
-        for index, (points, _, options, ids) in states.items():
-            if len(options) > len(ids):
-                scores[index] = (-max(plane_distance(points, hull_of(points, ids))),)
-        index = score_winner(scores, growth.pop(faces(), None))
+        index = choose_section_to_grow(states, growth.pop(faces(), None))
         points, witnesses, options, ids = states[index]
         tie = additions.pop((index, tuple(ids)), None)
         states[index][3] = choose_addition(points, ids, options, witnesses, tie)
