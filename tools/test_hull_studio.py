@@ -225,6 +225,30 @@ class HullStudioTests(unittest.TestCase):
             self.assertEqual(result.read_bytes(), b"new export")
             self.assertEqual([file.name for file in root.iterdir()], [result.name])
 
+    @unittest.skipUnless(os.name == "nt", "Requires Windows filename comparison")
+    def test_cli_refuses_when_the_windows_handle_names_a_different_export(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            selected = root / "chosen.obj"
+            other = root / "other.obj"
+            selected.write_bytes(b"chosen export")
+            other.write_bytes(b"different export")
+            reported_name = r"\other.obj"
+
+            def report_name(_handle, buffer, _size, _flags):
+                if buffer is None:
+                    return len(reported_name) + 1
+                buffer.value = reported_name
+                return len(reported_name)
+
+            with studio.open_export_directory(root) as directory:
+                with mock.patch("windows_export.get_final_path", side_effect=report_name):
+                    with self.assertRaisesRegex(ValueError, "existing export file's full name"):
+                        studio.write_export(selected, directory, b"new export")
+            self.assertEqual(selected.read_bytes(), b"chosen export")
+            self.assertEqual(other.read_bytes(), b"different export")
+            self.assertEqual(set(root.iterdir()), {selected, other})
+
     @unittest.skipUnless(os.name == "nt", "Requires Windows short filenames")
     def test_cli_refuses_to_replace_existing_exports_through_a_windows_short_name(self):
         import ctypes
