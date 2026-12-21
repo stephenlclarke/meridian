@@ -1269,15 +1269,11 @@ impl Lua {
         match mode {
             #[cfg(feature = "lua55")]
             GcMode::Incremental(params) => unsafe {
-                if let Some(v) = params.pause {
-                    ffi::lua_gc(state, ffi::LUA_GCPARAM, ffi::LUA_GCPPAUSE, v);
-                }
-                if let Some(v) = params.step_multiplier {
-                    ffi::lua_gc(state, ffi::LUA_GCPARAM, ffi::LUA_GCPSTEPMUL, v);
-                }
-                if let Some(v) = params.step_size {
-                    ffi::lua_gc(state, ffi::LUA_GCPARAM, ffi::LUA_GCPSTEPSIZE, v);
-                }
+                Self::apply_gc_parameters(state, [
+                    (ffi::LUA_GCPPAUSE, params.pause),
+                    (ffi::LUA_GCPSTEPMUL, params.step_multiplier),
+                    (ffi::LUA_GCPSTEPSIZE, params.step_size),
+                ]);
                 match ffi::lua_gc(state, ffi::LUA_GCINC) {
                     ffi::LUA_GCGEN => GcMode::Generational(GcGenParams::default()),
                     _ => GcMode::Incremental(GcIncParams::default()),
@@ -1319,15 +1315,11 @@ impl Lua {
 
             #[cfg(feature = "lua55")]
             GcMode::Generational(params) => unsafe {
-                if let Some(v) = params.minor_multiplier {
-                    ffi::lua_gc(state, ffi::LUA_GCPARAM, ffi::LUA_GCPMINORMUL, v);
-                }
-                if let Some(v) = params.minor_to_major {
-                    ffi::lua_gc(state, ffi::LUA_GCPARAM, ffi::LUA_GCPMINORMAJOR, v);
-                }
-                if let Some(v) = params.major_to_minor {
-                    ffi::lua_gc(state, ffi::LUA_GCPARAM, ffi::LUA_GCPMAJORMINOR, v);
-                }
+                Self::apply_gc_parameters(state, [
+                    (ffi::LUA_GCPMINORMUL, params.minor_multiplier),
+                    (ffi::LUA_GCPMINORMAJOR, params.minor_to_major),
+                    (ffi::LUA_GCPMAJORMINOR, params.major_to_minor),
+                ]);
                 match ffi::lua_gc(state, ffi::LUA_GCGEN) {
                     ffi::LUA_GCINC => GcMode::Incremental(GcIncParams::default()),
                     _ => GcMode::Generational(GcGenParams::default()),
@@ -1342,6 +1334,15 @@ impl Lua {
                     _ => GcMode::Generational(GcGenParams::default()),
                 }
             },
+        }
+    }
+
+    #[cfg(feature = "lua55")]
+    unsafe fn apply_gc_parameters(state: *mut ffi::lua_State, params: [(c_int, Option<c_int>); 3]) {
+        for (parameter, value) in params {
+            if let Some(value) = value {
+                ffi::lua_gc(state, ffi::LUA_GCPARAM, parameter, value);
+            }
         }
     }
 

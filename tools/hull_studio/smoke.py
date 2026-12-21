@@ -178,17 +178,33 @@ def authored_definition():
             "provenance": {"source": "Independent release smoke fixture"}}
 
 
+def check_native_export(validator, folder, authored_path, authored_export, timeout):
+    target = folder / "standalone-authored.json"
+    argv = [sys.executable, "-B", str(STUDIO), "--validator", str(validator),
+            "--definition", str(authored_path), "--export", target.name]
+    result = subprocess.run(argv, cwd=folder, capture_output=True, timeout=timeout, check=False)
+    require(result.returncode == 0 and target.read_bytes() == authored_export,
+            f"Standalone export differs from the validated HTTP export: {result.stderr!r}")
+    outside = folder.parent / "outside-studio.json"
+    original = b"another directory owns this file"
+    outside.write_bytes(original)
+    argv[-1] = "../" + outside.name
+    result = subprocess.run(argv, cwd=folder, capture_output=True, timeout=timeout, check=False)
+    require(result.returncode != 0 and outside.read_bytes() == original,
+            "Standalone relative export traversed outside its working directory")
+
+
 def check_rejected_export(validator, folder, invalid, timeout):
     definition = folder / "invalid-definition.json"
     definition.write_bytes(encode(invalid))
     target = folder / "invalid-export.json"
     args = [sys.executable, "-B", str(STUDIO), "--validator", str(validator),
-            "--definition", str(definition), "--export", str(target), "--no-browser"]
-    result = subprocess.run(args, cwd=ROOT, capture_output=True, timeout=timeout, check=False)
+            "--definition", str(definition), "--export", target.name, "--no-browser"]
+    result = subprocess.run(args, cwd=folder, capture_output=True, timeout=timeout, check=False)
     require(result.returncode != 0 and not target.exists(), "Invalid standalone export created a package")
     preserved = b"existing content must survive a rejected export\n"
     target.write_bytes(preserved)
-    result = subprocess.run(args, cwd=ROOT, capture_output=True, timeout=timeout, check=False)
+    result = subprocess.run(args, cwd=folder, capture_output=True, timeout=timeout, check=False)
     require(result.returncode != 0 and target.read_bytes() == preserved, "Invalid standalone export overwrote existing content")
 
 
@@ -227,6 +243,7 @@ def smoke(validator, timeout):
             initial_export = export(port, authored, timeout)
             require(parse(initial_export) == package, "Initial export differs from validated package")
             require(export(port, authored, timeout) == initial_export, "Repeat authored export changed content")
+            check_native_export(validator, authored_server, authored_path, initial_export, timeout)
 
             changed = deepcopy(package)
             changed["metresPerUnit"] = 2

@@ -286,6 +286,30 @@ class StudioRequest(BaseHTTPRequestHandler):
         self.respond(200, encode({"package": package, "report": report}))
 
 
+def export_destination(raw):
+    requested = Path(raw)
+    if not requested.name or ".." in requested.parts:
+        raise argparse.ArgumentTypeError("Studio export requires a file path without parent traversal")
+    try:
+        if requested.is_absolute():
+            # macOS exposes its system temporary directory through /var.
+            scratch = Path(tempfile.gettempdir())
+            if requested.is_relative_to(scratch):
+                requested = scratch.resolve(strict=True) / requested.relative_to(scratch)
+            root = requested.parent
+        else:
+            root = Path.cwd()
+            requested = root / requested
+        destination = requested.resolve()
+        if not destination.is_relative_to(root) or destination != requested:
+            raise argparse.ArgumentTypeError("Studio export refuses symbolic links and directory redirects")
+    except (RuntimeError, OSError) as error:
+        raise argparse.ArgumentTypeError("Studio export requires an existing local output directory") from error
+    if not destination.parent.is_dir() or (destination.exists() and not destination.is_file()):
+        raise argparse.ArgumentTypeError("Studio export requires a file path in an existing directory")
+    return destination
+
+
 def export_package(parser, sample, validator, destination):
     try:
         definition = flight_export_definition(parse(sample))
@@ -330,7 +354,8 @@ def main():
         help="Open a local definition in place of Peregrine Mk III",
     )
     parser.add_argument(
-        "--export", type=Path, help="Validate and export without opening the editor"
+        "--export", type=export_destination,
+        help="Validate and export to a local file without opening the editor",
     )
     parser.add_argument("--port", type=int, default=0)
     parser.add_argument("--no-browser", action="store_true")

@@ -1,5 +1,5 @@
 {
-  "patchSHA256": "630604413fa4d03390f92ddc37e18e74bde90791e7373c1f51cb4a464a297c1c",
+  "patchSHA256": "74d5770b8946d2321a809d980614614fe1a089a87030400a448c66de29cef1e0",
   "packages": [
     {
       "name": "mlua",
@@ -201,7 +201,7 @@
         {
           "path": "crates/meridian-missions/vendor/mlua/src/state/raw.rs",
           "upstreamArchivePath": "src/state/raw.rs",
-          "sha256": "e69bc44e9b7f2f34aa83d5eef3d876f66d0bc5a42681ef8c3ad8f46c439292d2",
+          "sha256": "d09420d628b7e4a11a85afcc4e68d4270d7242cc60557057c7f4291e00800ea0",
           "upstreamSHA256": "008784d13003e50372a3066ad24cf2444b593f74ff6b2e23d1b953bcb8ff7687",
           "classification": "MAINTAINED_PATCHED_SOURCE",
           "rust": true
@@ -217,7 +217,7 @@
         {
           "path": "crates/meridian-missions/vendor/mlua/src/state.rs",
           "upstreamArchivePath": "src/state.rs",
-          "sha256": "6843eb6205d9812bce32e2b3b109c92c201e63cb3c0ad03c08cea39dd1939922",
+          "sha256": "535fd80059782140471d09dc758b3e8cd6a113f0bae6db33bfb9533ffbac6039",
           "upstreamSHA256": "b89470171fb6f45711ca68602b4460119e988563fef0201038e17708bf545fe7",
           "classification": "MAINTAINED_PATCHED_SOURCE",
           "rust": true

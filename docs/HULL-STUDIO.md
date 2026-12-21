@@ -63,6 +63,8 @@ exporting in the terminal produces inline data. To export in the terminal:
 python3 tools/hull_studio/studio.py --definition ship.json --export ship.hull.json
 ```
 
+Relative exports stay within the current directory. To export elsewhere, specify an absolute file path in an existing directory. Studio refuses parent traversal and symbolic links in output paths.
+
 To select an already built validator, pass `--validator PATH`.
 
 ## Standalone desktop build

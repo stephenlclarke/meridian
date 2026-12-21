@@ -177,6 +177,24 @@ class HullStudioTests(unittest.TestCase):
             self.assertEqual(destination.read_bytes(), definitions.encode(package))
             self.assertEqual(list(destination.parent.iterdir()), [destination])
 
+    def test_cli_export_refuses_parent_traversal_links_and_non_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            target = root / "keep.json"
+            target.write_bytes(b"existing")
+            output = root / "output"
+            output.mkdir()
+            link = root / "linked.json"
+            link.symlink_to(target)
+            redirected = root / "redirected"
+            redirected.symlink_to(output, target_is_directory=True)
+            for requested in ("../keep.json", link, redirected / "new.json", output):
+                with self.subTest(requested=requested):
+                    with self.assertRaises(studio.argparse.ArgumentTypeError):
+                        studio.export_destination(requested)
+            self.assertEqual(target.read_bytes(), b"existing")
+            self.assertEqual(list(output.iterdir()), [])
+
     def test_nearest_sample_uses_face_interiors_and_respects_scale(self):
         face = [[0, 0, 0], [4, 0, 0], [0, 4, 0]]
         for query, expected in [
