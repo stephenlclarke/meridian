@@ -212,7 +212,7 @@ class HullStudioTests(unittest.TestCase):
                     studio.export_destination(requested)
 
     @unittest.skipUnless(os.name == "nt", "Requires Windows short filenames")
-    def test_cli_replaces_an_existing_windows_short_name_without_renaming_the_file(self):
+    def test_cli_refuses_to_replace_existing_exports_through_a_windows_short_name(self):
         import ctypes
         from ctypes import wintypes
 
@@ -225,17 +225,19 @@ class HullStudioTests(unittest.TestCase):
             result.write_bytes(b"previous export")
             size = short_path(os.fspath(result), None, 0)
             if not size:
-                raise ctypes.WinError()
+                raise ctypes.WinError(ctypes.get_last_error())
             buffer = ctypes.create_unicode_buffer(size)
             if not short_path(os.fspath(result), buffer, size):
-                raise ctypes.WinError()
+                raise ctypes.WinError(ctypes.get_last_error())
             alias = Path(buffer.value)
             if alias.name == result.name:
                 self.skipTest("The volume does not generate short names")
             checked = studio.export_destination(alias)
             with studio.open_export_directory(checked.parent) as directory:
-                studio.write_export(checked, directory, b"new export")
-            self.assertEqual(result.read_bytes(), b"new export")
+                with self.assertRaisesRegex(ValueError, "existing export file's full name"):
+                    studio.write_export(checked, directory, b"new export")
+            self.assertEqual(alias.read_bytes(), b"previous export")
+            self.assertEqual(result.read_bytes(), b"previous export")
             self.assertEqual(list(root.iterdir()), [result])
 
     def test_cli_export_refuses_links(self):

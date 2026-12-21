@@ -58,7 +58,10 @@ case "${COVERAGE_SCHEDULE:?}" in
     if (( rust_status || python_status )); then
       exit 1
     fi
-    mv "$work"/.coverage.* .
+    for shard in "$work"/.coverage.*; do
+      filename=${shard##*/}
+      mv -- "$shard" "${COVERAGE_FILE:-.coverage}.${filename#.coverage.}"
+    done
     ;;
   serial)
     run_rust_suite
@@ -71,6 +74,8 @@ case "${COVERAGE_SCHEDULE:?}" in
 esac
 
 "$PYTHON" -m coverage combine
-cp .coverage coverage/python-coverage.data
+if [[ ! "${COVERAGE_FILE:-.coverage}" -ef coverage/python-coverage.data ]]; then
+  cp -- "${COVERAGE_FILE:-.coverage}" coverage/python-coverage.data
+fi
 "$PYTHON" -m coverage xml -o coverage/python.xml
 "$PYTHON" -m coverage report tools/measure_goshawk_surface_fit.py

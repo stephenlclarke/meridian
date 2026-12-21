@@ -19,6 +19,7 @@ OPEN_EXISTING = 1  # NtCreateFile disposition
 CREATE_NEW = 2
 OPEN_REPARSE_POINT = 0x00200000
 SYNCHRONOUS_NONALERT = 0x20
+VOLUME_NAME_NONE = 0x04
 
 
 class UnicodeString(c.Structure):
@@ -111,7 +112,7 @@ def open_child(parent, name, access, sharing, disposition=OPEN_EXISTING):
 def is_directory(handle):
     info = AttributeTag()
     if not get_info(handle, 9, c.byref(info), c.sizeof(info)):  # FileAttributeTagInfo
-        raise c.WinError()
+        raise c.WinError(c.get_last_error())
     if info.attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
         raise ValueError("Studio export refuses symbolic links and directory redirects")
     return bool(info.attributes & stat.FILE_ATTRIBUTE_DIRECTORY)
@@ -127,7 +128,7 @@ def open_directory(path):
             None, 3, 0x02000000 | OPEN_REPARSE_POINT, None,
         )
         if handle == c.c_void_p(-1).value:
-            raise c.WinError()
+            raise c.WinError(c.get_last_error())
         handles.callback(close, handle)
         if not is_directory(handle):
             raise ValueError("Studio export requires an output directory")
@@ -153,13 +154,13 @@ def rename_file(file, parent, name):
 
 
 def existing_name(file):
-    size = get_final_path(file, None, 0, 0)  # Normalised name, including expansion of any short alias.
+    size = get_final_path(file, None, 0, VOLUME_NAME_NONE)
     if not size:
-        raise c.WinError()
+        raise c.WinError(c.get_last_error())
     buffer = c.create_unicode_buffer(size)
-    length = get_final_path(file, buffer, size, 0)
+    length = get_final_path(file, buffer, size, VOLUME_NAME_NONE)
     if not length:
-        raise c.WinError()
+        raise c.WinError(c.get_last_error())
     if length >= size:
         raise OSError("Studio export name changed during validation")
     return PureWindowsPath(buffer.value).name
@@ -174,7 +175,8 @@ def publish(parent, temporary, target, payload):
         try:
             if is_directory(existing):
                 raise ValueError("Studio export refuses to replace a directory")
-            target = existing_name(existing)
+            if PureWindowsPath(existing_name(existing)) != PureWindowsPath(target):
+                raise ValueError("Use the existing export file's full name to replace it")
         finally:
             close(existing)
 
@@ -182,7 +184,7 @@ def publish(parent, temporary, target, payload):
     try:
         written = w.DWORD()
         if not write_file(file, payload, len(payload), c.byref(written), None) or not flush(file):
-            raise c.WinError()
+            raise c.WinError(c.get_last_error())
         if written.value != len(payload):
             raise OSError("Incomplete Studio export write")
         rename_file(file, parent, target)

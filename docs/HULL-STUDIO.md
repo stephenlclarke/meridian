@@ -65,6 +65,8 @@ python3 tools/hull_studio/studio.py --definition ship.json --export ship.hull.js
 
 Relative exports stay within the current directory. To export elsewhere, specify an absolute file path in an existing directory. Studio refuses parent traversal and symbolic links in output paths. It keeps the output directory open during validation and writes the result there only after validation passes.
 
+On Windows, use the full filename to replace an existing export with a DOS short alias.
+
 To select an already built validator, pass `--validator PATH`.
 
 ## Standalone desktop build

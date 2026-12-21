@@ -219,6 +219,27 @@ jobs:
           COVERAGE_FILE: coverage/python-combined.data
         run: |
           python -B -m coverage combine --keep coverage/python-coverage.data coverage/windows-studio.data
+          python -B - <<'PYTHON'
+          import os
+          from pathlib import PureWindowsPath
+          from coverage import CoverageData
+
+          combined = CoverageData(os.environ['COVERAGE_FILE'])
+          combined.read()
+          studio = 'tools/hull_studio/studio.py'
+          required = {
+              'coverage/python-coverage.data': (studio,),
+              'coverage/windows-studio.data': (studio, 'tools/hull_studio/windows_export.py'),
+          }
+          for report, sources in required.items():
+              data = CoverageData(report)
+              data.read()
+              by_source = {PureWindowsPath(path).as_posix(): path for path in data.measured_files()}
+              for source in sources:
+                  original = set(data.lines(by_source[source]) or []) if source in by_source else set()
+                  if not original or not original.issubset(combined.lines(source) or []):
+                      raise SystemExit(f'{report} did not contribute its native coverage for {source}')
+          PYTHON
           python -B -m coverage xml -o coverage/python-combined.xml
           python -B tools/coverage_paths.py --root . --input coverage/python-combined.xml --output coverage/python-sonar.xml
       - name: Verify effective Sonar new-code policy
