@@ -69,6 +69,13 @@ jobs:
         if: needs.changes.outputs.meridian_docs_only != 'true'
         with:
           persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os == 'Windows'
+        with:
+          python-version: '3.11'
+      - name: Test Studio on its minimum supported Windows Python version
+        if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os == 'Windows'
+        run: python -B -m unittest tools.test_hull_studio -v
       # Coverage reports already runs the full Python suite on Linux.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os != 'Linux'
@@ -81,15 +88,19 @@ jobs:
       - name: Measure native Windows Studio exports
         if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os == 'Windows'
         shell: bash
+        env:
+          COVERAGE_FILE: coverage/windows-studio.data
         run: |
           mkdir -p coverage
           python -B -m coverage run -m unittest tools.test_hull_studio -v
-          python -B -m coverage xml --include='*/windows_export.py' -o coverage/windows-studio.xml
+          python -B -m coverage xml --include='*/hull_studio/studio.py,*/windows_export.py' -o coverage/windows-studio.xml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os == 'Windows'
         with:
           name: windows-studio-coverage
-          path: coverage/windows-studio.xml
+          path: |
+            coverage/windows-studio.data
+            coverage/windows-studio.xml
           if-no-files-found: error
       - name: Install Linux window dependencies
         if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os == 'Linux'
@@ -197,10 +208,19 @@ jobs:
           path: coverage/
       - name: Install pinned Rust toolchain
         run: rustup toolchain install 1.99.0 --profile minimal
-      - name: Bind coverage paths across Cargo analysis modules
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Install the pinned Python coverage reader
         run: |
-          make coverage-paths
-          python3 -B tools/coverage_paths.py --root . --input coverage/windows-studio.xml --output coverage/windows-studio-sonar.xml
+          python -m pip install --require-hashes --only-binary :all: -r .github/requirements-python-coverage.txt
+      - name: Bind coverage paths across Cargo analysis modules
+        env:
+          COVERAGE_FILE: coverage/python-combined.data
+        run: |
+          python -B -m coverage combine --keep coverage/python-coverage.data coverage/windows-studio.data
+          python -B -m coverage xml -o coverage/python-combined.xml
+          python -B tools/coverage_paths.py --root . --input coverage/python-combined.xml --output coverage/python-sonar.xml
       - name: Verify effective Sonar new-code policy
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -229,7 +249,7 @@ jobs:
             -Dsonar.qualitygate.wait=true
             -Dsonar.scanner.responseTimeout=300
             -Dsonar.scanner.socketTimeout=300
-            -Dsonar.python.coverage.reportPaths=${{ github.workspace }}/coverage/python-sonar.xml,${{ github.workspace }}/coverage/windows-studio-sonar.xml
+            -Dsonar.python.coverage.reportPaths=${{ github.workspace }}/coverage/python-sonar.xml
             -Dsonar.javascript.lcov.reportPaths=${{ github.workspace }}/coverage/hull-studio.lcov
             -Dsonar.coverageReportPaths=${{ github.workspace }}/coverage/branding-sonar.xml
             -Dsonar.rust.lcov.reportPaths=${{ github.workspace }}/coverage/lcov.info

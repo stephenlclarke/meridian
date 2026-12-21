@@ -1,0 +1,6 @@
+# CPython 3.13 coverage wheels for Linux x64/arm64, macOS arm64 and Windows x64.
+coverage==7.17.3 \
+    --hash=sha256:222bc51858b0f64cb15d51380541712f8d5dc9bb5ce4fd9828bf466503d6debb \
+    --hash=sha256:39c063c038b710e0bca3afd4997ccee680674bece468fac13cb8aee9af530d31 \
+    --hash=sha256:49fff24117050f1784447ae8181e75a78b01cfef4b6a8ccba676d466d1d68d9b \
+    --hash=sha256:8a0aef07b2eaeee9d82ca62241d5c6586aed5dd729300507d2d3f612588c2634

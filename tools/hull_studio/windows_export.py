@@ -3,6 +3,8 @@
 from contextlib import contextmanager, ExitStack
 import ctypes as c
 from ctypes import wintypes as w
+import os
+from pathlib import PureWindowsPath
 import stat
 
 
@@ -70,6 +72,14 @@ nt_set_info = bind(ntdll, "NtSetInformationFile", w.LONG,
 win_error_code = bind(ntdll, "RtlNtStatusToDosError", w.ULONG, w.LONG)
 
 
+def reserved_filename(name):
+    is_reserved = getattr(os.path, "isreserved", None)
+    if is_reserved is not None:
+        return is_reserved(name)
+    return (PureWindowsPath(name).is_reserved() or name.endswith((".", " "))
+            or any(ord(character) < 32 or character in '\\/:*?"<>|' for character in name))
+
+
 def check_path_components(path):
     # Short DOS names can resolve to different spellings without redirecting.
     for component in (*reversed(path.parents), path):
@@ -82,7 +92,7 @@ def check_path_components(path):
 
 
 def open_child(parent, name, access, sharing, disposition=OPEN_EXISTING):
-    data = name.encode("utf-16-le")
+    data = name.encode("utf-16-le", errors="surrogatepass")
     name_buffer = c.create_string_buffer(data + b"\0\0")
     name_info = UnicodeString(len(data), len(data) + 2, c.cast(name_buffer, w.LPWSTR))
     attributes = ObjectAttributes(c.sizeof(ObjectAttributes), parent, c.pointer(name_info), 0x40, None, None)
@@ -129,7 +139,7 @@ def open_directory(path):
 
 
 def rename_file(file, parent, name):
-    encoded = name.encode("utf-16-le")
+    encoded = name.encode("utf-16-le", errors="surrogatepass")
     offset = RenameInformation.name.offset
     data = c.create_string_buffer(max(c.sizeof(RenameInformation), offset + len(encoded) + 2))
     information = RenameInformation.from_buffer(data)
