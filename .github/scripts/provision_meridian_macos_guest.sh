@@ -71,6 +71,11 @@ sudo -n -u "$account" tar -xf "$scratch/runner.tar.gz" -C "$home/actions-runner"
 sudo -n ln -sfn "$home/actions-runner/externals/node24/bin/node" "$prefix/bin/node"
 sudo -n -u "$account" /bin/test -x "$prefix/bin/node"
 
+agent_release=https://github.com/openai/tart-guest-agent/releases/download/v0.16.0/tart-guest-agent-darwin-all.tar.gz
+download "$agent_release" "$scratch/guest-agent.tar.gz" eba1075696c9ef92fd9da6a7d66e2fcaf999f12ea313d83630dea994cfbc459d
+tar -xf "$scratch/guest-agent.tar.gz" -C "$scratch" tart-guest-agent
+sudo -n install -m 0555 "$scratch/tart-guest-agent" "$prefix/bin/tart-guest-agent"
+
 rustup_url=https://static.rust-lang.org/rustup/dist/aarch64-apple-darwin/rustup-init
 digest=$(curl --proto '=https' -fLsS --retry 3 "$rustup_url.sha256" | cut -d ' ' -f 1)
 download "$rustup_url" "$scratch/rustup-init" "$digest"
@@ -139,8 +144,11 @@ prepare_guest() {
   fi
 }
 if [[ "$#" -eq 1 && "$1" == --prepare ]]; then
+  rpc=$(launchctl print system/com.stephenclarke.meridian-guest-rpc)
+  grep -Fq 'program = /opt/meridian-ci/bin/tart-guest-agent' <<< "$rpc"
+  [[ "$(/opt/meridian-ci/bin/tart-guest-agent --version)" == 'tart-guest-agent version 0.16.0'* ]]
   prepare_guest
-  printf '%s\n' meridian-admission-v4
+  printf '%s\n' meridian-admission-v5
   exit 0
 fi
 test "$#" -eq 4
@@ -170,7 +178,7 @@ sudo -n tee "$daemon" >/dev/null <<'PLIST'
   <key>Label</key><string>com.stephenclarke.meridian-guest-rpc</string>
   <key>ProgramArguments</key>
   <array>
-    <string>/opt/homebrew/bin/tart-guest-agent</string>
+    <string>/opt/meridian-ci/bin/tart-guest-agent</string>
     <string>--run-rpc</string>
   </array>
   <key>RunAtLoad</key><true/>
