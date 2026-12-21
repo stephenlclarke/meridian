@@ -108,6 +108,14 @@ class MacBookRunnerAdmissionTests(unittest.TestCase):
                 runner.wait_for_guest("tart", "meridian-job", vm)
             runner.wait_for_guest("tart", "meridian-job", vm)
 
+    def test_allows_only_a_short_exit_grace_after_cancellation(self):
+        worker = Mock()
+        worker.wait.side_effect = subprocess.TimeoutExpired("tart", 15)
+        selected = runner.Job(10, 2, 30, "a" * 40, "pull_request")
+        with patch.object(runner, "github", return_value={"status": "completed", "conclusion": "cancelled"}):
+            runner.wait_for_completion(worker, selected)
+        self.assertEqual([call.kwargs["timeout"] for call in worker.wait.call_args_list], [15, 30])
+
     def test_cleanup_recovers_registration_by_exact_name(self):
         name = "meridian-job-10-2-1234abcd"
         registry = [{"name": name, "id": 22}, {"name": "another-runner", "id": 23}]

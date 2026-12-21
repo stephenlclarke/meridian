@@ -30,6 +30,18 @@ if ! id "$account" >/dev/null 2>&1; then
 fi
 sudo -n install -d -o "$account" -g staff -m 0700 "$home" "$home/actions-runner"
 sudo -n install -d -o root -m 0755 "$prefix" "$prefix/bin" "$prefix/python"
+
+sudo -n tee "$prefix/bin/seal-guest" >/dev/null <<'SEAL'
+#!/bin/bash
+set -euo pipefail
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+# Disable the public bootstrap login shipped with the Cirrus base image.
+pwpolicy -u admin -disableuser >/dev/null
+defaults delete /Library/Preferences/com.apple.loginwindow autoLoginUser 2>/dev/null || true
+rm -f /etc/kcpassword
+SEAL
+sudo -n chmod 0555 "$prefix/bin/seal-guest"
+
 if sudo -n -u "$account" sudo -n true 2>/dev/null; then
   echo 'The guest runner account must be a standard user.' >&2
   exit 1
@@ -110,13 +122,15 @@ sudo -n tee "$prefix/bin/run-job" >/dev/null <<'RUN'
 #!/bin/bash
 set -euo pipefail
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
-if [[ "$#" -eq 1 && "$1" == --admission-version ]]; then
-  printf '%s\n' meridian-admission-v2
+if [[ "$#" -eq 1 && "$1" == --prepare ]]; then
+  /opt/meridian-ci/bin/seal-guest
+  printf '%s\n' meridian-admission-v3
   exit 0
 fi
 test "$#" -eq 4
 [[ "$1" =~ ^[0-9]+$ && "$2" =~ ^[0-9]+$ && "$3" =~ ^[0-9a-f]{40}$ ]]
 [[ "$4" == push || "$4" == pull_request ]]
+/opt/meridian-ci/bin/seal-guest
 umask 022
 printf '%s %s %s %s\n' "$1" "$2" "$3" "$4" > /opt/meridian-ci/expected-job
 exec /usr/bin/sudo -n -u meridianci /usr/bin/env -i \

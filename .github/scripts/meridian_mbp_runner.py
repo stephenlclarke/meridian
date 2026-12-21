@@ -22,7 +22,7 @@ REPO_ID = 1458978069
 OWNER_ID = 22142777
 WORKFLOW_ID = 419431121
 BASE = "meridian-ci-base"
-ADMISSION_VERSION = "meridian-admission-v2"
+ADMISSION_VERSION = "meridian-admission-v3"
 JOB_NAME = "Rust (macos-latest)"
 LABELS = {"self-hosted", "macos", "arm64", "meridian-mbp"}
 SERVICE_PATH = "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
@@ -146,8 +146,8 @@ def wait_for_guest(tart, name, vm):
             continue
         try:
             version = subprocess.check_output(
-                [tart, "exec", name, "/opt/meridian-ci/bin/run-job", "--admission-version"],
-                timeout=10, text=True, stderr=subprocess.DEVNULL,
+                [tart, "exec", name, "/usr/bin/sudo", "-n", "/opt/meridian-ci/bin/run-job", "--prepare"],
+                timeout=20, text=True, stderr=subprocess.DEVNULL,
             )
         except subprocess.CalledProcessError as error:
             raise RuntimeError("Reprovision the macOS base before registering a runner.") from error
@@ -165,8 +165,7 @@ def listen(tart, name, job, runner_id, registration):
         worker.stdin.write(registration + "\n")
         worker.stdin.close()
         wait_for_assignment(worker, job, runner_id)
-        if worker.wait(timeout=10800) != 0:
-            raise RuntimeError("The macOS runner exited with an error.")
+        wait_for_completion(worker, job)
     finally:
         if worker.poll() is None:
             worker.kill()
@@ -194,6 +193,29 @@ def wait_for_assignment(worker, job, runner_id):
     if unknown:
         raise RuntimeError("The assignment deadline passed while GitHub job status was unavailable.")
     raise RuntimeError("GitHub did not assign the approved macOS job to its VM.")
+
+
+def wait_for_completion(worker, job):
+    deadline = time.monotonic() + 10800
+    while time.monotonic() < deadline:
+        try:
+            status = worker.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            try:
+                row = github(f"actions/jobs/{job.job}")
+            except (subprocess.SubprocessError, OSError):
+                continue
+            if row["status"] != "completed":
+                continue
+            try:
+                worker.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                log("GitHub completed the job but the worker did not exit. Removing its VM.")
+            return
+        if status != 0:
+            raise RuntimeError("The macOS runner exited with an error.")
+        return
+    raise RuntimeError("The macOS runner exceeded its three-hour job deadline.")
 
 
 def softnet_environment():
