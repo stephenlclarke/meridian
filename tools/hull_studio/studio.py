@@ -1,8 +1,10 @@
 """Edit, validate and export Meridian ship definitions on this computer."""
 
 import argparse
+from contextlib import contextmanager, ExitStack
 import json
 import os
+import stat
 import subprocess
 import sys
 import tempfile
@@ -11,6 +13,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 from definitions import ROOT, encode, local_definition, parse, prepare, reference_bytes
 from fit import fit_report
@@ -292,10 +295,9 @@ def export_destination(raw):
         raise argparse.ArgumentTypeError("Studio export requires a file path without parent traversal")
     try:
         if requested.is_absolute():
-            # macOS exposes its system temporary directory through /var.
-            scratch = Path(tempfile.gettempdir())
-            if requested.is_relative_to(scratch):
-                requested = scratch.resolve(strict=True) / requested.relative_to(scratch)
+            # Recognise the macOS system alias without trusting TMPDIR.
+            if sys.platform == "darwin" and requested.is_relative_to("/var/folders"):
+                requested = Path("/private") / requested.relative_to("/")
             root = requested.parent
         else:
             root = Path.cwd()
@@ -310,27 +312,94 @@ def export_destination(raw):
     return destination
 
 
+@contextmanager
+def keep_windows_export_directory(parent):
+    from ctypes import WinDLL, WinError, c_void_p
+    from ctypes import wintypes
+
+    kernel = WinDLL("kernel32", use_last_error=True)
+    open_directory = kernel.CreateFileW
+    open_directory.argtypes = (
+        wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, c_void_p,
+        wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE,
+    )
+    open_directory.restype = wintypes.HANDLE
+    close = kernel.CloseHandle
+    close.argtypes = (wintypes.HANDLE,)
+    close.restype = wintypes.BOOL
+    share_read = 1  # Keep each component from being renamed or changed into a reparse point.
+    open_existing = 3
+    directory_without_following_reparse = 0x02200000  # BACKUP_SEMANTICS | OPEN_REPARSE_POINT
+
+    with ExitStack() as handles:
+        for directory in (*reversed(parent.parents), parent):
+            handle = open_directory(
+                os.fspath(directory), 0, share_read, None,
+                open_existing, directory_without_following_reparse, None,
+            )
+            if handle == c_void_p(-1).value:
+                raise WinError()
+            handles.callback(close, handle)
+            if directory.lstat().st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                raise ValueError("Studio export refuses directory redirects")
+        yield None
+
+
+@contextmanager
+def open_export_directory(parent):
+    if os.name == "nt":
+        with keep_windows_export_directory(parent) as directory:
+            yield directory
+        return
+
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    descriptor = os.open(parent.anchor, flags)
+    try:
+        for part in parent.parts[1:]:
+            child = os.open(part, flags, dir_fd=descriptor)
+            os.close(descriptor)
+            descriptor = child
+        yield descriptor
+    finally:
+        os.close(descriptor)
+
+
+def write_export(destination, directory, payload):
+    temporary = f".meridian-{uuid4().hex}.tmp"
+    target = destination.name
+    if directory is None:
+        temporary = destination.with_name(temporary)
+        target = destination
+    try:
+        existing = os.stat(target, dir_fd=directory, follow_symlinks=False)
+    except FileNotFoundError:
+        pass
+    else:
+        if not stat.S_ISREG(existing.st_mode):
+            raise ValueError("Studio export refuses to replace a symbolic link or non-file")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+    descriptor = os.open(temporary, flags, mode=0o600, dir_fd=directory)
+    try:
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, target, src_dir_fd=directory, dst_dir_fd=directory)
+    finally:
+        try:
+            os.unlink(temporary, dir_fd=directory)
+        except FileNotFoundError:
+            pass
+
+
 def export_package(parser, sample, validator, destination):
     try:
         definition = flight_export_definition(parse(sample))
     except ValueError as error:
         parser.error(str(error))
-    package, report = build(definition, validator)
-    with tempfile.NamedTemporaryFile(
-        dir=destination.parent, delete=False
-    ) as stream:
-        temporary = Path(stream.name)
-        try:
-            stream.write(encode(package))
-            stream.flush()
-            os.fsync(stream.fileno())
-        except BaseException:
-            temporary.unlink(missing_ok=True)
-            raise
-    try:
-        os.replace(temporary, destination)
-    finally:
-        temporary.unlink(missing_ok=True)
+    with open_export_directory(destination.parent) as directory:
+        package, report = build(definition, validator)
+        write_export(destination, directory, encode(package))
     print(json.dumps(report))
 
 

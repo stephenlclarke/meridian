@@ -206,8 +206,37 @@ class HullStudioTests(unittest.TestCase):
                 with self.subTest(requested=requested):
                     with self.assertRaises(studio.argparse.ArgumentTypeError):
                         studio.export_destination(requested)
+            with mock.patch.object(studio.tempfile, "gettempdir", return_value=os.fspath(redirected)):
+                with self.assertRaises(studio.argparse.ArgumentTypeError):
+                    studio.export_destination(redirected / "new.json")
             self.assertEqual(target.read_bytes(), b"existing")
             self.assertEqual(list(output.iterdir()), [])
+
+    def test_cli_export_writes_only_to_the_opened_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            output = root / "output"
+            output.mkdir()
+            moved = root / "moved"
+            result = output / "result.json"
+            package = definitions.prepare(sample())
+
+            def build_during_move(*_):
+                if os.name == "nt":
+                    with self.assertRaises(PermissionError):
+                        output.rename(moved)
+                else:
+                    output.rename(moved)
+                    output.mkdir()
+                return package, {"valid": True}
+
+            with mock.patch.object(studio, "build", side_effect=build_during_move), mock.patch("builtins.print"):
+                studio.export_package(None, definitions.encode(sample()), root / "validator", result)
+            published = result if os.name == "nt" else moved / result.name
+            self.assertEqual(published.read_bytes(), definitions.encode(package))
+            self.assertEqual(list(published.parent.iterdir()), [published])
+            if os.name != "nt":
+                self.assertEqual(list(output.iterdir()), [])
 
     def test_nearest_sample_uses_face_interiors_and_respects_scale(self):
         face = [[0, 0, 0], [4, 0, 0], [0, 4, 0]]

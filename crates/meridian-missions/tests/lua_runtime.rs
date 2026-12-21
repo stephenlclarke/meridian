@@ -8,20 +8,29 @@ fn lua55_gc_reports_the_previous_mode_with_and_without_parameters() -> mlua::Res
         GcIncParams::default()
             .pause(200)
             .step_multiplier(100)
-            .step_size(13),
+            .step_size(400),
     ));
     let previous = lua.gc_set_mode(GcMode::Generational(
         GcGenParams::default()
             .minor_multiplier(25)
-            .minor_to_major(100)
-            .major_to_minor(50),
+            .minor_to_major(125)
+            .major_to_minor(75),
     ));
     assert!(matches!(previous, GcMode::Incremental(_)));
+    let parameters = || {
+        lua.load(
+            "return collectgarbage('param', 'pause'), collectgarbage('param', 'stepmul'), \
+             collectgarbage('param', 'stepsize'), collectgarbage('param', 'minormul'), \
+             collectgarbage('param', 'minormajor'), collectgarbage('param', 'majorminor')",
+        )
+        .eval::<(i32, i32, i32, i32, i32, i32)>()
+    };
+    assert_eq!(parameters()?, (200, 100, 400, 25, 125, 75));
     let previous = lua.gc_set_mode(GcMode::Incremental(GcIncParams::default()));
     assert!(matches!(previous, GcMode::Generational(_)));
     let previous = lua.gc_set_mode(GcMode::Generational(GcGenParams::default()));
     assert!(matches!(previous, GcMode::Incremental(_)));
-    assert_eq!(lua.load("return 21 * 2").eval::<i32>()?, 42);
+    assert_eq!(parameters()?, (200, 100, 400, 25, 125, 75));
     Ok(())
 }
 
