@@ -3,9 +3,11 @@
 from copy import deepcopy
 import importlib.util
 from pathlib import Path
+import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 entry = Path(__file__).resolve().parents[1] / ".github/scripts/meridian_mbp_runner.py"
@@ -56,12 +58,14 @@ class MacBookRunnerAdmissionTests(unittest.TestCase):
         self.assertTrue(runner.trusted_run(self.run | {"event": "push", "head_branch": "main"}))
 
     def test_queue_requires_the_current_attempt_label(self):
-        replies = [{"workflow_runs": [self.run]}, {"jobs": [self.job]}]
-        with patch.object(runner, "github", side_effect=replies):
+        pages = [[], [{"workflow_runs": []}, {"workflow_runs": [self.run]}]]
+        with patch.object(runner, "github", side_effect=[*pages, {"jobs": [self.job]}]) as api:
             self.assertEqual(runner.queued_job(), runner.Job(10, 2, 30, "a" * 40, "pull_request"))
+            self.assertIn("status=in_progress", api.call_args_list[1].args[0])
+            self.assertTrue(api.call_args_list[1].kwargs["paginate"])
         old_attempt = deepcopy(self.job)
         old_attempt["labels"][-1] = "meridian-10-1"
-        with patch.object(runner, "github", side_effect=[replies[0], {"jobs": [old_attempt]}]):
+        with patch.object(runner, "github", side_effect=[*pages, {"jobs": [old_attempt]}]):
             self.assertIsNone(runner.queued_job())
 
     def test_registration_rejects_weaker_approval_or_a_changed_job(self):
@@ -77,6 +81,39 @@ class MacBookRunnerAdmissionTests(unittest.TestCase):
                     runner.verify_before_registration(selected)
         with patch.object(runner, "github", side_effect=[approval, self.run, self.job]):
             runner.verify_before_registration(selected)
+
+    def test_retries_assignment_and_rejects_another_runner(self):
+        worker = Mock()
+        worker.poll.return_value = None
+        selected = runner.Job(10, 2, 30, "a" * 40, "pull_request")
+        timeout = subprocess.TimeoutExpired("gh", 30)
+        with (patch.object(runner, "github", side_effect=[timeout, {"runner_id": 22}]),
+              patch.object(runner.time, "sleep")):
+            runner.wait_for_assignment(worker, selected, 22)
+        with patch.object(runner, "github", return_value={"runner_id": 23}):
+            with self.assertRaisesRegex(RuntimeError, "did not assign"):
+                runner.wait_for_assignment(worker, selected, 22)
+
+    def test_cleanup_recovers_registration_by_exact_name(self):
+        name = "meridian-job-10-2-1234abcd"
+        registry = [{"name": name, "id": 22}, {"name": "another-runner", "id": 23}]
+        with TemporaryDirectory() as directory:
+            state = Path(directory) / "active.json"
+            runner.write_state(state, {"vm": name})
+            with (patch.object(runner.subprocess, "run") as command,
+                  patch.object(runner.subprocess, "check_output", return_value=b"[]"),
+                  patch.object(runner, "github", side_effect=[{"runners": registry}, {"runners": registry[1:]}])):
+                runner.delete_clone("tart", state)
+                deleted = [call.args[0][-1] for call in command.call_args_list if "DELETE" in call.args[0]]
+                self.assertEqual(deleted, [f"repos/{runner.REPO}/actions/runners/22"])
+            self.assertFalse(state.exists())
+
+    def test_softnet_blocks_public_host_addresses_and_peers(self):
+        output = "en0:\n\tinet 203.0.113.5 netmask 0xffffff00\n\tinet6 fe80::1%en0\n"
+        rules = runner.softnet_block_rules(output).split(",")
+        self.assertIn("out 203.0.113.5/32", rules)
+        self.assertIn("out @host", rules)
+        self.assertIn("out @peers", rules)
 
 
 if __name__ == "__main__":

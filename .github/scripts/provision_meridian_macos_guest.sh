@@ -70,6 +70,12 @@ sudo -n -u "$account" env -i HOME="$home" USER="$account" LOGNAME="$account" PAT
 sudo -n tee "$prefix/bin/verify-job.sh" >/dev/null <<'HOOK'
 #!/bin/bash
 set -euo pipefail
+reject_job() {
+  echo 'Stopping the runner worker before it can execute an unexpected job.' >&2
+  # A failed hook alone still permits steps that run after a failure.
+  /usr/bin/pkill -KILL -x -u "$(/usr/bin/id -u)" Runner.Worker || true
+}
+trap reject_job EXIT
 read -r run attempt revision event < /opt/meridian-ci/expected-job
 if [[ "${GITHUB_REPOSITORY_ID:-}" != 1458978069 || "${GITHUB_JOB:-}" != rust ||
       "${GITHUB_RUN_ID:-}" != "$run" || "${GITHUB_RUN_ATTEMPT:-}" != "$attempt" ||
@@ -91,6 +97,7 @@ if (pull["head"]["sha"] != sys.argv[1] or pull["head"]["repo"]["id"] != 14589780
     raise SystemExit("The pull request does not match the authorised Meridian revision.")
 PY
 fi
+trap - EXIT
 echo 'Meridian guest verified the assigned job.'
 HOOK
 

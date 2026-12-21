@@ -4,12 +4,15 @@
 import argparse
 from dataclasses import dataclass
 from datetime import datetime
+from ipaddress import IPv4Address
 import json
 import os
 from pathlib import Path
 import re
 import secrets
+import shutil
 import signal
+import stat
 import subprocess
 import time
 
@@ -21,7 +24,8 @@ WORKFLOW_ID = 419431121
 BASE = "meridian-ci-base"
 JOB_NAME = "Rust (macos-latest)"
 LABELS = {"self-hosted", "macos", "arm64", "meridian-mbp"}
-NETWORK = "out @host,out 100.64.0.0/10,out 169.254.0.0/16"
+SERVICE_PATH = "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+NETWORK = ("out @host", "out @peers", "out 100.64.0.0/10", "out 169.254.0.0/16")
 
 
 @dataclass(frozen=True)
@@ -41,10 +45,12 @@ def log(message):
     print(f"{datetime.now().astimezone().isoformat(timespec='seconds')} {message}", flush=True)
 
 
-def github(path, data=None):
+def github(path, data=None, paginate=False):
     command = ["/opt/homebrew/bin/gh", "api", f"repos/{REPO}/{path}"]
     if data is not None:
         command += ["--method", "POST", "--input", "-"]
+    if paginate:
+        command += ["--paginate", "--slurp"]
     output = subprocess.check_output(
         command, input=json.dumps(data) if data is not None else None, text=True, timeout=30,
     )
@@ -65,8 +71,11 @@ def trusted_run(run):
 
 
 def queued_job():
-    runs = github(f"actions/workflows/{WORKFLOW_ID}/runs?per_page=50")["workflow_runs"]
-    for run in reversed(runs):
+    runs = {}
+    for status in ("queued", "in_progress"):
+        for page in github(f"actions/workflows/{WORKFLOW_ID}/runs?status={status}&per_page=100", paginate=True):
+            runs.update((run["id"], run) for run in page["workflow_runs"])
+    for run in sorted(runs.values(), key=lambda run: run["id"]):
         if not trusted_run(run):
             continue
         jobs = github(f"actions/runs/{run['id']}/attempts/{run['run_attempt']}/jobs")["jobs"]
@@ -108,15 +117,16 @@ def delete_clone(tart, state):
     vms = json.loads(subprocess.check_output([tart, "list", "--source", "local", "--format", "json"], timeout=30))
     if any(vm["Name"] == name for vm in vms):
         raise RuntimeError(f"Could not delete disposable VM {name}.")
-    if record.get("runner_id") is not None:
-        runner_id = int(record["runner_id"])
+    endpoint = f"actions/runners?name={name}"
+    for runner in github(endpoint)["runners"]:
+        if runner["name"] != name:
+            continue
         subprocess.run(
             ["/opt/homebrew/bin/gh", "api", "--method", "DELETE",
-             f"repos/{REPO}/actions/runners/{runner_id}"], timeout=30, **quiet,
+             f"repos/{REPO}/actions/runners/{int(runner['id'])}"], timeout=30, **quiet,
         )
-        runners = github(f"actions/runners?name={name}")["runners"]
-        if any(runner["id"] == runner_id for runner in runners):
-            raise RuntimeError(f"Could not remove GitHub registration for {name}.")
+    if any(runner["name"] == name for runner in github(endpoint)["runners"]):
+        raise RuntimeError(f"Could not remove GitHub registration for {name}.")
     state.unlink()
     log(f"Deleted disposable VM {name}")
 
@@ -143,44 +153,75 @@ def listen(tart, name, job, runner_id, registration):
     try:
         worker.stdin.write(registration + "\n")
         worker.stdin.close()
-        for _ in range(18):
-            row = github(f"actions/jobs/{job.job}")
-            if row.get("runner_id") == runner_id:
-                if worker.wait(timeout=10800) != 0:
-                    raise RuntimeError("The macOS runner exited with an error.")
-                return
-            if worker.poll() is not None or row["status"] == "completed":
-                break
-            time.sleep(10)
-        raise RuntimeError("GitHub did not assign the approved macOS job to its VM.")
+        wait_for_assignment(worker, job, runner_id)
+        if worker.wait(timeout=10800) != 0:
+            raise RuntimeError("The macOS runner exited with an error.")
     finally:
         if worker.poll() is None:
             worker.kill()
             worker.wait(timeout=20)
 
 
+def wait_for_assignment(worker, job, runner_id):
+    deadline = time.monotonic() + 180
+    unknown = False
+    while time.monotonic() < deadline:
+        try:
+            row = github(f"actions/jobs/{job.job}")
+        except (subprocess.SubprocessError, OSError):
+            unknown = True
+        else:
+            assigned = row.get("runner_id")
+            if assigned == runner_id:
+                return
+            if assigned or row["status"] == "completed":
+                raise RuntimeError("GitHub did not assign the approved macOS job to its VM.")
+            unknown = False
+        if worker.poll() is not None:
+            raise RuntimeError("The runner exited before GitHub confirmed the assigned macOS job.")
+        time.sleep(10)
+    if not unknown:
+        raise RuntimeError("GitHub did not assign the approved macOS job to its VM.")
+    log("GitHub assignment is temporarily unknown. The guest still verifies the job identity.")
+
+
+def softnet_environment():
+    executable = shutil.which("softnet", path=SERVICE_PATH)
+    if executable is None:
+        raise RuntimeError("Softnet is unavailable on the Meridian service PATH.")
+    attributes = Path(executable).stat()
+    if attributes.st_uid != 0 or not attributes.st_mode & stat.S_ISUID:
+        raise RuntimeError("Install Softnet with root ownership and setuid for unattended use.")
+    return os.environ | {"PATH": SERVICE_PATH}
+
+
+def softnet_block_rules(interface_configuration):
+    addresses = {IPv4Address(address) for address in re.findall(r"^\s+inet ([\d.]+)\s", interface_configuration, re.M)}
+    return ",".join((*NETWORK, *(f"out {address}/32" for address in sorted(addresses))))
+
+
 def run_job(tart, state, job):
     verify_before_registration(job)
+    environment = softnet_environment()
+    block_rules = softnet_block_rules(subprocess.check_output(["/sbin/ifconfig", "-a"], text=True, timeout=15))
     name = f"meridian-job-{job.run}-{job.attempt}-{secrets.token_hex(4)}"
-    record = {"vm": name, "runner_id": None}
-    write_state(state, record)
+    write_state(state, {"vm": name})
     vm = None
     try:
         subprocess.run([tart, "clone", BASE, name], check=True, timeout=90)
         vm = subprocess.Popen(
             [tart, "run", "--no-graphics", "--no-audio", "--no-usb-accessories", "--no-clipboard",
-             "--net-softnet", f"--net-softnet-block={NETWORK}", name],
+             "--net-softnet", f"--net-softnet-block={block_rules}", name],
             stdin=subprocess.DEVNULL,
+            env=environment,
         )
         wait_for_guest(tart, name, vm)
         verify_before_registration(job)
         config = github("actions/runners/generate-jitconfig", {
             "name": name, "runner_group_id": 1, "labels": sorted(LABELS | {job.label}), "work_folder": "_work",
         })
-        record["runner_id"] = config["runner"]["id"]
-        write_state(state, record)
         log(f"Registered one-job VM {name} for GitHub job {job.job}")
-        listen(tart, name, job, record["runner_id"], config.pop("encoded_jit_config"))
+        listen(tart, name, job, config["runner"]["id"], config.pop("encoded_jit_config"))
     finally:
         delete_clone(tart, state)
         if vm is not None:
