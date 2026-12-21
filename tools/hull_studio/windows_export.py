@@ -15,7 +15,6 @@ SYNCHRONIZE = 0x00100000
 DELETE = 0x00010000
 GENERIC_WRITE = 0x40000000
 SHARE_READ_WRITE = 0x03
-SHARE_ALL = 0x07
 OPEN_EXISTING = 1  # NtCreateFile disposition
 CREATE_NEW = 2
 OPEN_REPARSE_POINT = 0x00200000
@@ -61,6 +60,7 @@ open_root = bind(kernel, "CreateFileW", w.HANDLE,
                  w.LPCWSTR, w.DWORD, w.DWORD, c.c_void_p, w.DWORD, w.DWORD, w.HANDLE)
 close = bind(kernel, "CloseHandle", w.BOOL, w.HANDLE)
 get_info = bind(kernel, "GetFileInformationByHandleEx", w.BOOL, w.HANDLE, c.c_int, c.c_void_p, w.DWORD)
+get_final_path = bind(kernel, "GetFinalPathNameByHandleW", w.DWORD, w.HANDLE, w.LPWSTR, w.DWORD, w.DWORD)
 write_file = bind(kernel, "WriteFile", w.BOOL,
                   w.HANDLE, c.c_void_p, w.DWORD, c.POINTER(w.DWORD), c.c_void_p)
 flush = bind(kernel, "FlushFileBuffers", w.BOOL, w.HANDLE)
@@ -81,6 +81,8 @@ def reserved_filename(name):
 
 
 def check_path_components(path):
+    if any(reserved_filename(part) for part in path.parts[1:]):
+        raise ValueError("Studio export requires an ordinary Windows filename and directory path")
     # Short DOS names can resolve to different spellings without redirecting.
     for component in (*reversed(path.parents), path):
         try:
@@ -150,15 +152,29 @@ def rename_file(file, parent, name):
         raise c.WinError(win_error_code(result))
 
 
+def existing_name(file):
+    size = get_final_path(file, None, 0, 0)  # Normalised name, including expansion of any short alias.
+    if not size:
+        raise c.WinError()
+    buffer = c.create_unicode_buffer(size)
+    length = get_final_path(file, buffer, size, 0)
+    if not length:
+        raise c.WinError()
+    if length >= size:
+        raise OSError("Studio export name changed during validation")
+    return PureWindowsPath(buffer.value).name
+
+
 def publish(parent, temporary, target, payload):
     try:
-        existing = open_child(parent, target, READ_ATTRIBUTES, SHARE_ALL)
+        existing = open_child(parent, target, READ_ATTRIBUTES, SHARE_READ_WRITE)
     except FileNotFoundError:
         pass
     else:
         try:
             if is_directory(existing):
                 raise ValueError("Studio export refuses to replace a directory")
+            target = existing_name(existing)
         finally:
             close(existing)
 

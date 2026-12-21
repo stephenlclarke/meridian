@@ -199,10 +199,44 @@ class HullStudioTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "nt", "Requires Windows file names")
     def test_cli_export_refuses_reserved_windows_names(self):
-        for requested in ("NUL.json", "ship.json:stream"):
+        for requested in ("NUL.json", "ship.json:stream", r"ambiguous.\ship.json", r"ambiguous \ship.json"):
             with self.subTest(requested=requested):
                 with self.assertRaisesRegex(studio.argparse.ArgumentTypeError, "ordinary Windows filename"):
                     studio.export_destination(requested)
+
+    @unittest.skipUnless(os.name == "nt", "Requires Windows drive syntax")
+    def test_cli_export_refuses_partial_windows_root_names(self):
+        for requested in (r"\selected\ship.json", r"C:selected\ship.json"):
+            with self.subTest(requested=requested):
+                with self.assertRaisesRegex(studio.argparse.ArgumentTypeError, "full Windows drive path"):
+                    studio.export_destination(requested)
+
+    @unittest.skipUnless(os.name == "nt", "Requires Windows short filenames")
+    def test_cli_replaces_an_existing_windows_short_name_without_renaming_the_file(self):
+        import ctypes
+        from ctypes import wintypes
+
+        short_path = ctypes.WinDLL("kernel32", use_last_error=True).GetShortPathNameW
+        short_path.argtypes = (wintypes.LPCWSTR, wintypes.LPWSTR, wintypes.DWORD)
+        short_path.restype = wintypes.DWORD
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            result = root / "Selected hull export with a long name.json"
+            result.write_bytes(b"previous export")
+            size = short_path(os.fspath(result), None, 0)
+            if not size:
+                raise ctypes.WinError()
+            buffer = ctypes.create_unicode_buffer(size)
+            if not short_path(os.fspath(result), buffer, size):
+                raise ctypes.WinError()
+            alias = Path(buffer.value)
+            if alias.name == result.name:
+                self.skipTest("The volume does not generate short names")
+            checked = studio.export_destination(alias)
+            with studio.open_export_directory(checked.parent) as directory:
+                studio.write_export(checked, directory, b"new export")
+            self.assertEqual(result.read_bytes(), b"new export")
+            self.assertEqual(list(root.iterdir()), [result])
 
     def test_cli_export_refuses_links(self):
         with tempfile.TemporaryDirectory() as tmp:

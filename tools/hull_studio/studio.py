@@ -293,11 +293,8 @@ def export_destination(raw):
     requested = Path(raw)
     if not requested.name or ".." in requested.parts:
         raise argparse.ArgumentTypeError("Studio export requires a file path without parent traversal")
-    if os.name == "nt":
-        from windows_export import reserved_filename
-
-        if reserved_filename(requested.name) or (requested.drive and not requested.is_absolute()):
-            raise argparse.ArgumentTypeError("Studio export requires an ordinary Windows filename")
+    if os.name == "nt" and requested.anchor and not requested.is_absolute():
+        raise argparse.ArgumentTypeError("Studio export requires a relative path or a full Windows drive path")
     # Recognise the macOS system aliases without trusting TMPDIR.
     if sys.platform == "darwin" and (
         requested.is_relative_to("/var/folders") or requested.is_relative_to("/tmp")
