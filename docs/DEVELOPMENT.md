@@ -67,7 +67,17 @@ make ci-linux-vm CI_LINUX_VM=ci CI_LINUX_PYTHON=/path/in/guest/bin/python
 
 The command copies the exact committed Git tree to an empty guest directory. It runs the Linux Rust tests with LLVM coverage, strict Clippy and the native X11 checks. It copies the logs and reports back to `coverage/` on the MacBook and removes the temporary guest checkout. Use the Dell for the native MSVC commands above on the same commit.
 
-The local lanes run without GitHub Actions. Public pull requests and published commits retain the named GitHub checks, the existing SonarQube publication step and the preview release process. GitHub's hosted runners handle public PRs.
+The local lanes run without GitHub Actions. Pull requests and published commits retain the named GitHub checks, the existing SonarQube publication step and the preview release process. Fork pull requests use GitHub-hosted runners.
+
+### Meridian MacBook runner
+
+The repository variable `MERIDIAN_MBP_RUNNER` enables the disposable macOS runner when its value is `enabled`. The existing `Rust (macos-latest)` check uses that runner for owner-authored Meridian pull requests to `main` and owner pushes to `main`. The other required checks run as usual. To use GitHub-hosted macOS for new runs while the MBP is unavailable, disable the variable.
+
+Use the clean, stopped `meridian-ci-base` Tart image on the MBP. The [guest provisioner](../.github/scripts/provision_meridian_macos_guest.sh) installs the public toolchain and GitHub runner binaries in that guest. It creates a standard guest account with no personal files. Run the provisioner through `tart exec -i` from the host, with a clean guest environment. Never register the base image itself.
+
+Install a trusted copy of the [host supervisor](../.github/scripts/meridian_mbp_runner.py) in the MBP's private Meridian CI directory. Run it from a user LaunchAgent with `--tart` pointing to the signed Tart executable and `--state-dir` pointing to that private directory. It uses the host's authenticated GitHub CLI to read the CI queue and obtain a one-job registration after verifying the repository, workflow, owner, run attempt and labels. It passes only the one-job runner configuration to the guest over Tart's command channel. The guest verifies the assigned job before any workflow step starts. The supervisor deletes each clone after its job and cleans up an interrupted clone on restart.
+
+Require approval for all external contributors in the repository's Actions settings before enabling the runner. Each clone runs with Softnet, public DNS and host and private network access blocked. Use no host mounts, clipboard or USB sharing, forwarded SSH agent or personal credentials. Keep other repositories and signing jobs on their own runners.
 
 ### Batch integration
 

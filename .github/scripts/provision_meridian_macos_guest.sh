@@ -1,0 +1,115 @@
+#!/bin/bash
+# Run as the administrator of the clean Tart guest through tart exec.
+set -euo pipefail
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+
+test "$(/usr/bin/uname -m)" = arm64
+[[ "$(/usr/sbin/sysctl -n hw.model)" == VirtualMac* ]]
+test ! -e /Users/sclarke
+test ! -e '/Volumes/My Shared Files'
+test -z "${SSH_AUTH_SOCK:-}${GH_TOKEN:-}${GITHUB_TOKEN:-}"
+if grep -qi virtiofs <<< "$(mount)"; then
+  echo 'Provisioning requires a guest with no shared filesystems.' >&2
+  exit 1
+fi
+sudo -n true
+sudo -n networksetup -setdnsservers Ethernet 1.1.1.1 8.8.8.8
+sudo -n launchctl disable system/com.openssh.sshd
+
+account=meridianci
+home=/Users/meridianci
+prefix=/opt/meridian-ci
+if ! id "$account" >/dev/null 2>&1; then
+  test -z "$(dscl . -search /Users UniqueID 550)"
+  sudo -n dscl . -create "/Users/$account"
+  sudo -n dscl . -create "/Users/$account" UniqueID 550
+  sudo -n dscl . -create "/Users/$account" PrimaryGroupID 20
+  sudo -n dscl . -create "/Users/$account" NFSHomeDirectory "$home"
+  sudo -n dscl . -create "/Users/$account" UserShell /bin/bash
+  sudo -n dscl . -create "/Users/$account" Password '*'
+fi
+sudo -n install -d -o "$account" -g staff -m 0700 "$home" "$home/actions-runner"
+sudo -n install -d -o root -m 0755 "$prefix" "$prefix/bin" "$prefix/python"
+if sudo -n -u "$account" sudo -n true 2>/dev/null; then
+  echo 'The guest runner account must be a standard user.' >&2
+  exit 1
+fi
+
+scratch=$(mktemp -d /private/tmp/meridian-guest-setup.XXXXXXXX)
+trap 'rm -rf "$scratch"' EXIT
+chmod 0755 "$scratch"
+download() {
+  local url=$1 output=$2 digest=$3
+  curl --proto '=https' -fLsS --retry 3 --max-time 300 "$url" -o "$output"
+  printf '%s  %s\n' "$digest" "$output" | shasum -a 256 -c -
+}
+
+uv_release=https://github.com/astral-sh/uv/releases/download/0.14.0/uv-aarch64-apple-darwin.tar.gz
+download "$uv_release" "$scratch/uv.tar.gz" 9f29a3f22aff771cb5695eb5e3f77e359177e6d09ea0278b0aa3928ec6b63fb1
+tar -xf "$scratch/uv.tar.gz" -C "$scratch"
+sudo -n install -m 0555 "$scratch/uv-aarch64-apple-darwin/uv" "$prefix/bin/uv"
+sudo -n env UV_PYTHON_INSTALL_DIR="$prefix/python" "$prefix/bin/uv" python install --no-bin 3.13.18
+python=$(sudo -n env UV_PYTHON_INSTALL_DIR="$prefix/python" "$prefix/bin/uv" python find --managed-python 3.13.18)
+case "$python" in "$prefix"/python/*) ;; *) exit 1;; esac
+sudo -n ln -sfn "$python" "$prefix/bin/python3.13"
+
+runner_release=https://github.com/actions/runner/releases/download/v2.338.2/actions-runner-osx-arm64-2.338.2.tar.gz
+download "$runner_release" "$scratch/runner.tar.gz" 25a065af409ffa317ab4d5a3b614dd15fc9c40f2172bc1b35a1b1258e919a388
+sudo -n -u "$account" tar -xf "$scratch/runner.tar.gz" -C "$home/actions-runner"
+sudo -n ln -sfn "$home/actions-runner/externals/node24/bin/node" "$prefix/bin/node"
+sudo -n -u "$account" /bin/test -x "$prefix/bin/node"
+
+rustup_url=https://static.rust-lang.org/rustup/dist/aarch64-apple-darwin/rustup-init
+digest=$(curl --proto '=https' -fLsS --retry 3 "$rustup_url.sha256" | cut -d ' ' -f 1)
+download "$rustup_url" "$scratch/rustup-init" "$digest"
+chmod 0755 "$scratch/rustup-init"
+sudo -n -u "$account" env -i HOME="$home" USER="$account" LOGNAME="$account" PATH="$PATH" \
+  "$scratch/rustup-init" -y --no-modify-path --profile minimal --default-toolchain 1.99.0 \
+  --component clippy --component rustfmt
+
+sudo -n tee "$prefix/bin/verify-job.sh" >/dev/null <<'HOOK'
+#!/bin/bash
+set -euo pipefail
+read -r run attempt revision event < /opt/meridian-ci/expected-job
+if [[ "${GITHUB_REPOSITORY_ID:-}" != 1458978069 || "${GITHUB_JOB:-}" != rust ||
+      "${GITHUB_RUN_ID:-}" != "$run" || "${GITHUB_RUN_ATTEMPT:-}" != "$attempt" ||
+      "${GITHUB_EVENT_NAME:-}" != "$event" ]]; then
+  echo 'This VM is reserved for another Meridian job.' >&2
+  exit 1
+fi
+if [[ "$event" == push ]]; then
+  test "$GITHUB_SHA" = "$revision"
+else
+  /opt/meridian-ci/bin/python3.13 -I - "$revision" "$GITHUB_EVENT_PATH" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+pull = json.loads(Path(sys.argv[2]).read_text())["pull_request"]
+if (pull["head"]["sha"] != sys.argv[1] or pull["head"]["repo"]["id"] != 1458978069
+        or pull["base"]["ref"] != "main" or pull["user"]["id"] != 22142777):
+    raise SystemExit("The pull request does not match the authorised Meridian revision.")
+PY
+fi
+echo 'Meridian guest verified the assigned job.'
+HOOK
+
+sudo -n tee "$prefix/bin/run-job" >/dev/null <<'RUN'
+#!/bin/bash
+set -euo pipefail
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+test "$#" -eq 4
+[[ "$1" =~ ^[0-9]+$ && "$2" =~ ^[0-9]+$ && "$3" =~ ^[0-9a-f]{40}$ ]]
+[[ "$4" == push || "$4" == pull_request ]]
+umask 022
+printf '%s %s %s %s\n' "$1" "$2" "$3" "$4" > /opt/meridian-ci/expected-job
+exec /usr/bin/sudo -n -u meridianci /usr/bin/env -i \
+  HOME=/Users/meridianci USER=meridianci LOGNAME=meridianci \
+  PATH=/Users/meridianci/.cargo/bin:/opt/meridian-ci/bin:/usr/bin:/bin:/usr/sbin:/sbin \
+  ACTIONS_RUNNER_HOOK_JOB_STARTED=/opt/meridian-ci/bin/verify-job.sh \
+  /bin/bash -c 'set -eu; umask 077; cd "$HOME/actions-runner"; IFS= read -r registration; exec ./run.sh --jitconfig "$registration"'
+RUN
+sudo -n chmod 0555 "$prefix/bin/verify-job.sh" "$prefix/bin/run-job"
+sudo -n -u "$account" "$prefix/bin/python3.13" --version
+sudo -n -u "$account" "$prefix/bin/node" --version
+sudo -n -u "$account" env HOME="$home" "$home/.cargo/bin/rustc" +1.99.0 --version
