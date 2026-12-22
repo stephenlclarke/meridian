@@ -228,20 +228,47 @@ mod tests {
     }
 }
 
+pub(crate) struct HelpLayout {
+    scale: f32,
+    columns: usize,
+    rows: usize,
+}
+
+impl HelpLayout {
+    pub(crate) fn new([width, height]: [u32; 2]) -> Option<Self> {
+        if width < 48 || height < 48 {
+            return None;
+        }
+        let scale = (width as f32 / 600.0).floor().clamp(1.0, 2.0);
+        Some(Self {
+            scale,
+            columns: (((width as f32 - 48.0) / (6.0 * scale)) as usize)
+                .min(crate::help::MAX_COLUMNS),
+            rows: (((height as f32 - 48.0) / (9.0 * scale)) as usize).min(crate::help::MAX_LINES),
+        })
+    }
+
+    pub(crate) fn columns(&self) -> usize {
+        self.columns
+    }
+
+    pub(crate) fn lines<'a>(&self, panel: &'a crate::help::Panel) -> impl Iterator<Item = &'a str> {
+        std::iter::once(panel.title.as_str())
+            .chain(panel.lines.iter().map(String::as_str))
+            .chain(std::iter::once(panel.footer))
+            .take(self.rows)
+    }
+}
+
 /// Draw a centered help card after the normal station/cockpit pass.
 pub fn append_help(panel: &crate::help::Panel, width: u32, height: u32, output: &mut Vec<Vertex>) {
-    if width < 48 || height < 48 {
+    let Some(layout) = HelpLayout::new([width, height]) else {
         return;
-    }
+    };
     let size = [width as f32, height as f32];
-    let scale = (size[0] / 600.0).floor().clamp(1.0, 2.0);
-    let columns = (((size[0] - 48.0) / (6.0 * scale)) as usize).min(crate::help::MAX_COLUMNS);
-    let rows = (((size[1] - 48.0) / (9.0 * scale)) as usize).min(crate::help::MAX_LINES);
-    let lines = std::iter::once(panel.title.as_str())
-        .chain(panel.lines.iter().map(String::as_str))
-        .chain(std::iter::once(panel.footer))
-        .collect::<Vec<_>>();
-    let count = lines.len().min(rows);
+    let scale = layout.scale;
+    let columns = layout.columns;
+    let count = (panel.lines.len() + 2).min(layout.rows);
     let card_width = (columns as f32 * 6.0 + 16.0) * scale;
     let card_height = (count as f32 * 9.0 + 16.0) * scale;
     let left = (size[0] - card_width) / 2.0;
@@ -252,7 +279,7 @@ pub fn append_help(panel: &crate::help::Panel, width: u32, height: u32, output: 
         [0.015, 0.045, 0.065],
         size,
     );
-    for (row, line) in lines.into_iter().take(count).enumerate() {
+    for (row, line) in layout.lines(panel).enumerate() {
         for (column, character) in line.chars().take(columns).enumerate() {
             for (y, bits) in glyph(character).into_iter().enumerate() {
                 for x in 0..5 {

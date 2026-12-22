@@ -10,6 +10,9 @@ Acquire a drawable before preparing frame GPU uploads. The native wgpu queue ret
 
 ## Commands
 
+Use [MCP inspection](MCP-INSPECTION.md) to read live game state, station labels
+and screenshots from a disposable desktop session.
+
 Use the pinned Rust toolchain and Cargo.lock. `make ci` runs documentation lint, formatting, Python importers, workspace check/tests and strict Clippy. `make run` launches the desktop app in an owned graphics session. Aim for at least 90 percent focused new-code coverage and record evidence for exceptions. Record native gameplay acceptance separately.
 
 After assembling a macOS Meridian game bundle, install the branded icon with `python3 -B tools/install_app_icon.py "/path/to/Meridian.app"` before signing. Hull Studio packaging adds the icon to its nested macOS Showroom app during staging. The Windows MSVC build links the executable icon when Cargo builds `meridian-desktop`. Linux window branding applies to X11. Native Wayland uses the system default icon.

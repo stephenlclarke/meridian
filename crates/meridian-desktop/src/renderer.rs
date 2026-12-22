@@ -419,6 +419,9 @@ pub struct Renderer {
     frame: Vec<Vertex>,
     vertex_capacity: usize,
     device_lost: Arc<AtomicBool>,
+    inspection: Option<crate::mcp::Inspector>,
+    inspection_capture: Option<crate::mcp::capture::PendingCapture>,
+    inspection_retry: Option<std::time::Instant>,
     hud_pipeline: wgpu::RenderPipeline,
     hud_vertices: wgpu::Buffer,
     hud_frame: Vec<Vertex>,
@@ -429,6 +432,7 @@ impl Renderer {
         window: Arc<Window>,
         display: OwnedDisplayHandle,
         authored: Arc<crate::authored_hull::AuthoredHulls>,
+        inspection: Option<crate::mcp::Inspector>,
     ) -> Result<Self, String> {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_with_display_handle(
             Box::new(display),
@@ -461,9 +465,18 @@ impl Renderer {
             failed.store(true, Ordering::Release);
         }));
         let size = window.inner_size();
-        let config = surface
+        let mut config = surface
             .get_default_config(&adapter, size.width.max(1), size.height.max(1))
             .ok_or("No supported surface configuration")?;
+        if inspection.is_some()
+            && crate::mcp::capture::supports(config.format)
+            && surface
+                .get_capabilities(&adapter)
+                .usages
+                .contains(wgpu::TextureUsages::COPY_SRC)
+        {
+            config.usage |= wgpu::TextureUsages::COPY_SRC;
+        }
         if size.width > 0 && size.height > 0 {
             surface.configure(&device, &config);
         }
@@ -634,6 +647,9 @@ impl Renderer {
             frame: Vec::with_capacity(vertex_capacity),
             vertex_capacity,
             device_lost,
+            inspection,
+            inspection_capture: None,
+            inspection_retry: None,
             hud_pipeline,
             hud_vertices,
             hud_frame: Vec::with_capacity(hud::MAX_VERTICES + targeting::MAX_VERTICES),
@@ -1305,13 +1321,55 @@ impl Renderer {
         let mut encoder = self.device.create_command_encoder(&Default::default());
         self.encode_scene(&mut encoder, &view, docked.is_some());
         self.draw_overlay(&mut encoder, &view, docked, help);
+        let capture = self
+            .inspection
+            .as_ref()
+            .filter(|_| self.inspection_capture.is_none())
+            .and_then(crate::mcp::Inspector::take_screenshot_request)
+            .and_then(|reply| {
+                crate::mcp::capture::Capture::encode(
+                    reply,
+                    &self.device,
+                    &mut encoder,
+                    &frame.texture,
+                )
+            });
         self.queue.submit([encoder.finish()]);
         self.window.pre_present_notify();
         frame.present();
+        if let Some(capture) = capture {
+            self.inspection_capture = Some(capture.map());
+        }
         if reconfigure {
             self.surface.configure(&self.device, &self.config);
         }
         Ok(Presentation::Presented)
+    }
+
+    pub(crate) fn poll_inspection_capture(&mut self) -> Option<std::time::Instant> {
+        use std::time::{Duration, Instant};
+
+        if let Some(capture) = &mut self.inspection_capture {
+            if let Some(next_poll) = capture.poll(&self.device) {
+                return Some(next_poll);
+            }
+            self.inspection_capture = None;
+        }
+        if !self
+            .inspection
+            .as_ref()
+            .is_some_and(crate::mcp::Inspector::screenshot_requested)
+        {
+            self.inspection_retry = None;
+            return None;
+        }
+        let now = Instant::now();
+        let retry = self.inspection_retry.get_or_insert(now);
+        if now >= *retry {
+            self.window.request_redraw();
+            *retry = now + Duration::from_millis(16);
+        }
+        Some(*retry)
     }
 }
 

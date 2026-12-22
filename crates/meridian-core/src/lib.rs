@@ -246,11 +246,11 @@ pub use flight::{
 
 pub use flight::{
     CABIN_TONNES, CabinGrade, CabinStatus, EvacuationReply, EvacuationSnapshot, EvacuationTerminal,
-    FittedFuelScoops, FittedMiningTool, FuelScoopsSnapshot, ModularEquipmentSnapshot, ModuleAction,
-    ModuleError, ModuleKind, ModuleOffer, ModuleProvenance, ModuleReview, ModuleSlot, OwnedModule,
-    PASSAGE_CLUE_ID, PASSAGE_REWARD_TENTHS, PassageStatus, PassageTerminalReceipt, PassengerAction,
-    PassengerIdentity, PassengerJourneySnapshot, PassengerLossReceipt, PreparedModule,
-    RescueAction, RescueActor, RescueReply, RescueSnapshot,
+    FittedFuelScoops, FittedMiningTool, FuelScoopsSnapshot, ModularEquipmentSnapshot,
+    ModularFitSnapshot, ModuleAction, ModuleError, ModuleKind, ModuleOffer, ModuleProvenance,
+    ModuleReview, ModuleSlot, OwnedModule, PASSAGE_CLUE_ID, PASSAGE_REWARD_TENTHS, PassageStatus,
+    PassageTerminalReceipt, PassengerAction, PassengerIdentity, PassengerJourneySnapshot,
+    PassengerLossReceipt, PreparedModule, RescueAction, RescueActor, RescueReply, RescueSnapshot,
 };
 
 pub use flight::{FlightResourcesSnapshot, FrontLaserSnapshot};

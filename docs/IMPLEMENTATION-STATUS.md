@@ -4,6 +4,14 @@ The [local-first CI commands](DEVELOPMENT.md#local-first-ci) run the MacBook che
 
 The [Convoy Watch charter inquiry](CHARTER-INQUIRY.md#convoy-watch) follows the three public archive references through physical survey, bench trial, station audit and clue closure. Each commander can retain this case alongside Glass Meridian through Continue.
 
+## Local MCP inspection
+
+The optional [MCP inspection session](MCP-INSPECTION.md) reads the presented ship
+fit, station labels and mission journal, and captures the rendered window as a
+PNG. It starts with its own temporary commander. The native Mac check read
+Commander Details, captured the Metal frame and verified removal of the temporary
+profile when the client closed the session.
+
 ## Front Mining Laser combat control
 
 The desktop maps Shift+Z to the fitted front Mining Laser's combat command.

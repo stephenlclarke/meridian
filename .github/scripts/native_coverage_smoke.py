@@ -1,10 +1,13 @@
 """Exercise the instrumented desktop through X11 and inspect presented pixels."""
 
+import base64
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
+import select
+import struct
 import subprocess
 import tempfile
 import time
@@ -424,6 +427,112 @@ def run_mule(binary, output, ordinary):
             print(json.dumps(receipt), flush=True)
 
 
+def mcp_call(app, method, params=None, *, request_id=None):
+    request = {"jsonrpc": "2.0", "method": method}
+    if params is not None:
+        request["params"] = params
+    if request_id is not None:
+        request["id"] = request_id
+    app.stdin.write(json.dumps(request).encode() + b"\n")
+    app.stdin.flush()
+    if request_id is None:
+        return None
+    deadline = time.monotonic() + 10
+    line = bytearray()
+    while not line.endswith(b"\n"):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0 or not select.select([app.stdout], [], [], remaining)[0]:
+            raise RuntimeError(f"MCP did not complete its reply to {method}")
+        chunk = os.read(app.stdout.fileno(), 65536)
+        if not chunk:
+            raise RuntimeError(f"MCP disconnected while answering {method}")
+        line.extend(chunk)
+    response = json.loads(line)
+    if response.get("id") != request_id or "result" not in response:
+        raise RuntimeError(f"MCP refused {method}: {response!r}")
+    return response["result"]
+
+
+def exercise_mcp(app, output, scratch):
+    call_id = 0
+
+    def call(method, params=None):
+        nonlocal call_id
+        call_id += 1
+        return mcp_call(app, method, params, request_id=call_id)
+
+    protocol = "2025-11-25"
+    initialized = call("initialize", {"protocolVersion": protocol, "capabilities": {},
+                                      "clientInfo": {"name": "Meridian native checks", "version": "1"}})
+    if initialized["protocolVersion"] != protocol:
+        raise RuntimeError("MCP negotiated an unexpected protocol")
+    mcp_call(app, "notifications/initialized")
+    tools = call("tools/list")["tools"]
+    expected = {"get_game_state", "get_station_screen", "get_screenshot"}
+    if {tool["name"] for tool in tools} != expected or not all(
+        tool["annotations"]["readOnlyHint"] for tool in tools
+    ):
+        raise RuntimeError("MCP exposed an unexpected native tool list")
+
+    def view(name):
+        return call("tools/call", {"name": name}).get("structuredContent")
+
+    commander = await_result(app, "MCP Commander Details", lambda: view("get_station_screen"))
+    game = view("get_game_state")
+    if (commander["screen"] != "COMMANDER DETAILS" or game["ship"] != "SH025"
+            or game["mode"] != "Docked" or game["navigation"]["berth"]["class"] != "main-orbital"):
+        raise RuntimeError("MCP did not read the fresh flight and station state")
+    screenshot = call("tools/call", {"name": "get_screenshot"})
+    image = screenshot["content"][0]
+    if screenshot["isError"] or image.get("mimeType") != "image/png":
+        raise RuntimeError("MCP did not return a native PNG")
+    data = base64.b64decode(image["data"], validate=True)
+    if data[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(">II", data[16:24]) != RECTANGLE:
+        raise RuntimeError("MCP returned an invalid or incorrectly sized PNG")
+    path = output / "mcp-commander.png"
+    path.write_bytes(data)
+    if not commander_frame(run("convert", str(path), "-depth", "8", "rgb:-")):
+        raise RuntimeError("MCP PNG did not contain the native Commander Details screen")
+
+    window = await_result(app, "MCP inspection window", lambda: mapped_window(app))
+    focus(window)
+    press("5")
+
+    def equipment():
+        screen = view("get_station_screen")
+        return screen if screen and screen["screen"] == "EQUIP SHIP" else None
+
+    await_result(app, "MCP Equipment screen", equipment)
+    if len(list(scratch.glob("meridian-mcp-*"))) != 1:
+        raise RuntimeError("MCP did not create exactly one isolated profile")
+    app.stdin.close()
+    if app.wait(timeout=10) != 0 or list(scratch.glob("meridian-mcp-*")):
+        raise RuntimeError("MCP did not close and remove its temporary profile on disconnect")
+    return sha256(path)
+
+
+def run_mcp(binary, output):
+    with tempfile.TemporaryDirectory(prefix="meridian-x11-mcp-") as tmp:
+        scratch = Path(tmp)
+        runtime = scratch / "runtime"
+        runtime.mkdir(mode=0o700)
+        env = dict(os.environ, TMPDIR=tmp, XDG_RUNTIME_DIR=str(runtime),
+                   LLVM_PROFILE_FILE=str(output / "desktop-mcp-%p.profraw"))
+        env.pop("WAYLAND_DISPLAY", None)
+        with (output / "mcp-desktop.log").open("wb") as log, subprocess.Popen(
+            [str(binary), "--mcp-stdio"], env=env, stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE, stderr=log,
+        ) as app:
+            try:
+                screenshot = exercise_mcp(app, output, scratch)
+            finally:
+                if app.poll() is None:
+                    app.kill()
+                    app.wait(timeout=10)
+        profile = native_profile_for(output, app.pid, "desktop-mcp")
+        print(json.dumps({"mcp_png_sha256": screenshot, "mcp_profraw": profile.name}), flush=True)
+
+
 def main():
     output = workspace_path("coverage/native")
     argv_binary = workspace_path("target/debug/meridian-desktop")
@@ -485,6 +594,7 @@ def main():
             (output / "native-smoke.json").write_text(json.dumps(receipt, indent=2) + "\n")
             print(json.dumps(receipt), flush=True)
     run_mule(argv_binary, output, receipt)
+    run_mcp(argv_binary, output)
 
 
 if __name__ == "__main__":
