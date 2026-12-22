@@ -45,8 +45,6 @@ jobs:
 
   rust:
     needs: changes
-    outputs:
-      windows_studio_artifact: ${{ steps.windows_studio.outputs.artifact-id }}
     if: "!cancelled()"
     name: Rust (${{ matrix.os }})
     # The host verifies the run and job again before registering a one-job VM.
@@ -66,7 +64,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest]
     steps:
       - name: Verify disposable macOS guest
         if: runner.environment == 'self-hosted'
@@ -90,16 +88,9 @@ jobs:
         if: needs.changes.outputs.meridian_docs_only != 'true'
         with:
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os == 'Windows'
-        with:
-          python-version: '3.11'
-      - name: Test Studio on its minimum supported Windows Python version
-        if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os == 'Windows'
-        run: python -B -m unittest tools.test_hull_studio -v
       # The full Python suite runs in the Linux coverage shards.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os != 'Linux' && runner.environment != 'self-hosted'
+        if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os == 'macOS' && runner.environment != 'self-hosted'
         with:
           python-version: '3.13'
       - name: Activate Python in the disposable guest
@@ -108,28 +99,6 @@ jobs:
         run: |
           /opt/meridian-ci/bin/python3.13 -m venv "$RUNNER_TEMP/meridian-python"
           printf '%s\n' "$RUNNER_TEMP/meridian-python/bin" >> "$GITHUB_PATH"
-      - name: Install pinned Windows Python test and coverage dependencies
-        if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os == 'Windows'
-        run: |
-          python -m pip install --require-hashes --only-binary :all: -r .github/requirements-coverage-ci.txt
-      - name: Measure native Windows Studio exports
-        if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os == 'Windows'
-        shell: bash
-        env:
-          COVERAGE_FILE: coverage/windows-studio.data
-        run: |
-          mkdir -p coverage
-          python -B -m coverage run -m unittest tools.test_hull_studio -v
-          python -B -m coverage xml --include='*/hull_studio/studio.py,*/windows_export.py' -o coverage/windows-studio.xml
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        id: windows_studio
-        if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os == 'Windows'
-        with:
-          name: windows-studio-coverage-${{ github.run_attempt }}
-          path: |
-            coverage/windows-studio.data
-            coverage/windows-studio.xml
-          if-no-files-found: error
       - name: Install Linux window dependencies
         if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libx11-dev libwayland-dev libasound2-dev pkg-config
@@ -146,17 +115,102 @@ jobs:
         if: needs.changes.outputs.meridian_docs_only != 'true'
       # The Linux native coverage job runs strict all-targets Clippy and keeps its JSON report.
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-        if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os != 'Linux'
+        if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os == 'macOS'
       - name: Install pinned scientific test dependencies
         if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os == 'macOS'
         run: |
           python -m pip install --require-hashes --only-binary :all: -r .github/requirements-geometry-ci.txt
       - name: Fetch the pinned historical geometry source
-        if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os != 'Linux'
+        if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os == 'macOS'
         run: python -B crates/meridian-geometry/tools/verify_section_source.py --fetch-history
       - name: Test native Python portability
-        if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os != 'Linux'
-        run: python -B .github/scripts/python_ci_suite.py platform ${{ runner.os == 'Windows' && 'windows' || 'macos' }}
+        if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os == 'macOS'
+        run: python -B .github/scripts/python_ci_suite.py platform macos
+
+  windows_rust:
+    needs: changes
+    if: "!cancelled() && needs.changes.outputs.meridian_docs_only != 'true'"
+    name: Windows Rust
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        shell: bash
+        run: rustup toolchain install 1.99.0 --profile minimal --component rustfmt --component clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        # Keep the previous Windows matrix member's Rust cache namespace.
+        with:
+          shared-key: rust
+      - run: cargo test --workspace --locked
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  windows_python:
+    needs: changes
+    if: "!cancelled() && needs.changes.outputs.meridian_docs_only != 'true'"
+    name: Windows Python
+    runs-on: windows-latest
+    outputs:
+      windows_studio_artifact: ${{ steps.windows_studio.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+      - name: Test Studio on its minimum supported Windows Python version
+        run: python -B -m unittest tools.test_hull_studio -v
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Install pinned Windows Python test and coverage dependencies
+        run: |
+          python -m pip install --require-hashes --only-binary :all: -r .github/requirements-coverage-ci.txt
+      - name: Measure native Windows Studio exports
+        shell: bash
+        env:
+          COVERAGE_FILE: coverage/windows-studio.data
+        run: |
+          mkdir -p coverage
+          python -B -m coverage run -m unittest tools.test_hull_studio -v
+          python -B -m coverage xml --include='*/hull_studio/studio.py,*/windows_export.py' -o coverage/windows-studio.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: windows_studio
+        with:
+          name: windows-studio-coverage-${{ github.run_attempt }}
+          path: |
+            coverage/windows-studio.data
+            coverage/windows-studio.xml
+          if-no-files-found: error
+      - name: Fetch the pinned historical geometry source
+        run: python -B crates/meridian-geometry/tools/verify_section_source.py --fetch-history
+      - name: Test native Python portability
+        run: python -B .github/scripts/python_ci_suite.py platform windows
+
+  windows:
+    needs: [changes, windows_rust, windows_python]
+    if: always()
+    name: Rust (windows-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require both Windows jobs to pass
+        shell: bash
+        env:
+          DOCS_ONLY: ${{ needs.changes.outputs.meridian_docs_only }}
+          CLASSIFICATION: ${{ needs.changes.result }}
+          RUST_RESULT: ${{ needs.windows_rust.result }}
+          PYTHON_RESULT: ${{ needs.windows_python.result }}
+        run: |
+          if [[ "$DOCS_ONLY" == true && "$CLASSIFICATION" == success &&
+                "$RUST_RESULT" == skipped && "$PYTHON_RESULT" == skipped ]]; then
+            echo 'Only docs/meridian changed. Documentation checks still run.'
+          elif [[ "$RUST_RESULT" != success || "$PYTHON_RESULT" != success ]]; then
+            echo "Both Windows jobs must succeed (Rust: $RUST_RESULT, Python: $PYTHON_RESULT)." >&2
+            exit 1
+          fi
 
   docs:
     name: Documentation
@@ -307,13 +361,13 @@ jobs:
   sonar:
     name: SonarQube (main)
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.coverage.result == 'success'
-    needs: [rust, docs, coverage]
+    needs: [rust, windows, windows_python, docs, coverage]
     runs-on: ubuntu-latest
     steps:
       - name: Require the combined coverage and Windows measurements
         env:
           COVERAGE_ARTIFACT: ${{ needs.coverage.outputs.artifact }}
-          WINDOWS_ARTIFACT: ${{ needs.rust.outputs.windows_studio_artifact }}
+          WINDOWS_ARTIFACT: ${{ needs.windows_python.outputs.windows_studio_artifact }}
         run: |
           if [[ ! "$COVERAGE_ARTIFACT" =~ ^[1-9][0-9]*$ || ! "$WINDOWS_ARTIFACT" =~ ^[1-9][0-9]*$ ]]; then
             echo 'Missing immutable artifact ID from a Sonar coverage producer.' >&2
@@ -329,7 +383,7 @@ jobs:
           path: coverage/
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          artifact-ids: ${{ needs.rust.outputs.windows_studio_artifact }}
+          artifact-ids: ${{ needs.windows_python.outputs.windows_studio_artifact }}
           path: coverage/
       - name: Install pinned Rust toolchain
         run: rustup toolchain install 1.99.0 --profile minimal
