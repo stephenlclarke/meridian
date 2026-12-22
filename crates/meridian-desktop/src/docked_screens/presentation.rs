@@ -1,7 +1,8 @@
 use super::{
-    ChartLayout, Context, Control, Frame, Hit, Ink, Key, Label, Line, Marker, ModelPreview,
-    NavigationBody, ObjectRecord, OfferQuantity, PlanetPreview, RangeRing, Rect, Review, Screen,
-    Stamp, Viewport, controller::DockedScreens, money,
+    ChartLayout, Context, Control, EquipmentOperation, EquipmentPanel, EquipmentRow, Frame, Hit,
+    Ink, Key, Label, Line, Marker, ModelPreview, NavigationBody, ObjectRecord, OfferQuantity,
+    PlanetPreview, RangeRing, Rect, Review, Screen, Stamp, Viewport, controller::DockedScreens,
+    money,
 };
 use meridian_core::{
     ExtractionAction, FlightMode, IsolationAction, PellAction, SurveyAction, World,
@@ -595,9 +596,19 @@ pub(super) fn project(s: &DockedScreens, c: &Context<'_>, v: Viewport) -> Frame 
     label(&mut f, summary, 16.0, 29.0, Ink::White, canvas);
     let cell = (v.width - 32.0) / Screen::ALL.len() as f64;
     for (index, screen) in Screen::ALL.into_iter().enumerate() {
+        let title = if cell >= 105.0 {
+            format!(
+                "{}{} {}",
+                if s.screen == screen { ">" } else { "" },
+                index + 1,
+                screen.short_title()
+            )
+        } else {
+            screen.short_title().into()
+        };
         button(
             &mut f,
-            screen.short_title(),
+            &title,
             Rect::new(16.0 + index as f64 * cell, 49.0, cell - 4.0, 24.0),
             Control::Open(screen),
             true,
@@ -1704,6 +1715,223 @@ fn market(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
         body,
     );
 }
+fn equipment_slot_picker(f: &mut Frame, panel: &EquipmentPanel, selected: usize, list: Rect) {
+    label(
+        f,
+        "SHIP SYSTEMS AND SERVICES",
+        list.x,
+        list.y,
+        Ink::Cyan,
+        list,
+    );
+    let count = f.viewport.rows(list, 21.0);
+    let offset = start(selected, count, panel.slots.len());
+    for (i, slot) in panel.slots.iter().skip(offset).take(count).enumerate() {
+        button(
+            f,
+            &if offset + i == selected {
+                format!("> {}: {}", slot.label, slot.fitted)
+            } else {
+                format!("  {}", slot.label)
+            },
+            Rect::new(list.x, list.y + 20.0 + i as f64 * 20.0, list.width, 20.0),
+            Control::SelectSlot(offset + i),
+            slot.available,
+            Some("This slot is unavailable on the current ship"),
+        );
+    }
+}
+
+fn equipment_system_header(f: &mut Frame, panel: &EquipmentPanel, selected: usize, body: Rect) {
+    let arrows = if body.width >= 550.0 { 108.0 } else { 30.0 };
+    for (x, title, key) in [
+        (
+            body.x,
+            if arrows > 30.0 { "[ Previous" } else { "<" },
+            Key::PreviousSlot,
+        ),
+        (
+            body.x + body.width - arrows,
+            if arrows > 30.0 { "Next ]" } else { ">" },
+            Key::NextSlot,
+        ),
+    ] {
+        button(
+            f,
+            title,
+            Rect::new(x, 77.0, arrows, 21.0),
+            Control::Key(key),
+            panel.slots.len() > 1,
+            None,
+        );
+    }
+    if let Some(slot) = panel.slots.get(selected) {
+        let selected_area = Rect::new(
+            body.x + arrows + 8.0,
+            77.0,
+            body.width - 2.0 * arrows - 16.0,
+            21.0,
+        );
+        label(
+            f,
+            format!(
+                "{} / {}  {} - {}",
+                selected + 1,
+                panel.slots.len(),
+                slot.label,
+                slot.fitted
+            ),
+            selected_area.x,
+            83.0,
+            Ink::Yellow,
+            selected_area,
+        );
+    }
+}
+
+fn equipment_items(
+    f: &mut Frame,
+    panel: &EquipmentPanel,
+    selected: usize,
+    list: Rect,
+    contract_service: bool,
+) {
+    label(
+        f,
+        if contract_service {
+            "SELECT A SERVICE"
+        } else {
+            "SELECT EQUIPMENT"
+        },
+        list.x,
+        list.y,
+        Ink::Cyan,
+        list,
+    );
+    let count = f.viewport.rows(list, 21.0);
+    let offset = start(selected, count, panel.rows.len());
+    for (i, row) in panel.rows.iter().skip(offset).take(count).enumerate() {
+        let status = if contract_service {
+            ""
+        } else if row.instance.is_some() && row.can_store {
+            " [Installed]"
+        } else if row.instance.is_some() && row.fitted == 0 {
+            " [Stored]"
+        } else {
+            ""
+        };
+        button(
+            f,
+            &format!(
+                "{} {}{status}",
+                if offset + i == selected { ">" } else { " " },
+                row.name
+            ),
+            Rect::new(list.x, list.y + 20.0 + i as f64 * 20.0, list.width, 20.0),
+            Control::SelectEquipment(offset + i),
+            true,
+            None,
+        );
+    }
+}
+
+fn equipment_actions(
+    f: &mut Frame,
+    row: &EquipmentRow,
+    details: Rect,
+    contract_service: bool,
+    options: bool,
+    paused: bool,
+) {
+    let operations = [
+        (
+            EquipmentOperation::Buy,
+            Key::Buy,
+            if contract_service {
+                "Review"
+            } else if super::emp::is_upgrade_node(&row.node) {
+                "Buy upgrade"
+            } else {
+                "Buy & fit"
+            },
+            row.can_buy,
+        ),
+        (EquipmentOperation::Fit, Key::Fit, "Fit", row.can_fit),
+        (
+            EquipmentOperation::Store,
+            Key::Store,
+            "Store",
+            row.can_store,
+        ),
+    ];
+    let primary = row.primary_operation();
+    let action_width = details.width / 4.0;
+    for (i, (operation, key, title, enabled)) in operations.into_iter().enumerate() {
+        let key = if operation == primary {
+            Key::Confirm
+        } else {
+            key
+        };
+        let title = if options && i == 0 {
+            "Review option".into()
+        } else if action_width >= 83.0 {
+            format!(
+                "{title} [{}]",
+                match key {
+                    Key::Confirm => "Enter",
+                    Key::Buy => "G",
+                    Key::Fit => "Y",
+                    _ => "U",
+                }
+            )
+        } else if action_width < 68.0 && title == "Buy & fit" {
+            "Buy".into()
+        } else {
+            title.into()
+        };
+        button(
+            f,
+            &title,
+            Rect::new(
+                details.x + i as f64 * action_width,
+                details.y + details.height - 26.0,
+                action_width - 3.0,
+                24.0,
+            ),
+            Control::Key(if options && i == 0 { Key::Confirm } else { key }),
+            !paused
+                && row.refusal.is_none()
+                && if options {
+                    i == 0 && row.instance.is_some()
+                } else {
+                    enabled
+                },
+            row.refusal
+                .as_deref()
+                .or(Some("This action is unavailable for the selected item")),
+        );
+    }
+    button(
+        f,
+        if options {
+            "Back"
+        } else if action_width < 60.0 {
+            "Opts"
+        } else {
+            "Options"
+        },
+        Rect::new(
+            details.x + 3.0 * action_width,
+            details.y + details.height - 26.0,
+            action_width - 3.0,
+            24.0,
+        ),
+        Control::Key(Key::Options),
+        !row.options.is_empty(),
+        None,
+    );
+}
+
 fn equipment(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
     let body = f.viewport.body();
     let Some(panel) = c.equipment else {
@@ -1718,54 +1946,26 @@ fn equipment(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
         );
         return;
     };
-    let slots_per_page = 4usize;
-    let selected_slot = panel
+    let selected = panel
         .slots
         .iter()
         .position(|slot| slot.id == panel.selected_slot)
         .unwrap_or(0);
-    let slot_start = (selected_slot / slots_per_page) * slots_per_page;
-    let cell = body.width / 4.0;
-    for (i, slot) in panel.slots.iter().skip(slot_start).take(4).enumerate() {
-        button(
-            f,
-            &format!(
-                "{}{}: {}",
-                if slot.id == panel.selected_slot {
-                    "> "
-                } else {
-                    ""
-                },
-                slot.label,
-                slot.fitted
-            ),
-            Rect::new(body.x + i as f64 * cell, 77.0, cell - 4.0, 21.0),
-            Control::SelectSlot(slot_start + i),
-            slot.available,
-            Some("This slot is not present on the current hull"),
-        );
+    equipment_system_header(f, panel, selected, body);
+    let (systems, list, details) = f.viewport.equipment_panes();
+    if let Some(systems) = systems {
+        equipment_slot_picker(f, panel, selected, systems);
     }
-    let (list, details) = f.viewport.panes();
-    let count = f.viewport.rows(list, 20.0);
-    let offset = start(s.equipment_index, count, panel.rows.len());
-    for (i, row) in panel.rows.iter().skip(offset).take(count).enumerate() {
-        button(
-            f,
-            &format!(
-                "{} {}",
-                if offset + i == s.equipment_index {
-                    ">"
-                } else {
-                    " "
-                },
-                row.name
-            ),
-            Rect::new(list.x, list.y + i as f64 * 20.0, list.width, 20.0),
-            Control::SelectEquipment(offset + i),
-            true,
-            None,
-        );
-    }
+    let contract_service = matches!(
+        panel.selected_slot.as_str(),
+        "passenger-service"
+            | "sealed-dispatch"
+            | "bonded-freight"
+            | "orbital-outlook"
+            | "orbital-evacuation"
+            | "custody-rescue"
+    );
+    equipment_items(f, panel, s.equipment_index, list, contract_service);
     let Some(row) = panel.rows.get(s.equipment_index) else {
         label(
             f,
@@ -1777,15 +1977,6 @@ fn equipment(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
         );
         return;
     };
-    let contract_service = matches!(
-        panel.selected_slot.as_str(),
-        "passenger-service"
-            | "sealed-dispatch"
-            | "bonded-freight"
-            | "orbital-outlook"
-            | "orbital-evacuation"
-            | "custody-rescue"
-    );
     let mut lines = vec![
         row.group.clone(),
         row.name.clone(),
@@ -1803,11 +1994,13 @@ fn equipment(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
             panel.utility_mounts[0],
             panel.utility_mounts[1]
         ),
-        match (panel.assigned_crew, panel.required_crew) {
-            (Some(assigned), Some(required)) => format!("Crew {assigned}/{required}"),
-            _ => "Crew information unavailable".into(),
-        },
     ];
+    if let (Some(assigned), Some(required)) = (panel.assigned_crew, panel.required_crew) {
+        lines.push(format!("Crew {assigned}/{required}"));
+    }
+    if panel.utility_mounts[0] > panel.utility_mounts[1] {
+        lines.push("XYZZY test mounts are above the ordinary limit.".into());
+    }
     if contract_service {
         // Service rows show the contract terms and use the review button.
         lines.remove(3);
@@ -1861,9 +2054,9 @@ fn equipment(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
     button(
         f,
         if s.detail {
-            "Item focus"
+            "Back to item list [D]"
         } else {
-            "Detail focus"
+            "Scroll item details [D]"
         },
         Rect::new(
             details.x,
@@ -1875,58 +2068,7 @@ fn equipment(s: &DockedScreens, c: &Context<'_>, f: &mut Frame) {
         true,
         None,
     );
-    let action_width = details.width / 4.0;
-    for (i, (title, key, enabled)) in [
-        (
-            if s.options {
-                "Review option"
-            } else if contract_service {
-                "Review"
-            } else {
-                "Buy"
-            },
-            Key::Confirm,
-            if s.options {
-                row.instance.is_some()
-            } else {
-                row.can_buy
-            },
-        ),
-        ("Fit", Key::Fit, row.can_fit),
-        ("Store", Key::Store, row.can_store),
-        (
-            if s.options { "Back to item" } else { "Options" },
-            Key::Options,
-            !row.options.is_empty(),
-        ),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        button(
-            f,
-            title,
-            Rect::new(
-                details.x + i as f64 * action_width,
-                details.y + details.height - 26.0,
-                action_width - 3.0,
-                24.0,
-            ),
-            Control::Key(key),
-            enabled && !c.paused && row.refusal.is_none(),
-            row.refusal.as_deref().or(Some(
-                "This action is unavailable for the selected owned item and slot",
-            )),
-        );
-    }
-    button(
-        f,
-        "Next slot",
-        Rect::new(list.x, list.y + list.height - 24.0, list.width, 22.0),
-        Control::Key(Key::NextSlot),
-        !panel.slots.is_empty(),
-        None,
-    );
+    equipment_actions(f, row, details, contract_service, s.options, c.paused);
 }
 fn modal(c: &Context<'_>, review: &Review, f: &mut Frame) {
     // Modal owns all hits. Underlying controls cannot receive a click through the review.

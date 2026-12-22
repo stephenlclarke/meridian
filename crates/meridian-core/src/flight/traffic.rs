@@ -283,12 +283,13 @@ impl World {
 
     pub(super) fn prepare_traffic_pulse(
         &self,
+        traffic: &traffic::State,
         shot: PulseShot,
         emission: u64,
         mounted_pose: Option<[u32; 7]>,
     ) -> Result<traffic::State, FireError> {
         let PulseContact::Npc { id, distance } = shot.contact else {
-            return Ok(self.traffic.clone());
+            return Ok(traffic.clone());
         };
         if !self.traffic_beam_celestial_clear(id.system(), shot.tick, shot.origin, shot.end) {
             return Err(FireError::InvalidGeometry);
@@ -302,7 +303,7 @@ impl World {
             distance,
             point: shot.end,
         };
-        self.traffic
+        traffic
             .prepare_player_hit(
                 self.station_data
                     .as_ref()

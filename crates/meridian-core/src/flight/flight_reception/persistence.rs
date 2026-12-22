@@ -4,7 +4,7 @@ use super::{
     Terminal, World, Writer, same_berth,
 };
 use crate::docking::Vec3;
-use crate::flight::persistence::{read_flight, validate_flight, write_flight};
+use crate::flight::persistence::{read_flight, validate_flight_speed, write_flight};
 use crate::navigation::{DockContext, DockOrigin, SystemId};
 
 impl State {
@@ -282,7 +282,8 @@ impl Reading {
         world: &World,
         nav: SavedNavigationSummary,
     ) -> Result<(), SaveError> {
-        if !Self::qualifies(self.first, self.last)
+        let dynamics = world.flight_dynamics_at_visit(self.first.visit);
+        if !Self::qualifies(self.first, self.last, dynamics)
             || self.first.flight.tick <= attempt.accepted_tick
             || self.first.visit <= attempt.dock.visit()
             || self.last.visit > nav.visit
@@ -290,7 +291,7 @@ impl Reading {
             return Err(INVALID);
         }
         for (sample, end_boundary) in [(self.first, false), (self.last, true)] {
-            validate_flight(world, &sample.flight)?;
+            validate_flight_speed(&sample.flight, dynamics.flight_rates().0)?;
             if sample.flight.station.is_some()
                 || sample.flight.navigation.is_some()
                 || sample.flight.tick > world.state.tick

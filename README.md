@@ -85,8 +85,11 @@ These controls describe the current source build. In a downloaded preview, press
 | `↑` and `↓` in Market | Select a commodity. |
 | `←` and `→` in Market | Change the quantity by one. Hold `Shift` to change it by ten. |
 | `G` / `Shift+G` in Market | Review a purchase / review a sale. |
-| `O` / `U` / `Y` in Equipment | Open options / store the selected item / fit the selected item. |
-| `Ctrl+Shift+X` | Open the [XYZZY testing menu](docs/XYZZY.md). Use `Enter` to review and confirm. |
+| `←` / `→` in Equipment | Choose a ship system or mount. Use `↑` / `↓` to choose an item. |
+| `Enter` in Equipment | Review the selected buy, fit, or store action. Press `Enter` again to confirm. |
+| `G` / `Y` / `U` in Equipment | Review buy and fit / fit from storage / remove and store. |
+| `O` in Equipment | Open options for the selected item. |
+| `Ctrl+Shift+X` | Open the [XYZZY testing menu](docs/XYZZY.md). The default issues or refits a maximum-equipped Medusa. |
 
 #### In flight
 

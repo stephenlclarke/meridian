@@ -1,7 +1,7 @@
 //! Original L337 targeting-computer selection/disclosure (a11fe169, TargetingComputer.swift,
 //! AutoTargetControl.swift and TargetTelemetry.swift). This owns only transient game selection;
 //! it grants no weapon, docking, equipment, or other World authority.
-use super::{CombatIdentity, FlightInput, FlightMode, FlightView, StepError, World};
+use super::{CombatIdentity, FlightInput, FlightMode, FlightView, ModuleKind, StepError, World};
 use crate::docking::{RigidPose, Vec3};
 use crate::equipment::{TargetingTier, WorkTarget, WorkTargetId, WorkTargetRole};
 use crate::navigation::SystemId;
@@ -119,6 +119,7 @@ pub struct TargetingSnapshot {
     pub tracked_fragment: Option<crate::mining::OreId>,
     pub identity: TargetIdentity,
     pub tier: Option<TargetingTier>,
+    pub alien_hardware: bool,
     pub filter: TargetFilter,
     pub mode: TargetMode,
     pub guidance: &'static str,
@@ -768,13 +769,13 @@ impl World {
         Ok(self.targeting.filter)
     }
 
-    fn current_target(&self) -> Option<(Option<TargetingTier>, Candidate)> {
+    fn current_target(&self) -> Option<(Option<ModuleKind>, Candidate)> {
         let selected = self.targeting.selected?;
         let origin = self.targeting_origin()?;
         if self.targeting.origin != Some(origin) {
             return None;
         }
-        let fitted = self.targeting_tier();
+        let fitted = self.fitted_targeting();
         if let TargetIdentity::Rescue(identity, body) = selected {
             if identity != origin
                 || !(self.targeting.scanner
@@ -810,7 +811,7 @@ impl World {
                 .find(|c| c.identity() == selected)
                 .map(|c| (fitted, c));
         }
-        let tier = fitted?;
+        let tier = fitted?.targeting_tier()?;
         if let TargetIdentity::Work(id) = selected {
             return self
                 .work_targets()
@@ -1131,7 +1132,7 @@ impl World {
                 (angle / f64::from(rate * super::FIXED_DELTA_SECONDS)).clamp(-1.0, 1.0) as f32
             }
         };
-        let hull = self.player_hull_kind();
+        let hull = self.flight_dynamics();
         let (_, _, pitch_rate, yaw_rate, _) = hull.flight_rates();
         let yaw = control(bearing, yaw_rate);
         let pitch = control(elevation, pitch_rate);
@@ -1164,7 +1165,8 @@ impl World {
     }
 
     pub fn targeting_snapshot(&self) -> Option<TargetingSnapshot> {
-        let (installed, candidate) = self.current_target()?;
+        let (hardware, candidate) = self.current_target()?;
+        let installed = hardware.and_then(ModuleKind::targeting_tier);
         let tier = installed.unwrap_or(TargetingTier::Basic);
         let identity = candidate.identity();
         let displayed_work = match candidate {
@@ -1247,6 +1249,7 @@ impl World {
             }),
             identity,
             tier: installed,
+            alien_hardware: hardware == Some(ModuleKind::AlienTargeting),
             filter: self.targeting.filter,
             mode,
             guidance: if self.manual_scanner_target() {

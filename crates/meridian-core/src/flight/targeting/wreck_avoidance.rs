@@ -2,7 +2,7 @@
 //! This predicts only clearance from the passive recovery obstacle. The standard
 //! swept traffic, asteroid, station and celestial gates still own every real movement.
 use super::super::{
-    DISTANCE_PER_SPEED_UNIT, FIXED_DELTA_SECONDS, PlayerHullKind, axis_rotation, forward, multiply,
+    DISTANCE_PER_SPEED_UNIT, FIXED_DELTA_SECONDS, FlightDynamics, axis_rotation, forward, multiply,
     normalize,
 };
 use crate::docking::Vec3;
@@ -32,14 +32,14 @@ impl Steering {
 
 #[derive(Clone, Copy)]
 struct Motion {
-    hull: PlayerHullKind,
+    hull: FlightDynamics,
     position: [f32; 3],
     orientation: [f32; 4],
     speed: f32,
 }
 
 impl Motion {
-    fn from_snapshot(snapshot: Snapshot, hull: PlayerHullKind) -> Self {
+    fn from_snapshot(snapshot: Snapshot, hull: FlightDynamics) -> Self {
         Self {
             hull,
             position: snapshot.position,
@@ -221,7 +221,7 @@ fn decide(
 pub(super) fn protect(
     latched: &mut Option<Steering>,
     snapshot: Snapshot,
-    hull: PlayerHullKind,
+    hull: FlightDynamics,
     centre: Vec3,
     collision_limit: f64,
     desired: FlightInput,
@@ -250,7 +250,7 @@ mod tests {
             Motion {
                 position,
                 orientation,
-                hull: PlayerHullKind::Peregrine,
+                hull: crate::PlayerHullKind::Peregrine.into(),
                 speed: MAX_SPEED,
             },
             centre,
@@ -298,7 +298,7 @@ mod tests {
     fn already_unavoidable_next_sweep_does_not_manufacture_a_stop() {
         let centre = Vec3::new(0.0, 0.0, 154.0);
         let motion = Motion {
-            hull: PlayerHullKind::Peregrine,
+            hull: crate::PlayerHullKind::Peregrine.into(),
             position: [0.0; 3],
             orientation: [0.0, 0.0, 0.0, 1.0],
             speed: MAX_SPEED,

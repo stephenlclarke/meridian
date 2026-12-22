@@ -203,7 +203,7 @@ impl Measurement {
         let fixture = world
             .charter_apparatus_at(observer.system, observer.tick)
             .ok_or(INVALID)?;
-        let hull = world.hull_at_visit(observer.visit);
+        let hull = world.flight_dynamics_at_visit(observer.visit);
         let data = world.station_at_visit(observer.visit).ok_or(INVALID)?;
         observer.validate(world)?;
         self.closing.validate(world)?;
@@ -321,8 +321,11 @@ impl World {
         let Some(data) = self.station_at_visit(observer.visit) else {
             return false;
         };
-        let per_step = f64::from(self.hull_at_visit(observer.visit).flight_rates().0)
-            * f64::from(crate::station::DISTANCE_PER_SPEED_UNIT)
+        let per_step = f64::from(
+            self.flight_dynamics_at_visit(observer.visit)
+                .flight_rates()
+                .0,
+        ) * f64::from(crate::station::DISTANCE_PER_SPEED_UNIT)
             / 60.0;
         let clear = |p: Vec3, r: f64| segment_distance(origin, end, p) > r + 3.0 + per_step;
         let npc_radius =

@@ -409,7 +409,7 @@ fn threat_position(
 }
 fn advance_route(a: &mut Actor) {
     if a.id.serial == 2 {
-        a.phase = if a.resources.energy < 9500 {
+        a.phase = if a.resources.energy < super::PIRATE_RETREAT_ENERGY {
             NpcPhase::Retreating
         } else {
             NpcPhase::Hunting

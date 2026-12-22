@@ -45,7 +45,7 @@ impl Screen {
             Self::System => "System",
             Self::Showroom => "Ships",
             Self::Trading => "Market",
-            Self::Equipment => "Equip",
+            Self::Equipment => "Equipment",
         }
     }
     pub const fn title(self) -> &'static str {
@@ -96,6 +96,7 @@ pub enum Key {
     TurnRight,
     ResetView,
     NextSlot,
+    PreviousSlot,
     Store,
     Fit,
     Options,
@@ -248,6 +249,17 @@ pub struct EquipmentRow {
     pub can_buy: bool,
     pub can_fit: bool,
     pub can_store: bool,
+}
+impl EquipmentRow {
+    fn primary_operation(&self) -> EquipmentOperation {
+        if self.can_buy {
+            EquipmentOperation::Buy
+        } else if self.can_fit {
+            EquipmentOperation::Fit
+        } else {
+            EquipmentOperation::Store
+        }
+    }
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EquipmentSlot {

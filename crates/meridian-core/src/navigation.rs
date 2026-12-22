@@ -57,12 +57,13 @@ pub const STOCK_JUMP_REACH_LY: f64 = 9.0;
 pub const BASIC_SPOOL_TICKS: u32 = 600;
 pub const BASIC_MASS_LOCK_DISTANCE: f64 = 600.0;
 
-/// Stock ordinary grades from the original HyperspaceDriveDefinition.
+/// Fitted drive policies from the original ordinary and alien drive definitions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DriveGrade {
     Basic,
     Intermediate,
     Advanced,
+    Alien,
 }
 impl DriveGrade {
     pub const fn spool_ticks(self) -> u32 {
@@ -70,6 +71,8 @@ impl DriveGrade {
             Self::Basic => BASIC_SPOOL_TICKS,
             Self::Intermediate => 300,
             Self::Advanced => 60,
+            // The alien drive commits on the next simulation boundary without a countdown.
+            Self::Alien => 1,
         }
     }
     pub const fn mass_lock_distance(self) -> f64 {
@@ -77,6 +80,7 @@ impl DriveGrade {
             Self::Basic => BASIC_MASS_LOCK_DISTANCE,
             Self::Intermediate => 480.0,
             Self::Advanced => 360.0,
+            Self::Alien => 0.0,
         }
     }
     pub(super) const fn tag(self) -> u8 {
@@ -84,6 +88,7 @@ impl DriveGrade {
             Self::Basic => 0,
             Self::Intermediate => 1,
             Self::Advanced => 2,
+            Self::Alien => 3,
         }
     }
     pub(super) fn from_tag(tag: u8) -> Result<Self, crate::save::SaveError> {
@@ -91,6 +96,7 @@ impl DriveGrade {
             0 => Ok(Self::Basic),
             1 => Ok(Self::Intermediate),
             2 => Ok(Self::Advanced),
+            3 => Ok(Self::Alien),
             _ => Err(crate::save::SaveError::InvalidEncoding),
         }
     }

@@ -1,0 +1,1538 @@
+{
+  "base": "6d1249523f08f2a9d9a3496d2d097a797e24f7e8",
+  "files": {
+    "equipment/content.rs": {
+      "beforeSHA256": "2336a41b6cbe200ddad2e2196df2e8f72a435bb49706db42553b4e2e81847f65",
+      "afterSHA256": "11e9f2b10315160f32af3d967c4adeba6bf8a7a1aeddc6201851621542e4d8c8",
+      "hunks": [
+        {
+          "offset": 1404,
+          "before": "",
+          "after": "        }\n        self\n    }\n\n    pub(crate) fn with_singularity(mut self, fitted_by_design: bool) -> Self {\n        if fitted_by_design && self.hull == \"SH171\" {\n            self.name = \"Singularity Cargo Store\";\n            self.extra_hold_tonnes =\n                crate::medusa_tuning::SINGULARITY_TONNES - self.base_hold_tonnes;\n"
+        }
+      ]
+    },
+    "flight.rs": {
+      "beforeSHA256": "d2b714305060e5eb9baa734381099d4989c4cb53a9fb9fb052880e2ac1e53ce6",
+      "afterSHA256": "e518f2d5bac6b4224d49063d72be4fe3434b44db71a825c6a216dcbe12768bd6",
+      "hunks": [
+        {
+          "offset": 483,
+          "before": "",
+          "after": "use medusa_preview::FlightDynamics;\n"
+        },
+        {
+          "offset": 6150,
+          "before": "",
+          "after": "mod alien_weapons;\n"
+        },
+        {
+          "offset": 32698,
+          "before": "        let hull = self.player_hull_kind();\n",
+          "after": "        let hull = self.flight_dynamics();\n"
+        },
+        {
+          "offset": 56897,
+          "before": "                let (_, _, pitch, yaw, roll) = self.player_hull_kind().flight_rates();\n",
+          "after": "                let (_, _, pitch, yaw, roll) = self.flight_dynamics().flight_rates();\n"
+        }
+      ]
+    },
+    "flight/combat.rs": {
+      "beforeSHA256": "15c2a394cfdbffe60bf42735a4131bdf959afb32065735efc71ee78c939366d9",
+      "afterSHA256": "5cb4cd18d6a10a504c9392822afd7f4d1db1848d84694a63bc311cf4b029d004",
+      "hunks": [
+        {
+          "offset": 775,
+          "before": "",
+          "after": "    AlienLaser,\n"
+        },
+        {
+          "offset": 1135,
+          "before": "",
+          "after": "            Self::AlienLaser => \"ALIEN\",\n"
+        },
+        {
+          "offset": 1523,
+          "before": "",
+          "after": "            Self::AlienLaser => crate::medusa_tuning::ALIEN_LASER_DAMAGE_HUNDREDTHS,\n"
+        },
+        {
+          "offset": 2193,
+          "before": "",
+          "after": "            super::modular::ModuleKind::AlienLaser => Some(Self::AlienLaser),\n"
+        },
+        {
+          "offset": 2548,
+          "before": "",
+          "after": "            Self::AlienLaser => crate::medusa_tuning::ALIEN_LASER_COOLDOWN_TICKS,\n"
+        },
+        {
+          "offset": 3007,
+          "before": "",
+          "after": "            Self::AlienLaser => 6,\n"
+        },
+        {
+          "offset": 3410,
+          "before": "",
+          "after": "            6 => Ok(Self::AlienLaser),\n"
+        },
+        {
+          "offset": 5532,
+          "before": "    pub(super) fn reserve_mining_emission(self) -> Result<(Self, u64), FireError> {\n",
+          "after": "    pub(super) fn reserve_emission(self) -> Result<(Self, u64), FireError> {\n"
+        },
+        {
+          "offset": 12508,
+          "before": "        let shortest_cooldown = if world.damage.enabled() { 6 } else { 18 };\n",
+          "after": "        let (alien, followups) = world.damage.alien_emission_allowance();\n        let shortest_cooldown = if alien {\n            u64::from(crate::medusa_tuning::ALIEN_LASER_COOLDOWN_TICKS)\n        } else if world.damage.enabled() {\n            6\n        } else {\n            18\n        };\n"
+        },
+        {
+          "offset": 13006,
+          "before": "            || self.emissions > maximum_emissions.saturating_add(world.missiles.used() as u64)\n",
+          "after": "            || self.emissions\n                > maximum_emissions\n                    .saturating_add(followups)\n                    .saturating_add(world.missiles.used() as u64)\n"
+        }
+      ]
+    },
+    "flight/combat/tests.rs": {
+      "beforeSHA256": "2eb4ab003573d3f4540bd0958e8ee2bf69fa7ce12ab26590974c0683d6421c7c",
+      "afterSHA256": "6b3fd2a23e797d6b2a8f8afb06e009e95bef2235db6e4e961c31d71ce097d2df",
+      "hunks": [
+        {
+          "offset": 1061,
+          "before": "",
+          "after": "        additional_ends: [None; 3],\n"
+        }
+      ]
+    },
+    "flight/damage.rs": {
+      "beforeSHA256": "2c0129ab9076dd592e209f31812dea73d653747c30e0308d0bf16dc1ff9926dc",
+      "afterSHA256": "a2a4556bf818d7e731671e945d93800b5c9a3c1a170a62f1ce63bebd5d659d15",
+      "hunks": [
+        {
+          "offset": 880,
+          "before": "",
+          "after": "const ALIEN_DIRECTED: u8 = 152;\n"
+        },
+        {
+          "offset": 1260,
+          "before": "",
+          "after": "    AlienDirected(super::FlightView, [u32; 7], bool),\n"
+        },
+        {
+          "offset": 1417,
+          "before": "            Self::Pulse | Self::Laser(_) | Self::FacingLaser(..) | Self::MountedContact(..)\n",
+          "after": "            Self::Pulse\n                | Self::Laser(_)\n                | Self::FacingLaser(..)\n                | Self::MountedContact(..)\n                | Self::AlienDirected(..)\n"
+        },
+        {
+          "offset": 2035,
+          "before": "",
+          "after": "    alien_salvo: Option<u64>,\n"
+        },
+        {
+          "offset": 4555,
+          "before": "",
+          "after": "    pub(super) fn alien_directed(\n        &self,\n        clock: u64,\n        facing: super::FlightView,\n        pose: super::Snapshot,\n        followup: bool,\n    ) -> Result<Self, FireError> {\n        if !self.enabled {\n            return Err(FireError::NoFittedFrontLaser);\n        }\n        self.append(\n            clock,\n            Kind::AlienDirected(facing, mounted_pose(pose), followup),\n        )\n        .map_err(|()| FireError::SequenceExhausted)\n    }\n"
+        },
+        {
+          "offset": 5112,
+          "before": "            matches!(event.kind, Kind::Laser(weapon) | Kind::FacingLaser(_, weapon) | Kind::MountedContact(_, weapon, _) | Kind::UtilityStrike(_, weapon) if weapon.cooldown_ticks() == 6)\n",
+          "after": "            matches!(event.kind, Kind::Laser(weapon) | Kind::FacingLaser(_, weapon) | Kind::MountedContact(_, weapon, _) | Kind::UtilityStrike(_, weapon) if weapon.cooldown_ticks() < super::weapons::PULSE_COOLDOWN_TICKS)\n                || matches!(event.kind, Kind::AlienDirected(..))\n"
+        },
+        {
+          "offset": 5409,
+          "before": "",
+          "after": "    }\n    pub(super) fn alien_emission_allowance(&self) -> (bool, u64) {\n        let mut alien = false;\n        let mut followups = 0;\n        for event in self.events.iter() {\n            match event.kind {\n                Kind::AlienDirected(_, _, followup) => {\n                    alien = true;\n                    followups += u64::from(followup);\n                }\n                Kind::Laser(super::OrdinaryWeapon::AlienLaser)\n                | Kind::FacingLaser(_, super::OrdinaryWeapon::AlienLaser)\n                | Kind::MountedContact(_, super::OrdinaryWeapon::AlienLaser, _)\n                | Kind::UtilityStrike(_, super::OrdinaryWeapon::AlienLaser) => alien = true,\n                _ => {}\n            }\n        }\n        (alien, followups)\n"
+        },
+        {
+          "offset": 9656,
+          "before": "",
+          "after": "                Kind::UtilityStrike(view, super::OrdinaryWeapon::AlienLaser) => {\n                    if view == super::FlightView::Front {\n                        148\n                    } else {\n                        view.integral_tag(149)\n                    }\n                }\n"
+        },
+        {
+          "offset": 10257,
+          "before": "",
+          "after": "                Kind::Laser(super::OrdinaryWeapon::AlienLaser) => 9,\n"
+        },
+        {
+          "offset": 10712,
+          "before": "",
+          "after": "                Kind::AlienDirected(view, _, followup) => {\n                    let base = ALIEN_DIRECTED + 4 * u8::from(followup);\n                    if view == super::FlightView::Front {\n                        base\n                    } else {\n                        view.integral_tag(base + 1)\n                    }\n                }\n                Kind::MountedContact(view, super::OrdinaryWeapon::AlienLaser, _) => {\n                    if view == super::FlightView::Front {\n                        144\n                    } else {\n                        view.integral_tag(145)\n                    }\n                }\n"
+        },
+        {
+          "offset": 11811,
+          "before": "            if let Kind::MountedContact(_, _, bits) = event.kind {\n",
+          "after": "            if let Kind::MountedContact(_, _, bits) | Kind::AlienDirected(_, bits, _) = event.kind {\n"
+        },
+        {
+          "offset": 13071,
+          "before": "",
+          "after": "                9 if version >= 17 => Kind::Laser(super::OrdinaryWeapon::AlienLaser),\n"
+        },
+        {
+          "offset": 13523,
+          "before": "                tag @ (67..=69 | 73..=81) if version >= 17 => {\n",
+          "after": "                tag @ (67..=69 | 73..=81 | 85..=87) if version >= 17 => {\n"
+        },
+        {
+          "offset": 15483,
+          "before": "",
+          "after": "                }\n                tag @ 144..=159\n                    if version >= 17\n                        && ((148..=151).contains(&tag)\n                            || contact_history && index >= legacy_contact_events) =>\n                {\n                    let face = match tag % 4 {\n                        0 => super::FlightView::Front,\n                        i => super::medusa_lasers::INTEGRAL[usize::from(i - 1)],\n                    };\n                    match tag {\n                        144..=147 => Kind::MountedContact(\n                            face,\n                            super::OrdinaryWeapon::AlienLaser,\n                            r.array(|r| r.u32())?,\n                        ),\n                        148..=151 => Kind::UtilityStrike(face, super::OrdinaryWeapon::AlienLaser),\n                        _ => Kind::AlienDirected(face, r.array(|r| r.u32())?, tag >= 156),\n                    }\n"
+        },
+        {
+          "offset": 21109,
+          "before": "",
+          "after": "        let mut volley = None;\n"
+        },
+        {
+          "offset": 21382,
+          "before": "",
+          "after": "            let followup = matches!(event.kind, Kind::AlienDirected(_, _, true));\n            if let Kind::AlienDirected(facing, pose, continued) = event.kind {\n                let count = match (continued, volley) {\n                    (false, _) => 1,\n                    (true, Some((at, opening_facing, opening_pose, count)))\n                        if (at, opening_facing, opening_pose) == (event.clock, facing, pose)\n                            && count < crate::medusa_tuning::ALIEN_TARGET_LIMIT =>\n                    {\n                        count + 1\n                    }\n                    _ => return Err(INVALID),\n                };\n                volley = Some((event.clock, facing, pose, count));\n            } else {\n                volley = None;\n            }\n"
+        },
+        {
+          "offset": 22313,
+          "before": "",
+          "after": "                    && !followup\n"
+        },
+        {
+          "offset": 22910,
+          "before": "            next_emission = merge_missile_emissions(&mut missiles, next_emission, event.clock)?;\n",
+          "after": "            let emission = merge_missile_emissions(&mut missiles, next_emission, event.clock)?;\n            if followup && emission != next_emission {\n                return Err(INVALID);\n            }\n            next_emission = emission;\n"
+        },
+        {
+          "offset": 24244,
+          "before": "",
+          "after": "                        Kind::AlienDirected(facing, _, _) => {\n                            (facing, super::OrdinaryWeapon::AlienLaser)\n                        }\n"
+        },
+        {
+          "offset": 24834,
+          "before": "",
+          "after": "                    let alien_salvo = if matches!(kind, Kind::AlienDirected(..)) {\n                        if !world.modular.alien_targeting_at_clock(\n                            world,\n                            event.clock,\n                            next_emission,\n                        ) {\n                            return Err(INVALID);\n                        }\n                        let (_, _, _, count) = volley.ok_or(INVALID)?;\n                        Some(\n                            next_emission\n                                .checked_sub((count - 1) as u64)\n                                .ok_or(INVALID)?,\n                        )\n                    } else {\n                        None\n                    };\n"
+        },
+        {
+          "offset": 25624,
+          "before": "                        Kind::MountedContact(_, _, bits) => Some(bits),\n",
+          "after": "                        Kind::MountedContact(_, _, bits) | Kind::AlienDirected(_, bits, _) => {\n                            Some(bits)\n                        }\n"
+        },
+        {
+          "offset": 25962,
+          "before": "",
+          "after": "                        alien_salvo,\n"
+        },
+        {
+          "offset": 26335,
+          "before": "                    Effect::Laser(weapon)\n",
+          "after": "                    if followup {\n                        Effect::AlienFollowup\n                    } else {\n                        Effect::Laser(weapon)\n                    }\n"
+        },
+        {
+          "offset": 31638,
+          "before": "                    at == clock && matches!(effect, Effect::Laser(_) | Effect::Mining)\n",
+          "after": "                    at == clock\n                        && matches!(\n                            effect,\n                            Effect::Laser(_) | Effect::AlienFollowup | Effect::Mining\n                        )\n"
+        },
+        {
+          "offset": 39667,
+          "before": "",
+          "after": "                || shot.alien_salvo.is_some()\n"
+        },
+        {
+          "offset": 43180,
+          "before": "                if (shot.clock, shot.weapon, shot.item) != (hit.physical_tick, hit.weapon, hit.item)\n",
+          "after": "                if shot.alien_salvo.is_some()\n                    || (shot.clock, shot.weapon, shot.item)\n                        != (hit.physical_tick, hit.weapon, hit.item)\n"
+        },
+        {
+          "offset": 43574,
+          "before": "",
+          "after": "        let mut salvos = BTreeMap::new();\n"
+        },
+        {
+          "offset": 43980,
+          "before": "",
+          "after": "            if let Some(salvo) = shot.alien_salvo {\n                let (tick, targets) = salvos\n                    .entry(salvo)\n                    .or_insert_with(|| (beam.world_tick, Vec::new()));\n                self.world\n                    .traffic\n                    .validate_directed_fire_target(beam, emission)?;\n                if *tick != beam.world_tick || targets.contains(&beam.victim) {\n                    return Err(INVALID);\n                }\n                targets.push(beam.victim);\n            }\n"
+        },
+        {
+          "offset": 44957,
+          "before": "        if mounted_contacts.len()\n",
+          "after": "        if salvos\n            .values()\n            .map(|(_, targets)| targets.len())\n            .sum::<usize>()\n"
+        },
+        {
+          "offset": 45140,
+          "before": "                .filter(|shot| shot.mounted_pose.is_some())\n",
+          "after": "                .filter(|shot| shot.alien_salvo.is_some())\n"
+        },
+        {
+          "offset": 45224,
+          "before": "",
+          "after": "            || mounted_contacts.len()\n                != self\n                    .lasers\n                    .iter()\n                    .filter(|shot| shot.mounted_pose.is_some())\n                    .count()\n"
+        },
+        {
+          "offset": 46021,
+          "before": "                (ray.position, ray.orientation.z) == (origin, direction)\n",
+          "after": "                ray.position == origin\n                    && if spend.alien_salvo.is_some() {\n                        super::alien_weapons::within_sight(ray.orientation.z, direction)\n                    } else {\n                        ray.orientation.z == direction\n                    }\n"
+        },
+        {
+          "offset": 47304,
+          "before": "",
+          "after": "    AlienFollowup,\n"
+        },
+        {
+          "offset": 48766,
+          "before": "",
+          "after": "            Effect::AlienFollowup => {}\n"
+        },
+        {
+          "offset": 51839,
+          "before": "",
+          "after": "#[test]\nfn directed_fire_requires_a_traffic_receipt_even_when_the_mounted_contact_is_counted() {\n    let world = World::new_commander(14408).unwrap_or_else(|error| panic!(\"{error:?}\"));\n    let mut shot = LaserSpend {\n        utility: false,\n        alien_salvo: None,\n        mounted_pose: Some([0; 7]),\n        legacy_contact: false,\n        facing: super::FlightView::Front,\n        emission: 1,\n        clock: 1,\n        weapon: super::OrdinaryWeapon::AlienLaser,\n        item: 2,\n    };\n    let mut mounted = BTreeSet::from([shot.emission]);\n    for (salvo, expected) in [(None, Ok(())), (Some(1), Err(INVALID))] {\n        shot.alien_salvo = salvo;\n        let replay = LaserReceipts {\n            world: &world,\n            end: 1,\n            lasers: std::slice::from_ref(&shot),\n        };\n        assert_eq!(replay.traffic_contacts(&mut mounted), expected);\n    }\n}\n\n"
+        }
+      ]
+    },
+    "flight/emp/equipment.rs": {
+      "beforeSHA256": "5fba6d76bb32b64b10e1916ad947889f80704fb5aedddb15ebfda4473fae3e55",
+      "afterSHA256": "67ecec981ca2c61c06ebc8e6e391762f37786ad35a51dfcbbcf5e3b72c8b8472",
+      "hunks": [
+        {
+          "offset": 4571,
+          "before": "            if used >= definition.utility_mounts_capacity {\n",
+          "after": "            let test_allowance = self\n                .maximum_medusa_fit_allowance(account)\n                .map_err(EmpError::Save)?;\n            if used.saturating_sub(test_allowance) >= definition.utility_mounts_capacity {\n"
+        }
+      ]
+    },
+    "flight/emp/validation.rs": {
+      "beforeSHA256": "579e116512aa0d79a3d2547fe4870b9a28ea8a5396d9be09dfaa1996bc46736b",
+      "afterSHA256": "d2b8a1908c7e89fca5230571714d9429ec223e52acc32f8ce2dbc24e7d648dca",
+      "hunks": [
+        {
+          "offset": 15832,
+          "before": "                    .utility_mounts_capacity,\n",
+          "after": "                    .utility_mounts_capacity\n                    + modules.test_cutter_allowance(world.xyzzy.full_medusa_at(account.revision())),\n"
+        }
+      ]
+    },
+    "flight/equipment.rs": {
+      "beforeSHA256": "16c191f329dfdef4c0152cdc811b4d81ec239e1ee7bc68282160faf9894103e8",
+      "afterSHA256": "ccf0b8c5633acb964174cf02506ae9045dca67be936c73ecc1d84ffed00c5f4f",
+      "hunks": [
+        {
+          "offset": 1010,
+          "before": "            if fit.utility_mounts_used >= fit.utility_mounts_capacity\n                || fit.equipment_units_used >= fit.equipment_units_capacity\n",
+          "after": "            let allowance = self\n                .maximum_medusa_fit_allowance(account)\n                .map_err(|_| MissionError::Equipment(equipment::Error::InvalidState))?;\n            if fit.utility_mounts_used.saturating_sub(allowance) >= fit.utility_mounts_capacity\n                || fit.equipment_units_used.saturating_sub(allowance)\n                    >= fit.equipment_units_capacity\n"
+        },
+        {
+          "offset": 1547,
+          "before": "",
+          "after": "    /// Current mount budget for a proposed shop purchase or owned bay refit.\n    pub fn cargo_bay_mount_available(&self, command: Command) -> bool {\n        self.check_cargo_mount(command).is_ok()\n    }\n\n"
+        }
+      ]
+    },
+    "flight/flight_reception.rs": {
+      "beforeSHA256": "4e79087d5547090a03c7c7a98c8e3346ad2e6a4e21cbf98986d2f89a03afc3b8",
+      "afterSHA256": "eef7437f5805032e2da9746da4a5450b95a03c624c2cb65b7eb6d4a3899b6dca",
+      "hunks": [
+        {
+          "offset": 20096,
+          "before": "            && Reading::qualifies(first, last)\n",
+          "after": "            && Reading::qualifies(first, last, self.flight_dynamics_at_visit(first.visit))\n"
+        },
+        {
+          "offset": 21239,
+          "before": "    fn step_matches(first: Snapshot, last: Snapshot) -> bool {\n",
+          "after": "    fn step_matches(first: Snapshot, last: Snapshot, acceleration: f32) -> bool {\n"
+        },
+        {
+          "offset": 21673,
+          "before": "            && (last.speed - first.speed).abs()\n                <= super::ACCELERATION * super::FIXED_DELTA_SECONDS + 1e-5\n",
+          "after": "            && (last.speed - first.speed).abs() <= acceleration * super::FIXED_DELTA_SECONDS + 1e-5\n"
+        },
+        {
+          "offset": 21779,
+          "before": "    fn qualifies(first: Sample, last: Sample) -> bool {\n",
+          "after": "    fn qualifies(\n        first: Sample,\n        last: Sample,\n        dynamics: super::medusa_preview::FlightDynamics,\n    ) -> bool {\n"
+        },
+        {
+          "offset": 22397,
+          "before": "            && Self::step_matches(first.flight, last.flight)\n",
+          "after": "            && Self::step_matches(first.flight, last.flight, dynamics.flight_rates().1)\n"
+        }
+      ]
+    },
+    "flight/flight_reception/persistence.rs": {
+      "beforeSHA256": "724114aeff0d01fbae93a46794de752309e886cd11fd19f2e7827ddf54d71606",
+      "afterSHA256": "ddfe7388812a09e298642b0f6eb25306225d925e7562d6d8aea33db7caab375e",
+      "hunks": [
+        {
+          "offset": 277,
+          "before": "use crate::flight::persistence::{read_flight, validate_flight, write_flight};\n",
+          "after": "use crate::flight::persistence::{read_flight, validate_flight_speed, write_flight};\n"
+        },
+        {
+          "offset": 9652,
+          "before": "        if !Self::qualifies(self.first, self.last)\n",
+          "after": "        let dynamics = world.flight_dynamics_at_visit(self.first.visit);\n        if !Self::qualifies(self.first, self.last, dynamics)\n"
+        },
+        {
+          "offset": 10082,
+          "before": "            validate_flight(world, &sample.flight)?;\n",
+          "after": "            validate_flight_speed(&sample.flight, dynamics.flight_rates().0)?;\n"
+        }
+      ]
+    },
+    "flight/flight_reception/tests.rs": {
+      "beforeSHA256": "35dfe33890499e236a11163a152b22e368e3e743e6d970feb6ed7a558e50ee7f",
+      "afterSHA256": "c18b172a10a51330a5b53d985636a34cd7c023f2ffc30415fe3403dea83e7cc9",
+      "hunks": [
+        {
+          "offset": 18515,
+          "before": "",
+          "after": "fn alien_impulse_approach_records_at_half_throttle_and_survives_continue() {\n    let mut world = commander(4902);\n    let review = ok(world.review_xyzzy(crate::XyzzyAction::MaximumMedusa, 0));\n    ok(world.prepare_xyzzy(review, 0)).commit();\n    confirm(&mut world, Action::Accept);\n    stationary_facing_station(&mut world);\n    steps(\n        &mut world,\n        2,\n        FlightInput {\n            throttle: 0.5,\n            ..FlightInput::default()\n        },\n    );\n    let reading = some(world.flight_reception.attempts[0].reading);\n    assert!(\n        (reading.last.flight.speed - reading.first.flight.speed)\n            > super::super::ACCELERATION * crate::FIXED_DELTA_SECONDS\n    );\n    assert!(measured(&cold(&world)));\n}\n\n#[test]\n"
+        },
+        {
+          "offset": 19524,
+          "before": "    assert!(Reading::qualifies(reading.first, reading.last));\n",
+          "after": "    let dynamics = world.flight_dynamics_at_visit(reading.first.visit);\n    assert!(Reading::qualifies(reading.first, reading.last, dynamics));\n"
+        },
+        {
+          "offset": 19902,
+          "before": "        assert!(!Reading::qualifies(reading.first, changed));\n",
+          "after": "        assert!(!Reading::qualifies(reading.first, changed, dynamics));\n"
+        },
+        {
+          "offset": 20783,
+          "before": "    assert!(!Reading::qualifies(reading.first, last));\n",
+          "after": "    assert!(!Reading::qualifies(reading.first, last, dynamics));\n"
+        }
+      ]
+    },
+    "flight/mining.rs": {
+      "beforeSHA256": "4c5ab2508a7284268f834202f5ad61a1081e195733b58369f0ecdd0a0aa90bae",
+      "afterSHA256": "29ce33831456be6a02e9b36e115fa8594363c617bcd97ec01917978b777ec772",
+      "hunks": [
+        {
+          "offset": 10954,
+          "before": "            .reserve_mining_emission()\n",
+          "after": "            .reserve_emission()\n"
+        }
+      ]
+    },
+    "flight/mining/persistence.rs": {
+      "beforeSHA256": "20d5c8513fb7a6ecd1b32a764f3fdadbb921a097d405711e88a6fa47f7852413",
+      "afterSHA256": "4194428781bdce3423a74c087ccd92a8d5ce186b67fb3d98e5f2bba2d3f34059",
+      "hunks": [
+        {
+          "offset": 2263,
+          "before": "                || hit.speed > self.hull_at_visit(hit.owner.visit).flight_rates().0\n",
+          "after": "                || hit.speed\n                    > self\n                        .flight_dynamics_at_visit(hit.owner.visit)\n                        .flight_rates()\n                        .0\n"
+        },
+        {
+          "offset": 5838,
+          "before": "                || receipt.speed > self.hull_at_visit(receipt.owner.visit).flight_rates().0\n",
+          "after": "                || receipt.speed\n                    > self\n                        .flight_dynamics_at_visit(receipt.owner.visit)\n                        .flight_rates()\n                        .0\n"
+        }
+      ]
+    },
+    "flight/missiles/persistence.rs": {
+      "beforeSHA256": "404fce0e333406e43fea9eaa2cc80bb9f207b128fe3289c8dd4e39134b1f59fd",
+      "afterSHA256": "04f21f4cd499d910c1aa4572fd08b2cefc4a1d81f7e7839e54c3393259455815",
+      "hunks": [
+        {
+          "offset": 17552,
+          "before": "",
+          "after": "                    additional_ends: [None; 3],\n"
+        }
+      ]
+    },
+    "flight/modular.rs": {
+      "beforeSHA256": "25902a9833b56e5d6b1300f432e9f81c83b34d90c11d80d4dc9609270df12776",
+      "afterSHA256": "e168de1ca5c538ec674748a7100f29941c9f3de869c8ec2509566fa579e2e4fb",
+      "hunks": [
+        {
+          "offset": 2003,
+          "before": "",
+          "after": "    AlienLaser,\n    AlienTargeting,\n"
+        },
+        {
+          "offset": 2423,
+          "before": "",
+          "after": "    pub(super) fn targeting_tier(self) -> Option<TargetingTier> {\n        match self {\n            Self::Targeting(tier) => Some(tier),\n            Self::AlienTargeting => Some(TargetingTier::Military),\n            _ => None,\n        }\n    }\n\n"
+        },
+        {
+          "offset": 2854,
+          "before": "            | Self::NavalLaser => \"laser\",\n",
+          "after": "            | Self::NavalLaser\n            | Self::AlienLaser => \"laser\",\n"
+        },
+        {
+          "offset": 3271,
+          "before": "            Self::Targeting(_) => \"targeting-core\",\n",
+          "after": "            Self::Targeting(_) | Self::AlienTargeting => \"targeting-core\",\n"
+        },
+        {
+          "offset": 5305,
+          "before": "",
+          "after": "            Self::Drive(DriveGrade::Alien) => \"Alien Warp Drive\",\n"
+        },
+        {
+          "offset": 5613,
+          "before": "",
+          "after": "            Self::AlienLaser => \"Alien Laser\",\n            Self::AlienTargeting => \"Alien Targeting Computer\",\n"
+        },
+        {
+          "offset": 6992,
+          "before": "            | Self::NavalLaser => ModuleSlot::FrontLaser,\n",
+          "after": "            | Self::NavalLaser\n            | Self::AlienLaser => ModuleSlot::FrontLaser,\n"
+        },
+        {
+          "offset": 7473,
+          "before": "            Self::Targeting(_) => ModuleSlot::Targeting,\n",
+          "after": "            Self::Targeting(_) | Self::AlienTargeting => ModuleSlot::Targeting,\n"
+        },
+        {
+          "offset": 8649,
+          "before": "",
+          "after": "                | Self::AlienLaser\n                | Self::AlienTargeting\n"
+        },
+        {
+          "offset": 9119,
+          "before": "                | Self::Drive(DriveGrade::Advanced)\n",
+          "after": "                | Self::Drive(DriveGrade::Advanced | DriveGrade::Alien)\n"
+        },
+        {
+          "offset": 9571,
+          "before": "            Self::Targeting(_) | Self::MiningTargeting | Self::SalvageTargeting => 1,\n            Self::Drive(DriveGrade::Intermediate | DriveGrade::Advanced) => 1,\n",
+          "after": "            Self::Targeting(_)\n            | Self::AlienTargeting\n            | Self::MiningTargeting\n            | Self::SalvageTargeting => 1,\n            Self::Drive(DriveGrade::Intermediate | DriveGrade::Advanced | DriveGrade::Alien) => 1,\n"
+        },
+        {
+          "offset": 10557,
+          "before": "            Self::NavalLaser => None,\n",
+          "after": "            Self::NavalLaser | Self::AlienLaser | Self::AlienTargeting => None,\n"
+        },
+        {
+          "offset": 11292,
+          "before": "            Self::Drive(DriveGrade::Basic) => None,\n",
+          "after": "            Self::Drive(DriveGrade::Basic | DriveGrade::Alien) => None,\n"
+        },
+        {
+          "offset": 12636,
+          "before": "            Self::PulseLaser | Self::BeamLaser | Self::MilitaryLaser | Self::NavalLaser => 4,\n",
+          "after": "            Self::PulseLaser\n            | Self::BeamLaser\n            | Self::MilitaryLaser\n            | Self::NavalLaser\n            | Self::AlienLaser => 4,\n"
+        },
+        {
+          "offset": 13929,
+          "before": "",
+          "after": "            Self::Shield(ShieldGrade::Alien) => 35,\n"
+        },
+        {
+          "offset": 14139,
+          "before": "",
+          "after": "            Self::Drive(DriveGrade::Alien) => 34,\n            Self::AlienLaser => 36,\n            Self::AlienTargeting => 37,\n"
+        },
+        {
+          "offset": 15509,
+          "before": "",
+          "after": "            34 => Ok(Self::Drive(DriveGrade::Alien)),\n            35 => Ok(Self::Shield(ShieldGrade::Alien)),\n            36 => Ok(Self::AlienLaser),\n            37 => Ok(Self::AlienTargeting),\n"
+        },
+        {
+          "offset": 28247,
+          "before": "",
+          "after": "    fn ordinary_tank_mounts(&self) -> u16 {\n        u16::from(self.fuel_storage_count())\n            + u16::from(self.fitted(ModuleSlot::UtilityFuelScoops).is_some())\n            + u16::from(self.fitted(ModuleSlot::UtilitySalvageCutter).is_some())\n            + u16::from(self.fitted(ModuleSlot::UtilityEcm).is_some())\n    }\n    fn replay_with_test_tanks(\n        &mut self,\n        world: &World,\n        event: Event,\n        counters: &mut [u32; 2],\n    ) -> Result<(), SaveError> {\n        let previous = self.fuel_storage_count();\n        self.replay(event, counters).map_err(|_| INVALID)?;\n        let fitted = self.fuel_storage_count();\n        if (fitted > previous\n            && world\n                .xyzzy\n                .authorizes_max_tanks(event.dock, event.tick, event.revision))\n            || world\n                .xyzzy\n                .authorizes_alien_outfit(event.dock, event.tick, event.revision)\n        {\n            self.mark_test_tanks();\n        }\n        Ok(())\n    }\n\n"
+        },
+        {
+          "offset": 29503,
+          "before": "    pub(super) fn test_tank_count(&self) -> u16 {\n        self.test_tank_items.len() as u16\n",
+          "after": "    pub(super) fn test_fit_allowance(&self, maximum_medusa: bool) -> u16 {\n        self.test_tank_items.len() as u16 + self.test_cutter_allowance(maximum_medusa)\n    }\n    pub(super) fn test_cutter_allowance(&self, maximum_medusa: bool) -> u16 {\n        u16::from(maximum_medusa && self.fitted(ModuleSlot::UtilitySalvageCutter).is_some())\n"
+        },
+        {
+          "offset": 33940,
+          "before": "                if event.xyzzy {\n",
+          "after": "                if event.xyzzy && event.action.purchase_kind() != Some(ModuleKind::AlienLaser) {\n"
+        },
+        {
+          "offset": 66089,
+          "before": "",
+          "after": "            ModuleKind::Drive(DriveGrade::Alien)\n            | ModuleKind::AlienLaser\n            | ModuleKind::AlienTargeting => world\n                .xyzzy\n                .authorizes_alien_outfit(e.dock, e.tick, e.revision),\n"
+        },
+        {
+          "offset": 73086,
+          "before": "            } else {\n                if u16::from(tanks)\n                    + u16::from(ledger.fitted(ModuleSlot::UtilityFuelScoops).is_some())\n                    + u16::from(ledger.fitted(ModuleSlot::UtilitySalvageCutter).is_some())\n                    + u16::from(ledger.fitted(ModuleSlot::UtilityEcm).is_some())\n                    > budget.utility_mounts_capacity\n                {\n                    return Err(INVALID);\n                }\n",
+          "after": "            } else if ledger.ordinary_tank_mounts() > budget.utility_mounts_capacity {\n                return Err(INVALID);\n"
+        },
+        {
+          "offset": 73224,
+          "before": "",
+          "after": "        } else if world\n            .xyzzy\n            .authorizes_alien_outfit(e.dock, e.tick, e.revision)\n        {\n            ledger.mark_test_tanks();\n"
+        },
+        {
+          "offset": 73706,
+          "before": "            ledger.test_tank_count()\n",
+          "after": "            ledger.test_fit_allowance(world.xyzzy.full_medusa_at(e.revision))\n"
+        },
+        {
+          "offset": 76538,
+          "before": "",
+          "after": "        if world.xyzzy.alien_outfit_in_progress(account.revision()) {\n            ledger.mark_test_tanks();\n        }\n"
+        },
+        {
+          "offset": 76790,
+          "before": "            ledger.test_tank_count()\n",
+          "after": "            ledger.test_fit_allowance(world.xyzzy.full_medusa_at(account.revision()))\n"
+        },
+        {
+          "offset": 79761,
+          "before": "        matches!(item.kind, ModuleKind::Targeting(tier) if tier >= TargetingTier::Identification)\n",
+          "after": "        matches!(item.kind, ModuleKind::AlienTargeting)\n"
+        },
+        {
+          "offset": 79846,
+          "before": "",
+          "after": "            .or_else(|| matches!(item.kind, ModuleKind::Targeting(tier) if tier >= TargetingTier::Identification).then_some(item))\n"
+        },
+        {
+          "offset": 81714,
+          "before": "        owner: u64,\n",
+          "after": "        world: &World,\n        dock: DockContext,\n"
+        },
+        {
+          "offset": 81795,
+          "before": "        medusa: bool,\n",
+          "after": ""
+        },
+        {
+          "offset": 81831,
+          "before": "        emp: &super::emp::State,\n",
+          "after": "        commerce: &super::persistence::Commerce<'_>,\n"
+        },
+        {
+          "offset": 82044,
+          "before": "            let mut ledger = self.born_ledger(owner)?;\n",
+          "after": "            let mut ledger = self.born_ledger(dock.owner().seed())?;\n"
+        },
+        {
+          "offset": 82308,
+          "before": "                ledger.replay(*event, &mut counters).map_err(|_| INVALID)?;\n",
+          "after": "                ledger.replay_with_test_tanks(world, *event, &mut counters)?;\n"
+        },
+        {
+          "offset": 83131,
+          "before": "            .for_player(medusa);\n",
+          "after": "            .for_player(world.xyzzy.medusa_at(start));\n        let maximum_medusa = world.xyzzy.full_medusa_at(start);\n        let allowance = if maximum_medusa\n            && !self.passenger_aboard_at(start)\n            && after_ledger.dispatch.active().is_none()\n            && after_ledger.bonded.active().is_none()\n            && !commerce.lesson.known_active_at(event.tick, start)\n            && world\n                .mission_cargo_mass_events()\n                .filter(|(revision, _)| *revision <= start)\n                .map(|(_, tonnes)| i64::from(tonnes))\n                .sum::<i64>()\n                == 0\n            && world\n                .freight_session\n                .as_ref()\n                .ok_or(INVALID)?\n                .state\n                .custody_clear_at(start, dock.sequence())\n        {\n            after_ledger.test_fit_allowance(true)\n        } else {\n            0\n        };\n"
+        },
+        {
+          "offset": 84519,
+          "before": "            + emp.utility_mounts_at_revision(end);\n",
+          "after": "            + commerce.emp.utility_mounts_at_revision(end);\n"
+        },
+        {
+          "offset": 84613,
+          "before": "            || mounts > budget.utility_mounts_capacity\n            || after_ledger.fitted_units() + cargo > budget.equipment_units_capacity\n",
+          "after": "            || mounts.saturating_sub(allowance) > budget.utility_mounts_capacity\n            || (after_ledger.fitted_units() + cargo).saturating_sub(allowance)\n                > budget.equipment_units_capacity\n"
+        },
+        {
+          "offset": 98441,
+          "before": "            ledger.test_tank_count() > 0\n",
+          "after": "            ledger.test_fit_allowance(self.xyzzy.full_medusa_at(account.revision())) > 0\n"
+        },
+        {
+          "offset": 98680,
+          "before": "",
+          "after": "    pub(super) fn maximum_medusa_fit_allowance(\n        &self,\n        account: &CommanderAccount,\n    ) -> Result<u16, SaveError> {\n        if !self.xyzzy.full_medusa_at(account.revision()) || !self.test_tank_custody_clear() {\n            return Ok(0);\n        }\n        Ok(self.modular.ledger(self, account)?.test_fit_allowance(true))\n    }\n\n"
+        },
+        {
+          "offset": 99161,
+          "before": "",
+          "after": "        self.fitted_targeting()?.targeting_tier()\n    }\n\n    /// Fitted targeting hardware, independent of station equipment offers.\n    pub fn fitted_targeting(&self) -> Option<ModuleKind> {\n"
+        },
+        {
+          "offset": 99472,
+          "before": "        match ledger.fitted(ModuleSlot::Targeting)?.kind {\n            ModuleKind::Targeting(tier) => Some(tier),\n            _ => None,\n        }\n",
+          "after": "        Some(ledger.fitted(ModuleSlot::Targeting)?.kind)\n"
+        },
+        {
+          "offset": 99535,
+          "before": "",
+          "after": "\n    pub(super) fn has_fitted_alien_targeting(&self) -> bool {\n        self.fitted_targeting() == Some(ModuleKind::AlienTargeting)\n    }\n\n"
+        },
+        {
+          "offset": 111016,
+          "before": "",
+          "after": "        let previous_tanks = ledger.fuel_storage_count();\n"
+        },
+        {
+          "offset": 111107,
+          "before": "",
+          "after": "        if ledger.fuel_storage_count() > previous_tanks\n            && ledger.ordinary_tank_mounts()\n                > account\n                    .equipment_definition()\n                    .map_err(|_| ModuleError::Capacity)?\n                    .utility_mounts_capacity\n        {\n            return Err(ModuleError::Capacity);\n        }\n"
+        },
+        {
+          "offset": 111656,
+          "before": "        let allowance = if was_outside_ordinary_budget\n            && (matches!(action, ModuleAction::Store { .. })\n                || (action == ModuleAction::Passenger(PassengerAction::RequestReplies)\n                    && ledger.awake_cabin_count() < 2))\n",
+          "after": "        let maximum_medusa = self.xyzzy.full_medusa_at(account.revision());\n        let fitting = matches!(\n            action,\n            ModuleAction::PurchaseLaser { .. }\n                | ModuleAction::InstallLaser { .. }\n                | ModuleAction::Purchase { .. }\n                | ModuleAction::Install { .. }\n                | ModuleAction::PurchaseMiningLaser\n                | ModuleAction::PurchaseFuelScoops\n        );\n        let allowance = if (maximum_medusa && fitting && self.test_tank_custody_clear())\n            || (was_outside_ordinary_budget\n                && (matches!(action, ModuleAction::Store { .. })\n                    || (action == ModuleAction::Passenger(PassengerAction::RequestReplies)\n                        && ledger.awake_cabin_count() < 2)))\n"
+        },
+        {
+          "offset": 112452,
+          "before": "            ledger.test_tank_count()\n",
+          "after": "            ledger.test_fit_allowance(maximum_medusa)\n"
+        },
+        {
+          "offset": 128158,
+          "before": "",
+          "after": "        self.laser_ledger_at_clock(world, clock, firing_emission)?\n            .fitted(ModuleSlot::laser(facing))\n    }\n\n    pub(super) fn alien_targeting_at_clock(\n        &self,\n        world: &World,\n        clock: u64,\n        firing_emission: u64,\n    ) -> bool {\n        self.laser_ledger_at_clock(world, clock, firing_emission)\n            .and_then(|ledger| ledger.fitted(ModuleSlot::Targeting))\n            .is_some_and(|item| item.kind == ModuleKind::AlienTargeting)\n    }\n\n    fn laser_ledger_at_clock(\n        &self,\n        world: &World,\n        clock: u64,\n        firing_emission: u64,\n    ) -> Option<Ledger> {\n"
+        },
+        {
+          "offset": 129620,
+          "before": "        ledger.fitted(ModuleSlot::laser(facing))\n",
+          "after": "        Some(ledger)\n"
+        },
+        {
+          "offset": 137712,
+          "before": "            ledger.test_tank_count()\n",
+          "after": "            ledger.test_fit_allowance(self.xyzzy.full_medusa_at(current.revision()))\n"
+        },
+        {
+          "offset": 139010,
+          "before": "",
+          "after": "        self.grant_xyzzy_module_at(dock, tick, kind, None)\n    }\n\n    pub(super) fn grant_xyzzy_alien_lasers(\n        &mut self,\n        dock: DockContext,\n        tick: u64,\n    ) -> Result<(), SaveError> {\n        for facing in [\n            FlightView::Front,\n            FlightView::Rear,\n            FlightView::Left,\n            FlightView::Right,\n        ] {\n            self.grant_xyzzy_module_at(dock, tick, ModuleKind::AlienLaser, Some(facing))?;\n        }\n        Ok(())\n    }\n\n    fn grant_xyzzy_module_at(\n        &mut self,\n        dock: DockContext,\n        tick: u64,\n        kind: ModuleKind,\n        facing: Option<FlightView>,\n    ) -> Result<(), SaveError> {\n"
+        },
+        {
+          "offset": 140085,
+          "before": "        let existing = if kind == ModuleKind::NavalLaser {\n",
+          "after": "        let slot = facing.map_or_else(|| kind.slot(), ModuleSlot::laser);\n        let existing = if kind == ModuleKind::AlienLaser {\n            ledger\n                .fitted(slot)\n                .filter(|item| item.kind == kind)\n                .or_else(|| {\n                    ledger\n                        .items\n                        .iter()\n                        .find(|item| item.kind == kind && item.slot.is_none())\n                        .copied()\n                })\n        } else if kind == ModuleKind::NavalLaser {\n"
+        },
+        {
+          "offset": 141169,
+          "before": "        let cutter_stored = if kind == ModuleKind::SalvageCutter {\n",
+          "after": "        let cutter_stored = if kind == ModuleKind::SalvageCutter\n            && !self.xyzzy.authorizes_alien_outfit(\n                dock,\n                tick,\n                current.revision().checked_add(1).ok_or(INVALID)?,\n            ) {\n"
+        },
+        {
+          "offset": 141933,
+          "before": "        if !tank && existing.is_some_and(|item| item.slot == Some(kind.slot())) {\n",
+          "after": "        if !tank && existing.is_some_and(|item| item.slot == Some(slot)) {\n"
+        },
+        {
+          "offset": 142286,
+          "before": "                ModuleAction::Install {\n                    item: item.id,\n                    replacing: if tank {\n                        None\n                    } else {\n                        ledger.fitted(kind.slot()).map(|item| item.id)\n                    },\n",
+          "after": "                if let Some(facing) = facing {\n                    ModuleAction::InstallLaser {\n                        item: item.id,\n                        replacing: ledger.fitted(slot).map(|item| item.id),\n                        facing,\n                    }\n                } else {\n                    ModuleAction::Install {\n                        item: item.id,\n                        replacing: if tank {\n                            None\n                        } else {\n                            ledger.fitted(slot).map(|item| item.id)\n                        },\n                    }\n"
+        },
+        {
+          "offset": 143210,
+          "before": "",
+          "after": "                } else if let Some(facing) = facing {\n                    ModuleAction::PurchaseLaser { kind, facing }\n"
+        }
+      ]
+    },
+    "flight/navigation_trade/persistence.rs": {
+      "beforeSHA256": "ebcaa5fbb0a018cba71d69683231c682084badcbac17a3d82513cffc6da40244",
+      "afterSHA256": "f92d07fb3f53a0f37aa67e0f0705e5f24243653eab1b345fb877f4bd84f30570",
+      "hunks": [
+        {
+          "offset": 20459,
+          "before": "            .for_player(c.world.xyzzy.medusa_at(self.account_revision));\n",
+          "after": "            .for_player(c.world.xyzzy.medusa_at(self.account_revision))\n            .with_singularity(c.world.xyzzy.full_medusa_at(self.account_revision));\n"
+        },
+        {
+          "offset": 22021,
+          "before": "            || self.bought.saturating_add(self.sold) > self.market_revision\n",
+          "after": ""
+        },
+        {
+          "offset": 22229,
+          "before": "",
+          "after": "                self.market_revision,\n"
+        },
+        {
+          "offset": 22322,
+          "before": "                self.bought,\n                self.sold,\n",
+          "after": "                (self.bought, self.sold),\n"
+        },
+        {
+          "offset": 23936,
+          "before": "",
+          "after": "    transaction: u64,\n"
+        },
+        {
+          "offset": 24026,
+          "before": "    bought: u64,\n    sold: u64,\n",
+          "after": "    counts: (u64, u64),\n"
+        },
+        {
+          "offset": 24069,
+          "before": "    let (now_bought, now_sold) = markets.commodity_counts(site, id);\n    if bought > now_bought || sold > now_sold {\n",
+          "after": "    if markets.commodity_counts_at(transaction, site, id)? != counts {\n"
+        },
+        {
+          "offset": 24167,
+          "before": "",
+          "after": "    let (bought, sold) = counts;\n    let (now_bought, now_sold) = markets.commodity_counts(site, id);\n"
+        },
+        {
+          "offset": 26158,
+          "before": "            || self.after.bought.saturating_add(self.after.sold) > self.transaction\n",
+          "after": ""
+        },
+        {
+          "offset": 26269,
+          "before": "",
+          "after": "                self.transaction - 1,\n"
+        },
+        {
+          "offset": 26361,
+          "before": "                self.before.bought,\n                self.before.sold,\n",
+          "after": "                (self.before.bought, self.before.sold),\n"
+        },
+        {
+          "offset": 26569,
+          "before": "",
+          "after": "                self.transaction,\n"
+        },
+        {
+          "offset": 26657,
+          "before": "                self.after.bought,\n                self.after.sold,\n",
+          "after": "                (self.after.bought, self.after.sold),\n"
+        }
+      ]
+    },
+    "flight/navigation_trade/tests.rs": {
+      "beforeSHA256": "7278b31a89d248df366fbb07b3fd682dc263cb2be9872f854a17697a6d4a15be",
+      "afterSHA256": "3be9865a4d97db12364c19e2ddd530a37c8242b701b57420fc464840224e04ab",
+      "hunks": [
+        {
+          "offset": 4774,
+          "before": "",
+          "after": "}\n\n#[test]\nfn singularity_bulk_round_trip_preserves_the_complete_navigation_and_trade_lesson() {\n    use crate::station_services::{CommodityTrade, TradeSide};\n    use crate::{EmpEquipmentAction, ModuleAction, ModuleSlot, XyzzyAction};\n\n    let mut world = commander(61104);\n    let review = ok(world.review_xyzzy(XyzzyAction::MaximumMedusa, 0));\n    ok(world.prepare_xyzzy(review, 0)).commit();\n    for side in [TradeSide::Buy, TradeSide::Sell] {\n        ok(world.request_commodity_trade(\n            CommodityTrade {\n                side,\n                commodity: Id::Food,\n                quantity: 2,\n            },\n            0,\n        ));\n    }\n    world = cold(&world);\n    assert_eq!(world.commodity_quantity(Id::Food), Some(0));\n    assert_eq!(\n        some(world.station_markets.as_ref()).transaction_revision(),\n        2\n    );\n\n    let review = ok(world.review_xyzzy(XyzzyAction::ToggleUnlimitedFuel, 0));\n    ok(world.prepare_xyzzy(review, 0)).commit();\n    for destination in [\n        SystemId::RENAS,\n        SystemId::AVENOR,\n        SystemId::RENAS,\n        SystemId::AVENOR,\n    ] {\n        journey(&mut world, destination);\n        world = cold(&world);\n    }\n    let tick = world.snapshot().tick;\n    let bay = some(some(world.equipment_snapshot()).owned);\n    ok(world.prepare_equipment(crate::equipment::Command::UnfitCargoBay(bay.id), tick)).commit();\n    let items = some(world.modular_equipment_snapshot()).items;\n    let tanks = items\n        .iter()\n        .filter(|item| matches!(item.slot, Some(ModuleSlot::FuelStorage(_))))\n        .take(1);\n    let tools = items.iter().filter(|item| {\n        matches!(\n            item.slot,\n            Some(\n                ModuleSlot::UtilitySalvageCutter\n                    | ModuleSlot::UtilityFuelScoops\n                    | ModuleSlot::Energy\n            )\n        )\n    });\n    for item in tanks.chain(tools) {\n        let tick = world.snapshot().tick;\n        let review = ok(world.review_module(ModuleAction::Store { item: item.id }, tick));\n        ok(world.prepare_module(review, tick)).commit();\n    }\n    let tick = world.snapshot().tick;\n    let emp = some(world.owned_emp());\n    let review = ok(world.review_emp_equipment(EmpEquipmentAction::Store { item: emp.item }, tick));\n    ok(world.prepare_emp_equipment(review, tick)).commit();\n    service(&mut world, Command::RefillFuel);\n\n    plan(&mut world, Id::Food);\n    service(&mut world, Command::BuyCommodity(Id::Food));\n    world = cold(&world);\n    journey(&mut world, SystemId::RENAS);\n    service(&mut world, Command::SellCommodity(Id::Food));\n    service(&mut world, Command::RefillFuel);\n    journey(&mut world, SystemId::AVENOR);\n    confirm(&mut world, Action::Receive);\n    let restored = cold(&world);\n    assert_eq!(\n        some(snap(&restored).attempts.last()).outcome,\n        Some(Outcome::Complete)\n    );\n    assert_eq!(\n        some(snap(&restored).trace).source_id,\n        \"l337.training/navigation-trade\"\n    );\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "479353d62fbbf7ed80a2f0555e1eb8a49aeba06354285c1c3999c6610ee7ca6e",
+      "afterSHA256": "a02ccd78e11b29b38efecadc6cb224d2bd184c4a7433a0f0dc53fa2da780f46f",
+      "hunks": [
+        {
+          "offset": 46931,
+          "before": "        commander_account.set_medusa(medusa);\n",
+          "after": "        commander_account.set_medusa(medusa, xyzzy.full_medusa_at(u64::MAX));\n"
+        },
+        {
+          "offset": 68265,
+          "before": "",
+          "after": "        if markets\n            .bulk_trade_revisions()\n            .any(|revision| !self.xyzzy.full_medusa_at(revision))\n        {\n            return Err(SaveError::InvalidState(\n                \"bulk trade before Singularity Store\",\n            ));\n        }\n"
+        },
+        {
+          "offset": 68704,
+          "before": "            account.equipment_state().historical_capacity(),\n",
+          "after": "            if self.xyzzy.full_medusa_at(account.revision()) {\n                crate::medusa_tuning::SINGULARITY_TONNES\n            } else {\n                account.equipment_state().historical_capacity()\n            },\n"
+        },
+        {
+          "offset": 74384,
+          "before": "        validate_flight_speed(&self.state, self.player_hull_kind().flight_rates().0)?;\n",
+          "after": "        validate_flight_speed(&self.state, self.flight_dynamics().flight_rates().0)?;\n"
+        },
+        {
+          "offset": 86697,
+          "before": "",
+          "after": "        .xyzzy\n        .first_alien_outfit()\n        .is_some_and(|(_, tick)| s.tick > tick)\n    {\n        crate::medusa_tuning::IMPULSE_RATES.0\n    } else if world\n"
+        }
+      ]
+    },
+    "flight/practice/tests.rs": {
+      "beforeSHA256": "b798cf0aa3763dff10ac1eb2c14d4de2260937e0d7fb54979752f4791868ef33",
+      "afterSHA256": "fab5e2c32d6a30551c52e2a17cbb239bb6fc63683be129e4675f8878fa37a03f",
+      "hunks": [
+        {
+          "offset": 3292,
+          "before": "    let yaw_per_tick = world.player_hull_kind().flight_rates().3 / 60.0;\n",
+          "after": "    let yaw_per_tick = world.flight_dynamics().flight_rates().3 / 60.0;\n"
+        }
+      ]
+    },
+    "flight/traffic.rs": {
+      "beforeSHA256": "35355d1721cd9a3d7c673c5a3a75e10550ab1c834ebc01151168b20615bde8b7",
+      "afterSHA256": "ffdeb70eb5b454377867023ccb7ac2140b58664d1487c503709b52b484d6eaf5",
+      "hunks": [
+        {
+          "offset": 11548,
+          "before": "",
+          "after": "        traffic: &traffic::State,\n"
+        },
+        {
+          "offset": 11784,
+          "before": "            return Ok(self.traffic.clone());\n",
+          "after": "            return Ok(traffic.clone());\n"
+        },
+        {
+          "offset": 12318,
+          "before": "        self.traffic\n",
+          "after": "        traffic\n"
+        }
+      ]
+    },
+    "flight/traffic/tests.rs": {
+      "beforeSHA256": "d9f7a4086a3c4e25f7037147ed4878b0c3627560a4067396b8f9f245dc65c19a",
+      "afterSHA256": "ce0d1b84b45bcde0c89c4d860f0e96e0c81cfd18484ff846a4c7eb79bed77978",
+      "hunks": [
+        {
+          "offset": 6729,
+          "before": "",
+          "after": "        additional_ends: [None; 3],\n"
+        },
+        {
+          "offset": 7032,
+          "before": "        w.prepare_traffic_pulse(shot, 1, None),\n",
+          "after": "        w.prepare_traffic_pulse(&w.traffic, shot, 1, None),\n"
+        }
+      ]
+    },
+    "flight/weapons.rs": {
+      "beforeSHA256": "4d44cd568d431b3480f0cb6ddb22a62f4b245ddd5f68d4dff6ba40073608343e",
+      "afterSHA256": "49e4d0b1fb23025e248f044dfdbdc8617bf39b97debe0077c2ec3bc9d645aa58",
+      "hunks": [
+        {
+          "offset": 3411,
+          "before": "",
+          "after": "    /// Presentation only, for the other rays of the same Alien discharge.\n    pub additional_ends: [Option<Vec3>; 3],\n"
+        },
+        {
+          "offset": 27960,
+          "before": "",
+          "after": "        if weapon == super::OrdinaryWeapon::AlienLaser\n            && let Some(volley) = self.try_alien_volley(fitted_item_id, facing, pose)?\n        {\n            return Ok(volley);\n        }\n"
+        },
+        {
+          "offset": 28693,
+          "before": "",
+          "after": "            additional_ends: [None; 3],\n"
+        },
+        {
+          "offset": 28919,
+          "before": "        let traffic = self.prepare_traffic_pulse(shot, impact.emission(), mounted_pose)?;\n",
+          "after": "        let traffic =\n            self.prepare_traffic_pulse(&self.traffic, shot, impact.emission(), mounted_pose)?;\n"
+        }
+      ]
+    },
+    "flight/xyzzy.rs": {
+      "beforeSHA256": "3e95c3d9c1b72d5f5fde53924ef8f7bf66bb7eb77c904fccaeacf15ec451f9c3",
+      "afterSHA256": "71a3e7578720673999d2f0fe24778e73065f476090112c5d59a28def87b7ebbc",
+      "hunks": [
+        {
+          "offset": 779,
+          "before": "",
+          "after": "    /// Issue the Fleet testing hull and the complete implemented maximum hardware fit.\n    MaximumMedusa,\n"
+        },
+        {
+          "offset": 1472,
+          "before": "",
+          "after": "                | Self::MaximumMedusa\n"
+        },
+        {
+          "offset": 1651,
+          "before": "",
+          "after": "    }\n    fn issues_medusa(self) -> bool {\n        matches!(self, Self::ActivateMedusa | Self::MaximumMedusa)\n    }\n    fn fits_maximum_tanks(self) -> bool {\n        matches!(self, Self::MaximumFuelStorage | Self::MaximumMedusa)\n    }\n    fn can_activate(self) -> bool {\n        self.issues_medusa() || matches!(self, Self::Enter | Self::MaximumFuelStorage)\n"
+        },
+        {
+          "offset": 2546,
+          "before": "",
+          "after": "            Self::MaximumMedusa => 16,\n"
+        },
+        {
+          "offset": 2717,
+          "before": "",
+          "after": "            Self::FitShield(ShieldGrade::Alien) => 17,\n"
+        },
+        {
+          "offset": 3149,
+          "before": "",
+          "after": "            16 => Ok(Self::MaximumMedusa),\n            17 => Ok(Self::FitShield(ShieldGrade::Alien)),\n"
+        },
+        {
+          "offset": 3861,
+          "before": "",
+          "after": "    MedusaCabinCapacity { cabins_to_store: u16 },\n"
+        },
+        {
+          "offset": 4060,
+          "before": "",
+          "after": "    AlienEquipmentRequiresMedusa,\n"
+        },
+        {
+          "offset": 4716,
+          "before": "",
+          "after": "            );\n        }\n        if let Self::MedusaCabinCapacity { cabins_to_store } = *self {\n            return write!(\n                f,\n                \"Store {cabins_to_store} passenger cabin(s) in Equipment before fitting the maximum Medusa systems.\"\n"
+        },
+        {
+          "offset": 6447,
+          "before": "            .any(|r| r.action == XyzzyAction::ActivateMedusa && r.revision <= revision)\n",
+          "after": "            .any(|r| r.action.issues_medusa() && r.revision <= revision)\n"
+        },
+        {
+          "offset": 6526,
+          "before": "",
+          "after": "    pub(super) fn full_medusa_at(&self, revision: u64) -> bool {\n        self.records\n            .iter()\n            .any(|r| r.action == XyzzyAction::MaximumMedusa && r.revision <= revision)\n    }\n    pub(super) fn first_alien_outfit(&self) -> Option<(DockContext, u64)> {\n        self.records\n            .iter()\n            .find(|record| record.action == XyzzyAction::MaximumMedusa)\n            .map(|record| (record.dock, record.tick))\n    }\n\n"
+        },
+        {
+          "offset": 8681,
+          "before": "                || (record.action.outfit() && grade == ShieldGrade::Elite))\n",
+          "after": "                || (record.action.outfit() && grade == ShieldGrade::Elite)\n                || (record.action == XyzzyAction::MaximumMedusa && grade == ShieldGrade::Alien))\n                && (grade != ShieldGrade::Alien || self.full_medusa_at(record.revision))\n"
+        },
+        {
+          "offset": 9278,
+          "before": "            record.action == XyzzyAction::MaximumFuelStorage\n",
+          "after": "            record.action.fits_maximum_tanks()\n"
+        },
+        {
+          "offset": 10121,
+          "before": "            matches!(\n                record.action,\n                XyzzyAction::FitEcm | XyzzyAction::ActivateMedusa\n            ) && record.dock == dock\n",
+          "after": "            (record.action == XyzzyAction::FitEcm || record.action.issues_medusa())\n                && record.dock == dock\n"
+        },
+        {
+          "offset": 10397,
+          "before": "",
+          "after": "    pub(super) fn authorizes_alien_outfit(\n        &self,\n        dock: DockContext,\n        tick: u64,\n        revision: u64,\n    ) -> bool {\n        self.records.iter().any(|record| {\n            record.action == XyzzyAction::MaximumMedusa\n                && record.dock == dock\n                && record.tick == tick\n                && revision > record.revision\n                && revision <= record.end_revision\n        })\n    }\n\n    pub(super) fn alien_outfit_in_progress(&self, revision: u64) -> bool {\n        self.records.last().is_some_and(|record| {\n            record.action == XyzzyAction::MaximumMedusa\n                && record.end_revision == u64::MAX\n                && record.revision <= revision\n        })\n    }\n\n"
+        },
+        {
+          "offset": 11291,
+          "before": "            .filter(|record| record.action == XyzzyAction::MaximumFuelStorage)\n",
+          "after": "            .filter(|record| record.action.fits_maximum_tanks())\n"
+        },
+        {
+          "offset": 15425,
+          "before": "                                || (record.tick == tick\n                                    && record.action == XyzzyAction::MaximumFuelStorage)))\n",
+          "after": "                                || (record.tick == tick && record.action.fits_maximum_tanks())))\n"
+        },
+        {
+          "offset": 16281,
+          "before": "                r.dock.owner().seed(),\n",
+          "after": "                world,\n                r.dock,\n"
+        },
+        {
+          "offset": 16374,
+          "before": "                self.medusa_at(r.revision),\n",
+          "after": ""
+        },
+        {
+          "offset": 16399,
+          "before": "                commerce.emp,\n",
+          "after": "                commerce,\n"
+        },
+        {
+          "offset": 16768,
+          "before": "        if r.action == XyzzyAction::ActivateMedusa\n",
+          "after": "        if r.action.issues_medusa()\n"
+        },
+        {
+          "offset": 16983,
+          "before": "        if r.action == XyzzyAction::MaximumFuelStorage\n",
+          "after": "        if r.action.fits_maximum_tanks()\n"
+        },
+        {
+          "offset": 17594,
+          "before": "                || commerce.modular.ecm_fitted_at_revision(\n                    r.dock.owner().seed(),\n                    r.revision.checked_sub(1).ok_or(INVALID)?,\n                )?\n",
+          "after": "                || (r.action == XyzzyAction::MaximumFuelStorage\n                    && commerce.modular.ecm_fitted_at_revision(\n                        r.dock.owner().seed(),\n                        r.revision.checked_sub(1).ok_or(INVALID)?,\n                    )?)\n"
+        },
+        {
+          "offset": 19250,
+          "before": "            if (i == 0\n                && !matches!(\n                    r.action,\n                    XyzzyAction::Enter\n                        | XyzzyAction::ActivateMedusa\n                        | XyzzyAction::MaximumFuelStorage\n                ))\n",
+          "after": "            if (i == 0 && !r.action.can_activate())\n"
+        },
+        {
+          "offset": 19924,
+          "before": "            if r.action == XyzzyAction::MaximumFuelStorage {\n",
+          "after": "            if r.action.fits_maximum_tanks() {\n"
+        },
+        {
+          "offset": 23532,
+          "before": "            .find(|r| r.action == XyzzyAction::ActivateMedusa)\n",
+          "after": "            .find(|r| r.action.issues_medusa())\n"
+        },
+        {
+          "offset": 25857,
+          "before": "",
+          "after": "    fn review_maximum_medusa_capacity(&self) -> Result<(), XyzzyError> {\n        use super::{ModuleKind, ModuleSlot};\n\n        let fit = self\n            .modular_fit_snapshot()\n            .ok_or(XyzzyError::Save(INVALID))?;\n        let definition = crate::equipment::definition()\n            .map_err(|_| XyzzyError::Save(INVALID))?\n            .for_player(true);\n        let cabins = fit\n            .items\n            .iter()\n            .filter(|item| item.slot == Some(ModuleSlot::PassengerCabin))\n            .count() as u16;\n        // All other fitted systems are replaced by the preset. The cargo bay\n        // takes one unit. The test allowance covers the tanks and cutter.\n        let systems = xyzzy_outfit_modules(true)\n            .into_iter()\n            .chain([\n                ModuleKind::EliteEnergyUnit,\n                ModuleKind::Ecm,\n                ModuleKind::Shield(ShieldGrade::Alien),\n            ])\n            .map(ModuleKind::equipment_units)\n            .sum::<u16>()\n            + 1;\n        let cabins_to_store =\n            (cabins + systems).saturating_sub(definition.equipment_units_capacity);\n        if cabins_to_store > 0 {\n            return Err(XyzzyError::MedusaCabinCapacity { cabins_to_store });\n        }\n        Ok(())\n    }\n\n"
+        },
+        {
+          "offset": 27232,
+          "before": "",
+          "after": "        let review = self.xyzzy_admission(action, tick)?;\n        if action == XyzzyAction::MaximumMedusa {\n            self.xyzzy_candidate(review)?;\n        }\n        Ok(review)\n    }\n\n    fn xyzzy_admission(&self, action: XyzzyAction, tick: u64) -> Result<XyzzyReview, XyzzyError> {\n"
+        },
+        {
+          "offset": 27824,
+          "before": "        if !matches!(\n            action,\n            XyzzyAction::Enter | XyzzyAction::ActivateMedusa | XyzzyAction::MaximumFuelStorage\n        ) && !self.xyzzy.active()\n",
+          "after": "        if !action.can_activate() && !self.xyzzy.active() {\n            return Err(XyzzyError::Inactive);\n        }\n        if action == XyzzyAction::FitShield(ShieldGrade::Alien)\n            && !self.xyzzy.full_medusa_at(account.revision())\n"
+        },
+        {
+          "offset": 28076,
+          "before": "            return Err(XyzzyError::Inactive);\n",
+          "after": "            return Err(XyzzyError::AlienEquipmentRequiresMedusa);\n"
+        },
+        {
+          "offset": 28780,
+          "before": "        if action == XyzzyAction::ActivateMedusa\n",
+          "after": "        if action.issues_medusa()\n"
+        },
+        {
+          "offset": 29378,
+          "before": "        if action == XyzzyAction::ActivateMedusa\n",
+          "after": "        let target_hold = if action == XyzzyAction::MaximumMedusa\n            || self.xyzzy.full_medusa_at(account.revision())\n        {\n            crate::medusa_tuning::SINGULARITY_TONNES\n        } else {\n            crate::equipment::MEDUSA_EXPANDED_HOLD_TONNES\n        };\n        if action.issues_medusa()\n"
+        },
+        {
+          "offset": 29849,
+          "before": "                > 32\n",
+          "after": "                > target_hold\n"
+        },
+        {
+          "offset": 29951,
+          "before": "        if action == XyzzyAction::MaximumFuelStorage && !self.test_tank_custody_clear() {\n",
+          "after": "        if action.fits_maximum_tanks()\n            && (!self.test_tank_custody_clear()\n                || self.modular.passenger_aboard_at(account.revision()))\n        {\n"
+        },
+        {
+          "offset": 30729,
+          "before": "        if ((action == XyzzyAction::FitFuelScoops && self.fitted_fuel_scoops().is_none())\n            || (action == XyzzyAction::FitEcm && self.fitted_ecm().is_none()))\n            && !self\n                .xyzzy_has_free_ordinary_utility_mount()\n                .map_err(XyzzyError::Save)?\n",
+          "after": "        if (action == XyzzyAction::FitFuelScoops && self.fitted_fuel_scoops().is_none())\n            || (action == XyzzyAction::FitEcm && self.fitted_ecm().is_none())\n"
+        },
+        {
+          "offset": 30906,
+          "before": "            return Err(XyzzyError::UtilityFitConflict);\n",
+          "after": "            let fit = self\n                .modular_fit_snapshot()\n                .ok_or(XyzzyError::Save(INVALID))?;\n            let allowance = self\n                .maximum_medusa_fit_allowance(account)\n                .map_err(XyzzyError::Save)?;\n            let kind = if action == XyzzyAction::FitEcm {\n                super::ModuleKind::Ecm\n            } else {\n                super::ModuleKind::FuelScoops\n            };\n            if (fit.utility_mounts_used + 1).saturating_sub(allowance) > fit.utility_mounts_capacity\n                || (fit.equipment_units_used + kind.equipment_units()).saturating_sub(allowance)\n                    > fit.equipment_units_capacity\n            {\n                return Err(XyzzyError::UtilityFitConflict);\n            }\n"
+        },
+        {
+          "offset": 31855,
+          "before": "        if action == XyzzyAction::MaximumFuelStorage\n",
+          "after": "        if action.fits_maximum_tanks()\n"
+        },
+        {
+          "offset": 32474,
+          "before": "",
+          "after": "        if action == XyzzyAction::MaximumMedusa {\n            self.review_maximum_medusa_capacity()?;\n        }\n"
+        },
+        {
+          "offset": 33026,
+          "before": "        if self.review_xyzzy(review.action, tick)? != review {\n",
+          "after": "        if self.xyzzy_admission(review.action, tick)? != review {\n"
+        },
+        {
+          "offset": 33151,
+          "before": "        // Existing validated reconstruction provides a private prospective World and advances its\n        // session epoch, invalidating old authorities. It performs no filesystem access or grants.\n        let mut candidate = World::from_save_bytes(&self.save_bytes().map_err(XyzzyError::Save)?)\n            .map_err(XyzzyError::Save)?;\n        candidate.apply_xyzzy(review).map_err(XyzzyError::Save)?;\n        let bytes = candidate.save_bytes().map_err(XyzzyError::Save)?;\n",
+          "after": "        let (candidate, bytes) = self.xyzzy_candidate(review)?;\n"
+        },
+        {
+          "offset": 33320,
+          "before": "",
+          "after": "    }\n    fn xyzzy_candidate(&self, review: XyzzyReview) -> Result<(World, Vec<u8>), XyzzyError> {\n        // Rebuild and validate the exact outfit privately. Only confirmation\n        // can hand the candidate bytes to the profile's atomic writer.\n        let mut candidate = World::from_save_bytes(&self.save_bytes().map_err(XyzzyError::Save)?)\n            .map_err(XyzzyError::Save)?;\n        candidate.apply_xyzzy(review).map_err(XyzzyError::Save)?;\n        let bytes = candidate.save_bytes().map_err(XyzzyError::Save)?;\n        Ok((candidate, bytes))\n"
+        },
+        {
+          "offset": 37449,
+          "before": "        // Exchange the bay with the hull before any module replays the retained cargo.\n        self.fit_xyzzy_cargo_bay(review)?;\n",
+          "after": "        if review.action != XyzzyAction::MaximumMedusa {\n            self.fit_xyzzy_cargo_bay(review)?;\n        }\n"
+        },
+        {
+          "offset": 37932,
+          "before": "            .set_medusa(true);\n",
+          "after": "            .set_medusa(true, review.action == XyzzyAction::MaximumMedusa);\n"
+        },
+        {
+          "offset": 38191,
+          "before": "        for kind in [\n            super::modular::ModuleKind::EliteEnergyUnit,\n            super::modular::ModuleKind::NavalLaser,\n            super::modular::ModuleKind::MiningLaser,\n            super::modular::ModuleKind::AdvancedNavigation,\n            super::modular::ModuleKind::FuelScoops,\n            super::modular::ModuleKind::Targeting(crate::equipment::TargetingTier::Military),\n            super::modular::ModuleKind::MiningTargeting,\n            super::modular::ModuleKind::SalvageTargeting,\n            super::modular::ModuleKind::Drive(crate::navigation::DriveGrade::Advanced),\n            super::modular::ModuleKind::Shield(ShieldGrade::Elite),\n        ] {\n",
+          "after": "        let revision = self.commander_account.as_ref().ok_or(INVALID)?.revision();\n        let alien = self.xyzzy.full_medusa_at(revision);\n        if alien && review.action != XyzzyAction::MaximumMedusa {\n            // Release occupied units before adding modules to an existing fit.\n            self.grant_xyzzy_module(\n                review.dock,\n                review.tick,\n                super::ModuleKind::Shield(ShieldGrade::Alien),\n            )?;\n        }\n        self.grant_xyzzy_module(review.dock, review.tick, super::ModuleKind::EliteEnergyUnit)?;\n        if alien {\n            self.grant_xyzzy_alien_lasers(review.dock, review.tick)?;\n        } else {\n            self.grant_xyzzy_module(review.dock, review.tick, super::ModuleKind::NavalLaser)?;\n        }\n        for kind in xyzzy_outfit_modules(alien) {\n"
+        },
+        {
+          "offset": 39355,
+          "before": "",
+          "after": "        }\n        if !alien {\n            self.grant_xyzzy_module(\n                review.dock,\n                review.tick,\n                super::ModuleKind::Shield(ShieldGrade::Elite),\n            )?;\n"
+        },
+        {
+          "offset": 40231,
+          "before": "        if review.action == XyzzyAction::ActivateMedusa\n",
+          "after": "        if review.action.issues_medusa()\n"
+        },
+        {
+          "offset": 40309,
+          "before": "            && (self.fitted_ecm().is_some() || self.xyzzy_has_free_ordinary_utility_mount()?)\n",
+          "after": "            && (max_tanks\n                || self.fitted_ecm().is_some()\n                || self.xyzzy_has_free_ordinary_utility_mount()?)\n"
+        },
+        {
+          "offset": 40939,
+          "before": "        if review.action.outfit() && self.xyzzy_medusa_active() {\n",
+          "after": "        let revision = self.commander_account.as_ref().ok_or(INVALID)?.revision();\n        if review.action.outfit()\n            && self.xyzzy_medusa_active()\n            && review.action != XyzzyAction::MaximumMedusa\n            && !self.xyzzy.full_medusa_at(revision)\n        {\n"
+        },
+        {
+          "offset": 41736,
+          "before": "        let max_tanks = review.action == XyzzyAction::MaximumFuelStorage;\n",
+          "after": "        let max_tanks = review.action.fits_maximum_tanks();\n"
+        },
+        {
+          "offset": 42772,
+          "before": "        let first_medusa =\n            review.action == XyzzyAction::ActivateMedusa && !self.xyzzy_medusa_active();\n",
+          "after": "        let first_medusa = review.action.issues_medusa() && !self.xyzzy_medusa_active();\n"
+        },
+        {
+          "offset": 43029,
+          "before": "",
+          "after": "        } else if review.action == XyzzyAction::MaximumMedusa {\n            self.commander_account\n                .as_mut()\n                .ok_or(INVALID)?\n                .set_medusa(true, true);\n        }\n        if review.action == XyzzyAction::MaximumMedusa {\n            // Apply the smaller shield and the tank allowance before the\n            // separate cargo bay receipt applies the new hull's fit budget.\n            self.grant_xyzzy_module(\n                review.dock,\n                review.tick,\n                super::ModuleKind::Shield(ShieldGrade::Alien),\n            )?;\n            if first_medusa {\n                self.fit_xyzzy_cargo_bay(review)?;\n            }\n"
+        },
+        {
+          "offset": 45566,
+          "before": "",
+          "after": "fn xyzzy_outfit_modules(alien: bool) -> [super::ModuleKind; 7] {\n    use super::ModuleKind;\n\n    [\n        ModuleKind::MiningLaser,\n        ModuleKind::AdvancedNavigation,\n        ModuleKind::FuelScoops,\n        if alien {\n            super::ModuleKind::AlienTargeting\n        } else {\n            super::ModuleKind::Targeting(crate::equipment::TargetingTier::Military)\n        },\n        ModuleKind::MiningTargeting,\n        ModuleKind::SalvageTargeting,\n        ModuleKind::Drive(if alien {\n            crate::navigation::DriveGrade::Alien\n        } else {\n            crate::navigation::DriveGrade::Advanced\n        }),\n    ]\n}\n\n"
+        }
+      ]
+    },
+    "flight/xyzzy/history.rs": {
+      "beforeSHA256": "4242091d32e5bb687a98efa1a3278f554060516f57ac12276e1adb83171ab03a",
+      "afterSHA256": "f8a83c15c5d4d29f8fcfdfca05d0f7ae37ec2f20227a6b511c168cd008744e1e",
+      "hunks": [
+        {
+          "offset": 1224,
+          "before": "        let deferred = r.action == super::XyzzyAction::MaximumFuelStorage;\n",
+          "after": "        let deferred = r.action.fits_maximum_tanks();\n"
+        },
+        {
+          "offset": 3319,
+          "before": "                .filter(|(_, record)| record.action == super::XyzzyAction::MaximumFuelStorage)\n",
+          "after": "                .filter(|(_, record)| record.action.fits_maximum_tanks())\n"
+        }
+      ]
+    },
+    "flight/xyzzy/tests.rs": {
+      "beforeSHA256": "f219a13147b192e4a34d569fb213ec31b82b8d3cba8d53a5b3b6ace807fefcfa",
+      "afterSHA256": "29a01378e647eb5990e3b654738e3bc97e2533d851bbccffac9ba1fc5e23f13c",
+      "hunks": [
+        {
+          "offset": 31813,
+          "before": "",
+          "after": "fn maximum_medusa_fits_all_runtime_systems_and_refits_a_changed_laser() {\n    let mut world = World::new_commander(14405).unwrap();\n    apply(&mut world, XyzzyAction::MaximumMedusa);\n    let issue = world.xyzzy_medusa_issue().unwrap();\n    let max_fuel = crate::navigation::MAX_FUEL_CAPACITY;\n    let nav = world.snapshot().navigation.unwrap();\n    assert_eq!(\n        (nav.fuel_units, nav.fuel_capacity_units),\n        (max_fuel, max_fuel)\n    );\n    assert_eq!(world.player_hull_kind(), crate::PlayerHullKind::Medusa);\n    assert_eq!(\n        world.equipment_snapshot().unwrap().hold_capacity_tonnes,\n        crate::medusa_tuning::SINGULARITY_TONNES\n    );\n    let ammo = world.ammunition_snapshot().unwrap();\n    assert_eq!(ammo.capacity, 5);\n    assert_eq!(\n        ammo.items\n            .iter()\n            .filter(|item| !item.consumed && item.pylon.is_some())\n            .count(),\n        5\n    );\n    let emp = world.owned_emp().unwrap();\n    assert!(emp.fitted);\n    assert_eq!(\n        (emp.grades.power, emp.grades.capacity, emp.grades.recharge),\n        (3, 3, 3)\n    );\n    let items = world.modular_equipment_snapshot().unwrap().items;\n    for kind in [\n        ModuleKind::EliteEnergyUnit,\n        ModuleKind::Shield(ShieldGrade::Alien),\n        ModuleKind::AdvancedNavigation,\n        ModuleKind::Drive(crate::navigation::DriveGrade::Alien),\n        ModuleKind::AlienTargeting,\n        ModuleKind::MiningTargeting,\n        ModuleKind::SalvageTargeting,\n        ModuleKind::FuelScoops,\n        ModuleKind::Ecm,\n        ModuleKind::SalvageCutter,\n    ] {\n        assert!(\n            items\n                .iter()\n                .any(|item| item.kind == kind && item.slot.is_some()),\n            \"{kind:?}\"\n        );\n    }\n    assert_eq!(\n        items\n            .iter()\n            .filter(|item| item.kind == ModuleKind::FuelStorage && item.slot.is_some())\n            .count(),\n        4\n    );\n    for facing in [\n        crate::FlightView::Front,\n        crate::FlightView::Rear,\n        crate::FlightView::Left,\n        crate::FlightView::Right,\n    ] {\n        assert!(items.iter().any(|item| {\n            item.kind == ModuleKind::AlienLaser && item.slot == Some(ModuleSlot::laser(facing))\n        }));\n    }\n\n    let mining = items\n        .iter()\n        .find(|item| item.kind == ModuleKind::MiningLaser)\n        .unwrap();\n    assert_eq!(mining.slot, None);\n    let alien = items\n        .iter()\n        .find(|item| item.slot == Some(ModuleSlot::FrontLaser))\n        .unwrap();\n    module(\n        &mut world,\n        ModuleAction::InstallLaser {\n            item: mining.id,\n            replacing: Some(alien.id),\n            facing: crate::FlightView::Front,\n        },\n    );\n    world = cold(&world);\n    assert!(\n        world\n            .modular_equipment_snapshot()\n            .unwrap()\n            .items\n            .iter()\n            .any(|item| { item.id == mining.id && item.slot == Some(ModuleSlot::FrontLaser) })\n    );\n    apply(&mut world, XyzzyAction::MaximumMedusa);\n    let restored = cold(&world);\n    assert_eq!(restored.xyzzy_medusa_issue(), Some(issue));\n    assert_eq!(restored.credits_tenths(), Some(STARTING_CREDITS_TENTHS));\n    assert_eq!(restored.modular_equipment_snapshot().unwrap().items, items);\n    assert_eq!(restored.ammunition_snapshot(), Some(ammo));\n}\n\n#[test]\nfn maximum_medusa_upgrades_legacy_tanks_and_an_empty_side_mount() {\n    let mut world = World::new_commander(14412).unwrap();\n    apply(&mut world, XyzzyAction::ActivateMedusa);\n    let legacy_ecm = world.fitted_ecm().unwrap().id;\n    module(&mut world, ModuleAction::Store { item: legacy_ecm });\n    apply(&mut world, XyzzyAction::MaximumFuelStorage);\n    let right = world\n        .laser_mount_snapshot(crate::FlightView::Right)\n        .unwrap();\n    module(\n        &mut world,\n        ModuleAction::Store {\n            item: right.fitted_item_id,\n        },\n    );\n    world = cold(&world);\n    apply(&mut world, XyzzyAction::MaximumMedusa);\n    let world = cold(&world);\n    assert_eq!(world.fitted_ecm().unwrap().id, legacy_ecm);\n    assert_eq!(\n        world\n            .laser_mount_snapshot(crate::FlightView::Right)\n            .unwrap()\n            .weapon,\n        crate::OrdinaryWeapon::AlienLaser\n    );\n    assert_eq!(\n        world.snapshot().navigation.unwrap().fuel_units,\n        crate::navigation::MAX_FUEL_CAPACITY\n    );\n}\n\n#[test]\nfn maximum_medusa_upgrades_a_fitted_peregrine_with_two_cabins_and_existing_tanks() {\n    let mut world = crate::flight::equipment::tests::earned_world(14416);\n    let tick = world.snapshot().tick;\n    world\n        .request_equipment(crate::equipment::Command::PurchaseCargoBay, tick)\n        .unwrap();\n    apply(&mut world, XyzzyAction::Enter);\n    let bay = world.equipment_snapshot().unwrap().owned.unwrap();\n    let mut owned = Vec::new();\n    for _ in 0..2 {\n        let kind = ModuleKind::Cabin(crate::CabinGrade::Economy);\n        owned.push((kind, module(&mut world, ModuleAction::Purchase { kind })));\n    }\n    world\n        .prepare_equipment(crate::equipment::Command::UnfitCargoBay(bay.id), tick)\n        .unwrap()\n        .commit();\n    if let Some(emp) = world.owned_emp().filter(|emp| emp.fitted) {\n        let review = world\n            .review_emp_equipment(crate::EmpEquipmentAction::Store { item: emp.item }, tick)\n            .unwrap();\n        world.prepare_emp_equipment(review, tick).unwrap().commit();\n    }\n    for item in world.modular_fit_snapshot().unwrap().items {\n        if item.slot.is_some()\n            && matches!(\n                item.kind,\n                ModuleKind::FuelScoops | ModuleKind::SalvageCutter\n            )\n        {\n            module(&mut world, ModuleAction::Store { item: item.id });\n        }\n    }\n    apply(&mut world, XyzzyAction::FitEcm);\n    apply(&mut world, XyzzyAction::FitShield(ShieldGrade::BasicII));\n    for _ in 0..2 {\n        let kind = ModuleKind::FuelStorage;\n        owned.push((kind, module(&mut world, ModuleAction::Purchase { kind })));\n    }\n    assert_eq!(world.player_hull_kind(), crate::PlayerHullKind::Peregrine);\n    assert!(world.modular_fit_snapshot().unwrap().equipment_units_used >= 13);\n    let balance = world.credits_tenths();\n    apply(&mut world, XyzzyAction::MaximumMedusa);\n    let restored = cold(&world);\n    assert_eq!(restored.player_hull_kind(), crate::PlayerHullKind::Medusa);\n    assert_eq!(restored.credits_tenths(), balance);\n    assert_eq!(\n        restored.equipment_snapshot().unwrap().owned.unwrap().id,\n        bay.id\n    );\n    assert!(owned.into_iter().all(|(kind, id)| {\n        restored\n            .modular_fit_snapshot()\n            .unwrap()\n            .items\n            .iter()\n            .any(|item| item.id == id && item.kind == kind && item.slot.is_some())\n    }));\n}\n\n#[test]\nfn maximum_medusa_reuses_four_fitted_paid_tanks_across_continue() {\n    let mut world = World::new_commander(14415).unwrap();\n    apply(&mut world, XyzzyAction::ActivateMedusa);\n    let bay = world.equipment_snapshot().unwrap().owned.unwrap();\n    world\n        .prepare_equipment(crate::equipment::Command::UnfitCargoBay(bay.id), 0)\n        .unwrap()\n        .commit();\n    if let Some(emp) = world.owned_emp().filter(|emp| emp.fitted) {\n        let review = world\n            .review_emp_equipment(crate::EmpEquipmentAction::Store { item: emp.item }, 0)\n            .unwrap();\n        world.prepare_emp_equipment(review, 0).unwrap().commit();\n    }\n    let fitted = world.modular_equipment_snapshot().unwrap().items;\n    for item in fitted.into_iter().filter(|item| {\n        matches!(\n            item.kind,\n            ModuleKind::FuelScoops | ModuleKind::Ecm | ModuleKind::SalvageCutter\n        ) && item.slot.is_some()\n    }) {\n        module(&mut world, ModuleAction::Store { item: item.id });\n    }\n    for _ in 0..crate::navigation::MAX_FUEL_STORAGE_UNITS {\n        module(\n            &mut world,\n            ModuleAction::Purchase {\n                kind: ModuleKind::FuelStorage,\n            },\n        );\n    }\n    let tanks = |world: &World| {\n        world\n            .modular_equipment_snapshot()\n            .unwrap()\n            .items\n            .into_iter()\n            .filter(|item| {\n                item.kind == ModuleKind::FuelStorage\n                    && item.slot.is_some()\n                    && matches!(item.provenance, ModuleProvenance::Paid { .. })\n            })\n            .collect::<Vec<_>>()\n    };\n    let paid = tanks(&world);\n    assert_eq!(paid.len(), 4);\n    let balance = world.credits_tenths();\n    apply(&mut world, XyzzyAction::MaximumMedusa);\n    let loaded = cold(&world);\n    assert_eq!(tanks(&loaded), paid);\n    assert_eq!(loaded.credits_tenths(), balance);\n    assert!(loaded.fitted_fuel_scoops().is_some());\n}\n\n#[test]\nfn retained_flight_uses_the_speed_limit_at_its_actual_tick() {\n    use crate::flight::persistence::validate_flight;\n\n    let mut world = World::new_commander(14416).unwrap();\n    apply(&mut world, XyzzyAction::ActivateMedusa);\n    let first = world.snapshot().tick;\n    let mut sample = world.snapshot();\n    sample.mode = FlightMode::Flight;\n    sample.tick = first + 1;\n    sample.speed = 50.3;\n    assert!(validate_flight(&world, &sample).is_ok());\n    sample.speed = 51.0;\n    assert!(validate_flight(&world, &sample).is_err());\n\n    // Advance docked time before an independent outfit publication.\n    world.step(crate::FlightInput::default()).unwrap();\n    apply(&mut world, XyzzyAction::MaximumMedusa);\n    let (_, refit) = world.xyzzy.first_alien_outfit().unwrap();\n    assert!(refit > first);\n    sample.tick = refit;\n    assert!(validate_flight(&world, &sample).is_err());\n    sample.tick += 1;\n    assert!(validate_flight(&world, &sample).is_ok());\n}\n\n/// Original drive and cargo save replays remain independent of the alien laser history.\n#[test]\nfn maximum_medusa_warps_inside_mass_lock_after_cold_continue() {\n    use crate::{\n        FlightInput,\n        navigation::{DriveGrade, NavigationError},\n    };\n    let mut conventional = World::new_commander(14407).unwrap();\n    apply(&mut conventional, XyzzyAction::ActivateMedusa);\n    launch(&mut conventional);\n    let mut nav = conventional.navigation.unwrap();\n    let catalogue = conventional.navigation_catalogue.as_ref().unwrap();\n    let account = conventional.commander_account.as_ref().unwrap();\n    let ledger = conventional.modular.ledger(&conventional, account).unwrap();\n    let fit = ledger.drive().unwrap();\n    assert_eq!(fit.1, DriveGrade::Advanced);\n    assert_eq!(\n        nav.begin_jump(catalogue, SystemId::RENAS, 100.0, 130, 21.0, fit),\n        Err(NavigationError::MassLocked),\n    );\n\n    let mut world = World::new_commander(14408).unwrap();\n    apply(&mut world, XyzzyAction::MaximumMedusa);\n    apply(&mut world, XyzzyAction::ToggleUnlimitedFuel);\n    launch(&mut world);\n    let request = world.snapshot();\n    let fuel = request.navigation.unwrap().fuel_units;\n    {\n        let mut nav = world.navigation.unwrap();\n        let catalogue = world.navigation_catalogue.as_ref().unwrap();\n        let account = world.commander_account.as_ref().unwrap();\n        let ledger = world.modular.ledger(&world, account).unwrap();\n        let fit = ledger.drive().unwrap();\n        assert_eq!(fit.1, DriveGrade::Alien);\n        assert!(\n            nav.begin_jump(catalogue, SystemId::RENAS, 100.0, fuel, 21.0, fit)\n                .is_ok()\n        );\n    }\n    world.request_jump(SystemId::RENAS, request.tick).unwrap();\n    world = cold(&world);\n    world.step(FlightInput::default()).unwrap();\n    let arrival = world.snapshot();\n    let nav = arrival.navigation.unwrap();\n    assert_eq!(arrival.tick, request.tick + 1);\n    assert_eq!(nav.system, SystemId::RENAS);\n    assert!(nav.travel.is_none());\n    assert_eq!(nav.fuel_units, fuel - 34);\n    assert_eq!(cold(&world).snapshot(), arrival);\n}\n\n#[test]\nfn singularity_store_preserves_real_cargo_beyond_the_conventional_medusa_limit() {\n    use crate::station_services::{CargoUnit, CommodityId, CommodityTrade, TradeSide};\n\n    let mut world = World::new_commander(14409).unwrap();\n    apply(&mut world, XyzzyAction::MaximumMedusa);\n    let bay = world.equipment_snapshot().unwrap().owned.unwrap();\n    let load = 40;\n    let mut acquired = 0;\n    let mut orders = Vec::new();\n    for commodity in CommodityId::display_order().unwrap() {\n        let definition = commodity.definition().unwrap();\n        if definition.unit != CargoUnit::Tonne || commodity.departure_legal_weight() != 0 {\n            continue;\n        }\n        let stock = world.commodity_quote(commodity).unwrap().stock;\n        let quantity = stock.min(u64::from(load - acquired));\n        if quantity == 0 {\n            continue;\n        }\n        let trade = CommodityTrade {\n            side: TradeSide::Buy,\n            commodity,\n            quantity,\n        };\n        let before = world.save_bytes().unwrap();\n        assert_eq!(\n            world\n                .prepare_commodity_trade(trade, 0)\n                .unwrap()\n                .publish_with(|_| Err(\"disk\")),\n            Err(\"disk\")\n        );\n        assert_eq!(world.save_bytes().unwrap(), before);\n        let event = world.request_commodity_trade(trade, 0).unwrap();\n        assert_eq!(event.quantity, quantity);\n        orders.push(trade);\n        acquired += u16::try_from(quantity).unwrap();\n        if acquired == load {\n            break;\n        }\n    }\n    assert_eq!(acquired, load);\n    assert!(orders.iter().any(|order| order.quantity > 1));\n    assert_eq!(\n        world\n            .station_markets\n            .as_ref()\n            .unwrap()\n            .transaction_revision(),\n        orders.len() as u64\n    );\n    world = cold(&world);\n    assert_eq!(world.equipment_snapshot().unwrap().used_tonnes, load);\n    let before = world.save_bytes().unwrap();\n    assert!(\n        world\n            .prepare_equipment(crate::equipment::Command::UnfitCargoBay(bay.id), 0)\n            .is_err()\n    );\n    assert_eq!(world.save_bytes().unwrap(), before);\n    for order in orders {\n        world\n            .request_commodity_trade(\n                CommodityTrade {\n                    side: TradeSide::Sell,\n                    ..order\n                },\n                0,\n            )\n            .unwrap();\n    }\n    world = cold(&world);\n    assert_eq!(world.equipment_snapshot().unwrap().used_tonnes, 0);\n    world\n        .prepare_equipment(crate::equipment::Command::UnfitCargoBay(bay.id), 0)\n        .unwrap()\n        .commit();\n    cold(&world);\n}\n\n#[test]\nfn maximum_medusa_accepts_a_top_cabin_and_refits_paid_and_stored_utilities() {\n    let mut world = World::new_commander(14406).unwrap();\n    apply(&mut world, XyzzyAction::MaximumMedusa);\n    let bay = world.equipment_snapshot().unwrap().owned.unwrap();\n    let emp = world.owned_emp().unwrap();\n    let cabin = module(\n        &mut world,\n        ModuleAction::Purchase {\n            kind: ModuleKind::Cabin(crate::CabinGrade::DoubleStateroom),\n        },\n    );\n    assert_eq!(world.equipment_snapshot().unwrap().used_tonnes, 5);\n    for command in [\n        crate::equipment::Command::UnfitCargoBay(bay.id),\n        crate::equipment::Command::FitCargoBay(bay.id),\n    ] {\n        world.prepare_equipment(command, 0).unwrap().commit();\n        world = cold(&world);\n    }\n    for action in [\n        crate::EmpEquipmentAction::Store { item: emp.item },\n        crate::EmpEquipmentAction::Fit { item: emp.item },\n    ] {\n        let review = world.review_emp_equipment(action, 0).unwrap();\n        world.prepare_emp_equipment(review, 0).unwrap().commit();\n        world = cold(&world);\n    }\n    module(&mut world, ModuleAction::Store { item: cabin });\n    module(\n        &mut world,\n        ModuleAction::Install {\n            item: cabin,\n            replacing: None,\n        },\n    );\n    let restored = cold(&world);\n    assert_eq!(restored.equipment_snapshot().unwrap().owned, Some(bay));\n    assert_eq!(restored.owned_emp(), Some(emp));\n    assert!(\n        restored\n            .modular_equipment_snapshot()\n            .unwrap()\n            .items\n            .iter()\n            .any(|item| {\n                item.id == cabin\n                    && item.slot == Some(ModuleSlot::PassengerCabin)\n                    && matches!(item.provenance, ModuleProvenance::Paid { .. })\n            })\n    );\n    assert_eq!(restored.equipment_snapshot().unwrap().used_tonnes, 5);\n    assert_eq!(\n        restored.credits_tenths(),\n        Some(STARTING_CREDITS_TENTHS - 200_000)\n    );\n}\n\n#[test]\n"
+        },
+        {
+          "offset": 53609,
+          "before": "    let mut world = World::new_commander(14403).unwrap();\n    apply(&mut world, XyzzyAction::ActivateMedusa);\n    for (kind, action) in [\n        (ModuleKind::Ecm, XyzzyAction::FitEcm),\n        (ModuleKind::FuelScoops, XyzzyAction::FitFuelScoops),\n",
+          "after": "    for (outfit, mounts) in [\n        (XyzzyAction::ActivateMedusa, 4),\n        (XyzzyAction::MaximumMedusa, 9),\n"
+        },
+        {
+          "offset": 53730,
+          "before": "        let original = world.modular_equipment_snapshot().unwrap();\n        assert_eq!(original.utility_mounts_used, 4);\n        let item = *original\n            .items\n",
+          "after": "        let mut world = World::new_commander(14403).unwrap();\n        apply(&mut world, outfit);\n        for (kind, action) in [\n            (ModuleKind::Ecm, XyzzyAction::FitEcm),\n            (ModuleKind::FuelScoops, XyzzyAction::FitFuelScoops),\n        ] {\n            let original = world.modular_equipment_snapshot().unwrap();\n            assert_eq!(original.utility_mounts_used, mounts);\n            let item = *original\n                .items\n                .iter()\n                .find(|item| item.kind == kind)\n                .unwrap();\n            module(&mut world, ModuleAction::Store { item: item.id });\n            world = cold(&world);\n            assert_eq!(\n                world\n                    .modular_equipment_snapshot()\n                    .unwrap()\n                    .utility_mounts_used,\n                mounts - 1\n            );\n            apply(&mut world, action);\n            world = cold(&world);\n            let fit = world.modular_equipment_snapshot().unwrap();\n            assert_eq!(fit.utility_mounts_used, mounts);\n            assert!(fit.items.contains(&item));\n        }\n    }\n}\n\n#[test]\nfn medusa_ecm_review_refuses_a_full_equipment_budget_with_a_free_utility_mount() {\n    let mut world = World::new_commander(14407).unwrap();\n    apply(&mut world, XyzzyAction::MaximumMedusa);\n    let ecm = world.fitted_ecm().unwrap();\n    module(&mut world, ModuleAction::Store { item: ecm.id });\n    let account = world.commander_account.as_ref().unwrap();\n    let allowance = world.maximum_medusa_fit_allowance(account).unwrap();\n    let fit = world.modular_fit_snapshot().unwrap();\n    for _ in fit.equipment_units_used - allowance..fit.equipment_units_capacity {\n        module(\n            &mut world,\n            ModuleAction::Purchase {\n                kind: ModuleKind::Cabin(crate::CabinGrade::Economy),\n            },\n        );\n    }\n    let fit = world.modular_fit_snapshot().unwrap();\n    assert_eq!(\n        fit.equipment_units_used - allowance,\n        fit.equipment_units_capacity\n    );\n    assert!(fit.utility_mounts_used - allowance < fit.utility_mounts_capacity);\n    let world = cold(&world);\n    assert_eq!(\n        world\n            .review_xyzzy(XyzzyAction::FitEcm, world.snapshot().tick)\n            .err(),\n        Some(XyzzyError::UtilityFitConflict)\n    );\n    assert_eq!(\n        world.review_xyzzy(XyzzyAction::MaximumMedusa, world.snapshot().tick),\n        Err(XyzzyError::MedusaCabinCapacity { cabins_to_store: 1 })\n    );\n}\n\n#[test]\nfn maximum_medusa_refit_reduces_shield_size_before_restoring_work_targeting() {\n    let mut world = World::new_commander(14409).unwrap();\n    apply(&mut world, XyzzyAction::MaximumMedusa);\n    let mut cabins = Vec::new();\n    for _ in 0..2 {\n        cabins.push(module(\n            &mut world,\n            ModuleAction::Purchase {\n                kind: ModuleKind::Cabin(crate::CabinGrade::Economy),\n            },\n        ));\n    }\n    let mining = world\n        .modular_fit_snapshot()\n        .unwrap()\n        .items\n        .into_iter()\n        .find(|item| item.kind == ModuleKind::MiningTargeting)\n        .unwrap();\n    module(&mut world, ModuleAction::Store { item: mining.id });\n    apply(&mut world, XyzzyAction::FitShield(ShieldGrade::Advanced));\n    apply(&mut world, XyzzyAction::MaximumMedusa);\n    let fit = cold(&world).modular_fit_snapshot().unwrap();\n    for id in cabins {\n        assert!(\n            fit.items\n                .iter()\n                .any(|item| item.id == id && item.slot == Some(ModuleSlot::PassengerCabin))\n        );\n    }\n    assert!(fit.items.contains(&mining));\n    assert!(\n        fit.items\n"
+        },
+        {
+          "offset": 57390,
+          "before": "            .find(|item| item.kind == kind)\n            .unwrap();\n        module(&mut world, ModuleAction::Store { item: item.id });\n        world = cold(&world);\n        assert_eq!(\n            world\n                .modular_equipment_snapshot()\n                .unwrap()\n                .utility_mounts_used,\n            3\n        );\n        apply(&mut world, action);\n        world = cold(&world);\n        let fit = world.modular_equipment_snapshot().unwrap();\n        assert_eq!(fit.utility_mounts_used, 4);\n        assert!(fit.items.contains(&item));\n    }\n",
+          "after": "            .any(|item| item.kind == ModuleKind::Shield(ShieldGrade::Alien)\n                && item.slot == Some(ModuleSlot::Shield))\n    );\n"
+        }
+      ]
+    },
+    "freight/g02.rs": {
+      "beforeSHA256": "3869b6c47fb9cf90379295d93c16f73990bb373b851462388d908a9ec54b5036",
+      "afterSHA256": "c58d9a35865e6394bb790e87e288978664f675ac1294800f69001f077ca718ab",
+      "hunks": [
+        {
+          "offset": 5677,
+          "before": "",
+          "after": "    singularity: bool,\n"
+        },
+        {
+          "offset": 6318,
+          "before": "                32\n",
+          "after": "                if self.singularity {\n                    crate::medusa_tuning::SINGULARITY_TONNES\n                } else {\n                    crate::equipment::MEDUSA_EXPANDED_HOLD_TONNES\n                }\n"
+        },
+        {
+          "offset": 7825,
+          "before": "",
+          "after": "                singularity: false,\n"
+        },
+        {
+          "offset": 17514,
+          "before": "        // Valid actual SH025 accounts bound all these tonne goods by the current 92t/127t hold (maximum export weight254).\n        self.data.legal |= weight as u8;\n",
+          "after": "        // Illegal export severity saturates when a Singularity Cargo Store exceeds the ordinary range.\n        self.data.legal |= weight.min(u64::from(u8::MAX)) as u8;\n"
+        },
+        {
+          "offset": 17922,
+          "before": "        Ok(crate::equipment::definition()?.for_player(self.data.medusa))\n",
+          "after": "        Ok(crate::equipment::definition()?\n            .for_player(self.data.medusa)\n            .with_singularity(self.data.singularity))\n"
+        },
+        {
+          "offset": 18067,
+          "before": "    pub(crate) fn set_medusa(&mut self, medusa: bool) {\n",
+          "after": "    pub(crate) fn set_medusa(&mut self, medusa: bool, singularity: bool) {\n"
+        },
+        {
+          "offset": 18177,
+          "before": "",
+          "after": "        self.data.singularity = medusa && singularity;\n"
+        }
+      ]
+    },
+    "freight/g02/persistence.rs": {
+      "beforeSHA256": "4f924fdc4cb30631646f8917736c8f9b90a906b4e4dbbe31b5ac5bba07cef133",
+      "afterSHA256": "5949ddae5d71b90755b25cdf4c18a33a747740722baffe2b43106424fcfb3b94",
+      "hunks": [
+        {
+          "offset": 6163,
+          "before": "",
+          "after": "                singularity: false,\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "91146663e5318fb0f03f8568f82778914cd8271748cabfe33f99d9d82e3aa875",
+      "afterSHA256": "1b54fa598ddfa7b7c7b33385e6ed191065d4280922e919838c033e7b653671d4",
+      "hunks": [
+        {
+          "offset": 2048,
+          "before": "",
+          "after": "mod medusa_tuning;\n"
+        }
+      ]
+    },
+    "navigation.rs": {
+      "beforeSHA256": "18b18fac6b16a82992e4f067eb1ef8f494d05574369244c5aee6575e8b281ebe",
+      "afterSHA256": "7733347e0147adc8e20b00334f969bd1b4de5a0882b236064e37dcd446d795cb",
+      "hunks": [
+        {
+          "offset": 2549,
+          "before": "/// Stock ordinary grades from the original HyperspaceDriveDefinition.\n",
+          "after": "/// Fitted drive policies from the original ordinary and alien drive definitions.\n"
+        },
+        {
+          "offset": 2741,
+          "before": "",
+          "after": "    Alien,\n"
+        },
+        {
+          "offset": 2956,
+          "before": "",
+          "after": "            // The alien drive commits on the next simulation boundary without a countdown.\n            Self::Alien => 1,\n"
+        },
+        {
+          "offset": 3297,
+          "before": "",
+          "after": "            Self::Alien => 0.0,\n"
+        },
+        {
+          "offset": 3508,
+          "before": "",
+          "after": "            Self::Alien => 3,\n"
+        },
+        {
+          "offset": 3764,
+          "before": "",
+          "after": "            3 => Ok(Self::Alien),\n"
+        }
+      ]
+    },
+    "navigation/journal.rs": {
+      "beforeSHA256": "c647517b8d5d22b05220b2db1e24c6959ecc7d624ccbf0e575589e6caf504a8f",
+      "afterSHA256": "ddd9de79b8a3f9eb2891e9e28e9a6e85c2d62953f5b24fd7222445018b4bebae",
+      "hunks": [
+        {
+          "offset": 25413,
+          "before": "",
+          "after": "                    DriveGrade::Alien,\n"
+        }
+      ]
+    },
+    "station.rs": {
+      "beforeSHA256": "154351423d5489e0a5882c1f76033d5e503ace32e1ac4788a0132cb66287ff1b",
+      "afterSHA256": "65ee81c74480f6596734ae5eb5f0a93ee5eeb26d3c94adeeaaecc18de7afaafd",
+      "hunks": [
+        {
+          "offset": 8668,
+          "before": "",
+          "after": "    /// Sample actual surface triangles for an aim solution when the hull origin lies in a gap.\n    pub(crate) fn npc_aim_points(&self, pose: RigidPose) -> impl Iterator<Item = Vec3> + '_ {\n        let hull = &self.npc_geometry().hull;\n        let stride = hull.faces.len().div_ceil(8).max(1);\n        std::iter::once(pose.position).chain(hull.faces.iter().step_by(stride).filter_map(\n            move |face| {\n                let &[a, b, c, ..] = face.as_slice() else {\n                    return None;\n                };\n                Some(\n                    pose.system_point(\n                        hull.vertices[a]\n                            .add(hull.vertices[b])\n                            .add(hull.vertices[c])\n                            .scale(1.0 / 3.0),\n                    ),\n                )\n            },\n        ))\n    }\n\n"
+        }
+      ]
+    },
+    "station_services.rs": {
+      "beforeSHA256": "8fd39a51776d8016d23c3f8f0b3d0de6f2cb16287ea3fe95aeefc4121ba177b4",
+      "afterSHA256": "16fbfd242a855ce35ebeb151f8e76f48b1a6cad6c8682755a7332a6fdbce2327",
+      "hunks": [
+        {
+          "offset": 582,
+          "before": "pub use quantities::{CommodityTrade, CommodityTradeEvent, MAX_TRADE_QUANTITY, TradeSide};\n",
+          "after": "pub use quantities::{\n    CommodityTrade, CommodityTradeEvent, MAX_TRADE_QUANTITY, TradeSide, trade_quantity_limit,\n};\n"
+        },
+        {
+          "offset": 14941,
+          "before": "        std::sync::Arc::make_mut(&mut receipts).push(history::Receipt { revision, event });\n",
+          "after": "        std::sync::Arc::make_mut(&mut receipts).push(history::Receipt {\n            revision,\n            event,\n            quantity: 1,\n        });\n"
+        },
+        {
+          "offset": 16179,
+          "before": "",
+          "after": "    record_quantity(next, event, 1)\n}\n\nfn record_quantity(next: &mut MarketData, event: Event, quantity: u16) -> Result<(), Error> {\n"
+        },
+        {
+          "offset": 16544,
+          "before": "            *count = count.checked_add(1).ok_or(Error::SequenceExhausted)?;\n",
+          "after": "            *count = count\n                .checked_add(u64::from(quantity))\n                .ok_or(Error::SequenceExhausted)?;\n"
+        },
+        {
+          "offset": 17065,
+          "before": "            *count = count.checked_add(1).ok_or(Error::SequenceExhausted)?;\n",
+          "after": "            *count = count\n                .checked_add(u64::from(quantity))\n                .ok_or(Error::SequenceExhausted)?;\n"
+        },
+        {
+          "offset": 17493,
+          "before": "            *count = count.checked_add(1).ok_or(Error::SequenceExhausted)?;\n",
+          "after": "            *count = count\n                .checked_add(u64::from(quantity))\n                .ok_or(Error::SequenceExhausted)?;\n"
+        },
+        {
+          "offset": 17957,
+          "before": "            *count = count.checked_add(1).ok_or(Error::SequenceExhausted)?;\n",
+          "after": "            *count = count\n                .checked_add(u64::from(quantity))\n                .ok_or(Error::SequenceExhausted)?;\n"
+        },
+        {
+          "offset": 20730,
+          "before": "",
+          "after": "            crate::medusa_tuning::SINGULARITY_TONNES,\n"
+        }
+      ]
+    },
+    "station_services/history.rs": {
+      "beforeSHA256": "93a5ce4f4814dd9e4dd0f955e9c9525994abca65d59e961dc5e2c5188de19acd",
+      "afterSHA256": "22bf6c05ab93f098c4b9797a30fa0d5c8964bfe9dc222f6bb019ba92e715e9e1",
+      "hunks": [
+        {
+          "offset": 195,
+          "before": "    StationMarkets, fuels_without_market, record_accounting,\n",
+          "after": "    StationMarkets, fuels_without_market, record_accounting, record_quantity,\n"
+        },
+        {
+          "offset": 662,
+          "before": "",
+          "after": "    pub(super) quantity: u16,\n"
+        },
+        {
+          "offset": 1352,
+          "before": "    pub(crate) fn cargo_mass_events(&self) -> Vec<(u64, i16)> {\n",
+          "after": "    pub(crate) fn bulk_trade_revisions(&self) -> impl Iterator<Item = u64> + '_ {\n        self.receipts\n            .iter()\n            .filter(|receipt| receipt.quantity > 1)\n            .map(|receipt| receipt.revision)\n    }\n\n    /// Count native commodity units through an exact market transaction ordinal.\n    pub(crate) fn commodity_counts_at(\n        &self,\n        transaction: u64,\n        site: MarketSite,\n        commodity: CommodityId,\n    ) -> Option<(u64, u64)> {\n        let prefix = self.receipts.get(..usize::try_from(transaction).ok()?)?;\n        let mut bought = 0;\n        let mut sold = 0;\n        for receipt in prefix {\n            let (location, id, side) = match receipt.event {\n                Event::BoughtFood { site, .. } => (site, CommodityId::Food, super::TradeSide::Buy),\n                Event::SoldFood { site, .. } => (site, CommodityId::Food, super::TradeSide::Sell),\n                Event::BoughtCommodity {\n                    site, commodity, ..\n                } => (site, commodity, super::TradeSide::Buy),\n                Event::SoldCommodity {\n                    site, commodity, ..\n                } => (site, commodity, super::TradeSide::Sell),\n                Event::Refuelled { .. } | Event::OrbitalRefuelled { .. } => continue,\n            };\n            if location == site && id == commodity {\n                match side {\n                    super::TradeSide::Buy => bought += u64::from(receipt.quantity),\n                    super::TradeSide::Sell => sold += u64::from(receipt.quantity),\n                }\n            }\n        }\n        Some((bought, sold))\n    }\n\n    pub(crate) fn cargo_mass_events(&self) -> Vec<(u64, i32)> {\n"
+        },
+        {
+          "offset": 3577,
+          "before": "                (commodity.unit() == super::CargoUnit::Tonne).then_some((r.revision, delta))\n",
+          "after": "                (commodity.unit() == super::CargoUnit::Tonne)\n                    .then_some((r.revision, delta * i32::from(r.quantity)))\n"
+        },
+        {
+          "offset": 7222,
+          "before": "            self.replay_receipt(receipt.event, &mut replay, &mut held)?;\n",
+          "after": "            self.replay_receipt(*receipt, &mut replay, &mut held)?;\n"
+        },
+        {
+          "offset": 7903,
+          "before": "        event: Event,\n",
+          "after": "        receipt: Receipt,\n"
+        },
+        {
+          "offset": 8071,
+          "before": "",
+          "after": "        let Receipt {\n            event, quantity, ..\n        } = receipt;\n        if quantity == 0 || quantity > crate::medusa_tuning::SINGULARITY_TONNES {\n            return Err(invalid);\n        }\n"
+        },
+        {
+          "offset": 9526,
+          "before": "                if added_fuel_tenths > crate::navigation::MAX_FUEL_CAPACITY\n",
+          "after": "                if quantity != 1\n                    || added_fuel_tenths > crate::navigation::MAX_FUEL_CAPACITY\n"
+        },
+        {
+          "offset": 10216,
+          "before": "            held.checked_add(1)\n",
+          "after": "            held.checked_add(u64::from(quantity))\n"
+        },
+        {
+          "offset": 10283,
+          "before": "            held.checked_sub(1)\n",
+          "after": "            held.checked_sub(u64::from(quantity))\n"
+        },
+        {
+          "offset": 10428,
+          "before": "        if amount\n            != if bought {\n                quote.ask_tenths\n            } else {\n                quote.bid_tenths\n            }\n        {\n",
+          "after": "        let unit_price = if bought {\n            quote.ask_tenths\n        } else {\n            quote.bid_tenths\n        };\n        if Some(amount) != unit_price.checked_mul(u32::from(quantity)) {\n"
+        },
+        {
+          "offset": 10667,
+          "before": "        record_accounting(replay, event).map_err(|_| invalid)\n",
+          "after": "        record_quantity(replay, event, quantity).map_err(|_| invalid)\n"
+        },
+        {
+          "offset": 12560,
+          "before": "            w.u8(tag);\n",
+          "after": "            w.u8(if r.quantity == 1 { tag } else { tag | 0x80 });\n            if r.quantity != 1 {\n                w.u16(r.quantity);\n            }\n"
+        },
+        {
+          "offset": 13184,
+          "before": "            let tag = r.u8()?;\n",
+          "after": "            let encoded_tag = r.u8()?;\n            let tag = encoded_tag & 0x7f;\n            let quantity = if encoded_tag & 0x80 != 0 {\n                let quantity = r.u16()?;\n                if tag > 3 || !(2..=crate::medusa_tuning::SINGULARITY_TONNES).contains(&quantity) {\n                    return Err(SaveError::InvalidEncoding);\n                }\n                quantity\n            } else {\n                1\n            };\n"
+        },
+        {
+          "offset": 13903,
+          "before": "                receipts.push(Receipt { revision, event });\n",
+          "after": "                receipts.push(Receipt {\n                    revision,\n                    event,\n                    quantity,\n                });\n"
+        },
+        {
+          "offset": 15766,
+          "before": "            receipts.push(Receipt { revision, event });\n",
+          "after": "            receipts.push(Receipt {\n                revision,\n                event,\n                quantity,\n            });\n"
+        }
+      ]
+    },
+    "station_services/persistence.rs": {
+      "beforeSHA256": "5addbf2dabf0ede765bc592b9d97eb602609d63fc8d1a3311292782cb05cee03",
+      "afterSHA256": "21475d611deae9c6718d8a895479fef34c2c6298d1f5af00102c18011fa7d458",
+      "hunks": [
+        {
+          "offset": 5190,
+          "before": "            || bought + sold + u128::from(self.data.refills) != u128::from(self.data.revision)\n",
+          "after": ""
+        },
+        {
+          "offset": 9319,
+          "before": "",
+          "after": "    let maximum = 2 * u32::from(narcotics) + u32::from(normal.min(capacity - narcotics));\n    if maximum >= u32::from(u8::MAX) {\n        return u8::MAX;\n    }\n"
+        }
+      ]
+    },
+    "traffic.rs": {
+      "beforeSHA256": "f9038c9718b5258241e3ac8c100138bd4521b1a5dd13aa7dad66c8ae4d3b0fc4",
+      "afterSHA256": "a783545a7fa26b1e5fb0cdb2a872b771ed9566c42a1b05b56911fad9068f8efb",
+      "hunks": [
+        {
+          "offset": 1032,
+          "before": "",
+          "after": "const PIRATE_RETREAT_ENERGY: u16 = 9500;\n"
+        },
+        {
+          "offset": 13434,
+          "before": "",
+          "after": "    pub(crate) fn directed_fire_target(&self, id: NpcId) -> bool {\n        self.actor_index(id)\n            .and_then(|index| self.actors[index])\n            .is_some_and(|actor| {\n                actor.airborne()\n                    && actor.population() == Population::Pirate\n                    && actor.resources.directed_fire_threat()\n            })\n    }\n\n"
+        }
+      ]
+    },
+    "traffic/missiles.rs": {
+      "beforeSHA256": "86d74dc5be5fd6bc24394d353c50b34a7e09a22d601f7f8cda85666ac75c4b1f",
+      "afterSHA256": "0bb6af008187389e9b4287e81ed91a4358ca63604d7b38f968e210f04ebf69d8",
+      "hunks": [
+        {
+          "offset": 15081,
+          "before": "",
+          "after": "    pub(crate) fn validate_directed_fire_target(\n        &self,\n        beam: &TrafficBeam,\n        emission: u64,\n    ) -> Result<(), SaveError> {\n        let actor = self\n            .actor_index(beam.victim)\n            .and_then(|index| self.actors[index])\n            .filter(|actor| actor.population() == super::Population::Pirate)\n            .ok_or(INVALID)?;\n        // Use the resources immediately before this command, including earlier\n        // same-tick damage and EMP effects. Stored motion phases can lag both.\n        let resources = self.resources_at(\n            actor,\n            beam.local_tick,\n            beam.world_tick,\n            SceneStage::Command(emission.checked_sub(1).ok_or(INVALID)?),\n        )?;\n        if !resources.directed_fire_threat() {\n            return Err(INVALID);\n        }\n        Ok(())\n    }\n\n"
+        },
+        {
+          "offset": 18749,
+          "before": "",
+          "after": "    pub(super) fn directed_fire_threat(self) -> bool {\n        self.energy >= super::PIRATE_RETREAT_ENERGY && !self.emp_disabled()\n    }\n\n"
+        }
+      ]
+    },
+    "traffic/motion.rs": {
+      "beforeSHA256": "cbb85b1cee8e08d3e076d427f0e1ba8ac98cdcec51b88815596bf4f9d478caf9",
+      "afterSHA256": "accab50553c4934e48507b922eb894c769248cdda08d7f3e22a5f332141154dd",
+      "hunks": [
+        {
+          "offset": 12998,
+          "before": "        a.phase = if a.resources.energy < 9500 {\n",
+          "after": "        a.phase = if a.resources.energy < super::PIRATE_RETREAT_ENERGY {\n"
+        }
+      ]
+    },
+    "traffic/tests.rs": {
+      "beforeSHA256": "123698b4d236d91a7256b2d077bfa7c78fcd9d2ccb51d1723d327281c9c8615e",
+      "afterSHA256": "2138797e7bf5715f4e8594c33d5e396ec3c4e5cccc96361008e88690581307cf",
+      "hunks": [
+        {
+          "offset": 1675,
+          "before": "",
+          "after": "#[test]\nfn directed_fire_replay_uses_the_resources_before_the_command() {\n    let data = ok(OriginalStationData::bundled());\n    let mut state = State::fresh(12001);\n    let mut market = ok(StationMarkets::new_commander(12001));\n    for world_tick in 1..=900 {\n        (state, market) = tick(&state, &market, &data, world_tick);\n    }\n    let pirate = some(state.actors[1]);\n    assert!(state.directed_fire_target(pirate.id));\n    let contact = |emission, offset| TrafficBeam {\n        mounted_pose: None,\n        weapon: crate::flight::OrdinaryWeapon::AlienLaser,\n        source: BeamSource::Player {\n            owner: 12001,\n            hull: 1,\n            item: 1,\n            emission,\n        },\n        victim: pirate.id,\n        world_tick: 900 + offset,\n        local_tick: 900 + offset,\n        origin: far_player().position,\n        direction: far_player().orientation.z,\n        point: pirate.position,\n        victim_pose: pirate.pose(),\n        front: true,\n    };\n    for index in 0..5 {\n        let beam = contact(index + 1, index * 4);\n        ok(state.validate_directed_fire_target(&beam, index + 1));\n        Arc::make_mut(&mut state.shots).push(beam);\n    }\n    assert!(\n        state\n            .validate_directed_fire_target(&contact(6, 16), 6)\n            .is_err()\n    );\n    assert!(\n        state\n            .validate_directed_fire_target(&contact(6, 20), 6)\n            .is_err()\n    );\n    ok(state.validate_directed_fire_target(&contact(5, 16), 5));\n}\n\n"
+        }
+      ]
+    }
+  }
+}

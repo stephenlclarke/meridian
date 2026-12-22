@@ -53,6 +53,8 @@ pub enum ModuleKind {
     BeamLaser,
     MilitaryLaser,
     NavalLaser,
+    AlienLaser,
+    AlienTargeting,
     BasicEnergySystem,
     ExtraEnergyUnit,
     NavalEnergyUnit,
@@ -72,13 +74,22 @@ pub enum ModuleKind {
     Cabin(CabinGrade),
 }
 impl ModuleKind {
+    pub(super) fn targeting_tier(self) -> Option<TargetingTier> {
+        match self {
+            Self::Targeting(tier) => Some(tier),
+            Self::AlienTargeting => Some(TargetingTier::Military),
+            _ => None,
+        }
+    }
+
     pub fn family(self) -> &'static str {
         match self {
             Self::PulseLaser
             | Self::MiningLaser
             | Self::BeamLaser
             | Self::MilitaryLaser
-            | Self::NavalLaser => "laser",
+            | Self::NavalLaser
+            | Self::AlienLaser => "laser",
             Self::FuelScoops => "utility-fuelScoops",
             Self::SalvageCutter => "utility-salvageCutter",
             Self::Ecm => "utility-ecm",
@@ -86,7 +97,7 @@ impl ModuleKind {
             Self::BasicNavigation | Self::IntermediateNavigation | Self::AdvancedNavigation => {
                 "navigation"
             }
-            Self::Targeting(_) => "targeting-core",
+            Self::Targeting(_) | Self::AlienTargeting => "targeting-core",
             Self::MiningTargeting => "targeting-mining",
             Self::SalvageTargeting => "targeting-salvage",
             Self::Drive(_) => "hyperspace-drive",
@@ -127,11 +138,14 @@ impl ModuleKind {
             Self::Drive(DriveGrade::Basic) => "Basic Hyperspace Drive",
             Self::Drive(DriveGrade::Intermediate) => "Intermediate Hyperspace Drive",
             Self::Drive(DriveGrade::Advanced) => "Advanced Hyperspace Drive",
+            Self::Drive(DriveGrade::Alien) => "Alien Warp Drive",
             Self::Shield(grade) => grade.name(),
             Self::Cabin(grade) => grade.name(),
             Self::BeamLaser => "Beam Laser",
             Self::MilitaryLaser => "Military Laser",
             Self::NavalLaser => "Naval Laser",
+            Self::AlienLaser => "Alien Laser",
+            Self::AlienTargeting => "Alien Targeting Computer",
             Self::BasicEnergySystem => "Basic Energy System",
             Self::ExtraEnergyUnit => "Extra Energy Unit",
             Self::NavalEnergyUnit => "Naval Energy Unit",
@@ -158,7 +172,8 @@ impl ModuleKind {
             | Self::MiningLaser
             | Self::BeamLaser
             | Self::MilitaryLaser
-            | Self::NavalLaser => ModuleSlot::FrontLaser,
+            | Self::NavalLaser
+            | Self::AlienLaser => ModuleSlot::FrontLaser,
             Self::FuelScoops => ModuleSlot::UtilityFuelScoops,
             Self::SalvageCutter => ModuleSlot::UtilitySalvageCutter,
             Self::Ecm => ModuleSlot::UtilityEcm,
@@ -166,7 +181,7 @@ impl ModuleKind {
             Self::BasicNavigation | Self::IntermediateNavigation | Self::AdvancedNavigation => {
                 ModuleSlot::Navigation
             }
-            Self::Targeting(_) => ModuleSlot::Targeting,
+            Self::Targeting(_) | Self::AlienTargeting => ModuleSlot::Targeting,
             Self::MiningTargeting => ModuleSlot::MiningTargeting,
             Self::SalvageTargeting => ModuleSlot::SalvageTargeting,
             Self::Drive(_) => ModuleSlot::Drive,
@@ -196,6 +211,8 @@ impl ModuleKind {
         matches!(
             self,
             Self::NavalLaser
+                | Self::AlienLaser
+                | Self::AlienTargeting
                 | Self::EliteEnergyUnit
                 | Self::MiningLaser
                 | Self::AdvancedNavigation
@@ -206,7 +223,7 @@ impl ModuleKind {
                 | Self::Targeting(TargetingTier::Military)
                 | Self::MiningTargeting
                 | Self::SalvageTargeting
-                | Self::Drive(DriveGrade::Advanced)
+                | Self::Drive(DriveGrade::Advanced | DriveGrade::Alien)
                 | Self::Shield(_)
         )
     }
@@ -219,8 +236,11 @@ impl ModuleKind {
             Self::ExtraEnergyUnit => 2,
             Self::NavalEnergyUnit => 3,
             Self::EliteEnergyUnit => 4,
-            Self::Targeting(_) | Self::MiningTargeting | Self::SalvageTargeting => 1,
-            Self::Drive(DriveGrade::Intermediate | DriveGrade::Advanced) => 1,
+            Self::Targeting(_)
+            | Self::AlienTargeting
+            | Self::MiningTargeting
+            | Self::SalvageTargeting => 1,
+            Self::Drive(DriveGrade::Intermediate | DriveGrade::Advanced | DriveGrade::Alien) => 1,
             Self::FuelStorage | Self::Ecm | Self::SalvageCutter => 1,
             Self::Shield(grade) => grade.equipment_units(),
             Self::Cabin(_) => 1,
@@ -237,7 +257,7 @@ impl ModuleKind {
             Self::MiningLaser => Some((MINING_LASER_PRICE_TENTHS, MINING_LASER_REQUIRED_TL)),
             Self::BeamLaser => Some((47000, 7)),
             Self::MilitaryLaser => Some((164000, 14)),
-            Self::NavalLaser => None,
+            Self::NavalLaser | Self::AlienLaser | Self::AlienTargeting => None,
             Self::ExtraEnergyUnit => Some((72000, 9)),
             Self::NavalEnergyUnit => Some((196000, 17)),
             Self::EliteEnergyUnit => Some((135000, 14)),
@@ -248,7 +268,7 @@ impl ModuleKind {
             // Frozen original shop, in credit tenths and displayed technology levels.
             Self::MiningTargeting => Some((20_000, 6)),
             Self::SalvageTargeting => Some((40_000, 8)),
-            Self::Drive(DriveGrade::Basic) => None,
+            Self::Drive(DriveGrade::Basic | DriveGrade::Alien) => None,
             Self::Drive(DriveGrade::Intermediate) => Some((50_000, 10)),
             Self::Drive(DriveGrade::Advanced) => Some((150_000, 13)),
             Self::Shield(grade) => grade.ordinary_offer(),
@@ -274,7 +294,11 @@ impl ModuleKind {
     }
     fn maximum_owned(self) -> usize {
         match self {
-            Self::PulseLaser | Self::BeamLaser | Self::MilitaryLaser | Self::NavalLaser => 4,
+            Self::PulseLaser
+            | Self::BeamLaser
+            | Self::MilitaryLaser
+            | Self::NavalLaser
+            | Self::AlienLaser => 4,
             Self::MiningLaser => 5,
             Self::FuelStorage => usize::from(crate::navigation::MAX_FUEL_STORAGE_UNITS),
             // The shared inventory limit is stricter than the legacy ownership cap.
@@ -303,10 +327,14 @@ impl ModuleKind {
             Self::Drive(DriveGrade::Basic) => 21,
             Self::Drive(DriveGrade::Intermediate) => 22,
             Self::Drive(DriveGrade::Advanced) => 23,
+            Self::Shield(ShieldGrade::Alien) => 35,
             Self::Shield(grade) => 24 + grade as u8,
             Self::FuelStorage => 31,
             Self::Ecm => 32,
             Self::SalvageCutter => 33,
+            Self::Drive(DriveGrade::Alien) => 34,
+            Self::AlienLaser => 36,
+            Self::AlienTargeting => 37,
             Self::Cabin(grade) => 40 + grade as u8,
         }
     }
@@ -335,6 +363,10 @@ impl ModuleKind {
             31 => Ok(Self::FuelStorage),
             32 => Ok(Self::Ecm),
             33 => Ok(Self::SalvageCutter),
+            34 => Ok(Self::Drive(DriveGrade::Alien)),
+            35 => Ok(Self::Shield(ShieldGrade::Alien)),
+            36 => Ok(Self::AlienLaser),
+            37 => Ok(Self::AlienTargeting),
             40..=45 => Ok(Self::Cabin(CabinGrade::ALL[usize::from(tag - 40)])),
             _ => Err(SaveError::InvalidEncoding),
         }
@@ -753,6 +785,34 @@ impl Ledger {
             .filter(|item| matches!(item.slot, Some(ModuleSlot::FuelStorage(_))))
             .count() as u8
     }
+    fn ordinary_tank_mounts(&self) -> u16 {
+        u16::from(self.fuel_storage_count())
+            + u16::from(self.fitted(ModuleSlot::UtilityFuelScoops).is_some())
+            + u16::from(self.fitted(ModuleSlot::UtilitySalvageCutter).is_some())
+            + u16::from(self.fitted(ModuleSlot::UtilityEcm).is_some())
+    }
+    fn replay_with_test_tanks(
+        &mut self,
+        world: &World,
+        event: Event,
+        counters: &mut [u32; 2],
+    ) -> Result<(), SaveError> {
+        let previous = self.fuel_storage_count();
+        self.replay(event, counters).map_err(|_| INVALID)?;
+        let fitted = self.fuel_storage_count();
+        if (fitted > previous
+            && world
+                .xyzzy
+                .authorizes_max_tanks(event.dock, event.tick, event.revision))
+            || world
+                .xyzzy
+                .authorizes_alien_outfit(event.dock, event.tick, event.revision)
+        {
+            self.mark_test_tanks();
+        }
+        Ok(())
+    }
+
     fn mark_test_tanks(&mut self) {
         self.test_tank_items = self
             .items
@@ -761,8 +821,11 @@ impl Ledger {
             .map(|item| item.id)
             .collect();
     }
-    pub(super) fn test_tank_count(&self) -> u16 {
-        self.test_tank_items.len() as u16
+    pub(super) fn test_fit_allowance(&self, maximum_medusa: bool) -> u16 {
+        self.test_tank_items.len() as u16 + self.test_cutter_allowance(maximum_medusa)
+    }
+    pub(super) fn test_cutter_allowance(&self, maximum_medusa: bool) -> u16 {
+        u16::from(maximum_medusa && self.fitted(ModuleSlot::UtilitySalvageCutter).is_some())
     }
     fn budget_usage(
         &self,
@@ -874,7 +937,7 @@ impl Ledger {
         let facing = match event.action {
             ModuleAction::PurchaseLaser { facing, .. }
             | ModuleAction::InstallLaser { facing, .. } => {
-                if event.xyzzy {
+                if event.xyzzy && event.action.purchase_kind() != Some(ModuleKind::AlienLaser) {
                     return Err(ModuleError::NotForSale);
                 }
                 Some(facing)
@@ -1737,6 +1800,11 @@ impl State {
             ModuleKind::FuelStorage => world.xyzzy.authorizes_max_tanks(e.dock, e.tick, e.revision),
             ModuleKind::FuelScoops => world.xyzzy.authorizes_scoops(e.dock, e.tick, e.revision),
             ModuleKind::Ecm => world.xyzzy.authorizes_ecm(e.dock, e.tick, e.revision),
+            ModuleKind::Drive(DriveGrade::Alien)
+            | ModuleKind::AlienLaser
+            | ModuleKind::AlienTargeting => world
+                .xyzzy
+                .authorizes_alien_outfit(e.dock, e.tick, e.revision),
             _ => world.xyzzy.authorizes(e.dock, e.tick, e.revision),
         };
         if !authorized {
@@ -1926,16 +1994,14 @@ impl State {
                     return Err(INVALID);
                 }
                 ledger.mark_test_tanks();
-            } else {
-                if u16::from(tanks)
-                    + u16::from(ledger.fitted(ModuleSlot::UtilityFuelScoops).is_some())
-                    + u16::from(ledger.fitted(ModuleSlot::UtilitySalvageCutter).is_some())
-                    + u16::from(ledger.fitted(ModuleSlot::UtilityEcm).is_some())
-                    > budget.utility_mounts_capacity
-                {
-                    return Err(INVALID);
-                }
+            } else if ledger.ordinary_tank_mounts() > budget.utility_mounts_capacity {
+                return Err(INVALID);
             }
+        } else if world
+            .xyzzy
+            .authorizes_alien_outfit(e.dock, e.tick, e.revision)
+        {
+            ledger.mark_test_tanks();
         }
         let issuing_freight = matches!(
             e.action,
@@ -1945,7 +2011,7 @@ impl State {
         let allowance = if issuing_freight || self.passenger_aboard_at(e.revision) {
             0
         } else {
-            ledger.test_tank_count()
+            ledger.test_fit_allowance(world.xyzzy.full_medusa_at(e.revision))
         };
         let has_cutter = ledger.fitted(ModuleSlot::UtilitySalvageCutter).is_some();
         if issuing_freight || has_cutter {
@@ -2016,10 +2082,13 @@ impl State {
             return Err(INVALID);
         }
         let carrier_destroyed = world.dispatch_carrier_destroyed();
+        if world.xyzzy.alien_outfit_in_progress(account.revision()) {
+            ledger.mark_test_tanks();
+        }
         let allowance = if world.test_tank_custody_clear()
             && self.contract_occupancy(carrier_destroyed).1 == 0
         {
-            ledger.test_tank_count()
+            ledger.test_fit_allowance(world.xyzzy.full_medusa_at(account.revision()))
         } else {
             0
         };
@@ -2105,8 +2174,9 @@ impl State {
         let item = self
             .ledger_at(owner, tick, visit)?
             .fitted(ModuleSlot::Targeting)?;
-        matches!(item.kind, ModuleKind::Targeting(tier) if tier >= TargetingTier::Identification)
+        matches!(item.kind, ModuleKind::AlienTargeting)
             .then_some(item)
+            .or_else(|| matches!(item.kind, ModuleKind::Targeting(tier) if tier >= TargetingTier::Identification).then_some(item))
     }
     pub(super) fn scoop_item_at(&self, owner: u64, tick: u64, visit: u64) -> Option<OwnedModule> {
         self.ledger_at(owner, tick, visit)?
@@ -2152,23 +2222,23 @@ impl State {
     }
     pub(super) fn validate_utility_test_record(
         &self,
-        owner: u64,
+        world: &World,
+        dock: DockContext,
         revisions: (u64, u64),
-        medusa: bool,
         account: &CommanderAccount,
-        emp: &super::emp::State,
+        commerce: &super::persistence::Commerce<'_>,
         kind: ModuleKind,
     ) -> Result<(), SaveError> {
         let (start, end) = revisions;
         let fit_at = |revision| -> Result<Ledger, SaveError> {
-            let mut ledger = self.born_ledger(owner)?;
+            let mut ledger = self.born_ledger(dock.owner().seed())?;
             let mut counters = [0; 2];
             for event in self
                 .events
                 .iter()
                 .take_while(|event| event.revision <= revision)
             {
-                ledger.replay(*event, &mut counters).map_err(|_| INVALID)?;
+                ledger.replay_with_test_tanks(world, *event, &mut counters)?;
             }
             Ok(ledger)
         };
@@ -2193,7 +2263,30 @@ impl State {
             .ok_or(INVALID)?;
         let budget = crate::equipment::definition()
             .map_err(|_| INVALID)?
-            .for_player(medusa);
+            .for_player(world.xyzzy.medusa_at(start));
+        let maximum_medusa = world.xyzzy.full_medusa_at(start);
+        let allowance = if maximum_medusa
+            && !self.passenger_aboard_at(start)
+            && after_ledger.dispatch.active().is_none()
+            && after_ledger.bonded.active().is_none()
+            && !commerce.lesson.known_active_at(event.tick, start)
+            && world
+                .mission_cargo_mass_events()
+                .filter(|(revision, _)| *revision <= start)
+                .map(|(_, tonnes)| i64::from(tonnes))
+                .sum::<i64>()
+                == 0
+            && world
+                .freight_session
+                .as_ref()
+                .ok_or(INVALID)?
+                .state
+                .custody_clear_at(start, dock.sequence())
+        {
+            after_ledger.test_fit_allowance(true)
+        } else {
+            0
+        };
         let cargo = self.known_cargo_mounts_at(account, end);
         let mounts = u16::from(after_ledger.fuel_storage_count())
             + u16::from(after_ledger.fitted(ModuleSlot::UtilityFuelScoops).is_some())
@@ -2204,10 +2297,11 @@ impl State {
             )
             + u16::from(after_ledger.fitted(ModuleSlot::UtilityEcm).is_some())
             + cargo
-            + emp.utility_mounts_at_revision(end);
+            + commerce.emp.utility_mounts_at_revision(end);
         if event.item != after.id
-            || mounts > budget.utility_mounts_capacity
-            || after_ledger.fitted_units() + cargo > budget.equipment_units_capacity
+            || mounts.saturating_sub(allowance) > budget.utility_mounts_capacity
+            || (after_ledger.fitted_units() + cargo).saturating_sub(allowance)
+                > budget.equipment_units_capacity
         {
             return Err(INVALID);
         }
@@ -2576,21 +2670,38 @@ impl World {
             return false;
         };
         self.modular.ledger(self, account).is_ok_and(|ledger| {
-            ledger.test_tank_count() > 0
+            ledger.test_fit_allowance(self.xyzzy.full_medusa_at(account.revision())) > 0
                 && ledger
                     .validate_budgets(account, self.emp.utility_mounts(), 0)
                     .is_err()
         })
     }
+    pub(super) fn maximum_medusa_fit_allowance(
+        &self,
+        account: &CommanderAccount,
+    ) -> Result<u16, SaveError> {
+        if !self.xyzzy.full_medusa_at(account.revision()) || !self.test_tank_custody_clear() {
+            return Ok(0);
+        }
+        Ok(self.modular.ledger(self, account)?.test_fit_allowance(true))
+    }
+
     /// The actual fitted fictional inventory grade, or no installed module.
     pub fn targeting_tier(&self) -> Option<TargetingTier> {
+        self.fitted_targeting()?.targeting_tier()
+    }
+
+    /// Fitted targeting hardware, independent of station equipment offers.
+    pub fn fitted_targeting(&self) -> Option<ModuleKind> {
         let account = self.commander_account.as_ref()?;
         let ledger = self.modular.ledger(self, account).ok()?;
-        match ledger.fitted(ModuleSlot::Targeting)?.kind {
-            ModuleKind::Targeting(tier) => Some(tier),
-            _ => None,
-        }
+        Some(ledger.fitted(ModuleSlot::Targeting)?.kind)
     }
+
+    pub(super) fn has_fitted_alien_targeting(&self) -> bool {
+        self.fitted_targeting() == Some(ModuleKind::AlienTargeting)
+    }
+
     pub fn modular_fit_snapshot(&self) -> Option<ModularFitSnapshot> {
         let account = self.commander_account.as_ref()?;
         let ledger = self.modular.ledger(self, account).ok()?;
@@ -2876,18 +2987,39 @@ impl World {
         if let ModuleAction::Rescue(rescue) = action {
             ledger.rescue.validate_context(self, event, rescue)?;
         }
+        let previous_tanks = ledger.fuel_storage_count();
         ledger.apply(event, 0)?;
+        if ledger.fuel_storage_count() > previous_tanks
+            && ledger.ordinary_tank_mounts()
+                > account
+                    .equipment_definition()
+                    .map_err(|_| ModuleError::Capacity)?
+                    .utility_mounts_capacity
+        {
+            return Err(ModuleError::Capacity);
+        }
         if action == ModuleAction::OrbitalEvacuation(PassengerAction::RequestReplies)
             && !ledger.evacuation.has_withdrawal_room()
         {
             return Err(ModuleError::Capacity);
         }
-        let allowance = if was_outside_ordinary_budget
-            && (matches!(action, ModuleAction::Store { .. })
-                || (action == ModuleAction::Passenger(PassengerAction::RequestReplies)
-                    && ledger.awake_cabin_count() < 2))
+        let maximum_medusa = self.xyzzy.full_medusa_at(account.revision());
+        let fitting = matches!(
+            action,
+            ModuleAction::PurchaseLaser { .. }
+                | ModuleAction::InstallLaser { .. }
+                | ModuleAction::Purchase { .. }
+                | ModuleAction::Install { .. }
+                | ModuleAction::PurchaseMiningLaser
+                | ModuleAction::PurchaseFuelScoops
+        );
+        let allowance = if (maximum_medusa && fitting && self.test_tank_custody_clear())
+            || (was_outside_ordinary_budget
+                && (matches!(action, ModuleAction::Store { .. })
+                    || (action == ModuleAction::Passenger(PassengerAction::RequestReplies)
+                        && ledger.awake_cabin_count() < 2)))
         {
-            ledger.test_tank_count()
+            ledger.test_fit_allowance(maximum_medusa)
         } else {
             0
         };
@@ -3303,6 +3435,27 @@ impl State {
                 return None;
             }
         }
+        self.laser_ledger_at_clock(world, clock, firing_emission)?
+            .fitted(ModuleSlot::laser(facing))
+    }
+
+    pub(super) fn alien_targeting_at_clock(
+        &self,
+        world: &World,
+        clock: u64,
+        firing_emission: u64,
+    ) -> bool {
+        self.laser_ledger_at_clock(world, clock, firing_emission)
+            .and_then(|ledger| ledger.fitted(ModuleSlot::Targeting))
+            .is_some_and(|item| item.kind == ModuleKind::AlienTargeting)
+    }
+
+    fn laser_ledger_at_clock(
+        &self,
+        world: &World,
+        clock: u64,
+        firing_emission: u64,
+    ) -> Option<Ledger> {
         let mut ledger = self.born_ledger(world.combat_identity()?.owner).ok()?;
         let mut counters = [0; 2];
         for event in &self.events {
@@ -3325,7 +3478,7 @@ impl State {
         {
             ledger.issue_mounts_through(revision).ok()?;
         }
-        ledger.fitted(ModuleSlot::laser(facing))
+        Some(ledger)
     }
 }
 
@@ -3559,7 +3712,7 @@ impl World {
             .apply(event, 0)
             .map_err(|_| MiningError::InvalidState)?;
         let allowance = if self.test_tank_custody_clear() {
-            ledger.test_tank_count()
+            ledger.test_fit_allowance(self.xyzzy.full_medusa_at(current.revision()))
         } else {
             0
         };
@@ -3595,6 +3748,32 @@ impl World {
         tick: u64,
         kind: ModuleKind,
     ) -> Result<(), SaveError> {
+        self.grant_xyzzy_module_at(dock, tick, kind, None)
+    }
+
+    pub(super) fn grant_xyzzy_alien_lasers(
+        &mut self,
+        dock: DockContext,
+        tick: u64,
+    ) -> Result<(), SaveError> {
+        for facing in [
+            FlightView::Front,
+            FlightView::Rear,
+            FlightView::Left,
+            FlightView::Right,
+        ] {
+            self.grant_xyzzy_module_at(dock, tick, ModuleKind::AlienLaser, Some(facing))?;
+        }
+        Ok(())
+    }
+
+    fn grant_xyzzy_module_at(
+        &mut self,
+        dock: DockContext,
+        tick: u64,
+        kind: ModuleKind,
+        facing: Option<FlightView>,
+    ) -> Result<(), SaveError> {
         if !kind.xyzzy_supported() {
             return Err(INVALID);
         }
@@ -3604,7 +3783,19 @@ impl World {
         if tank && ledger.fuel_storage_count() == crate::navigation::MAX_FUEL_STORAGE_UNITS {
             return Ok(());
         }
-        let existing = if kind == ModuleKind::NavalLaser {
+        let slot = facing.map_or_else(|| kind.slot(), ModuleSlot::laser);
+        let existing = if kind == ModuleKind::AlienLaser {
+            ledger
+                .fitted(slot)
+                .filter(|item| item.kind == kind)
+                .or_else(|| {
+                    ledger
+                        .items
+                        .iter()
+                        .find(|item| item.kind == kind && item.slot.is_none())
+                        .copied()
+                })
+        } else if kind == ModuleKind::NavalLaser {
             // The front grant must leave every other emplacement in place.
             ledger.front().filter(|item| item.kind == kind).or_else(|| {
                 ledger
@@ -3620,7 +3811,12 @@ impl World {
                 .find(|item| item.kind == kind && (!tank || item.slot.is_none()))
                 .copied()
         };
-        let cutter_stored = if kind == ModuleKind::SalvageCutter {
+        let cutter_stored = if kind == ModuleKind::SalvageCutter
+            && !self.xyzzy.authorizes_alien_outfit(
+                dock,
+                tick,
+                current.revision().checked_add(1).ok_or(INVALID)?,
+            ) {
             let definition = current.equipment_definition().map_err(|_| INVALID)?;
             let (units, mounts) = ledger
                 .budget_usage(current, self.emp.utility_mounts())
@@ -3633,7 +3829,7 @@ impl World {
         if (cutter_stored || kind == ModuleKind::MiningLaser) && existing.is_some() {
             return Ok(());
         }
-        if !tank && existing.is_some_and(|item| item.slot == Some(kind.slot())) {
+        if !tank && existing.is_some_and(|item| item.slot == Some(slot)) {
             return Ok(());
         }
         let grant = u32::try_from(self.modular.grant_count() + 1).map_err(|_| INVALID)?;
@@ -3642,13 +3838,21 @@ impl World {
         }
         let (action, item, xyzzy) = if let Some(item) = existing {
             (
-                ModuleAction::Install {
-                    item: item.id,
-                    replacing: if tank {
-                        None
-                    } else {
-                        ledger.fitted(kind.slot()).map(|item| item.id)
-                    },
+                if let Some(facing) = facing {
+                    ModuleAction::InstallLaser {
+                        item: item.id,
+                        replacing: ledger.fitted(slot).map(|item| item.id),
+                        facing,
+                    }
+                } else {
+                    ModuleAction::Install {
+                        item: item.id,
+                        replacing: if tank {
+                            None
+                        } else {
+                            ledger.fitted(slot).map(|item| item.id)
+                        },
+                    }
                 },
                 item.id,
                 false,
@@ -3659,6 +3863,8 @@ impl World {
                     ModuleAction::GrantStoredSalvageCutter
                 } else if kind == ModuleKind::MiningLaser {
                     ModuleAction::GrantStoredMiningLaser
+                } else if let Some(facing) = facing {
+                    ModuleAction::PurchaseLaser { kind, facing }
                 } else {
                     ModuleAction::Purchase { kind }
                 },

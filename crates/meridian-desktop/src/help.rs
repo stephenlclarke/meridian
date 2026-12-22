@@ -455,13 +455,13 @@ impl Panel {
             Screen::Equipment => (
                 "Equipment",
                 &[
-                    "] Next slot or laser mount | Up / Down Select owned item or offer",
-                    "G / Enter Review purchase | Y Review fit | U Review store",
-                    "D Details | O Options",
+                    "Left / Right or [ / ] Ship system | Up / Down Select item",
+                    "Enter Review selected action | Enter again Confirm | B Back",
+                    "G Buy and fit | Y Fit from storage | U Remove and store",
+                    "D Scroll details | O Options",
                     "EMP slot: G reviews base/grade; Y fits; U stores; no free charge",
                     "E.C.M. utility: G buy; Y fit; U store; K activates in flight",
-                    "G01 sealed dispatch board: review a package, handoff or return",
-                    "G03 TOREN bonded freight: accept, receive original tonnes or abandon",
+                    "Service boards show current offers and receiving actions.",
                 ],
             ),
         };

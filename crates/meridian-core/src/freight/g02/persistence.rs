@@ -194,6 +194,7 @@ impl CommanderAccount {
         let mut account = Self {
             data: AccountData {
                 medusa: false,
+                singularity: false,
                 owner,
                 hull,
                 revision,

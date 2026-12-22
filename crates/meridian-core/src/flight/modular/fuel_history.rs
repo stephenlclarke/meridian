@@ -272,7 +272,7 @@ impl State {
         {
             return Err(INVALID);
         }
-        let budget = crate::equipment::definition().map_err(|_| INVALID)?;
+        let stock = crate::equipment::definition().map_err(|_| INVALID)?;
         for revision in freight
             .known_issue_revisions()
             .chain(lesson.known_acceptance_revisions())
@@ -295,6 +295,7 @@ impl State {
             {
                 ledger.replay(*event, &mut counters).map_err(|_| INVALID)?;
             }
+            let budget = stock.for_player(world.xyzzy.medusa_at(revision));
             let cargo = u16::from(cargo.fitted);
             let mounts = u16::from(ledger.fuel_storage_count())
                 + u16::from(ledger.fitted(ModuleSlot::UtilityFuelScoops).is_some())

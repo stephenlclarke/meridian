@@ -107,7 +107,7 @@ impl Interval {
         let scene = Scene::deploy(data.station_pose().model_pose().map_err(|_| INVALID)?);
         let orientation_a = a.pose().ok_or(INVALID)?;
         let orientation_b = b.pose().ok_or(INVALID)?;
-        let hull = w.hull_at_visit(a.visit);
+        let hull = w.flight_dynamics_at_visit(a.visit);
         let start = crate::flight::solar::MotionFrame {
             position: a.pos,
             orientation: a.q,

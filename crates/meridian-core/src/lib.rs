@@ -90,6 +90,7 @@ pub mod magpie;
 pub mod mangalica;
 pub mod marmot_prospector;
 pub mod medusa;
+mod medusa_tuning;
 pub mod merlin;
 pub mod mining;
 pub mod mole_miner;

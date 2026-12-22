@@ -476,6 +476,7 @@ impl State {
                 let end = read_vector(r)?;
                 let bodies = read_bodies(r, version, count)?;
                 let shot = PulseShot {
+                    additional_ends: [None; 3],
                     tick,
                     fitted_item_id,
                     origin,

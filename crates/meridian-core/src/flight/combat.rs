@@ -20,6 +20,7 @@ pub enum OrdinaryWeapon {
     FrontBeamLaser,
     FrontMilitaryLaser,
     FrontNavalLaser,
+    AlienLaser,
     StandardMissile,
 }
 
@@ -31,6 +32,7 @@ impl OrdinaryWeapon {
             Self::FrontBeamLaser => "BEAM",
             Self::FrontMilitaryLaser => "MILITARY",
             Self::FrontNavalLaser => "NAVAL",
+            Self::AlienLaser => "ALIEN",
             Self::StandardMissile => "MISSILE",
         }
     }
@@ -41,6 +43,7 @@ impl OrdinaryWeapon {
             Self::FrontBeamLaser => 1500,
             Self::FrontMilitaryLaser => 2300,
             Self::FrontNavalLaser => 6400,
+            Self::AlienLaser => crate::medusa_tuning::ALIEN_LASER_DAMAGE_HUNDREDTHS,
             Self::StandardMissile => 16_000,
         }
     }
@@ -51,6 +54,7 @@ impl OrdinaryWeapon {
             super::modular::ModuleKind::BeamLaser => Some(Self::FrontBeamLaser),
             super::modular::ModuleKind::MilitaryLaser => Some(Self::FrontMilitaryLaser),
             super::modular::ModuleKind::NavalLaser => Some(Self::FrontNavalLaser),
+            super::modular::ModuleKind::AlienLaser => Some(Self::AlienLaser),
             _ => None,
         }
     }
@@ -60,6 +64,7 @@ impl OrdinaryWeapon {
     pub fn cooldown_ticks(self) -> u8 {
         match self {
             Self::FrontBeamLaser | Self::FrontMilitaryLaser | Self::FrontNavalLaser => 6,
+            Self::AlienLaser => crate::medusa_tuning::ALIEN_LASER_COOLDOWN_TICKS,
             Self::StandardMissile => 0,
             _ => 18,
         }
@@ -72,6 +77,7 @@ impl OrdinaryWeapon {
             Self::FrontBeamLaser => 3,
             Self::FrontMilitaryLaser => 4,
             Self::FrontNavalLaser => 5,
+            Self::AlienLaser => 6,
         }
     }
     pub(crate) fn from_tag(tag: u8) -> Result<Self, SaveError> {
@@ -82,6 +88,7 @@ impl OrdinaryWeapon {
             3 => Ok(Self::FrontBeamLaser),
             4 => Ok(Self::FrontMilitaryLaser),
             5 => Ok(Self::FrontNavalLaser),
+            6 => Ok(Self::AlienLaser),
             _ => Err(SaveError::InvalidEncoding),
         }
     }
@@ -158,7 +165,7 @@ pub(super) struct PreparedPulseImpact {
     hit: Option<OrdinaryImpact>,
 }
 impl State {
-    pub(super) fn reserve_mining_emission(self) -> Result<(Self, u64), FireError> {
+    pub(super) fn reserve_emission(self) -> Result<(Self, u64), FireError> {
         let mut next = self;
         next.emissions = next
             .emissions
@@ -342,14 +349,24 @@ impl State {
         let invalid = SaveError::InvalidState("ordinary combat identity or resources");
         let identity = world.combat_identity().ok_or(invalid)?;
         self.validate_damage_boundary(world)?;
-        let shortest_cooldown = if world.damage.enabled() { 6 } else { 18 };
+        let (alien, followups) = world.damage.alien_emission_allowance();
+        let shortest_cooldown = if alien {
+            u64::from(crate::medusa_tuning::ALIEN_LASER_COOLDOWN_TICKS)
+        } else if world.damage.enabled() {
+            6
+        } else {
+            18
+        };
         let maximum_emissions = if world.state.tick == 0 {
             0
         } else {
             1 + (world.state.tick - 1) / shortest_cooldown
         };
         if self.physical_tick > world.state.tick
-            || self.emissions > maximum_emissions.saturating_add(world.missiles.used() as u64)
+            || self.emissions
+                > maximum_emissions
+                    .saturating_add(followups)
+                    .saturating_add(world.missiles.used() as u64)
             || self.incidents > self.emissions
             || self.penalties > 4
             || u64::from(self.penalties) > self.incidents

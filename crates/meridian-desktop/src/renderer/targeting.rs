@@ -233,10 +233,14 @@ pub(super) fn append(out: &mut Vec<Vertex>, size: [u32; 2], overlay: Overlay<'_>
     let mut lines = vec![
         overlay.target.identity.label(),
         overlay.target.guidance.to_owned(),
-        overlay.target.tier.map_or_else(
-            || "NO TARGETING CORE".into(),
-            |tier| format!("{} CORE", tier.label()),
-        ),
+        if overlay.target.alien_hardware {
+            "ALIEN TARGETING CORE".into()
+        } else {
+            overlay.target.tier.map_or_else(
+                || "NO TARGETING CORE".into(),
+                |tier| format!("{} CORE", tier.label()),
+            )
+        },
     ];
     if expanded {
         if let Some(model) = overlay.target.model {
@@ -342,6 +346,7 @@ mod tests {
                 visit: 1,
             },
             tier: Some(TargetingTier::Docking),
+            alien_hardware: false,
             filter: meridian_core::TargetFilter::Ships,
             mode: TargetMode::Station,
             guidance: "Approach",

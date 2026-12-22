@@ -42,7 +42,7 @@ impl State {
     ) -> Result<bool, SaveError> {
         let r = self.records.get(index).ok_or(INVALID)?;
         let expected_spent = world.jump_journal.spent_at(r.dock, r.tick)?;
-        let deferred = r.action == super::XyzzyAction::MaximumFuelStorage;
+        let deferred = r.action.fits_maximum_tanks();
         let refill = r.action.refills(r.unlimited_fuel) && !deferred;
         let expected_added = if refill {
             capacity.checked_sub(*fuel).ok_or(INVALID)?
@@ -105,7 +105,7 @@ impl State {
             self.records
                 .iter()
                 .enumerate()
-                .filter(|(_, record)| record.action == super::XyzzyAction::MaximumFuelStorage)
+                .filter(|(_, record)| record.action.fits_maximum_tanks())
                 .map(|(index, record)| AccountEvent {
                     revision: record.end_revision,
                     effect: AccountEffect::SecretRefill(index),

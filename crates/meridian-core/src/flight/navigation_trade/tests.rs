@@ -130,6 +130,90 @@ fn service(w: &mut World, command: Command) -> Event {
 }
 
 #[test]
+fn singularity_bulk_round_trip_preserves_the_complete_navigation_and_trade_lesson() {
+    use crate::station_services::{CommodityTrade, TradeSide};
+    use crate::{EmpEquipmentAction, ModuleAction, ModuleSlot, XyzzyAction};
+
+    let mut world = commander(61104);
+    let review = ok(world.review_xyzzy(XyzzyAction::MaximumMedusa, 0));
+    ok(world.prepare_xyzzy(review, 0)).commit();
+    for side in [TradeSide::Buy, TradeSide::Sell] {
+        ok(world.request_commodity_trade(
+            CommodityTrade {
+                side,
+                commodity: Id::Food,
+                quantity: 2,
+            },
+            0,
+        ));
+    }
+    world = cold(&world);
+    assert_eq!(world.commodity_quantity(Id::Food), Some(0));
+    assert_eq!(
+        some(world.station_markets.as_ref()).transaction_revision(),
+        2
+    );
+
+    let review = ok(world.review_xyzzy(XyzzyAction::ToggleUnlimitedFuel, 0));
+    ok(world.prepare_xyzzy(review, 0)).commit();
+    for destination in [
+        SystemId::RENAS,
+        SystemId::AVENOR,
+        SystemId::RENAS,
+        SystemId::AVENOR,
+    ] {
+        journey(&mut world, destination);
+        world = cold(&world);
+    }
+    let tick = world.snapshot().tick;
+    let bay = some(some(world.equipment_snapshot()).owned);
+    ok(world.prepare_equipment(crate::equipment::Command::UnfitCargoBay(bay.id), tick)).commit();
+    let items = some(world.modular_equipment_snapshot()).items;
+    let tanks = items
+        .iter()
+        .filter(|item| matches!(item.slot, Some(ModuleSlot::FuelStorage(_))))
+        .take(1);
+    let tools = items.iter().filter(|item| {
+        matches!(
+            item.slot,
+            Some(
+                ModuleSlot::UtilitySalvageCutter
+                    | ModuleSlot::UtilityFuelScoops
+                    | ModuleSlot::Energy
+            )
+        )
+    });
+    for item in tanks.chain(tools) {
+        let tick = world.snapshot().tick;
+        let review = ok(world.review_module(ModuleAction::Store { item: item.id }, tick));
+        ok(world.prepare_module(review, tick)).commit();
+    }
+    let tick = world.snapshot().tick;
+    let emp = some(world.owned_emp());
+    let review = ok(world.review_emp_equipment(EmpEquipmentAction::Store { item: emp.item }, tick));
+    ok(world.prepare_emp_equipment(review, tick)).commit();
+    service(&mut world, Command::RefillFuel);
+
+    plan(&mut world, Id::Food);
+    service(&mut world, Command::BuyCommodity(Id::Food));
+    world = cold(&world);
+    journey(&mut world, SystemId::RENAS);
+    service(&mut world, Command::SellCommodity(Id::Food));
+    service(&mut world, Command::RefillFuel);
+    journey(&mut world, SystemId::AVENOR);
+    confirm(&mut world, Action::Receive);
+    let restored = cold(&world);
+    assert_eq!(
+        some(snap(&restored).attempts.last()).outcome,
+        Some(Outcome::Complete)
+    );
+    assert_eq!(
+        some(snap(&restored).trace).source_id,
+        "l337.training/navigation-trade"
+    );
+}
+
+#[test]
 fn bulk_trade_cannot_consume_the_identified_t04_tonne_or_replace_its_single_receipt() {
     use crate::station_services::{CommodityTrade, TradeSide};
     let mut world = commander(61104);

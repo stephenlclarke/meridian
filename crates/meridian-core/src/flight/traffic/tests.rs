@@ -177,6 +177,7 @@ fn active_t02_retains_player_identity_incident_refusal_and_freezes_incoming_npc_
     let before = ok(w.save_bytes());
     // Descriptive copied NPC identity confers no new incident or damage authority.
     let shot = PulseShot {
+        additional_ends: [None; 3],
         tick: w.snapshot().tick,
         fitted_item_id: 1,
         origin: Vec3::new(0.0, 0.0, 0.0),
@@ -185,7 +186,7 @@ fn active_t02_retains_player_identity_incident_refusal_and_freezes_incoming_npc_
         contact: PulseContact::Npc { id, distance: 1.0 },
     };
     assert_eq!(
-        w.prepare_traffic_pulse(shot, 1, None),
+        w.prepare_traffic_pulse(&w.traffic, shot, 1, None),
         Err(FireError::ProtectedTraffic)
     );
     assert_eq!(ok(w.save_bytes()), before);

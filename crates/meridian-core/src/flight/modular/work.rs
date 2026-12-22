@@ -191,7 +191,7 @@ impl World {
             ),
         );
         let distance = error.dot(error).sqrt();
-        let acceleration = f64::from(self.player_hull_kind().flight_rates().1) * scale;
+        let acceleration = f64::from(self.flight_dynamics().flight_rates().1) * scale;
         let gain = if distance > 0.0 {
             (acceleration / distance).sqrt().min(0.75)
         } else {
@@ -242,7 +242,7 @@ impl World {
         let direction = if retreating { -1.0 } else { 1.0 };
         let facing = direction * to_target.dot(player.orientation.z) > distance * 0.995;
         let units = f64::from(crate::flight::DISTANCE_PER_SPEED_UNIT);
-        let acceleration = f64::from(self.player_hull_kind().flight_rates().1) * units;
+        let acceleration = f64::from(self.flight_dynamics().flight_rates().1) * units;
         let delta_t = f64::from(crate::FIXED_DELTA_SECONDS);
         let desired = if facing {
             // Reserve one additional tick of travel alongside continuous braking distance.

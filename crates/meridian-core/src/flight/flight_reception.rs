@@ -555,7 +555,7 @@ impl World {
             return;
         }
         if let (Some(first), Some(last)) = (start, self.flight_reception_start())
-            && Reading::qualifies(first, last)
+            && Reading::qualifies(first, last, self.flight_dynamics_at_visit(first.visit))
         {
             let index = self.flight_reception.attempts.len() - 1;
             self.flight_reception.attempts[index].reading = Some(Reading { first, last });
@@ -588,7 +588,7 @@ impl Sample {
     }
 }
 impl Reading {
-    fn step_matches(first: Snapshot, last: Snapshot) -> bool {
+    fn step_matches(first: Snapshot, last: Snapshot, acceleration: f32) -> bool {
         let mut expected = first.position;
         for (position, direction) in expected.iter_mut().zip(super::forward(last.orientation)) {
             *position += direction
@@ -597,10 +597,13 @@ impl Reading {
                 * crate::station::DISTANCE_PER_SPEED_UNIT;
         }
         expected == last.position
-            && (last.speed - first.speed).abs()
-                <= super::ACCELERATION * super::FIXED_DELTA_SECONDS + 1e-5
+            && (last.speed - first.speed).abs() <= acceleration * super::FIXED_DELTA_SECONDS + 1e-5
     }
-    fn qualifies(first: Sample, last: Sample) -> bool {
+    fn qualifies(
+        first: Sample,
+        last: Sample,
+        dynamics: super::medusa_preview::FlightDynamics,
+    ) -> bool {
         // A World step is exactly 1/60s (0.01666666753590107 as stored f32), below0.1s.
         // Consecutive physical and simulation clocks forbid docked, paused or skipped intervals.
         first.qualifies()
@@ -609,7 +612,7 @@ impl Reading {
             && first.flight.tick.checked_add(1) == Some(last.flight.tick)
             && first.physical_tick.checked_add(1) == Some(last.physical_tick)
             && last.range() < first.range()
-            && Self::step_matches(first.flight, last.flight)
+            && Self::step_matches(first.flight, last.flight, dynamics.flight_rates().1)
             && first
                 .pose()
                 .zip(last.pose())

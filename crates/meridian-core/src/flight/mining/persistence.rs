@@ -54,7 +54,11 @@ impl World {
             if hit.owner.owner != owner.owner
                 || hit.owner.hull != owner.hull
                 || hit.owner.visit > owner.visit
-                || hit.speed > self.hull_at_visit(hit.owner.visit).flight_rates().0
+                || hit.speed
+                    > self
+                        .flight_dynamics_at_visit(hit.owner.visit)
+                        .flight_rates()
+                        .0
                 || hit.emission > self.combat.emissions
                 || self
                     .commander_account
@@ -137,7 +141,11 @@ impl World {
             if receipt.owner.owner != owner.owner
                 || receipt.owner.hull != owner.hull
                 || receipt.owner.visit > owner.visit
-                || receipt.speed > self.hull_at_visit(receipt.owner.visit).flight_rates().0
+                || receipt.speed
+                    > self
+                        .flight_dynamics_at_visit(receipt.owner.visit)
+                        .flight_rates()
+                        .0
                 || self
                     .commander_account
                     .as_ref()

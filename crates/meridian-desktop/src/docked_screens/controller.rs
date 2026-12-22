@@ -339,6 +339,26 @@ impl DockedScreens {
             } else {
                 chooser.choose(moved(chooser.selected, rows, chooser.candidates.len()))
             }
+        } else if self.screen == Screen::Equipment {
+            let (systems, items, details) = painted.viewport.equipment_panes();
+            if rows != 0 && systems.is_some_and(|pane| pane.contains(point)) {
+                return self.adjacent_slot(context, rows > 0);
+            }
+            if details.contains(point) {
+                if self.options {
+                    self.move_selection(rows, context);
+                } else {
+                    self.scroll = moved(self.scroll, rows, 128);
+                }
+            } else if items.contains(point)
+                && let Some(panel) = context.equipment
+            {
+                self.equipment_index = moved(self.equipment_index, rows, panel.rows.len());
+                self.option_index = 0;
+                self.options = false;
+                self.scroll = 0;
+            }
+            Outcome::Updated
         } else if self.screen == Screen::System
             || (self.detail && self.screen == Screen::Showroom)
             || (self.screen == Screen::Galaxy && {
@@ -350,9 +370,6 @@ impl DockedScreens {
                     .details
                     .contains(point)
             })
-            || (self.screen == Screen::Equipment
-                && !self.options
-                && painted.viewport.panes().1.contains(point))
         {
             if matches!(self.screen, Screen::Galaxy | Screen::System) {
                 self.scroll_facts(rows, painted);
@@ -435,6 +452,7 @@ impl DockedScreens {
             }
             Control::SelectEquipment(index) => {
                 self.equipment_index = *index;
+                self.scroll = 0;
                 self.option_index = 0;
                 self.options = false;
                 Outcome::Updated
@@ -562,6 +580,7 @@ impl DockedScreens {
                     } else {
                         self.equipment_index =
                             moved(self.equipment_index, amount, panel.rows.len());
+                        self.scroll = 0;
                     }
                 }
             }
@@ -818,9 +837,13 @@ impl DockedScreens {
                 self.quantity = if matches!(key, Key::QuantityLess | Key::QuantityLessTen) {
                     self.quantity.saturating_sub(step).max(1)
                 } else {
-                    self.quantity
-                        .saturating_add(step)
-                        .min(meridian_core::station_services::MAX_TRADE_QUANTITY)
+                    let capacity = c
+                        .world
+                        .service_snapshot()
+                        .map_or(0, |s| s.hold_capacity_tonnes);
+                    self.quantity.saturating_add(step).min(
+                        meridian_core::station_services::trade_quantity_limit(capacity),
+                    )
                 };
                 Outcome::Updated
             }
@@ -847,7 +870,14 @@ impl DockedScreens {
             Key::Previous | Key::Next | Key::PagePrevious | Key::PageNext => {
                 self.move_selection(selection_step(key), c)
             }
-            Key::Confirm | Key::Buy => return self.equipment(EquipmentOperation::Buy, c),
+            Key::Confirm => {
+                let operation = c
+                    .equipment
+                    .and_then(|panel| panel.rows.get(self.equipment_index))
+                    .map_or(EquipmentOperation::Buy, |row| row.primary_operation());
+                return self.equipment(operation, c);
+            }
+            Key::Buy => return self.equipment(EquipmentOperation::Buy, c),
             Key::Fit => return self.equipment(EquipmentOperation::Fit, c),
             Key::Store => return self.equipment(EquipmentOperation::Store, c),
             Key::Details => {
@@ -858,12 +888,14 @@ impl DockedScreens {
                 self.options = !self.options;
                 self.option_index = 0;
             }
-            Key::NextSlot => return self.next_slot(c),
+            Key::NextSlot | Key::PreviousSlot => {
+                return self.adjacent_slot(c, key == Key::NextSlot);
+            }
             _ => return Outcome::Ignored,
         }
         Outcome::Updated
     }
-    fn next_slot(&self, c: &Context<'_>) -> Outcome {
+    fn adjacent_slot(&self, c: &Context<'_>, forward: bool) -> Outcome {
         let Some(panel) = c.equipment else {
             return Outcome::Refused("Equipment service unavailable".into());
         };
@@ -872,8 +904,10 @@ impl DockedScreens {
             .iter()
             .position(|slot| slot.id == panel.selected_slot)
             .unwrap_or(0);
-        for step in 1..=panel.slots.len() {
-            if let Some(slot) = panel.slots.get((current + step) % panel.slots.len())
+        let count = panel.slots.len();
+        for step in 1..=count {
+            let offset = if forward { step } else { count - step };
+            if let Some(slot) = panel.slots.get((current + offset) % count)
                 && slot.available
             {
                 return Outcome::Request(Request::InspectEquipmentSlot(slot.id.clone()));

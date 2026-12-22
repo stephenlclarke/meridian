@@ -126,7 +126,10 @@ impl World {
                 .fuel_scoops_snapshot()
                 .ok_or(EmpError::BerthRequired)?
                 .utility_mounts_used;
-            if used >= definition.utility_mounts_capacity {
+            let test_allowance = self
+                .maximum_medusa_fit_allowance(account)
+                .map_err(EmpError::Save)?;
+            if used.saturating_sub(test_allowance) >= definition.utility_mounts_capacity {
                 return Err(EmpError::UtilityCapacity);
             }
         }

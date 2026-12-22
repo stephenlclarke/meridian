@@ -46,6 +46,7 @@ pub struct ScannerTarget {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Cockpit {
     pub flight: Snapshot,
+    maximum_speed: f32,
     sight: Option<reticle::Sight>,
     pub(crate) notice_placement: Option<notice::Placement>,
     pub view: FlightView,
@@ -118,6 +119,7 @@ impl Cockpit {
         let scanner_targets = capture_scanner_targets(world, flight, &projected, traffic.as_ref())?;
         Ok(Self {
             flight,
+            maximum_speed: world.maximum_flight_speed(),
             sight: reticle::Sight::capture(world, flight, trigger),
             notice_placement: (flight.mode != FlightMode::Docked)
                 .then_some(notice::Placement::default()),
@@ -629,7 +631,7 @@ pub fn append(c: &Cockpit, width: u32, height: u32, out: &mut Vec<Vertex>) {
         ..l
     };
     for (i, (name, value)) in [
-        ("SPEED", Some(c.flight.speed / meridian_core::MAX_SPEED)),
+        ("SPEED", Some(c.flight.speed / c.maximum_speed)),
         ("ROLL", None),
         ("PITCH", None),
     ]

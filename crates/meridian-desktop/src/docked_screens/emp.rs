@@ -20,6 +20,10 @@ fn node(action: EmpEquipmentAction) -> &'static str {
         _ => "emp-property",
     }
 }
+pub(crate) fn is_upgrade_node(node: &str) -> bool {
+    matches!(node, "emp-power" | "emp-capacity" | "emp-recharge")
+}
+
 fn name(action: EmpEquipmentAction) -> &'static str {
     match action {
         EmpEquipmentAction::Upgrade {

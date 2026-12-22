@@ -412,6 +412,30 @@ impl State {
             }
         }
     }
+    pub(crate) fn validate_directed_fire_target(
+        &self,
+        beam: &TrafficBeam,
+        emission: u64,
+    ) -> Result<(), SaveError> {
+        let actor = self
+            .actor_index(beam.victim)
+            .and_then(|index| self.actors[index])
+            .filter(|actor| actor.population() == super::Population::Pirate)
+            .ok_or(INVALID)?;
+        // Use the resources immediately before this command, including earlier
+        // same-tick damage and EMP effects. Stored motion phases can lag both.
+        let resources = self.resources_at(
+            actor,
+            beam.local_tick,
+            beam.world_tick,
+            SceneStage::Command(emission.checked_sub(1).ok_or(INVALID)?),
+        )?;
+        if !resources.directed_fire_threat() {
+            return Err(INVALID);
+        }
+        Ok(())
+    }
+
     pub(super) fn resources_at(
         &self,
         a: Actor,
@@ -480,6 +504,10 @@ impl State {
     }
 }
 impl Resources {
+    pub(super) fn directed_fire_threat(self) -> bool {
+        self.energy >= super::PIRATE_RETREAT_ENERGY && !self.emp_disabled()
+    }
+
     fn advance_exact(&mut self, n: u64) -> Result<(), SaveError> {
         self.advance_many(n).map_err(|_| INVALID)
     }

@@ -32,7 +32,7 @@ impl Sweep {
     fn validate(
         self,
         data: &OriginalStationData,
-        hull: super::PlayerHullKind,
+        hull: super::FlightDynamics,
     ) -> Result<(), SaveError> {
         let before = flight_pose(self.from, self.from_q).ok_or(INVALID)?;
         let after = flight_pose(self.to, self.to_q).ok_or(INVALID)?;
@@ -160,7 +160,7 @@ impl Berths {
                 .validate_passenger_berth(dock, dock.tick())?;
             sweep.validate(
                 world.station_at_visit(dock.visit()).ok_or(INVALID)?,
-                world.hull_at_visit(dock.visit()),
+                world.flight_dynamics_at_visit(dock.visit()),
             )?;
             if current.is_some_and(|now| now.visit() == dock.visit() && now != dock) {
                 return Err(INVALID);

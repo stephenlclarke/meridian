@@ -28,6 +28,7 @@ use std::sync::Arc;
 pub const MAX_TRAFFIC_ACTORS: usize = 4;
 pub const MAX_TRAFFIC_SHOTS: usize = 128;
 const CAPITAL: u32 = 120_000;
+const PIRATE_RETREAT_ENERGY: u16 = 9500;
 pub(crate) const CONTENT_RULES:&[u8]=b"local-traffic-v4;SH025-trader-pirate;no-SH031-substitution;finite-capital120000;manifest-native1to12;local-birth480-pirate900;2systems2actors;maxshots128;pulse15-energy1-heat10-cool18;SH025-energy380-shield300;speed34.3-accel9.1-yaw.65;NPC-bank-and-player-custody-separate;historical-flow-world-ticks;waypoints-3500-2400x9000-0x9000-0x3500-doorMinus300;final-align;native-entry-before-after-receipt;no-respawn;npc-player-native-contact;exact-resource-events;source-resource-clock;npc-missile-native16000;combined-128beam-player-missile-proof;one-player-resource-replay;step-missiles-before-npc;local-world-phase-sequence;native-triangle-aim;station-approach-right-of-way;physical-lateral-yield1200;distinct-EMP-electrical-no-hull-damage;separate128EMP-receipts;disabled-coast-preserve-cargo-crew;";
 const INVALID: SaveError = SaveError::InvalidState("traffic identity, resources or finite custody");
 const SH025_ID: &str = "SH025";
@@ -424,6 +425,16 @@ impl State {
             populations: POPULATIONS,
         })
     }
+    pub(crate) fn directed_fire_target(&self, id: NpcId) -> bool {
+        self.actor_index(id)
+            .and_then(|index| self.actors[index])
+            .is_some_and(|actor| {
+                actor.airborne()
+                    && actor.population() == Population::Pirate
+                    && actor.resources.directed_fire_threat()
+            })
+    }
+
     pub(crate) fn beam(
         &self,
         data: &OriginalStationData,

@@ -249,7 +249,7 @@ pub(super) mod tests {
 
     fn aim_receiver(world: &mut World, fixture: CharterApparatus, x: f64, y: f64) {
         let target = fixture.world_point(Vec3::new(x, y, -1.0));
-        let (_, _, pitch_rate, yaw_rate, _) = world.player_hull_kind().flight_rates();
+        let (_, _, pitch_rate, yaw_rate, _) = world.flight_dynamics().flight_rates();
         for _ in 0..600 {
             let snapshot = world.snapshot();
             let pose = flight_pose(snapshot.position, snapshot.orientation)

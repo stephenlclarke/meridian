@@ -98,6 +98,10 @@ pub const BINDINGS: &[ui::BindingHint<'static>] = &[
         key: ui::Key::NextSlot,
         label: "]",
     },
+    ui::BindingHint {
+        key: ui::Key::PreviousSlot,
+        label: "[",
+    },
 ];
 
 fn paused(world: &World) -> bool {
@@ -966,17 +970,37 @@ impl Docked {
             details.push("Confirm publishes the complete passage action".into());
             details
         } else {
+            let fitted = panel
+                .slots
+                .iter()
+                .find(|candidate| candidate.id == slot)
+                .ok_or("Equipment slot changed")?;
+            let price = row.price_tenths.map_or_else(
+                || "Station purchase".into(),
+                |p| format!("Offer {}.{} CR", p / 10, p % 10),
+            );
+            let change = match operation {
+                ui::EquipmentOperation::Buy => price,
+                ui::EquipmentOperation::Fit => "Fit from storage (no charge)".into(),
+                ui::EquipmentOperation::Store => "Remove and keep in storage (no charge)".into(),
+                ui::EquipmentOperation::Configure => {
+                    return Err("This item has no configuration".into());
+                }
+            };
+            let item = match (operation, &action) {
+                (
+                    ui::EquipmentOperation::Buy,
+                    Action::Emp(meridian_core::EmpEquipmentAction::Upgrade { .. }),
+                ) => {
+                    format!("Buy upgrade | {}", row.name)
+                }
+                (ui::EquipmentOperation::Buy, _) => format!("Buy and fit {}", row.name),
+                _ => row.name.clone(),
+            };
             vec![
-                if laser_facing(&slot).is_some() {
-                    format!("{} | {}", row.group, row.name)
-                } else {
-                    row.name.clone()
-                },
-                row.price_tenths.map_or_else(
-                    || "Owned item; no charge for fitting or storing".into(),
-                    |p| format!("Offer {}.{} CR", p / 10, p % 10),
-                ),
-                "Confirm publishes the complete equipment change".into(),
+                format!("{} | {item}", fitted.label),
+                format!("Currently fitted: {}", fitted.fitted),
+                change,
             ]
         };
         self.review(
@@ -1212,11 +1236,22 @@ fn validate_modular_selection(
             .iter()
             .any(|owned| Some(owned.id) == instance && owned.kind == kind)
     };
-    let is_targeting = node.starts_with("Targeting: ");
-    let is_drive = node.ends_with(" Hyperspace Drive");
-    let is_shield = meridian_core::ShieldGrade::ALL
-        .iter()
-        .any(|grade| grade.node() == node);
+    let selected = if operation == ui::EquipmentOperation::Buy {
+        modules
+            .offers
+            .iter()
+            .map(|offer| offer.kind)
+            .find(|kind| kind.node() == node)
+    } else {
+        modules
+            .items
+            .iter()
+            .find(|item| Some(item.id) == instance && item.kind.node() == node)
+            .map(|item| item.kind)
+    };
+    let module_slot = selected.map(ModuleKind::slot);
+    let is_drive = module_slot == Some(ModuleSlot::Drive);
+    let is_shield = module_slot == Some(ModuleSlot::Shield);
     let is_cabin = meridian_core::CabinGrade::ALL
         .iter()
         .any(|grade| grade.name() == node);
@@ -1224,11 +1259,31 @@ fn validate_modular_selection(
     let is_ecm = node == ModuleKind::Ecm.node();
     let is_cutter = node == ModuleKind::SalvageCutter.node();
 
-    validate_slot(
-        is_targeting,
-        "targeting",
-        "Select the targeting computer slot",
-    )?;
+    for (targeting, id, message) in [
+        (
+            ModuleSlot::Targeting,
+            "targeting",
+            "Select the targeting computer slot",
+        ),
+        (
+            ModuleSlot::MiningTargeting,
+            "targeting-mining",
+            "Select the mining targeting slot",
+        ),
+        (
+            ModuleSlot::SalvageTargeting,
+            "targeting-salvage",
+            "Select the salvage targeting slot",
+        ),
+    ] {
+        let selected_targeting = module_slot == Some(targeting);
+        validate_slot(selected_targeting, id, message)?;
+        owned_selection(
+            selected_targeting,
+            owns_node,
+            "Owned module selection changed",
+        )?;
+    }
     validate_slot(is_drive, "drive", "Select the hyperspace drive slot")?;
     owned_selection(is_drive, owns_node, "Owned drive selection changed")?;
     validate_slot(is_shield, "shield", "Select the shield system slot")?;
@@ -1257,7 +1312,6 @@ fn validate_modular_selection(
         owns_kind(ModuleKind::SalvageCutter),
         "Owned Salvage Cutter selection changed",
     )?;
-    owned_selection(is_targeting, owns_node, "Owned module selection changed")?;
     Ok(())
 }
 
@@ -1435,16 +1489,22 @@ fn append_owned_module_readout(
     } else if let ModuleKind::Shield(grade) = item.kind {
         row.compatibility = format!("Owned {hull} shield module; one fitted shield required");
         row.readout.push(format!(
-            "Capacity {} per bank | Recharge unchanged",
-            grade.capacity() / 100
+            "Capacity {} per bank | Recharge {}x stock rate",
+            grade.capacity() / 100,
+            grade.recharge_multiplier(),
         ));
     } else if let ModuleKind::Drive(grade) = item.kind {
         row.compatibility = format!("Owned {hull} hyperspace drive; one fitted drive required");
-        row.readout.push(format!(
-            "Spool {}s | Station mass lock {}",
-            grade.spool_ticks() / 60,
-            grade.mass_lock_distance()
-        ));
+        if grade == meridian_core::navigation::DriveGrade::Alien {
+            row.readout
+                .push("Immediate warp | No station mass lock".into());
+        } else {
+            row.readout.push(format!(
+                "Spool {}s | Station mass lock {}",
+                grade.spool_ticks() / 60,
+                grade.mass_lock_distance()
+            ));
+        }
     } else if let Some(reach) = item.kind.navigation_reach_ly() {
         row.compatibility = format!("Owned {hull} navigation module");
         row.readout.push(format!("Module jump limit {reach} LY"));
@@ -2175,7 +2235,7 @@ fn selected_equipment_rows(
         "orbital-outlook" => orbital_outlook_rows(world)?,
         ui::emp::SLOT => ui::emp::rows(world),
         ui::fuel_scoops::SLOT => scoop_service_rows(world)?,
-        "cargo-expansion" => vec![cargo_expansion_row(world, equipment, modules)],
+        "cargo-expansion" => vec![cargo_expansion_row(world, equipment)],
         _ => {
             let pylon = selected
                 .strip_prefix("pylon-")
@@ -2206,11 +2266,7 @@ fn scoop_service_rows(world: &World) -> Result<Vec<ui::EquipmentRow>, String> {
     Ok(rows)
 }
 
-fn cargo_expansion_row(
-    world: &World,
-    equipment: &equipment::Snapshot,
-    modules: &meridian_core::ModularEquipmentSnapshot,
-) -> ui::EquipmentRow {
+fn cargo_expansion_row(world: &World, equipment: &equipment::Snapshot) -> ui::EquipmentRow {
     let mut row = base_row(
         equipment.definition.id,
         equipment.definition.name,
@@ -2247,15 +2303,14 @@ fn cargo_expansion_row(
         && world
             .credits_tenths()
             .is_some_and(|c| c >= equipment.definition.price_tenths)
-        && modules.utility_mounts_used < modules.utility_mounts_capacity
-        && modules.equipment_units_used < modules.equipment_units_capacity;
+        && world.cargo_bay_mount_available(equipment::Command::PurchaseCargoBay);
     row.can_store = equipment.service_available
         && equipment.owned.is_some_and(|i| i.fitted)
         && equipment.used_tonnes <= equipment.definition.base_hold_tonnes;
     row.can_fit = equipment.service_available
-        && equipment.owned.is_some_and(|i| !i.fitted)
-        && modules.utility_mounts_used < modules.utility_mounts_capacity
-        && modules.equipment_units_used < modules.equipment_units_capacity;
+        && equipment.owned.is_some_and(|i| {
+            !i.fitted && world.cargo_bay_mount_available(equipment::Command::FitCargoBay(i.id))
+        });
     row
 }
 
@@ -2454,7 +2509,8 @@ pub fn key(code: winit::keyboard::KeyCode, shift: bool, screen: ui::Screen) -> O
         C::KeyU => K::Store,
         C::KeyO => K::Options,
         C::KeyD => K::Details,
-        C::BracketRight if screen == ui::Screen::Equipment => K::NextSlot,
+        C::ArrowRight | C::BracketRight if screen == ui::Screen::Equipment => K::NextSlot,
+        C::ArrowLeft | C::BracketLeft if screen == ui::Screen::Equipment => K::PreviousSlot,
         C::BracketRight => K::NextGalaxy,
         C::BracketLeft => K::PreviousGalaxy,
         C::KeyL => K::LocalChart,
@@ -3916,6 +3972,76 @@ mod tests {
                 .count(),
             3
         );
+    }
+
+    #[test]
+    fn station_reviews_can_refit_the_original_alien_items_from_storage() {
+        use ui::EquipmentOperation::{Fit, Store};
+
+        let (directory, mut profile, mut menu) = start();
+        ok(profile.xyzzy(meridian_core::XyzzyAction::MaximumMedusa));
+        ok(menu.open(&profile.world, ui::Screen::Equipment));
+        let balance = profile.world.credits_tenths();
+        for (slot, kind, replacement) in [
+            (
+                "drive",
+                ModuleKind::Drive(meridian_core::navigation::DriveGrade::Alien),
+                Some(ModuleKind::Drive(
+                    meridian_core::navigation::DriveGrade::Basic,
+                )),
+            ),
+            (
+                "shield",
+                ModuleKind::Shield(meridian_core::ShieldGrade::Alien),
+                Some(ModuleKind::Shield(meridian_core::ShieldGrade::Basic)),
+            ),
+            ("targeting", ModuleKind::AlienTargeting, None),
+            ("targeting-mining", ModuleKind::MiningTargeting, None),
+            ("targeting-salvage", ModuleKind::SalvageTargeting, None),
+        ] {
+            let gear = profile
+                .world
+                .modular_equipment_snapshot()
+                .unwrap_or_else(|| panic!("equipment"));
+            let item = gear
+                .items
+                .iter()
+                .find(|item| item.kind == kind)
+                .unwrap_or_else(|| panic!("alien module"));
+            let first = replacement.map_or((item, Store), |replacement| {
+                let item = gear
+                    .items
+                    .iter()
+                    .find(|item| item.kind == replacement)
+                    .unwrap_or_else(|| panic!("replacement module"));
+                (item, Fit)
+            });
+            for (selected, operation) in [first, (item, Fit)] {
+                ok(menu.request(&mut profile, ui::Request::InspectEquipmentSlot(slot.into())));
+                let before = ok(profile.world.save_bytes());
+                ok(menu.request(
+                    &mut profile,
+                    ui::Request::ReviewEquipment {
+                        node: selected.kind.node().into(),
+                        instance: Some(selected.id),
+                        slot: slot.into(),
+                        operation,
+                        option: None,
+                    },
+                ));
+                assert_eq!(ok(profile.world.save_bytes()), before);
+                present(&mut menu, &profile);
+                ok(menu.input(&mut profile, ui::Input::Key(ui::Key::Confirm)));
+            }
+            let bytes = ok(std::fs::read(directory.0.join("commander.meridian")));
+            let cold = ok(World::from_save_bytes(&bytes));
+            assert_eq!(cold.credits_tenths(), balance);
+            assert!(cold.modular_equipment_snapshot().is_some_and(|gear| {
+                gear.items
+                    .iter()
+                    .any(|fitted| fitted.id == item.id && fitted.slot == Some(kind.slot()))
+            }));
+        }
     }
 
     #[test]

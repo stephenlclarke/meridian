@@ -358,12 +358,22 @@ fn append_flight_effects(
     if let Some(traffic) = effects.traffic {
         mesh::traffic::append(snapshot, station, ship, traffic, beam_view, frame)?;
     }
-    if let Some(shot) = effects.pulse
-        && !effects
+    if let Some(shot) = effects.pulse {
+        if !effects
             .traffic
             .is_some_and(|scene| mesh::traffic::contains_pulse(scene, snapshot.tick, shot))
-    {
-        mesh::append_pulse(snapshot, station, shot, beam_view, frame)?;
+        {
+            mesh::append_pulse(snapshot, station, shot, beam_view, frame)?;
+        }
+        for end in shot.additional_ends.into_iter().flatten() {
+            let beam = PulseShot { end, ..*shot };
+            if !effects
+                .traffic
+                .is_some_and(|scene| mesh::traffic::contains_pulse(scene, snapshot.tick, &beam))
+            {
+                mesh::append_pulse(snapshot, station, &beam, beam_view, frame)?;
+            }
+        }
     }
     if let Some(mining) = effects.mining {
         let sun = effects

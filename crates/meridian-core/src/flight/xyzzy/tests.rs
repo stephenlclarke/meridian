@@ -891,6 +891,474 @@ fn same_tick_paid_service_before_reset_and_sale_after_reset_replay_in_account_or
 }
 
 #[test]
+fn maximum_medusa_fits_all_runtime_systems_and_refits_a_changed_laser() {
+    let mut world = World::new_commander(14405).unwrap();
+    apply(&mut world, XyzzyAction::MaximumMedusa);
+    let issue = world.xyzzy_medusa_issue().unwrap();
+    let max_fuel = crate::navigation::MAX_FUEL_CAPACITY;
+    let nav = world.snapshot().navigation.unwrap();
+    assert_eq!(
+        (nav.fuel_units, nav.fuel_capacity_units),
+        (max_fuel, max_fuel)
+    );
+    assert_eq!(world.player_hull_kind(), crate::PlayerHullKind::Medusa);
+    assert_eq!(
+        world.equipment_snapshot().unwrap().hold_capacity_tonnes,
+        crate::medusa_tuning::SINGULARITY_TONNES
+    );
+    let ammo = world.ammunition_snapshot().unwrap();
+    assert_eq!(ammo.capacity, 5);
+    assert_eq!(
+        ammo.items
+            .iter()
+            .filter(|item| !item.consumed && item.pylon.is_some())
+            .count(),
+        5
+    );
+    let emp = world.owned_emp().unwrap();
+    assert!(emp.fitted);
+    assert_eq!(
+        (emp.grades.power, emp.grades.capacity, emp.grades.recharge),
+        (3, 3, 3)
+    );
+    let items = world.modular_equipment_snapshot().unwrap().items;
+    for kind in [
+        ModuleKind::EliteEnergyUnit,
+        ModuleKind::Shield(ShieldGrade::Alien),
+        ModuleKind::AdvancedNavigation,
+        ModuleKind::Drive(crate::navigation::DriveGrade::Alien),
+        ModuleKind::AlienTargeting,
+        ModuleKind::MiningTargeting,
+        ModuleKind::SalvageTargeting,
+        ModuleKind::FuelScoops,
+        ModuleKind::Ecm,
+        ModuleKind::SalvageCutter,
+    ] {
+        assert!(
+            items
+                .iter()
+                .any(|item| item.kind == kind && item.slot.is_some()),
+            "{kind:?}"
+        );
+    }
+    assert_eq!(
+        items
+            .iter()
+            .filter(|item| item.kind == ModuleKind::FuelStorage && item.slot.is_some())
+            .count(),
+        4
+    );
+    for facing in [
+        crate::FlightView::Front,
+        crate::FlightView::Rear,
+        crate::FlightView::Left,
+        crate::FlightView::Right,
+    ] {
+        assert!(items.iter().any(|item| {
+            item.kind == ModuleKind::AlienLaser && item.slot == Some(ModuleSlot::laser(facing))
+        }));
+    }
+
+    let mining = items
+        .iter()
+        .find(|item| item.kind == ModuleKind::MiningLaser)
+        .unwrap();
+    assert_eq!(mining.slot, None);
+    let alien = items
+        .iter()
+        .find(|item| item.slot == Some(ModuleSlot::FrontLaser))
+        .unwrap();
+    module(
+        &mut world,
+        ModuleAction::InstallLaser {
+            item: mining.id,
+            replacing: Some(alien.id),
+            facing: crate::FlightView::Front,
+        },
+    );
+    world = cold(&world);
+    assert!(
+        world
+            .modular_equipment_snapshot()
+            .unwrap()
+            .items
+            .iter()
+            .any(|item| { item.id == mining.id && item.slot == Some(ModuleSlot::FrontLaser) })
+    );
+    apply(&mut world, XyzzyAction::MaximumMedusa);
+    let restored = cold(&world);
+    assert_eq!(restored.xyzzy_medusa_issue(), Some(issue));
+    assert_eq!(restored.credits_tenths(), Some(STARTING_CREDITS_TENTHS));
+    assert_eq!(restored.modular_equipment_snapshot().unwrap().items, items);
+    assert_eq!(restored.ammunition_snapshot(), Some(ammo));
+}
+
+#[test]
+fn maximum_medusa_upgrades_legacy_tanks_and_an_empty_side_mount() {
+    let mut world = World::new_commander(14412).unwrap();
+    apply(&mut world, XyzzyAction::ActivateMedusa);
+    let legacy_ecm = world.fitted_ecm().unwrap().id;
+    module(&mut world, ModuleAction::Store { item: legacy_ecm });
+    apply(&mut world, XyzzyAction::MaximumFuelStorage);
+    let right = world
+        .laser_mount_snapshot(crate::FlightView::Right)
+        .unwrap();
+    module(
+        &mut world,
+        ModuleAction::Store {
+            item: right.fitted_item_id,
+        },
+    );
+    world = cold(&world);
+    apply(&mut world, XyzzyAction::MaximumMedusa);
+    let world = cold(&world);
+    assert_eq!(world.fitted_ecm().unwrap().id, legacy_ecm);
+    assert_eq!(
+        world
+            .laser_mount_snapshot(crate::FlightView::Right)
+            .unwrap()
+            .weapon,
+        crate::OrdinaryWeapon::AlienLaser
+    );
+    assert_eq!(
+        world.snapshot().navigation.unwrap().fuel_units,
+        crate::navigation::MAX_FUEL_CAPACITY
+    );
+}
+
+#[test]
+fn maximum_medusa_upgrades_a_fitted_peregrine_with_two_cabins_and_existing_tanks() {
+    let mut world = crate::flight::equipment::tests::earned_world(14416);
+    let tick = world.snapshot().tick;
+    world
+        .request_equipment(crate::equipment::Command::PurchaseCargoBay, tick)
+        .unwrap();
+    apply(&mut world, XyzzyAction::Enter);
+    let bay = world.equipment_snapshot().unwrap().owned.unwrap();
+    let mut owned = Vec::new();
+    for _ in 0..2 {
+        let kind = ModuleKind::Cabin(crate::CabinGrade::Economy);
+        owned.push((kind, module(&mut world, ModuleAction::Purchase { kind })));
+    }
+    world
+        .prepare_equipment(crate::equipment::Command::UnfitCargoBay(bay.id), tick)
+        .unwrap()
+        .commit();
+    if let Some(emp) = world.owned_emp().filter(|emp| emp.fitted) {
+        let review = world
+            .review_emp_equipment(crate::EmpEquipmentAction::Store { item: emp.item }, tick)
+            .unwrap();
+        world.prepare_emp_equipment(review, tick).unwrap().commit();
+    }
+    for item in world.modular_fit_snapshot().unwrap().items {
+        if item.slot.is_some()
+            && matches!(
+                item.kind,
+                ModuleKind::FuelScoops | ModuleKind::SalvageCutter
+            )
+        {
+            module(&mut world, ModuleAction::Store { item: item.id });
+        }
+    }
+    apply(&mut world, XyzzyAction::FitEcm);
+    apply(&mut world, XyzzyAction::FitShield(ShieldGrade::BasicII));
+    for _ in 0..2 {
+        let kind = ModuleKind::FuelStorage;
+        owned.push((kind, module(&mut world, ModuleAction::Purchase { kind })));
+    }
+    assert_eq!(world.player_hull_kind(), crate::PlayerHullKind::Peregrine);
+    assert!(world.modular_fit_snapshot().unwrap().equipment_units_used >= 13);
+    let balance = world.credits_tenths();
+    apply(&mut world, XyzzyAction::MaximumMedusa);
+    let restored = cold(&world);
+    assert_eq!(restored.player_hull_kind(), crate::PlayerHullKind::Medusa);
+    assert_eq!(restored.credits_tenths(), balance);
+    assert_eq!(
+        restored.equipment_snapshot().unwrap().owned.unwrap().id,
+        bay.id
+    );
+    assert!(owned.into_iter().all(|(kind, id)| {
+        restored
+            .modular_fit_snapshot()
+            .unwrap()
+            .items
+            .iter()
+            .any(|item| item.id == id && item.kind == kind && item.slot.is_some())
+    }));
+}
+
+#[test]
+fn maximum_medusa_reuses_four_fitted_paid_tanks_across_continue() {
+    let mut world = World::new_commander(14415).unwrap();
+    apply(&mut world, XyzzyAction::ActivateMedusa);
+    let bay = world.equipment_snapshot().unwrap().owned.unwrap();
+    world
+        .prepare_equipment(crate::equipment::Command::UnfitCargoBay(bay.id), 0)
+        .unwrap()
+        .commit();
+    if let Some(emp) = world.owned_emp().filter(|emp| emp.fitted) {
+        let review = world
+            .review_emp_equipment(crate::EmpEquipmentAction::Store { item: emp.item }, 0)
+            .unwrap();
+        world.prepare_emp_equipment(review, 0).unwrap().commit();
+    }
+    let fitted = world.modular_equipment_snapshot().unwrap().items;
+    for item in fitted.into_iter().filter(|item| {
+        matches!(
+            item.kind,
+            ModuleKind::FuelScoops | ModuleKind::Ecm | ModuleKind::SalvageCutter
+        ) && item.slot.is_some()
+    }) {
+        module(&mut world, ModuleAction::Store { item: item.id });
+    }
+    for _ in 0..crate::navigation::MAX_FUEL_STORAGE_UNITS {
+        module(
+            &mut world,
+            ModuleAction::Purchase {
+                kind: ModuleKind::FuelStorage,
+            },
+        );
+    }
+    let tanks = |world: &World| {
+        world
+            .modular_equipment_snapshot()
+            .unwrap()
+            .items
+            .into_iter()
+            .filter(|item| {
+                item.kind == ModuleKind::FuelStorage
+                    && item.slot.is_some()
+                    && matches!(item.provenance, ModuleProvenance::Paid { .. })
+            })
+            .collect::<Vec<_>>()
+    };
+    let paid = tanks(&world);
+    assert_eq!(paid.len(), 4);
+    let balance = world.credits_tenths();
+    apply(&mut world, XyzzyAction::MaximumMedusa);
+    let loaded = cold(&world);
+    assert_eq!(tanks(&loaded), paid);
+    assert_eq!(loaded.credits_tenths(), balance);
+    assert!(loaded.fitted_fuel_scoops().is_some());
+}
+
+#[test]
+fn retained_flight_uses_the_speed_limit_at_its_actual_tick() {
+    use crate::flight::persistence::validate_flight;
+
+    let mut world = World::new_commander(14416).unwrap();
+    apply(&mut world, XyzzyAction::ActivateMedusa);
+    let first = world.snapshot().tick;
+    let mut sample = world.snapshot();
+    sample.mode = FlightMode::Flight;
+    sample.tick = first + 1;
+    sample.speed = 50.3;
+    assert!(validate_flight(&world, &sample).is_ok());
+    sample.speed = 51.0;
+    assert!(validate_flight(&world, &sample).is_err());
+
+    // Advance docked time before an independent outfit publication.
+    world.step(crate::FlightInput::default()).unwrap();
+    apply(&mut world, XyzzyAction::MaximumMedusa);
+    let (_, refit) = world.xyzzy.first_alien_outfit().unwrap();
+    assert!(refit > first);
+    sample.tick = refit;
+    assert!(validate_flight(&world, &sample).is_err());
+    sample.tick += 1;
+    assert!(validate_flight(&world, &sample).is_ok());
+}
+
+/// Original drive and cargo save replays remain independent of the alien laser history.
+#[test]
+fn maximum_medusa_warps_inside_mass_lock_after_cold_continue() {
+    use crate::{
+        FlightInput,
+        navigation::{DriveGrade, NavigationError},
+    };
+    let mut conventional = World::new_commander(14407).unwrap();
+    apply(&mut conventional, XyzzyAction::ActivateMedusa);
+    launch(&mut conventional);
+    let mut nav = conventional.navigation.unwrap();
+    let catalogue = conventional.navigation_catalogue.as_ref().unwrap();
+    let account = conventional.commander_account.as_ref().unwrap();
+    let ledger = conventional.modular.ledger(&conventional, account).unwrap();
+    let fit = ledger.drive().unwrap();
+    assert_eq!(fit.1, DriveGrade::Advanced);
+    assert_eq!(
+        nav.begin_jump(catalogue, SystemId::RENAS, 100.0, 130, 21.0, fit),
+        Err(NavigationError::MassLocked),
+    );
+
+    let mut world = World::new_commander(14408).unwrap();
+    apply(&mut world, XyzzyAction::MaximumMedusa);
+    apply(&mut world, XyzzyAction::ToggleUnlimitedFuel);
+    launch(&mut world);
+    let request = world.snapshot();
+    let fuel = request.navigation.unwrap().fuel_units;
+    {
+        let mut nav = world.navigation.unwrap();
+        let catalogue = world.navigation_catalogue.as_ref().unwrap();
+        let account = world.commander_account.as_ref().unwrap();
+        let ledger = world.modular.ledger(&world, account).unwrap();
+        let fit = ledger.drive().unwrap();
+        assert_eq!(fit.1, DriveGrade::Alien);
+        assert!(
+            nav.begin_jump(catalogue, SystemId::RENAS, 100.0, fuel, 21.0, fit)
+                .is_ok()
+        );
+    }
+    world.request_jump(SystemId::RENAS, request.tick).unwrap();
+    world = cold(&world);
+    world.step(FlightInput::default()).unwrap();
+    let arrival = world.snapshot();
+    let nav = arrival.navigation.unwrap();
+    assert_eq!(arrival.tick, request.tick + 1);
+    assert_eq!(nav.system, SystemId::RENAS);
+    assert!(nav.travel.is_none());
+    assert_eq!(nav.fuel_units, fuel - 34);
+    assert_eq!(cold(&world).snapshot(), arrival);
+}
+
+#[test]
+fn singularity_store_preserves_real_cargo_beyond_the_conventional_medusa_limit() {
+    use crate::station_services::{CargoUnit, CommodityId, CommodityTrade, TradeSide};
+
+    let mut world = World::new_commander(14409).unwrap();
+    apply(&mut world, XyzzyAction::MaximumMedusa);
+    let bay = world.equipment_snapshot().unwrap().owned.unwrap();
+    let load = 40;
+    let mut acquired = 0;
+    let mut orders = Vec::new();
+    for commodity in CommodityId::display_order().unwrap() {
+        let definition = commodity.definition().unwrap();
+        if definition.unit != CargoUnit::Tonne || commodity.departure_legal_weight() != 0 {
+            continue;
+        }
+        let stock = world.commodity_quote(commodity).unwrap().stock;
+        let quantity = stock.min(u64::from(load - acquired));
+        if quantity == 0 {
+            continue;
+        }
+        let trade = CommodityTrade {
+            side: TradeSide::Buy,
+            commodity,
+            quantity,
+        };
+        let before = world.save_bytes().unwrap();
+        assert_eq!(
+            world
+                .prepare_commodity_trade(trade, 0)
+                .unwrap()
+                .publish_with(|_| Err("disk")),
+            Err("disk")
+        );
+        assert_eq!(world.save_bytes().unwrap(), before);
+        let event = world.request_commodity_trade(trade, 0).unwrap();
+        assert_eq!(event.quantity, quantity);
+        orders.push(trade);
+        acquired += u16::try_from(quantity).unwrap();
+        if acquired == load {
+            break;
+        }
+    }
+    assert_eq!(acquired, load);
+    assert!(orders.iter().any(|order| order.quantity > 1));
+    assert_eq!(
+        world
+            .station_markets
+            .as_ref()
+            .unwrap()
+            .transaction_revision(),
+        orders.len() as u64
+    );
+    world = cold(&world);
+    assert_eq!(world.equipment_snapshot().unwrap().used_tonnes, load);
+    let before = world.save_bytes().unwrap();
+    assert!(
+        world
+            .prepare_equipment(crate::equipment::Command::UnfitCargoBay(bay.id), 0)
+            .is_err()
+    );
+    assert_eq!(world.save_bytes().unwrap(), before);
+    for order in orders {
+        world
+            .request_commodity_trade(
+                CommodityTrade {
+                    side: TradeSide::Sell,
+                    ..order
+                },
+                0,
+            )
+            .unwrap();
+    }
+    world = cold(&world);
+    assert_eq!(world.equipment_snapshot().unwrap().used_tonnes, 0);
+    world
+        .prepare_equipment(crate::equipment::Command::UnfitCargoBay(bay.id), 0)
+        .unwrap()
+        .commit();
+    cold(&world);
+}
+
+#[test]
+fn maximum_medusa_accepts_a_top_cabin_and_refits_paid_and_stored_utilities() {
+    let mut world = World::new_commander(14406).unwrap();
+    apply(&mut world, XyzzyAction::MaximumMedusa);
+    let bay = world.equipment_snapshot().unwrap().owned.unwrap();
+    let emp = world.owned_emp().unwrap();
+    let cabin = module(
+        &mut world,
+        ModuleAction::Purchase {
+            kind: ModuleKind::Cabin(crate::CabinGrade::DoubleStateroom),
+        },
+    );
+    assert_eq!(world.equipment_snapshot().unwrap().used_tonnes, 5);
+    for command in [
+        crate::equipment::Command::UnfitCargoBay(bay.id),
+        crate::equipment::Command::FitCargoBay(bay.id),
+    ] {
+        world.prepare_equipment(command, 0).unwrap().commit();
+        world = cold(&world);
+    }
+    for action in [
+        crate::EmpEquipmentAction::Store { item: emp.item },
+        crate::EmpEquipmentAction::Fit { item: emp.item },
+    ] {
+        let review = world.review_emp_equipment(action, 0).unwrap();
+        world.prepare_emp_equipment(review, 0).unwrap().commit();
+        world = cold(&world);
+    }
+    module(&mut world, ModuleAction::Store { item: cabin });
+    module(
+        &mut world,
+        ModuleAction::Install {
+            item: cabin,
+            replacing: None,
+        },
+    );
+    let restored = cold(&world);
+    assert_eq!(restored.equipment_snapshot().unwrap().owned, Some(bay));
+    assert_eq!(restored.owned_emp(), Some(emp));
+    assert!(
+        restored
+            .modular_equipment_snapshot()
+            .unwrap()
+            .items
+            .iter()
+            .any(|item| {
+                item.id == cabin
+                    && item.slot == Some(ModuleSlot::PassengerCabin)
+                    && matches!(item.provenance, ModuleProvenance::Paid { .. })
+            })
+    );
+    assert_eq!(restored.equipment_snapshot().unwrap().used_tonnes, 5);
+    assert_eq!(
+        restored.credits_tenths(),
+        Some(STARTING_CREDITS_TENTHS - 200_000)
+    );
+}
+
+#[test]
 fn medusa_upgrades_a_saved_clarke_once_and_retains_paid_gear_and_excess_rounds() {
     let mut legacy = World::new_commander(14401).unwrap();
     apply(&mut legacy, XyzzyAction::Enter);
@@ -1037,34 +1505,115 @@ fn medusa_refuses_an_oversize_manifest_before_mutating_the_commander() {
 
 #[test]
 fn medusa_refits_stored_utilities_in_the_fourth_mount_on_continue() {
-    let mut world = World::new_commander(14403).unwrap();
-    apply(&mut world, XyzzyAction::ActivateMedusa);
-    for (kind, action) in [
-        (ModuleKind::Ecm, XyzzyAction::FitEcm),
-        (ModuleKind::FuelScoops, XyzzyAction::FitFuelScoops),
+    for (outfit, mounts) in [
+        (XyzzyAction::ActivateMedusa, 4),
+        (XyzzyAction::MaximumMedusa, 9),
     ] {
-        let original = world.modular_equipment_snapshot().unwrap();
-        assert_eq!(original.utility_mounts_used, 4);
-        let item = *original
-            .items
-            .iter()
-            .find(|item| item.kind == kind)
-            .unwrap();
-        module(&mut world, ModuleAction::Store { item: item.id });
-        world = cold(&world);
-        assert_eq!(
-            world
-                .modular_equipment_snapshot()
-                .unwrap()
-                .utility_mounts_used,
-            3
-        );
-        apply(&mut world, action);
-        world = cold(&world);
-        let fit = world.modular_equipment_snapshot().unwrap();
-        assert_eq!(fit.utility_mounts_used, 4);
-        assert!(fit.items.contains(&item));
+        let mut world = World::new_commander(14403).unwrap();
+        apply(&mut world, outfit);
+        for (kind, action) in [
+            (ModuleKind::Ecm, XyzzyAction::FitEcm),
+            (ModuleKind::FuelScoops, XyzzyAction::FitFuelScoops),
+        ] {
+            let original = world.modular_equipment_snapshot().unwrap();
+            assert_eq!(original.utility_mounts_used, mounts);
+            let item = *original
+                .items
+                .iter()
+                .find(|item| item.kind == kind)
+                .unwrap();
+            module(&mut world, ModuleAction::Store { item: item.id });
+            world = cold(&world);
+            assert_eq!(
+                world
+                    .modular_equipment_snapshot()
+                    .unwrap()
+                    .utility_mounts_used,
+                mounts - 1
+            );
+            apply(&mut world, action);
+            world = cold(&world);
+            let fit = world.modular_equipment_snapshot().unwrap();
+            assert_eq!(fit.utility_mounts_used, mounts);
+            assert!(fit.items.contains(&item));
+        }
     }
+}
+
+#[test]
+fn medusa_ecm_review_refuses_a_full_equipment_budget_with_a_free_utility_mount() {
+    let mut world = World::new_commander(14407).unwrap();
+    apply(&mut world, XyzzyAction::MaximumMedusa);
+    let ecm = world.fitted_ecm().unwrap();
+    module(&mut world, ModuleAction::Store { item: ecm.id });
+    let account = world.commander_account.as_ref().unwrap();
+    let allowance = world.maximum_medusa_fit_allowance(account).unwrap();
+    let fit = world.modular_fit_snapshot().unwrap();
+    for _ in fit.equipment_units_used - allowance..fit.equipment_units_capacity {
+        module(
+            &mut world,
+            ModuleAction::Purchase {
+                kind: ModuleKind::Cabin(crate::CabinGrade::Economy),
+            },
+        );
+    }
+    let fit = world.modular_fit_snapshot().unwrap();
+    assert_eq!(
+        fit.equipment_units_used - allowance,
+        fit.equipment_units_capacity
+    );
+    assert!(fit.utility_mounts_used - allowance < fit.utility_mounts_capacity);
+    let world = cold(&world);
+    assert_eq!(
+        world
+            .review_xyzzy(XyzzyAction::FitEcm, world.snapshot().tick)
+            .err(),
+        Some(XyzzyError::UtilityFitConflict)
+    );
+    assert_eq!(
+        world.review_xyzzy(XyzzyAction::MaximumMedusa, world.snapshot().tick),
+        Err(XyzzyError::MedusaCabinCapacity { cabins_to_store: 1 })
+    );
+}
+
+#[test]
+fn maximum_medusa_refit_reduces_shield_size_before_restoring_work_targeting() {
+    let mut world = World::new_commander(14409).unwrap();
+    apply(&mut world, XyzzyAction::MaximumMedusa);
+    let mut cabins = Vec::new();
+    for _ in 0..2 {
+        cabins.push(module(
+            &mut world,
+            ModuleAction::Purchase {
+                kind: ModuleKind::Cabin(crate::CabinGrade::Economy),
+            },
+        ));
+    }
+    let mining = world
+        .modular_fit_snapshot()
+        .unwrap()
+        .items
+        .into_iter()
+        .find(|item| item.kind == ModuleKind::MiningTargeting)
+        .unwrap();
+    module(&mut world, ModuleAction::Store { item: mining.id });
+    apply(&mut world, XyzzyAction::FitShield(ShieldGrade::Advanced));
+    apply(&mut world, XyzzyAction::MaximumMedusa);
+    let fit = cold(&world).modular_fit_snapshot().unwrap();
+    for id in cabins {
+        assert!(
+            fit.items
+                .iter()
+                .any(|item| item.id == id && item.slot == Some(ModuleSlot::PassengerCabin))
+        );
+    }
+    assert!(fit.items.contains(&mining));
+    assert!(
+        fit.items
+            .iter()
+            .any(|item| item.kind == ModuleKind::Shield(ShieldGrade::Alien)
+                && item.slot == Some(ModuleSlot::Shield))
+    );
 }
 
 #[test]

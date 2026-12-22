@@ -494,19 +494,43 @@ fn current_continue_keeps_cancelled_gunnery_history_and_refuses_v9() {
 }
 
 #[test]
+fn alien_impulse_approach_records_at_half_throttle_and_survives_continue() {
+    let mut world = commander(4902);
+    let review = ok(world.review_xyzzy(crate::XyzzyAction::MaximumMedusa, 0));
+    ok(world.prepare_xyzzy(review, 0)).commit();
+    confirm(&mut world, Action::Accept);
+    stationary_facing_station(&mut world);
+    steps(
+        &mut world,
+        2,
+        FlightInput {
+            throttle: 0.5,
+            ..FlightInput::default()
+        },
+    );
+    let reading = some(world.flight_reception.attempts[0].reading);
+    assert!(
+        (reading.last.flight.speed - reading.first.flight.speed)
+            > super::super::ACCELERATION * crate::FIXED_DELTA_SECONDS
+    );
+    assert!(measured(&cold(&world)));
+}
+
+#[test]
 fn fixed_step_geometry_bounds_reject_stationary_wrong_aim_range_and_discontinuous_clocks() {
     let mut world = commander(4901);
     confirm(&mut world, Action::Accept);
     approach(&mut world);
     let reading = some(world.flight_reception.attempts[0].reading);
-    assert!(Reading::qualifies(reading.first, reading.last));
+    let dynamics = world.flight_dynamics_at_visit(reading.first.visit);
+    assert!(Reading::qualifies(reading.first, reading.last, dynamics));
     assert!(
         f64::from(crate::FIXED_DELTA_SECONDS) > 0.0 && f64::from(crate::FIXED_DELTA_SECONDS) <= 0.1
     );
     for axis in [0, 1, 2] {
         let mut changed = reading.last;
         changed.flight.position[axis] += 5.0;
-        assert!(!Reading::qualifies(reading.first, changed));
+        assert!(!Reading::qualifies(reading.first, changed, dynamics));
     }
     for range in [999.9, 1500.1] {
         let mut sample = reading.first;
@@ -527,7 +551,7 @@ fn fixed_step_geometry_bounds_reject_stationary_wrong_aim_range_and_discontinuou
     assert!(!sample.qualifies());
     let mut last = reading.last;
     last.flight = reading.first.flight;
-    assert!(!Reading::qualifies(reading.first, last));
+    assert!(!Reading::qualifies(reading.first, last, dynamics));
 }
 
 #[test]
