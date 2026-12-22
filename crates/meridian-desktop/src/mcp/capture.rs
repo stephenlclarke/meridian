@@ -2,6 +2,7 @@
 use super::ImageReply;
 use std::{
     sync::mpsc,
+    thread::JoinHandle,
     time::{Duration, Instant},
 };
 
@@ -89,27 +90,31 @@ impl Capture {
             capture: self,
             result,
             deadline: Instant::now() + READBACK_TIMEOUT,
+            encoding: None,
         }
     }
 
-    fn finish(&self, pixels: Result<Vec<u8>, String>) {
+    fn finish(&self, pixels: Result<Vec<u8>, String>) -> Option<JoinHandle<()>> {
         let (reply, width, height) = (self.reply.clone(), self.width, self.height);
         match pixels {
             Ok(pixels) => {
                 // Compression runs after presentation, outside the event loop.
                 let failure = reply.clone();
-                if std::thread::Builder::new()
+                match std::thread::Builder::new()
                     .name("meridian-frame-png".into())
                     .spawn(move || {
                         let _ = reply.send(png_bytes(&pixels, width, height));
-                    })
-                    .is_err()
-                {
-                    let _ = failure.send(Err("Could not start image encoding.".into()));
+                    }) {
+                    Ok(worker) => Some(worker),
+                    Err(_) => {
+                        let _ = failure.send(Err("Could not start image encoding.".into()));
+                        None
+                    }
                 }
             }
             Err(error) => {
                 let _ = reply.send(Err(error));
+                None
             }
         }
     }
@@ -132,11 +137,16 @@ pub(crate) struct PendingCapture {
     capture: Capture,
     result: mpsc::Receiver<Result<(), wgpu::BufferAsyncError>>,
     deadline: Instant,
+    encoding: Option<JoinHandle<()>>,
 }
 
 impl PendingCapture {
     /// Leave window input and drawing responsive while the GPU owns the copy.
-    pub(crate) fn poll(&self, device: &wgpu::Device) -> Option<Instant> {
+    pub(crate) fn poll(&mut self, device: &wgpu::Device) -> Option<Instant> {
+        let later = Instant::now() + Duration::from_millis(8);
+        if let Some(worker) = &self.encoding {
+            return (!worker.is_finished()).then_some(later);
+        }
         let result = if let Err(error) = device.poll(wgpu::PollType::Poll) {
             Err(format!("Frame readback failed: {error}"))
         } else {
@@ -144,13 +154,13 @@ impl PendingCapture {
                 Ok(Ok(())) => Ok(self.capture.pixels()),
                 Ok(Err(error)) => Err(format!("Frame readback failed: {error}")),
                 Err(mpsc::TryRecvError::Empty) if Instant::now() < self.deadline => {
-                    return Some(self.deadline.min(Instant::now() + Duration::from_millis(8)));
+                    return Some(self.deadline.min(later));
                 }
                 Err(_) => Err("Frame readback did not finish.".into()),
             }
         };
-        self.capture.finish(result);
-        None
+        self.encoding = self.capture.finish(result);
+        self.encoding.as_ref().map(|_| later)
     }
 }
 

@@ -1349,7 +1349,7 @@ impl Renderer {
     pub(crate) fn poll_inspection_capture(&mut self) -> Option<std::time::Instant> {
         use std::time::{Duration, Instant};
 
-        if let Some(capture) = &self.inspection_capture {
+        if let Some(capture) = &mut self.inspection_capture {
             if let Some(next_poll) = capture.poll(&self.device) {
                 return Some(next_poll);
             }

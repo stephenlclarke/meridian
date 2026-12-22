@@ -128,8 +128,16 @@ impl Inspector {
         std::thread::Builder::new()
             .name("meridian-mcp".into())
             .spawn(move || {
-                let pending =
-                    std::iter::from_fn(|| busy.try_recv().ok().or_else(|| input.recv().ok()));
+                let mut prefer_request = false;
+                let pending = std::iter::from_fn(|| {
+                    prefer_request = !prefer_request;
+                    let next = if prefer_request {
+                        input.try_recv().ok().or_else(|| busy.try_recv().ok())
+                    } else {
+                        busy.try_recv().ok().or_else(|| input.try_recv().ok())
+                    };
+                    next.or_else(|| input.recv().ok())
+                });
                 if let Err(error) = serve(pending, io::stdout().lock(), &server) {
                     eprintln!("Meridian MCP: {error}");
                 }
@@ -291,10 +299,14 @@ fn reply(request: Value, session: &mut Session, inspector: &Inspector) -> Option
 fn read_request(input: &mut impl BufRead) -> Option<io::Result<Vec<u8>>> {
     let mut line = Vec::new();
     match input
+        .by_ref()
         .take(MAX_REQUEST_BYTES + 1)
         .read_until(b'\n', &mut line)
     {
         Ok(0) => None,
+        Ok(_) if line.len() as u64 > MAX_REQUEST_BYTES && !line.ends_with(b"\n") => {
+            Some(input.skip_until(b'\n').map(|_| line))
+        }
         Ok(_) => Some(Ok(line)),
         Err(error) => Some(Err(error)),
     }
@@ -488,6 +500,24 @@ mod tests {
         assert!(
             busy_response(br#"{"jsonrpc":"2.0","method":"notifications/cancelled"}"#).is_none()
         );
+    }
+
+    #[test]
+    fn oversized_request_remainder_never_becomes_a_second_command() {
+        let valid = br#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#;
+        let mut stream = vec![b'x'; MAX_REQUEST_BYTES as usize + 1];
+        stream.extend_from_slice(valid);
+        stream.push(b'\n');
+        stream.extend_from_slice(valid);
+        let mut input = Cursor::new(stream);
+        let oversized = read_request(&mut input).unwrap_or_else(|| panic!("missing first line"));
+        assert_eq!(
+            oversized.unwrap_or_else(|error| panic!("{error}")).len(),
+            MAX_REQUEST_BYTES as usize + 1
+        );
+        let accepted = read_request(&mut input).unwrap_or_else(|| panic!("missing second line"));
+        assert_eq!(accepted.unwrap_or_else(|error| panic!("{error}")), valid);
+        assert!(read_request(&mut input).is_none());
     }
 
     #[test]
