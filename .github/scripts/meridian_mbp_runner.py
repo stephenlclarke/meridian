@@ -22,6 +22,12 @@ REPO_ID = 1458978069
 OWNER_ID = 22142777
 WORKFLOW_ID = 419431121
 BASE = "meridian-ci-base"
+TART = str(Path.home() / "Library/Application Support/MeridianCI/tools/tart.app/Contents/MacOS/tart")
+TART_SIGNATURE = (
+    '=anchor apple generic and identifier "com.github.cirruslabs.tart"'
+    ' and certificate leaf[subject.OU] = "9M2P8L4D89"'
+)
+GUEST_JOB_COMMAND = "/opt/meridian-ci/bin/run-job"
 ADMISSION_VERSION = "meridian-admission-v5"
 JOB_NAME = "Rust (macos-latest)"
 LABELS = {"self-hosted", "macos", "arm64", "meridian-mbp"}
@@ -33,9 +39,15 @@ NETWORK = ("out @host", "out @peers", "out 100.64.0.0/10", "out 169.254.0.0/16")
 class Job:
     run: int
     attempt: int
-    job: int
+    job_id: int
     revision: str
     event: str
+
+    def __post_init__(self):
+        if any(type(value) is not int or value < 1 for value in (self.run, self.attempt, self.job_id)):
+            raise RuntimeError("GitHub job identifiers must be positive integers.")
+        if not re.fullmatch(r"[0-9a-f]{40}", self.revision) or self.event not in {"pull_request", "push"}:
+            raise RuntimeError("The GitHub job revision or event is invalid.")
 
     @property
     def label(self):
@@ -81,9 +93,10 @@ def queued_job():
             continue
         jobs = github(f"actions/runs/{run['id']}/attempts/{run['run_attempt']}/jobs")["jobs"]
         for row in jobs:
+            if row["name"] != JOB_NAME or row["status"] != "queued" or row["head_sha"] != run["head_sha"]:
+                continue
             job = Job(run["id"], run["run_attempt"], row["id"], run["head_sha"], run["event"])
-            if (row["name"] == JOB_NAME and row["status"] == "queued" and row["head_sha"] == job.revision
-                    and {label.casefold() for label in row["labels"]} == LABELS | {job.label}):
+            if {label.casefold() for label in row["labels"]} == LABELS | {job.label}:
                 return job
     return None
 
@@ -92,7 +105,7 @@ def verify_before_registration(job):
     if github("actions/permissions/fork-pr-contributor-approval")["approval_policy"] != "all_external_contributors":
         raise RuntimeError("Require approval for all outside contributors before using the MBP runner.")
     run = github(f"actions/runs/{job.run}")
-    row = github(f"actions/jobs/{job.job}")
+    row = github(f"actions/jobs/{job.job_id}")
     if not (trusted_run(run) and run["run_attempt"] == job.attempt and run["head_sha"] == job.revision
             and row["name"] == JOB_NAME and row["status"] == "queued" and row["head_sha"] == job.revision
             and {label.casefold() for label in row["labels"]} == LABELS | {job.label}):
@@ -105,17 +118,17 @@ def write_state(state, record):
     replacement.replace(state)
 
 
-def delete_clone(tart, state):
+def delete_clone(state):
     if not state.exists():
         return
     record = json.loads(state.read_text())
     name = record["vm"]
-    if not re.fullmatch(r"meridian-job-[0-9]+-[0-9]+-[0-9a-f]{8}", name):
+    if not re.fullmatch(r"meridian-job-\d+-\d+-[0-9a-f]{8}", name, flags=re.ASCII):
         raise RuntimeError("The saved VM name does not belong to this service.")
     quiet = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
-    subprocess.run([tart, "stop", name], timeout=40, **quiet)
-    subprocess.run([tart, "delete", name], timeout=30, **quiet)
-    vms = json.loads(subprocess.check_output([tart, "list", "--source", "local", "--format", "json"], timeout=30))
+    subprocess.run([TART, "stop", name], timeout=40, **quiet)
+    subprocess.run([TART, "delete", name], timeout=30, **quiet)
+    vms = json.loads(subprocess.check_output([TART, "list", "--source", "local", "--format", "json"], timeout=30))
     if any(vm["Name"] == name for vm in vms):
         raise RuntimeError(f"Could not delete disposable VM {name}.")
     endpoint = f"actions/runners?name={name}"
@@ -132,13 +145,13 @@ def delete_clone(tart, state):
     log(f"Deleted disposable VM {name}")
 
 
-def wait_for_guest(tart, name, vm):
+def wait_for_guest(name, vm):
     for _ in range(36):
         if vm.poll() is not None:
             raise RuntimeError("Tart stopped before the guest became ready.")
         try:
             subprocess.run(
-                [tart, "exec", name, "/bin/test", "-x", "/opt/meridian-ci/bin/run-job"],
+                [TART, "exec", name, "/bin/test", "-x", GUEST_JOB_COMMAND],
                 timeout=10, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             )
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
@@ -146,7 +159,7 @@ def wait_for_guest(tart, name, vm):
             continue
         try:
             version = subprocess.check_output(
-                [tart, "exec", name, "/opt/meridian-ci/bin/run-job", "--prepare"],
+                [TART, "exec", name, GUEST_JOB_COMMAND, "--prepare"],
                 timeout=20, text=True, stderr=subprocess.DEVNULL,
             )
         except subprocess.CalledProcessError as error:
@@ -157,8 +170,8 @@ def wait_for_guest(tart, name, vm):
     raise RuntimeError("The disposable macOS guest did not become ready.")
 
 
-def listen(tart, name, job, runner_id, registration):
-    command = [tart, "exec", "-i", name, "/opt/meridian-ci/bin/run-job",
+def listen(name, job, runner_id, registration):
+    command = [TART, "exec", "-i", name, GUEST_JOB_COMMAND,
                str(job.run), str(job.attempt), job.revision, job.event]
     worker = subprocess.Popen(command, stdin=subprocess.PIPE, text=True)
     try:
@@ -177,7 +190,7 @@ def wait_for_assignment(worker, job, runner_id):
     unknown = False
     while time.monotonic() < deadline:
         try:
-            row = github(f"actions/jobs/{job.job}")
+            row = github(f"actions/jobs/{job.job_id}")
         except (subprocess.SubprocessError, OSError):
             unknown = True
         else:
@@ -202,7 +215,7 @@ def wait_for_completion(worker, job):
             status = worker.wait(timeout=15)
         except subprocess.TimeoutExpired:
             try:
-                row = github(f"actions/jobs/{job.job}")
+                row = github(f"actions/jobs/{job.job_id}")
             except (subprocess.SubprocessError, OSError):
                 continue
             if row["status"] != "completed":
@@ -233,7 +246,7 @@ def softnet_block_rules(interface_configuration):
     return ",".join((*NETWORK, *(f"out {address}/32" for address in sorted(addresses))))
 
 
-def run_job(tart, state, job):
+def run_job(state, job):
     verify_before_registration(job)
     environment = softnet_environment()
     block_rules = softnet_block_rules(subprocess.check_output(["/sbin/ifconfig", "-a"], text=True, timeout=15))
@@ -241,22 +254,22 @@ def run_job(tart, state, job):
     write_state(state, {"vm": name})
     vm = None
     try:
-        subprocess.run([tart, "clone", BASE, name], check=True, timeout=90)
+        subprocess.run([TART, "clone", BASE, name], check=True, timeout=90)
         vm = subprocess.Popen(
-            [tart, "run", "--no-graphics", "--no-audio", "--no-usb-accessories", "--no-clipboard",
+            [TART, "run", "--no-graphics", "--no-audio", "--no-usb-accessories", "--no-clipboard",
              "--net-softnet", f"--net-softnet-block={block_rules}", name],
             stdin=subprocess.DEVNULL,
             env=environment,
         )
-        wait_for_guest(tart, name, vm)
+        wait_for_guest(name, vm)
         verify_before_registration(job)
         config = github("actions/runners/generate-jitconfig", {
             "name": name, "runner_group_id": 1, "labels": sorted(LABELS | {job.label}), "work_folder": "_work",
         })
-        log(f"Registered one-job VM {name} for GitHub job {job.job}")
-        listen(tart, name, job, config["runner"]["id"], config.pop("encoded_jit_config"))
+        log(f"Registered one-job VM {name} for GitHub job {job.job_id}")
+        listen(name, job, config["runner"]["id"], config.pop("encoded_jit_config"))
     finally:
-        delete_clone(tart, state)
+        delete_clone(state)
         if vm is not None:
             vm.wait(timeout=40)
 
@@ -269,9 +282,12 @@ def main():
     import fcntl
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tart", required=True)
+    # The existing LaunchAgent may still pass this argument. It cannot select an executable.
+    parser.add_argument("--tart", choices=(TART,), default=TART)
     parser.add_argument("--state-dir", required=True, type=Path)
     arguments = parser.parse_args()
+    subprocess.run(["/usr/bin/codesign", "--verify", "--strict", "-R", TART_SIGNATURE, TART],
+                   check=True, timeout=20)
     os.umask(0o077)
     arguments.state_dir.mkdir(mode=0o700, exist_ok=True)
     signal.signal(signal.SIGTERM, terminate)
@@ -280,10 +296,10 @@ def main():
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         while True:
             try:
-                delete_clone(arguments.tart, state)
+                delete_clone(state)
                 job = queued_job()
                 if job:
-                    run_job(arguments.tart, state, job)
+                    run_job(state, job)
             except (RuntimeError, subprocess.SubprocessError, OSError) as error:
                 log(str(error))
             time.sleep(30)
