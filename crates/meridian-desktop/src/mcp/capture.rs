@@ -1,6 +1,9 @@
 //! One bounded readback of the native surface after the last overlay pass.
 use super::ImageReply;
-use std::{sync::mpsc, time::Duration};
+use std::{
+    sync::mpsc,
+    time::{Duration, Instant},
+};
 
 const MAX_PIXELS: u64 = 3840 * 2160;
 const READBACK_TIMEOUT: Duration = Duration::from_millis(750);
@@ -76,9 +79,21 @@ impl Capture {
         })
     }
 
-    pub(crate) fn finish(self, device: &wgpu::Device, submission: wgpu::SubmissionIndex) {
-        let pixels = self.read(device, submission);
-        let (reply, width, height) = (self.reply, self.width, self.height);
+    pub(crate) fn map(self) -> PendingCapture {
+        let (reply, result) = mpsc::sync_channel(1);
+        self.buffer
+            .map_async(wgpu::MapMode::Read, .., move |status| {
+                let _ = reply.send(status);
+            });
+        PendingCapture {
+            capture: self,
+            result,
+            deadline: Instant::now() + READBACK_TIMEOUT,
+        }
+    }
+
+    fn finish(&self, pixels: Result<Vec<u8>, String>) {
+        let (reply, width, height) = (self.reply.clone(), self.width, self.height);
         match pixels {
             Ok(pixels) => {
                 // Compression runs after presentation, outside the event loop.
@@ -99,26 +114,7 @@ impl Capture {
         }
     }
 
-    fn read(
-        &self,
-        device: &wgpu::Device,
-        submission: wgpu::SubmissionIndex,
-    ) -> Result<Vec<u8>, String> {
-        let (reply, result) = mpsc::sync_channel(1);
-        self.buffer
-            .map_async(wgpu::MapMode::Read, .., move |status| {
-                let _ = reply.send(status);
-            });
-        device
-            .poll(wgpu::PollType::Wait {
-                submission_index: Some(submission),
-                timeout: Some(READBACK_TIMEOUT),
-            })
-            .map_err(|error| format!("Frame readback did not finish: {error}"))?;
-        result
-            .recv_timeout(READBACK_TIMEOUT)
-            .map_err(|_| "Frame readback did not return a result.".to_owned())?
-            .map_err(|error| format!("Frame readback failed: {error}"))?;
+    fn pixels(&self) -> Vec<u8> {
         let mapped = self.buffer.get_mapped_range(..);
         let pixels = rgba_rows(
             &mapped,
@@ -128,7 +124,33 @@ impl Capture {
         );
         drop(mapped);
         self.buffer.unmap();
-        Ok(pixels)
+        pixels
+    }
+}
+
+pub(crate) struct PendingCapture {
+    capture: Capture,
+    result: mpsc::Receiver<Result<(), wgpu::BufferAsyncError>>,
+    deadline: Instant,
+}
+
+impl PendingCapture {
+    /// Leave window input and drawing responsive while the GPU owns the copy.
+    pub(crate) fn poll(&self, device: &wgpu::Device) -> Option<Instant> {
+        let result = if let Err(error) = device.poll(wgpu::PollType::Poll) {
+            Err(format!("Frame readback failed: {error}"))
+        } else {
+            match self.result.try_recv() {
+                Ok(Ok(())) => Ok(self.capture.pixels()),
+                Ok(Err(error)) => Err(format!("Frame readback failed: {error}")),
+                Err(mpsc::TryRecvError::Empty) if Instant::now() < self.deadline => {
+                    return Some(self.deadline.min(Instant::now() + Duration::from_millis(8)));
+                }
+                Err(_) => Err("Frame readback did not finish.".into()),
+            }
+        };
+        self.capture.finish(result);
+        None
     }
 }
 

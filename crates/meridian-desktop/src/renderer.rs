@@ -420,6 +420,7 @@ pub struct Renderer {
     vertex_capacity: usize,
     device_lost: Arc<AtomicBool>,
     inspection: Option<crate::mcp::Inspector>,
+    inspection_capture: Option<crate::mcp::capture::PendingCapture>,
     hud_pipeline: wgpu::RenderPipeline,
     hud_vertices: wgpu::Buffer,
     hud_frame: Vec<Vertex>,
@@ -646,6 +647,7 @@ impl Renderer {
             vertex_capacity,
             device_lost,
             inspection,
+            inspection_capture: None,
             hud_pipeline,
             hud_vertices,
             hud_frame: Vec::with_capacity(hud::MAX_VERTICES + targeting::MAX_VERTICES),
@@ -1320,6 +1322,7 @@ impl Renderer {
         let capture = self
             .inspection
             .as_ref()
+            .filter(|_| self.inspection_capture.is_none())
             .and_then(crate::mcp::Inspector::take_screenshot_request)
             .and_then(|reply| {
                 crate::mcp::capture::Capture::encode(
@@ -1329,16 +1332,24 @@ impl Renderer {
                     &frame.texture,
                 )
             });
-        let submission = self.queue.submit([encoder.finish()]);
+        self.queue.submit([encoder.finish()]);
         self.window.pre_present_notify();
         frame.present();
         if let Some(capture) = capture {
-            capture.finish(&self.device, submission);
+            self.inspection_capture = Some(capture.map());
         }
         if reconfigure {
             self.surface.configure(&self.device, &self.config);
         }
         Ok(Presentation::Presented)
+    }
+
+    pub(crate) fn poll_inspection_capture(&mut self) -> Option<std::time::Instant> {
+        let next_poll = self.inspection_capture.as_ref()?.poll(&self.device);
+        if next_poll.is_none() {
+            self.inspection_capture = None;
+        }
+        next_poll
     }
 }
 

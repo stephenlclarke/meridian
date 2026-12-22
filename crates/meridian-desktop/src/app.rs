@@ -2704,7 +2704,7 @@ impl App {
             }
             if let Some(inspection) = &self.inspection
                 && matches!(presented, Ok(Presentation::Presented))
-                && (snapshot.mode == FlightMode::Docked
+                && (!active
                     || self
                         .last_inspection
                         .is_none_or(|last| last.elapsed().as_millis() >= 100))
@@ -2895,6 +2895,10 @@ impl ApplicationHandler for App {
         if self.expire_hud_notice(Instant::now()) {
             self.request_redraw();
         }
+        let inspection_poll = self
+            .renderer
+            .as_mut()
+            .and_then(Renderer::poll_inspection_capture);
         if let Some(renderer) = &self.renderer {
             if self.terminal_retry_needed(renderer.is_zero_sized()) {
                 renderer.window.request_redraw();
@@ -2917,8 +2921,8 @@ impl ApplicationHandler for App {
                     .notice
                     .expires
                     .filter(|_| self.timed_hud_notices() && !renderer.is_zero_sized());
-                event_loop
-                    .set_control_flow(until.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
+                let wake = until.into_iter().chain(inspection_poll).min();
+                event_loop.set_control_flow(wake.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
             } else {
                 event_loop.set_control_flow(ControlFlow::Poll);
                 renderer.window.request_redraw();

@@ -10,7 +10,7 @@ use std::{
 pub(crate) mod capture;
 
 const PROTOCOL_VERSION: &str = "2025-11-25";
-const SUPPORTED_VERSIONS: [&str; 3] = [PROTOCOL_VERSION, "2025-06-18", "2025-03-26"];
+const SUPPORTED_VERSIONS: [&str; 2] = [PROTOCOL_VERSION, "2025-06-18"];
 const MAX_REQUEST_BYTES: u64 = 32 * 1024;
 const FRAME_TIMEOUT: Duration = Duration::from_secs(3);
 type ImageResult = Result<Vec<u8>, String>;
@@ -282,13 +282,56 @@ pub(crate) fn snapshot_views(
         })
     });
     let equipment = world.modular_equipment_snapshot().map(|fit| {
+        let mut items: Vec<_> = fit
+            .items
+            .iter()
+            .map(|item| {
+                json!({
+                    "id": item.id.to_string(),
+                    "name": item.kind.name(),
+                    "slot": item.slot.map(|slot| format!("{slot:?}")),
+                })
+            })
+            .collect();
+        if let Some(bay) = world.equipment_snapshot()
+            && let Some(item) = bay.owned
+        {
+            items.push(json!({
+                "id": item.id.serial().to_string(),
+                "name": bay.definition.name,
+                "slot": item.fitted.then_some("CargoBay"),
+            }));
+        }
+        if let Some(emp) = world.owned_emp() {
+            items.push(json!({
+                "id": emp.item.to_string(),
+                "name": "EMP electrical utility",
+                "slot": emp.fitted.then_some("UtilityEmp"),
+                "grades": {
+                    "power": emp.grades.power,
+                    "capacity": emp.grades.capacity,
+                    "recharge": emp.grades.recharge,
+                },
+            }));
+        }
+        if let Some(ammunition) = world.ammunition_snapshot() {
+            items.extend(
+                ammunition
+                    .items
+                    .iter()
+                    .filter(|item| !item.consumed)
+                    .map(|item| {
+                        json!({
+                            "id": item.item.to_string(),
+                            "name": ammunition.name,
+                            "slot": item.pylon.map(|pylon| format!("Pylon {pylon}")),
+                        })
+                    }),
+            );
+        }
         json!({
-            "fitRevision": fit.fit_revision,
-            "items": fit.items.iter().map(|item| json!({
-                "id": item.id.to_string(),
-                "name": item.kind.name(),
-                "slot": item.slot.map(|slot| format!("{slot:?}")),
-            })).collect::<Vec<_>>(),
+            "modularFitRevision": fit.fit_revision,
+            "items": items,
             "utilityMountsUsed": fit.utility_mounts_used,
             "ordinaryUtilityMounts": fit.utility_mounts_capacity,
         })
@@ -302,6 +345,7 @@ pub(crate) fn snapshot_views(
     });
     let state = json!({
         "tick": flight.tick,
+        "paused": world.mission_snapshot().is_some_and(|mission| mission.paused),
         "mode": format!("{:?}", flight.mode),
         "view": format!("{:?}", world.flight_view()),
         "ship": world.player_hull_kind().source_id(),
@@ -314,7 +358,7 @@ pub(crate) fn snapshot_views(
     let screen = frame.map(|frame| {
         json!({
             "tick": flight.tick,
-            "screen": frame.screen.map_or("Commander Details", |screen| screen.title()),
+            "screen": frame.labels.first().map(|heading| heading.text.as_str()),
             "logicalWidth": frame.viewport.width,
             "logicalHeight": frame.viewport.height,
             "labels": frame.labels.iter().map(|label| &label.text).collect::<Vec<_>>(),
@@ -371,6 +415,26 @@ mod tests {
     }
 
     #[test]
+    fn live_fit_includes_the_owned_cargo_bay_emp_and_installed_missiles() {
+        let mut world = meridian_core::World::new_commander(8602).unwrap_or_else(|e| panic!("{e}"));
+        let tick = world.snapshot().tick;
+        let review = world
+            .review_xyzzy(meridian_core::XyzzyAction::ActivateMedusa, tick)
+            .unwrap_or_else(|e| panic!("{e}"));
+        world
+            .prepare_xyzzy(review, tick)
+            .unwrap_or_else(|e| panic!("{e}"))
+            .commit();
+        let (state, _) = snapshot_views(&world, None);
+        let items = state["equipment"]["items"]
+            .as_array()
+            .unwrap_or_else(|| panic!("equipment"));
+        for slot in ["CargoBay", "UtilityEmp", "Pylon 0"] {
+            assert!(items.iter().any(|item| item["slot"] == slot), "{slot}");
+        }
+    }
+
+    #[test]
     fn tools_require_a_finished_handshake_and_reject_unknown_names() {
         let inspector = Inspector::default();
         let input = br#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}
@@ -387,7 +451,7 @@ mod tests {
             .unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(responses.len(), 4);
         assert_eq!(responses[0]["error"]["code"], -32002);
-        assert_eq!(responses[1]["result"]["protocolVersion"], "2025-03-26");
+        assert_eq!(responses[1]["result"]["protocolVersion"], PROTOCOL_VERSION);
         assert_eq!(responses[2]["error"]["code"], -32002);
         assert_eq!(responses[3]["error"]["code"], -32602);
     }
