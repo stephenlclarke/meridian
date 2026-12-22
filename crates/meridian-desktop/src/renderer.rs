@@ -421,6 +421,7 @@ pub struct Renderer {
     device_lost: Arc<AtomicBool>,
     inspection: Option<crate::mcp::Inspector>,
     inspection_capture: Option<crate::mcp::capture::PendingCapture>,
+    inspection_retry: Option<std::time::Instant>,
     hud_pipeline: wgpu::RenderPipeline,
     hud_vertices: wgpu::Buffer,
     hud_frame: Vec<Vertex>,
@@ -648,6 +649,7 @@ impl Renderer {
             device_lost,
             inspection,
             inspection_capture: None,
+            inspection_retry: None,
             hud_pipeline,
             hud_vertices,
             hud_frame: Vec::with_capacity(hud::MAX_VERTICES + targeting::MAX_VERTICES),
@@ -1345,18 +1347,29 @@ impl Renderer {
     }
 
     pub(crate) fn poll_inspection_capture(&mut self) -> Option<std::time::Instant> {
-        let next_poll = self.inspection_capture.as_ref()?.poll(&self.device);
-        if next_poll.is_none() {
-            self.inspection_capture = None;
-            if self
-                .inspection
-                .as_ref()
-                .is_some_and(crate::mcp::Inspector::screenshot_requested)
-            {
-                self.window.request_redraw();
+        use std::time::{Duration, Instant};
+
+        if let Some(capture) = &self.inspection_capture {
+            if let Some(next_poll) = capture.poll(&self.device) {
+                return Some(next_poll);
             }
+            self.inspection_capture = None;
         }
-        next_poll
+        if !self
+            .inspection
+            .as_ref()
+            .is_some_and(crate::mcp::Inspector::screenshot_requested)
+        {
+            self.inspection_retry = None;
+            return None;
+        }
+        let now = Instant::now();
+        let retry = self.inspection_retry.get_or_insert(now);
+        if now >= *retry {
+            self.window.request_redraw();
+            *retry = now + Duration::from_millis(16);
+        }
+        Some(*retry)
     }
 }
 

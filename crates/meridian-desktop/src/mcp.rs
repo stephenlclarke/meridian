@@ -267,6 +267,7 @@ fn serve(mut input: impl BufRead, mut output: impl Write, inspector: &Inspector)
 pub(crate) fn snapshot_views(
     world: &meridian_core::World,
     frame: Option<&crate::docked_screens::Frame>,
+    overlay: Option<&crate::help::Panel>,
     simulation_running: bool,
 ) -> (Value, Option<Value>) {
     let flight = world.snapshot();
@@ -286,7 +287,7 @@ pub(crate) fn snapshot_views(
             "capacityTonnes": cargo.hold_capacity_tonnes,
         })
     });
-    let equipment = world.modular_equipment_snapshot().map(|fit| {
+    let equipment = world.modular_fit_snapshot().map(|fit| {
         let mut items: Vec<_> = fit
             .items
             .iter()
@@ -350,7 +351,7 @@ pub(crate) fn snapshot_views(
     });
     let state = json!({
         "tick": flight.tick,
-        "paused": flight.mode == meridian_core::FlightMode::Flight && !simulation_running,
+        "paused": !simulation_running,
         "mode": format!("{:?}", flight.mode),
         "view": format!("{:?}", world.flight_view()),
         "ship": world.player_hull_kind().source_id(),
@@ -360,15 +361,29 @@ pub(crate) fn snapshot_views(
         "equipment": equipment,
         "missionJournal": journal,
     });
-    let screen = frame.map(|frame| {
-        json!({
+    let screen = if let Some(panel) = overlay {
+        let labels: Vec<_> = std::iter::once(panel.title.as_str())
+            .chain(panel.lines.iter().map(String::as_str))
+            .chain(std::iter::once(panel.footer))
+            .collect();
+        Some(json!({
             "tick": flight.tick,
-            "screen": frame.labels.first().map(|heading| heading.text.as_str()),
-            "logicalWidth": frame.viewport.width,
-            "logicalHeight": frame.viewport.height,
-            "labels": frame.labels.iter().map(|label| &label.text).collect::<Vec<_>>(),
+            "screen": panel.title,
+            "stationControlsObscured": frame.is_some(),
+            "labels": labels,
+        }))
+    } else {
+        frame.map(|frame| {
+            json!({
+                "tick": flight.tick,
+                "screen": frame.labels.first().map(|heading| heading.text.as_str()),
+                "stationControlsObscured": false,
+                "logicalWidth": frame.viewport.width,
+                "logicalHeight": frame.viewport.height,
+                "labels": frame.labels.iter().map(|label| &label.text).collect::<Vec<_>>(),
+            })
         })
-    });
+    };
     (state, screen)
 }
 
@@ -382,7 +397,7 @@ mod tests {
         let inspector = Inspector::default();
         let world = meridian_core::World::new_commander(8601).unwrap_or_else(|e| panic!("{e}"));
         let before = world.save_bytes().unwrap_or_else(|e| panic!("{e}"));
-        let (state, screen) = snapshot_views(&world, None, false);
+        let (state, screen) = snapshot_views(&world, None, None, false);
         inspector.publish(state, screen);
         let input = br#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}
 {"jsonrpc":"2.0","method":"notifications/initialized"}
@@ -420,6 +435,22 @@ mod tests {
     }
 
     #[test]
+    fn paused_commander_and_presented_help_are_visible_to_the_client() {
+        let world = meridian_core::World::new_commander(8603).unwrap_or_else(|e| panic!("{e}"));
+        let panel = crate::help::Panel {
+            title: "Flight controls".into(),
+            lines: vec!["H closes Help".into()],
+            footer: "Escape closes Help",
+        };
+        let (state, screen) = snapshot_views(&world, None, Some(&panel), false);
+        assert_eq!(state["mode"], "Docked");
+        assert_eq!(state["paused"], true);
+        let screen = screen.unwrap_or_else(|| panic!("help"));
+        assert_eq!(screen["screen"], "Flight controls");
+        assert_eq!(screen["labels"][1], "H closes Help");
+    }
+
+    #[test]
     fn live_fit_includes_the_owned_cargo_bay_emp_and_installed_missiles() {
         let mut world = meridian_core::World::new_commander(8602).unwrap_or_else(|e| panic!("{e}"));
         let tick = world.snapshot().tick;
@@ -430,7 +461,7 @@ mod tests {
             .prepare_xyzzy(review, tick)
             .unwrap_or_else(|e| panic!("{e}"))
             .commit();
-        let (state, _) = snapshot_views(&world, None, false);
+        let (state, _) = snapshot_views(&world, None, None, false);
         let items = state["equipment"]["items"]
             .as_array()
             .unwrap_or_else(|| panic!("equipment"));

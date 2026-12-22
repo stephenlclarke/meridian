@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "status": "EXACT_SHARED_LOCK_SOURCE_NOTICE_PACKET;INTEGRATION_REVIEW_PENDING",
-  "scope": "All 300 lock entries. 293 third-party packages and 7 workspace members. Target-filtered static reachability excludes development edges and does not measure linked binaries.",
+  "scope": "All 312 lock entries. 305 third-party packages and 7 workspace members. Target-filtered static reachability excludes development edges and does not measure linked binaries.",
   "binding": {
     "base": "0318a456290ad8b4c8e6b166f53759cb461da934",
-    "lockSHA256": "723c18626120883da591c5be16ebb1ecf33e68f764f11a14b0ce8c636e020a1e",
+    "lockSHA256": "76936a4fa019a17b5ac8f1f31d9d7f8aa37e86173656378d7b1cdccc6a4577ad",
     "metadataSHA256": {
-      "aarch64-apple-darwin": "32ade5bf3cfe5d226bf12fa9c80a99b4e56bf248af0e03d117716d6a9fcc9177",
-      "x86_64-unknown-linux-gnu": "52b579e4eeb8fff948147e1f2cea1fef3471d3e03b5174b1698f7b2804508c00",
-      "x86_64-pc-windows-msvc": "d57525a830ee8255a53ba9434c62fd4e0b58cad5b2c4faa0ad0af3ae08489b4a"
+      "aarch64-apple-darwin": "6d4f4cd799d5d489f852825fd2054710c0aa3b63691d1b91d23ed14b40982ba4",
+      "x86_64-unknown-linux-gnu": "200a064238a2f39849a14b175e1e221c87c2e64d719f820beb0e04cb6ab30901",
+      "x86_64-pc-windows-msvc": "480706bd68fdaf523cc96668e2f543bc306c62bcbf6c697ceab3b95499318cc5"
     }
   },
   "workspaceMembers": [
@@ -24,7 +24,7 @@
       "version": "0.1.0",
       "manifestPath": "crates/meridian-desktop/Cargo.toml",
       "licenseAsPublished": null,
-      "manifestSHA256": "d6ebdf42ca4597d89a4926397d591fd13a541d359ad3a5f2123ef8651b9667c6"
+      "manifestSHA256": "70019d5af56e35ff6dfccf4a543b35a4baba2e7b26fbfde5fe0126e88952436e"
     },
     {
       "name": "meridian-geometry",
@@ -168,6 +168,77 @@
         "x86_64-pc-windows-msvc": {
           "runtimeAndContent": [],
           "wholeDesktop": []
+        }
+      }
+    },
+    {
+      "name": "adler2",
+      "version": "2.0.1",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "licenseAsPublished": "0BSD OR MIT OR Apache-2.0",
+      "repository": "https://github.com/oyvindln/adler2",
+      "authorsAsPublished": [
+        "Jonas Schievink <jonasschievink@gmail.com>",
+        "oyvindln <oyvindln@users.noreply.github.com>"
+      ],
+      "archive": {
+        "url": "https://crates.io/api/v1/crates/adler2/2.0.1/download",
+        "sha256": "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa",
+        "bytes": 13366
+      },
+      "upstreamNormalizedManifestSHA256": "8f30dbd092f3acc475b9d339736cd7b64c6489bc47cd234a7f2232fc52e2d490",
+      "effectiveManifestSHA256": "8f30dbd092f3acc475b9d339736cd7b64c6489bc47cd234a7f2232fc52e2d490",
+      "selectedFeaturesFromSuppliedMetadata": [],
+      "notices": [
+        {
+          "file": "crates/meridian-missions/notices/shared-lock/packages/adler2-2.0.1/crate/LICENSE-0BSD",
+          "bytes": 665,
+          "sha256": "861399f8c21c042b110517e76dc6b63a2b334276c8cf17412fc3c8908ca8dc17",
+          "origin": "EXACT_REGISTRY_ARCHIVE",
+          "archivePath": "adler2-2.0.1/LICENSE-0BSD"
+        },
+        {
+          "file": "crates/meridian-missions/notices/shared-lock/packages/adler2-2.0.1/crate/LICENSE-APACHE",
+          "bytes": 10860,
+          "sha256": "8ada45cd9f843acf64e4722ae262c622a2b3b3007c7310ef36ac1061a30f6adb",
+          "origin": "EXACT_REGISTRY_ARCHIVE",
+          "archivePath": "adler2-2.0.1/LICENSE-APACHE"
+        },
+        {
+          "file": "crates/meridian-missions/notices/shared-lock/packages/adler2-2.0.1/crate/LICENSE-MIT",
+          "bytes": 1023,
+          "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+          "origin": "EXACT_REGISTRY_ARCHIVE",
+          "archivePath": "adler2-2.0.1/LICENSE-MIT"
+        }
+      ],
+      "upstreamVcs": {
+        "git": {
+          "sha1": "89a031a0f42eeff31c70dc598b398cbf31f1680f"
+        },
+        "path_in_vcs": ""
+      },
+      "staticReachability": {
+        "aarch64-apple-darwin": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
+        },
+        "x86_64-unknown-linux-gnu": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
+        },
+        "x86_64-pc-windows-msvc": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
         }
       }
     },
@@ -984,6 +1055,73 @@
             "normalAndBuild"
           ],
           "wholeDesktop": [
+            "normalAndBuild"
+          ]
+        }
+      }
+    },
+    {
+      "name": "base64",
+      "version": "0.22.1",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "licenseAsPublished": "MIT OR Apache-2.0",
+      "repository": "https://github.com/marshallpierce/rust-base64",
+      "authorsAsPublished": [
+        "Marshall Pierce <marshall@mpierce.org>"
+      ],
+      "archive": {
+        "url": "https://crates.io/api/v1/crates/base64/0.22.1/download",
+        "sha256": "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6",
+        "bytes": 81597
+      },
+      "upstreamNormalizedManifestSHA256": "52bee6a418e14918d37058fd15fccfd0f417a06fe4f9668b6f97866bf7f991e3",
+      "effectiveManifestSHA256": "52bee6a418e14918d37058fd15fccfd0f417a06fe4f9668b6f97866bf7f991e3",
+      "selectedFeaturesFromSuppliedMetadata": [
+        "alloc",
+        "default",
+        "std"
+      ],
+      "notices": [
+        {
+          "file": "crates/meridian-missions/notices/shared-lock/packages/base64-0.22.1/crate/LICENSE-APACHE",
+          "bytes": 10847,
+          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
+          "origin": "EXACT_REGISTRY_ARCHIVE",
+          "archivePath": "base64-0.22.1/LICENSE-APACHE"
+        },
+        {
+          "file": "crates/meridian-missions/notices/shared-lock/packages/base64-0.22.1/crate/LICENSE-MIT",
+          "bytes": 1076,
+          "sha256": "0dd882e53de11566d50f8e8e2d5a651bcf3fabee4987d70f306233cf39094ba7",
+          "origin": "EXACT_REGISTRY_ARCHIVE",
+          "archivePath": "base64-0.22.1/LICENSE-MIT"
+        }
+      ],
+      "upstreamVcs": {
+        "git": {
+          "sha1": "e14400697453bcc85997119b874bc03d9601d0af"
+        },
+        "path_in_vcs": ""
+      },
+      "staticReachability": {
+        "aarch64-apple-darwin": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
+        },
+        "x86_64-unknown-linux-gnu": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
+        },
+        "x86_64-pc-windows-msvc": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
             "normalAndBuild"
           ]
         }
@@ -2885,6 +3023,73 @@
       }
     },
     {
+      "name": "crc32fast",
+      "version": "1.5.6",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "licenseAsPublished": "MIT OR Apache-2.0",
+      "repository": "https://github.com/srijs/rust-crc32fast",
+      "authorsAsPublished": [
+        "Sam Rijs <srijs@airpost.net>",
+        "Alex Crichton <alex@alexcrichton.com>"
+      ],
+      "archive": {
+        "url": "https://crates.io/api/v1/crates/crc32fast/1.5.6/download",
+        "sha256": "fd9ae8fcb3ea71b0b26338b4ffb13006bb175de8fd07921089a906ce7e5e6945",
+        "bytes": 57837
+      },
+      "upstreamNormalizedManifestSHA256": "c5512cbc8998a8731879a0eeed17fd56c6cbc8849165844447088650ce354343",
+      "effectiveManifestSHA256": "c5512cbc8998a8731879a0eeed17fd56c6cbc8849165844447088650ce354343",
+      "selectedFeaturesFromSuppliedMetadata": [
+        "default",
+        "std"
+      ],
+      "notices": [
+        {
+          "file": "crates/meridian-missions/notices/shared-lock/packages/crc32fast-1.5.6/crate/LICENSE-APACHE",
+          "bytes": 11358,
+          "sha256": "c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08",
+          "origin": "EXACT_REGISTRY_ARCHIVE",
+          "archivePath": "crc32fast-1.5.6/LICENSE-APACHE"
+        },
+        {
+          "file": "crates/meridian-missions/notices/shared-lock/packages/crc32fast-1.5.6/crate/LICENSE-MIT",
+          "bytes": 1097,
+          "sha256": "61d383b05b87d78f94d2937e2580cce47226d17823c0430fbcad09596537efcf",
+          "origin": "EXACT_REGISTRY_ARCHIVE",
+          "archivePath": "crc32fast-1.5.6/LICENSE-MIT"
+        }
+      ],
+      "upstreamVcs": {
+        "git": {
+          "sha1": "1cc840080a9f59b95018683890a0bf870fb64526"
+        },
+        "path_in_vcs": ""
+      },
+      "staticReachability": {
+        "aarch64-apple-darwin": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
+        },
+        "x86_64-unknown-linux-gnu": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
+        },
+        "x86_64-pc-windows-msvc": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
+        }
+      }
+    },
+    {
       "name": "crossbeam-utils",
       "version": "0.8.22",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
@@ -3929,7 +4134,10 @@
       "staticReachability": {
         "aarch64-apple-darwin": {
           "runtimeAndContent": [],
-          "wholeDesktop": []
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
         },
         "x86_64-unknown-linux-gnu": {
           "runtimeAndContent": [],
@@ -3941,6 +4149,136 @@
         "x86_64-pc-windows-msvc": {
           "runtimeAndContent": [],
           "wholeDesktop": []
+        }
+      }
+    },
+    {
+      "name": "fastrand",
+      "version": "2.5.0",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "licenseAsPublished": "Apache-2.0 OR MIT",
+      "repository": "https://github.com/smol-rs/fastrand",
+      "authorsAsPublished": [
+        "Stjepan Glavina <stjepang@gmail.com>"
+      ],
+      "archive": {
+        "url": "https://crates.io/api/v1/crates/fastrand/2.5.0/download",
+        "sha256": "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223",
+        "bytes": 20782
+      },
+      "upstreamNormalizedManifestSHA256": "3f01725ad91d1a1705762821e9231ea15ddfa62648143516e68d64021ae31e08",
+      "effectiveManifestSHA256": "3f01725ad91d1a1705762821e9231ea15ddfa62648143516e68d64021ae31e08",
+      "selectedFeaturesFromSuppliedMetadata": [
+        "alloc",
+        "default",
+        "std"
+      ],
+      "notices": [
+        {
+          "file": "crates/meridian-missions/notices/shared-lock/packages/fastrand-2.5.0/crate/LICENSE-APACHE",
+          "bytes": 10847,
+          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
+          "origin": "EXACT_REGISTRY_ARCHIVE",
+          "archivePath": "fastrand-2.5.0/LICENSE-APACHE"
+        },
+        {
+          "file": "crates/meridian-missions/notices/shared-lock/packages/fastrand-2.5.0/crate/LICENSE-MIT",
+          "bytes": 1023,
+          "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+          "origin": "EXACT_REGISTRY_ARCHIVE",
+          "archivePath": "fastrand-2.5.0/LICENSE-MIT"
+        }
+      ],
+      "upstreamVcs": {
+        "git": {
+          "sha1": "7a1cc2c69ebde6cb3442809213db3fe19a2cb0ba"
+        },
+        "path_in_vcs": ""
+      },
+      "staticReachability": {
+        "aarch64-apple-darwin": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
+        },
+        "x86_64-unknown-linux-gnu": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
+        },
+        "x86_64-pc-windows-msvc": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
+        }
+      }
+    },
+    {
+      "name": "fdeflate",
+      "version": "0.3.7",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "licenseAsPublished": "MIT OR Apache-2.0",
+      "repository": "https://github.com/image-rs/fdeflate",
+      "authorsAsPublished": [
+        "The image-rs Developers"
+      ],
+      "archive": {
+        "url": "https://crates.io/api/v1/crates/fdeflate/0.3.7/download",
+        "sha256": "1e6853b52649d4ac5c0bd02320cddc5ba956bdb407c4b75a2c6b75bf51500f8c",
+        "bytes": 27188
+      },
+      "upstreamNormalizedManifestSHA256": "d5f832103c61c132a406b738c55d0fbc31de926186ded715816bc56ee04e3c53",
+      "effectiveManifestSHA256": "d5f832103c61c132a406b738c55d0fbc31de926186ded715816bc56ee04e3c53",
+      "selectedFeaturesFromSuppliedMetadata": [],
+      "notices": [
+        {
+          "file": "crates/meridian-missions/notices/shared-lock/packages/fdeflate-0.3.7/crate/LICENSE-APACHE",
+          "bytes": 10174,
+          "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+          "origin": "EXACT_REGISTRY_ARCHIVE",
+          "archivePath": "fdeflate-0.3.7/LICENSE-APACHE"
+        },
+        {
+          "file": "crates/meridian-missions/notices/shared-lock/packages/fdeflate-0.3.7/crate/LICENSE-MIT",
+          "bytes": 1036,
+          "sha256": "c77a4cf9da729987d0fe7ccd811e3bd27393914ddf3d23467c18cc22954513b3",
+          "origin": "EXACT_REGISTRY_ARCHIVE",
+          "archivePath": "fdeflate-0.3.7/LICENSE-MIT"
+        }
+      ],
+      "upstreamVcs": {
+        "git": {
+          "sha1": "c365c7e6ffa81feb2e1fb762eed7299f05c9b0ca"
+        },
+        "path_in_vcs": ""
+      },
+      "staticReachability": {
+        "aarch64-apple-darwin": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
+        },
+        "x86_64-unknown-linux-gnu": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
+        },
+        "x86_64-pc-windows-msvc": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
         }
       }
     },
@@ -4003,6 +4341,76 @@
             "normalAndBuild"
           ],
           "wholeDesktop": [
+            "normalAndBuild"
+          ]
+        }
+      }
+    },
+    {
+      "name": "flate2",
+      "version": "1.1.11",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "licenseAsPublished": "MIT OR Apache-2.0",
+      "repository": "https://github.com/rust-lang/flate2-rs",
+      "authorsAsPublished": [
+        "Alex Crichton <alex@alexcrichton.com>",
+        "Josh Triplett <josh@joshtriplett.org>"
+      ],
+      "archive": {
+        "url": "https://crates.io/api/v1/crates/flate2/1.1.11/download",
+        "sha256": "626d4928326b646e70f65ed36fc7cf9f206bdb68a0019ee7c6b4709da4e084c4",
+        "bytes": 89270
+      },
+      "upstreamNormalizedManifestSHA256": "49818dd4b294ba712e1d5787a8436b7bcdc8dbd41ac600eefe95aa2c53c781a3",
+      "effectiveManifestSHA256": "49818dd4b294ba712e1d5787a8436b7bcdc8dbd41ac600eefe95aa2c53c781a3",
+      "selectedFeaturesFromSuppliedMetadata": [
+        "any_impl",
+        "default",
+        "miniz_oxide",
+        "runtime_detection",
+        "rust_backend"
+      ],
+      "notices": [
+        {
+          "file": "crates/meridian-missions/notices/shared-lock/packages/flate2-1.1.11/crate/LICENSE-APACHE",
+          "bytes": 10847,
+          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
+          "origin": "EXACT_REGISTRY_ARCHIVE",
+          "archivePath": "flate2-1.1.11/LICENSE-APACHE"
+        },
+        {
+          "file": "crates/meridian-missions/notices/shared-lock/packages/flate2-1.1.11/crate/LICENSE-MIT",
+          "bytes": 1062,
+          "sha256": "025436edff4cfcdde17a5811fdea78892d8482efd1abdec5a17872d07a4f2112",
+          "origin": "EXACT_REGISTRY_ARCHIVE",
+          "archivePath": "flate2-1.1.11/LICENSE-MIT"
+        }
+      ],
+      "upstreamVcs": {
+        "git": {
+          "sha1": "cd06529164c5447958f309e649ffe6c9d6329865"
+        },
+        "path_in_vcs": ""
+      },
+      "staticReachability": {
+        "aarch64-apple-darwin": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
+        },
+        "x86_64-unknown-linux-gnu": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
+        },
+        "x86_64-pc-windows-msvc": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
             "normalAndBuild"
           ]
         }
@@ -4602,17 +5010,24 @@
       "staticReachability": {
         "aarch64-apple-darwin": {
           "runtimeAndContent": [],
-          "wholeDesktop": []
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
         },
         "x86_64-unknown-linux-gnu": {
           "runtimeAndContent": [],
-          "wholeDesktop": []
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
         },
         "x86_64-pc-windows-msvc": {
           "runtimeAndContent": [
             "normalAndBuild"
           ],
           "wholeDesktop": [
+            "normal",
             "normalAndBuild"
           ]
         }
@@ -7403,6 +7818,174 @@
         "x86_64-pc-windows-msvc": {
           "runtimeAndContent": [],
           "wholeDesktop": []
+        }
+      }
+    },
+    {
+      "name": "miniz_oxide",
+      "version": "0.8.9",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "licenseAsPublished": "MIT OR Zlib OR Apache-2.0",
+      "repository": "https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide",
+      "authorsAsPublished": [
+        "Frommi <daniil.liferenko@gmail.com>",
+        "oyvindln <oyvindln@users.noreply.github.com>",
+        "Rich Geldreich richgel99@gmail.com"
+      ],
+      "archive": {
+        "url": "https://crates.io/api/v1/crates/miniz_oxide/0.8.9/download",
+        "sha256": "1fa76a2c86f704bdb222d66965fb3d63269ce38518b83cb0575fca855ebb6316",
+        "bytes": 67132
+      },
+      "upstreamNormalizedManifestSHA256": "f0d2683434f1c0d3cd9b8080031e82aa5089c9be1779cc5101e065883258d77d",
+      "effectiveManifestSHA256": "f0d2683434f1c0d3cd9b8080031e82aa5089c9be1779cc5101e065883258d77d",
+      "selectedFeaturesFromSuppliedMetadata": [
+        "default",
+        "simd",
+        "simd-adler32",
+        "with-alloc"
+      ],
+      "notices": [
+        {
+          "file": "crates/meridian-missions/notices/shared-lock/packages/miniz_oxide-0.8.9/crate/LICENSE",
+          "bytes": 1213,
+          "sha256": "4108245a1f2df9d4e94df8abed5b4ba0759bb2f9b40a6b939f1be141077ae50b",
+          "origin": "EXACT_REGISTRY_ARCHIVE",
+          "archivePath": "miniz_oxide-0.8.9/LICENSE"
+        },
+        {
+          "file": "crates/meridian-missions/notices/shared-lock/packages/miniz_oxide-0.8.9/crate/LICENSE-APACHE.md.txt",
+          "bytes": 10174,
+          "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+          "origin": "EXACT_REGISTRY_ARCHIVE",
+          "archivePath": "miniz_oxide-0.8.9/LICENSE-APACHE.md"
+        },
+        {
+          "file": "crates/meridian-missions/notices/shared-lock/packages/miniz_oxide-0.8.9/crate/LICENSE-MIT.md.txt",
+          "bytes": 1212,
+          "sha256": "799e9ca9d179295ef372f25d3769cdda7d25bb2668add6a6a1e22d1e4c678b8d",
+          "origin": "EXACT_REGISTRY_ARCHIVE",
+          "archivePath": "miniz_oxide-0.8.9/LICENSE-MIT.md"
+        },
+        {
+          "file": "crates/meridian-missions/notices/shared-lock/packages/miniz_oxide-0.8.9/crate/LICENSE-ZLIB.md.txt",
+          "bytes": 984,
+          "sha256": "0a54e647fe54104658b5e563c04c6f9edf251710e47bce692e0bd990a4ddaa39",
+          "origin": "EXACT_REGISTRY_ARCHIVE",
+          "archivePath": "miniz_oxide-0.8.9/LICENSE-ZLIB.md"
+        }
+      ],
+      "upstreamVcs": {
+        "git": {
+          "sha1": "44e43c7786e379b2b1a7fde4aa0e63be719e583d"
+        },
+        "path_in_vcs": "miniz_oxide"
+      },
+      "staticReachability": {
+        "aarch64-apple-darwin": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
+        },
+        "x86_64-unknown-linux-gnu": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
+        },
+        "x86_64-pc-windows-msvc": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
+        }
+      }
+    },
+    {
+      "name": "miniz_oxide",
+      "version": "0.9.1",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "licenseAsPublished": "MIT OR Zlib OR Apache-2.0",
+      "repository": "https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide",
+      "authorsAsPublished": [
+        "Frommi <daniil.liferenko@gmail.com>",
+        "oyvindln <oyvindln@users.noreply.github.com>",
+        "Rich Geldreich richgel99@gmail.com"
+      ],
+      "archive": {
+        "url": "https://crates.io/api/v1/crates/miniz_oxide/0.9.1/download",
+        "sha256": "b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c",
+        "bytes": 70519
+      },
+      "upstreamNormalizedManifestSHA256": "50b7813993bf57d2ece90fa780a330d1d5177723b8606c7d214f51d265d30c74",
+      "effectiveManifestSHA256": "50b7813993bf57d2ece90fa780a330d1d5177723b8606c7d214f51d265d30c74",
+      "selectedFeaturesFromSuppliedMetadata": [
+        "default",
+        "simd",
+        "simd-adler32",
+        "with-alloc"
+      ],
+      "notices": [
+        {
+          "file": "crates/meridian-missions/notices/shared-lock/packages/miniz_oxide-0.9.1/crate/LICENSE",
+          "bytes": 1213,
+          "sha256": "4108245a1f2df9d4e94df8abed5b4ba0759bb2f9b40a6b939f1be141077ae50b",
+          "origin": "EXACT_REGISTRY_ARCHIVE",
+          "archivePath": "miniz_oxide-0.9.1/LICENSE"
+        },
+        {
+          "file": "crates/meridian-missions/notices/shared-lock/packages/miniz_oxide-0.9.1/crate/LICENSE-APACHE.md.txt",
+          "bytes": 10174,
+          "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+          "origin": "EXACT_REGISTRY_ARCHIVE",
+          "archivePath": "miniz_oxide-0.9.1/LICENSE-APACHE.md"
+        },
+        {
+          "file": "crates/meridian-missions/notices/shared-lock/packages/miniz_oxide-0.9.1/crate/LICENSE-MIT.md.txt",
+          "bytes": 1212,
+          "sha256": "799e9ca9d179295ef372f25d3769cdda7d25bb2668add6a6a1e22d1e4c678b8d",
+          "origin": "EXACT_REGISTRY_ARCHIVE",
+          "archivePath": "miniz_oxide-0.9.1/LICENSE-MIT.md"
+        },
+        {
+          "file": "crates/meridian-missions/notices/shared-lock/packages/miniz_oxide-0.9.1/crate/LICENSE-ZLIB.md.txt",
+          "bytes": 984,
+          "sha256": "0a54e647fe54104658b5e563c04c6f9edf251710e47bce692e0bd990a4ddaa39",
+          "origin": "EXACT_REGISTRY_ARCHIVE",
+          "archivePath": "miniz_oxide-0.9.1/LICENSE-ZLIB.md"
+        }
+      ],
+      "upstreamVcs": {
+        "git": {
+          "sha1": "4e582392df3a739d2b0dfd2c537dc33e8942be38"
+        },
+        "path_in_vcs": "miniz_oxide"
+      },
+      "staticReachability": {
+        "aarch64-apple-darwin": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
+        },
+        "x86_64-unknown-linux-gnu": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
+        },
+        "x86_64-pc-windows-msvc": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
         }
       }
     },
@@ -12298,6 +12881,69 @@
       }
     },
     {
+      "name": "png",
+      "version": "0.18.1",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "licenseAsPublished": "MIT OR Apache-2.0",
+      "repository": "https://github.com/image-rs/image-png",
+      "authorsAsPublished": [
+        "The image-rs Developers"
+      ],
+      "archive": {
+        "url": "https://crates.io/api/v1/crates/png/0.18.1/download",
+        "sha256": "60769b8b31b2a9f263dae2776c37b1b28ae246943cf719eb6946a1db05128a61",
+        "bytes": 125800
+      },
+      "upstreamNormalizedManifestSHA256": "642c5d3c2bf538404cf1d5c4aac254d033e0854af844610435fd13e910bf93aa",
+      "effectiveManifestSHA256": "642c5d3c2bf538404cf1d5c4aac254d033e0854af844610435fd13e910bf93aa",
+      "selectedFeaturesFromSuppliedMetadata": [],
+      "notices": [
+        {
+          "file": "crates/meridian-missions/notices/shared-lock/packages/png-0.18.1/crate/LICENSE-APACHE",
+          "bytes": 10847,
+          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
+          "origin": "EXACT_REGISTRY_ARCHIVE",
+          "archivePath": "png-0.18.1/LICENSE-APACHE"
+        },
+        {
+          "file": "crates/meridian-missions/notices/shared-lock/packages/png-0.18.1/crate/LICENSE-MIT",
+          "bytes": 1048,
+          "sha256": "eaf40297c75da471f7cda1f3458e8d91b4b2ec866e609527a13acfa93b638652",
+          "origin": "EXACT_REGISTRY_ARCHIVE",
+          "archivePath": "png-0.18.1/LICENSE-MIT"
+        }
+      ],
+      "upstreamVcs": {
+        "git": {
+          "sha1": "2a3f980245e3ae38b82ade96533e7b450e8477bb"
+        },
+        "path_in_vcs": ""
+      },
+      "staticReachability": {
+        "aarch64-apple-darwin": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
+        },
+        "x86_64-unknown-linux-gnu": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
+        },
+        "x86_64-pc-windows-msvc": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
+        }
+      }
+    },
+    {
       "name": "polling",
       "version": "3.11.0",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
@@ -13866,7 +14512,10 @@
       "staticReachability": {
         "aarch64-apple-darwin": {
           "runtimeAndContent": [],
-          "wholeDesktop": []
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
         },
         "x86_64-unknown-linux-gnu": {
           "runtimeAndContent": [],
@@ -14788,6 +15437,66 @@
       }
     },
     {
+      "name": "simd-adler32",
+      "version": "0.3.10",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "licenseAsPublished": "MIT",
+      "repository": "https://github.com/mcountryman/simd-adler32",
+      "authorsAsPublished": [
+        "Marvin Countryman <me@maar.vin>"
+      ],
+      "archive": {
+        "url": "https://crates.io/api/v1/crates/simd-adler32/0.3.10/download",
+        "sha256": "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea",
+        "bytes": 18760
+      },
+      "upstreamNormalizedManifestSHA256": "6981052c018f374476e9dd4186c0df3f4f5f0108a6c6b627409a2644b06e925b",
+      "effectiveManifestSHA256": "6981052c018f374476e9dd4186c0df3f4f5f0108a6c6b627409a2644b06e925b",
+      "selectedFeaturesFromSuppliedMetadata": [
+        "const-generics",
+        "default",
+        "std"
+      ],
+      "notices": [
+        {
+          "file": "crates/meridian-missions/notices/shared-lock/packages/simd-adler32-0.3.10/crate/LICENSE.md.txt",
+          "bytes": 1078,
+          "sha256": "42a35170233e83e18856792e748de4c1ce4a63b2afce9a370c89ef3fe23f9f2d",
+          "origin": "EXACT_REGISTRY_ARCHIVE",
+          "archivePath": "simd-adler32-0.3.10/LICENSE.md"
+        }
+      ],
+      "upstreamVcs": {
+        "git": {
+          "sha1": "d93164f98d7fe2daf883f2e1bec82778dd26199a"
+        },
+        "path_in_vcs": ""
+      },
+      "staticReachability": {
+        "aarch64-apple-darwin": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
+        },
+        "x86_64-unknown-linux-gnu": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
+        },
+        "x86_64-pc-windows-msvc": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
+        }
+      }
+    },
+    {
       "name": "simd_cesu8",
       "version": "1.2.0",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
@@ -15541,6 +16250,75 @@
             "normal",
             "normalAndBuild"
           ],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
+        }
+      }
+    },
+    {
+      "name": "tempfile",
+      "version": "3.27.0",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "licenseAsPublished": "MIT OR Apache-2.0",
+      "repository": "https://github.com/Stebalien/tempfile",
+      "authorsAsPublished": [
+        "Steven Allen <steven@stebalien.com>",
+        "The Rust Project Developers",
+        "Ashley Mannix <ashleymannix@live.com.au>",
+        "Jason White <me@jasonwhite.io>"
+      ],
+      "archive": {
+        "url": "https://crates.io/api/v1/crates/tempfile/3.27.0/download",
+        "sha256": "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd",
+        "bytes": 44780
+      },
+      "upstreamNormalizedManifestSHA256": "4ffd8ce684ce8f34075633101c8e627761387b5e66e5efe95010b0aa1414bf1b",
+      "effectiveManifestSHA256": "4ffd8ce684ce8f34075633101c8e627761387b5e66e5efe95010b0aa1414bf1b",
+      "selectedFeaturesFromSuppliedMetadata": [
+        "default",
+        "getrandom"
+      ],
+      "notices": [
+        {
+          "file": "crates/meridian-missions/notices/shared-lock/packages/tempfile-3.27.0/crate/LICENSE-APACHE",
+          "bytes": 10847,
+          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
+          "origin": "EXACT_REGISTRY_ARCHIVE",
+          "archivePath": "tempfile-3.27.0/LICENSE-APACHE"
+        },
+        {
+          "file": "crates/meridian-missions/notices/shared-lock/packages/tempfile-3.27.0/crate/LICENSE-MIT",
+          "bytes": 1056,
+          "sha256": "8b427f5bc501764575e52ba4f9d95673cf8f6d80a86d0d06599852e1a9a20a36",
+          "origin": "EXACT_REGISTRY_ARCHIVE",
+          "archivePath": "tempfile-3.27.0/LICENSE-MIT"
+        }
+      ],
+      "upstreamVcs": {
+        "git": {
+          "sha1": "5c8fa12eb584931b4f1bccfde87eb72fbfa7dc61"
+        },
+        "path_in_vcs": ""
+      },
+      "staticReachability": {
+        "aarch64-apple-darwin": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
+        },
+        "x86_64-unknown-linux-gnu": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
+        },
+        "x86_64-pc-windows-msvc": {
+          "runtimeAndContent": [],
           "wholeDesktop": [
             "normal",
             "normalAndBuild"
@@ -20622,6 +21400,63 @@
       }
     },
     {
+      "name": "zlib-rs",
+      "version": "0.6.10",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "licenseAsPublished": "Zlib",
+      "repository": "https://github.com/trifectatechfoundation/zlib-rs",
+      "authorsAsPublished": [],
+      "archive": {
+        "url": "https://crates.io/api/v1/crates/zlib-rs/0.6.10/download",
+        "sha256": "7e4ed0bf7436019eef56a2c8f4a7a7b420b63852ef94040b93a82877682feb14",
+        "bytes": 220691
+      },
+      "upstreamNormalizedManifestSHA256": "35873a782e48cd69720407b2e914a6c23e6075f2226930ea12266282f1ff01fb",
+      "effectiveManifestSHA256": "35873a782e48cd69720407b2e914a6c23e6075f2226930ea12266282f1ff01fb",
+      "selectedFeaturesFromSuppliedMetadata": [
+        "rust-allocator",
+        "std"
+      ],
+      "notices": [
+        {
+          "file": "crates/meridian-missions/notices/shared-lock/packages/zlib-rs-0.6.10/crate/LICENSE",
+          "bytes": 856,
+          "sha256": "e72111c52b7d96ebe25348dee19f0744f444d3c95ae6b1ecb6ccaecc5bce05ba",
+          "origin": "EXACT_REGISTRY_ARCHIVE",
+          "archivePath": "zlib-rs-0.6.10/LICENSE"
+        }
+      ],
+      "upstreamVcs": {
+        "git": {
+          "sha1": "ead6f425b038de4a274cc51efafa9a968c5cc6cd"
+        },
+        "path_in_vcs": "zlib-rs"
+      },
+      "staticReachability": {
+        "aarch64-apple-darwin": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
+        },
+        "x86_64-unknown-linux-gnu": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
+        },
+        "x86_64-pc-windows-msvc": {
+          "runtimeAndContent": [],
+          "wholeDesktop": [
+            "normal",
+            "normalAndBuild"
+          ]
+        }
+      }
+    },
+    {
       "name": "zmij",
       "version": "1.0.23",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
@@ -20735,6 +21570,14 @@
     "baseline": "0318a456290ad8b4c8e6b166f53759cb461da934",
     "added": [
       {
+        "name": "adler2",
+        "version": "2.0.1"
+      },
+      {
+        "name": "base64",
+        "version": "0.22.1"
+      },
+      {
         "name": "bstr",
         "version": "1.13.1"
       },
@@ -20743,8 +21586,24 @@
         "version": "0.10.3"
       },
       {
+        "name": "crc32fast",
+        "version": "1.5.6"
+      },
+      {
         "name": "either",
         "version": "1.19.0"
+      },
+      {
+        "name": "fastrand",
+        "version": "2.5.0"
+      },
+      {
+        "name": "fdeflate",
+        "version": "0.3.7"
+      },
+      {
+        "name": "flate2",
+        "version": "1.1.11"
       },
       {
         "name": "lua-src",
@@ -20763,6 +21622,14 @@
         "version": "0.1.0"
       },
       {
+        "name": "miniz_oxide",
+        "version": "0.8.9"
+      },
+      {
+        "name": "miniz_oxide",
+        "version": "0.9.1"
+      },
+      {
         "name": "mlua",
         "version": "0.12.2"
       },
@@ -20771,8 +21638,20 @@
         "version": "0.13.0"
       },
       {
+        "name": "png",
+        "version": "0.18.1"
+      },
+      {
         "name": "rustc-hash",
         "version": "2.1.3"
+      },
+      {
+        "name": "simd-adler32",
+        "version": "0.3.10"
+      },
+      {
+        "name": "tempfile",
+        "version": "3.27.0"
       },
       {
         "name": "toml",
@@ -20793,6 +21672,10 @@
       {
         "name": "which",
         "version": "8.0.6"
+      },
+      {
+        "name": "zlib-rs",
+        "version": "0.6.10"
       }
     ],
     "removed": [
@@ -20805,7 +21688,7 @@
         "version": "1.1.3+spec-1.1.0"
       }
     ],
-    "netChange": 13
+    "netChange": 25
   },
   "canonicalTermEvidence": [
     {

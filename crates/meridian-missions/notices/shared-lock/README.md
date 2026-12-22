@@ -1,6 +1,6 @@
 # Exact shared-lock dependency notices
 
-This catalogue binds the joined Lua mission runtime to the exact shared Cargo resolution. [RESOLVED-DEPENDENCIES.json](RESOLVED-DEPENDENCIES.json) covers all 300 lock entries, with 293 third-party packages and seven workspace members. All 291 registry archive identities match their lock checksums. The two retained path dependencies match the original registry archive checksums recorded in [VENDOR.json](../../VENDOR.json), with local changes classified separately.
+This catalogue binds the joined Lua mission runtime to the exact shared Cargo resolution. [RESOLVED-DEPENDENCIES.json](RESOLVED-DEPENDENCIES.json) covers all 312 lock entries, with 305 third-party packages and seven workspace members. All 303 registry archive identities match their lock checksums. The two retained path dependencies match the original registry archive checksums recorded in [VENDOR.json](../../VENDOR.json), with local changes classified separately.
 
 The original [52-package catalogue](../DEPENDENCIES.json) and its 100 notice texts remain unchanged as historical evidence. The current catalogue binds the projected integration lock. The original catalogue remains available for historical comparisons.
 
@@ -8,11 +8,11 @@ The original [52-package catalogue](../DEPENDENCIES.json) and its 100 notice tex
 
 | Native profile | Runtime and content | Desktop |
 | --- | ---: | ---: |
-| aarch64-apple-darwin | 54 | 151 |
-| x86_64-unknown-linux-gnu | 54 | 166 |
-| x86_64-pc-windows-msvc | 56 | 140 |
+| aarch64-apple-darwin | 54 | 166 |
+| x86_64-unknown-linux-gnu | 54 | 179 |
+| x86_64-pc-windows-msvc | 56 | 152 |
 
-Counts include workspace packages. The combined lists contain 56 runtime and content packages and 222 desktop packages. They describe dependency reachability. A linked-library inventory must come from the build.
+Counts include workspace packages. The combined lists contain 56 runtime and content packages and 234 desktop packages. They describe dependency reachability. A linked-library inventory must come from the build.
 
 ## Licence evidence and retained limits
 

@@ -2600,6 +2600,11 @@ impl App {
             .flight_routes
             .as_ref()
             .map(flight_routes::Planner::panel);
+        let overlay = occupied_panel
+            .as_ref()
+            .or(route_panel.as_ref())
+            .or(self.help.as_ref())
+            .or(xyzzy_panel.as_ref());
         let title = self.frame_title(active, snapshot.mode);
         let title = if self.inspection.is_some() {
             format!("MCP Inspection | {title}")
@@ -2686,11 +2691,7 @@ impl App {
                 HudScene {
                     lines: &hud_lines,
                     cockpit: cockpit.as_ref(),
-                    help: occupied_panel
-                        .as_ref()
-                        .or(route_panel.as_ref())
-                        .or(self.help.as_ref())
-                        .or(xyzzy_panel.as_ref()),
+                    help: overlay,
                 },
             );
             #[cfg(feature = "medusa-contact-validation")]
@@ -2710,8 +2711,12 @@ impl App {
                         .last_inspection
                         .is_none_or(|last| last.elapsed().as_millis() >= 100))
             {
-                let (state, screen) =
-                    crate::mcp::snapshot_views(&self.game.world, docked_frame.as_ref(), active);
+                let (state, screen) = crate::mcp::snapshot_views(
+                    &self.game.world,
+                    docked_frame.as_ref(),
+                    overlay,
+                    active,
+                );
                 inspection.publish(state, screen);
                 self.last_inspection = Some(Instant::now());
             }

@@ -1,0 +1,47 @@
+{
+  "base": "296bb774c3d66b064d6222ce1ee02327afe5f89a",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "26dd58abfb2992d1821ce69ff933d20baf3268d67ce959493dba6cacdedfb3cc",
+      "afterSHA256": "d2b714305060e5eb9baa734381099d4989c4cb53a9fb9fb052880e2ac1e53ce6",
+      "hunks": [
+        {
+          "offset": 3755,
+          "before": "    ModularEquipmentSnapshot, ModuleAction, ModuleError, ModuleKind, ModuleOffer, ModuleProvenance,\n    ModuleReview, ModuleSlot, OwnedModule, PASSAGE_CLUE_ID, PASSAGE_REWARD_TENTHS, PassageStatus,\n    PassageTerminalReceipt, PassengerAction, PassengerIdentity, PassengerJourneySnapshot,\n    PassengerLossReceipt, PreparedModule, RescueAction, RescueActor, RescueReply, RescueSnapshot,\n",
+          "after": "    ModularEquipmentSnapshot, ModularFitSnapshot, ModuleAction, ModuleError, ModuleKind,\n    ModuleOffer, ModuleProvenance, ModuleReview, ModuleSlot, OwnedModule, PASSAGE_CLUE_ID,\n    PASSAGE_REWARD_TENTHS, PassageStatus, PassageTerminalReceipt, PassengerAction,\n    PassengerIdentity, PassengerJourneySnapshot, PassengerLossReceipt, PreparedModule,\n    RescueAction, RescueActor, RescueReply, RescueSnapshot,\n"
+        }
+      ]
+    },
+    "flight/modular.rs": {
+      "beforeSHA256": "eba45e2304a1c6d1da6d89a005017414451af4625e5aa14bf20823d90b8e10cd",
+      "afterSHA256": "25902a9833b56e5d6b1300f432e9f81c83b34d90c11d80d4dc9609270df12776",
+      "hunks": [
+        {
+          "offset": 15603,
+          "before": "",
+          "after": "}\n/// Read-only owned equipment and physical fit, without station shop offers.\n#[derive(Debug, Clone, PartialEq, Eq)]\npub struct ModularFitSnapshot {\n    pub items: Vec<OwnedModule>,\n    pub fit_revision: u64,\n    pub equipment_units_used: u16,\n    pub equipment_units_capacity: u16,\n    pub utility_mounts_used: u16,\n    pub utility_mounts_capacity: u16,\n"
+        },
+        {
+          "offset": 95130,
+          "before": "    pub fn modular_equipment_snapshot(&self) -> Option<ModularEquipmentSnapshot> {\n",
+          "after": "    pub fn modular_fit_snapshot(&self) -> Option<ModularFitSnapshot> {\n"
+        },
+        {
+          "offset": 95320,
+          "before": "        let offers = self.module_offers();\n        let mining_offer = offers\n            .iter()\n            .find(|o| o.kind == ModuleKind::MiningLaser)\n            .copied();\n",
+          "after": ""
+        },
+        {
+          "offset": 95383,
+          "before": "        Some(ModularEquipmentSnapshot {\n",
+          "after": "        Some(ModularFitSnapshot {\n"
+        },
+        {
+          "offset": 95926,
+          "before": "",
+          "after": "        })\n    }\n\n    pub fn modular_equipment_snapshot(&self) -> Option<ModularEquipmentSnapshot> {\n        let fit = self.modular_fit_snapshot()?;\n        let offers = self.module_offers();\n        let mining_offer = offers\n            .iter()\n            .find(|offer| offer.kind == ModuleKind::MiningLaser)\n            .copied();\n        Some(ModularEquipmentSnapshot {\n            equipment_units_used: fit.equipment_units_used,\n            equipment_units_capacity: fit.equipment_units_capacity,\n            utility_mounts_used: fit.utility_mounts_used,\n            utility_mounts_capacity: fit.utility_mounts_capacity,\n            items: fit.items,\n            fit_revision: fit.fit_revision,\n"
+        }
+      ]
+    }
+  }
+}

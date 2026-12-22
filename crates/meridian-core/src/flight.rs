@@ -88,10 +88,11 @@ pub use modular::{
     BondedAction, BondedOffer, BondedRecord, BondedUnit, CABIN_TONNES, CabinGrade, CabinStatus,
     DispatchAction, DispatchOffer, DispatchRecord, DispatchTerminal, EvacuationReply,
     EvacuationSnapshot, EvacuationTerminal, FittedFuelScoops, FittedMiningTool, FuelScoopsSnapshot,
-    ModularEquipmentSnapshot, ModuleAction, ModuleError, ModuleKind, ModuleOffer, ModuleProvenance,
-    ModuleReview, ModuleSlot, OwnedModule, PASSAGE_CLUE_ID, PASSAGE_REWARD_TENTHS, PassageStatus,
-    PassageTerminalReceipt, PassengerAction, PassengerIdentity, PassengerJourneySnapshot,
-    PassengerLossReceipt, PreparedModule, RescueAction, RescueActor, RescueReply, RescueSnapshot,
+    ModularEquipmentSnapshot, ModularFitSnapshot, ModuleAction, ModuleError, ModuleKind,
+    ModuleOffer, ModuleProvenance, ModuleReview, ModuleSlot, OwnedModule, PASSAGE_CLUE_ID,
+    PASSAGE_REWARD_TENTHS, PassageStatus, PassageTerminalReceipt, PassengerAction,
+    PassengerIdentity, PassengerJourneySnapshot, PassengerLossReceipt, PreparedModule,
+    RescueAction, RescueActor, RescueReply, RescueSnapshot,
 };
 mod ammunition;
 mod missiles;

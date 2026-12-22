@@ -388,6 +388,16 @@ pub struct OwnedModule {
     pub slot: Option<ModuleSlot>,
     pub provenance: ModuleProvenance,
 }
+/// Read-only owned equipment and physical fit, without station shop offers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModularFitSnapshot {
+    pub items: Vec<OwnedModule>,
+    pub fit_revision: u64,
+    pub equipment_units_used: u16,
+    pub equipment_units_capacity: u16,
+    pub utility_mounts_used: u16,
+    pub utility_mounts_capacity: u16,
+}
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModularEquipmentSnapshot {
     pub items: Vec<OwnedModule>,
@@ -2581,16 +2591,11 @@ impl World {
             _ => None,
         }
     }
-    pub fn modular_equipment_snapshot(&self) -> Option<ModularEquipmentSnapshot> {
+    pub fn modular_fit_snapshot(&self) -> Option<ModularFitSnapshot> {
         let account = self.commander_account.as_ref()?;
         let ledger = self.modular.ledger(self, account).ok()?;
-        let offers = self.module_offers();
-        let mining_offer = offers
-            .iter()
-            .find(|o| o.kind == ModuleKind::MiningLaser)
-            .copied();
         let definition = account.equipment_definition().ok()?;
-        Some(ModularEquipmentSnapshot {
+        Some(ModularFitSnapshot {
             equipment_units_used: ledger.fitted_units() + account.equipment_state().units_used(),
             equipment_units_capacity: definition.equipment_units_capacity,
             utility_mounts_used: scoops::mounts_used(
@@ -2602,6 +2607,23 @@ impl World {
             utility_mounts_capacity: definition.utility_mounts_capacity,
             items: ledger.items,
             fit_revision: ledger.revision,
+        })
+    }
+
+    pub fn modular_equipment_snapshot(&self) -> Option<ModularEquipmentSnapshot> {
+        let fit = self.modular_fit_snapshot()?;
+        let offers = self.module_offers();
+        let mining_offer = offers
+            .iter()
+            .find(|offer| offer.kind == ModuleKind::MiningLaser)
+            .copied();
+        Some(ModularEquipmentSnapshot {
+            equipment_units_used: fit.equipment_units_used,
+            equipment_units_capacity: fit.equipment_units_capacity,
+            utility_mounts_used: fit.utility_mounts_used,
+            utility_mounts_capacity: fit.utility_mounts_capacity,
+            items: fit.items,
+            fit_revision: fit.fit_revision,
             mining_offer,
             offers,
         })
