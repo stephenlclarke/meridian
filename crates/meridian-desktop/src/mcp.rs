@@ -13,7 +13,7 @@ const PROTOCOL_VERSION: &str = "2025-11-25";
 const SUPPORTED_VERSIONS: [&str; 2] = [PROTOCOL_VERSION, "2025-06-18"];
 const MAX_REQUEST_BYTES: u64 = 32 * 1024;
 const QUEUED_REQUESTS: usize = 32;
-const QUEUED_RESPONSES: usize = 256;
+const QUEUED_REJECTIONS: usize = 256;
 const FRAME_TIMEOUT: Duration = Duration::from_secs(3);
 type ImageResult = Result<Vec<u8>, String>;
 
@@ -123,29 +123,29 @@ impl Inspector {
 
     pub(crate) fn start_stdio(&self) -> io::Result<()> {
         let (requests, input) = mpsc::sync_channel(QUEUED_REQUESTS);
-        let (responses, output) = mpsc::sync_channel(QUEUED_RESPONSES);
+        let (responses, output) = mpsc::sync_channel(1);
+        let (rejections, notices) = mpsc::sync_channel(QUEUED_REJECTIONS);
+        let (wake_output, ready) = mpsc::sync_channel(1);
         let server = self.clone();
         std::thread::Builder::new()
             .name("meridian-mcp-output".into())
             .spawn(move || {
-                if let Err(error) = write_responses(output, io::stdout().lock()) {
+                if let Err(error) = write_responses(output, notices, ready, io::stdout().lock()) {
                     eprintln!("Meridian MCP: {error}");
                 }
                 server.close();
             })?;
         let server = self.clone();
-        let worker_output = responses.clone();
+        let wake_worker_output = wake_output.clone();
         std::thread::Builder::new()
             .name("meridian-mcp".into())
             .spawn(move || {
                 let emit = |value| {
                     let (sent, done) = mpsc::sync_channel(0);
-                    worker_output
-                        .send(Response {
-                            value,
-                            sent: Some(sent),
-                        })
+                    responses
+                        .send(Response { value, sent })
                         .map_err(io::Error::other)?;
+                    let _ = wake_worker_output.try_send(());
                     done.recv().map_err(io::Error::other)
                 };
                 if let Err(error) = serve(input, emit, &server) {
@@ -157,7 +157,12 @@ impl Inspector {
         std::thread::Builder::new()
             .name("meridian-mcp-input".into())
             .spawn(move || {
-                if let Err(error) = queue_requests(io::stdin().lock(), &requests, &responses) {
+                let reject = |value| {
+                    rejections.try_send(value).map_err(io::Error::other)?;
+                    let _ = wake_output.try_send(());
+                    Ok(())
+                };
+                if let Err(error) = queue_requests(io::stdin().lock(), &requests, reject) {
                     eprintln!("Meridian MCP: {error}");
                 }
                 // Exit the app even if the client stopped draining a large stdout reply.
@@ -200,15 +205,39 @@ fn error(id: Value, code: i32, message: &str) -> Value {
 
 struct Response {
     value: Value,
-    sent: Option<mpsc::SyncSender<()>>,
+    sent: mpsc::SyncSender<()>,
 }
 
-fn write_responses(input: mpsc::Receiver<Response>, mut output: impl Write) -> io::Result<()> {
-    for response in input {
-        writeln!(output, "{}", response.value)?;
-        output.flush()?;
-        if let Some(sent) = response.sent {
-            let _ = sent.send(());
+fn write_responses(
+    regular: mpsc::Receiver<Response>,
+    notices: mpsc::Receiver<Value>,
+    ready: mpsc::Receiver<()>,
+    mut output: impl Write,
+) -> io::Result<()> {
+    let accepted = || {
+        regular
+            .try_recv()
+            .ok()
+            .map(|response| (response.value, Some(response.sent)))
+    };
+    let rejected = || notices.try_recv().ok().map(|value| (value, None));
+    let mut prefer_accepted = true;
+    for () in ready {
+        loop {
+            let next = if prefer_accepted {
+                accepted().or_else(rejected)
+            } else {
+                rejected().or_else(accepted)
+            };
+            let Some((value, sent)) = next else {
+                break;
+            };
+            writeln!(output, "{value}")?;
+            output.flush()?;
+            prefer_accepted = sent.is_none();
+            if let Some(sent) = sent {
+                let _ = sent.send(());
+            }
         }
     }
     Ok(())
@@ -315,13 +344,8 @@ fn read_request(input: &mut impl BufRead) -> Option<io::Result<Vec<u8>>> {
 fn queue_requests(
     mut input: impl BufRead,
     requests: &mpsc::SyncSender<Vec<u8>>,
-    responses: &mpsc::SyncSender<Response>,
+    mut reject: impl FnMut(Value) -> io::Result<()>,
 ) -> io::Result<()> {
-    let reject = |value| {
-        responses
-            .try_send(Response { value, sent: None })
-            .map_err(io::Error::other)
-    };
     while let Some(line) = read_request(&mut input) {
         let line = line?;
         if line.len() as u64 > MAX_REQUEST_BYTES {
@@ -523,6 +547,36 @@ mod tests {
     }
 
     #[test]
+    fn accepted_reply_is_written_before_a_backlog_of_retry_notices() {
+        let (regular, accepted) = mpsc::sync_channel(1);
+        let (rejections, notices) = mpsc::sync_channel(4);
+        let (wake, ready) = mpsc::sync_channel(1);
+        let (sent, done) = mpsc::sync_channel(1);
+        for id in 2..=4 {
+            assert!(
+                rejections
+                    .try_send(error(json!(id), -32000, "Retry"))
+                    .is_ok()
+            );
+        }
+        assert!(
+            regular
+                .try_send(Response {
+                    value: json!({"id": 1}),
+                    sent
+                })
+                .is_ok()
+        );
+        assert!(wake.try_send(()).is_ok());
+        drop(wake);
+        let mut output = Vec::new();
+        write_responses(accepted, notices, ready, &mut output)
+            .unwrap_or_else(|error| panic!("{error}"));
+        assert!(output.starts_with(b"{\"id\":1}\n"));
+        assert_eq!(done.try_recv(), Ok(()));
+    }
+
+    #[test]
     fn oversized_request_remainder_never_becomes_a_second_command() {
         let valid = br#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#;
         let mut stream = vec![b'x'; MAX_REQUEST_BYTES as usize + 1];
@@ -531,12 +585,13 @@ mod tests {
         stream.extend_from_slice(valid);
         let (requests, accepted) = mpsc::sync_channel(4);
         let (responses, rejected) = mpsc::sync_channel(4);
-        queue_requests(Cursor::new(stream), &requests, &responses)
+        let reject = |value| responses.try_send(value).map_err(io::Error::other);
+        queue_requests(Cursor::new(stream), &requests, reject)
             .unwrap_or_else(|error| panic!("{error}"));
         let error = rejected
             .try_recv()
             .unwrap_or_else(|_| panic!("missing size error"));
-        assert_eq!(error.value["error"]["code"], -32600);
+        assert_eq!(error["error"]["code"], -32600);
         assert_eq!(
             accepted
                 .try_recv()
