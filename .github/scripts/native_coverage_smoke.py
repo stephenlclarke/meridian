@@ -491,7 +491,7 @@ def exercise_mcp(app, output, scratch):
 
     def equipment():
         screen = view("get_station_screen")
-        return screen if screen and "EQUIPMENT" in screen["screen"].upper() else None
+        return screen if screen and screen["screen"] == "EQUIP SHIP" else None
 
     await_result(app, "MCP Equipment screen", equipment)
     if len(list(scratch.glob("meridian-mcp-*"))) != 1:
@@ -508,7 +508,7 @@ def run_mcp(binary, output):
         runtime = scratch / "runtime"
         runtime.mkdir(mode=0o700)
         env = dict(os.environ, TMPDIR=tmp, XDG_RUNTIME_DIR=str(runtime),
-                   LLVM_PROFILE_FILE=str(output / "desktop-%p.profraw"))
+                   LLVM_PROFILE_FILE=str(output / "desktop-mcp-%p.profraw"))
         env.pop("WAYLAND_DISPLAY", None)
         with (output / "mcp-desktop.log").open("wb") as log, subprocess.Popen(
             [str(binary), "--mcp-stdio"], env=env, stdin=subprocess.PIPE,
@@ -520,7 +520,7 @@ def run_mcp(binary, output):
                 if app.poll() is None:
                     app.kill()
                     app.wait(timeout=10)
-        profile = native_profile_for(output, app.pid)
+        profile = native_profile_for(output, app.pid, "desktop-mcp")
         print(json.dumps({"mcp_png_sha256": screenshot, "mcp_profraw": profile.name}), flush=True)
 
 

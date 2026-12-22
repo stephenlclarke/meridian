@@ -2714,7 +2714,12 @@ impl App {
                 let (state, screen) = crate::mcp::snapshot_views(
                     &self.game.world,
                     docked_frame.as_ref(),
-                    overlay,
+                    overlay.map(|panel| {
+                        (
+                            panel,
+                            renderer.logical_viewport().map(|axis| axis.round() as u32),
+                        )
+                    }),
                     active,
                 );
                 inspection.publish(state, screen);

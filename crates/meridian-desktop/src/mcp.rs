@@ -12,6 +12,7 @@ pub(crate) mod capture;
 const PROTOCOL_VERSION: &str = "2025-11-25";
 const SUPPORTED_VERSIONS: [&str; 2] = [PROTOCOL_VERSION, "2025-06-18"];
 const MAX_REQUEST_BYTES: u64 = 32 * 1024;
+const QUEUED_REQUESTS: usize = 16;
 const FRAME_TIMEOUT: Duration = Duration::from_secs(3);
 type ImageResult = Result<Vec<u8>, String>;
 
@@ -50,6 +51,7 @@ impl Inspector {
     fn close(&self) {
         let wake = self.0.lock().ok().and_then(|mut state| {
             state.closed = true;
+            state.screenshot.take();
             state.wake.take()
         });
         if let Some(wake) = wake {
@@ -69,6 +71,9 @@ impl Inspector {
         let (reply, result) = mpsc::sync_channel(1);
         let wake = {
             let mut state = self.0.lock().map_err(|_| "Inspection is unavailable")?;
+            if state.closed {
+                return Err("The inspection session is closed.".into());
+            }
             if state.snapshot.is_none() {
                 return Err("Meridian has not presented its first frame yet.".into());
             }
@@ -116,16 +121,30 @@ impl Inspector {
     }
 
     pub(crate) fn start_stdio(&self) -> io::Result<()> {
+        let (requests, input) = mpsc::sync_channel(QUEUED_REQUESTS);
         let server = self.clone();
         std::thread::Builder::new()
             .name("meridian-mcp".into())
             .spawn(move || {
-                if let Err(error) = serve(io::stdin().lock(), io::stdout().lock(), &server) {
+                if let Err(error) = serve(input.into_iter(), io::stdout().lock(), &server) {
                     eprintln!("Meridian MCP: {error}");
                 }
                 server.close();
-            })
-            .map(|_| ())
+            })?;
+        let server = self.clone();
+        std::thread::Builder::new()
+            .name("meridian-mcp-input".into())
+            .spawn(move || {
+                let mut stdin = io::stdin().lock();
+                while let Some(request) = read_request(&mut stdin) {
+                    if requests.try_send(request).is_err() {
+                        break;
+                    }
+                }
+                // Exit the app even if the client stopped draining a large stdout reply.
+                server.close();
+            })?;
+        Ok(())
     }
 }
 
@@ -232,19 +251,26 @@ fn reply(request: Value, session: &mut Session, inspector: &Inspector) -> Option
     Some(json!({"jsonrpc": "2.0", "id": id, "result": result}))
 }
 
-fn serve(mut input: impl BufRead, mut output: impl Write, inspector: &Inspector) -> io::Result<()> {
-    let mut session = Session::WaitingForInitialize;
+fn read_request(input: &mut impl BufRead) -> Option<io::Result<Vec<u8>>> {
     let mut line = Vec::new();
-    loop {
-        line.clear();
-        if input
-            .by_ref()
-            .take(MAX_REQUEST_BYTES + 1)
-            .read_until(b'\n', &mut line)?
-            == 0
-        {
-            return Ok(());
-        }
+    match input
+        .take(MAX_REQUEST_BYTES + 1)
+        .read_until(b'\n', &mut line)
+    {
+        Ok(0) => None,
+        Ok(_) => Some(Ok(line)),
+        Err(error) => Some(Err(error)),
+    }
+}
+
+fn serve(
+    input: impl IntoIterator<Item = io::Result<Vec<u8>>>,
+    mut output: impl Write,
+    inspector: &Inspector,
+) -> io::Result<()> {
+    let mut session = Session::WaitingForInitialize;
+    for line in input {
+        let line = line?;
         if line.len() as u64 > MAX_REQUEST_BYTES {
             writeln!(
                 output,
@@ -262,12 +288,13 @@ fn serve(mut input: impl BufRead, mut output: impl Write, inspector: &Inspector)
             output.flush()?;
         }
     }
+    Ok(())
 }
 
 pub(crate) fn snapshot_views(
     world: &meridian_core::World,
     frame: Option<&crate::docked_screens::Frame>,
-    overlay: Option<&crate::help::Panel>,
+    overlay: Option<(&crate::help::Panel, [u32; 2])>,
     simulation_running: bool,
 ) -> (Value, Option<Value>) {
     let flight = world.snapshot();
@@ -361,16 +388,16 @@ pub(crate) fn snapshot_views(
         "equipment": equipment,
         "missionJournal": journal,
     });
-    let screen = if let Some(panel) = overlay {
-        let labels: Vec<_> = std::iter::once(panel.title.as_str())
-            .chain(panel.lines.iter().map(String::as_str))
-            .chain(std::iter::once(panel.footer))
-            .collect();
+    let screen = if let Some((panel, viewport)) = overlay
+        && let Some(layout) = crate::hud::HelpLayout::new(viewport)
+        && let Some(title) = layout.lines(panel).next()
+    {
+        let clip = |line: &str| line.chars().take(layout.columns()).collect::<String>();
         Some(json!({
             "tick": flight.tick,
-            "screen": panel.title,
+            "screen": clip(title),
             "stationControlsObscured": frame.is_some(),
-            "labels": labels,
+            "labels": layout.lines(panel).map(clip).collect::<Vec<_>>(),
         }))
     } else {
         frame.map(|frame| {
@@ -392,6 +419,11 @@ mod tests {
     use super::*;
     use std::io::Cursor;
 
+    fn requests(input: &[u8]) -> impl Iterator<Item = io::Result<Vec<u8>>> + '_ {
+        let mut input = Cursor::new(input);
+        std::iter::from_fn(move || read_request(&mut input))
+    }
+
     #[test]
     fn stdio_lists_only_read_only_tools_and_returns_live_state() {
         let inspector = Inspector::default();
@@ -407,7 +439,7 @@ mod tests {
 {"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"get_screenshot","arguments":{"path":"/tmp/example"}}}
 "#;
         let mut output = Vec::new();
-        serve(Cursor::new(input), &mut output, &inspector).unwrap_or_else(|e| panic!("{e}"));
+        serve(requests(input), &mut output, &inspector).unwrap_or_else(|e| panic!("{e}"));
         let responses = output
             .split(|byte| *byte == b'\n')
             .filter(|line| !line.is_empty())
@@ -442,12 +474,16 @@ mod tests {
             lines: vec!["H closes Help".into()],
             footer: "Escape closes Help",
         };
-        let (state, screen) = snapshot_views(&world, None, Some(&panel), false);
+        let (state, screen) = snapshot_views(&world, None, Some((&panel, [640, 360])), false);
         assert_eq!(state["mode"], "Docked");
         assert_eq!(state["paused"], true);
         let screen = screen.unwrap_or_else(|| panic!("help"));
         assert_eq!(screen["screen"], "Flight controls");
         assert_eq!(screen["labels"][1], "H closes Help");
+        let (_, screen) = snapshot_views(&world, None, Some((&panel, [84, 66])), false);
+        let screen = screen.unwrap_or_else(|| panic!("compact help"));
+        assert_eq!(screen["screen"], "Flight");
+        assert_eq!(screen["labels"], json!(["Flight", "H clos"]));
     }
 
     #[test]
@@ -480,7 +516,7 @@ mod tests {
 {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"send_input"}}
 "#;
         let mut output = Vec::new();
-        serve(Cursor::new(input), &mut output, &inspector).unwrap_or_else(|e| panic!("{e}"));
+        serve(requests(input), &mut output, &inspector).unwrap_or_else(|e| panic!("{e}"));
         let responses = serde_json::Deserializer::from_slice(&output)
             .into_iter::<Value>()
             .collect::<Result<Vec<_>, _>>()
