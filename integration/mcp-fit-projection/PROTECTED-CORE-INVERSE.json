@@ -42,6 +42,17 @@
           "after": "        })\n    }\n\n    pub fn modular_equipment_snapshot(&self) -> Option<ModularEquipmentSnapshot> {\n        let fit = self.modular_fit_snapshot()?;\n        let offers = self.module_offers();\n        let mining_offer = offers\n            .iter()\n            .find(|offer| offer.kind == ModuleKind::MiningLaser)\n            .copied();\n        Some(ModularEquipmentSnapshot {\n            equipment_units_used: fit.equipment_units_used,\n            equipment_units_capacity: fit.equipment_units_capacity,\n            utility_mounts_used: fit.utility_mounts_used,\n            utility_mounts_capacity: fit.utility_mounts_capacity,\n            items: fit.items,\n            fit_revision: fit.fit_revision,\n"
         }
       ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "bad2106d331f3290c2374ea8b041d3a52633f4f19ed54742a75919f14a5c63fc",
+      "afterSHA256": "91146663e5318fb0f03f8568f82778914cd8271748cabfe33f99d9d82e3aa875",
+      "hunks": [
+        {
+          "offset": 7717,
+          "before": "    FittedFuelScoops, FittedMiningTool, FuelScoopsSnapshot, ModularEquipmentSnapshot, ModuleAction,\n    ModuleError, ModuleKind, ModuleOffer, ModuleProvenance, ModuleReview, ModuleSlot, OwnedModule,\n    PASSAGE_CLUE_ID, PASSAGE_REWARD_TENTHS, PassageStatus, PassageTerminalReceipt, PassengerAction,\n    PassengerIdentity, PassengerJourneySnapshot, PassengerLossReceipt, PreparedModule,\n    RescueAction, RescueActor, RescueReply, RescueSnapshot,\n",
+          "after": "    FittedFuelScoops, FittedMiningTool, FuelScoopsSnapshot, ModularEquipmentSnapshot,\n    ModularFitSnapshot, ModuleAction, ModuleError, ModuleKind, ModuleOffer, ModuleProvenance,\n    ModuleReview, ModuleSlot, OwnedModule, PASSAGE_CLUE_ID, PASSAGE_REWARD_TENTHS, PassageStatus,\n    PassageTerminalReceipt, PassengerAction, PassengerIdentity, PassengerJourneySnapshot,\n    PassengerLossReceipt, PreparedModule, RescueAction, RescueActor, RescueReply, RescueSnapshot,\n"
+        }
+      ]
     }
   }
 }
