@@ -42,6 +42,15 @@ impl Definition {
         self
     }
 
+    pub(crate) fn with_singularity(mut self, fitted_by_design: bool) -> Self {
+        if fitted_by_design && self.hull == "SH171" {
+            self.name = "Singularity Cargo Store";
+            self.extra_hold_tonnes =
+                crate::medusa_tuning::SINGULARITY_TONNES - self.base_hold_tonnes;
+        }
+        self
+    }
+
     pub fn offer(self, site: MarketSite) -> StationOffer {
         self.stations[match site {
             MarketSite::Avenor => 0,

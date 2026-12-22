@@ -239,11 +239,11 @@ impl World {
         {
             return None;
         }
-        let (Some(tier), Candidate::Ship(actor)) = self.current_target()? else {
+        let (Some(hardware), Candidate::Ship(actor)) = self.current_target()? else {
             return None;
         };
         let ship = Ship::of(actor)?;
-        (tier >= TargetingTier::Identification
+        (hardware.targeting_tier()? >= TargetingTier::Identification
             && self.discovery.0.iter().all(|old| old.ship != ship))
         .then_some(actor)
     }

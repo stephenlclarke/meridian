@@ -52,6 +52,52 @@ fn tick(
         .unwrap_or_else(|e| panic!("{e:?}"))
 }
 #[test]
+fn directed_fire_replay_uses_the_resources_before_the_command() {
+    let data = ok(OriginalStationData::bundled());
+    let mut state = State::fresh(12001);
+    let mut market = ok(StationMarkets::new_commander(12001));
+    for world_tick in 1..=900 {
+        (state, market) = tick(&state, &market, &data, world_tick);
+    }
+    let pirate = some(state.actors[1]);
+    assert!(state.directed_fire_target(pirate.id));
+    let contact = |emission, offset| TrafficBeam {
+        mounted_pose: None,
+        weapon: crate::flight::OrdinaryWeapon::AlienLaser,
+        source: BeamSource::Player {
+            owner: 12001,
+            hull: 1,
+            item: 1,
+            emission,
+        },
+        victim: pirate.id,
+        world_tick: 900 + offset,
+        local_tick: 900 + offset,
+        origin: far_player().position,
+        direction: far_player().orientation.z,
+        point: pirate.position,
+        victim_pose: pirate.pose(),
+        front: true,
+    };
+    for index in 0..5 {
+        let beam = contact(index + 1, index * 4);
+        ok(state.validate_directed_fire_target(&beam, index + 1));
+        Arc::make_mut(&mut state.shots).push(beam);
+    }
+    assert!(
+        state
+            .validate_directed_fire_target(&contact(6, 16), 6)
+            .is_err()
+    );
+    assert!(
+        state
+            .validate_directed_fire_target(&contact(6, 20), 6)
+            .is_err()
+    );
+    ok(state.validate_directed_fire_target(&contact(5, 16), 5));
+}
+
+#[test]
 fn deterministic_actual_hull_birth_pays_finite_stock_and_leaves_player_accounting_untouched() {
     let data = ok(OriginalStationData::bundled());
     let mut state = State::fresh(12005);

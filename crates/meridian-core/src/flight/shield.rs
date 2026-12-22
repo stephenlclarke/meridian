@@ -17,6 +17,7 @@ pub enum ShieldGrade {
     Advanced,
     AdvancedII,
     Elite,
+    Alien,
 }
 
 impl ShieldGrade {
@@ -39,6 +40,7 @@ impl ShieldGrade {
             Self::Advanced => "Advanced Shield Module",
             Self::AdvancedII => "Advanced II Shield Module",
             Self::Elite => "Elite Shield Module",
+            Self::Alien => "Alien Shield Array",
         }
     }
 
@@ -52,12 +54,22 @@ impl ShieldGrade {
             Self::Advanced => "Military Shield Booster",
             Self::AdvancedII => "Capital Ship Shield Booster",
             Self::Elite => "Elite Shield Module",
+            Self::Alien => "Alien Shield Array",
         }
     }
 
     /// Exact stock capacity for the current SH025 300-unit banks, in hundredths.
     pub const fn capacity(self) -> u32 {
-        [30_000, 45_000, 54_000, 60_000, 69_000, 207_000, 276_000][self as usize]
+        [
+            30_000,
+            45_000,
+            54_000,
+            60_000,
+            69_000,
+            207_000,
+            276_000,
+            crate::medusa_tuning::ALIEN_SHIELD_HUNDREDTHS,
+        ][self as usize]
     }
 
     /// Standard berth offer (credit tenths, displayed one-based technology).
@@ -74,7 +86,7 @@ impl ShieldGrade {
 
     pub const fn predecessor(self) -> Option<Self> {
         match self {
-            Self::Basic => None,
+            Self::Basic | Self::Alien => None,
             Self::BasicII => Some(Self::Basic),
             Self::Intermediate => Some(Self::BasicII),
             Self::IntermediateII => Some(Self::Intermediate),
@@ -87,12 +99,23 @@ impl ShieldGrade {
     pub const fn equipment_units(self) -> u16 {
         match self {
             Self::Basic => 0,
-            Self::Elite => 1,
+            Self::Elite | Self::Alien => 1,
             _ => 2,
         }
     }
 
+    pub const fn recharge_multiplier(self) -> u64 {
+        if matches!(self, Self::Alien) {
+            crate::medusa_tuning::ALIEN_SHIELD_RECHARGE_MULTIPLIER
+        } else {
+            1
+        }
+    }
+
     pub(super) fn from_tag(tag: u8) -> Result<Self, SaveError> {
+        if tag == Self::Alien as u8 {
+            return Ok(Self::Alien);
+        }
         Self::ALL
             .get(usize::from(tag))
             .copied()
@@ -153,6 +176,7 @@ impl ShieldPools {
         } else {
             ticks.saturating_mul(RECHARGE_HUNDREDTHS_PER_TICK)
         };
+        let gain = gain.saturating_mul(self.grade.recharge_multiplier());
         let capacity = u64::from(self.capacity());
         for bank in &mut self.banks {
             *bank = u64::from(*bank).saturating_add(gain).min(capacity) as u32;
@@ -240,7 +264,15 @@ mod tests {
         ] {
             assert_eq!(grade.ordinary_offer(), None);
         }
-        assert!(ShieldGrade::from_tag(7).is_err());
+        let alien = ShieldGrade::Alien;
+        assert_eq!(ShieldGrade::from_tag(7), Ok(alien));
+        assert_eq!(alien.ordinary_offer(), None);
+        assert_eq!(alien.capacity(), ShieldGrade::Elite.capacity() * 2);
+        assert_eq!(
+            alien.recharge_multiplier(),
+            ShieldGrade::Elite.recharge_multiplier() * 2
+        );
+        assert!(ShieldGrade::from_tag(8).is_err());
     }
 
     #[test]
@@ -276,7 +308,11 @@ mod tests {
             ShieldPools::decode(&mut Reader::new(&writer.bytes)),
             Ok(basic)
         );
-        for grade in ShieldGrade::ALL.into_iter().skip(1) {
+        for grade in ShieldGrade::ALL
+            .into_iter()
+            .skip(1)
+            .chain([ShieldGrade::Alien])
+        {
             let mut pools = basic;
             pools.refit(grade);
             pools.absorb(false, 1);
@@ -290,7 +326,7 @@ mod tests {
             assert!(ShieldPools::decode(&mut Reader::new(&writer.bytes[..10])).is_err());
             writer.bytes[2] = 0;
             assert!(ShieldPools::decode(&mut Reader::new(&writer.bytes)).is_err());
-            writer.bytes[2] = 7;
+            writer.bytes[2] = 8;
             assert!(ShieldPools::decode(&mut Reader::new(&writer.bytes)).is_err());
         }
         let invalid = ShieldPools {

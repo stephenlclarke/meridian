@@ -1,7 +1,7 @@
 //! Retained player service receipts, independent of the secret journal and final wallet.
 use super::{
     CommodityId, DockContext, DockOrigin, Event, FUEL_PRICE_TENTHS, MarketData, MarketSite,
-    StationMarkets, fuels_without_market, record_accounting,
+    StationMarkets, fuels_without_market, record_accounting, record_quantity,
 };
 use crate::flight::{AccountEffect, AccountEvent};
 use crate::save::{MAX_SAVE_BYTES, Reader, SaveError, Writer};
@@ -11,6 +11,7 @@ const INVALID_RECEIPT_PREFIX: SaveError = SaveError::InvalidState("service trans
 pub(super) struct Receipt {
     pub(super) revision: u64,
     pub(super) event: Event,
+    pub(super) quantity: u16,
 }
 impl StationMarkets {
     pub(crate) fn first_sale_revision(&self) -> Option<u64> {
@@ -32,7 +33,46 @@ impl StationMarkets {
             })
     }
 
-    pub(crate) fn cargo_mass_events(&self) -> Vec<(u64, i16)> {
+    pub(crate) fn bulk_trade_revisions(&self) -> impl Iterator<Item = u64> + '_ {
+        self.receipts
+            .iter()
+            .filter(|receipt| receipt.quantity > 1)
+            .map(|receipt| receipt.revision)
+    }
+
+    /// Count native commodity units through an exact market transaction ordinal.
+    pub(crate) fn commodity_counts_at(
+        &self,
+        transaction: u64,
+        site: MarketSite,
+        commodity: CommodityId,
+    ) -> Option<(u64, u64)> {
+        let prefix = self.receipts.get(..usize::try_from(transaction).ok()?)?;
+        let mut bought = 0;
+        let mut sold = 0;
+        for receipt in prefix {
+            let (location, id, side) = match receipt.event {
+                Event::BoughtFood { site, .. } => (site, CommodityId::Food, super::TradeSide::Buy),
+                Event::SoldFood { site, .. } => (site, CommodityId::Food, super::TradeSide::Sell),
+                Event::BoughtCommodity {
+                    site, commodity, ..
+                } => (site, commodity, super::TradeSide::Buy),
+                Event::SoldCommodity {
+                    site, commodity, ..
+                } => (site, commodity, super::TradeSide::Sell),
+                Event::Refuelled { .. } | Event::OrbitalRefuelled { .. } => continue,
+            };
+            if location == site && id == commodity {
+                match side {
+                    super::TradeSide::Buy => bought += u64::from(receipt.quantity),
+                    super::TradeSide::Sell => sold += u64::from(receipt.quantity),
+                }
+            }
+        }
+        Some((bought, sold))
+    }
+
+    pub(crate) fn cargo_mass_events(&self) -> Vec<(u64, i32)> {
         self.receipts
             .iter()
             .filter_map(|r| {
@@ -43,7 +83,8 @@ impl StationMarkets {
                     Event::SoldCommodity { commodity, .. } => (commodity, -1),
                     Event::Refuelled { .. } | Event::OrbitalRefuelled { .. } => return None,
                 };
-                (commodity.unit() == super::CargoUnit::Tonne).then_some((r.revision, delta))
+                (commodity.unit() == super::CargoUnit::Tonne)
+                    .then_some((r.revision, delta * i32::from(r.quantity)))
             })
             .collect()
     }
@@ -140,7 +181,7 @@ impl StationMarkets {
             {
                 return Err(invalid);
             }
-            self.replay_receipt(receipt.event, &mut replay, &mut held)?;
+            self.replay_receipt(*receipt, &mut replay, &mut held)?;
             previous = receipt.revision;
         }
         if replay.bought != self.data.bought
@@ -158,11 +199,17 @@ impl StationMarkets {
     }
     fn replay_receipt(
         &self,
-        event: Event,
+        receipt: Receipt,
         replay: &mut MarketData,
         held: &mut [u64; 17],
     ) -> Result<(), SaveError> {
         let invalid = INVALID_RECEIPT_PREFIX;
+        let Receipt {
+            event, quantity, ..
+        } = receipt;
+        if quantity == 0 || quantity > crate::medusa_tuning::SINGULARITY_TONNES {
+            return Err(invalid);
+        }
         if let Event::OrbitalRefuelled { berth, tick, .. } = event
             && (berth.owner().seed() != self.data.owner
                 || berth.origin() != DockOrigin::PhysicalEntry
@@ -197,7 +244,8 @@ impl StationMarkets {
                 paid_tenths,
                 ..
             } => {
-                if added_fuel_tenths > crate::navigation::MAX_FUEL_CAPACITY
+                if quantity != 1
+                    || added_fuel_tenths > crate::navigation::MAX_FUEL_CAPACITY
                     || paid_tenths != u32::from(added_fuel_tenths) * FUEL_PRICE_TENTHS
                 {
                     return Err(invalid);
@@ -215,22 +263,21 @@ impl StationMarkets {
         }
         let held = &mut held[commodity.index()];
         *held = if bought {
-            held.checked_add(1)
+            held.checked_add(u64::from(quantity))
         } else {
-            held.checked_sub(1)
+            held.checked_sub(u64::from(quantity))
         }
         .ok_or(invalid)?;
         let quote = self.commodity_quote(site, commodity);
-        if amount
-            != if bought {
-                quote.ask_tenths
-            } else {
-                quote.bid_tenths
-            }
-        {
+        let unit_price = if bought {
+            quote.ask_tenths
+        } else {
+            quote.bid_tenths
+        };
+        if Some(amount) != unit_price.checked_mul(u32::from(quantity)) {
             return Err(invalid);
         }
-        record_accounting(replay, event).map_err(|_| invalid)
+        record_quantity(replay, event, quantity).map_err(|_| invalid)
     }
     pub(super) fn encode_receipts(&self, w: &mut Writer) {
         w.u32(self.receipts.len() as u32);
@@ -281,7 +328,10 @@ impl StationMarkets {
                     continue;
                 }
             };
-            w.u8(tag);
+            w.u8(if r.quantity == 1 { tag } else { tag | 0x80 });
+            if r.quantity != 1 {
+                w.u16(r.quantity);
+            }
             w.u8(site.index() as u8);
             w.u8(commodity.index() as u8);
             w.u32(amount);
@@ -296,7 +346,17 @@ impl StationMarkets {
         let mut receipts = Vec::new();
         for _ in 0..count {
             let revision = r.u64()?;
-            let tag = r.u8()?;
+            let encoded_tag = r.u8()?;
+            let tag = encoded_tag & 0x7f;
+            let quantity = if encoded_tag & 0x80 != 0 {
+                let quantity = r.u16()?;
+                if tag > 3 || !(2..=crate::medusa_tuning::SINGULARITY_TONNES).contains(&quantity) {
+                    return Err(SaveError::InvalidEncoding);
+                }
+                quantity
+            } else {
+                1
+            };
             if tag == 5 {
                 let event = Event::OrbitalRefuelled {
                     berth: DockContext::decode_save(r)?,
@@ -304,7 +364,11 @@ impl StationMarkets {
                     added_fuel_tenths: r.u16()?,
                     paid_tenths: r.u32()?,
                 };
-                receipts.push(Receipt { revision, event });
+                receipts.push(Receipt {
+                    revision,
+                    event,
+                    quantity,
+                });
                 continue;
             }
             let site = match r.u8()? {
@@ -346,7 +410,11 @@ impl StationMarkets {
                 },
                 _ => return Err(SaveError::InvalidEncoding),
             };
-            receipts.push(Receipt { revision, event });
+            receipts.push(Receipt {
+                revision,
+                event,
+                quantity,
+            });
         }
         Ok(receipts)
     }

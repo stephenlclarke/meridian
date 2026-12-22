@@ -67,7 +67,8 @@ impl Capture {
             p.y - pose.position.y,
             p.z - pose.position.z,
         ));
-        let (max, _, pitch, yaw, roll) = w.hull_at_visit(self.scene.visit).flight_rates();
+        let (max, _, pitch, yaw, roll) =
+            w.flight_dynamics_at_visit(self.scene.visit).flight_rates();
         if !(0.0..=max).contains(&self.speed)
             || self.controls.iter().any(|v| !(-1.0..=1.0).contains(v))
         {

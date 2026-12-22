@@ -257,6 +257,27 @@ impl OriginalStationData {
             .iter()
             .map(move |&v| pose.system_point(v))
     }
+    /// Sample actual surface triangles for an aim solution when the hull origin lies in a gap.
+    pub(crate) fn npc_aim_points(&self, pose: RigidPose) -> impl Iterator<Item = Vec3> + '_ {
+        let hull = &self.npc_geometry().hull;
+        let stride = hull.faces.len().div_ceil(8).max(1);
+        std::iter::once(pose.position).chain(hull.faces.iter().step_by(stride).filter_map(
+            move |face| {
+                let &[a, b, c, ..] = face.as_slice() else {
+                    return None;
+                };
+                Some(
+                    pose.system_point(
+                        hull.vertices[a]
+                            .add(hull.vertices[b])
+                            .add(hull.vertices[c])
+                            .scale(1.0 / 3.0),
+                    ),
+                )
+            },
+        ))
+    }
+
     pub(crate) fn player_npc_clearance(&self) -> f64 {
         self.player_clearance_radius() + self.npc_geometry().player_clearance_radius()
     }

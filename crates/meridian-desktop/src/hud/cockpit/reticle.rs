@@ -44,7 +44,7 @@ impl Sight {
             OrdinaryWeapon::FrontPulseLaser => Self::Pulse,
             OrdinaryWeapon::FrontBeamLaser => Self::Beam,
             OrdinaryWeapon::FrontMilitaryLaser => Self::Military,
-            OrdinaryWeapon::FrontNavalLaser => Self::Naval,
+            OrdinaryWeapon::FrontNavalLaser | OrdinaryWeapon::AlienLaser => Self::Naval,
             OrdinaryWeapon::FrontMiningLaser => Self::Mining,
             OrdinaryWeapon::StandardMissile => return None,
         })

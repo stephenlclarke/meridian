@@ -112,6 +112,8 @@ pub struct PulseShot {
     pub direction: Vec3,
     pub end: Vec3,
     pub contact: PulseContact,
+    /// Presentation only, for the other rays of the same Alien discharge.
+    pub additional_ends: [Option<Vec3>; 3],
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PulseLaserSnapshot {
@@ -734,6 +736,11 @@ impl World {
         let pose = flight_pose(self.state.position, self.state.orientation)
             .ok_or(FireError::InvalidGeometry)?;
         let pose = facing.laser_ray(pose);
+        if weapon == super::OrdinaryWeapon::AlienLaser
+            && let Some(volley) = self.try_alien_volley(fitted_item_id, facing, pose)?
+        {
+            return Ok(volley);
+        }
         let origin = pose.position;
         let direction = pose.orientation.z;
         let (mut practice, contact, end_distance) = self.pulse_scene_facing(pose, facing)?;
@@ -749,12 +756,14 @@ impl World {
             direction,
             end,
             contact,
+            additional_ends: [None; 3],
         };
         let impact = self.prepare_pulse_impact(shot)?;
         let mounted_pose = self
             .laser_contact_pose(contact)
             .map(super::damage::mounted_pose);
-        let traffic = self.prepare_traffic_pulse(shot, impact.emission(), mounted_pose)?;
+        let traffic =
+            self.prepare_traffic_pulse(&self.traffic, shot, impact.emission(), mounted_pose)?;
         let mut missiles = self.missiles.clone();
         if let PulseContact::Projectile { id, .. } = contact
             && !missiles.intercept(

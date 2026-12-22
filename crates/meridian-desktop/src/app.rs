@@ -826,11 +826,20 @@ impl App {
         if menu.catalogue_open() {
             return;
         }
+        let action = menu.action();
         if !menu.reviewing {
+            if action == meridian_core::XyzzyAction::MaximumMedusa
+                && let Err(error) = self
+                    .game
+                    .world
+                    .review_xyzzy(action, self.game.world.snapshot().tick)
+            {
+                self.notice.set(error.to_string());
+                return;
+            }
             menu.reviewing = true;
             return;
         }
-        let action = menu.action();
         match self.game.xyzzy(action) {
             Ok(message) => {
                 self.notice.set(message);

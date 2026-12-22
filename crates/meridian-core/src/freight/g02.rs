@@ -205,6 +205,7 @@ fn validate_birth_ids(ids: FreshCommanderIds) -> Result<(), Error> {
 struct AccountData {
     // Reconstructed from the ordinary account’s XYZZY issue record.
     medusa: bool,
+    singularity: bool,
     owner: u64,
     hull: u64,
     revision: u64,
@@ -229,7 +230,11 @@ impl AccountData {
     fn hold_capacity(&self) -> u16 {
         if self.medusa {
             if self.equipment.owned().is_some_and(|item| item.fitted) {
-                32
+                if self.singularity {
+                    crate::medusa_tuning::SINGULARITY_TONNES
+                } else {
+                    crate::equipment::MEDUSA_EXPANDED_HOLD_TONNES
+                }
             } else {
                 22
             }
@@ -267,6 +272,7 @@ impl CommanderAccount {
         Ok(Self {
             data: AccountData {
                 medusa: false,
+                singularity: false,
                 owner: ids.owner,
                 hull: ids.hull,
                 revision: 0,
@@ -549,8 +555,8 @@ impl CommanderAccount {
         let weight = self.data.other_commodities[2]
             + 2 * self.data.other_commodities[5]
             + self.data.other_commodities[9];
-        // Valid actual SH025 accounts bound all these tonne goods by the current 92t/127t hold (maximum export weight254).
-        self.data.legal |= weight as u8;
+        // Illegal export severity saturates when a Singularity Cargo Store exceeds the ordinary range.
+        self.data.legal |= weight.min(u64::from(u8::MAX)) as u8;
     }
 
     pub(crate) fn equipment_state(&self) -> crate::equipment::State {
@@ -559,10 +565,13 @@ impl CommanderAccount {
     pub(crate) fn equipment_definition(
         &self,
     ) -> Result<crate::equipment::Definition, crate::equipment::Error> {
-        Ok(crate::equipment::definition()?.for_player(self.data.medusa))
+        Ok(crate::equipment::definition()?
+            .for_player(self.data.medusa)
+            .with_singularity(self.data.singularity))
     }
-    pub(crate) fn set_medusa(&mut self, medusa: bool) {
+    pub(crate) fn set_medusa(&mut self, medusa: bool, singularity: bool) {
         self.data.medusa = medusa;
+        self.data.singularity = medusa && singularity;
     }
     pub(crate) fn hold_capacity(&self) -> u16 {
         self.data.hold_capacity()

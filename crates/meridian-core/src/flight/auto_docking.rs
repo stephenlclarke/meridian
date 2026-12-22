@@ -1,8 +1,5 @@
 //! Fictional station assistance using only the same held controls as manual flight.
-use super::{
-    ACCELERATION, FIXED_DELTA_SECONDS, FlightInput, FlightMode, PITCH_RATE, ROLL_RATE, World,
-    YAW_RATE,
-};
+use super::{FIXED_DELTA_SECONDS, FlightInput, FlightMode, World};
 use crate::docking::Vec3;
 use crate::navigation::NavigationGrade;
 use crate::station::DISTANCE_PER_SPEED_UNIT;
@@ -200,6 +197,8 @@ impl World {
         let bearing = local.x.atan2(local.z);
         let elevation = local.y.atan2(local.x.hypot(local.z));
         let bank = -up.x.atan2(up.y);
+        let (_, acceleration, pitch_rate, yaw_rate, roll_rate) =
+            self.flight_dynamics().flight_rates();
         let control = |angle: f64, rate: f32| {
             (angle / f64::from(rate * FIXED_DELTA_SECONDS)).clamp(-1.0, 1.0) as f32
         };
@@ -211,19 +210,19 @@ impl World {
         let max_speed = if final_approach { 4.0 } else { 8.0 };
         let remaining = distance(point);
         let stopping =
-            (2.0 * f64::from(ACCELERATION) * remaining / f64::from(DISTANCE_PER_SPEED_UNIT)).sqrt();
+            (2.0 * f64::from(acceleration) * remaining / f64::from(DISTANCE_PER_SPEED_UNIT)).sqrt();
         let desired = if aligned && (final_approach || remaining >= 5.0) {
             stopping.min(max_speed) as f32
         } else {
             0.0
         };
         let throttle =
-            ((desired - self.state.speed) / (ACCELERATION * FIXED_DELTA_SECONDS)).clamp(-1.0, 1.0);
+            ((desired - self.state.speed) / (acceleration * FIXED_DELTA_SECONDS)).clamp(-1.0, 1.0);
         Some(FlightInput {
-            yaw: control(bearing, YAW_RATE),
-            pitch: control(elevation, PITCH_RATE),
+            yaw: control(bearing, yaw_rate),
+            pitch: control(elevation, pitch_rate),
             roll: if final_approach {
-                control(bank, ROLL_RATE)
+                control(bank, roll_rate)
             } else {
                 0.0
             },
@@ -302,6 +301,42 @@ mod tests {
             }
         }
         panic!("automatic docking did not complete: {:?}", world.snapshot());
+    }
+
+    #[test]
+    fn alien_impulse_auto_docks_after_a_real_banked_launch() {
+        let mut world = World::new_commander(8042).unwrap();
+        let review = world
+            .review_xyzzy(super::super::XyzzyAction::MaximumMedusa, 0)
+            .unwrap();
+        world.prepare_xyzzy(review, 0).unwrap().commit();
+        world.request_launch(world.snapshot().tick).unwrap();
+        world.step(FlightInput::default()).unwrap();
+        world
+            .step(FlightInput {
+                roll: 0.5,
+                ..FlightInput::default()
+            })
+            .unwrap();
+        world.toggle_auto_docking().unwrap();
+        for _ in 0..5000 {
+            world.step(FlightInput::default()).unwrap();
+            if let Some(dock) = world.current_dock_context() {
+                assert_eq!(dock.origin(), crate::navigation::DockOrigin::PhysicalEntry);
+                assert!(!world.auto_docking_active());
+                assert_eq!(
+                    World::from_save_bytes(&world.save_bytes().unwrap())
+                        .unwrap()
+                        .current_dock_context(),
+                    Some(dock)
+                );
+                return;
+            }
+        }
+        panic!(
+            "Medusa automatic docking did not complete: {:?}",
+            world.snapshot()
+        );
     }
 
     #[test]

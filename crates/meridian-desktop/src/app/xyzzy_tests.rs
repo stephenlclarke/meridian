@@ -63,6 +63,40 @@ fn secret_menu_requires_explicit_chord_and_confirmation_and_cancel_never_grants(
 }
 
 #[test]
+fn maximum_medusa_cabin_capacity_is_shown_before_confirmation() {
+    let directory = TestDirectory::new();
+    let mut app = app(&directory);
+    activate(&mut app);
+    let ecm = app.game.world.fitted_ecm().unwrap_or_else(|| panic!("ECM"));
+    let actions = std::iter::once(meridian_core::ModuleAction::Store { item: ecm.id }).chain(
+        std::iter::repeat_n(
+            meridian_core::ModuleAction::Purchase {
+                kind: meridian_core::ModuleKind::Cabin(meridian_core::CabinGrade::Economy),
+            },
+            3,
+        ),
+    );
+    for action in actions {
+        let tick = app.game.world.snapshot().tick;
+        let review = ok(app.game.world.review_module(action, tick));
+        ok(app.game.world.prepare_module(review, tick)).commit();
+    }
+    ok(app.game.save());
+    let file = directory.0.join("commander.meridian");
+    let before = ok(fs::read(&file));
+    menu(&mut app);
+    press(&mut app, KeyCode::Enter);
+    assert!(app.xyzzy.as_ref().is_some_and(|menu| !menu.reviewing));
+    assert!(
+        app.notice
+            .text
+            .as_deref()
+            .is_some_and(|message| message.contains("Store 1 passenger cabin"))
+    );
+    assert_eq!(ok(fs::read(&file)), before);
+}
+
+#[test]
 fn legacy_xyzzy_catalogue_is_read_only_and_returns_to_the_same_action() {
     let directory = TestDirectory::new();
     let mut app = app(&directory);
@@ -126,10 +160,10 @@ fn actual_secret_menu_publishes_clarke_real_outfit_and_visible_provenance_then_c
         .modular_equipment_snapshot()
         .unwrap_or_else(|| panic!("modules"));
     for kind in [
-        ModuleKind::NavalLaser,
+        ModuleKind::AlienLaser,
         ModuleKind::EliteEnergyUnit,
         ModuleKind::AdvancedNavigation,
-        ModuleKind::Targeting(meridian_core::equipment::TargetingTier::Military),
+        ModuleKind::AlienTargeting,
         ModuleKind::FuelScoops,
     ] {
         assert!(modules.items.iter().any(|item| item.kind == kind
@@ -170,7 +204,7 @@ fn actual_secret_menu_publishes_clarke_real_outfit_and_visible_provenance_then_c
             .equipment_snapshot()
             .unwrap_or_else(|| panic!("fit"))
             .hold_capacity_tonnes,
-        32
+        60_000
     );
     assert!(ammo.purchases.is_empty());
     assert!(app.game.lines(true, None).is_empty());
@@ -298,8 +332,12 @@ fn disposable_preview_selects_each_stock_shield_without_replacing_maximum_other_
         );
         press(&mut app, KeyCode::ArrowRight);
     }
-    press(&mut app, KeyCode::ArrowDown); // pass the explicit four-tank test row
-    press(&mut app, KeyCode::ArrowDown); // wrap to ordinary activation / maximum
+    press(&mut app, KeyCode::Escape);
+    menu(&mut app);
+    assert_eq!(
+        app.xyzzy.as_ref().map(crate::xyzzy::Menu::action),
+        Some(XyzzyAction::MaximumMedusa)
+    );
     press(&mut app, KeyCode::Enter);
     press(&mut app, KeyCode::Enter);
     assert_eq!(
@@ -309,7 +347,7 @@ fn disposable_preview_selects_each_stock_shield_without_replacing_maximum_other_
             .unwrap_or_else(|| panic!("combat"))
             .player
             .shield_grade,
-        ShieldGrade::Elite
+        ShieldGrade::Alien
     );
 }
 
@@ -828,6 +866,17 @@ fn fleet_menu_issues_medusa_to_historical_paid_emp_commander_and_cold_continues(
         meridian_core::PlayerHullKind::Medusa
     );
     assert_eq!(world.xyzzy_medusa_issue(), Some(issued));
+    assert_eq!(world.snapshot().navigation.map(|n| n.fuel_units), Some(410));
+    assert!(world.fitted_ecm().is_some());
+    let modules = world
+        .modular_equipment_snapshot()
+        .unwrap_or_else(|| panic!("equipment"));
+    assert!(
+        modules
+            .items
+            .iter()
+            .any(|item| { item.kind == ModuleKind::SalvageCutter && item.slot.is_some() })
+    );
     assert_eq!(world.commander_id(), commander);
     assert_eq!(world.credits_tenths(), cash);
     let emp = world

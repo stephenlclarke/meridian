@@ -291,6 +291,9 @@ impl Profile {
         Ok(publication_message(
             published,
             match action {
+                meridian_core::XyzzyAction::MaximumMedusa => {
+                    "Maximum Medusa outfit fitted, fuelled and saved."
+                }
                 meridian_core::XyzzyAction::ActivateMedusa => {
                     "SH171 Medusa test outfit fitted and saved."
                 }

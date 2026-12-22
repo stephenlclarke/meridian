@@ -13,7 +13,9 @@ mod persistence;
 mod quantities;
 mod traffic;
 pub(crate) use persistence::SavedServiceSummary;
-pub use quantities::{CommodityTrade, CommodityTradeEvent, MAX_TRADE_QUANTITY, TradeSide};
+pub use quantities::{
+    CommodityTrade, CommodityTradeEvent, MAX_TRADE_QUANTITY, TradeSide, trade_quantity_limit,
+};
 
 const SEEDS: &[u8] = include_bytes!("../../../assets/legacy/g01-food.markets");
 
@@ -454,7 +456,11 @@ impl StationMarkets {
 
     fn with_receipt(&self, data: MarketData, revision: u64, event: Event) -> Self {
         let mut receipts = self.receipts.clone();
-        std::sync::Arc::make_mut(&mut receipts).push(history::Receipt { revision, event });
+        std::sync::Arc::make_mut(&mut receipts).push(history::Receipt {
+            revision,
+            event,
+            quantity: 1,
+        });
         Self { data, receipts }
     }
 }
@@ -489,6 +495,10 @@ pub(crate) fn validate_service(
 }
 
 fn record_accounting(next: &mut MarketData, event: Event) -> Result<(), Error> {
+    record_quantity(next, event, 1)
+}
+
+fn record_quantity(next: &mut MarketData, event: Event, quantity: u16) -> Result<(), Error> {
     match event {
         Event::BoughtCommodity {
             site,
@@ -497,7 +507,9 @@ fn record_accounting(next: &mut MarketData, event: Event) -> Result<(), Error> {
             ..
         } => {
             let count = &mut next.other_bought[site.index()][commodity.index() - 1];
-            *count = count.checked_add(1).ok_or(Error::SequenceExhausted)?;
+            *count = count
+                .checked_add(u64::from(quantity))
+                .ok_or(Error::SequenceExhausted)?;
             next.paid_tenths = next
                 .paid_tenths
                 .checked_add(u64::from(paid_tenths))
@@ -510,7 +522,9 @@ fn record_accounting(next: &mut MarketData, event: Event) -> Result<(), Error> {
             ..
         } => {
             let count = &mut next.other_sold[site.index()][commodity.index() - 1];
-            *count = count.checked_add(1).ok_or(Error::SequenceExhausted)?;
+            *count = count
+                .checked_add(u64::from(quantity))
+                .ok_or(Error::SequenceExhausted)?;
             next.credited_tenths = next
                 .credited_tenths
                 .checked_add(u64::from(credited_tenths))
@@ -518,7 +532,9 @@ fn record_accounting(next: &mut MarketData, event: Event) -> Result<(), Error> {
         }
         Event::BoughtFood { site, paid_tenths } => {
             let count = &mut next.bought[site.index()];
-            *count = count.checked_add(1).ok_or(Error::SequenceExhausted)?;
+            *count = count
+                .checked_add(u64::from(quantity))
+                .ok_or(Error::SequenceExhausted)?;
             next.paid_tenths = next
                 .paid_tenths
                 .checked_add(u64::from(paid_tenths))
@@ -530,7 +546,9 @@ fn record_accounting(next: &mut MarketData, event: Event) -> Result<(), Error> {
             ..
         } => {
             let count = &mut next.sold[site.index()];
-            *count = count.checked_add(1).ok_or(Error::SequenceExhausted)?;
+            *count = count
+                .checked_add(u64::from(quantity))
+                .ok_or(Error::SequenceExhausted)?;
             next.credited_tenths = next
                 .credited_tenths
                 .checked_add(u64::from(credited_tenths))
@@ -604,6 +622,7 @@ fn validate_account(account: AccountProjection) -> Result<(), Error> {
             crate::equipment::EXPANDED_HOLD_TONNES,
             crate::equipment::MEDUSA_HOLD_TONNES,
             crate::equipment::MEDUSA_EXPANDED_HOLD_TONNES,
+            crate::medusa_tuning::SINGULARITY_TONNES,
         ]
         .contains(&account.hold_capacity_tonnes)
         || !valid_native_quantities(account.other_commodities, account.reserved_commodities)

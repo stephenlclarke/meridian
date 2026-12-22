@@ -36,6 +36,7 @@ fn station_shot(world: &World) -> PulseShot {
         .unwrap()
         .unwrap();
     PulseShot {
+        additional_ends: [None; 3],
         tick: world.state.tick,
         fitted_item_id: world.fitted_front_pulse().unwrap(),
         origin: pose.position,

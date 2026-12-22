@@ -12,6 +12,10 @@ PNG. It starts with its own temporary commander. The native Mac check read
 Commander Details, captured the Metal frame and verified removal of the temporary
 profile when the client closed the session.
 
+## Fully fitted Medusa
+
+At a station, open **Ctrl+Shift+X** and confirm **Activate / refit Medusa at maximum**. The preset fits the original SH171 with the Alien Warp Drive, Impulse Drive, shields, four Laser mounts, automatic targeting and a 60,000-tonne singularity hold. It fills the four auxiliary tanks and five pylons. The Equipment page separates fitted equipment, stored items and purchases. The Mac tests exercise station fitting, saved Laser fire from each mount and an actual off-axis pirate contact. The current stock scene supports one hunting pirate per system. See [Medusa alien systems](MEDUSA-ALIEN-SYSTEMS.md).
+
 ## Front Mining Laser combat control
 
 The desktop maps Shift+Z to the fitted front Mining Laser's combat command.
@@ -130,7 +134,7 @@ The desktop source uses the pilot’s position and projects the flight scene abo
 
 ## Independent laser fitting
 
-Station Equipment supports paid purchases and stored-item refits for each of the four mounts on the issued Fleet Medusa. The Peregrine supports front fitting. The selected mount supplies the weapon identity, class, damage and cooldown. Reloading a commander retains mixed fits and stored guns. The Medusa’s explicit reissue restores the Naval outfit from owned equipment. [Station fitting and flight controls](FLEET-MEDUSA-LASERS.md)
+Station Equipment supports paid purchases and stored-item refits for each of the four mounts on the issued Fleet Medusa. The Peregrine supports front fitting. The selected mount supplies the weapon identity, class, damage and cooldown. Reloading a commander retains mixed fits and stored guns. The default maximum outfit fits Alien Lasers. The earlier Fleet issue restores its owned Naval Lasers. [Station fitting and flight controls](FLEET-MEDUSA-LASERS.md)
 
 ## Ordinary hyperspace drive source candidate
 

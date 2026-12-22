@@ -1270,7 +1270,7 @@ impl World {
         let station_markets = StationMarkets::decode_save(r)?;
         let xyzzy = super::xyzzy::State::decode(r)?;
         let medusa = xyzzy.medusa_at(u64::MAX);
-        commander_account.set_medusa(medusa);
+        commander_account.set_medusa(medusa, xyzzy.full_medusa_at(u64::MAX));
         let station_data = if medusa {
             OriginalStationData::medusa_bundled()
         } else {
@@ -1780,11 +1780,23 @@ impl World {
                 + self.c08.active_tonnes(),
         )?;
         self.validate_saved_traffic(nav, station, markets, commerce.modular)?;
+        if markets
+            .bulk_trade_revisions()
+            .any(|revision| !self.xyzzy.full_medusa_at(revision))
+        {
+            return Err(SaveError::InvalidState(
+                "bulk trade before Singularity Store",
+            ));
+        }
         let intakes = self.cargo_intakes(commerce.modular);
         let services = markets.validate_save_with_intakes(
             nav.owner,
             account.hold_capacity(),
-            account.equipment_state().historical_capacity(),
+            if self.xyzzy.full_medusa_at(account.revision()) {
+                crate::medusa_tuning::SINGULARITY_TONNES
+            } else {
+                account.equipment_state().historical_capacity()
+            },
             if self.traffic.enabled() {
                 self.traffic.flows()
             } else {
@@ -1904,7 +1916,7 @@ impl World {
     }
 
     fn validate_saved_pose(&self, station: &OriginalStationData) -> Result<(), SaveError> {
-        validate_flight_speed(&self.state, self.player_hull_kind().flight_rates().0)?;
+        validate_flight_speed(&self.state, self.flight_dynamics().flight_rates().0)?;
         if self.celestial_snapshot().is_some_and(|scene| {
             [scene.planet, scene.sun].into_iter().any(|body| {
                 body.blocks_motion(
@@ -2237,6 +2249,12 @@ pub(super) fn read_flight(r: &mut Reader<'_>, version: u16) -> Result<Snapshot, 
 }
 pub(super) fn validate_flight(world: &World, s: &Snapshot) -> Result<(), SaveError> {
     let maximum = if world
+        .xyzzy
+        .first_alien_outfit()
+        .is_some_and(|(_, tick)| s.tick > tick)
+    {
+        crate::medusa_tuning::IMPULSE_RATES.0
+    } else if world
         .xyzzy_medusa_issue()
         .is_some_and(|(_, tick, _)| s.tick > tick)
     {

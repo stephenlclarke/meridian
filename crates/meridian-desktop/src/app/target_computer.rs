@@ -189,6 +189,7 @@ mod tests {
             tracked_fragment: None,
             identity: TargetIdentity::Work(WorkTargetId::Asteroid(rock.id)),
             tier: Some(TargetingTier::Docking),
+            alien_hardware: false,
             filter: TargetFilter::All,
             mode: TargetMode::Work(WorkTargetRole::RockHold),
             guidance: "Rock guidance",

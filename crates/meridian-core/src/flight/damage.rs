@@ -16,6 +16,7 @@ const MAX_EVENTS: usize = MAX_SAVE_BYTES / 9;
 const CONTACT_HISTORY: u16 = 1 << 15;
 // The original right Naval contact tag collided with the front Pulse tag.
 const RIGHT_NAVAL_CONTACT: u8 = 142;
+const ALIEN_DIRECTED: u8 = 152;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
     Berth,
@@ -26,13 +27,18 @@ enum Kind {
     FacingLaser(super::FlightView, super::OrdinaryWeapon),
     MountedContact(super::FlightView, super::OrdinaryWeapon, [u32; 7]),
     UtilityStrike(super::FlightView, super::OrdinaryWeapon),
+    AlienDirected(super::FlightView, [u32; 7], bool),
     Mining(u8),
 }
 impl Kind {
     fn records_laser(self) -> bool {
         matches!(
             self,
-            Self::Pulse | Self::Laser(_) | Self::FacingLaser(..) | Self::MountedContact(..)
+            Self::Pulse
+                | Self::Laser(_)
+                | Self::FacingLaser(..)
+                | Self::MountedContact(..)
+                | Self::AlienDirected(..)
         )
     }
     fn is_berth(self) -> bool {
@@ -53,6 +59,7 @@ pub(super) struct State {
 }
 struct LaserSpend {
     utility: bool,
+    alien_salvo: Option<u64>,
     mounted_pose: Option<[u32; 7]>,
     legacy_contact: bool,
     facing: super::FlightView,
@@ -130,10 +137,45 @@ impl State {
         self.append(clock, kind)
             .map_err(|()| FireError::SequenceExhausted)
     }
+    pub(super) fn alien_directed(
+        &self,
+        clock: u64,
+        facing: super::FlightView,
+        pose: super::Snapshot,
+        followup: bool,
+    ) -> Result<Self, FireError> {
+        if !self.enabled {
+            return Err(FireError::NoFittedFrontLaser);
+        }
+        self.append(
+            clock,
+            Kind::AlienDirected(facing, mounted_pose(pose), followup),
+        )
+        .map_err(|()| FireError::SequenceExhausted)
+    }
     pub(super) fn has_rapid_spend(&self) -> bool {
         self.events.iter().any(|event| {
-            matches!(event.kind, Kind::Laser(weapon) | Kind::FacingLaser(_, weapon) | Kind::MountedContact(_, weapon, _) | Kind::UtilityStrike(_, weapon) if weapon.cooldown_ticks() == 6)
+            matches!(event.kind, Kind::Laser(weapon) | Kind::FacingLaser(_, weapon) | Kind::MountedContact(_, weapon, _) | Kind::UtilityStrike(_, weapon) if weapon.cooldown_ticks() < super::weapons::PULSE_COOLDOWN_TICKS)
+                || matches!(event.kind, Kind::AlienDirected(..))
         })
+    }
+    pub(super) fn alien_emission_allowance(&self) -> (bool, u64) {
+        let mut alien = false;
+        let mut followups = 0;
+        for event in self.events.iter() {
+            match event.kind {
+                Kind::AlienDirected(_, _, followup) => {
+                    alien = true;
+                    followups += u64::from(followup);
+                }
+                Kind::Laser(super::OrdinaryWeapon::AlienLaser)
+                | Kind::FacingLaser(_, super::OrdinaryWeapon::AlienLaser)
+                | Kind::MountedContact(_, super::OrdinaryWeapon::AlienLaser, _)
+                | Kind::UtilityStrike(_, super::OrdinaryWeapon::AlienLaser) => alien = true,
+                _ => {}
+            }
+        }
+        (alien, followups)
     }
     pub(super) fn quiet_since(&self, tick: u64, anchor: u64, physical: u64) -> bool {
         let Some(elapsed) = tick.checked_sub(anchor) else {
@@ -235,6 +277,13 @@ impl State {
                 Kind::EcmCancelledBerth => 7,
                 Kind::EcmLocalFlight => 8,
                 Kind::Pulse => 1,
+                Kind::UtilityStrike(view, super::OrdinaryWeapon::AlienLaser) => {
+                    if view == super::FlightView::Front {
+                        148
+                    } else {
+                        view.integral_tag(149)
+                    }
+                }
                 Kind::UtilityStrike(view, weapon) => {
                     96 + 4 * weapon.tag()
                         + if view == super::FlightView::Front {
@@ -243,12 +292,28 @@ impl State {
                             view.integral_tag(1)
                         }
                 }
+                Kind::Laser(super::OrdinaryWeapon::AlienLaser) => 9,
                 Kind::Laser(weapon) => weapon.tag() + 1,
                 // Keep the original three Naval tags for saves from the first hull issue.
                 Kind::FacingLaser(view, super::OrdinaryWeapon::FrontNavalLaser) => {
                     view.integral_tag(64)
                 }
                 Kind::FacingLaser(view, weapon) => view.integral_tag(67 + 3 * weapon.tag()),
+                Kind::AlienDirected(view, _, followup) => {
+                    let base = ALIEN_DIRECTED + 4 * u8::from(followup);
+                    if view == super::FlightView::Front {
+                        base
+                    } else {
+                        view.integral_tag(base + 1)
+                    }
+                }
+                Kind::MountedContact(view, super::OrdinaryWeapon::AlienLaser, _) => {
+                    if view == super::FlightView::Front {
+                        144
+                    } else {
+                        view.integral_tag(145)
+                    }
+                }
                 Kind::MountedContact(
                     super::FlightView::Right,
                     super::OrdinaryWeapon::FrontNavalLaser,
@@ -258,7 +323,7 @@ impl State {
                 Kind::MountedContact(view, weapon, _) => view.integral_tag(120 + 3 * weapon.tag()),
                 Kind::Mining(body) => 32 + body,
             });
-            if let Kind::MountedContact(_, _, bits) = event.kind {
+            if let Kind::MountedContact(_, _, bits) | Kind::AlienDirected(_, bits, _) = event.kind {
                 for word in bits {
                     w.u32(word);
                 }
@@ -293,6 +358,7 @@ impl State {
                 1 => Kind::Pulse,
                 7 if version >= 17 => Kind::EcmCancelledBerth,
                 8 if version >= 17 => Kind::EcmLocalFlight,
+                9 if version >= 17 => Kind::Laser(super::OrdinaryWeapon::AlienLaser),
                 tag @ 3..=6 if version >= 16 => {
                     Kind::Laser(super::OrdinaryWeapon::from_tag(tag - 1)?)
                 }
@@ -300,7 +366,7 @@ impl State {
                     super::medusa_lasers::INTEGRAL[usize::from(tag - 64)],
                     super::OrdinaryWeapon::FrontNavalLaser,
                 ),
-                tag @ (67..=69 | 73..=81) if version >= 17 => {
+                tag @ (67..=69 | 73..=81 | 85..=87) if version >= 17 => {
                     let offset = tag - 67;
                     Kind::FacingLaser(
                         super::medusa_lasers::INTEGRAL[usize::from(offset % 3)],
@@ -341,6 +407,25 @@ impl State {
                         super::OrdinaryWeapon::from_tag(weapon)?,
                         r.array(|r| r.u32())?,
                     )
+                }
+                tag @ 144..=159
+                    if version >= 17
+                        && ((148..=151).contains(&tag)
+                            || contact_history && index >= legacy_contact_events) =>
+                {
+                    let face = match tag % 4 {
+                        0 => super::FlightView::Front,
+                        i => super::medusa_lasers::INTEGRAL[usize::from(i - 1)],
+                    };
+                    match tag {
+                        144..=147 => Kind::MountedContact(
+                            face,
+                            super::OrdinaryWeapon::AlienLaser,
+                            r.array(|r| r.u32())?,
+                        ),
+                        148..=151 => Kind::UtilityStrike(face, super::OrdinaryWeapon::AlienLaser),
+                        _ => Kind::AlienDirected(face, r.array(|r| r.u32())?, tag >= 156),
+                    }
                 }
                 tag @ 32..=43 if version >= 16 => Kind::Mining(tag - 32),
                 _ => return Err(INVALID),
@@ -456,15 +541,33 @@ impl State {
         let mut next_emission = 1;
         let mut prior = 0;
         let mut previous_launch = false;
+        let mut volley = None;
         let mut mining_count = 0_usize;
         let mut berths = 1_u64;
         let mut events = Vec::with_capacity(self.events.len() + 128);
         let mut lasers = Vec::new();
         for (index, event) in self.events.iter().enumerate() {
+            let followup = matches!(event.kind, Kind::AlienDirected(_, _, true));
+            if let Kind::AlienDirected(facing, pose, continued) = event.kind {
+                let count = match (continued, volley) {
+                    (false, _) => 1,
+                    (true, Some((at, opening_facing, opening_pose, count)))
+                        if (at, opening_facing, opening_pose) == (event.clock, facing, pose)
+                            && count < crate::medusa_tuning::ALIEN_TARGET_LIMIT =>
+                    {
+                        count + 1
+                    }
+                    _ => return Err(INVALID),
+                };
+                volley = Some((event.clock, facing, pose, count));
+            } else {
+                volley = None;
+            }
             if event.clock < prior
                 || event.clock == 0
                 || event.clock > end
                 || (event.clock == prior
+                    && !followup
                     && (!previous_launch
                         || event.kind.is_berth()
                         || event.kind == Kind::EcmLocalFlight))
@@ -481,7 +584,11 @@ impl State {
                 events.push((event.clock, 0, 0, Effect::Berth));
                 continue;
             }
-            next_emission = merge_missile_emissions(&mut missiles, next_emission, event.clock)?;
+            let emission = merge_missile_emissions(&mut missiles, next_emission, event.clock)?;
+            if followup && emission != next_emission {
+                return Err(INVALID);
+            }
+            next_emission = emission;
             let effect = match event.kind {
                 Kind::Mining(body) => {
                     let hit = world.mining.strokes().get(mining_count).ok_or(INVALID)?;
@@ -504,6 +611,9 @@ impl State {
                         Kind::FacingLaser(facing, weapon)
                         | Kind::MountedContact(facing, weapon, _)
                         | Kind::UtilityStrike(facing, weapon) => (facing, weapon),
+                        Kind::AlienDirected(facing, _, _) => {
+                            (facing, super::OrdinaryWeapon::AlienLaser)
+                        }
                         _ => return Err(INVALID),
                     };
                     let fitted = world
@@ -513,12 +623,32 @@ impl State {
                     if super::OrdinaryWeapon::from_module(fitted.kind) != Some(weapon) {
                         return Err(INVALID);
                     }
+                    let alien_salvo = if matches!(kind, Kind::AlienDirected(..)) {
+                        if !world.modular.alien_targeting_at_clock(
+                            world,
+                            event.clock,
+                            next_emission,
+                        ) {
+                            return Err(INVALID);
+                        }
+                        let (_, _, _, count) = volley.ok_or(INVALID)?;
+                        Some(
+                            next_emission
+                                .checked_sub((count - 1) as u64)
+                                .ok_or(INVALID)?,
+                        )
+                    } else {
+                        None
+                    };
                     let mounted_pose = match kind {
-                        Kind::MountedContact(_, _, bits) => Some(bits),
+                        Kind::MountedContact(_, _, bits) | Kind::AlienDirected(_, bits, _) => {
+                            Some(bits)
+                        }
                         _ => None,
                     };
                     lasers.push(LaserSpend {
                         utility: matches!(kind, Kind::UtilityStrike(..)),
+                        alien_salvo,
                         mounted_pose,
                         legacy_contact: index < self.legacy_contact_events,
                         facing,
@@ -527,7 +657,11 @@ impl State {
                         weapon,
                         item: fitted.id,
                     });
-                    Effect::Laser(weapon)
+                    if followup {
+                        Effect::AlienFollowup
+                    } else {
+                        Effect::Laser(weapon)
+                    }
                 }
             };
             next_emission += 1;
@@ -658,7 +792,11 @@ impl State {
         if let Some(clock) = world.solar.fatal_clock() {
             if clock != end
                 || events.iter().any(|&(at, _, _, effect)| {
-                    at == clock && matches!(effect, Effect::Laser(_) | Effect::Mining)
+                    at == clock
+                        && matches!(
+                            effect,
+                            Effect::Laser(_) | Effect::AlienFollowup | Effect::Mining
+                        )
                 })
             {
                 return Err(INVALID);
@@ -875,6 +1013,7 @@ impl LaserReceipts<'_> {
         for (emission, receipt, pose) in self.world.missiles.laser_interceptions() {
             let shot = self.spend(emission)?;
             if shot.item != receipt.fitted_item_id
+                || shot.alien_salvo.is_some()
                 || !checked_mounted_ray(shot, pose, receipt.origin, receipt.direction)
                 || shot.clock > receipt.tick
                 || self.end.checked_sub(shot.clock).ok_or(INVALID)?
@@ -966,7 +1105,9 @@ impl LaserReceipts<'_> {
         for hit in self.ordinary_hits() {
             if hit.weapon.is_laser() {
                 let shot = self.spend(hit.emission)?;
-                if (shot.clock, shot.weapon, shot.item) != (hit.physical_tick, hit.weapon, hit.item)
+                if shot.alien_salvo.is_some()
+                    || (shot.clock, shot.weapon, shot.item)
+                        != (hit.physical_tick, hit.weapon, hit.item)
                 {
                     return Err(INVALID);
                 }
@@ -976,6 +1117,7 @@ impl LaserReceipts<'_> {
     }
 
     fn traffic_contacts(&self, mounted_contacts: &mut BTreeSet<u64>) -> Result<(), SaveError> {
+        let mut salvos = BTreeMap::new();
         for (beam, item, emission) in self.player_beams() {
             let shot = self.spend(emission)?;
             let elapsed = self
@@ -985,6 +1127,18 @@ impl LaserReceipts<'_> {
                 .checked_sub(beam.world_tick)
                 .ok_or(INVALID)?;
             let since_shot = self.end.checked_sub(shot.clock).ok_or(INVALID)?;
+            if let Some(salvo) = shot.alien_salvo {
+                let (tick, targets) = salvos
+                    .entry(salvo)
+                    .or_insert_with(|| (beam.world_tick, Vec::new()));
+                self.world
+                    .traffic
+                    .validate_directed_fire_target(beam, emission)?;
+                if *tick != beam.world_tick || targets.contains(&beam.victim) {
+                    return Err(INVALID);
+                }
+                targets.push(beam.victim);
+            }
             if (shot.weapon, shot.item) != (beam.weapon, item)
                 || !checked_mounted_ray(shot, beam.mounted_pose, beam.origin, beam.direction)
                 || shot.clock > beam.world_tick
@@ -996,12 +1150,21 @@ impl LaserReceipts<'_> {
                 return Err(INVALID);
             }
         }
-        if mounted_contacts.len()
+        if salvos
+            .values()
+            .map(|(_, targets)| targets.len())
+            .sum::<usize>()
             != self
                 .lasers
                 .iter()
-                .filter(|shot| shot.mounted_pose.is_some())
+                .filter(|shot| shot.alien_salvo.is_some())
                 .count()
+            || mounted_contacts.len()
+                != self
+                    .lasers
+                    .iter()
+                    .filter(|shot| shot.mounted_pose.is_some())
+                    .count()
         {
             return Err(INVALID);
         }
@@ -1020,7 +1183,12 @@ fn checked_mounted_ray(
             let [x, y, z, qx, qy, qz, qw] = spend_pose.map(f32::from_bits);
             super::flight_pose([x, y, z], [qx, qy, qz, qw]).is_some_and(|body| {
                 let ray = spend.facing.laser_ray(body);
-                (ray.position, ray.orientation.z) == (origin, direction)
+                ray.position == origin
+                    && if spend.alien_salvo.is_some() {
+                        super::alien_weapons::within_sight(ray.orientation.z, direction)
+                    } else {
+                        ray.orientation.z == direction
+                    }
             })
         }
         (None, None) => spend.legacy_contact,
@@ -1058,6 +1226,7 @@ enum Effect {
     Berth,
     ShieldFit(ShieldGrade),
     Laser(super::OrdinaryWeapon),
+    AlienFollowup,
     Recharge(u16),
     Mining,
     Hit { front: bool, damage: u16 },
@@ -1103,6 +1272,7 @@ fn replay(events: &[ResourceEvent], end: u64) -> Result<Pools, SaveError> {
                     .prepare_laser_discharge(weapon)
                     .map_err(|_| INVALID)?;
             }
+            Effect::AlienFollowup => {}
             Effect::Recharge(rate) => recharge = rate,
             Effect::Mining => {
                 pools.pulse = pools
@@ -1198,6 +1368,32 @@ fn mounted_contact_tags_keep_every_laser_and_facing_distinct() {
             );
             assert!(reader.finished());
         }
+    }
+}
+
+#[test]
+fn directed_fire_requires_a_traffic_receipt_even_when_the_mounted_contact_is_counted() {
+    let world = World::new_commander(14408).unwrap_or_else(|error| panic!("{error:?}"));
+    let mut shot = LaserSpend {
+        utility: false,
+        alien_salvo: None,
+        mounted_pose: Some([0; 7]),
+        legacy_contact: false,
+        facing: super::FlightView::Front,
+        emission: 1,
+        clock: 1,
+        weapon: super::OrdinaryWeapon::AlienLaser,
+        item: 2,
+    };
+    let mut mounted = BTreeSet::from([shot.emission]);
+    for (salvo, expected) in [(None, Ok(())), (Some(1), Err(INVALID))] {
+        shot.alien_salvo = salvo;
+        let replay = LaserReceipts {
+            world: &world,
+            end: 1,
+            lasers: std::slice::from_ref(&shot),
+        };
+        assert_eq!(replay.traffic_contacts(&mut mounted), expected);
     }
 }
 

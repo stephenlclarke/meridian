@@ -68,7 +68,7 @@ impl World {
         // its two boresight samples. 3 m covers a receiver's full face diagonal
         // during the step; 10.29 m is one maximum ordinary ship step.
         let sight_padding = 3.0
-            + f64::from(self.player_hull_kind().flight_rates().0)
+            + f64::from(self.flight_dynamics().flight_rates().0)
                 * f64::from(crate::station::DISTANCE_PER_SPEED_UNIT)
                 / 60.0;
         if !self.traffic.player_motion_clear(
@@ -172,7 +172,7 @@ impl World {
         };
         if !sight_interval(
             fixture,
-            self.player_hull_kind(),
+            self.flight_dynamics(),
             a.player,
             b.player,
             a.reading,
@@ -242,7 +242,7 @@ impl World {
 
 pub(super) fn sight_interval(
     fixture: super::CharterApparatus,
-    hull: crate::PlayerHullKind,
+    hull: crate::flight::FlightDynamics,
     before: RigidPose,
     after: RigidPose,
     reading: CharterReceiverReading,

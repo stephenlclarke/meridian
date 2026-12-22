@@ -355,6 +355,7 @@ fn beam_tick_lifetime_and_player_pulse_identity_never_replay_future_or_old_recei
         emission: 1,
     };
     let pulse = PulseShot {
+        additional_ends: [None; 3],
         tick: beam.world_tick,
         fitted_item_id: 12004,
         origin: beam.origin,
@@ -642,6 +643,7 @@ fn incoming_segment_tie_keeps_separate_player_pulse_and_retains_one_traffic_segm
     let beam = scene.last_beam.unwrap_or_else(|| panic!("beam"));
     // This is a labelled presentation-only duplicate fixture, not a World damage grant.
     let pulse = PulseShot {
+        additional_ends: [None; 3],
         tick: beam.world_tick,
         fitted_item_id: 12003,
         origin: beam.origin,

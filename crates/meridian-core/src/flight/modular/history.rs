@@ -291,10 +291,27 @@ fn berth_offset(
 
 #[derive(Clone, Copy)]
 enum Change {
-    Cargo(i16),
+    Cargo(i32),
     Freight(i16),
     Bay(u64),
     Fit(u16, u16, bool),
+}
+
+impl World {
+    pub(in crate::flight) fn mission_cargo_mass_events(
+        &self,
+    ) -> impl Iterator<Item = (u64, i16)> + '_ {
+        self.cold_chain
+            .mass_events()
+            .chain(self.seeds.mass_events())
+            .chain(self.repair_loop.mass_events())
+            .chain(self.field_relief.mass_events())
+            .chain(self.record_recovery.mass_events())
+            .chain(self.extraction.iter().flat_map(|s| s.mass_events()))
+            .chain(self.pell.iter().flat_map(|s| s.mass_events()))
+            .chain(self.isolation.iter().flat_map(|s| s.mass_events()))
+            .chain(self.c08.mass_events())
+    }
 }
 
 impl State {
@@ -436,7 +453,7 @@ impl State {
         let old_freight = self
             .history
             .collect_freight_changes(freight, anchor, &mut changes)?;
-        cargo = cargo.checked_add(old_freight).ok_or(INVALID)?;
+        cargo = cargo.checked_add(i32::from(old_freight)).ok_or(INVALID)?;
         let (mut fitted_units, mut cabin_mass) = self.collect_fit_changes(
             world,
             first.dock.owner().seed(),
@@ -466,7 +483,9 @@ impl State {
             cabin_mass,
             fitted_units,
             bay_sequence,
-            stock.for_player(world.xyzzy.medusa_at(anchor.revision)),
+            stock
+                .for_player(world.xyzzy.medusa_at(anchor.revision))
+                .with_singularity(world.xyzzy.full_medusa_at(anchor.revision)),
             &intervals,
         )?;
         let mut bonded_active = false;
@@ -480,7 +499,7 @@ impl State {
                 Some(Change::Cargo(delta)) => cargo = cargo.checked_add(delta).ok_or(INVALID)?,
                 Some(Change::Bay(sequence)) => bay_sequence = sequence,
                 Some(Change::Freight(delta)) => {
-                    cargo = cargo.checked_add(delta).ok_or(INVALID)?;
+                    cargo = cargo.checked_add(i32::from(delta)).ok_or(INVALID)?;
                     freight_mass = freight_mass.checked_add(delta).ok_or(INVALID)?;
                 }
                 Some(Change::Fit(units, mass, bonded)) => {
@@ -499,7 +518,9 @@ impl State {
                 cabin_mass,
                 fitted_units,
                 bay_sequence,
-                stock.for_player(world.xyzzy.medusa_at(revision)),
+                stock
+                    .for_player(world.xyzzy.medusa_at(revision))
+                    .with_singularity(world.xyzzy.full_medusa_at(revision)),
                 &intervals,
             )?;
         }
@@ -515,8 +536,8 @@ impl State {
         markets: &StationMarkets,
         anchor_revision: u64,
         changes: &mut Vec<(u64, Change)>,
-    ) -> Result<i16, SaveError> {
-        let mut cargo = 0_i16;
+    ) -> Result<i32, SaveError> {
+        let mut cargo = 0_i32;
         for (revision, delta) in markets
             .cargo_mass_events()
             .into_iter()
@@ -524,17 +545,14 @@ impl State {
                 world
                     .cargo_intakes(self)
                     .into_iter()
-                    .filter_map(crate::station_services::CargoIntake::mass_event),
+                    .filter_map(crate::station_services::CargoIntake::mass_event)
+                    .map(|(revision, delta)| (revision, i32::from(delta))),
             )
-            .chain(world.cold_chain.mass_events())
-            .chain(world.seeds.mass_events())
-            .chain(world.repair_loop.mass_events())
-            .chain(world.field_relief.mass_events())
-            .chain(world.record_recovery.mass_events())
-            .chain(world.extraction.iter().flat_map(|s| s.mass_events()))
-            .chain(world.pell.iter().flat_map(|s| s.mass_events()))
-            .chain(world.isolation.iter().flat_map(|s| s.mass_events()))
-            .chain(world.c08.mass_events())
+            .chain(
+                world
+                    .mission_cargo_mass_events()
+                    .map(|(revision, delta)| (revision, i32::from(delta))),
+            )
         {
             if revision <= anchor_revision {
                 cargo = cargo.checked_add(delta).ok_or(INVALID)?;
@@ -557,22 +575,14 @@ impl State {
         let mut fitted_units = 0;
         let mut cabin_mass = 0;
         for event in &self.events {
-            let previous_tanks = ledger.fuel_storage_count();
-            ledger.replay(*event, &mut counters).map_err(|_| INVALID)?;
-            if ledger.fuel_storage_count() > previous_tanks
-                && world
-                    .xyzzy
-                    .authorizes_max_tanks(event.dock, event.tick, event.revision)
-            {
-                ledger.mark_test_tanks();
-            }
+            ledger.replay_with_test_tanks(world, *event, &mut counters)?;
             let units =
                 ledger
                     .fitted_units()
                     .saturating_sub(if self.passenger_aboard_at(event.revision) {
                         0
                     } else {
-                        ledger.test_tank_count()
+                        ledger.test_fit_allowance(world.xyzzy.full_medusa_at(event.revision))
                     });
             if event.revision <= anchor_revision {
                 fitted_units = units;
@@ -674,7 +684,7 @@ impl History {
 }
 
 fn check_fit(
-    cargo: i16,
+    cargo: i32,
     cabin_mass: u16,
     units: u16,
     bay_sequence: u64,
@@ -687,7 +697,7 @@ fn check_fit(
         definition.base_hold_tonnes
     };
     if cargo < 0
-        || u32::from(cabin_mass) + u32::from(cargo as u16) > u32::from(capacity)
+        || i32::from(cabin_mass) + cargo > i32::from(capacity)
         || units + u16::from(bay) > definition.equipment_units_capacity
     {
         return Err(INVALID);
@@ -697,7 +707,7 @@ fn check_fit(
 
 fn check_prefix(
     revision: u64,
-    cargo: i16,
+    cargo: i32,
     cabin_mass: u16,
     units: u16,
     bay_sequence: u64,
@@ -723,7 +733,7 @@ fn check_prefix(
     }
     let reserved = intervals.iter().any(|interval| interval.contains(revision));
     check_fit(
-        cargo.checked_add(i16::from(reserved)).ok_or(INVALID)?,
+        cargo.checked_add(i32::from(reserved)).ok_or(INVALID)?,
         cabin_mass,
         units,
         bay_sequence,

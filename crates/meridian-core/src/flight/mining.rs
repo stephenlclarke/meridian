@@ -297,7 +297,7 @@ impl World {
             .map_err(|_| MiningError::Resources)?;
         let (combat, emission) = self
             .combat
-            .reserve_mining_emission()
+            .reserve_emission()
             .map_err(|_| MiningError::Resources)?;
         let damage = self
             .damage

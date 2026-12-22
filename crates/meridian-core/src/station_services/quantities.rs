@@ -1,11 +1,20 @@
-//! One atomic ordinary trade; retain current native per-unit receipt chronology.
+//! Atomic ordinary trades and compact Singularity Store orders.
 use super::{
     AccountProjection, CommodityId, Error, Event, MarketSite, ServiceFacts, StationMarkets,
     history, validate_account, validate_service,
 };
 
-/// Maximum bounded request. Remaining receipt capacity may impose a smaller limit.
-pub const MAX_TRADE_QUANTITY: u64 = history::MAX_RECEIPTS as u64;
+/// Maximum bounded request, subject to the fitted hold, quote and market history.
+pub const MAX_TRADE_QUANTITY: u64 = crate::medusa_tuning::SINGULARITY_TONNES as u64;
+
+/// Maximum order for the current hold. Funds, stock and reservations may reduce it.
+pub fn trade_quantity_limit(hold_capacity_tonnes: u16) -> u64 {
+    if hold_capacity_tonnes == crate::medusa_tuning::SINGULARITY_TONNES {
+        MAX_TRADE_QUANTITY
+    } else {
+        history::MAX_RECEIPTS as u64
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TradeSide {
@@ -47,6 +56,11 @@ impl CommodityTradeEvent {
         if self.quantity != 1 {
             return Err(Error::InvalidAccount);
         }
+        self.receipt_event()
+    }
+
+    fn receipt_event(self) -> Result<Event, Error> {
+        let bid = u32::try_from(self.gross_tenths).map_err(|_| Error::PriceOverflow)?;
         Ok(match (self.side, self.commodity) {
             (TradeSide::Buy, CommodityId::Food) => Event::BoughtFood {
                 site: self.site,
@@ -54,7 +68,7 @@ impl CommodityTradeEvent {
             },
             (TradeSide::Sell, CommodityId::Food) => Event::SoldFood {
                 site: self.site,
-                bid_tenths: self.unit_price_tenths,
+                bid_tenths: bid,
                 credited_tenths: self.credited_tenths,
             },
             (TradeSide::Buy, commodity) => Event::BoughtCommodity {
@@ -65,7 +79,7 @@ impl CommodityTradeEvent {
             (TradeSide::Sell, commodity) => Event::SoldCommodity {
                 site: self.site,
                 commodity,
-                bid_tenths: self.unit_price_tenths,
+                bid_tenths: bid,
                 credited_tenths: self.credited_tenths,
             },
         })
@@ -86,11 +100,14 @@ impl StationMarkets {
         if trade.quantity == 0 {
             return Err(Error::ZeroQuantity);
         }
-        if trade.quantity > MAX_TRADE_QUANTITY {
+        let compact = account.hold_capacity_tonnes == crate::medusa_tuning::SINGULARITY_TONNES
+            && trade.quantity > 1;
+        if trade.quantity > trade_quantity_limit(account.hold_capacity_tonnes) {
             return Err(Error::QuantityLimit);
         }
         let count = usize::try_from(trade.quantity).map_err(|_| Error::QuantityLimit)?;
-        if count > history::MAX_RECEIPTS.saturating_sub(self.receipts.len()) {
+        let needed = if compact { 1 } else { count };
+        if needed > history::MAX_RECEIPTS.saturating_sub(self.receipts.len()) {
             return Err(Error::SequenceExhausted);
         }
         let quote = self.commodity_quote(facts.site, trade.commodity);
@@ -113,27 +130,45 @@ impl StationMarkets {
             let unit = candidate.prepare(after, Some(facts), trade.single_command())?;
             candidate.data = unit.next;
             after = unit.next_account;
+            if !compact {
+                receipts.push(history::Receipt {
+                    revision: after.revision,
+                    event: unit.event,
+                    quantity: 1,
+                });
+            }
+        }
+        let event = CommodityTradeEvent {
+            site: facts.site,
+            side: trade.side,
+            commodity: trade.commodity,
+            quantity: trade.quantity,
+            unit_price_tenths: unit_price,
+            gross_tenths: gross,
+            paid_tenths: account.credits_tenths.saturating_sub(after.credits_tenths),
+            credited_tenths: after.credits_tenths.saturating_sub(account.credits_tenths),
+        };
+        if compact {
+            // Staging still uses the exact native per-unit rules. The accepted
+            // order gets one account revision and one quantity-bearing receipt.
+            candidate.data.revision = self
+                .data
+                .revision
+                .checked_add(1)
+                .ok_or(Error::SequenceExhausted)?;
+            after.revision = account
+                .revision
+                .checked_add(1)
+                .ok_or(Error::SequenceExhausted)?;
             receipts.push(history::Receipt {
                 revision: after.revision,
-                event: unit.event,
+                event: event.receipt_event()?,
+                quantity: u16::try_from(trade.quantity).map_err(|_| Error::QuantityLimit)?,
             });
         }
         validate_account(after)?;
         candidate.receipts = std::sync::Arc::new(receipts);
-        Ok((
-            candidate,
-            after,
-            CommodityTradeEvent {
-                site: facts.site,
-                side: trade.side,
-                commodity: trade.commodity,
-                quantity: trade.quantity,
-                unit_price_tenths: unit_price,
-                gross_tenths: gross,
-                paid_tenths: account.credits_tenths.saturating_sub(after.credits_tenths),
-                credited_tenths: after.credits_tenths.saturating_sub(account.credits_tenths),
-            },
-        ))
+        Ok((candidate, after, event))
     }
 }
 
@@ -172,6 +207,62 @@ mod tests {
             facts,
             account,
         )
+    }
+
+    #[test]
+    fn singularity_orders_at_capacity_use_two_receipts_and_round_trip_through_save() {
+        use crate::save::{Reader, Writer};
+
+        let (mut market, facts, mut account) = market_fixture(MarketSite::Avenor);
+        account.hold_capacity_tonnes = crate::medusa_tuning::SINGULARITY_TONNES;
+        let opening_credits = account.credits_tenths;
+        let quote = market.commodity_quote(facts.site, CommodityId::Food);
+        let mut traffic = crate::traffic::Flows::default();
+        traffic.sold[facts.site.index()][0] = MAX_TRADE_QUANTITY - quote.stock;
+        market.data.quotes[facts.site.index()].stock = MAX_TRADE_QUANTITY;
+
+        for (side, held) in [(TradeSide::Buy, MAX_TRADE_QUANTITY), (TradeSide::Sell, 0)] {
+            let trade = CommodityTrade {
+                side,
+                commodity: CommodityId::Food,
+                quantity: MAX_TRADE_QUANTITY,
+            };
+            let (candidate, after, event) = market
+                .prepare_commodity_trade(account, facts, trade)
+                .unwrap();
+            let mut writer = Writer::new();
+            candidate.encode_save(&mut writer);
+            market = StationMarkets::decode_save(&mut Reader::new(&writer.bytes)).unwrap();
+            account = after;
+
+            let saved = market
+                .validate_save_with_traffic(
+                    account.owner,
+                    account.hold_capacity_tonnes,
+                    account.hold_capacity_tonnes,
+                    traffic,
+                )
+                .unwrap();
+            assert_eq!(saved.food, held);
+            assert_eq!(u64::from(account.food_tonnes), held);
+            assert_eq!(account.used_tonnes, u16::try_from(held).unwrap());
+            assert_eq!(saved.revision, account.revision);
+            assert_eq!(market.receipts.len() as u64, account.revision);
+            assert_eq!(event.quantity, MAX_TRADE_QUANTITY);
+        }
+        let quantity = u32::from(account.hold_capacity_tonnes);
+        assert_eq!(account.revision, 2);
+        assert_eq!(
+            market.cargo_mass_events(),
+            vec![
+                (1, i32::try_from(quantity).unwrap()),
+                (2, -i32::try_from(quantity).unwrap())
+            ]
+        );
+        assert_eq!(
+            account.credits_tenths,
+            opening_credits - quantity * (quote.ask_tenths - quote.bid_tenths)
+        );
     }
 
     #[test]

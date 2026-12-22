@@ -710,6 +710,7 @@ impl JumpJournal {
                     DriveGrade::Basic,
                     DriveGrade::Intermediate,
                     DriveGrade::Advanced,
+                    DriveGrade::Alien,
                 ]
                 .into_iter()
                 .any(|grade| grade.spool_ticks() == start.spool)

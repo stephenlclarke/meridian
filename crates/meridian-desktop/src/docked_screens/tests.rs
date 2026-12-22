@@ -942,6 +942,61 @@ fn modular_buy_fit_store_are_equivalent_review_intents_not_ui_owned_transactions
     assert_eq!(w.save_bytes().unwrap_or_else(|e| panic!("{e}")), before);
 }
 #[test]
+fn equipment_enter_and_the_visible_primary_button_review_the_selected_fit() {
+    let c = catalogue();
+    let w = world();
+    let mut panel = equipment();
+    panel.rows[0].can_buy = false;
+    panel.rows[0].can_store = false;
+    panel.rows[0].fitted = 0;
+    let mut ctx = context(&w, &c);
+    ctx.equipment = Some(&panel);
+    let mut ui = DockedScreens::new(SystemId::AVENOR, "SH025");
+    ui.open(Screen::Equipment);
+    let expected = Outcome::Request(Request::ReviewEquipment {
+        node: "fixture.shield".into(),
+        instance: Some(77),
+        slot: "shield".into(),
+        operation: EquipmentOperation::Fit,
+        option: None,
+    });
+    assert_eq!(key(&mut ui, &ctx, Key::Confirm), expected);
+    assert_eq!(click(&mut ui, &ctx, Control::Key(Key::Confirm)), expected);
+    assert_eq!(
+        key(&mut ui, &ctx, Key::PreviousSlot),
+        Outcome::Request(Request::InspectEquipmentSlot("energy".into()))
+    );
+    let view = Viewport::new(1280.0, 720.0).unwrap_or_else(|| panic!("viewport"));
+    let frame = ui.frame(&ctx, view);
+    let (systems, _, details) = view.equipment_panes();
+    let systems = systems.unwrap_or_else(|| panic!("ship systems pane"));
+    assert_eq!(
+        ui.handle(
+            Input::Scroll {
+                point: systems.centre(),
+                rows: 1
+            },
+            &frame,
+            &ctx,
+        ),
+        Outcome::Request(Request::InspectEquipmentSlot("energy".into()))
+    );
+    let frame = ui.frame(&ctx, view);
+    assert_eq!(
+        ui.handle(
+            Input::Scroll {
+                point: details.centre(),
+                rows: 1
+            },
+            &frame,
+            &ctx,
+        ),
+        Outcome::Updated
+    );
+    assert_eq!(ui.scroll, 1);
+}
+
+#[test]
 fn module_options_preserve_instance_and_slot_identity() {
     let c = catalogue();
     let w = world();

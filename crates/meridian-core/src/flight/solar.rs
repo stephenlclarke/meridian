@@ -156,12 +156,16 @@ impl MotionFrame {
     pub(super) fn pose(self) -> Option<crate::docking::RigidPose> {
         super::flight_pose(self.position, self.orientation)
     }
-    pub(super) fn advance(self, motion: Motion, hull: super::PlayerHullKind) -> Option<Self> {
+    pub(super) fn advance(
+        self,
+        motion: Motion,
+        hull: impl Into<super::FlightDynamics>,
+    ) -> Option<Self> {
         let Motion::Active(input) = motion else {
             return Some(Self { speed: 0.0, ..self });
         };
         input.validate().ok()?;
-        let (max_speed, acceleration, pitch_rate, yaw_rate, roll_rate) = hull.flight_rates();
+        let (max_speed, acceleration, pitch_rate, yaw_rate, roll_rate) = hull.into().flight_rates();
         let yaw = super::axis_rotation(1, input.yaw * yaw_rate * super::FIXED_DELTA_SECONDS);
         let pitch = super::axis_rotation(0, -input.pitch * pitch_rate * super::FIXED_DELTA_SECONDS);
         let roll = super::axis_rotation(2, input.roll * roll_rate * super::FIXED_DELTA_SECONDS);
@@ -196,7 +200,7 @@ impl MotionFrame {
             / distance.max(1.0);
         (distance / sun.radius, dot)
     }
-    fn valid(self, hull: super::PlayerHullKind) -> bool {
+    fn valid(self, hull: impl Into<super::FlightDynamics>) -> bool {
         let norm = self
             .orientation
             .iter()
@@ -204,7 +208,7 @@ impl MotionFrame {
             .sum::<f32>();
         self.position.into_iter().all(f32::is_finite)
             && self.speed.is_finite()
-            && (0.0..=hull.flight_rates().0).contains(&self.speed)
+            && (0.0..=hull.into().flight_rates().0).contains(&self.speed)
             && norm.is_finite()
             && (norm - 1.0).abs() <= 1e-5
             && crate::station::flight_pose(self.position, self.orientation).is_some()
@@ -305,7 +309,7 @@ impl Anchor {
     pub(super) fn after_input(
         self,
         input: FlightInput,
-        hull: super::PlayerHullKind,
+        hull: impl Into<super::FlightDynamics>,
     ) -> Option<Self> {
         Some(Self {
             tick: self.tick.checked_add(1)?,
@@ -508,7 +512,7 @@ impl State {
             nav.visit,
             world.combat.physical_tick(),
         );
-        if opening.frame.advance(motion, world.player_hull_kind()) != Some(after.frame)
+        if opening.frame.advance(motion, world.flight_dynamics()) != Some(after.frame)
             || opening.clock.checked_add(1) != Some(after.clock)
             || opening.tick.checked_add(1) != Some(after.tick)
         {

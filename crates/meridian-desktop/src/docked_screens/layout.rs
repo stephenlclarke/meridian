@@ -54,6 +54,25 @@ impl Viewport {
             Rect::new(b.x + left + 16.0, b.y, b.width - left - 16.0, b.height),
         )
     }
+    pub(super) fn equipment_panes(self) -> (Option<Rect>, Rect, Rect) {
+        let body = self.body();
+        if body.width < 860.0 {
+            let (items, details) = self.panes();
+            return (None, items, details);
+        }
+        let systems = (body.width * 0.25).min(310.0);
+        let items = (body.width * 0.32).min(360.0);
+        (
+            Some(Rect::new(body.x, body.y, systems, body.height)),
+            Rect::new(body.x + systems + 12.0, body.y, items, body.height),
+            Rect::new(
+                body.x + systems + items + 24.0,
+                body.y,
+                body.width - systems - items - 24.0,
+                body.height,
+            ),
+        )
+    }
     pub(super) fn rows(self, area: Rect, top: f64) -> usize {
         ((area.height - top).max(0.0) / 20.0).floor() as usize
     }

@@ -142,7 +142,6 @@ impl StationMarkets {
             return Err(invalid);
         }
         if sold > bought + intakes.len() as u128
-            || bought + sold + u128::from(self.data.refills) != u128::from(self.data.revision)
             || u128::from(self.data.refilled_units)
                 > u128::from(self.data.refills) * u128::from(crate::navigation::MAX_FUEL_CAPACITY)
             || paid != u128::from(self.data.paid_tenths)
@@ -255,6 +254,10 @@ fn validate_other_markets(
 fn possible_export_bits(normal: u128, narcotics: u128, capacity: u16) -> u8 {
     let normal = normal.min(u128::from(capacity)) as u16;
     let narcotics = narcotics.min(u128::from(capacity)) as u16;
+    let maximum = 2 * u32::from(narcotics) + u32::from(normal.min(capacity - narcotics));
+    if maximum >= u32::from(u8::MAX) {
+        return u8::MAX;
+    }
     let mut bits = 0_u8;
     for n in 0..=narcotics {
         for ordinary in 0..=normal.min(capacity - n) {

@@ -1,6 +1,6 @@
 //! Replay the original attack intent from the flight producer's accepted pilot inputs.
 use super::super::{
-    FlightMode, PlayerHullKind, Snapshot,
+    FlightDynamics, FlightMode, Snapshot,
     solar::{Motion, MotionFrame},
 };
 use super::{INVALID, Issue, Reader, SaveError, SystemId, World, Writer};
@@ -116,7 +116,7 @@ impl Sortie {
         w.u32(count);
     }
 
-    fn replay(&self, body: &mut Body, hull: PlayerHullKind, stop: u64) -> Result<(), SaveError> {
+    fn replay(&self, body: &mut Body, hull: FlightDynamics, stop: u64) -> Result<(), SaveError> {
         let mut player = self.opening;
         let mut tick = self.tick;
         for &(motion, count) in &self.motions {
@@ -228,10 +228,12 @@ impl Encounter {
                 if !(s.tick..=end).contains(&tick) {
                     return None;
                 }
-                s.replay(value, world.hull_at_visit(visit), tick).ok()?;
+                s.replay(value, world.flight_dynamics_at_visit(visit), tick)
+                    .ok()?;
                 return Some(*value);
             }
-            s.replay(value, world.hull_at_visit(s.visit), end).ok()?;
+            s.replay(value, world.flight_dynamics_at_visit(s.visit), end)
+                .ok()?;
         }
         None
     }
@@ -303,7 +305,11 @@ impl Encounter {
                 }
                 body = Some(Body::admitted(pose));
             }
-            s.replay(body.as_mut().ok_or(INVALID)?, w.hull_at_visit(s.visit), end)?;
+            s.replay(
+                body.as_mut().ok_or(INVALID)?,
+                w.flight_dynamics_at_visit(s.visit),
+                end,
+            )?;
             last = end;
             prior_visit = s.visit;
         }

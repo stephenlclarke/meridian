@@ -952,6 +952,7 @@ mod tests {
             (1.25, PulseContact::StationBlocked { distance: 1.25 }),
         ] {
             let shot = PulseShot {
+                additional_ends: [None; 3],
                 tick: snapshot.tick,
                 fitted_item_id: 1,
                 origin,

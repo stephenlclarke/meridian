@@ -575,7 +575,8 @@ impl Plan {
             .map_err(|_| INVALID)?;
         let definition = crate::equipment::definition()
             .map_err(|_| INVALID)?
-            .for_player(c.world.xyzzy.medusa_at(self.account_revision));
+            .for_player(c.world.xyzzy.medusa_at(self.account_revision))
+            .with_singularity(c.world.xyzzy.full_medusa_at(self.account_revision));
         if site(self.destination).is_none()
             || self.destination == a.dock.system()
             || !legal_tonne(self.commodity)
@@ -606,16 +607,15 @@ impl Plan {
             || self.fuel_debit > self.fuel_at_plan
             || self.account_revision > p.revision
             || self.market_revision > markets.transaction_revision()
-            || self.bought.saturating_add(self.sold) > self.market_revision
             || self.price != markets.commodity_quote(train, self.commodity).ask_tenths
             || stock_at(
                 markets,
                 &c.world.traffic,
                 self.confirmed_tick,
+                self.market_revision,
                 train,
                 self.commodity,
-                self.bought,
-                self.sold,
+                (self.bought, self.sold),
             ) != Some(self.stock)
         {
             return Err(INVALID);
@@ -667,15 +667,16 @@ fn stock_at(
     markets: &StationMarkets,
     traffic: &crate::traffic::State,
     tick: u64,
+    transaction: u64,
     site: crate::station_services::MarketSite,
     id: CommodityId,
-    bought: u64,
-    sold: u64,
+    counts: (u64, u64),
 ) -> Option<u64> {
-    let (now_bought, now_sold) = markets.commodity_counts(site, id);
-    if bought > now_bought || sold > now_sold {
+    if markets.commodity_counts_at(transaction, site, id)? != counts {
         return None;
     }
+    let (bought, sold) = counts;
+    let (now_bought, now_sold) = markets.commodity_counts(site, id);
     let si = match site {
         crate::station_services::MarketSite::Avenor => 0,
         crate::station_services::MarketSite::Renas => 1,
@@ -719,24 +720,23 @@ impl Trade {
                 > c.commerce
                     .modular
                     .fuel_capacity_at_revision(c.nav.owner, self.account_revision)?
-            || self.after.bought.saturating_add(self.after.sold) > self.transaction
             || stock_at(
                 markets,
                 &c.world.traffic,
                 self.tick,
+                self.transaction - 1,
                 site,
                 plan.commodity,
-                self.before.bought,
-                self.before.sold,
+                (self.before.bought, self.before.sold),
             ) != Some(self.before.stock)
             || stock_at(
                 markets,
                 &c.world.traffic,
                 self.tick,
+                self.transaction,
                 site,
                 plan.commodity,
-                self.after.bought,
-                self.after.sold,
+                (self.after.bought, self.after.sold),
             ) != Some(self.after.stock)
         {
             return Err(INVALID);

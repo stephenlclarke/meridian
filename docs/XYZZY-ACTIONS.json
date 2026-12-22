@@ -154,7 +154,7 @@
       "key": "max/lasers",
       "legacyBehavior": "Naval Laser on every supported combat facing.",
       "state": "PARTIAL_CORE",
-      "dependency": "The Peregrine has one front mount. The Fleet Medusa maximum outfit fits an owned Naval Laser on each of its four combat mounts. Station Equipment supports individual paid replacements and stored-item refits."
+      "dependency": "The Peregrine has one front mount. The Fleet Medusa maximum outfit fits an owned Alien Laser on each of its four combat mounts. The earlier issue uses Naval Lasers. Station Equipment supports individual paid replacements and stored-item refits."
     },
     {
       "key": "max/Fuel Scoops",
@@ -166,7 +166,7 @@
       "key": "max/E.C.M. System",
       "legacyBehavior": "ECM utility.",
       "state": "PARTIAL_CORE",
-      "dependency": "Dedicated guarded FitEcm action only, with real free ordinary mount and actual manual local standard-projectile termination; maximum full-mount refit and incoming missile interaction remain open."
+      "dependency": "FitEcm uses a free ordinary mount or the existing maximum Medusa test allowance when custody is clear. It supports manual local standard-projectile termination. Incoming NPC missile interaction remains open."
     },
     {
       "key": "max/Escape Pod",

@@ -43,6 +43,28 @@ impl PlayerHullKind {
     }
 }
 
+/// Physical drive configuration. The player hull and collision geometry stay SH171.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum FlightDynamics {
+    Stock(PlayerHullKind),
+    AlienImpulse,
+}
+
+impl FlightDynamics {
+    pub(super) const fn flight_rates(self) -> (f32, f32, f32, f32, f32) {
+        match self {
+            Self::Stock(hull) => hull.flight_rates(),
+            Self::AlienImpulse => crate::medusa_tuning::IMPULSE_RATES,
+        }
+    }
+}
+
+impl From<PlayerHullKind> for FlightDynamics {
+    fn from(hull: PlayerHullKind) -> Self {
+        Self::Stock(hull)
+    }
+}
+
 /// A non-commercial fixture fit, never issued to the ordinary commander ledger.
 /// Each cabin consumes the source's 5 t and one equipment unit. A cargo expansion
 /// consumes one equipment unit and one utility mount; no paid or quest item is granted.
@@ -100,14 +122,33 @@ impl World {
         ))
     }
 
-    pub(super) fn hull_at_visit(&self, visit: u64) -> PlayerHullKind {
+    pub(super) fn flight_dynamics(&self) -> FlightDynamics {
+        if self.xyzzy.full_medusa_at(u64::MAX) {
+            FlightDynamics::AlienImpulse
+        } else {
+            self.player_hull_kind().into()
+        }
+    }
+
+    /// Physical speed limit in the same units as the current flight snapshot.
+    pub fn maximum_flight_speed(&self) -> f32 {
+        self.flight_dynamics().flight_rates().0
+    }
+
+    pub(super) fn flight_dynamics_at_visit(&self, visit: u64) -> FlightDynamics {
         if self
+            .xyzzy
+            .first_alien_outfit()
+            .is_some_and(|(dock, _)| visit > dock.visit())
+        {
+            FlightDynamics::AlienImpulse
+        } else if self
             .xyzzy_medusa_issue()
             .is_some_and(|(dock, _, _)| visit > dock.visit())
         {
-            PlayerHullKind::Medusa
+            PlayerHullKind::Medusa.into()
         } else {
-            PlayerHullKind::Peregrine
+            PlayerHullKind::Peregrine.into()
         }
     }
 

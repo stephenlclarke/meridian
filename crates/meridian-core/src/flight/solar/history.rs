@@ -126,7 +126,7 @@ impl Anchor {
             || self.clock > self.tick
             || self.tick - self.clock > world.state.tick.checked_sub(end).ok_or(INVALID)?
             || world.jump_journal.system_at_visit(self.visit, self.tick)? != self.system
-            || !self.frame.valid(world.hull_at_visit(self.visit))
+            || !self.frame.valid(world.flight_dynamics_at_visit(self.visit))
         {
             return Err(INVALID);
         }
@@ -153,7 +153,7 @@ impl Anchor {
         let elapsed = self.clock.checked_sub(clock).ok_or(INVALID)?;
         let bound = elapsed as f64
             * f64::from(
-                world.hull_at_visit(self.visit).flight_rates().0
+                world.flight_dynamics_at_visit(self.visit).flight_rates().0
                     * super::super::FIXED_DELTA_SECONDS
                     * super::super::DISTANCE_PER_SPEED_UNIT,
             )
@@ -264,7 +264,7 @@ pub(in crate::flight) fn replay_launch_step(
         .traffic
         .validate_missile_scene(traffic, world.state.tick, data)?;
     let frame = MotionFrame::from(opening);
-    let hull = world.hull_at_visit(owner.visit);
+    let hull = world.flight_dynamics_at_visit(owner.visit);
     let (_, _, pitch_rate, yaw_rate, roll_rate) = hull.flight_rates();
     let input = motion.input();
     let attempted = frame.advance(Motion::Active(input), hull).ok_or(INVALID)?;
@@ -471,7 +471,7 @@ pub(super) fn replay_motion<'a>(
     mule: Option<&super::super::mule_renas::HistoricMuleCollider>,
     witnesses: &mut impl Iterator<Item = &'a NpcRefusal>,
 ) -> Result<MotionFrame, SaveError> {
-    let hull = world.hull_at_visit(anchor.visit);
+    let hull = world.flight_dynamics_at_visit(anchor.visit);
     let (_, _, pitch_rate, yaw_rate, roll_rate) = hull.flight_rates();
     let input = motion.input();
     let attempted = anchor
@@ -983,7 +983,7 @@ fn replay_solar_steps<'a>(
             witnesses,
         )?;
         let (ratio, nose) = next.ratio_and_nose(sun);
-        if !next.valid(world.hull_at_visit(anchor.visit))
+        if !next.valid(world.flight_dynamics_at_visit(anchor.visit))
             || !ratio.is_finite()
             || !nose.is_finite()
             || ratio <= 1.0

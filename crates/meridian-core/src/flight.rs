@@ -13,6 +13,7 @@ mod celestial;
 mod custody_rescue;
 pub use custody_rescue::RescueBody;
 mod medusa_preview;
+use medusa_preview::FlightDynamics;
 pub use medusa_preview::{MedusaPreviewFit, PlayerHullKind};
 mod solar;
 pub use solar::{SolarScoopStatus, SolarSnapshot};
@@ -144,6 +145,7 @@ pub use c08_induction::{
     CustodianFuelPurchase, InductionAction, InductionReview,
 };
 pub use profit_scan::{ProfitDestination, ProfitDetail};
+mod alien_weapons;
 mod medusa_lasers;
 mod weapons;
 pub use mission::{MissionError, MissionSnapshot, StationNpc};
@@ -807,7 +809,7 @@ impl World {
         if next.mode == FlightMode::Docked {
             return self.publish_step(next, None);
         }
-        let hull = self.player_hull_kind();
+        let hull = self.flight_dynamics();
         let (max_speed, acceleration, pitch_rate, yaw_rate, roll_rate) = hull.flight_rates();
         if !(0.0..=max_speed).contains(&self.state.speed) {
             return Err(StepError::NonFiniteState);
@@ -1455,7 +1457,7 @@ impl World {
                     && next.mode == FlightMode::Flight
                     && !arrived =>
             {
-                let (_, _, pitch, yaw, roll) = self.player_hull_kind().flight_rates();
+                let (_, _, pitch, yaw, roll) = self.flight_dynamics().flight_rates();
                 Some((
                     next.tick,
                     f64::from(

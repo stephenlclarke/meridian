@@ -20,14 +20,23 @@ impl World {
             let fit = self
                 .modular_equipment_snapshot()
                 .ok_or(MissionError::Equipment(equipment::Error::InvalidState))?;
-            if fit.utility_mounts_used >= fit.utility_mounts_capacity
-                || fit.equipment_units_used >= fit.equipment_units_capacity
+            let allowance = self
+                .maximum_medusa_fit_allowance(account)
+                .map_err(|_| MissionError::Equipment(equipment::Error::InvalidState))?;
+            if fit.utility_mounts_used.saturating_sub(allowance) >= fit.utility_mounts_capacity
+                || fit.equipment_units_used.saturating_sub(allowance)
+                    >= fit.equipment_units_capacity
             {
                 return Err(MissionError::Equipment(equipment::Error::Unavailable));
             }
         }
         Ok(())
     }
+    /// Current mount budget for a proposed shop purchase or owned bay refit.
+    pub fn cargo_bay_mount_available(&self, command: Command) -> bool {
+        self.check_cargo_mount(command).is_ok()
+    }
+
     pub fn equipment_snapshot(&self) -> Option<Snapshot> {
         let account = self.commander_account.as_ref()?;
         let projection = self.reserved_service_projection().ok()?;

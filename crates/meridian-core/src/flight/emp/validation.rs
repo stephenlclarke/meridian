@@ -402,7 +402,8 @@ impl State {
                 account
                     .equipment_definition()
                     .map_err(|_| INVALID)?
-                    .utility_mounts_capacity,
+                    .utility_mounts_capacity
+                    + modules.test_cutter_allowance(world.xyzzy.full_medusa_at(account.revision())),
             )
         {
             return Err(INVALID);

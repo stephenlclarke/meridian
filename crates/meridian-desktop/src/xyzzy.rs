@@ -23,7 +23,10 @@ pub struct Menu {
 }
 
 const ACTIONS: [(XyzzyAction, &str); 5] = [
-    (XyzzyAction::ActivateMedusa, "Activate / refit SH171 Medusa"),
+    (
+        XyzzyAction::MaximumMedusa,
+        "Activate / refit Medusa at maximum",
+    ),
     (
         XyzzyAction::MaximumSupportedHardware,
         "Refill and fit maximum equipment",
@@ -191,13 +194,16 @@ impl Menu {
                 emp.grades.power, emp.grades.capacity, emp.grades.recharge
             ));
         }
-        if let Some(tier) = world.targeting_tier() {
-            lines.push(format!("Targeting computer: {}", tier.label()));
+        if let Some(targeting) = world.fitted_targeting() {
+            lines.push(format!("Fitted targeting: {}", targeting.name()));
         }
         lines.push(
             match self.action() {
-                XyzzyAction::ActivateMedusa if snapshot.is_some_and(|s| !s.active) => {
-                    "Issue a test Medusa. First activation sets cash to 1,000,000 CR."
+                XyzzyAction::MaximumMedusa if snapshot.is_some_and(|s| !s.active) => {
+                    "Issue a fully fitted Medusa. First activation sets cash to 1,000,000 CR."
+                }
+                XyzzyAction::MaximumMedusa => {
+                    "Restore the maximum Medusa fit, fill all tanks and reload the missile rack."
                 }
                 XyzzyAction::ToggleUnlimitedFuel => "Switch between normal and unlimited fuel.",
                 XyzzyAction::FitShield(_) => {
@@ -257,7 +263,7 @@ impl Menu {
                 "Escape / B cancels a review, then closes this testing menu",
                 "Actions publish the exact save before replacing the live commander",
                 "First activation names CLARKE and SETS cash to 1,000,000 CR once",
-                "Activate / refit: SH171 Medusa, 5 missiles, 32 t hold, any berth",
+                "Maximum SH171 Medusa: alien systems, singularity hold, 5 missiles",
                 "Test shield: Left / Right chooses one grade; no paid or earned receipt",
                 "TEST MAX: separate four-tank test; active contracts and fitted ECM block it",
                 "Store test tanks to meet ordinary fitting limits before contracts",
