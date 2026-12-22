@@ -13,7 +13,7 @@ const PROTOCOL_VERSION: &str = "2025-11-25";
 const SUPPORTED_VERSIONS: [&str; 2] = [PROTOCOL_VERSION, "2025-06-18"];
 const MAX_REQUEST_BYTES: u64 = 32 * 1024;
 const QUEUED_REQUESTS: usize = 32;
-const QUEUED_REJECTIONS: usize = 256;
+const QUEUED_RESPONSES: usize = 256;
 const FRAME_TIMEOUT: Duration = Duration::from_secs(3);
 type ImageResult = Result<Vec<u8>, String>;
 
@@ -123,22 +123,32 @@ impl Inspector {
 
     pub(crate) fn start_stdio(&self) -> io::Result<()> {
         let (requests, input) = mpsc::sync_channel(QUEUED_REQUESTS);
-        let (rejections, busy) = mpsc::sync_channel(QUEUED_REJECTIONS);
+        let (responses, output) = mpsc::sync_channel(QUEUED_RESPONSES);
         let server = self.clone();
+        std::thread::Builder::new()
+            .name("meridian-mcp-output".into())
+            .spawn(move || {
+                if let Err(error) = write_responses(output, io::stdout().lock()) {
+                    eprintln!("Meridian MCP: {error}");
+                }
+                server.close();
+            })?;
+        let server = self.clone();
+        let worker_output = responses.clone();
         std::thread::Builder::new()
             .name("meridian-mcp".into())
             .spawn(move || {
-                let mut prefer_request = false;
-                let pending = std::iter::from_fn(|| {
-                    prefer_request = !prefer_request;
-                    let next = if prefer_request {
-                        input.try_recv().ok().or_else(|| busy.try_recv().ok())
-                    } else {
-                        busy.try_recv().ok().or_else(|| input.try_recv().ok())
-                    };
-                    next.or_else(|| input.recv().ok())
-                });
-                if let Err(error) = serve(pending, io::stdout().lock(), &server) {
+                let emit = |value| {
+                    let (sent, done) = mpsc::sync_channel(0);
+                    worker_output
+                        .send(Response {
+                            value,
+                            sent: Some(sent),
+                        })
+                        .map_err(io::Error::other)?;
+                    done.recv().map_err(io::Error::other)
+                };
+                if let Err(error) = serve(input, emit, &server) {
                     eprintln!("Meridian MCP: {error}");
                 }
                 server.close();
@@ -147,23 +157,8 @@ impl Inspector {
         std::thread::Builder::new()
             .name("meridian-mcp-input".into())
             .spawn(move || {
-                let mut stdin = io::stdin().lock();
-                while let Some(request) = read_request(&mut stdin) {
-                    match requests.try_send(request.map(Incoming::Request)) {
-                        Ok(()) => {}
-                        Err(mpsc::TrySendError::Disconnected(_)) => break,
-                        Err(mpsc::TrySendError::Full(request)) => {
-                            if let Ok(Incoming::Request(line)) = request
-                                && let Some(response) = busy_response(&line)
-                                && rejections.try_send(Ok(Incoming::Reject(response))).is_err()
-                            {
-                                eprintln!(
-                                    "Meridian MCP closed after exceeding the pending reply limit."
-                                );
-                                break;
-                            }
-                        }
-                    }
+                if let Err(error) = queue_requests(io::stdin().lock(), &requests, &responses) {
+                    eprintln!("Meridian MCP: {error}");
                 }
                 // Exit the app even if the client stopped draining a large stdout reply.
                 server.close();
@@ -203,15 +198,23 @@ fn error(id: Value, code: i32, message: &str) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}})
 }
 
-enum Incoming {
-    Request(Vec<u8>),
-    Reject(Value),
+struct Response {
+    value: Value,
+    sent: Option<mpsc::SyncSender<()>>,
+}
+
+fn write_responses(input: mpsc::Receiver<Response>, mut output: impl Write) -> io::Result<()> {
+    for response in input {
+        writeln!(output, "{}", response.value)?;
+        output.flush()?;
+        if let Some(sent) = response.sent {
+            let _ = sent.send(());
+        }
+    }
+    Ok(())
 }
 
 fn busy_response(line: &[u8]) -> Option<Value> {
-    if line.len() as u64 > MAX_REQUEST_BYTES {
-        return Some(error(Value::Null, -32600, "Request exceeds the size limit"));
-    }
     let Ok(mut request) = serde_json::from_slice::<Value>(line) else {
         return Some(error(Value::Null, -32700, "Parse error"));
     };
@@ -304,44 +307,56 @@ fn read_request(input: &mut impl BufRead) -> Option<io::Result<Vec<u8>>> {
         .read_until(b'\n', &mut line)
     {
         Ok(0) => None,
-        Ok(_) if line.len() as u64 > MAX_REQUEST_BYTES && !line.ends_with(b"\n") => {
-            Some(input.skip_until(b'\n').map(|_| line))
-        }
         Ok(_) => Some(Ok(line)),
         Err(error) => Some(Err(error)),
     }
 }
 
+fn queue_requests(
+    mut input: impl BufRead,
+    requests: &mpsc::SyncSender<Vec<u8>>,
+    responses: &mpsc::SyncSender<Response>,
+) -> io::Result<()> {
+    let reject = |value| {
+        responses
+            .try_send(Response { value, sent: None })
+            .map_err(io::Error::other)
+    };
+    while let Some(line) = read_request(&mut input) {
+        let line = line?;
+        if line.len() as u64 > MAX_REQUEST_BYTES {
+            reject(error(Value::Null, -32600, "Request exceeds the size limit"))?;
+            if !line.ends_with(b"\n") {
+                input.skip_until(b'\n')?;
+            }
+            continue;
+        }
+        match requests.try_send(line) {
+            Ok(()) => {}
+            Err(mpsc::TrySendError::Disconnected(_)) => return Ok(()),
+            Err(mpsc::TrySendError::Full(line)) => {
+                if let Some(value) = busy_response(&line) {
+                    reject(value)?;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 fn serve(
-    input: impl IntoIterator<Item = io::Result<Incoming>>,
-    mut output: impl Write,
+    input: impl IntoIterator<Item = Vec<u8>>,
+    mut emit: impl FnMut(Value) -> io::Result<()>,
     inspector: &Inspector,
 ) -> io::Result<()> {
     let mut session = Session::WaitingForInitialize;
-    for item in input {
-        let line = match item? {
-            Incoming::Request(line) => line,
-            Incoming::Reject(response) => {
-                writeln!(output, "{response}")?;
-                output.flush()?;
-                continue;
-            }
-        };
-        if line.len() as u64 > MAX_REQUEST_BYTES {
-            writeln!(
-                output,
-                "{}",
-                error(Value::Null, -32600, "Request exceeds the size limit")
-            )?;
-            return output.flush();
-        }
+    for line in input {
         let response = match serde_json::from_slice(&line) {
             Ok(request) => reply(request, &mut session, inspector),
             Err(_) => Some(error(Value::Null, -32700, "Parse error")),
         };
         if let Some(response) = response {
-            writeln!(output, "{response}")?;
-            output.flush()?;
+            emit(response)?;
         }
     }
     Ok(())
@@ -486,9 +501,14 @@ mod tests {
     use super::*;
     use std::io::Cursor;
 
-    fn requests(input: &[u8]) -> impl Iterator<Item = io::Result<Incoming>> + '_ {
-        let mut input = Cursor::new(input);
-        std::iter::from_fn(move || read_request(&mut input).map(|line| line.map(Incoming::Request)))
+    fn serve_test(input: &[u8], inspector: &Inspector) -> Vec<u8> {
+        let mut output = Vec::new();
+        let lines = input
+            .split_inclusive(|byte| *byte == b'\n')
+            .map(<[u8]>::to_vec);
+        serve(lines, |value| writeln!(output, "{value}"), inspector)
+            .unwrap_or_else(|error| panic!("{error}"));
+        output
     }
 
     #[test]
@@ -509,15 +529,21 @@ mod tests {
         stream.extend_from_slice(valid);
         stream.push(b'\n');
         stream.extend_from_slice(valid);
-        let mut input = Cursor::new(stream);
-        let oversized = read_request(&mut input).unwrap_or_else(|| panic!("missing first line"));
+        let (requests, accepted) = mpsc::sync_channel(4);
+        let (responses, rejected) = mpsc::sync_channel(4);
+        queue_requests(Cursor::new(stream), &requests, &responses)
+            .unwrap_or_else(|error| panic!("{error}"));
+        let error = rejected
+            .try_recv()
+            .unwrap_or_else(|_| panic!("missing size error"));
+        assert_eq!(error.value["error"]["code"], -32600);
         assert_eq!(
-            oversized.unwrap_or_else(|error| panic!("{error}")).len(),
-            MAX_REQUEST_BYTES as usize + 1
+            accepted
+                .try_recv()
+                .unwrap_or_else(|_| panic!("missing second line")),
+            valid
         );
-        let accepted = read_request(&mut input).unwrap_or_else(|| panic!("missing second line"));
-        assert_eq!(accepted.unwrap_or_else(|error| panic!("{error}")), valid);
-        assert!(read_request(&mut input).is_none());
+        assert!(accepted.try_recv().is_err());
     }
 
     #[test]
@@ -534,8 +560,7 @@ mod tests {
 {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"get_station_screen"}}
 {"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"get_screenshot","arguments":{"path":"/tmp/example"}}}
 "#;
-        let mut output = Vec::new();
-        serve(requests(input), &mut output, &inspector).unwrap_or_else(|e| panic!("{e}"));
+        let output = serve_test(input, &inspector);
         let responses = output
             .split(|byte| *byte == b'\n')
             .filter(|line| !line.is_empty())
@@ -608,15 +633,13 @@ mod tests {
 
     #[test]
     fn tools_require_a_finished_handshake_and_reject_unknown_names() {
-        let inspector = Inspector::default();
         let input = br#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}
 {"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}
 {"jsonrpc":"2.0","id":3,"method":"tools/list"}
 {"jsonrpc":"2.0","method":"notifications/initialized"}
 {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"send_input"}}
 "#;
-        let mut output = Vec::new();
-        serve(requests(input), &mut output, &inspector).unwrap_or_else(|e| panic!("{e}"));
+        let output = serve_test(input, &Inspector::default());
         let responses = serde_json::Deserializer::from_slice(&output)
             .into_iter::<Value>()
             .collect::<Result<Vec<_>, _>>()
