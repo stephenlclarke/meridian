@@ -126,7 +126,7 @@ impl Inspector {
         std::thread::Builder::new()
             .name("meridian-mcp".into())
             .spawn(move || {
-                if let Err(error) = serve(input.into_iter(), io::stdout().lock(), &server) {
+                if let Err(error) = serve(input, io::stdout().lock(), &server) {
                     eprintln!("Meridian MCP: {error}");
                 }
                 server.close();
