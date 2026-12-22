@@ -3,11 +3,11 @@
 set -euo pipefail
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 
-test "$(/usr/bin/uname -m)" = arm64
+[[ "$(/usr/bin/uname -m)" == arm64 ]]
 [[ "$(/usr/sbin/sysctl -n hw.model)" == VirtualMac* ]]
-test ! -e /Users/sclarke
-test ! -e '/Volumes/My Shared Files'
-test -z "${SSH_AUTH_SOCK:-}${GH_TOKEN:-}${GITHUB_TOKEN:-}"
+[[ ! -e /Users/sclarke ]]
+[[ ! -e '/Volumes/My Shared Files' ]]
+[[ -z "${SSH_AUTH_SOCK:-}${GH_TOKEN:-}${GITHUB_TOKEN:-}" ]]
 if grep -qi virtiofs <<< "$(mount)"; then
   echo 'Provisioning requires a guest with no shared filesystems.' >&2
   exit 1
@@ -20,7 +20,7 @@ account=meridianci
 home=/Users/meridianci
 prefix=/opt/meridian-ci
 if ! id "$account" >/dev/null 2>&1; then
-  test -z "$(dscl . -search /Users UniqueID 550)"
+  [[ -z "$(dscl . -search /Users UniqueID 550)" ]]
   sudo -n dscl . -create "/Users/$account"
   sudo -n dscl . -create "/Users/$account" UniqueID 550
   sudo -n dscl . -create "/Users/$account" PrimaryGroupID 20
