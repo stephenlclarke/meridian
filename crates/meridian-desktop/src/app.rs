@@ -2704,13 +2704,14 @@ impl App {
             }
             if let Some(inspection) = &self.inspection
                 && matches!(presented, Ok(Presentation::Presented))
-                && (!active
+                && (snapshot.mode == FlightMode::Docked
+                    || !active
                     || self
                         .last_inspection
                         .is_none_or(|last| last.elapsed().as_millis() >= 100))
             {
                 let (state, screen) =
-                    crate::mcp::snapshot_views(&self.game.world, docked_frame.as_ref());
+                    crate::mcp::snapshot_views(&self.game.world, docked_frame.as_ref(), active);
                 inspection.publish(state, screen);
                 self.last_inspection = Some(Instant::now());
             }

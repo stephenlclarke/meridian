@@ -1348,6 +1348,13 @@ impl Renderer {
         let next_poll = self.inspection_capture.as_ref()?.poll(&self.device);
         if next_poll.is_none() {
             self.inspection_capture = None;
+            if self
+                .inspection
+                .as_ref()
+                .is_some_and(crate::mcp::Inspector::screenshot_requested)
+            {
+                self.window.request_redraw();
+            }
         }
         next_poll
     }

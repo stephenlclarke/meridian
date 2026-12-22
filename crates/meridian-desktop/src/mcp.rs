@@ -57,6 +57,10 @@ impl Inspector {
         }
     }
 
+    pub(crate) fn screenshot_requested(&self) -> bool {
+        self.0.lock().is_ok_and(|state| state.screenshot.is_some())
+    }
+
     pub(crate) fn take_screenshot_request(&self) -> Option<ImageReply> {
         self.0.lock().ok()?.screenshot.take()
     }
@@ -263,6 +267,7 @@ fn serve(mut input: impl BufRead, mut output: impl Write, inspector: &Inspector)
 pub(crate) fn snapshot_views(
     world: &meridian_core::World,
     frame: Option<&crate::docked_screens::Frame>,
+    simulation_running: bool,
 ) -> (Value, Option<Value>) {
     let flight = world.snapshot();
     let navigation = flight.navigation.map(|nav| {
@@ -324,7 +329,7 @@ pub(crate) fn snapshot_views(
                         json!({
                             "id": item.item.to_string(),
                             "name": ammunition.name,
-                            "slot": item.pylon.map(|pylon| format!("Pylon {pylon}")),
+                            "slot": item.pylon.map(|pylon| format!("Pylon {}", u16::from(pylon) + 1)),
                         })
                     }),
             );
@@ -345,7 +350,7 @@ pub(crate) fn snapshot_views(
     });
     let state = json!({
         "tick": flight.tick,
-        "paused": world.mission_snapshot().is_some_and(|mission| mission.paused),
+        "paused": flight.mode == meridian_core::FlightMode::Flight && !simulation_running,
         "mode": format!("{:?}", flight.mode),
         "view": format!("{:?}", world.flight_view()),
         "ship": world.player_hull_kind().source_id(),
@@ -377,7 +382,7 @@ mod tests {
         let inspector = Inspector::default();
         let world = meridian_core::World::new_commander(8601).unwrap_or_else(|e| panic!("{e}"));
         let before = world.save_bytes().unwrap_or_else(|e| panic!("{e}"));
-        let (state, screen) = snapshot_views(&world, None);
+        let (state, screen) = snapshot_views(&world, None, false);
         inspector.publish(state, screen);
         let input = br#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}
 {"jsonrpc":"2.0","method":"notifications/initialized"}
@@ -425,11 +430,11 @@ mod tests {
             .prepare_xyzzy(review, tick)
             .unwrap_or_else(|e| panic!("{e}"))
             .commit();
-        let (state, _) = snapshot_views(&world, None);
+        let (state, _) = snapshot_views(&world, None, false);
         let items = state["equipment"]["items"]
             .as_array()
             .unwrap_or_else(|| panic!("equipment"));
-        for slot in ["CargoBay", "UtilityEmp", "Pylon 0"] {
+        for slot in ["CargoBay", "UtilityEmp", "Pylon 1"] {
             assert!(items.iter().any(|item| item["slot"] == slot), "{slot}");
         }
     }
