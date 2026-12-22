@@ -1,0 +1,421 @@
+//! Read-only stdio inspection for a disposable live game session.
+use base64::{Engine, engine::general_purpose::STANDARD};
+use serde_json::{Value, json};
+use std::{
+    io::{self, BufRead, Read, Write},
+    sync::{Arc, Mutex, mpsc},
+    time::Duration,
+};
+
+pub(crate) mod capture;
+
+const PROTOCOL_VERSION: &str = "2025-11-25";
+const SUPPORTED_VERSIONS: [&str; 3] = [PROTOCOL_VERSION, "2025-06-18", "2025-03-26"];
+const MAX_REQUEST_BYTES: u64 = 32 * 1024;
+const FRAME_TIMEOUT: Duration = Duration::from_secs(3);
+type ImageResult = Result<Vec<u8>, String>;
+
+pub(crate) type ImageReply = mpsc::SyncSender<ImageResult>;
+
+#[derive(Default)]
+struct Inspection {
+    snapshot: Option<Value>,
+    screen: Option<Value>,
+    screenshot: Option<ImageReply>,
+    wake: Option<Arc<dyn Fn() + Send + Sync>>,
+    closed: bool,
+}
+
+#[derive(Clone, Default)]
+pub(crate) struct Inspector(Arc<Mutex<Inspection>>);
+
+impl Inspector {
+    pub(crate) fn publish(&self, snapshot: Value, screen: Option<Value>) {
+        if let Ok(mut state) = self.0.lock() {
+            state.snapshot = Some(snapshot);
+            state.screen = screen;
+        }
+    }
+
+    pub(crate) fn wake_with(&self, wake: impl Fn() + Send + Sync + 'static) {
+        if let Ok(mut state) = self.0.lock() {
+            state.wake = Some(Arc::new(wake));
+        }
+    }
+
+    pub(crate) fn is_closed(&self) -> bool {
+        self.0.lock().map_or(true, |state| state.closed)
+    }
+
+    fn close(&self) {
+        let wake = self.0.lock().ok().and_then(|mut state| {
+            state.closed = true;
+            state.wake.take()
+        });
+        if let Some(wake) = wake {
+            wake();
+        }
+    }
+
+    pub(crate) fn take_screenshot_request(&self) -> Option<ImageReply> {
+        self.0.lock().ok()?.screenshot.take()
+    }
+
+    fn screenshot(&self) -> ImageResult {
+        let (reply, result) = mpsc::sync_channel(1);
+        let wake = {
+            let mut state = self.0.lock().map_err(|_| "Inspection is unavailable")?;
+            if state.snapshot.is_none() {
+                return Err("Meridian has not presented its first frame yet.".into());
+            }
+            state.screenshot = Some(reply);
+            state.wake.clone()
+        };
+        if let Some(wake) = wake {
+            wake();
+        }
+        match result.recv_timeout(FRAME_TIMEOUT) {
+            Ok(image) => image,
+            Err(_) => {
+                self.take_screenshot_request();
+                Err("No new frame was presented. Keep the game window visible and retry.".into())
+            }
+        }
+    }
+
+    fn tool(&self, name: &str) -> Value {
+        if name == "get_screenshot" {
+            return match self.screenshot() {
+                Ok(png) => json!({
+                    "content": [{"type": "image", "mimeType": "image/png", "data": STANDARD.encode(png)}],
+                    "isError": false
+                }),
+                Err(error) => tool_error(error),
+            };
+        }
+        let Ok(state) = self.0.lock() else {
+            return tool_error("Inspection is unavailable.");
+        };
+        let value = match name {
+            "get_game_state" => state.snapshot.as_ref(),
+            "get_station_screen" => state.screen.as_ref(),
+            _ => return tool_error("Unknown inspection tool."),
+        };
+        match value {
+            Some(value) => json!({
+                "content": [{"type": "text", "text": value.to_string()}],
+                "structuredContent": value,
+                "isError": false
+            }),
+            None => tool_error("The requested game view has not been presented."),
+        }
+    }
+
+    pub(crate) fn start_stdio(&self) -> io::Result<()> {
+        let server = self.clone();
+        std::thread::Builder::new()
+            .name("meridian-mcp".into())
+            .spawn(move || {
+                if let Err(error) = serve(io::stdin().lock(), io::stdout().lock(), &server) {
+                    eprintln!("Meridian MCP: {error}");
+                }
+                server.close();
+            })
+            .map(|_| ())
+    }
+}
+
+fn tool_error(message: impl Into<String>) -> Value {
+    json!({"content": [{"type": "text", "text": message.into()}], "isError": true})
+}
+
+fn tools() -> Value {
+    let descriptions = [
+        (
+            "get_game_state",
+            "Read the last presented live commander, ship fit, fuel, cargo and mission journal.",
+        ),
+        (
+            "get_station_screen",
+            "Read the labels on the last presented station or Commander screen.",
+        ),
+        (
+            "get_screenshot",
+            "Capture the next presented frame of the disposable Meridian session as a PNG.",
+        ),
+    ];
+    json!({ "tools": descriptions.map(|(name, description)| json!({
+        "name": name,
+        "description": description,
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+        "annotations": {"readOnlyHint": true, "destructiveHint": false, "openWorldHint": false}
+    })) })
+}
+
+fn error(id: Value, code: i32, message: &str) -> Value {
+    json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}})
+}
+
+#[derive(PartialEq, Eq)]
+enum Session {
+    WaitingForInitialize,
+    WaitingForClient,
+    Ready,
+}
+
+fn reply(request: Value, session: &mut Session, inspector: &Inspector) -> Option<Value> {
+    let id = request.get("id").cloned();
+    let valid_id = id
+        .as_ref()
+        .is_none_or(|id| id.is_string() || id.is_i64() || id.is_u64());
+    let method = request.get("method").and_then(Value::as_str);
+    if !valid_id
+        || request.get("jsonrpc").and_then(Value::as_str) != Some("2.0")
+        || method.is_none()
+    {
+        return Some(error(Value::Null, -32600, "Invalid Request"));
+    }
+    let method = method?;
+    if method == "notifications/initialized"
+        && id.is_none()
+        && *session == Session::WaitingForClient
+    {
+        *session = Session::Ready;
+    }
+    let id = id?;
+    let params = request.get("params");
+    let result = match method {
+        "initialize" if *session == Session::WaitingForInitialize => {
+            let Some(protocol) = params
+                .and_then(|p| p.get("protocolVersion"))
+                .and_then(Value::as_str)
+            else {
+                return Some(error(id, -32602, "Missing protocolVersion"));
+            };
+            *session = Session::WaitingForClient;
+            json!({
+                "protocolVersion": if SUPPORTED_VERSIONS.contains(&protocol) { protocol } else { PROTOCOL_VERSION },
+                "capabilities": {"tools": {}},
+                "serverInfo": {"name": "meridian-inspection", "version": env!("CARGO_PKG_VERSION")},
+                "instructions": "This session exposes read-only views of a disposable Meridian profile."
+            })
+        }
+        "ping" => json!({}),
+        _ if *session != Session::Ready => {
+            return Some(error(id, -32002, "Initialize the MCP session first"));
+        }
+        "tools/list" => tools(),
+        "tools/call" => {
+            let Some(name) = params.and_then(|p| p.get("name")).and_then(Value::as_str) else {
+                return Some(error(id, -32602, "Missing tool name"));
+            };
+            if params
+                .and_then(|p| p.get("arguments"))
+                .is_some_and(|args| args.as_object().is_none_or(|args| !args.is_empty()))
+            {
+                return Some(error(id, -32602, "Inspection tools take no arguments"));
+            }
+            if !matches!(
+                name,
+                "get_game_state" | "get_station_screen" | "get_screenshot"
+            ) {
+                return Some(error(id, -32602, "Unknown inspection tool"));
+            }
+            inspector.tool(name)
+        }
+        _ => return Some(error(id, -32601, "Method not found")),
+    };
+    Some(json!({"jsonrpc": "2.0", "id": id, "result": result}))
+}
+
+fn serve(mut input: impl BufRead, mut output: impl Write, inspector: &Inspector) -> io::Result<()> {
+    let mut session = Session::WaitingForInitialize;
+    let mut line = Vec::new();
+    loop {
+        line.clear();
+        if input
+            .by_ref()
+            .take(MAX_REQUEST_BYTES + 1)
+            .read_until(b'\n', &mut line)?
+            == 0
+        {
+            return Ok(());
+        }
+        if line.len() as u64 > MAX_REQUEST_BYTES {
+            writeln!(
+                output,
+                "{}",
+                error(Value::Null, -32600, "Request exceeds the size limit")
+            )?;
+            return output.flush();
+        }
+        let response = match serde_json::from_slice(&line) {
+            Ok(request) => reply(request, &mut session, inspector),
+            Err(_) => Some(error(Value::Null, -32700, "Parse error")),
+        };
+        if let Some(response) = response {
+            writeln!(output, "{response}")?;
+            output.flush()?;
+        }
+    }
+}
+
+pub(crate) fn snapshot_views(
+    world: &meridian_core::World,
+    frame: Option<&crate::docked_screens::Frame>,
+) -> (Value, Option<Value>) {
+    let flight = world.snapshot();
+    let navigation = flight.navigation.map(|nav| {
+        json!({
+            "galaxyIndex": nav.system.galaxy,
+            "systemIndex": nav.system.system,
+            "visit": nav.visit,
+            "fuelTenthsLy": nav.fuel_units,
+            "maximumFuelTenthsLy": nav.fuel_capacity_units,
+            "inTransit": nav.travel.is_some(),
+        })
+    });
+    let cargo = world.service_snapshot().map(|cargo| {
+        json!({
+            "usedTonnes": cargo.used_tonnes,
+            "capacityTonnes": cargo.hold_capacity_tonnes,
+        })
+    });
+    let equipment = world.modular_equipment_snapshot().map(|fit| {
+        json!({
+            "fitRevision": fit.fit_revision,
+            "items": fit.items.iter().map(|item| json!({
+                "id": item.id.to_string(),
+                "name": item.kind.name(),
+                "slot": item.slot.map(|slot| format!("{slot:?}")),
+            })).collect::<Vec<_>>(),
+            "utilityMountsUsed": fit.utility_mounts_used,
+            "ordinaryUtilityMounts": fit.utility_mounts_capacity,
+        })
+    });
+    let journal = world.unwritten_route_clue_progress().map(|progress| {
+        json!({
+            "earned": progress.earned.iter().map(|clue| clue.source_id).collect::<Vec<_>>(),
+            "remaining": progress.missing.len(),
+            "complete": progress.complete(),
+        })
+    });
+    let state = json!({
+        "tick": flight.tick,
+        "mode": format!("{:?}", flight.mode),
+        "view": format!("{:?}", world.flight_view()),
+        "ship": world.player_hull_kind().source_id(),
+        "creditsTenths": world.credits_tenths(),
+        "navigation": navigation,
+        "cargo": cargo,
+        "equipment": equipment,
+        "missionJournal": journal,
+    });
+    let screen = frame.map(|frame| {
+        json!({
+            "tick": flight.tick,
+            "screen": frame.screen.map_or("Commander Details", |screen| screen.title()),
+            "logicalWidth": frame.viewport.width,
+            "logicalHeight": frame.viewport.height,
+            "labels": frame.labels.iter().map(|label| &label.text).collect::<Vec<_>>(),
+        })
+    });
+    (state, screen)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Cursor;
+
+    #[test]
+    fn stdio_lists_only_read_only_tools_and_returns_live_state() {
+        let inspector = Inspector::default();
+        let world = meridian_core::World::new_commander(8601).unwrap_or_else(|e| panic!("{e}"));
+        let before = world.save_bytes().unwrap_or_else(|e| panic!("{e}"));
+        let (state, screen) = snapshot_views(&world, None);
+        inspector.publish(state, screen);
+        let input = br#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":2,"method":"tools/list"}
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_game_state"}}
+{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"get_station_screen"}}
+{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"get_screenshot","arguments":{"path":"/tmp/example"}}}
+"#;
+        let mut output = Vec::new();
+        serve(Cursor::new(input), &mut output, &inspector).unwrap_or_else(|e| panic!("{e}"));
+        let responses = output
+            .split(|byte| *byte == b'\n')
+            .filter(|line| !line.is_empty())
+            .map(|line| serde_json::from_slice::<Value>(line).unwrap_or_else(|e| panic!("{e}")))
+            .collect::<Vec<_>>();
+        assert_eq!(responses.len(), 5);
+        assert_eq!(responses[0]["result"]["protocolVersion"], PROTOCOL_VERSION);
+        let advertised = responses[1]["result"]["tools"]
+            .as_array()
+            .unwrap_or_else(|| panic!("tools"));
+        assert_eq!(advertised.len(), 3);
+        assert!(
+            advertised
+                .iter()
+                .all(|tool| tool["annotations"]["readOnlyHint"] == true)
+        );
+        assert_eq!(responses[2]["result"]["structuredContent"]["ship"], "SH025");
+        assert_eq!(
+            responses[2]["result"]["structuredContent"]["cargo"]["capacityTonnes"],
+            92
+        );
+        assert_eq!(responses[3]["result"]["isError"], true);
+        assert_eq!(responses[4]["error"]["code"], -32602);
+        assert_eq!(world.save_bytes().unwrap_or_else(|e| panic!("{e}")), before);
+    }
+
+    #[test]
+    fn tools_require_a_finished_handshake_and_reject_unknown_names() {
+        let inspector = Inspector::default();
+        let input = br#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}
+{"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}
+{"jsonrpc":"2.0","id":3,"method":"tools/list"}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"send_input"}}
+"#;
+        let mut output = Vec::new();
+        serve(Cursor::new(input), &mut output, &inspector).unwrap_or_else(|e| panic!("{e}"));
+        let responses = serde_json::Deserializer::from_slice(&output)
+            .into_iter::<Value>()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(responses.len(), 4);
+        assert_eq!(responses[0]["error"]["code"], -32002);
+        assert_eq!(responses[1]["result"]["protocolVersion"], "2025-03-26");
+        assert_eq!(responses[2]["error"]["code"], -32002);
+        assert_eq!(responses[3]["error"]["code"], -32602);
+    }
+
+    #[test]
+    fn screenshot_tool_waits_for_the_native_frame_result() {
+        let inspector = Inspector::default();
+        inspector.publish(json!({"tick": 5}), None);
+        let from_renderer = inspector.clone();
+        let (wake, redraw) = mpsc::sync_channel(1);
+        inspector.wake_with(move || {
+            let _ = wake.send(());
+        });
+        let renderer = std::thread::spawn(move || {
+            redraw
+                .recv_timeout(Duration::from_secs(1))
+                .unwrap_or_else(|e| panic!("{e}"));
+            let reply = from_renderer
+                .take_screenshot_request()
+                .unwrap_or_else(|| panic!("capture"));
+            reply
+                .send(Ok(vec![0x89, b'P', b'N', b'G']))
+                .unwrap_or_else(|e| panic!("{e}"));
+        });
+        let result = inspector.tool("get_screenshot");
+        renderer.join().unwrap_or_else(|_| panic!("renderer"));
+        assert_eq!(result["isError"], false);
+        assert_eq!(result["content"][0]["mimeType"], "image/png");
+        assert_eq!(result["content"][0]["data"], "iVBORw==");
+    }
+}

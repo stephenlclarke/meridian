@@ -258,6 +258,8 @@ struct App {
     quit_failed: bool,
     terminal_redraw_pending: bool,
     renderer: Option<Renderer>,
+    inspection: Option<crate::mcp::Inspector>,
+    last_inspection: Option<Instant>,
     keys: HashSet<KeyCode>,
     held_fire_intent: FireIntent,
     replayed_fire_down: bool,
@@ -385,6 +387,8 @@ impl App {
             terminal_redraw_pending: false,
             celestial: crate::celestial::WorldAdapter::default(),
             renderer: None,
+            inspection: None,
+            last_inspection: None,
             keys: HashSet::new(),
             held_fire_intent: FireIntent::Contextual,
             replayed_fire_down: false,
@@ -2597,6 +2601,11 @@ impl App {
             .as_ref()
             .map(flight_routes::Planner::panel);
         let title = self.frame_title(active, snapshot.mode);
+        let title = if self.inspection.is_some() {
+            format!("MCP Inspection | {title}")
+        } else {
+            title
+        };
         let terminal_visible = self.terminal_cockpit_visible();
         let retry_inactive = (terminal_visible && !self.occluded)
             || self.help.is_some()
@@ -2693,6 +2702,18 @@ impl App {
             if let (Some(started), Some(timing)) = (draw_started, &mut self.validation_timing) {
                 timing.observe(&presented, started.elapsed());
             }
+            if let Some(inspection) = &self.inspection
+                && matches!(presented, Ok(Presentation::Presented))
+                && (snapshot.mode == FlightMode::Docked
+                    || self
+                        .last_inspection
+                        .is_none_or(|last| last.elapsed().as_millis() >= 100))
+            {
+                let (state, screen) =
+                    crate::mcp::snapshot_views(&self.game.world, docked_frame.as_ref());
+                inspection.publish(state, screen);
+                self.last_inspection = Some(Instant::now());
+            }
             let studio_ready = self.help.is_none()
                 && self.xyzzy.is_none()
                 && self.occupied_cut.is_none()
@@ -2754,6 +2775,13 @@ impl ApplicationHandler for App {
                 MIN_WINDOW_LOGICAL[0],
                 MIN_WINDOW_LOGICAL[1],
             ));
+        let attributes = if self.inspection.is_some() {
+            attributes
+                .with_title("Meridian MCP Inspection")
+                .with_active(false)
+        } else {
+            attributes
+        };
         #[cfg(any(target_os = "linux", target_os = "windows"))]
         let attributes = {
             const ICON: &[u8; 64 * 64 * 4] =
@@ -2777,6 +2805,7 @@ impl ApplicationHandler for App {
             window,
             event_loop.owned_display_handle(),
             self.authored_hulls.clone(),
+            self.inspection.clone(),
         )) {
             Ok(renderer) => self.renderer = Some(renderer),
             Err(error) => self.fail(event_loop, error),
@@ -2851,6 +2880,16 @@ impl ApplicationHandler for App {
         }
     }
 
+    fn user_event(&mut self, event_loop: &ActiveEventLoop, (): ()) {
+        if let Some(inspection) = &self.inspection {
+            if inspection.is_closed() {
+                event_loop.exit();
+            } else {
+                self.request_redraw();
+            }
+        }
+    }
+
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         self.publish_audio(false);
         if self.expire_hud_notice(Instant::now()) {
@@ -2897,8 +2936,37 @@ impl ApplicationHandler for App {
 }
 
 pub fn run() -> Result<(), Box<dyn Error>> {
-    let mut app = App::new()?;
+    run_app(App::new()?)
+}
+
+pub(crate) fn run_mcp() -> Result<(), Box<dyn Error>> {
+    let scratch = tempfile::Builder::new().prefix("meridian-mcp-").tempdir()?;
+    let mut app = App::open_profile(scratch.path().to_path_buf(), Arc::default())?;
+    app.inspection = Some(crate::mcp::Inspector::default());
+    run_app(app)
+}
+
+fn run_app(mut app: App) -> Result<(), Box<dyn Error>> {
+    #[cfg(not(target_os = "macos"))]
     let event_loop = EventLoop::new()?;
+    #[cfg(target_os = "macos")]
+    let event_loop = {
+        use winit::platform::macos::{ActivationPolicy, EventLoopBuilderExtMacOS};
+        let mut builder = EventLoop::builder();
+        if app.inspection.is_some() {
+            builder
+                .with_activation_policy(ActivationPolicy::Accessory)
+                .with_activate_ignoring_other_apps(false);
+        }
+        builder.build()?
+    };
+    if let Some(inspection) = &app.inspection {
+        let proxy = event_loop.create_proxy();
+        inspection.wake_with(move || {
+            let _ = proxy.send_event(());
+        });
+        inspection.start_stdio()?;
+    }
     event_loop.run_app(&mut app)?;
     if let Some(error) = app.error {
         return Err(std::io::Error::other(error).into());
