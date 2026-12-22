@@ -12,7 +12,8 @@ pub(crate) mod capture;
 const PROTOCOL_VERSION: &str = "2025-11-25";
 const SUPPORTED_VERSIONS: [&str; 2] = [PROTOCOL_VERSION, "2025-06-18"];
 const MAX_REQUEST_BYTES: u64 = 32 * 1024;
-const QUEUED_REQUESTS: usize = 16;
+const QUEUED_REQUESTS: usize = 32;
+const QUEUED_REJECTIONS: usize = 256;
 const FRAME_TIMEOUT: Duration = Duration::from_secs(3);
 type ImageResult = Result<Vec<u8>, String>;
 
@@ -122,11 +123,14 @@ impl Inspector {
 
     pub(crate) fn start_stdio(&self) -> io::Result<()> {
         let (requests, input) = mpsc::sync_channel(QUEUED_REQUESTS);
+        let (rejections, busy) = mpsc::sync_channel(QUEUED_REJECTIONS);
         let server = self.clone();
         std::thread::Builder::new()
             .name("meridian-mcp".into())
             .spawn(move || {
-                if let Err(error) = serve(input, io::stdout().lock(), &server) {
+                let pending =
+                    std::iter::from_fn(|| busy.try_recv().ok().or_else(|| input.recv().ok()));
+                if let Err(error) = serve(pending, io::stdout().lock(), &server) {
                     eprintln!("Meridian MCP: {error}");
                 }
                 server.close();
@@ -137,8 +141,20 @@ impl Inspector {
             .spawn(move || {
                 let mut stdin = io::stdin().lock();
                 while let Some(request) = read_request(&mut stdin) {
-                    if requests.try_send(request).is_err() {
-                        break;
+                    match requests.try_send(request.map(Incoming::Request)) {
+                        Ok(()) => {}
+                        Err(mpsc::TrySendError::Disconnected(_)) => break,
+                        Err(mpsc::TrySendError::Full(request)) => {
+                            if let Ok(Incoming::Request(line)) = request
+                                && let Some(response) = busy_response(&line)
+                                && rejections.try_send(Ok(Incoming::Reject(response))).is_err()
+                            {
+                                eprintln!(
+                                    "Meridian MCP closed after exceeding the pending reply limit."
+                                );
+                                break;
+                            }
+                        }
                     }
                 }
                 // Exit the app even if the client stopped draining a large stdout reply.
@@ -177,6 +193,27 @@ fn tools() -> Value {
 
 fn error(id: Value, code: i32, message: &str) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}})
+}
+
+enum Incoming {
+    Request(Vec<u8>),
+    Reject(Value),
+}
+
+fn busy_response(line: &[u8]) -> Option<Value> {
+    if line.len() as u64 > MAX_REQUEST_BYTES {
+        return Some(error(Value::Null, -32600, "Request exceeds the size limit"));
+    }
+    let Ok(mut request) = serde_json::from_slice::<Value>(line) else {
+        return Some(error(Value::Null, -32700, "Parse error"));
+    };
+    request.as_object_mut()?.remove("id").map(|id| {
+        error(
+            id,
+            -32000,
+            "Too many pending inspection requests; retry this call",
+        )
+    })
 }
 
 #[derive(PartialEq, Eq)]
@@ -264,13 +301,20 @@ fn read_request(input: &mut impl BufRead) -> Option<io::Result<Vec<u8>>> {
 }
 
 fn serve(
-    input: impl IntoIterator<Item = io::Result<Vec<u8>>>,
+    input: impl IntoIterator<Item = io::Result<Incoming>>,
     mut output: impl Write,
     inspector: &Inspector,
 ) -> io::Result<()> {
     let mut session = Session::WaitingForInitialize;
-    for line in input {
-        let line = line?;
+    for item in input {
+        let line = match item? {
+            Incoming::Request(line) => line,
+            Incoming::Reject(response) => {
+                writeln!(output, "{response}")?;
+                output.flush()?;
+                continue;
+            }
+        };
         if line.len() as u64 > MAX_REQUEST_BYTES {
             writeln!(
                 output,
@@ -299,6 +343,13 @@ pub(crate) fn snapshot_views(
 ) -> (Value, Option<Value>) {
     let flight = world.snapshot();
     let navigation = flight.navigation.map(|nav| {
+        let berth = world.current_dock_context().map(|dock| {
+            json!({
+                "class": dock.station_class(),
+                "actorEntity": dock.actor_entity(),
+                "sequence": dock.sequence(),
+            })
+        });
         json!({
             "galaxyIndex": nav.system.galaxy,
             "systemIndex": nav.system.system,
@@ -306,6 +357,7 @@ pub(crate) fn snapshot_views(
             "fuelTenthsLy": nav.fuel_units,
             "maximumFuelTenthsLy": nav.fuel_capacity_units,
             "inTransit": nav.travel.is_some(),
+            "berth": berth,
         })
     });
     let cargo = world.service_snapshot().map(|cargo| {
@@ -371,7 +423,10 @@ pub(crate) fn snapshot_views(
     });
     let journal = world.unwritten_route_clue_progress().map(|progress| {
         json!({
-            "earned": progress.earned.iter().map(|clue| clue.source_id).collect::<Vec<_>>(),
+            "earned": progress.earned.iter().map(|clue| json!({
+                "sourceId": clue.source_id,
+                "clueId": clue.clue_id,
+            })).collect::<Vec<_>>(),
             "remaining": progress.missing.len(),
             "complete": progress.complete(),
         })
@@ -419,9 +474,20 @@ mod tests {
     use super::*;
     use std::io::Cursor;
 
-    fn requests(input: &[u8]) -> impl Iterator<Item = io::Result<Vec<u8>>> + '_ {
+    fn requests(input: &[u8]) -> impl Iterator<Item = io::Result<Incoming>> + '_ {
         let mut input = Cursor::new(input);
-        std::iter::from_fn(move || read_request(&mut input))
+        std::iter::from_fn(move || read_request(&mut input).map(|line| line.map(Incoming::Request)))
+    }
+
+    #[test]
+    fn backpressure_replies_keep_the_original_request_id() {
+        let request = br#"{"jsonrpc":"2.0","id":"queued","method":"ping"}"#;
+        let response = busy_response(request).unwrap_or_else(|| panic!("missing reply"));
+        assert_eq!(response["id"], "queued");
+        assert_eq!(response["error"]["code"], -32000);
+        assert!(
+            busy_response(br#"{"jsonrpc":"2.0","method":"notifications/cancelled"}"#).is_none()
+        );
     }
 
     #[test]
@@ -457,6 +523,10 @@ mod tests {
                 .all(|tool| tool["annotations"]["readOnlyHint"] == true)
         );
         assert_eq!(responses[2]["result"]["structuredContent"]["ship"], "SH025");
+        assert_eq!(
+            responses[2]["result"]["structuredContent"]["navigation"]["berth"]["class"],
+            "main-orbital"
+        );
         assert_eq!(
             responses[2]["result"]["structuredContent"]["cargo"]["capacityTonnes"],
             92

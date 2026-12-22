@@ -2832,7 +2832,9 @@ impl ApplicationHandler for App {
             return;
         }
         match event {
-            WindowEvent::CloseRequested if !self.modal_open() => self.request_quit(event_loop),
+            WindowEvent::CloseRequested if self.inspection.is_some() || !self.modal_open() => {
+                self.request_quit(event_loop);
+            }
             WindowEvent::Resized(size) => {
                 if let Some(menu) = &mut self.docked {
                     menu.discard_frame();

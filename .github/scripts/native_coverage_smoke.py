@@ -437,9 +437,17 @@ def mcp_call(app, method, params=None, *, request_id=None):
     app.stdin.flush()
     if request_id is None:
         return None
-    if not select.select([app.stdout], [], [], 10)[0]:
-        raise RuntimeError(f"MCP did not answer {method}")
-    response = json.loads(app.stdout.readline())
+    deadline = time.monotonic() + 10
+    line = bytearray()
+    while not line.endswith(b"\n"):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0 or not select.select([app.stdout], [], [], remaining)[0]:
+            raise RuntimeError(f"MCP did not complete its reply to {method}")
+        chunk = os.read(app.stdout.fileno(), 65536)
+        if not chunk:
+            raise RuntimeError(f"MCP disconnected while answering {method}")
+        line.extend(chunk)
+    response = json.loads(line)
     if response.get("id") != request_id or "result" not in response:
         raise RuntimeError(f"MCP refused {method}: {response!r}")
     return response["result"]
@@ -471,7 +479,8 @@ def exercise_mcp(app, output, scratch):
 
     commander = await_result(app, "MCP Commander Details", lambda: view("get_station_screen"))
     game = view("get_game_state")
-    if commander["screen"] != "COMMANDER DETAILS" or game["ship"] != "SH025" or game["mode"] != "Docked":
+    if (commander["screen"] != "COMMANDER DETAILS" or game["ship"] != "SH025"
+            or game["mode"] != "Docked" or game["navigation"]["berth"]["class"] != "main-orbital"):
         raise RuntimeError("MCP did not read the fresh flight and station state")
     screenshot = call("tools/call", {"name": "get_screenshot"})
     image = screenshot["content"][0]

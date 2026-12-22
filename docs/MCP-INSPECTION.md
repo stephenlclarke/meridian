@@ -25,7 +25,7 @@ profile.
 
 | Tool | Result |
 | --- | --- |
-| `get_game_state` | Ship, equipment and fitted slots, credits, fuel, cargo capacity, location, and earned mission-journal clues from the latest published view. |
+| `get_game_state` | Ship, equipment and fitted slots, credits, fuel, cargo capacity, current system and berth, and earned mission-journal clues from the latest published view. |
 | `get_station_screen` | Screen title and visible text from the last published station or Commander view. |
 | `get_screenshot` | A PNG of the next rendered window frame, including the current on-screen controls. |
 
@@ -34,6 +34,9 @@ can render a frame. A tool can return a temporary error while the first frame
 is pending, if the requested screen is closed, or if capture is unavailable on
 the current graphics surface. Screenshot capture supports up to 8,294,400
 pixels per frame.
+Each request can contain up to 32 KiB. If 32 requests are pending, the server
+asks the client to retry extra calls. Keep reading replies to avoid filling
+the separate queue for those notices.
 
 The tools are read-only. To check a station flow, open the Equipment screen
 using the game controls, ask the client to read its labels and capture the
