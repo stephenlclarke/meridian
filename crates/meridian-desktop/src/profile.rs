@@ -1478,7 +1478,8 @@ impl Profile {
                 ),
                 "L launch | W/S throttle | A/D yaw | arrows pitch | Q/E roll | Space brake".into(),
                 "Docked: B cargo expansion | [ / ] cabin count".into(),
-                "Ctrl+S save | Ctrl+R continue | Ctrl+Enter fullscreen | P pause | Esc quit".into(),
+                "Ctrl+S save | Ctrl+R continue | Ctrl+Enter fullscreen | P pause | Esc Quit menu"
+                    .into(),
             ];
             if let Some(notice) = notice {
                 lines.push(notice.into());

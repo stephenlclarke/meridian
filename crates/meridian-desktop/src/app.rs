@@ -208,7 +208,7 @@ enum QuitRecovery {
 const DEFAULT_FLIGHT_WINDOW: [u32; 2] = [1280, 720];
 pub(crate) const MIN_WINDOW_LOGICAL: [f64; 2] = [640.0, 360.0];
 const DESTROYED_NOTICE: &str =
-    "DESTROYED | Ctrl+R RESTORE | N NEW (CONFIRM) | Ctrl+S SAVE TERMINAL | ESC QUIT";
+    "DESTROYED | Ctrl+R RESTORE | N NEW (CONFIRM) | Ctrl+S SAVE TERMINAL | ESC QUIT MENU";
 const DESTROYED_QUIT_NOTICE: &str =
     "DESTROYED | Ctrl+R RESTORE | Ctrl+S SAVE TERMINAL | Q QUIT WITHOUT SAVE";
 
@@ -255,6 +255,7 @@ struct App {
     #[cfg(feature = "medusa-contact-validation")]
     medusa_redraw_retry: Option<Instant>,
     celestial: crate::celestial::WorldAdapter,
+    quit_confirmation: bool,
     quit_failed: bool,
     terminal_redraw_pending: bool,
     renderer: Option<Renderer>,
@@ -383,6 +384,7 @@ impl App {
             validation_timing: internal.then(mule_validation::FrameTiming::default),
             #[cfg(feature = "medusa-contact-validation")]
             medusa_redraw_retry: None,
+            quit_confirmation: false,
             quit_failed: false,
             terminal_redraw_pending: false,
             celestial: crate::celestial::WorldAdapter::default(),
@@ -481,7 +483,8 @@ impl App {
     }
 
     fn modal_open(&self) -> bool {
-        self.help.is_some()
+        self.quit_confirmation
+            || self.help.is_some()
             || self.xyzzy.is_some()
             || self.occupied_cut.is_some()
             || self.flight_routes.is_some()
@@ -932,7 +935,7 @@ impl App {
             return;
         }
         if self.game.is_medusa_preview() {
-            self.medusa_preview_key(code, event_loop);
+            self.medusa_preview_key(code);
             self.request_redraw();
             return;
         }
@@ -961,6 +964,7 @@ impl App {
             return;
         }
         match code {
+            KeyCode::Escape if self.game.playing() => self.open_quit_confirmation(),
             KeyCode::Escape => self.request_quit(event_loop),
             KeyCode::KeyN if !self.game.playing() || player_destroyed(&self.game.world) => {
                 self.new_commander_from_key(fresh_profile_seed());
@@ -980,10 +984,10 @@ impl App {
         self.game.playing() && self.game.world.current_dock_context().is_some()
     }
 
-    fn medusa_preview_key(&mut self, code: KeyCode, event_loop: &ActiveEventLoop) {
+    fn medusa_preview_key(&mut self, code: KeyCode) {
         use KeyCode::*;
         match code {
-            Escape => self.request_quit(event_loop),
+            Escape => self.open_quit_confirmation(),
             KeyP => {
                 self.paused = !self.paused;
                 self.reset_input();
@@ -1392,21 +1396,49 @@ impl App {
         self.publish_audio(false);
     }
 
+    fn open_quit_confirmation(&mut self) {
+        self.quit_confirmation = true;
+        self.clear_held_input();
+        self.request_redraw();
+    }
+
+    fn quit_confirmation_key(&mut self, code: KeyCode, repeat: bool) -> bool {
+        if repeat {
+            return false;
+        }
+        match code {
+            KeyCode::Escape => {
+                self.quit_confirmation = false;
+                self.clear_held_input();
+                self.request_redraw();
+                false
+            }
+            KeyCode::Enter | KeyCode::NumpadEnter if self.modifiers.is_empty() => {
+                self.quit_confirmation = false;
+                true
+            }
+            _ => false,
+        }
+    }
+
     fn request_quit(&mut self, event_loop: &ActiveEventLoop) {
-        if self.modal_open() {
+        if self.modal_open() || !self.save_for_quit() {
             return;
         }
+        if let Some(timing) = self.validation_timing.take() {
+            eprintln!("{}", timing.report());
+        }
+        self.shutdown_audio();
+        event_loop.exit();
+    }
+
+    fn save_for_quit(&mut self) -> bool {
         match self.game.prepare_quit() {
-            Ok(()) => {
-                if let Some(timing) = self.validation_timing.take() {
-                    eprintln!("{}", timing.report());
-                }
-                self.shutdown_audio();
-                event_loop.exit();
-            }
+            Ok(()) => true,
             Err(error) => {
                 self.record_quit_failure(&error);
                 self.request_redraw();
+                false
             }
         }
     }
@@ -1898,7 +1930,17 @@ impl App {
         if self.consume_synthetic_fire_input(event.physical_key, event.state, is_synthetic) {
             return;
         }
-        if let Some(code) = self.route_keyboard(
+        if self.quit_confirmation {
+            if !is_synthetic
+                && event.state == ElementState::Pressed
+                && self.focused
+                && !self.occluded
+                && let PhysicalKey::Code(code) = event.physical_key
+                && self.quit_confirmation_key(code, event.repeat)
+            {
+                self.request_quit(event_loop);
+            }
+        } else if let Some(code) = self.route_keyboard(
             event.physical_key,
             event.state,
             event.repeat,
@@ -2473,7 +2515,7 @@ impl App {
             .map(|ship| format!(" | {} [{}]", ship.name, ship.id))
             .unwrap_or_default();
         format!(
-            "{commander}{inspection} | {mode} | {} | H / ? Help",
+            "{commander}{inspection} | {mode} | {} | {}",
             if player_destroyed(&self.game.world) {
                 "STOPPED"
             } else if modal_open {
@@ -2484,6 +2526,11 @@ impl App {
                 "RUNNING"
             } else {
                 "PAUSED"
+            },
+            if self.quit_confirmation {
+                crate::help::SAVE_AND_QUIT
+            } else {
+                "H / ? Help"
             },
         )
     }
@@ -2609,8 +2656,12 @@ impl App {
             .flight_routes
             .as_ref()
             .map(flight_routes::Planner::panel);
-        let overlay = occupied_panel
+        let quit_panel = self
+            .quit_confirmation
+            .then(crate::help::Panel::quit_confirmation);
+        let overlay = quit_panel
             .as_ref()
+            .or(occupied_panel.as_ref())
             .or(route_panel.as_ref())
             .or(self.help.as_ref())
             .or(xyzzy_panel.as_ref());
@@ -2622,6 +2673,7 @@ impl App {
         };
         let terminal_visible = self.terminal_cockpit_visible();
         let retry_inactive = (terminal_visible && !self.occluded)
+            || quit_panel.is_some()
             || self.help.is_some()
             || self.xyzzy.is_some()
             || occupied_panel.is_some()

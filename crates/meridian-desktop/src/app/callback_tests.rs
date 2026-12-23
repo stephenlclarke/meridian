@@ -35,6 +35,55 @@ fn launched(app: &mut App) {
 }
 
 #[test]
+fn quit_confirmation_cancels_without_saving_and_return_commits_for_cold_continue() {
+    use winit::keyboard::ModifiersState;
+
+    for in_flight in [false, true] {
+        let directory = TestDirectory::new();
+        let mut app = app(&directory);
+        ok(app.game.save());
+        let slot = directory.0.join("commander.meridian");
+        let previous_save = ok(std::fs::read(&slot));
+        if in_flight {
+            launched(&mut app);
+        }
+        let mode = if in_flight {
+            FlightMode::Flight
+        } else {
+            FlightMode::Docked
+        };
+        app.paused = !in_flight;
+        let snapshot = app.game.world.snapshot();
+
+        app.open_quit_confirmation();
+        assert!(app.modal_open() && !app.simulation_active());
+        assert!(app.frame_title(false, mode).ends_with(" | Save and quit?"));
+        assert!(!app.quit_confirmation_key(KeyCode::Escape, true));
+        assert!(!app.quit_confirmation_key(KeyCode::Enter, true));
+        assert!(app.quit_confirmation);
+        assert!(!app.quit_confirmation_key(KeyCode::Escape, false));
+        assert!(!app.modal_open() && app.paused != in_flight);
+        assert_eq!(app.game.world.snapshot(), snapshot);
+        assert_eq!(ok(std::fs::read(&slot)), previous_save);
+
+        app.open_quit_confirmation();
+        app.modifiers = ModifiersState::CONTROL;
+        assert!(!app.quit_confirmation_key(KeyCode::Enter, false));
+        assert!(app.quit_confirmation);
+        app.modifiers = ModifiersState::empty();
+        assert!(app.quit_confirmation_key(KeyCode::Enter, false));
+        assert!(!app.modal_open());
+        assert!(app.save_for_quit());
+        drop(app);
+
+        let mut continued = open(&directory.0);
+        ok(continued.continue_saved());
+        assert_eq!(continued.world.snapshot(), snapshot);
+        assert_eq!(continued.world.snapshot().mode, mode);
+    }
+}
+
+#[test]
 fn solar_outer_limit_quit_requires_explicit_discard_and_p_resumes_actual_controls() {
     use meridian_core::save::{MAX_SAVE_FILE_BYTES, MAX_SOLAR_HISTORY_BYTES};
     let directory = TestDirectory::new();

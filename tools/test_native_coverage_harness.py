@@ -192,7 +192,10 @@ class NativeCoverageHarnessTests(unittest.TestCase):
             call(app, "41", self.root, "trading", smoke.trading_frame),
             call(app, "41", self.root, "hud", smoke.cockpit_frame),
         ])
-        self.assertEqual(press.call_args_list, [call("2"), call("4"), call("Escape"), call("Escape")])
+        self.assertEqual(press.call_args_list, [
+            call("2"), call("4"), call("Escape"), call("Escape"),
+            call("Escape"), call("Escape"), call("Return"),
+        ])
         self.assertEqual(receipt["phases"], frames)
         self.assertTrue(receipt["normal_quit_sent"])
         app.wait.assert_called_once_with(timeout=20)
@@ -249,7 +252,7 @@ class NativeCoverageHarnessTests(unittest.TestCase):
                       patch.object(smoke, "press") as press):
                     if saved_digest == digest and frame_digest == frame["sha256"]:
                         smoke.cold_commander(app, self.root, self.root, receipt)
-                        press.assert_called_once_with("Escape")
+                        self.assertEqual(press.call_args_list, [call("Escape"), call("Return")])
                         self.assertTrue(receipt["normal_quit_sent"])
                     else:
                         with self.assertRaisesRegex(RuntimeError, "without rewriting its save"):

@@ -148,6 +148,15 @@ def press(key):
     run("xdotool", "key", "--delay", "120", key)
 
 
+def title_matches(window, suffix):
+    return run("xdotool", "getwindowname", window).decode().strip().endswith(suffix)
+
+
+def open_quit_confirmation(app, window):
+    press("Escape")
+    await_result(app, "Save & Quit prompt", lambda: title_matches(window, " | Save and quit?"))
+
+
 def exercise(app, output, save, receipt):
     receipt["stage"] = "map and focus"
     window = await_result(app, "visible X11 window", lambda: mapped_window(app))
@@ -171,8 +180,15 @@ def exercise(app, output, save, receipt):
     receipt["stage"] = "hud"
     press("Escape")
     phases.append(capture_phase(app, window, output, "hud", cockpit_frame))
-    receipt["stage"] = "normal quit"
+    receipt["stage"] = "cancel quit"
+    open_quit_confirmation(app, window)
     press("Escape")
+    await_result(app, "cockpit after Escape cancellation", lambda: title_matches(window, " | H / ? Help"))
+    if (save / SAVE_NAME).exists():
+        raise RuntimeError("Cancelling Quit wrote a commander save")
+    receipt["stage"] = "normal quit"
+    open_quit_confirmation(app, window)
+    press("Return")
     receipt["normal_quit_sent"] = True
     code = app.wait(timeout=20)
     if code:
@@ -193,7 +209,8 @@ def cold_commander(app, output, save, receipt):
             or receipt["save_sha256_at_first_frame"] != receipt["save_sha256_before_start"]):
         raise RuntimeError("Cold startup must present the same commander without rewriting its save")
     receipt["stage"] = "cold normal quit"
-    press("Escape")
+    open_quit_confirmation(app, window)
+    press("Return")
     receipt["normal_quit_sent"] = True
     code = app.wait(timeout=20)
     if code:
