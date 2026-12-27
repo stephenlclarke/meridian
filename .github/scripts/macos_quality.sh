@@ -37,8 +37,8 @@ if [[ "$mode" == check ]]; then
   validate_paths "$archive"
 fi
 mkdir -p coverage
-lock="$root/coverage/.dev-macos-lock"
-if ! mkdir "$lock"; then
+lock="$root/coverage/.dev-macos.lock"
+if [[ -L "$lock" ]] || ! exec 9>> "$lock" || ! /usr/bin/lockf -s -t 0 9; then
   printf '%s\n' 'Another local Mac check or Sonar scan is using the coverage reports in this checkout.' >&2
   exit 1
 fi
@@ -50,7 +50,6 @@ cleanup() {
   if [[ -n "$work" ]]; then
     rm -rf "$work"
   fi
-  rmdir "$lock"
 }
 trap cleanup EXIT
 

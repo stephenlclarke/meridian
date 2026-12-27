@@ -927,13 +927,19 @@ class SignatureAndPlanningTests(unittest.TestCase):
         tag = "v0.15.0-preview.1"
         previous = release.macos_release_profile(tag, "a" * 40)
         candidate = release.macos_release_profile(tag, "b" * 40)
-        code = f'''#include <stdio.h>
+        code = f'''#include <mach-o/dyld.h>
+            #include <stdio.h>
             #include <stdlib.h>
+            #include <string.h>
             #include <unistd.h>
             int main(void) {{
                 char profile[4096];
                 snprintf(profile, sizeof profile, "%s/%s", getenv("HOME"), {json.dumps(str(previous))});
-                execl("./meridian-desktop", "meridian-desktop", "--save-dir", profile, (char *)NULL);
+                char game[4096];
+                uint32_t size = sizeof game;
+                if (_NSGetExecutablePath(game, &size)) return 2;
+                strcpy(strrchr(game, '/') + 1, "meridian-desktop");
+                execl(game, "meridian-desktop", "--save-dir", profile, (char *)NULL);
                 return 1;
             }}
         '''
@@ -944,6 +950,11 @@ class SignatureAndPlanningTests(unittest.TestCase):
             release.verify_macos_launch_profile(launcher, previous)
             with self.assertRaisesRegex(ValueError, "required release save directory"):
                 release.verify_macos_launch_profile(launcher, candidate)
+            relative_launcher = launcher.with_name("WorkingDirectoryLauncher")
+            subprocess.run(["/usr/bin/clang", "-arch", "arm64", "-xc", "-", "-o", str(relative_launcher)],
+                           check=True, input=code.replace('execl(game,', 'execl("./meridian-desktop",').encode())
+            with self.assertRaisesRegex(ValueError, "required release save directory"):
+                release.verify_macos_launch_profile(relative_launcher, previous)
 
     def test_exact_checks_require_one_successful_main_run_and_sonar(self):
         commit = "a" * 40

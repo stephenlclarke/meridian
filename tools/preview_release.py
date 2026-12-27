@@ -272,7 +272,9 @@ def verify_macos_launch_profile(launcher, relative_profile):
         probe = root / "LaunchMeridian"
         game = root / "meridian-desktop"
         home = root / "profile"
+        working_directory = root / "working"
         home.mkdir()
+        working_directory.mkdir()
         shutil.copy2(launcher, probe)
         # A copied executable no longer has its Developer ID bundle. Sign the disposable copy.
         run(CODESIGN, "--remove-signature", str(probe))
@@ -298,7 +300,8 @@ def verify_macos_launch_profile(launcher, relative_profile):
             (allow process-exec (literal {quoted['probe']}) (literal {quoted['game']}))'''
         expected = b"--save-dir\0" + os.fsencode(home / relative_profile) + b"\0"
         result = subprocess.run(["/usr/bin/sandbox-exec", "-p", sandbox, str(probe)],
-                                cwd=root, env={"HOME": str(home)}, capture_output=True, timeout=10, check=False)
+                                cwd=working_directory, env={"HOME": str(home)}, capture_output=True,
+                                timeout=10, check=False)
         if result.returncode or result.stdout != expected:
             raise ValueError(f"macOS launcher did not select the required release save directory: {relative_profile}")
 

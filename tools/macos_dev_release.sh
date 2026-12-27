@@ -79,14 +79,13 @@ checkout_key=$(printf '%s' "$root" | /usr/bin/shasum -a 256)
 build_target="$target/meridian-dev-cargo/${checkout_key%% *}"
 output="$target/meridian-dev"
 mkdir -p "$output" "$build_target"
-build_lock="$output/.package-lock"
-if ! mkdir "$build_lock"; then
+build_lock="$output/.package.lock"
+if [[ -L "$build_lock" ]] || ! exec 9>> "$build_lock" || ! /usr/bin/lockf -s -t 0 9; then
   printf '%s\n' 'A Dev build is already using this package output directory.' >&2
   exit 1
 fi
 work=
 install_dir=
-install_lock=
 cleanup() {
   if [[ -n "$install_dir" ]]; then
     if [[ -d "$install_dir/previous.app" && ! -e "$destination" && ! -L "$destination" ]]; then
@@ -94,13 +93,9 @@ cleanup() {
     fi
     rm -rf "$install_dir"
   fi
-  if [[ -n "$install_lock" ]]; then
-    rmdir "$install_lock"
-  fi
   if [[ -n "$work" ]]; then
     rm -rf "$work"
   fi
-  rmdir "$build_lock"
 }
 trap cleanup EXIT
 
@@ -152,12 +147,11 @@ mv -f "$work/Meridian-Dev-macos-arm64.zip" "$output/Meridian-Dev-macos-arm64.zip
 
 if "$install_app"; then
   mkdir -p "$HOME/Applications"
-  lock="$HOME/Applications/.meridian-dev-install"
-  if ! mkdir "$lock"; then
+  lock="$HOME/Applications/.meridian-dev-install.lock"
+  if [[ -L "$lock" ]] || ! exec 8>> "$lock" || ! /usr/bin/lockf -s -t 0 8; then
     printf '%s\n' "Another Meridian Dev deployment holds $lock." >&2
     exit 1
   fi
-  install_lock=$lock
   destination="$HOME/Applications/Meridian Dev.app"
   if [[ -L "$destination" || ( -e "$destination" && ! -d "$destination" ) ]]; then
     printf 'Refusing to replace %s\n' "$destination" >&2
