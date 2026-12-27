@@ -116,9 +116,9 @@ case "$mode" in
     for report in "${reports[@]}"; do
       cp "$root/$report" "$report"
     done
-    if [[ "$(cat "$revision_file")" != "$revision" ]] ||
+    if ! cmp -s "$revision_file" <(printf '%s\n' "$revision" "$root") ||
         ! cmp -s "$manifest" <(/usr/bin/shasum -a 256 "${reports[@]}" "$revision_file"); then
-      printf '%s\n' 'Run make dev-macos-check on this commit before publishing its coverage.' >&2
+      printf '%s\n' 'Run make dev-macos-check on this commit in this checkout before publishing its coverage.' >&2
       exit 1
     fi
     rebind_reports "$root" "$snapshot" "$snapshot"
@@ -189,7 +189,7 @@ from coverage_workspace import workspace_path
 root, stage = map(Path, sys.argv[1:3])
 commit, revision, manifest, archive, *reports = sys.argv[3:]
 outputs = {name: workspace_path(name, root) for name in (*reports, archive, manifest, revision)}
-(stage / revision).write_text(commit + "\n", encoding="ascii")
+(stage / revision).write_text(f"{commit}\n{root}\n", encoding="utf-8")
 proofs = []
 for relative in (*reports, revision):
     with (stage / relative).open("rb") as report:
