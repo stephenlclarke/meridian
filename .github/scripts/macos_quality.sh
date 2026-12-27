@@ -43,8 +43,13 @@ if [[ -n "$(git status --porcelain)" ]]; then
   revision="$commit (local changes)"
 fi
 
-cargo llvm-cov --workspace --locked --lcov --output-path coverage/lcov.info
-cargo clippy --workspace --all-targets --locked --message-format=json -- -D warnings > coverage/clippy.json
+toolchain=$("$python" -c 'import tomllib; print(tomllib.load(open("rust-toolchain.toml", "rb"))["toolchain"]["channel"])')
+if [[ "$mode" == check ]]; then
+  rustup run "$toolchain" cargo fmt -- --check
+  rustup run "$toolchain" cargo check --workspace --all-targets --locked
+fi
+rustup run "$toolchain" cargo llvm-cov --workspace --locked --lcov --output-path coverage/lcov.info
+rustup run "$toolchain" cargo clippy --workspace --all-targets --locked --message-format=json -- -D warnings > coverage/clippy.json
 if [[ "$mode" == rust ]]; then
   exit
 fi

@@ -71,7 +71,7 @@ dev-macos:
 dev-macos-install:
 	bash tools/macos_dev_release.sh --install
 
-dev-macos-check: docs-check fmt-check check
+dev-macos-check: docs-check
 	PYTHON="$(PYTHON)" bash .github/scripts/macos_quality.sh
 
 sonar-local:

@@ -14,13 +14,14 @@ fi
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$root"
 target=${CARGO_TARGET_DIR:-"$root/target"}
+toolchain=$(python3 -c 'import tomllib; print(tomllib.load(open("rust-toolchain.toml", "rb"))["toolchain"]["channel"])')
 version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
 revision=$(git rev-parse HEAD)
 if [[ -n "$(git status --porcelain)" ]]; then
   revision="$revision (local changes)"
 fi
 
-cargo build --release --locked --target-dir "$target" -p meridian-desktop
+rustup run "$toolchain" cargo build --release --locked --target-dir "$target" -p meridian-desktop
 output="$target/meridian-dev"
 mkdir -p "$output"
 work=$(mktemp -d "$output/build.XXXXXXXX")
