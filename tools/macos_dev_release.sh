@@ -21,7 +21,8 @@ if [[ -n "$(git status --porcelain)" ]]; then
   revision="$revision (local changes)"
 fi
 
-rustup run "$toolchain" cargo build --release --locked --target-dir "$target" -p meridian-desktop
+architecture=aarch64-apple-darwin
+rustup run "$toolchain" cargo build --release --locked --target "$architecture" --target-dir "$target" -p meridian-desktop
 output="$target/meridian-dev"
 mkdir -p "$output"
 work=$(mktemp -d "$output/build.XXXXXXXX")
@@ -43,7 +44,7 @@ trap cleanup EXIT
 
 app="$work/Meridian Dev.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "$target/release/meridian-desktop" "$app/Contents/MacOS/meridian-desktop"
+cp "$target/$architecture/release/meridian-desktop" "$app/Contents/MacOS/meridian-desktop"
 cp crates/meridian-desktop/assets/branding/meridian.icns "$app/Contents/Resources/"
 cp LICENSE "$app/Contents/Resources/"
 cat > "$app/Contents/MacOS/LaunchMeridianDev" <<'LAUNCHER'

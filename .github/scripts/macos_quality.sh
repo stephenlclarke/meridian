@@ -29,7 +29,11 @@ case "$mode" in
     exec sonar-scanner "-Dsonar.projectVersion=$revision" "-Dsonar.scm.revision=$revision" \
       -Dsonar.qualitygate.wait=true -Dsonar.scanner.responseTimeout=300 \
       -Dsonar.scanner.socketTimeout=300 \
-      -Dsonar.coverageReportPaths=coverage/branding-sonar.xml
+      "-Dsonar.python.coverage.reportPaths=$PWD/coverage/python-sonar.xml" \
+      "-Dsonar.javascript.lcov.reportPaths=$PWD/coverage/hull-studio.lcov" \
+      "-Dsonar.coverageReportPaths=$PWD/coverage/branding-sonar.xml" \
+      "-Dsonar.rust.lcov.reportPaths=$PWD/coverage/lcov.info" \
+      "-Dsonar.rust.clippyReport.reportPaths=$PWD/coverage/clippy.json"
     ;;
   rust|check) ;;
   *) printf '%s\n' 'Usage: macos_quality.sh [check|rust|sonar]' >&2; exit 2 ;;
