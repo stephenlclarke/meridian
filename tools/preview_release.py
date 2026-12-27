@@ -28,6 +28,7 @@ COMMIT = re.compile(r"([a-z]+)(?:\([^\n)]+\))?(!)?: ")
 REQUIRED_CHECKS = {"Rust (macos-latest)",
                    "Documentation", "Coverage reports", "SonarQube (main)"}
 PENDING_SAVE = re.compile(r"\.save-[0-9]+-[0-9a-f]{16}\.pending")
+MAX_NOTICE_INVENTORY_BYTES = 10 * 1024**2
 REQUIRED_RELEASE_CHECKS = {
     "Verify release source", "Windows Rust", "Windows Python",
     "Linux Rust and native coverage / Native renderer coverage", "Release platform coverage",
@@ -364,11 +365,16 @@ def verify_checks(commit):
                                "Exact-main CI and Sonar must pass before publication")
 
 
-def verify_macos_archive_members(bundle):
+def bounded_archive_members(bundle, platform):
     entries = bundle.infolist()
     if (len(entries) > preview12_policy.MAX_ENTRIES
             or sum(member.file_size for member in entries) > preview12_policy.MAX_EXPANDED_BYTES):
-        raise ValueError("macOS ZIP exceeds release archive limits")
+        raise ValueError(f"{platform} ZIP exceeds release archive limits")
+    return entries
+
+
+def verify_macos_archive_members(bundle):
+    entries = bounded_archive_members(bundle, "macOS")
     members, folded, prefixes, sidecars = {}, set(), {}, {}
     for member in entries:
         name = member.filename
@@ -439,6 +445,8 @@ def verify_macos_source_notices(app, commit, tree, expected):
     path = resources / name
     if path.resolve() != path or not path.is_file():
         raise ValueError("macOS source notice inventory must be inside the signed app")
+    if path.stat().st_size > MAX_NOTICE_INVENTORY_BYTES:
+        raise ValueError("macOS source notice inventory exceeds the release size limit")
     inventory = preview12_policy._json(path.read_bytes())
     if (not isinstance(inventory, dict) or inventory.get("source") != commit
             or inventory.get("tree") != tree or not isinstance(inventory.get("files"), list)):
@@ -501,15 +509,20 @@ def stable_windows_profile(script):
 def verify_windows_archive(archive, commit, tree, expected):
     try:
         with ZipFile(archive) as bundle:
+            entries = bounded_archive_members(bundle, "Windows")
             reject_private_archive_members(bundle)
             members = {}
             spellings = {}
-            for member in bundle.infolist():
+            for member in entries:
                 name = member.orig_filename.rstrip("/")
                 parts = name.split("/")
-                if ("//" in member.orig_filename or not all(map(valid_windows_path_component, parts))
+                if (member.filename != member.orig_filename or member.flag_bits & 1
+                        or "//" in member.orig_filename or not all(map(valid_windows_path_component, parts))
                         or stat.S_ISLNK(member.external_attr >> 16)):
                     raise ValueError(f"Windows archive has an unsafe member: {name}")
+                if member.external_attr & 0x10 and not member.is_dir():
+                    raise ValueError(f"Windows ZIP directory attribute does not match its member name: {name}")
+                preview12_policy._member_kind(member.filename, member.external_attr >> 16, member.file_size)
                 folded = name.casefold()
                 if folded in members:
                     raise ValueError(f"Windows archive repeats a member: {name}")
@@ -531,12 +544,15 @@ def verify_windows_archive(archive, commit, tree, expected):
                 raise ValueError("Windows archive requires one top-level Launch Meridian.cmd with its exact spelling")
             root = launchers[0].parent
             executable = str(root / "bin/meridian-desktop.exe")
+            inventory_name = str(root / "SOURCE-NOTICE-INVENTORY.json")
             required = [*map(str, launchers), executable, str(root / "README.txt"),
-                        str(root / "SOURCE-NOTICE-INVENTORY.json")]
+                        inventory_name]
             for name in required:
                 member = members.get(name.casefold())
                 if member is None or member.filename != name or member.file_size == 0:
                     raise ValueError(f"Windows archive missing required file: {name}")
+            if members[inventory_name.casefold()].file_size > MAX_NOTICE_INVENTORY_BYTES:
+                raise ValueError("Windows source notice inventory exceeds the release size limit")
             with bundle.open(str(launchers[0])) as script:
                 profile = stable_windows_profile(script.read(4096))
                 if script.read(1):
@@ -545,7 +561,7 @@ def verify_windows_archive(archive, commit, tree, expected):
             if (save_root in members and not members[save_root].is_dir()
                     or any(name.startswith(save_root + "/") for name in members)):
                 raise ValueError("Windows archive must leave the launcher save directory empty")
-            inventory = preview12_policy._json(bundle.read(str(root / "SOURCE-NOTICE-INVENTORY.json")))
+            inventory = preview12_policy._json(bundle.read(inventory_name))
             preview12_policy.verify_source_notice_inventory(inventory, commit, tree, expected, "Windows release")
             for path, pin in expected.items():
                 check_notice_bytes(bundle, str(root / "notices" / path), pin["bytes"], pin["sha256"])

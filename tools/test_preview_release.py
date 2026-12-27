@@ -516,6 +516,7 @@ class PublicationOrderTests(unittest.TestCase):
                 ({"extra": "Meridian/assets./entry.txt"}, "unsafe member"),
                 ({"extra": "Meridian/assets /entry.txt"}, "unsafe member"),
                 ({"extra": "Meridian/control\x1f.txt"}, "unsafe member"),
+                ({"extra": "Meridian/metadata/"}, "ZIP member type"),
                 ({"launcher": WINDOWS_LAUNCHER.replace(b' "%~dp0saves-stable-test"', b'')}, "approved game command"),
                 ({"launcher": b"exit /b 0\r\n" + WINDOWS_LAUNCHER}, "approved game command"),
                 ({"launcher": WINDOWS_LAUNCHER + b"exit /b 0\r\n"}, "approved game command"),
@@ -539,6 +540,20 @@ class PublicationOrderTests(unittest.TestCase):
                 with self.subTest(fixture=fixture), self.assertRaisesRegex(ValueError, message):
                     windows_package(archive, **fixture)
                     release.verify_windows_archive(archive, *NOTICE_SOURCE)
+
+    def test_windows_archive_checks_expanded_and_inventory_limits_before_reading(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            archive = Path(temporary) / "windows.zip"
+            windows_package(archive)
+            for owner, field, error in (
+                (release.preview12_policy, "MAX_ENTRIES", "release archive limits"),
+                (release.preview12_policy, "MAX_EXPANDED_BYTES", "release archive limits"),
+                (release, "MAX_NOTICE_INVENTORY_BYTES", "source notice inventory exceeds"),
+            ):
+                with self.subTest(limit=field), patch.object(owner, field, 1), patch.object(ZipFile, "open") as read:
+                    with self.assertRaisesRegex(ValueError, error):
+                        release.verify_windows_archive(archive, *NOTICE_SOURCE)
+                    read.assert_not_called()
 
     def test_release_archives_validate_notices_and_reject_private_payloads(self):
         def tool(executable, *arguments):
