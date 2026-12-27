@@ -47,12 +47,13 @@ NOTICE_SOURCE = "a" * 40, "c" * 40, NOTICE_PINS
 def windows_package(path, *, omit=None, executable_machine=0x8664, extra=None,
                     wrapper="Meridian", launcher=WINDOWS_LAUNCHER, pe_invalid=None,
                     notice_mode=None):
-    image = bytearray(1024)
+    overlapping = pe_invalid == "virtual-overlap"
+    image = bytearray(1536 if overlapping else 1024)
     image[:2] = b"MZ"
     struct.pack_into("<I", image, 0x3C, 128)
     image[128:132] = b"PE\0\0"
     characteristics = 0x0002 if pe_invalid != "characteristics" else 0x2000
-    struct.pack_into("<HH", image, 132, executable_machine, 1)
+    struct.pack_into("<HH", image, 132, executable_machine, 2 if overlapping else 1)
     struct.pack_into("<HHH", image, 148, 240, characteristics, 0x20B)
     struct.pack_into("<I", image, 152 + 16, 4096)
     section_alignment = 0 if pe_invalid == "zero-alignment" else 4096
@@ -66,6 +67,10 @@ def windows_package(path, *, omit=None, executable_machine=0x8664, extra=None,
     struct.pack_into("<IIII", image, 400, 128, address, 512, raw_offset)
     struct.pack_into("<I", image, 392 + 36, 0x40000040 if pe_invalid == "no-execute" else 0x60000020)
     image[512] = 0xC3
+    if overlapping:
+        image[432:440] = b".rdata\0\0"
+        struct.pack_into("<IIII", image, 440, 128, 4096, 512, 1024)
+        struct.pack_into("<I", image, 432 + 36, 0x40000040)
     if pe_invalid == "truncated":
         image = image[:154]
     inventory = {"status": "EXACT_SOURCE_INVENTORY", "sourceTrees": {"a" * 40: "c" * 40},
@@ -458,6 +463,7 @@ class PublicationOrderTests(unittest.TestCase):
                 ({"pe_invalid": "bad-file-alignment"}, "invalid PE executable"),
                 ({"pe_invalid": "section-alignment"}, "invalid PE executable"),
                 ({"pe_invalid": "raw-alignment"}, "invalid PE executable"),
+                ({"pe_invalid": "virtual-overlap"}, "invalid PE executable"),
                 ({"extra": link}, "unsafe member"),
             ):
                 with self.subTest(fixture=fixture), self.assertRaisesRegex(ValueError, message):
@@ -533,15 +539,20 @@ class PublicationOrderTests(unittest.TestCase):
             "Fleet provenance/SH001/LICENSE": {"sourcePath": "assets/fleet/sh001/LICENSE"},
             "Fleet provenance/SH001/MANIFEST.json": {"sourcePath": "assets/fleet/sh001/MANIFEST.json"},
             "Fleet provenance/SH001/VISUAL-PROVENANCE.json": {"sourcePath": "assets/fleet/sh001/VISUAL-PROVENANCE.json"},
+            "Fleet provenance/SH001/TEXTURE-SOURCE.json": {"sourcePath": "assets/fleet/sh001/TEXTURE-SOURCE.json"},
             "Fleet provenance/SH001/resource.toml": {"sourcePath": "assets/fleet/sh001/resource.toml"},
+            "Fleet provenance/SH015/LICENSE": {"sourcePath": "assets/fleet/sh015/LICENSE"},
             "Fleet provenance/SH015/resource.toml": {"sourcePath": "assets/fleet/sh015/resource.toml"},
+            "Fleet provenance/SH105/LICENSE": {"sourcePath": "assets/fleet/sh105/LICENSE"},
             "Fleet provenance/SH105/SOURCE-GEOMETRY.json": {"sourcePath": "assets/fleet/sh105/SOURCE-GEOMETRY.json"},
         }
         required = release.required_macos_notice_sources(NOTICE_PINS | fleet)
         self.assertNotIn("assets/fleet/sh001/resource.toml", required)
         self.assertEqual(required, {"Cargo.lock", "LICENSE", "assets/fleet/sh001/LICENSE",
                                     "assets/fleet/sh001/MANIFEST.json", "assets/fleet/sh001/VISUAL-PROVENANCE.json",
-                                    "assets/fleet/sh015/resource.toml", "assets/fleet/sh105/SOURCE-GEOMETRY.json"})
+                                    "assets/fleet/sh001/TEXTURE-SOURCE.json", "assets/fleet/sh015/LICENSE",
+                                    "assets/fleet/sh015/resource.toml", "assets/fleet/sh105/LICENSE",
+                                    "assets/fleet/sh105/SOURCE-GEOMETRY.json"})
         with tempfile.TemporaryDirectory() as temporary, patch.object(
             release.preview12_policy, "_git_bytes", return_value=NOTICE,
         ):
@@ -550,12 +561,12 @@ class PublicationOrderTests(unittest.TestCase):
             with ZipFile(archive) as package:
                 package.extractall(temporary)
             app = Path(temporary).resolve() / "Wrapper/Meridian.app"
-            with self.assertRaisesRegex(ValueError, "VISUAL-PROVENANCE.json.*sh015/resource.toml.*SOURCE-GEOMETRY.json"):
+            with self.assertRaisesRegex(ValueError, "TEXTURE-SOURCE.json.*VISUAL-PROVENANCE.json.*sh015/resource.toml.*SOURCE-GEOMETRY.json"):
                 release.verify_macos_source_notices(app, *NOTICE_SOURCE[:2], NOTICE_PINS | fleet)
 
     def test_dev_notices_include_current_fleet_audio_and_dependency_records(self):
         sources = ("Cargo.lock", "LICENSE", "assets/fleet/sh001/LICENSE", "assets/fleet/sh001/VISUAL-PROVENANCE.json",
-                   "assets/fleet/sh015/LICENSE", "assets/fleet/sh015/resource.toml",
+                   "assets/fleet/sh001/TEXTURE-SOURCE.json", "assets/fleet/sh015/LICENSE", "assets/fleet/sh015/resource.toml",
                    "crates/meridian-desktop/src/audio/source-provenance.json",
                    "crates/meridian-desktop/src/audio/fixtures/manifest.json",
                    "crates/meridian-missions/notices/example/LICENSE")
@@ -573,6 +584,11 @@ class PublicationOrderTests(unittest.TestCase):
             self.assertEqual({path.relative_to(destination).as_posix() for path in destination.rglob("*")
                               if path.is_file()}, set(sources))
             self.assertTrue(all((destination / source).read_text() == source for source in sources))
+            (root / "assets/fleet/sh001/LICENSE").unlink()
+            with patch("macos_dev_notices.subprocess.check_output", return_value=data), \
+                 self.assertRaisesRegex(ValueError, "lacks a licence for SH001"):
+                stage_notices(root, root / "incomplete/Notices")
+            self.assertFalse((root / "incomplete").exists())
 
     def test_active_stable_publisher_prevents_tag_and_draft_creation(self):
         events = self.exercise("stable-lock", channel="stable")

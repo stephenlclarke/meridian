@@ -676,10 +676,15 @@ def _verify_executable_sections(stream, header, offset, size, path, platform):
         raise ValueError(error)
     raw_ranges = []
     executable_entry = False
+    virtual_end = (header_size + section_alignment - 1) // section_alignment * section_alignment
     for start in range(0, len(table), 40):
         virtual_size, address, raw_size, raw_offset = struct.unpack_from("<IIII", table, start + 8)
         flags = struct.unpack_from("<I", table, start + 36)[0]
-        if not address or address % section_alignment or address + max(virtual_size, raw_size) > image_size:
+        extent = max(virtual_size, raw_size)
+        if not extent or address < virtual_end or address % section_alignment:
+            raise ValueError(error)
+        virtual_end = address + (extent + section_alignment - 1) // section_alignment * section_alignment
+        if virtual_end > image_size:
             raise ValueError(error)
         if raw_size:
             if (raw_offset < header_size or raw_offset + raw_size > size

@@ -301,8 +301,10 @@ def required_macos_notice_sources(expected):
         if path.parts[0] == "Fleet provenance":
             fleet.setdefault(path.parent, {})[path.name] = source
     for hull, files in fleet.items():
+        if "LICENSE" not in files:
+            raise ValueError(f"Git fleet source inventory lacks a licence for {hull.name}")
         provenance = {source for name, source in files.items()
-                      if name in {"MANIFEST.json", "SOURCE.json", "SOURCE-GEOMETRY.json"}
+                      if name in {"MANIFEST.json", "SOURCE.json", "SOURCE-GEOMETRY.json", "TEXTURE-SOURCE.json"}
                       or name.endswith("-PROVENANCE.json")}
         if not provenance:
             provenance = {files[name] for name in ("resource.toml", "resource.toml.gz") if name in files}
