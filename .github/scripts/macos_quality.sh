@@ -147,6 +147,9 @@ if [[ "$mode" == check ]]; then
 fi
 rustup run "$toolchain" cargo llvm-cov --workspace --locked --lcov --output-path coverage/lcov.info
 rustup run "$toolchain" cargo clippy --workspace --all-targets --locked --message-format=json -- -D warnings > coverage/clippy.json
+rustup run "$toolchain" cargo build --locked -p meridian-hull-tool
+PYTHON="$python" COVERAGE_FILE=coverage/python-coverage.data \
+  bash .github/scripts/collect_studio_coverage.sh "${CARGO_TARGET_DIR:-target}/debug/meridian-hull-tool"
 if [[ "$mode" == rust ]]; then
   exit
 fi
@@ -155,6 +158,7 @@ fi
 export COVERAGE_FILE="$work/.coverage"
 # A single shard runs the full suite and checks every transitive replay pin.
 COVERAGE_CORE=sysmon "$python" -B -m coverage run .github/scripts/python_ci_suite.py shard 0 1
+"$python" -B -m coverage combine --append --keep coverage/python-coverage.data.studio
 "$python" -B -m coverage xml -o coverage/python.xml
 make coverage-paths hull-studio-coverage branding-coverage PYTHON="$python"
 

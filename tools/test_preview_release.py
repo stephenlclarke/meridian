@@ -210,7 +210,8 @@ class PublicationOrderTests(unittest.TestCase):
                     uploaded_hashes.update({asset.name: release.digest(asset) for asset in assets})
                     draft.update(tag_name=args[3], draft=True, prerelease=not stable,
                                  body=Path(args[notes_index]).read_text(),
-                                 assets=[{"name": asset.name} for asset in assets])
+                                 assets=[{"name": asset.name, "state": "uploaded",
+                                          "digest": f"sha256:{uploaded_hashes[asset.name]}"} for asset in assets])
                 if args[:3] == ("gh", "release", "edit"):
                     draft.update(draft=False, id=42, published_at="2026-12-27T18:00:00Z")
                 if args[:3] == ("gh", "release", "delete"):
@@ -227,6 +228,8 @@ class PublicationOrderTests(unittest.TestCase):
                         draft["prerelease"] = stable
                 elif failure == "metadata-notes-before":
                     draft["body"] = "edited notes before publication"
+                elif failure == "metadata-bytes-before":
+                    draft["assets"][0]["digest"] = "sha256:" + "f" * 64
                 if (failure == "download" or (retrying and expected != uploaded_hashes)
                         or (public_recovery and draft.get("draft") is False and not retrying
                             and failure != "public-matching-receipt")):
@@ -509,7 +512,7 @@ with release.stable_publication_lock():
 
     def test_changed_release_metadata_blocks_publication_or_receipt(self):
         for channel in ("preview", "stable"):
-            for mode in ("notes-before", "notes-after", "assets-after", "channel-after"):
+            for mode in ("notes-before", "bytes-before", "notes-after", "assets-after", "channel-after"):
                 with self.subTest(channel=channel, mode=mode):
                     events = self.exercise(f"metadata-{mode}", channel=channel)
                     operations = [event[2] for event in events if event[:2] == ("gh", "release")]

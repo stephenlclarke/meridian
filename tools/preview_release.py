@@ -409,8 +409,10 @@ def verify_existing_release(release, tag, commit, expected, notes, *, draft):
             or release["prerelease"] != bool(TAG.fullmatch(tag))
             or (release.get("body") or "").rstrip("\n") != notes.read_text().rstrip("\n")):
         raise ValueError(f"Existing release does not match the prepared package: {tag}")
-    assets = [asset["name"] for asset in release["assets"]]
-    if sorted(assets) != sorted(expected):
+    assets = release["assets"]
+    uploaded = {asset["name"]: asset.get("digest") for asset in assets if asset.get("state") == "uploaded"}
+    expected_digests = {name: f"sha256:{sha}" for name, sha in expected.items()}
+    if len(assets) != len(expected_digests) or uploaded != expected_digests:
         raise ValueError(f"Existing release has different assets: {tag}")
     verify_release_tag(release_tag_ref(tag), tag, commit)
 
