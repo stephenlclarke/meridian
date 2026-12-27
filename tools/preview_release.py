@@ -255,6 +255,8 @@ def create_draft(tag, commit, archives, checksums, metadata, notes):
 @contextmanager
 def stable_publication_lock():
     # All stable publication uses the MBP's shared release staging directory.
+    if STABLE_STAGING_ROOT.is_symlink():
+        raise ValueError("Release staging root must not be a symlink")
     lock = STABLE_STAGING_ROOT / ".publication-lock"
     try:
         lock.mkdir()
@@ -286,8 +288,8 @@ def publish(args):
         return
     verify_checks(commit)
     verify_promotion(commit, args.channel)
-    files = package_files(args.package, args.channel)
     with stable_publication_lock() if stable else nullcontext():
+        files = package_files(args.package, args.channel)
         publish_package(commit, tag, args.channel, files)
 
 

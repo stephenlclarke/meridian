@@ -74,10 +74,16 @@ if [[ -n "$source_status" ]]; then
 fi
 
 architecture=aarch64-apple-darwin
-rustup run "$toolchain" cargo build --release --locked --target "$architecture" --target-dir "$target" -p meridian-desktop
+checkout_key=$(printf '%s' "$root" | /usr/bin/shasum -a 256)
+build_target="$target/meridian-dev-cargo/${checkout_key%% *}"
 output="$target/meridian-dev"
-mkdir -p "$output"
-work=$(mktemp -d "$output/build.XXXXXXXX")
+mkdir -p "$output" "$build_target"
+build_lock="$output/.package-lock"
+if ! mkdir "$build_lock"; then
+  printf '%s\n' 'A Dev build is already using this package output directory.' >&2
+  exit 1
+fi
+work=
 install_dir=
 install_lock=
 cleanup() {
@@ -90,13 +96,18 @@ cleanup() {
   if [[ -n "$install_lock" ]]; then
     rmdir "$install_lock"
   fi
-  rm -rf "$work"
+  if [[ -n "$work" ]]; then
+    rm -rf "$work"
+  fi
+  rmdir "$build_lock"
 }
 trap cleanup EXIT
 
+rustup run "$toolchain" cargo build --release --locked --target "$architecture" --target-dir "$build_target" -p meridian-desktop
+work=$(mktemp -d "$output/build.XXXXXXXX")
 app="$work/Meridian Dev.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "$target/$architecture/release/meridian-desktop" "$app/Contents/MacOS/meridian-desktop"
+cp "$build_target/$architecture/release/meridian-desktop" "$app/Contents/MacOS/meridian-desktop"
 cp crates/meridian-desktop/assets/branding/meridian.icns "$app/Contents/Resources/"
 cp LICENSE "$app/Contents/Resources/"
 source_after=$(source_fingerprint)

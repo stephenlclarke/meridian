@@ -8,14 +8,20 @@ reports=(coverage/lcov.info coverage/clippy.json coverage/python-sonar.xml
 revision_file=coverage/dev-macos-revision
 manifest=coverage/dev-macos.sha256
 work=
+snapshot=
+root=$(pwd -P)
 
 mkdir -p coverage
-lock=coverage/.dev-macos-lock
+lock="$root/coverage/.dev-macos-lock"
 if ! mkdir "$lock"; then
   printf '%s\n' 'Another local Mac check or Sonar scan is using the coverage reports in this checkout.' >&2
   exit 1
 fi
 cleanup() {
+  if [[ -n "$snapshot" ]]; then
+    cd "$root"
+    git worktree remove --force "$snapshot"
+  fi
   if [[ -n "$work" ]]; then
     rm -rf "$work"
   fi
@@ -57,9 +63,14 @@ esac
 
 rm -f "$revision_file" "$manifest"
 commit=$(git rev-parse HEAD)
-revision=$commit
-if [[ -n "$(git status --porcelain)" ]]; then
-  revision="$commit (local changes)"
+if [[ "$mode" == check ]]; then
+  python=$("$python" -c 'import os, sys; print(os.path.abspath(sys.executable))')
+  work=$(mktemp -d "$root/coverage/dev-macos.XXXXXXXX")
+  git worktree add --detach "$work/source" "$commit"
+  snapshot="$work/source"
+  cd "$snapshot"
+  mkdir -p coverage
+  export CARGO_TARGET_DIR="$root/target/meridian-dev-quality"
 fi
 
 toolchain=$("$python" -c 'import tomllib; print(tomllib.load(open("rust-toolchain.toml", "rb"))["toolchain"]["channel"])')
@@ -74,26 +85,41 @@ if [[ "$mode" == rust ]]; then
 fi
 
 "$python" -B crates/meridian-geometry/tools/verify_section_source.py --fetch-history
-work=$(mktemp -d "$PWD/coverage/python-dev.XXXXXXXX")
 export COVERAGE_FILE="$work/.coverage"
 COVERAGE_CORE=sysmon "$python" -B -m coverage run -m unittest discover -s tools -p 'test_*.py' -v
 "$python" -B -m coverage xml -o coverage/python.xml
 make coverage-paths hull-studio-coverage branding-coverage PYTHON="$python"
 
-if [[ "$(git rev-parse HEAD)" != "$commit" ]]; then
-  printf '%s\n' 'The source commit changed while coverage was running.' >&2
+if [[ "$(git rev-parse HEAD)" != "$commit" || -n "$(git status --porcelain)" ]]; then
+  printf '%s\n' 'The isolated coverage source changed while checks were running.' >&2
   exit 1
 fi
-if [[ -n "$(git status --porcelain)" ]]; then
-  revision="$commit (local changes)"
-fi
-for report in "${reports[@]}"; do
-  if [[ ! -s "$report" ]]; then
-    printf 'Missing coverage report %s\n' "$report" >&2
-    exit 1
-  fi
-done
-printf '%s\n' "$revision" > "$revision_file"
+
+# Bind absolute emitter paths to the original checkout of the same commit.
+"$python" -B - "$root" "${reports[@]}" <<'PYTHON'
+import json
+from pathlib import Path
+import sys
+from xml.sax.saxutils import escape
+
+root = Path(sys.argv[1])
+snapshot = Path.cwd().as_posix()
+for relative in sys.argv[2:]:
+    path = Path(relative)
+    result = path.read_text(encoding="utf-8")
+    if not result:
+        sys.exit(f"Missing coverage measurements in {path}")
+    destination = root / path
+    if path.suffix == ".json":
+        before, after = (json.dumps(value)[1:-1] for value in (snapshot, root.as_posix()))
+    elif path.suffix == ".xml":
+        before, after = (escape(value) for value in (snapshot, root.as_posix()))
+    else:
+        before, after = snapshot, root.as_posix()
+    destination.write_text(result.replace(before, after), encoding="utf-8")
+PYTHON
+cd "$root"
+printf '%s\n' "$commit" > "$revision_file"
 /usr/bin/shasum -a 256 "${reports[@]}" > "$manifest"
 mkdir -p target/meridian-dev
 /usr/bin/zip -q "$work/Meridian-Dev-Coverage.zip" "${reports[@]}" "$revision_file" "$manifest"
