@@ -530,18 +530,23 @@ def _expected_source_notices(commit):
     return result
 
 
+def verify_source_notice_inventory(inventory, commit, tree, expected, label):
+    if (not isinstance(inventory, dict) or inventory.get("status") != "EXACT_SOURCE_INVENTORY"
+            or inventory.get("sourceTrees") != {commit: tree}):
+        raise ValueError(f"{label} source notice inventory differs from release source")
+    hulls = sorted({name.split("/")[1] for name in expected if name.startswith("Fleet provenance/")})
+    if (not expected or inventory.get("files") != expected or inventory.get("noticeCount") != len(expected)
+            or inventory.get("fleetHulls") != hulls or inventory.get("fleetHullCount") != len(hulls)):
+        raise ValueError(f"{label} incomplete or changed current Git source notice inventory")
+
+
 def _verify_source_notices(bundle, members, platform, commit, tree, source_notices=None):
     files = _files(members)
     name = SOURCE_NOTICE_INVENTORY_JSON
     _required_file(files, name)
     inventory = _json(_read_member(bundle, name))
-    if inventory.get("status") != "EXACT_SOURCE_INVENTORY" or inventory.get("sourceTrees") != {commit: tree}:
-        raise ValueError(f"Preview 12 {platform} source notice inventory differs from release source")
-    notices = inventory.get("files", {})
-    expected = _expected_source_notices(commit) if source_notices is None else source_notices
-    hulls = sorted({name.split("/")[1] for name in expected if name.startswith("Fleet provenance/")})
-    if notices != expected or inventory.get("noticeCount") != len(expected) or inventory.get("fleetHulls") != hulls or inventory.get("fleetHullCount") != len(hulls):
-        raise ValueError(f"Preview 12 {platform} incomplete or changed current Git source notice inventory")
+    notices = _expected_source_notices(commit) if source_notices is None else source_notices
+    verify_source_notice_inventory(inventory, commit, tree, notices, f"Preview 12 {platform}")
     prefixes = [f"{app}/Contents/Resources/Notices/" for app in (FLEET, MEDUSA, SHOWROOM)] if platform == "macos" else ["notices/"]
     for relative, pin in notices.items():
         _member_name(relative)
@@ -630,7 +635,7 @@ def _verify_windows_runtime_inventory(bundle, files, runtime):
         _verify_pe(bundle, path)
 
 
-def verify_x64_pe(stream, path, platform):
+def verify_x64_pe(stream, path, platform, *, executable_size=None):
     first = stream.read(64)
     if len(first) != 64 or first[:2] != b"MZ":
         raise ValueError(f"{platform} invalid PE: {path}")
@@ -640,6 +645,45 @@ def verify_x64_pe(stream, path, platform):
     header = stream.read(offset - 64 + 26)[offset - 64:]
     if len(header) != 26 or header[:4] != b"PE\0\0" or struct.unpack_from("<H", header, 4)[0] != 0x8664 or struct.unpack_from("<H", header, 24)[0] != 0x20B:
         raise ValueError(f"{platform} member is not x64 PE32+: {path}")
+    if executable_size is not None:
+        _verify_executable_sections(stream, header, offset, executable_size, path, platform)
+
+
+def _verify_executable_sections(stream, header, offset, size, path, platform):
+    sections = struct.unpack_from("<H", header, 6)[0]
+    optional_size, characteristics = struct.unpack_from("<HH", header, 20)
+    error = f"{platform} has invalid PE executable headers or sections: {path}"
+    if (not 1 <= sections <= 96 or optional_size < 112 or not characteristics & 0x0002
+            or characteristics & 0x2000):
+        raise ValueError(error)
+    table_end = offset + 24 + optional_size + 40 * sections
+    if table_end > size:
+        raise ValueError(error)
+    optional = header[24:26] + stream.read(optional_size - 2)
+    table = stream.read(40 * sections)
+    if len(optional) != optional_size or len(table) != 40 * sections:
+        raise ValueError(error)
+    entry = struct.unpack_from("<I", optional, 16)[0]
+    image_size, header_size = struct.unpack_from("<II", optional, 56)
+    directories = struct.unpack_from("<I", optional, 108)[0]
+    if not entry or not table_end <= header_size <= size or 112 + directories * 8 > optional_size:
+        raise ValueError(error)
+    raw_ranges = []
+    executable_entry = False
+    for start in range(0, len(table), 40):
+        virtual_size, address, raw_size, raw_offset = struct.unpack_from("<IIII", table, start + 8)
+        flags = struct.unpack_from("<I", table, start + 36)[0]
+        if not address or address + max(virtual_size, raw_size) > image_size:
+            raise ValueError(error)
+        if raw_size:
+            if raw_offset < header_size or raw_offset + raw_size > size:
+                raise ValueError(error)
+            raw_ranges.append((raw_offset, raw_offset + raw_size))
+            if flags & 0x20000000 and address <= entry < address + raw_size:
+                executable_entry = True
+    raw_ranges.sort()
+    if not executable_entry or any(left[1] > right[0] for left, right in zip(raw_ranges, raw_ranges[1:])):
+        raise ValueError(error)
 
 
 def _verify_pe(bundle, path):

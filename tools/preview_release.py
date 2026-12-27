@@ -1,5 +1,6 @@
 """Publish a qualified preview or stable release from its promotion branch."""
 import argparse
+from collections import Counter
 from contextlib import contextmanager, nullcontext
 import hashlib
 import json
@@ -265,6 +266,76 @@ def verify_checks(commit):
                                "Exact-main CI and Sonar must pass before publication")
 
 
+def reject_private_archive_members(bundle):
+    for member in bundle.infolist():
+        if member.is_dir():
+            continue
+        parts = tuple(part.casefold().removeprefix("._") for part in PurePosixPath(member.orig_filename).parts)
+        if not parts:
+            raise ValueError("Empty filename in stable archive")
+        name = parts[-1].rstrip(" .")
+        if (name.endswith((".meridian", ".profraw")) or ".meridian." in name
+                or name in {"session.lock", "medusa-preview.lock"}
+                or any(part == "saves" or part.startswith("saves-") for part in parts[:-1])):
+            raise ValueError(f"Private save or session data in stable archive: {member.filename}")
+
+
+def verify_stable_macos_notices(archive, commit, tree, expected):
+    name = preview12_policy.SOURCE_NOTICE_INVENTORY_JSON
+    with ZipFile(archive) as bundle:
+        reject_private_archive_members(bundle)
+        names = Counter(bundle.namelist())
+        inventories = [PurePosixPath(member.filename) for member in bundle.infolist()
+                       if member.filename.endswith(f"/Contents/Resources/{name}")
+                       and not member.filename.startswith("__MACOSX/")]
+        if len(inventories) != 1:
+            raise ValueError("Stable macOS package requires one signed-app source notice inventory")
+        inventory_path = inventories[0]
+        resources = inventory_path.parent
+        wrapper = resources.parents[2]
+        inventory = preview12_policy._json(bundle.read(str(inventory_path)))
+        if (not isinstance(inventory, dict) or inventory.get("source") != commit
+                or inventory.get("tree") != tree or not isinstance(inventory.get("files"), list)):
+            raise ValueError("Stable macOS source notice inventory differs from release source")
+        required = {"Cargo.lock"} | {pin["sourcePath"] for path, pin in expected.items()
+                                    if not path.startswith("Fleet provenance/")
+                                    or PurePosixPath(path).name in {"LICENSE", "SOURCE.json"}}
+        seen = set()
+        for notice in inventory["files"]:
+            if not isinstance(notice, dict):
+                raise ValueError("Stable macOS source notice entry is invalid")
+            path = notice.get("source")
+            parts = preview12_policy._member_name(path)
+            packaged = resources / "Notices" / PurePosixPath(*parts)
+            if (path in seen or notice.get("path") != packaged.relative_to(wrapper).as_posix()
+                    or names[str(packaged)] != 1):
+                raise ValueError(f"Stable macOS source notice has invalid location: {path}")
+            seen.add(path)
+            try:
+                original = preview12_policy._git_bytes("cat-file", "blob", f"{commit}:{path}")
+            except subprocess.CalledProcessError as error:
+                raise ValueError(f"Stable macOS source notice is absent from Git: {path}") from error
+            sha = hashlib.sha256(original).hexdigest()
+            check_notice_bytes(bundle, str(packaged), len(original), sha)
+            if (notice.get("bytes"), notice.get("sha256")) != (len(original), sha):
+                raise ValueError(f"Stable macOS source notice digest differs from Git: {path}")
+        if not required <= seen:
+            missing = ", ".join(sorted(required - seen))
+            raise ValueError(f"Stable macOS source notice inventory is incomplete: {missing}")
+
+
+def check_notice_bytes(bundle, name, size, sha):
+    try:
+        entry = bundle.getinfo(name)
+    except KeyError:
+        raise ValueError(f"Missing stable source notice: {name}") from None
+    if entry.is_dir() or entry.file_size != size or stat.S_ISLNK(entry.external_attr >> 16):
+        raise ValueError(f"Stable source notice has invalid type or size: {name}")
+    with bundle.open(entry) as data:
+        if hashlib.file_digest(data, "sha256").hexdigest() != sha:
+            raise ValueError(f"Stable source notice differs from Git: {name}")
+
+
 def valid_windows_path_component(component):
     return (bool(component) and not component.endswith((".", " "))
             and not any(ord(character) < 32 or character in '<>:"\\|?*' for character in component)
@@ -284,9 +355,10 @@ def stable_windows_profile(script):
     return launcher[1].decode("ascii")
 
 
-def verify_stable_windows(archive):
+def verify_stable_windows(archive, commit, tree, expected):
     try:
         with ZipFile(archive) as bundle:
+            reject_private_archive_members(bundle)
             members = {}
             spellings = {}
             for member in bundle.infolist():
@@ -329,8 +401,13 @@ def verify_stable_windows(archive):
             if (save_root in members and not members[save_root].is_dir()
                     or any(name.startswith(save_root + "/") for name in members)):
                 raise ValueError("Windows archive must leave the launcher save directory empty")
+            inventory = preview12_policy._json(bundle.read(str(root / "SOURCE-NOTICE-INVENTORY.json")))
+            preview12_policy.verify_source_notice_inventory(inventory, commit, tree, expected, "Stable Windows")
+            for path, pin in expected.items():
+                check_notice_bytes(bundle, str(root / "notices" / path), pin["bytes"], pin["sha256"])
             with bundle.open(executable) as binary:
-                preview12_policy.verify_x64_pe(binary, executable, "Stable Windows")
+                preview12_policy.verify_x64_pe(binary, executable, "Stable Windows",
+                                               executable_size=bundle.getinfo(executable).file_size)
             corrupted = bundle.testzip()
             if corrupted is not None:
                 raise ValueError(f"Windows archive failed ZIP integrity: {corrupted}")
@@ -351,7 +428,9 @@ def verify_stable_packages(archives, commit, expected):
             "archiveSha256": expected[archive.name],
         }:
             raise ValueError(f"{platform} build receipt differs from the promoted source or archive")
-    verify_stable_windows(archives[1])
+    expected_notices = preview12_policy._expected_source_notices(commit)
+    verify_stable_windows(archives[1], commit, tree, expected_notices)
+    verify_stable_macos_notices(archives[0], commit, tree, expected_notices)
 
 
 def write_metadata(root, tag, commit, expected, notes):
@@ -512,11 +591,12 @@ def publish_package(commit, tag, channel, files, *, published=None):
             copy_package_input(macos.parent / preview12_policy.APPROVAL, staging)
             approval, approved_archives = preview12_policy.verify(*archives, commit, run)
         else:
-            verify_macos(archives[0], require_arm64=stable)
             approved_archives = None
         expected = {path.name: digest(path) for path in archives}
         if stable:
             verify_stable_packages(archives, commit, expected)
+        if tag != preview12_policy.TAG:
+            verify_macos(archives[0], require_arm64=stable)
         if approved_archives is not None and expected != approved_archives:
             raise ValueError("Preview 12 archive changed after independent approval")
         checksums, metadata, full_notes = write_metadata(Path(temporary), tag, commit, expected, content)
