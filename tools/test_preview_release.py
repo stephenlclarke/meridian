@@ -43,6 +43,7 @@ NOTICE = b"Stable source notice fixture\n"
 NOTICE_PINS = {"LICENSE": {"sourcePath": "LICENSE", "bytes": len(NOTICE),
                            "sha256": hashlib.sha256(NOTICE).hexdigest()}}
 NOTICE_SOURCE = "a" * 40, "c" * 40, NOTICE_PINS
+MAC_EXECUTABLE_HEADER = struct.pack("<8I", 0xFEEDFACF, 0x0100000C, 0, 2, 0, 0, 0, 0)
 
 
 def windows_package(path, *, omit=None, executable_machine=0x8664, extra=None,
@@ -264,6 +265,12 @@ class PublicationOrderTests(unittest.TestCase):
                                  body=Path(args[notes_index]).read_text(),
                                  assets=[{"name": asset.name, "state": "uploaded",
                                           "digest": f"sha256:{uploaded_hashes[asset.name]}"} for asset in assets])
+                if args[:3] == ("gh", "release", "upload"):
+                    for path in map(Path, args[6:]):
+                        self.assertNotIn(path.name, {asset["name"] for asset in draft["assets"]})
+                        uploaded_hashes[path.name] = release.digest(path)
+                        draft["assets"].append({"name": path.name, "state": "uploaded",
+                                                "digest": f"sha256:{uploaded_hashes[path.name]}"})
                 if args[:3] == ("gh", "release", "edit"):
                     draft.update(draft=False, id=42, published_at="2026-12-27T18:00:00Z")
                 if args[:3] == ("gh", "release", "delete"):
@@ -340,9 +347,13 @@ class PublicationOrderTests(unittest.TestCase):
                     retrying = True
                     if failure == "resume-wrong-assets":
                         draft["assets"].append({"name": "unrelated.zip"})
+                    if failure == "resume-partial":
+                        absent = release.PACKAGE_FILES[1]
+                        draft["assets"] = [asset for asset in draft["assets"] if asset["name"] != absent]
+                        uploaded_hashes.pop(absent)
                     if failure in {"resume-wrong-bytes", "public-wrong-bytes"}:
                         uploaded_hashes[release.PACKAGE_FILES[0]] = "0" * 64
-                    if failure in {"resume-matching", "public-matching-download", "public-matching-receipt"}:
+                    if failure in {"resume-matching", "resume-partial", "public-matching-download", "public-matching-receipt"}:
                         release.publish(args)
                         self.assertTrue((package / "release-receipt.json").is_file())
                     else:
@@ -745,12 +756,16 @@ with release.stable_publication_lock():
 
     def test_deferred_draft_can_resume_only_with_matching_tag_and_assets(self):
         for channel in ("preview", "stable"):
-            for mode in ("matching", "wrong-source", "wrong-assets", "wrong-bytes"):
+            for mode in ("matching", "partial", "wrong-source", "wrong-assets", "wrong-bytes"):
                 with self.subTest(channel=channel, mode=mode):
                     events = self.exercise(f"resume-{mode}", channel=channel)
                     operations = [event[2] for event in events if event[:2] == ("gh", "release")]
                     self.assertEqual(operations.count("create"), 1)
-                    self.assertEqual(operations.count("edit"), int(mode == "matching"))
+                    self.assertEqual(operations.count("edit"), int(mode in {"matching", "partial"}))
+                    self.assertEqual(operations.count("upload"), int(mode == "partial"))
+                    if mode == "partial":
+                        upload = next(event for event in events if event[:3] == ("gh", "release", "upload"))
+                        self.assertEqual([Path(path).name for path in upload[6:]], [release.PACKAGE_FILES[1]])
                     tag_updates = [event for event in events if event[0] == "api" and event[1].endswith("/git/refs")]
                     self.assertEqual(len(tag_updates), 1)
 
@@ -880,7 +895,9 @@ class SignatureAndPlanningTests(unittest.TestCase):
         for output in (subprocess.CalledProcessError(1, policy.STAPLER),
                        "accepted\nsource=Developer ID", "accepted\nsource=Notarized Developer ID"):
             with self.subTest(output=output), patch.object(release, "run", side_effect=extract), patch.object(
-                release.subprocess, "run", return_value=argparse.Namespace(stderr="Authority=Developer ID Application: Test"),
+                release.subprocess, "run", return_value=argparse.Namespace(
+                    stderr=f"Authority=Developer ID Application: Test\nTeamIdentifier={policy.TEAM}",
+                ),
             ), patch.object(policy, "_checked_output", side_effect=[output, output]) as approval, patch.object(
                 release, "verify_macos_launch_profile",
             ) as probe:
@@ -917,6 +934,37 @@ class SignatureAndPlanningTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         release.verify_macos(Path("qualified.zip"))
 
+    def test_macos_publication_refuses_another_team_before_running_the_launcher(self):
+        def extract(executable, *arguments):
+            if executable == "/usr/bin/ditto":
+                (Path(arguments[-1]) / "Meridian.app").mkdir()
+            return ""
+
+        with patch.object(release, "run", side_effect=extract), patch.object(
+            release.subprocess, "run", return_value=argparse.Namespace(
+                stderr="Authority=Developer ID Application: Other\nTeamIdentifier=OTHERTEAM",
+            ),
+        ), patch.object(release, "verify_macos_launch_profile") as probe:
+            with self.assertRaisesRegex(ValueError, "Meridian Developer ID team"):
+                release.verify_macos(Path("archive.zip"), release_profile=Path("release/saves"))
+            probe.assert_not_called()
+
+    def test_macos_rejects_an_arm64_library_in_place_of_an_executable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            binary = Path(directory) / "meridian-desktop"
+            dylib = bytearray(MAC_EXECUTABLE_HEADER)
+            struct.pack_into("<I", dylib, 12, 6)
+            binary.write_bytes(dylib)
+            with self.assertRaisesRegex(ValueError, "arm64 Mach-O executable"):
+                release.verify_macos_executable(binary, ["arm64"])
+
+            def extract(*arguments):
+                self.assertEqual(arguments[2:5], ("-thin", "arm64", "-output"))
+                Path(arguments[-1]).write_bytes(dylib)
+
+            with patch.object(release, "run", side_effect=extract), self.assertRaisesRegex(ValueError, "arm64 Mach-O executable"):
+                release.verify_macos_executable(binary, ["x86_64", "arm64"])
+
     def test_stable_macos_checks_both_signed_bundle_launcher_and_game_architecture(self):
         executables = {"LaunchMeridian", "meridian-desktop"}
         for wrong, no_exec in ((None, None), ("LaunchMeridian", None),
@@ -927,10 +975,10 @@ class SignatureAndPlanningTests(unittest.TestCase):
                         app = Path(args[-1]) / "Meridian.app/Contents"
                         (app / "MacOS").mkdir(parents=True)
                         (app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleExecutable": "LaunchMeridian"}))
-                        (app / "MacOS/LaunchMeridian").write_bytes(b"launcher\0--save-dir\0")
-                        (app / "MacOS/meridian-desktop").write_bytes(b"game")
+                        (app / "MacOS/LaunchMeridian").write_bytes(MAC_EXECUTABLE_HEADER + b"launcher")
+                        (app / "MacOS/meridian-desktop").write_bytes(MAC_EXECUTABLE_HEADER + b"game")
                     if args[0] == release.LIPO:
-                        return "x86_64" if Path(args[-1]).name == wrong else "x86_64 arm64"
+                        return "x86_64" if Path(args[-1]).name == wrong else "arm64"
                     return ""
                 with patch.object(release, "run", side_effect=tool) as command, patch.object(
                     release.subprocess, "run", return_value=argparse.Namespace(stderr="Authority=Developer ID Application: Verified"),
@@ -957,7 +1005,7 @@ class SignatureAndPlanningTests(unittest.TestCase):
                 native.mkdir(parents=True)
                 (native.parent / "Info.plist").write_bytes(plistlib.dumps({"CFBundleExecutable": executable}))
                 for name, data in (("LaunchMeridian", launcher), ("meridian-desktop", b"game")):
-                    (native / name).write_bytes(data)
+                    (native / name).write_bytes(MAC_EXECUTABLE_HEADER + data)
                     (native / name).chmod(0o755)
                 with patch.object(release, "run", return_value="arm64"), self.assertRaisesRegex(ValueError, error):
                     release.verify_macos_arm64(app)

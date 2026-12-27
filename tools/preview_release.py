@@ -232,6 +232,8 @@ def verify_macos(archive, *, require_arm64=False, source_notices=None, release_p
         )
         if "Authority=Developer ID Application:" not in result.stderr:
             raise ValueError("macOS release requires a Developer ID Application signature")
+        if release_profile is not None and f"TeamIdentifier={preview12_policy.TEAM}" not in result.stderr.splitlines():
+            raise ValueError("macOS release must be signed by the Meridian Developer ID team")
         if require_arm64:
             verify_macos_arm64(app)
         if source_notices is not None:
@@ -253,12 +255,30 @@ def verify_macos_arm64(app):
             raise ValueError(f"macOS bundle executable has an invalid path: {name}")
         if not os.access(binary, os.X_OK):
             raise ValueError(f"macOS bundle file is not executable: {name}")
-        if "arm64" not in run(LIPO, "-archs", str(binary)).split():
+        architectures = run(LIPO, "-archs", str(binary)).split()
+        if "arm64" not in architectures:
             raise ValueError(f"macOS executable requires arm64: {name}")
+        verify_macos_executable(binary, architectures)
     launcher = native / executable
     game = native / "meridian-desktop"
     if launcher.stat().st_size == game.stat().st_size and digest(launcher) == digest(game):
         raise ValueError("macOS release launcher duplicates the game executable")
+
+
+def verify_macos_executable(binary, architectures):
+    if len(architectures) == 1:
+        with binary.open("rb") as stream:
+            header = stream.read(32)
+    else:
+        with tempfile.TemporaryDirectory(prefix="meridian-release-architecture-") as directory:
+            thin = Path(directory) / binary.name
+            run(LIPO, str(binary), "-thin", "arm64", "-output", str(thin))
+            with thin.open("rb") as stream:
+                header = stream.read(32)
+    try:
+        preview12_policy._verify_macho_header(header, binary.name, {2})
+    except ValueError as error:
+        raise ValueError(f"macOS bundle member must be an arm64 Mach-O executable: {binary.name}") from error
 
 
 def macos_release_profile(tag, commit):
@@ -563,7 +583,7 @@ def release_for_tag(tag):
     return next((release for release in releases() if release["tag_name"] == tag), None)
 
 
-def verify_existing_release(release, tag, commit, expected, notes, *, draft):
+def verify_existing_release(release, tag, commit, expected, notes, *, draft, allow_missing=False):
     if (release is None or release["tag_name"] != tag or release["draft"] != draft
             or release["prerelease"] != bool(TAG.fullmatch(tag))
             or (release.get("body") or "").rstrip("\n") != notes.read_text().rstrip("\n")):
@@ -571,9 +591,13 @@ def verify_existing_release(release, tag, commit, expected, notes, *, draft):
     assets = release["assets"]
     uploaded = {asset["name"]: asset.get("digest") for asset in assets if asset.get("state") == "uploaded"}
     expected_digests = {name: f"sha256:{sha}" for name, sha in expected.items()}
-    if len(assets) != len(expected_digests) or uploaded != expected_digests:
+    missing = expected.keys() - uploaded.keys()
+    if (len(assets) != len(uploaded)
+            or any(name not in expected_digests or expected_digests[name] != sha for name, sha in uploaded.items())
+            or (missing and not (draft and allow_missing))):
         raise ValueError(f"Existing release has different assets: {tag}")
     verify_release_tag(release_tag_ref(tag), tag, commit)
+    return missing
 
 
 def lock_publication_file(descriptor):
@@ -694,7 +718,11 @@ def publish_package(commit, tag, channel, files, *, published=None):
             if draft is None:
                 create_draft(tag, commit, archives, checksums, metadata, full_notes)
             else:
-                verify_existing_release(draft, tag, commit, expected, full_notes, draft=True)
+                missing = verify_existing_release(draft, tag, commit, expected, full_notes, draft=True, allow_missing=True)
+                if missing:
+                    assets = (str(path) for path in (*archives, checksums, metadata) if path.name in missing)
+                    run("gh", "release", "upload", tag, "--repo", REPOSITORY, *assets)
+                    verify_existing_release(release_for_tag(tag), tag, commit, expected, full_notes, draft=True)
             verify_downloads(tag, expected)
             make_draft_public(tag, commit, channel, expected, full_notes)
         verify_downloads(tag, expected)
