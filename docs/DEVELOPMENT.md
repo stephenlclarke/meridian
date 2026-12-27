@@ -117,7 +117,7 @@ The launcher uses `~/Library/Application Support/Meridian Dev` for saves. The bu
 
 Run `make dev-macos-check PYTHON=/path/to/coverage-venv/bin/python` on the MBP for formatting, documentation, Rust, Python, Studio and branding checks. It measures coverage in a detached checkout of the committed source. The Python suite verifies every transitive hull replay pin and replays every receipt. The command needs `cargo-llvm-cov`, the Rust LLVM tools component, Node, and a Python 3.13 environment with the hashed dependencies in `.github/requirements-coverage-ci.txt`. It writes the measured reports to `coverage/` and creates `target/meridian-dev/Meridian-Dev-Coverage.zip` for attaching to a GitHub issue or review when needed.
 
-To publish those measurements to Sonar from the MBP, run `make sonar-local` with `SONAR_TOKEN` available in the environment and SonarScanner installed. The command requires a clean checkout of the exact commit on remote `main`, verifies the report digests and uses that SHA as both the project version and revision. GitHub still records its own required check results.
+To publish those measurements to Sonar from the MBP, run `make sonar-local` with `SONAR_TOKEN` available in the environment and SonarScanner installed. The command requires a clean checkout of the exact commit on remote `main`, verifies a private copy of the reports and scans a detached checkout of that SHA. It uses the same SHA as the project version and revision. GitHub still records its own required check results.
 
 ## Review and integration
 

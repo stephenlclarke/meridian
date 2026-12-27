@@ -332,10 +332,16 @@ class Preview12PolicyTests(unittest.TestCase):
 
     def test_preview12_dispatch_refuses_before_any_release_mutation(self):
         args = argparse.Namespace(commit=SOURCE, package="qualified", plan=False, channel="preview", tag=None)
-        with patch.object(release, "plan", return_value=(policy.TAG, [])), patch.object(release, "package_files", return_value=[Path("mac"), Path("win"), Path("notes"), Path("receipt")]), \
-             patch.object(release, "verify_checks"), patch.object(release, "verify_promotion"), patch.object(release, "verify_macos") as historical, patch.object(policy, "verify", side_effect=ValueError("approval refused")), \
-             patch.object(release, "create_draft") as draft, contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(ValueError, "approval refused"):
-            release.publish(args)
+        with tempfile.TemporaryDirectory() as folder:
+            parent = Path(folder)
+            mac, win, notes = (parent / name for name in release.PACKAGE_FILES)
+            for path in (mac, win, notes, parent / policy.APPROVAL):
+                path.write_bytes(b"unverified")
+            receipt = parent / "release-receipt.json"
+            with patch.object(release, "plan", return_value=(policy.TAG, [])), patch.object(release, "package_files", return_value=[mac, win, notes, receipt]), \
+                 patch.object(release, "verify_checks"), patch.object(release, "verify_promotion"), patch.object(release, "verify_macos") as historical, patch.object(policy, "verify", side_effect=ValueError("approval refused")), \
+                 patch.object(release, "create_draft") as draft, contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(ValueError, "approval refused"):
+                release.publish(args)
         historical.assert_not_called(); draft.assert_not_called()
 
     def test_preview12_approval_is_source_bound_and_receipt_preserves_only_its_digest(self):
@@ -363,7 +369,9 @@ class Preview12PolicyTests(unittest.TestCase):
                  patch.object(release, "api", return_value={"html_url": "https://example.test/release"}), patch.object(release, "releases", return_value=[]), contextlib.redirect_stdout(io.StringIO()):
                 release.publish(args)
             historical.assert_not_called()
-            self.assertEqual(draft.call_args.args[2], [mac, win])
+            uploaded = draft.call_args.args[2]
+            self.assertEqual([path.name for path in uploaded], [mac.name, win.name])
+            self.assertTrue(all(path.parent != parent for path in uploaded))
             self.assertEqual(set(downloads.call_args.args[1]), {mac.name, win.name, "SHA256SUMS.txt", "preview.json"})
             self.assertEqual(json.loads(receipt.read_text())["preview12ApprovalSHA256"], approval_sha)
             mac.write_bytes(b"changed after approval")

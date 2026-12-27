@@ -26,8 +26,9 @@ unstaged = subprocess.check_output([
 staged = subprocess.check_output([
     "git", "diff", "--cached", "--name-only", "--no-renames", "-z", "HEAD",
 ])
+paths = sorted(set((unstaged + staged).split(b"\0")) - {b""})
 digest = hashlib.sha256()
-for name in sorted(set((unstaged + staged).split(b"\0")) - {b""}):
+for name in paths:
     path = Path(os.fsdecode(name))
     digest.update(name + b"\0")
     if path.is_symlink():
@@ -39,7 +40,8 @@ for name in sorted(set((unstaged + staged).split(b"\0")) - {b""}):
         raise ValueError(f"Unsupported Dev source path: {path}")
     else:
         digest.update(b"missing\0")
-print(digest.hexdigest())
+state = "dirty" if paths else "clean"
+print(f"{state}:{digest.hexdigest()}")
 PYTHON
 }
 
@@ -64,12 +66,11 @@ print(target)
 PYTHON
 )
 commit=$(git rev-parse HEAD)
-source_status=$(git status --porcelain)
 source_before=$(source_fingerprint)
 toolchain=$(python3 -c 'import tomllib; print(tomllib.load(open("rust-toolchain.toml", "rb"))["toolchain"]["channel"])')
 version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
 revision=$commit
-if [[ -n "$source_status" ]]; then
+if [[ "$source_before" == dirty:* ]]; then
   revision="$revision (local changes)"
 fi
 

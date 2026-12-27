@@ -5,6 +5,8 @@ import hashlib
 import json
 import os
 import re
+import shutil
+import stat
 import subprocess
 import tempfile
 import tomllib
@@ -312,24 +314,42 @@ def publish(args):
         publish_package(commit, tag, args.channel, files)
 
 
+def copy_package_input(source, destination):
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    try:
+        with os.fdopen(os.open(source, flags), "rb") as original:
+            if not stat.S_ISREG(os.fstat(original.fileno()).st_mode):
+                raise ValueError(f"Release package input must be a regular file: {source.name}")
+            with (destination / source.name).open("xb") as copy:
+                shutil.copyfileobj(original, copy)
+    except OSError as error:
+        raise ValueError(f"Cannot snapshot release package input: {source.name}") from error
+    return destination / source.name
+
+
 def publish_package(commit, tag, channel, files):
     macos, windows, notes, receipt_path = files
     stable = channel == "stable"
     approval = None
-    approved_archives = None
-    if tag == preview12_policy.TAG:
-        approval, approved_archives = preview12_policy.verify(macos, windows, commit, run)
-    else:
-        verify_macos(macos)
-    archives = [macos, windows]
-    expected = {p.name: digest(p) for p in archives}
-    if stable:
-        verify_stable_packages(archives, commit, expected)
-    if approved_archives is not None and expected != approved_archives:
-        raise ValueError("Preview 12 archive changed after independent approval")
-    with notes.open() as stream:
-        content = stream.read()
     with tempfile.TemporaryDirectory(prefix="meridian-release-upload-") as temporary:
+        staging = Path(temporary) / "package"
+        staging.mkdir()
+        archives = [copy_package_input(source, staging) for source in (macos, windows)]
+        content = copy_package_input(notes, staging).read_text()
+        if stable:
+            for platform in ("macos", "windows"):
+                copy_package_input(macos.parent / f"{platform}-build.json", staging)
+        if tag == preview12_policy.TAG:
+            copy_package_input(macos.parent / preview12_policy.APPROVAL, staging)
+            approval, approved_archives = preview12_policy.verify(*archives, commit, run)
+        else:
+            verify_macos(archives[0])
+            approved_archives = None
+        expected = {path.name: digest(path) for path in archives}
+        if stable:
+            verify_stable_packages(archives, commit, expected)
+        if approved_archives is not None and expected != approved_archives:
+            raise ValueError("Preview 12 archive changed after independent approval")
         checksums, metadata, full_notes = write_metadata(Path(temporary), tag, commit, expected, content)
         verify_promotion(commit, channel)
         if stable:

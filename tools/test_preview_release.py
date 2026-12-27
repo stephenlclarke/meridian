@@ -134,6 +134,11 @@ class PublicationOrderTests(unittest.TestCase):
                     return "c" * 40
                 if args[:2] == ("git", "show"):
                     return '[workspace.package]\nversion = "0.1.0"'
+                if args[:3] == ("gh", "release", "create") and failure == "replace-staging":
+                    for name in release.PACKAGE_FILES[:2]:
+                        uploaded = next(Path(argument) for argument in args if Path(argument).name == name)
+                        self.assertNotEqual(uploaded.parent, package)
+                        self.assertEqual(uploaded.read_bytes(), b"qualified")
                 if args[:3] == ("gh", "release", "delete"):
                     self.assertTrue((package / "release-receipt.json").is_file())
                 return ""
@@ -145,6 +150,18 @@ class PublicationOrderTests(unittest.TestCase):
                 events.append(("signature-verified", archive))
                 if failure == "signature":
                     raise ValueError("invalid signature")
+                if failure == "replace-staging":
+                    self.assertNotEqual(archive.parent, package)
+                    self.assertEqual(archive.read_bytes(), b"qualified")
+                    for platform, name in zip(("macos", "windows"), release.PACKAGE_FILES[:2], strict=True):
+                        staged = package / name
+                        replacement = package / "replacement.zip"
+                        replacement.write_bytes(b"unverified replacement")
+                        replacement.replace(staged)
+                        receipt = package / f"{platform}-build.json"
+                        data = json.loads(receipt.read_text())
+                        data["archiveSha256"] = release.digest(staged)
+                        receipt.write_text(json.dumps(data))
             rows = [dict(id=i, tag_name=f"v0.1.0-preview.{i}", draft=False,
                          prerelease=True, published_at=f"2026-11-{10+i}") for i in range(1, 5)]
             if failure == "newer-stable":
@@ -159,7 +176,7 @@ class PublicationOrderTests(unittest.TestCase):
                  patch.object(release, "verify_downloads", side_effect=verify), \
                  patch.object(release, "verify_macos", side_effect=signature), \
                  contextlib.redirect_stdout(io.StringIO()):
-                if failure:
+                if failure and failure != "replace-staging":
                     with self.assertRaises(ValueError):
                         release.publish(args)
                 else:
@@ -187,6 +204,11 @@ class PublicationOrderTests(unittest.TestCase):
         self.assertIn("--latest=true", edit)
         self.assertFalse(any(event[:3] == ("gh", "release", "delete") for event in events))
         self.assertTrue(any("branch=stable&head_sha=" in str(event) for event in events))
+
+    def test_stable_upload_keeps_the_verified_snapshot_if_staging_changes(self):
+        events = self.exercise("replace-staging", channel="stable")
+        self.assertTrue(any(event[:3] == ("gh", "release", "create") for event in events))
+        self.assertTrue(any(event[:3] == ("gh", "release", "edit") for event in events))
 
     def test_bad_signature_creates_neither_tag_nor_release(self):
         events = self.exercise("signature")

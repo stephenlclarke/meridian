@@ -29,10 +29,43 @@ cleanup() {
 }
 trap cleanup EXIT
 
+prepare_snapshot() {
+  local commit=$1
+  python=$("$python" -c 'import os, sys; print(os.path.abspath(sys.executable))')
+  work=$(mktemp -d "$root/coverage/dev-macos.XXXXXXXX")
+  git worktree add --detach "$work/source" "$commit"
+  snapshot="$work/source"
+  cd "$snapshot"
+  mkdir -p coverage
+}
+
+# Preserve measured results while moving absolute source paths between checkouts.
+rebind_reports() {
+  "$python" -B - "$1" "$2" "${reports[@]}" <<'PYTHON'
+import json
+from pathlib import Path
+import sys
+from xml.sax.saxutils import escape
+
+source, destination = sys.argv[1:3]
+for relative in sys.argv[3:]:
+    path = Path(relative)
+    result = path.read_text(encoding="utf-8")
+    if not result:
+        sys.exit(f"Missing coverage measurements in {path}")
+    before, after = source, destination
+    if path.suffix == ".json":
+        before, after = (json.dumps(value)[1:-1] for value in (source, destination))
+    elif path.suffix == ".xml":
+        before, after = (escape(value) for value in (source, destination))
+    (Path(destination) / path).write_text(result.replace(before, after), encoding="utf-8")
+PYTHON
+}
+
 case "$mode" in
   sonar)
     revision=$(git rev-parse HEAD)
-    if [[ "$(git symbolic-ref -q HEAD)" != refs/heads/main || -n "$(git status --porcelain)" ]]; then
+    if [[ "$(git symbolic-ref -q HEAD)" != refs/heads/main || -n "$(git status --porcelain --untracked-files=all)" ]]; then
       printf '%s\n' 'Sonar publication requires a clean checkout of main.' >&2
       exit 1
     fi
@@ -41,11 +74,21 @@ case "$mode" in
       printf '%s\n' 'Local main must match the published main commit.' >&2
       exit 1
     fi
-    if [[ ! -f "$revision_file" || "$(cat "$revision_file")" != "$revision" ]] ||
+    if [[ ! -f "$revision_file" || ! -f "$manifest" ]]; then
+      printf '%s\n' 'Run make dev-macos-check on this commit before publishing its coverage.' >&2
+      exit 1
+    fi
+    prepare_snapshot "$revision"
+    cp "$root/$revision_file" "$root/$manifest" coverage/
+    for report in "${reports[@]}"; do
+      cp "$root/$report" "$report"
+    done
+    if [[ "$(cat "$revision_file")" != "$revision" ]] ||
         ! cmp -s "$manifest" <(/usr/bin/shasum -a 256 "${reports[@]}"); then
       printf '%s\n' 'Run make dev-macos-check on this commit before publishing its coverage.' >&2
       exit 1
     fi
+    rebind_reports "$root" "$snapshot"
     "$python" -B .github/scripts/verify_sonar_policy.py
     sonar-scanner "-Dsonar.projectVersion=$revision" "-Dsonar.scm.revision=$revision" \
       -Dsonar.qualitygate.wait=true -Dsonar.scanner.responseTimeout=300 \
@@ -64,12 +107,7 @@ esac
 rm -f "$revision_file" "$manifest"
 commit=$(git rev-parse HEAD)
 if [[ "$mode" == check ]]; then
-  python=$("$python" -c 'import os, sys; print(os.path.abspath(sys.executable))')
-  work=$(mktemp -d "$root/coverage/dev-macos.XXXXXXXX")
-  git worktree add --detach "$work/source" "$commit"
-  snapshot="$work/source"
-  cd "$snapshot"
-  mkdir -p coverage
+  prepare_snapshot "$commit"
   export CARGO_TARGET_DIR="$root/target/meridian-dev-quality"
 fi
 
@@ -97,29 +135,7 @@ if [[ "$(git rev-parse HEAD)" != "$commit" || -n "$(git status --porcelain)" ]];
   exit 1
 fi
 
-# Bind absolute emitter paths to the original checkout of the same commit.
-"$python" -B - "$root" "${reports[@]}" <<'PYTHON'
-import json
-from pathlib import Path
-import sys
-from xml.sax.saxutils import escape
-
-root = Path(sys.argv[1])
-snapshot = Path.cwd().as_posix()
-for relative in sys.argv[2:]:
-    path = Path(relative)
-    result = path.read_text(encoding="utf-8")
-    if not result:
-        sys.exit(f"Missing coverage measurements in {path}")
-    destination = root / path
-    if path.suffix == ".json":
-        before, after = (json.dumps(value)[1:-1] for value in (snapshot, root.as_posix()))
-    elif path.suffix == ".xml":
-        before, after = (escape(value) for value in (snapshot, root.as_posix()))
-    else:
-        before, after = snapshot, root.as_posix()
-    destination.write_text(result.replace(before, after), encoding="utf-8")
-PYTHON
+rebind_reports "$snapshot" "$root"
 cd "$root"
 printf '%s\n' "$commit" > "$revision_file"
 /usr/bin/shasum -a 256 "${reports[@]}" > "$manifest"
