@@ -590,31 +590,37 @@ class PublicationOrderTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "TEXTURE-SOURCE.json.*VISUAL-PROVENANCE.json.*sh015/resource.toml.*SOURCE-GEOMETRY.json"):
                 release.verify_macos_source_notices(app, *NOTICE_SOURCE[:2], NOTICE_PINS | fleet)
 
-    def test_dev_notices_include_current_fleet_audio_and_dependency_records(self):
-        sources = ("Cargo.lock", "LICENSE", "assets/fleet/sh001/LICENSE", "assets/fleet/sh001/VISUAL-PROVENANCE.json",
-                   "assets/fleet/sh001/TEXTURE-SOURCE.json", "assets/fleet/sh015/LICENSE", "assets/fleet/sh015/resource.toml",
-                   "crates/meridian-desktop/src/audio/source-provenance.json",
+    def test_dev_notices_include_current_fleet_audio_and_tracked_dependency_records(self):
+        tracked = ("Cargo.lock", "LICENSE", "assets/fleet/sh001/LICENSE", "assets/fleet/sh001/VISUAL-PROVENANCE.json",
+                   "assets/fleet/sh001/TEXTURE-SOURCE.json", "crates/meridian-desktop/src/audio/source-provenance.json",
                    "crates/meridian-desktop/src/audio/fixtures/manifest.json",
                    "crates/meridian-missions/notices/example/LICENSE")
-        ignored = "assets/fleet/sh001/engineering.json"
+        new_fleet = ("assets/fleet/sh015/LICENSE", "assets/fleet/sh015/resource.toml")
+        ignored = ("assets/fleet/sh001/engineering.json", "crates/meridian-missions/notices/local-backup.txt")
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
-            for source in (*sources, ignored):
+            for source in (*tracked, *new_fleet, *ignored):
                 path = root / source
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(source)
             destination = root / "package/Notices"
-            data = "\0".join((*sources, ignored)).encode()
-            with patch("macos_dev_notices.subprocess.check_output", return_value=data):
+            recorded = ["\0".join((*tracked, ignored[0])).encode(), "\0".join(new_fleet).encode()]
+            with patch("macos_dev_notices.subprocess.check_output", side_effect=recorded) as git:
                 stage_notices(root, destination)
+                self.assertEqual(git.call_args.args[0][-2:], ["--", "assets/fleet"])
+            shipped = {*tracked, *new_fleet}
             self.assertEqual({path.relative_to(destination).as_posix() for path in destination.rglob("*")
-                              if path.is_file()}, set(sources))
-            self.assertTrue(all((destination / source).read_text() == source for source in sources))
-            (root / "assets/fleet/sh001/LICENSE").unlink()
-            with patch("macos_dev_notices.subprocess.check_output", return_value=data), \
-                 self.assertRaisesRegex(ValueError, "lacks a licence for SH001"):
-                stage_notices(root, root / "incomplete/Notices")
-            self.assertFalse((root / "incomplete").exists())
+                              if path.is_file()}, shipped)
+            self.assertTrue(all((destination / source).read_text() == source for source in shipped))
+            for missing in ("assets/fleet/sh001/LICENSE", "crates/meridian-missions/notices/example/LICENSE",
+                            "crates/meridian-desktop/src/audio/source-provenance.json"):
+                (root / missing).unlink()
+                with self.subTest(missing=missing), patch(
+                    "macos_dev_notices.subprocess.check_output", side_effect=recorded,
+                ), self.assertRaisesRegex(ValueError, missing):
+                    stage_notices(root, root / "incomplete/Notices")
+                self.assertFalse((root / "incomplete").exists())
+                (root / missing).write_text(missing)
 
     def test_active_stable_publisher_prevents_tag_and_draft_creation(self):
         events = self.exercise("stable-lock", channel="stable")

@@ -9,28 +9,30 @@ from preview12_policy import _notice_location
 from preview_release import required_macos_notice_sources
 
 
+def git_paths(root, *arguments):
+    recorded = subprocess.check_output(["git", "ls-files", "-z", *arguments], cwd=root)
+    return {os.fsdecode(path) for path in recorded.split(b"\0") if path}
+
+
 def stage_notices(root, destination):
-    recorded = subprocess.check_output([
-        "git", "ls-files", "-z", "--cached", "--others", "--exclude-standard",
-    ], cwd=root)
-    paths = {os.fsdecode(path) for path in recorded.split(b"\0") if path}
+    tracked = git_paths(root, "--cached")
+    new_fleet = git_paths(root, "--others", "--exclude-standard", "--", "assets/fleet")
     inventory = {}
-    dependency_notices = set()
-    for relative in paths:
-        path = root / relative
-        if path.is_symlink() or path.is_file():
-            notice = _notice_location(relative)
-            if notice is not None:
-                inventory[notice] = {"sourcePath": relative}
-            if relative.startswith("crates/") and "/notices/" in relative:
-                dependency_notices.add(relative)
-    for relative in sorted(required_macos_notice_sources(inventory) | dependency_notices):
+    for relative in tracked | new_fleet:
+        notice = _notice_location(relative)
+        if notice is not None:
+            inventory[notice] = {"sourcePath": relative}
+    dependency_notices = {relative for relative in tracked
+                          if relative.startswith("crates/") and "/notices/" in relative}
+    required = sorted(required_macos_notice_sources(inventory) | dependency_notices)
+    for relative in required:
         path = root / relative
         if path.resolve() != path or not path.is_file():
             raise ValueError(f"Dev source notice must be a regular file in the checkout: {relative}")
+    for relative in required:
         copy = destination / relative
         copy.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(path, copy)
+        shutil.copyfile(root / relative, copy)
 
 
 def main():
