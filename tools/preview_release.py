@@ -11,6 +11,7 @@ import stat
 import subprocess
 import tempfile
 import tomllib
+import unicodedata
 from pathlib import Path, PurePosixPath
 from zipfile import BadZipFile, ZipFile
 import preview12_policy
@@ -148,10 +149,7 @@ def stable_plan(commit, tag):
     return tag, []
 
 
-def require_successful_attempt(runs, required_checks, error):
-    # A rerun keeps its workflow run ID but gets a new start time and attempt number.
-    latest = max(runs, key=lambda run: (run.get("run_started_at") or run["created_at"],
-                                        run["id"], run["run_attempt"]), default=None)
+def require_successful_attempt(latest, required_checks, error):
     if not latest or latest["status"] != "completed" or latest["conclusion"] != "success":
         raise ValueError(error)
     route = f"repos/{REPOSITORY}/actions/runs/{latest['id']}/attempts"
@@ -180,13 +178,17 @@ def require_promotion_tip(commit, channel):
 def verify_promotion(commit, channel):
     require_promotion_tip(commit, channel)
     route = f"repos/{REPOSITORY}/actions/workflows/release.yml/runs"
-    page = api(f"{route}?branch={channel}&head_sha={commit}&event=push&per_page=100")
-    matches = [
+    page = api(f"{route}?branch={channel}&event=push&per_page=100")
+    pushes = [
         run for run in page["workflow_runs"]
-        if run["head_sha"] == commit and run["head_branch"] == channel and run["event"] == "push"
+        if run["head_branch"] == channel and run["event"] == "push"
     ]
-    require_successful_attempt(matches, REQUIRED_RELEASE_CHECKS,
-                               f"The exact commit must pass release checks on {channel} before publication")
+    # Reruns belong to their original push. They cannot supersede a later promotion event.
+    latest = max(pushes, key=lambda run: (run["created_at"], run["id"]), default=None)
+    error = f"The exact commit must pass release checks on {channel} before publication"
+    if latest is None or latest["head_sha"] != commit:
+        raise ValueError(error)
+    require_successful_attempt(latest, REQUIRED_RELEASE_CHECKS, error)
 
 
 def package_files(identifier, channel="preview"):
@@ -214,9 +216,10 @@ def digest(path):
 
 
 def verify_macos(archive, *, require_arm64=False, source_notices=None, release_profile=None):
-    if source_notices is not None:
+    if source_notices is not None or release_profile is not None:
         with ZipFile(archive) as bundle:
             reject_private_archive_members(bundle)
+            verify_macos_archive_members(bundle)
     # ditto preserves the signed app's modes, symlinks and bundle metadata.
     with tempfile.TemporaryDirectory(prefix="meridian-release-signature-") as temporary:
         extraction = Path(temporary).resolve()
@@ -355,8 +358,41 @@ def verify_checks(commit):
         if run["head_sha"] == commit and run["head_branch"] == "main"
         and run["event"] in {"push", "workflow_dispatch"}
     ]
-    require_successful_attempt(matches, REQUIRED_CHECKS,
+    latest = max(matches, key=lambda run: (run.get("run_started_at") or run["created_at"],
+                                           run["id"], run["run_attempt"]), default=None)
+    require_successful_attempt(latest, REQUIRED_CHECKS,
                                "Exact-main CI and Sonar must pass before publication")
+
+
+def verify_macos_archive_members(bundle):
+    entries = bundle.infolist()
+    if (len(entries) > preview12_policy.MAX_ENTRIES
+            or sum(member.file_size for member in entries) > preview12_policy.MAX_EXPANDED_BYTES):
+        raise ValueError("macOS ZIP exceeds release archive limits")
+    members, folded, prefixes, sidecars = {}, set(), {}, {}
+    for member in entries:
+        name = member.filename
+        if name != member.orig_filename or member.flag_bits & 1:
+            raise ValueError(f"macOS ZIP contains a truncated or encrypted member: {name}")
+        parts = preview12_policy._member_name(name)
+        preview12_policy._record_zip_path(name, folded, prefixes)
+        kind = preview12_policy._member_kind(name, member.external_attr >> 16, member.file_size)
+        if kind == "symlink":
+            raise ValueError(f"macOS ZIP contains an unsupported link: {name}")
+        members[name] = {"kind": kind}
+        if kind == "file" and (parts[0] == "__MACOSX" or parts[-1].startswith("._")):
+            logical = parts[1:] if parts[0] == "__MACOSX" else parts
+            if not logical or not logical[-1].startswith("._") or len(logical[-1]) < 3:
+                raise ValueError(f"macOS ZIP contains unexpected AppleDouble data: {name}")
+            payload = "/".join((*logical[:-1], logical[-1][2:]))
+            key = unicodedata.normalize("NFC", payload).casefold()
+            if key in sidecars:
+                raise ValueError(f"macOS ZIP has more than one AppleDouble record for {payload}")
+            sidecars[key] = payload
+    preview12_policy._check_links(members, {})
+    for key, payload in sidecars.items():
+        if prefixes.get(key) != payload:
+            raise ValueError(f"macOS ZIP AppleDouble record lacks an exact counterpart: {payload}")
 
 
 def reject_private_archive_members(bundle):

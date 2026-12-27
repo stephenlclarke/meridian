@@ -395,7 +395,7 @@ class PublicationOrderTests(unittest.TestCase):
         self.assertNotIn("--prerelease", create)
         self.assertIn("--latest=true", edit)
         self.assertFalse(any(event[:3] == ("gh", "release", "delete") for event in events))
-        self.assertTrue(any("branch=stable&head_sha=" in str(event) for event in events))
+        self.assertTrue(any("branch=stable&event=push" in str(event) for event in events))
 
     def test_stable_upload_keeps_the_verified_snapshot_if_staging_changes(self):
         events = self.exercise("replace-staging", channel="stable")
@@ -932,7 +932,7 @@ class SignatureAndPlanningTests(unittest.TestCase):
                 release.subprocess, "run", return_value=argparse.Namespace(
                     stderr=f"Authority=Developer ID Application: Test\nTeamIdentifier={policy.TEAM}",
                 ),
-            ), patch.object(policy, "_checked_output", side_effect=[output, output]) as approval, patch.object(
+            ), patch.object(policy, "_checked_output", side_effect=[output, output]) as approval, patch.object(release, "ZipFile"), patch.object(
                 release, "verify_macos_launch_profile",
             ) as probe:
                 if isinstance(output, subprocess.CalledProcessError):
@@ -978,7 +978,7 @@ class SignatureAndPlanningTests(unittest.TestCase):
             release.subprocess, "run", return_value=argparse.Namespace(
                 stderr="Authority=Developer ID Application: Other\nTeamIdentifier=OTHERTEAM",
             ),
-        ), patch.object(release, "verify_macos_launch_profile") as probe:
+        ), patch.object(release, "ZipFile"), patch.object(release, "verify_macos_launch_profile") as probe:
             with self.assertRaisesRegex(ValueError, "Meridian Developer ID team"):
                 release.verify_macos(Path("archive.zip"), release_profile=Path("release/saves"))
             probe.assert_not_called()
@@ -1152,8 +1152,6 @@ class SignatureAndPlanningTests(unittest.TestCase):
         commit = "a" * 40
         for channel, verify, required, prefix in (
             ("main", lambda: release.verify_checks(commit), release.REQUIRED_CHECKS, []),
-            ("preview", lambda: release.verify_promotion(commit, "preview"), release.REQUIRED_RELEASE_CHECKS,
-             [{"commit": {"sha": commit}}]),
         ):
             older = workflow_run(8, channel, run_started_at=None,
                                  event="workflow_dispatch" if channel == "main" else "push")
@@ -1170,6 +1168,36 @@ class SignatureAndPlanningTests(unittest.TestCase):
                      self.assertRaises(ValueError):
                     verify()
                 self.assertEqual(api.call_count, len(prefix) + 1)
+
+    def test_release_uses_latest_push_even_after_an_older_successful_rerun(self):
+        commit = "a" * 40
+        older = workflow_run(6, "preview", run_attempt=2, run_started_at="2026-12-27T00:09:00Z")
+        branch = {"commit": {"sha": commit}}
+        for newer in (workflow_run(8, "preview", conclusion="failure"), workflow_run(8, "preview", head_sha="b" * 40)):
+            with self.subTest(newer=newer), patch.object(
+                release, "api", side_effect=[branch, {"workflow_runs": [older, newer]}],
+            ) as api:
+                with self.assertRaisesRegex(ValueError, "must pass release checks on preview"):
+                    release.verify_promotion(commit, "preview")
+                self.assertEqual(api.call_count, 2)
+                self.assertNotIn("head_sha=", api.call_args.args[0])
+
+    def test_macos_rejects_ambiguous_members_before_extraction(self):
+        cases = [(("Wrapper/App.app/Info.plist",) * 2, "Duplicate or case-colliding"),
+                 (("Wrapper/App.app/Info.plist", "wrapper/App.app/Other.plist"), "Case-colliding"),
+                 (("Wrapper/App.app/café", "Wrapper/App.app/cafe\u0301"), "Duplicate or case-colliding"),
+                 (("Wrapper/App.app/parent", "Wrapper/App.app/parent/child"), "traverses a non-directory")]
+        with tempfile.TemporaryDirectory() as directory:
+            archive = Path(directory) / "mac.zip"
+            for names, error in cases:
+                with self.subTest(names=names), ZipFile(archive, "w") as package:
+                    package.writestr(names[0], b"first")
+                    notice = self.assertWarns(UserWarning) if names[0] == names[1] else contextlib.nullcontext()
+                    with notice:
+                        package.writestr(names[1], b"second")
+                with patch.object(release, "run") as tools, self.assertRaisesRegex(ValueError, error):
+                    release.verify_macos(archive, source_notices=NOTICE_SOURCE)
+                tools.assert_not_called()
 
     def test_partial_rerun_uses_latest_result_for_each_required_job(self):
         commit = "a" * 40
