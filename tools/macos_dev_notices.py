@@ -16,23 +16,22 @@ def git_paths(root, *arguments):
     return {os.fsdecode(path) for path in recorded.split(b"\0") if path}
 
 
-def declared_local_dependency_notices(root):
+def declared_dependency_notices(root):
     crates = ("crates/meridian-missions", "crates/meridian-mission-content")
-    candidates = git_paths(root, "ls-files", "-z", "--others", "--exclude-standard", "--",
-                           *(f"{crate}/notices" for crate in crates))
     notices = set()
     for crate in crates:
-        manifest = root / crate / "notices/DEPENDENCIES.json"
+        notice_root = root / crate / "notices"
+        manifest = notice_root / "DEPENDENCIES.json"
         if not manifest.is_file() or manifest.resolve() != manifest:
             continue
         for dependency in json.loads(manifest.read_bytes())["dependencies"]:
             for notice in dependency["notices"]:
                 relative = f"{crate}/{notice['file']}"
-                if relative in candidates:
-                    path = root / relative
-                    if path.resolve() != path or not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != notice["sha256"]:
-                        raise ValueError(f"Dev dependency notice differs from its local inventory: {relative}")
-                    notices.add(relative)
+                path = root / relative
+                if (not path.is_relative_to(notice_root) or path.resolve() != path or not path.is_file()
+                        or hashlib.sha256(path.read_bytes()).hexdigest() != notice["sha256"]):
+                    raise ValueError(f"Dev dependency notice differs from its local inventory: {relative}")
+                notices.add(relative)
     return notices
 
 
@@ -44,7 +43,7 @@ def stage_notices(root, destination):
         notice = _notice_location(relative, modern_release=True)
         if notice is not None:
             inventory[notice] = {"sourcePath": relative}
-    dependency_notices = declared_local_dependency_notices(root) | {
+    dependency_notices = declared_dependency_notices(root) | {
         relative for relative in tracked if relative.startswith("crates/") and "/notices/" in relative
     }
     mandatory = AUDIO_NOTICE_LOCATIONS.keys() | MISSION_NOTICE_LOCATIONS.keys()

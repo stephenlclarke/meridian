@@ -654,8 +654,7 @@ class PublicationOrderTests(unittest.TestCase):
                                                        "sha256": hashlib.sha256(new_notice.encode()).hexdigest()}]}]}
             (root / manifest_path).write_text(json.dumps(manifest))
             destination = root / "package/Notices"
-            recorded = ["\0".join(ignored[:1]).encode(), "\0".join(tracked).encode(), "\0".join(new_fleet).encode(),
-                        "\0".join((new_notice, ignored[1])).encode()]
+            recorded = ["\0".join(ignored[:1]).encode(), "\0".join(tracked).encode(), "\0".join(new_fleet).encode()]
             with patch("macos_dev_notices.subprocess.check_output", side_effect=recorded) as git:
                 stage_notices(root, destination)
                 self.assertEqual(git.call_args_list[2].args[0][-2:], ["--", "assets/fleet"])
@@ -673,6 +672,13 @@ class PublicationOrderTests(unittest.TestCase):
                 self.assertFalse((root / "incomplete").exists())
                 (root / missing).write_text(missing)
             (root / new_notice).write_text("different bytes")
+            staged = [new_notice.encode(), *recorded[1:]]
+            for paths in (recorded, staged):
+                with patch("macos_dev_notices.subprocess.check_output", side_effect=paths), self.assertRaisesRegex(
+                    ValueError, "differs from its local inventory",
+                ):
+                    stage_notices(root, root / "incomplete/Notices")
+            (root / new_notice).unlink()
             with patch("macos_dev_notices.subprocess.check_output", side_effect=recorded), self.assertRaisesRegex(
                 ValueError, "differs from its local inventory",
             ):
