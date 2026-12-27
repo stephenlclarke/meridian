@@ -31,6 +31,10 @@ REQUIRED_RELEASE_CHECKS = {
     "Linux Rust and native coverage / Native renderer coverage", "Release platform coverage",
 }
 
+WINDOWS_DEVICE_NAMES = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"} | {
+    prefix + digit for prefix in ("COM", "LPT") for digit in "123456789¹²³"
+}
+
 
 def run(executable, *args):
     if executable not in {"git", "gh", "/usr/bin/ditto", CODESIGN, LIPO}:
@@ -257,6 +261,12 @@ def verify_checks(commit):
                                "Exact-main CI and Sonar must pass before publication")
 
 
+def valid_windows_path_component(component):
+    return (bool(component) and not component.endswith((".", " "))
+            and not any(ord(character) < 32 or character in '<>:"\\|?*' for character in component)
+            and component.split(".", 1)[0].rstrip(" ").upper() not in WINDOWS_DEVICE_NAMES)
+
+
 def verify_stable_windows(archive):
     try:
         with ZipFile(archive) as bundle:
@@ -265,8 +275,7 @@ def verify_stable_windows(archive):
             for member in bundle.infolist():
                 name = member.orig_filename.rstrip("/")
                 parts = name.split("/")
-                if (not all(parts) or "//" in member.orig_filename or {".", ".."}.intersection(parts)
-                        or any(character in name for character in ("\0", "\\", ":"))
+                if ("//" in member.orig_filename or not all(map(valid_windows_path_component, parts))
                         or stat.S_ISLNK(member.external_attr >> 16)):
                     raise ValueError(f"Windows archive has an unsafe member: {name}")
                 folded = name.casefold()
@@ -381,20 +390,33 @@ def verify_existing_release(release, tag, commit, expected, notes, *, draft):
     verify_release_tag(release_tag_ref(tag), tag, commit)
 
 
+def lock_publication_file(descriptor):
+    if os.name == "nt":
+        import msvcrt
+        msvcrt.locking(descriptor, msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
 @contextmanager
 def stable_publication_lock():
-    # All stable publication uses the MBP's shared release staging directory.
+    # Keep one lock file across processes. The OS releases the lock when the handle closes.
     if STABLE_STAGING_ROOT.is_symlink():
         raise ValueError("Release staging root must not be a symlink")
     lock = STABLE_STAGING_ROOT / ".publication-lock"
-    try:
-        lock.mkdir()
-    except FileExistsError as error:
-        raise ValueError("Another stable publication holds the staging lock") from error
-    try:
+    if lock.is_symlink() or (lock.exists() and not lock.is_file()):
+        raise ValueError("Stable publication lock must be a regular file")
+    flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
+    flags |= getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+    with os.fdopen(os.open(lock, flags, 0o600), "r+b") as stream:
+        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            raise ValueError("Stable publication lock must be a regular file")
+        try:
+            lock_publication_file(stream.fileno())
+        except OSError as error:
+            raise ValueError("Another stable publication holds the staging lock") from error
         yield
-    finally:
-        lock.rmdir()
 
 
 def make_draft_public(tag, commit, channel):

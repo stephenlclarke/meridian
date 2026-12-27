@@ -8,6 +8,7 @@ import plistlib
 import stat
 import struct
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -28,7 +29,7 @@ def successful_jobs(checks):
     return [dict(name=name, conclusion="success") for name in checks]
 
 
-def windows_package(path, *, omit=None, executable_machine=0x8664, extra=None):
+def windows_package(path, *, omit=None, executable_machine=0x8664, extra=None, wrapper="Meridian"):
     image = bytearray(90)
     image[:2] = b"MZ"
     struct.pack_into("<I", image, 0x3C, 64)
@@ -44,7 +45,7 @@ def windows_package(path, *, omit=None, executable_machine=0x8664, extra=None):
     with ZipFile(path, "w") as bundle:
         for name, data in members.items():
             if name != omit:
-                bundle.writestr(f"Meridian/{name}", data)
+                bundle.writestr(f"{wrapper}/{name}", data)
         if extra is not None:
             bundle.writestr(extra, b"unexpected")
 
@@ -224,8 +225,6 @@ class PublicationOrderTests(unittest.TestCase):
                          prerelease=True, published_at=f"2026-11-{10+i}") for i in range(1, 5)]
             if failure == "newer-stable":
                 rows.append(dict(tag_name="v2.0.0", draft=False, prerelease=False))
-            if failure == "stable-lock":
-                (root / ".publication-lock").mkdir()
             snapshots = iter([[], [], [], rows] if stable else [[], [], rows])
             def list_releases():
                 if retaining:
@@ -240,8 +239,12 @@ class PublicationOrderTests(unittest.TestCase):
                  patch.object(release, "verify_macos", side_effect=signature), \
                  contextlib.redirect_stdout(io.StringIO()):
                 if failure and failure != "replace-staging":
-                    with self.assertRaises(ValueError):
-                        release.publish(args)
+                    if failure == "stable-lock":
+                        with release.stable_publication_lock(), self.assertRaisesRegex(ValueError, "holds the staging lock"):
+                            release.publish(args)
+                    else:
+                        with self.assertRaises(ValueError):
+                            release.publish(args)
                 else:
                     release.publish(args)
                 if retaining:
@@ -259,7 +262,7 @@ class PublicationOrderTests(unittest.TestCase):
                             release.publish(args)
                         self.assertEqual(draft["draft"], resuming)
                         self.assertFalse((package / "release-receipt.json").exists())
-            self.assertEqual((root / ".publication-lock").exists(), failure == "stable-lock")
+            self.assertEqual((root / ".publication-lock").is_file(), stable)
         return events
 
     def test_publish_verifies_twice_and_saves_receipt_before_pruning(self):
@@ -352,6 +355,13 @@ class PublicationOrderTests(unittest.TestCase):
                 ({"extra": "Meridian/../outside.txt"}, "unsafe member"),
                 ({"extra": "Meridian/BIN/extra.txt"}, "conflicting path spellings"),
                 ({"extra": "Meridian/bin"}, "file as a directory"),
+                ({"wrapper": "CON"}, "unsafe member"),
+                ({"wrapper": "nul .txt"}, "unsafe member"),
+                ({"extra": "Meridian/LPT³.log"}, "unsafe member"),
+                ({"extra": "Meridian/invalid?.txt"}, "unsafe member"),
+                ({"extra": "Meridian/assets./entry.txt"}, "unsafe member"),
+                ({"extra": "Meridian/assets /entry.txt"}, "unsafe member"),
+                ({"extra": "Meridian/control\x1f.txt"}, "unsafe member"),
                 ({"extra": link}, "unsafe member"),
             ):
                 with self.subTest(fixture=fixture), self.assertRaisesRegex(ValueError, message):
@@ -362,6 +372,31 @@ class PublicationOrderTests(unittest.TestCase):
         events = self.exercise("stable-lock", channel="stable")
         self.assertFalse(any("/git/tags" in str(e) for e in events))
         self.assertFalse(any(e[:2] == ("gh", "release") for e in events))
+
+    def test_stable_publication_lock_is_released_after_process_is_killed(self):
+        child = """import sys
+import time
+from pathlib import Path
+import preview_release as release
+release.STABLE_STAGING_ROOT = Path(sys.argv[1])
+with release.stable_publication_lock():
+    print('ready', flush=True)
+    time.sleep(15)
+"""
+        with tempfile.TemporaryDirectory() as temporary, patch.object(release, "STABLE_STAGING_ROOT", Path(temporary)):
+            args = [sys.executable, "-B", "-c", child, temporary]
+            with subprocess.Popen(args, cwd=Path(release.__file__).parent, text=True,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE) as owner:
+                try:
+                    self.assertEqual(owner.stdout.readline().strip(), "ready")
+                    with self.assertRaisesRegex(ValueError, "holds the staging lock"), release.stable_publication_lock():
+                        self.fail("Concurrent publisher acquired an occupied lock")
+                finally:
+                    owner.kill()
+                    owner.communicate(timeout=5)
+            self.assertTrue((Path(temporary) / ".publication-lock").is_file())
+            with release.stable_publication_lock():
+                pass
 
     def test_new_main_attempt_keeps_both_release_drafts_private(self):
         for channel in ("preview", "stable"):
