@@ -5,12 +5,6 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-    inputs:
-      coverage_trial:
-        description: Compare coverage schedules on this commit
-        type: choice
-        options: [normal, serial, parallel]
-        default: normal
 
 concurrency:
   group: meridian-ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
@@ -51,9 +45,9 @@ jobs:
 
   rust:
     needs: changes
-    if: >-
-      !cancelled() &&
-      (github.event_name != 'workflow_dispatch' || inputs.coverage_trial == 'normal')
+    outputs:
+      windows_studio_artifact: ${{ steps.windows_studio.outputs.artifact-id }}
+    if: "!cancelled()"
     name: Rust (${{ matrix.os }})
     # The host verifies the run and job again before registering a one-job VM.
     runs-on: >-
@@ -103,7 +97,7 @@ jobs:
       - name: Test Studio on its minimum supported Windows Python version
         if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os == 'Windows'
         run: python -B -m unittest tools.test_hull_studio -v
-      # Coverage reports already runs the full Python suite on Linux.
+      # The full Python suite runs in the Linux coverage shards.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os != 'Linux' && runner.environment != 'self-hosted'
         with:
@@ -128,9 +122,10 @@ jobs:
           python -B -m coverage run -m unittest tools.test_hull_studio -v
           python -B -m coverage xml --include='*/hull_studio/studio.py,*/windows_export.py' -o coverage/windows-studio.xml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: windows_studio
         if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os == 'Windows'
         with:
-          name: windows-studio-coverage
+          name: windows-studio-coverage-${{ github.run_attempt }}
           path: |
             coverage/windows-studio.data
             coverage/windows-studio.xml
@@ -146,13 +141,12 @@ jobs:
         if: needs.changes.outputs.meridian_docs_only != 'true'
       # Format the complete default workspace without rewriting pinned path dependencies.
       - run: cargo fmt -- --check
-        if: needs.changes.outputs.meridian_docs_only != 'true'
-      - run: cargo check --workspace --all-targets --locked
-        if: needs.changes.outputs.meridian_docs_only != 'true'
+        if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os == 'Linux'
       - run: cargo test --workspace --locked
         if: needs.changes.outputs.meridian_docs_only != 'true'
+      # The Linux native coverage job runs strict all-targets Clippy and keeps its JSON report.
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-        if: needs.changes.outputs.meridian_docs_only != 'true'
+        if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os != 'Linux'
       - name: Install pinned scientific test dependencies
         if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os == 'macOS'
         run: |
@@ -160,11 +154,11 @@ jobs:
       - name: Fetch the pinned historical geometry source
         if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os != 'Linux'
         run: python -B crates/meridian-geometry/tools/verify_section_source.py --fetch-history
-      - run: python -B -m unittest discover -s tools -p 'test_*.py' -v
+      - name: Test native Python portability
         if: needs.changes.outputs.meridian_docs_only != 'true' && runner.os != 'Linux'
+        run: python -B .github/scripts/python_ci_suite.py platform ${{ runner.os == 'Windows' && 'windows' || 'macos' }}
 
   docs:
-    if: github.event_name != 'workflow_dispatch' || inputs.coverage_trial == 'normal'
     name: Documentation
     runs-on: ubuntu-latest
     steps:
@@ -175,49 +169,138 @@ jobs:
         run: npm install --ignore-scripts --no-audit --no-fund --prefix /tmp/meridian-docs markdownlint-cli2@0.22.1
       - run: /tmp/meridian-docs/node_modules/.bin/markdownlint-cli2 '**/*.md'
 
-  coverage:
+  coverage_native:
     needs: changes
     if: "!cancelled() && needs.changes.outputs.meridian_docs_only != 'true'"
-    name: Coverage reports
+    name: Rust and native renderer coverage
+    uses: ./.github/workflows/coverage-native.yml
+
+  coverage_python:
+    needs: changes
+    outputs:
+      shard_0: ${{ matrix.shard == 0 && steps.reports.outputs.artifact-id || '' }}
+      shard_1: ${{ matrix.shard == 1 && steps.reports.outputs.artifact-id || '' }}
+      shard_2: ${{ matrix.shard == 2 && steps.reports.outputs.artifact-id || '' }}
+      shard_3: ${{ matrix.shard == 3 && steps.reports.outputs.artifact-id || '' }}
+    if: "!cancelled() && needs.changes.outputs.meridian_docs_only != 'true'"
+    name: Python coverage (${{ matrix.shard }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
-      - name: Install Linux window and software Vulkan dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libxkbcommon-dev libx11-dev libwayland-dev libasound2-dev pkg-config \
-            xvfb xauth xdotool imagemagick libvulkan1 mesa-vulkan-drivers libxkbcommon-x11-0 clang libclang-rt-dev llvm
-      - name: Install pinned Rust toolchain
-        run: rustup toolchain install 1.99.0 --profile minimal --component llvm-tools-preview --component clippy
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          key: coverage
-      - uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2
-        with:
-          tool: cargo-llvm-cov@0.9.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
       - name: Install pinned Python coverage tooling
         run: |
           python -m pip install --require-hashes --only-binary :all: -r .github/requirements-coverage-ci.txt
-      - name: Fetch the pinned historical geometry source
-        run: python -B crates/meridian-geometry/tools/verify_section_source.py --fetch-history
-      - name: Collect Rust, native window and Python coverage
+      - name: Fetch history for the selected historical geometry tests
+        shell: bash
         env:
-          COVERAGE_SCHEDULE: ${{ inputs.coverage_trial == 'serial' && 'serial' || 'parallel' }}
-        run: bash .github/scripts/collect_coverage.sh
-      - name: Collect Hull Studio coverage
-        run: make hull-studio-coverage
-      - name: Collect native Medusa raster coverage
-        run: python -B .github/scripts/collect_branding_coverage.py --llvm-bin /usr/bin
+          SHARD: ${{ matrix.shard }}
+        run: |
+          selected=$(python -B .github/scripts/python_ci_suite.py --list shard "$SHARD" 4)
+          if grep -Fq 'test_historical_geometry_verifiers.' <<< "$selected"; then
+            python -B crates/meridian-geometry/tools/verify_section_source.py --fetch-history
+          fi
+      - name: Measure a Python test shard
+        shell: bash
+        env:
+          SHARD: ${{ matrix.shard }}
+          COVERAGE_CORE: sysmon
+        run: |
+          work=$(mktemp -d)
+          export COVERAGE_FILE="$work/.coverage"
+          mkdir -p coverage-python
+          python -B -m coverage run --parallel-mode .github/scripts/python_ci_suite.py shard "$SHARD" 4 \
+            2>&1 | tee "coverage-python/python-tests-$SHARD.log"
+          python -B -m coverage combine "$work"
+          mv "$COVERAGE_FILE" "coverage-python/python-$SHARD.data"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        id: reports
         with:
-          name: coverage-reports
+          name: coverage-python-${{ matrix.shard }}-${{ github.run_attempt }}
+          path: coverage-python/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: failed-python-coverage-${{ matrix.shard }}-${{ github.run_attempt }}
+          path: coverage-python/
+
+  coverage:
+    needs: [changes, coverage_native, coverage_python]
+    outputs:
+      artifact: ${{ steps.reports.outputs.artifact-id }}
+    if: "!cancelled() && needs.changes.outputs.meridian_docs_only != 'true'"
+    name: Coverage reports
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every coverage job to pass
+        env:
+          NATIVE_RESULT: ${{ needs.coverage_native.result }}
+          PYTHON_RESULT: ${{ needs.coverage_python.result }}
+          NATIVE_ARTIFACT: ${{ needs.coverage_native.outputs.artifact }}
+          PYTHON_0: ${{ needs.coverage_python.outputs.shard_0 }}
+          PYTHON_1: ${{ needs.coverage_python.outputs.shard_1 }}
+          PYTHON_2: ${{ needs.coverage_python.outputs.shard_2 }}
+          PYTHON_3: ${{ needs.coverage_python.outputs.shard_3 }}
+        run: |
+          if [[ "$NATIVE_RESULT" != success || "$PYTHON_RESULT" != success ]]; then
+            echo 'Native coverage and all Python shards must succeed.' >&2
+            exit 1
+          fi
+          for id in "$NATIVE_ARTIFACT" "$PYTHON_0" "$PYTHON_1" "$PYTHON_2" "$PYTHON_3"; do
+            if [[ ! "$id" =~ ^[1-9][0-9]*$ ]]; then
+              echo 'Missing immutable artifact ID from a coverage job.' >&2
+              exit 1
+            fi
+          done
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: ${{ needs.coverage_native.outputs.artifact }}
+          path: coverage/
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: >-
+            ${{ format('{0},{1},{2},{3}', needs.coverage_python.outputs.shard_0,
+            needs.coverage_python.outputs.shard_1, needs.coverage_python.outputs.shard_2,
+            needs.coverage_python.outputs.shard_3) }}
+          merge-multiple: true
+          path: coverage/python-shards/
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Install the pinned Python coverage reader
+        run: |
+          python -m pip install --require-hashes --only-binary :all: -r .github/requirements-python-coverage.txt
+      - name: Combine every measured report
+        shell: bash
+        env:
+          COVERAGE_FILE: coverage/python-coverage.data
+        run: |
+          python_reports=(coverage/python-native.data coverage/python-shards/python-{0..3}.data)
+          for report in "${python_reports[@]}" coverage/{lcov.info,clippy.json,hull-studio.lcov,studio-smoke.xml,branding-sonar.xml}; do
+            if [[ ! -s "$report" ]]; then
+              echo "Missing coverage report $report" >&2
+              exit 1
+            fi
+          done
+          python -B -m coverage combine --keep "${python_reports[@]}"
+          python -B -m coverage xml -o coverage/python.xml
+          python -B -m coverage report tools/measure_goshawk_surface_fit.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: reports
+        with:
+          name: coverage-reports-${{ github.run_attempt }}
           path: coverage/
           if-no-files-found: error
 
@@ -227,17 +310,26 @@ jobs:
     needs: [rust, docs, coverage]
     runs-on: ubuntu-latest
     steps:
+      - name: Require the combined coverage and Windows measurements
+        env:
+          COVERAGE_ARTIFACT: ${{ needs.coverage.outputs.artifact }}
+          WINDOWS_ARTIFACT: ${{ needs.rust.outputs.windows_studio_artifact }}
+        run: |
+          if [[ ! "$COVERAGE_ARTIFACT" =~ ^[1-9][0-9]*$ || ! "$WINDOWS_ARTIFACT" =~ ^[1-9][0-9]*$ ]]; then
+            echo 'Missing immutable artifact ID from a Sonar coverage producer.' >&2
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: coverage-reports
+          artifact-ids: ${{ needs.coverage.outputs.artifact }}
           path: coverage/
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: windows-studio-coverage
+          artifact-ids: ${{ needs.rust.outputs.windows_studio_artifact }}
           path: coverage/
       - name: Install pinned Rust toolchain
         run: rustup toolchain install 1.99.0 --profile minimal
