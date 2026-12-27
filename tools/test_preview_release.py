@@ -79,12 +79,13 @@ def windows_package(path, *, omit=None, executable_machine=0x8664, extra=None,
             bundle.writestr(extra, b"unexpected")
 
 
-def macos_package(path, *, extra=None, notice_mode=None):
-    resources = "Meridian.app/Contents/Resources"
+def macos_package(path, *, extra=None, notice_mode=None, decoy=False):
+    resources = "NoticesOnly/Contents/Resources" if decoy else "Meridian.app/Contents/Resources"
     files = [{"source": name, "path": f"{resources}/Notices/{name}", "bytes": len(NOTICE),
               "sha256": NOTICE_PINS["LICENSE"]["sha256"]} for name in ("LICENSE", "Cargo.lock")]
     inventory = {"source": "a" * 40, "tree": "c" * 40, "files": files}
     with ZipFile(path, "w") as bundle:
+        bundle.writestr("Wrapper/Meridian.app/Contents/Info.plist", plistlib.dumps({"CFBundleExecutable": "LaunchMeridian"}))
         bundle.writestr(f"Wrapper/{resources}/SOURCE-NOTICE-INVENTORY.json", json.dumps(inventory))
         for row in files:
             if row["source"] != "Cargo.lock" or notice_mode != "missing":
@@ -173,8 +174,8 @@ class PublicationOrderTests(unittest.TestCase):
                 (package / name).write_bytes(b"qualified")
             if stable:
                 macos_package(package / release.PACKAGE_FILES[0])
-                if failure != "windows-package":
-                    windows_package(package / release.PACKAGE_FILES[1])
+            if failure != "windows-package":
+                windows_package(package / release.PACKAGE_FILES[1])
             initial_hashes = {name: release.digest(package / name) for name in release.PACKAGE_FILES[:2]}
             for platform, name in zip(("macos", "windows"), release.PACKAGE_FILES[:2], strict=True):
                 (package / f"{platform}-build.json").write_text(json.dumps({
@@ -271,8 +272,9 @@ class PublicationOrderTests(unittest.TestCase):
                         or (public_recovery and draft.get("draft") is False and not retrying
                             and failure != "public-matching-receipt")):
                     raise ValueError("download mismatch")
-            def signature(archive, *, require_arm64):
+            def signature(archive, *, require_arm64, source_notices):
                 self.assertEqual(require_arm64, stable)
+                self.assertEqual(source_notices, NOTICE_SOURCE)
                 events.append(("signature-verified", archive))
                 if failure == "signature":
                     raise ValueError("invalid signature")
@@ -413,11 +415,11 @@ class PublicationOrderTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             archive = Path(temporary) / "windows.zip"
             windows_package(archive)
-            release.verify_stable_windows(archive, *NOTICE_SOURCE)
+            release.verify_windows_archive(archive, *NOTICE_SOURCE)
             original = archive.read_bytes()
             archive.write_bytes(original.replace(b"Unpack the complete archive", b"Changed the entire archive!", 1))
             with self.assertRaisesRegex(ValueError, "failed ZIP integrity"):
-                release.verify_stable_windows(archive, *NOTICE_SOURCE)
+                release.verify_windows_archive(archive, *NOTICE_SOURCE)
             link = ZipInfo("Meridian/altered")
             link.create_system = 3
             link.external_attr = stat.S_IFLNK << 16
@@ -441,6 +443,7 @@ class PublicationOrderTests(unittest.TestCase):
                 ({"extra": "Meridian/saves-stable-test/commander.meridian"}, "Private save"),
                 ({"extra": "Meridian/saves-old/commander.meridian"}, "Private save"),
                 ({"extra": "Meridian/old/session.lock"}, "Private save"),
+                ({"extra": "Meridian/old/.save-12-0123456789abcdef.pending"}, "Private save"),
                 ({"pe_invalid": "truncated"}, "invalid PE executable"),
                 ({"pe_invalid": "characteristics"}, "invalid PE executable"),
                 ({"pe_invalid": "out-of-bounds"}, "invalid PE executable"),
@@ -449,31 +452,71 @@ class PublicationOrderTests(unittest.TestCase):
             ):
                 with self.subTest(fixture=fixture), self.assertRaisesRegex(ValueError, message):
                     windows_package(archive, **fixture)
-                    release.verify_stable_windows(archive, *NOTICE_SOURCE)
+                    release.verify_windows_archive(archive, *NOTICE_SOURCE)
 
-    def test_stable_archives_validate_notices_and_reject_private_payloads(self):
+    def test_release_archives_validate_notices_and_reject_private_payloads(self):
+        def tool(executable, *arguments):
+            if executable == "/usr/bin/ditto":
+                with ZipFile(arguments[-2]) as package:
+                    package.extractall(arguments[-1])
+            return ""
+
         with tempfile.TemporaryDirectory() as temporary, patch.object(
             release.preview12_policy, "_git_bytes", return_value=NOTICE,
+        ), patch.object(release, "run", side_effect=tool) as command, patch.object(
+            release.subprocess, "run", return_value=argparse.Namespace(stderr="Authority=Developer ID Application: Test"),
         ):
             mac = Path(temporary) / "mac.zip"
             windows = Path(temporary) / "windows.zip"
             macos_package(mac)
             windows_package(windows)
-            release.verify_stable_macos_notices(mac, *NOTICE_SOURCE)
-            release.verify_stable_windows(windows, *NOTICE_SOURCE)
+            release.verify_macos(mac, source_notices=NOTICE_SOURCE)
+            release.verify_windows_archive(windows, *NOTICE_SOURCE)
             for settings, message in (({"notice_mode": "malformed"}, "inventory differs"),
                                       ({"notice_mode": "wrong-bytes"}, "source notice"),
                                       ({"omit": "notices/LICENSE"}, "Missing stable source notice")):
                 with self.subTest(settings=settings), self.assertRaisesRegex(ValueError, message):
                     windows_package(windows, **settings)
-                    release.verify_stable_windows(windows, *NOTICE_SOURCE)
+                    release.verify_windows_archive(windows, *NOTICE_SOURCE)
             for settings, message in (({"notice_mode": "missing"}, "invalid location"),
                                       ({"notice_mode": "wrong-bytes"}, "source notice"),
+                                      ({"decoy": True}, "inside the signed app"),
                                       ({"extra": "Wrapper/saves-old/commander.meridian.bak"}, "Private save"),
-                                      ({"extra": "Wrapper/Meridian.app/Contents/Resources/session.lock"}, "Private save")):
+                                      ({"extra": "Wrapper/Meridian.app/Contents/Resources/session.lock"}, "Private save"),
+                                      ({"extra": "Wrapper/archive/.save-67-0123456789abcdef.pending"}, "Private save")):
                 with self.subTest(settings=settings), self.assertRaisesRegex(ValueError, message):
                     macos_package(mac, **settings)
-                    release.verify_stable_macos_notices(mac, *NOTICE_SOURCE)
+                    release.verify_macos(mac, source_notices=NOTICE_SOURCE)
+            self.assertTrue(any(call.args[0] == release.CODESIGN for call in command.mock_calls))
+
+    def test_next_preview_requires_both_audio_provenance_files_in_the_signed_app(self):
+        audio = {"Original audio provenance/SOURCE-PROVENANCE.json": {
+            "sourcePath": "crates/meridian-desktop/src/audio/source-provenance.json",
+        }, "Original audio provenance/REFERENCE-WAVEFORMS.json": {
+            "sourcePath": "crates/meridian-desktop/src/audio/fixtures/manifest.json",
+        }}
+        with tempfile.TemporaryDirectory() as temporary, patch.object(
+            release.preview12_policy, "_git_bytes", return_value=NOTICE,
+        ):
+            archive = Path(temporary) / "mac.zip"
+            macos_package(archive)
+            with ZipFile(archive) as package:
+                package.extractall(temporary)
+            app = Path(temporary).resolve() / "Wrapper/Meridian.app"
+            with self.assertRaisesRegex(ValueError, "audio/fixtures/manifest.json.*audio/source-provenance.json"):
+                release.verify_macos_source_notices(app, *NOTICE_SOURCE[:2], NOTICE_PINS | audio)
+            resources = app / "Contents/Resources"
+            inventory_path = resources / "SOURCE-NOTICE-INVENTORY.json"
+            inventory = json.loads(inventory_path.read_text())
+            for pin in audio.values():
+                source = pin["sourcePath"]
+                destination = resources / "Notices" / source
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                destination.write_bytes(NOTICE)
+                inventory["files"].append({"source": source, "path": destination.relative_to(app.parent).as_posix(),
+                                           "bytes": len(NOTICE), "sha256": NOTICE_PINS["LICENSE"]["sha256"]})
+            inventory_path.write_text(json.dumps(inventory))
+            release.verify_macos_source_notices(app, *NOTICE_SOURCE[:2], NOTICE_PINS | audio)
 
     def test_active_stable_publisher_prevents_tag_and_draft_creation(self):
         events = self.exercise("stable-lock", channel="stable")
