@@ -33,6 +33,7 @@ REQUIRED_RELEASE_CHECKS = {
     "Verify release source", "Windows Rust", "Windows Python",
     "Linux Rust and native coverage / Native renderer coverage", "Release platform coverage",
 }
+REUSED_RELEASE_CHECKS = {"Verify release source", "Reuse release platform coverage"}
 
 WINDOWS_DEVICE_NAMES = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"} | {
     prefix + digit for prefix in ("COM", "LPT") for digit in "123456789¹²³"
@@ -150,21 +151,33 @@ def stable_plan(commit, tag):
     return tag, []
 
 
-def require_successful_attempt(latest, required_checks, error):
+def require_successful_attempt(latest, required_checks, error, alternatives=()):
     if not latest or latest["status"] != "completed" or latest["conclusion"] != "success":
         raise ValueError(error)
     route = f"repos/{REPOSITORY}/actions/runs/{latest['id']}/attempts"
-    remaining = set(required_checks)
+    pending = [(required, set(required)) for required in (required_checks, *alternatives)]
     for attempt in range(latest["run_attempt"], 0, -1):
         jobs = api(f"{route}/{attempt}/jobs?per_page=100")["jobs"]
-        selected = [job for job in jobs if job["name"] in remaining]
-        successful = {job["name"] for job in selected if job["conclusion"] == "success"}
-        if len(successful) != len(selected):
+        if alternatives and any(
+            job["name"] in required_checks and job["conclusion"] not in {"success", "skipped"}
+            and any(job["name"] in remaining for _, remaining in pending)
+            for job in jobs
+        ):
             raise ValueError(error)
-        # A partial rerun retains jobs that were not scheduled again.
-        remaining.difference_update(successful)
-        if not remaining:
-            return
+        viable = []
+        for required, remaining in pending:
+            selected = [job for job in jobs if job["name"] in remaining]
+            successful = {job["name"] for job in selected if job["conclusion"] == "success"}
+            if len(successful) != len(selected):
+                continue
+            # A partial rerun retains jobs that were not scheduled again.
+            remaining.difference_update(successful)
+            if not remaining:
+                return required
+            viable.append((required, remaining))
+        if not viable:
+            break
+        pending = viable
     raise ValueError(error)
 
 
@@ -189,7 +202,32 @@ def verify_promotion(commit, channel):
     error = f"The exact commit must pass release checks on {channel} before publication"
     if latest is None or latest["head_sha"] != commit:
         raise ValueError(error)
-    require_successful_attempt(latest, REQUIRED_RELEASE_CHECKS, error)
+    completed = require_successful_attempt(
+        latest, REQUIRED_RELEASE_CHECKS, error, alternatives=(REUSED_RELEASE_CHECKS,),
+    )
+    if completed == REUSED_RELEASE_CHECKS and reusable_release_evidence(commit, channel) is None:
+        raise ValueError("The promotion no longer has verified native evidence for this commit")
+
+
+def reusable_release_evidence(commit, channel):
+    """Find an immutable artifact from successful native checks on the other release branch."""
+    other = {"preview": "stable", "stable": "preview"}[channel]
+    route = f"repos/{REPOSITORY}/actions/workflows/release.yml/runs"
+    response = api(f"{route}?branch={other}&head_sha={source_commit(commit)}&event=push&status=success&per_page=20")
+    for candidate in response["workflow_runs"]:
+        if candidate["head_sha"] != commit or candidate["head_branch"] != other or candidate["event"] != "push":
+            continue
+        try:
+            require_successful_attempt(candidate, REQUIRED_RELEASE_CHECKS, "Native release checks did not run")
+        except ValueError:
+            continue
+        artifact_name = f"release-platform-coverage-{candidate['run_attempt']}"
+        artifacts = api(f"repos/{REPOSITORY}/actions/runs/{candidate['id']}/artifacts?per_page=100")["artifacts"]
+        for artifact in artifacts:
+            if (artifact["name"] == artifact_name and not artifact["expired"]
+                    and type(artifact["id"]) is int and artifact["id"] > 0):
+                return candidate["id"], artifact["id"]
+    return None
 
 
 def package_files(identifier, channel="preview"):

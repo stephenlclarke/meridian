@@ -1197,6 +1197,39 @@ class SignatureAndPlanningTests(unittest.TestCase):
                 self.assertEqual(api.call_count, 2)
                 self.assertNotIn("head_sha=", api.call_args.args[0])
 
+    def test_reuses_only_completed_native_evidence_for_the_same_commit(self):
+        commit = "a" * 40
+        provider = workflow_run(6, "preview")
+        jobs = {"jobs": successful_jobs(release.REQUIRED_RELEASE_CHECKS)}
+        artifact = {"name": "release-platform-coverage-1", "expired": False, "id": 17}
+        with patch.object(release, "api", side_effect=[{"workflow_runs": [provider]}, jobs,
+                                                       {"artifacts": [artifact]}]) as api:
+            self.assertEqual(release.reusable_release_evidence(commit, "stable"), (6, 17))
+            self.assertIn(f"branch=preview&head_sha={commit}", api.call_args_list[0].args[0])
+        for replies in (
+            [{"workflow_runs": [dict(provider, head_sha="b" * 40)]}],
+            [{"workflow_runs": [provider]}, {"jobs": successful_jobs(release.REUSED_RELEASE_CHECKS)}],
+            [{"workflow_runs": [provider]}, jobs, {"artifacts": [dict(artifact, expired=True)]}],
+        ):
+            with self.subTest(replies=replies), patch.object(release, "api", side_effect=replies):
+                self.assertIsNone(release.reusable_release_evidence(commit, "stable"))
+
+    def test_publish_reuse_requires_a_second_branch_native_provider(self):
+        commit = "a" * 40
+        branch = {"commit": {"sha": commit}}
+        run = workflow_run(8, "stable")
+        jobs = {"jobs": successful_jobs(release.REUSED_RELEASE_CHECKS)}
+        for evidence in ((6, 17), None):
+            with self.subTest(evidence=evidence), patch.object(
+                release, "api", side_effect=[branch, {"workflow_runs": [run]}, jobs],
+            ), patch.object(release, "reusable_release_evidence", return_value=evidence) as find:
+                if evidence:
+                    release.verify_promotion(commit, "stable")
+                else:
+                    with self.assertRaisesRegex(ValueError, "no longer has verified native evidence"):
+                        release.verify_promotion(commit, "stable")
+                find.assert_called_once_with(commit, "stable")
+
     def test_macos_rejects_ambiguous_members_before_extraction(self):
         cases = [(("Wrapper/App.app/Info.plist",) * 2, "Duplicate or case-colliding"),
                  (("Wrapper/App.app/Info.plist", "wrapper/App.app/Other.plist"), "Case-colliding"),
@@ -1233,12 +1266,13 @@ class SignatureAndPlanningTests(unittest.TestCase):
                 self.assertIn("/actions/runs/6/attempts/2/jobs", api.call_args_list[-2].args[0])
                 self.assertIn("/actions/runs/6/attempts/1/jobs", api.call_args.args[0])
             for current_failure in ("failure", "skipped"):
+                history = [{"jobs": []}] if channel == "preview" and current_failure == "skipped" else []
                 with self.subTest(channel=channel, conclusion=current_failure), patch.object(
                     release, "api", side_effect=[*prefix, workflow,
-                                                 {"jobs": [dict(name=rerun_job, conclusion=current_failure)]}],
+                                                 {"jobs": [dict(name=rerun_job, conclusion=current_failure)]}, *history],
                 ) as api, self.assertRaises(ValueError):
                     verify()
-                self.assertEqual(api.call_count, len(prefix) + 2)
+                self.assertEqual(api.call_count, len(prefix) + 2 + len(history))
 
     def test_stable_version_must_be_numeric_and_increase(self):
         commit = "a" * 40

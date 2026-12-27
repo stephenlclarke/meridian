@@ -29,6 +29,7 @@ TART_SIGNATURE = (
 )
 GUEST_JOB_COMMAND = "/opt/meridian-ci/bin/run-job"
 ADMISSION_VERSION = "meridian-admission-v5"
+GUEST_PREPARE_TIMEOUT = 90
 JOB_NAME = "Rust (macos-latest)"
 LABELS = {"self-hosted", "macos", "arm64", "meridian-mbp"}
 SERVICE_PATH = "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
@@ -160,7 +161,7 @@ def wait_for_guest(name, vm):
         try:
             version = subprocess.check_output(
                 [TART, "exec", name, GUEST_JOB_COMMAND, "--prepare"],
-                timeout=20, text=True, stderr=subprocess.DEVNULL,
+                timeout=GUEST_PREPARE_TIMEOUT, text=True, stderr=subprocess.DEVNULL,
             )
         except subprocess.CalledProcessError as error:
             raise RuntimeError("Reprovision the macOS base before registering a runner.") from error

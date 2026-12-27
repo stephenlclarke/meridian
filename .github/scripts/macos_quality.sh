@@ -147,7 +147,6 @@ toolchain=$("$python" -c 'import tomllib; print(tomllib.load(open("rust-toolchai
 if [[ "$mode" == check ]]; then
   make docs-check
   rustup run "$toolchain" cargo fmt -- --check
-  rustup run "$toolchain" cargo check --workspace --all-targets --locked
 fi
 rustup run "$toolchain" cargo llvm-cov --workspace --locked --lcov --output-path coverage/lcov.info
 rustup run "$toolchain" cargo clippy --workspace --all-targets --locked --message-format=json -- -D warnings > coverage/clippy.json
@@ -160,15 +159,17 @@ fi
 
 "$python" -B crates/meridian-geometry/tools/verify_section_source.py --fetch-history
 if [[ "$mode" == ci ]]; then
-  export COVERAGE_FILE="$PWD/coverage/python-coverage.data"
+  export COVERAGE_FILE="$PWD/coverage/python-suite.data"
 else
-  export COVERAGE_FILE="$work/.coverage"
+  export COVERAGE_FILE="$work/python-suite.data"
 fi
 # A single shard runs the full suite and checks every transitive replay pin.
 COVERAGE_CORE=sysmon "$python" -B -m coverage run .github/scripts/python_ci_suite.py shard 0 1
-"$python" -B -m coverage combine --append --keep coverage/python-coverage.data.studio
+suite_coverage=$COVERAGE_FILE
+export COVERAGE_FILE="$PWD/coverage/python-coverage.data"
+"$python" -B .github/scripts/combine_ci_python_coverage.py "$COVERAGE_FILE" "$suite_coverage" coverage/python-coverage.data.studio
 "$python" -B -m coverage xml -o coverage/python.xml
-make coverage-paths hull-studio-coverage branding-coverage PYTHON="$python"
+make hull-studio-coverage branding-coverage PYTHON="$python"
 
 if [[ "$(git rev-parse HEAD)" != "$commit" || -n "$(git status --porcelain)" ]]; then
   printf '%s\n' 'The isolated coverage source changed while checks were running.' >&2
@@ -178,6 +179,7 @@ if [[ "$mode" == ci ]]; then
   "$python" -B -m coverage report tools/measure_goshawk_surface_fit.py
   exit
 fi
+make coverage-paths PYTHON="$python"
 
 publication="$work/publication"
 mkdir -p "$publication/coverage"

@@ -154,7 +154,7 @@ class MacBookRunnerAdmissionTests(unittest.TestCase):
             self.assertEqual(timeline.mock_calls, [
                 probe_call, call.delay(5), probe_call,
                 call.prepare([runner.TART, "exec", name, runner.GUEST_JOB_COMMAND, "--prepare"],
-                             timeout=20, text=True, stderr=subprocess.DEVNULL),
+                             timeout=runner.GUEST_PREPARE_TIMEOUT, text=True, stderr=subprocess.DEVNULL),
             ])
             vm.poll.return_value = 1
             probe.reset_mock()

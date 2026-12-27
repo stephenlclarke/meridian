@@ -7,9 +7,11 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+from coverage import CoverageData
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".github/scripts"))
 import ci_coverage_evidence as evidence
+from combine_ci_python_coverage import combine
 
 
 class CoverageEvidenceTests(unittest.TestCase):
@@ -70,3 +72,23 @@ class CoverageEvidenceTests(unittest.TestCase):
         receipt.write_text(json.dumps(data), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "no valid originating checkout"):
             evidence.process("verify", self.revision, self.source)
+
+    def test_combines_suite_and_studio_without_admitting_empty_receipts(self):
+        report_paths = [self.source / name for name in ("suite.data", "studio.data")]
+        output = self.source / "combined.data"
+        expected = {"tools/work.py": {2, 4}, "tools/hull_studio/studio.py": {3, 7}}
+        for report, (source, lines) in zip(report_paths, expected.items(), strict=True):
+            database = CoverageData(str(report))
+            database.add_lines({source: lines})
+            database.write()
+        combine(output, report_paths)
+        result = CoverageData(str(output))
+        result.read()
+        self.assertEqual({name: set(result.lines(name)) for name in result.measured_files()}, expected)
+        for report in report_paths:
+            with self.subTest(report=report):
+                payload = report.read_bytes()
+                report.unlink()
+                with self.assertRaisesRegex(ValueError, "No measured Python lines"):
+                    combine(output, report_paths)
+                report.write_bytes(payload)

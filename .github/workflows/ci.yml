@@ -66,12 +66,9 @@ jobs:
         run: rustup toolchain install 1.99.0 --profile minimal --component rustfmt --component clippy --component llvm-tools-preview
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         if: steps.paths.outputs.docs_only != 'true'
-      - name: Check Rust format, compile and test
+      - name: Check Rust format
         if: steps.paths.outputs.docs_only != 'true'
-        run: |
-          cargo fmt -- --check
-          cargo check --workspace --all-targets --locked
-          cargo test --workspace --locked
+        run: cargo fmt -- --check
       - uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2
         if: steps.paths.outputs.docs_only != 'true'
         with:
