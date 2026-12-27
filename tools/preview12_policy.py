@@ -630,17 +630,21 @@ def _verify_windows_runtime_inventory(bundle, files, runtime):
         _verify_pe(bundle, path)
 
 
+def verify_x64_pe(stream, path, platform):
+    first = stream.read(64)
+    if len(first) != 64 or first[:2] != b"MZ":
+        raise ValueError(f"{platform} invalid PE: {path}")
+    offset = struct.unpack_from("<I", first, 0x3C)[0]
+    if not 64 <= offset <= 1024 * 1024:
+        raise ValueError(f"{platform} invalid PE offset: {path}")
+    header = stream.read(offset - 64 + 26)[offset - 64:]
+    if len(header) != 26 or header[:4] != b"PE\0\0" or struct.unpack_from("<H", header, 4)[0] != 0x8664 or struct.unpack_from("<H", header, 24)[0] != 0x20B:
+        raise ValueError(f"{platform} member is not x64 PE32+: {path}")
+
+
 def _verify_pe(bundle, path):
     with bundle.open(f"{ROOT}/{path}") as stream:
-        first = stream.read(64)
-        if len(first) != 64 or first[:2] != b"MZ":
-            raise ValueError(f"Preview 12 Windows invalid PE: {path}")
-        offset = struct.unpack_from("<I", first, 0x3C)[0]
-        if not 64 <= offset <= 1024 * 1024:
-            raise ValueError(f"Preview 12 Windows invalid PE offset: {path}")
-        header = stream.read(offset - 64 + 26)[offset - 64:]
-    if len(header) != 26 or header[:4] != b"PE\0\0" or struct.unpack_from("<H", header, 4)[0] != 0x8664 or struct.unpack_from("<H", header, 24)[0] != 0x20B:
-        raise ValueError(f"Preview 12 Windows member is not x64 PE32+: {path}")
+        verify_x64_pe(stream, path, "Preview 12 Windows")
 
 
 def _launcher_bytes(lines):

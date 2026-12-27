@@ -10,7 +10,8 @@ import stat
 import subprocess
 import tempfile
 import tomllib
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+from zipfile import BadZipFile, ZipFile
 import preview12_policy
 
 REPOSITORY = "stephenlclarke/meridian"
@@ -231,6 +232,58 @@ def verify_checks(commit):
                                "Exact-main CI and Sonar must pass before publication")
 
 
+def verify_stable_windows(archive):
+    try:
+        with ZipFile(archive) as bundle:
+            members = {}
+            spellings = {}
+            for member in bundle.infolist():
+                name = member.orig_filename.rstrip("/")
+                parts = name.split("/")
+                if (not all(parts) or "//" in member.orig_filename or {".", ".."}.intersection(parts)
+                        or any(character in name for character in ("\0", "\\", ":"))
+                        or stat.S_ISLNK(member.external_attr >> 16)):
+                    raise ValueError(f"Windows archive has an unsafe member: {name}")
+                folded = name.casefold()
+                if folded in members:
+                    raise ValueError(f"Windows archive repeats a member: {name}")
+                members[folded] = member
+                path = PurePosixPath(name)
+                for component in (path, *path.parents):
+                    exact = str(component)
+                    if spellings.setdefault(exact.casefold(), exact) != exact:
+                        raise ValueError(f"Windows archive has conflicting path spellings: {name}")
+            for member in members.values():
+                for parent in PurePosixPath(member.filename).parents:
+                    entry = members.get(str(parent).casefold())
+                    if entry is not None and not entry.is_dir():
+                        raise ValueError(f"Windows archive uses a file as a directory: {parent}")
+            launchers = [PurePosixPath(member.filename) for member in members.values()
+                         if not member.is_dir() and PurePosixPath(member.filename).name == "Launch Meridian.cmd"]
+            if len(launchers) != 1 or len(launchers[0].parts) > 2:
+                raise ValueError("Windows archive requires one top-level Launch Meridian.cmd")
+            root = launchers[0].parent
+            executable = str(root / "bin/meridian-desktop.exe")
+            required = [*map(str, launchers), executable, str(root / "README.txt"),
+                        str(root / "SOURCE-NOTICE-INVENTORY.json")]
+            for name in required:
+                member = members.get(name.casefold())
+                if member is None or member.filename != name or member.file_size == 0:
+                    raise ValueError(f"Windows archive missing required file: {name}")
+            with bundle.open(str(launchers[0])) as script:
+                lines = script.read(4096).lower().splitlines()
+            launcher_command = b'"%~dp0bin\\meridian-desktop.exe"'
+            if not any(line.lstrip().startswith(launcher_command) for line in lines):
+                raise ValueError("Windows launcher does not start the packaged executable")
+            with bundle.open(executable) as binary:
+                preview12_policy.verify_x64_pe(binary, executable, "Stable Windows")
+            corrupted = bundle.testzip()
+            if corrupted is not None:
+                raise ValueError(f"Windows archive failed ZIP integrity: {corrupted}")
+    except (BadZipFile, EOFError, RuntimeError) as error:
+        raise ValueError("Windows archive failed ZIP integrity") from error
+
+
 def verify_stable_packages(archives, commit, expected):
     tree = source_commit(run("git", "rev-parse", f"{commit}^{{tree}}"))
     directory = archives[0].parent
@@ -244,6 +297,7 @@ def verify_stable_packages(archives, commit, expected):
             "archiveSha256": expected[archive.name],
         }:
             raise ValueError(f"{platform} build receipt differs from the promoted source or archive")
+    verify_stable_windows(archives[1])
 
 
 def write_metadata(root, tag, commit, expected, notes):

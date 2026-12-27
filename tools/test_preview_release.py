@@ -4,10 +4,13 @@ import argparse
 import contextlib
 import io
 import json
+import stat
+import struct
 import subprocess
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from zipfile import ZipFile, ZipInfo
 
 import preview_release as release
 
@@ -22,6 +25,27 @@ def workflow_run(identifier, branch, **changes):
 
 def successful_jobs(checks):
     return [dict(name=name, conclusion="success") for name in checks]
+
+
+def windows_package(path, *, omit=None, executable_machine=0x8664, extra=None):
+    image = bytearray(90)
+    image[:2] = b"MZ"
+    struct.pack_into("<I", image, 0x3C, 64)
+    image[64:68] = b"PE\0\0"
+    struct.pack_into("<H", image, 68, executable_machine)
+    struct.pack_into("<H", image, 88, 0x20B)
+    members = {
+        "Launch Meridian.cmd": b'@echo off\r\n"%~dp0bin\\meridian-desktop.exe"\r\n',
+        "bin/meridian-desktop.exe": image,
+        "README.txt": b"Unpack the complete archive.",
+        "SOURCE-NOTICE-INVENTORY.json": b"{}",
+    }
+    with ZipFile(path, "w") as bundle:
+        for name, data in members.items():
+            if name != omit:
+                bundle.writestr(f"Meridian/{name}", data)
+        if extra is not None:
+            bundle.writestr(extra, b"unexpected")
 
 
 class PreviewVersionTests(unittest.TestCase):
@@ -98,6 +122,9 @@ class PublicationOrderTests(unittest.TestCase):
             package.mkdir()
             for name in release.PACKAGE_FILES:
                 (package / name).write_bytes(b"qualified")
+            if stable and failure != "windows-package":
+                windows_package(package / release.PACKAGE_FILES[1])
+            initial_hashes = {name: release.digest(package / name) for name in release.PACKAGE_FILES[:2]}
             for platform, name in zip(("macos", "windows"), release.PACKAGE_FILES[:2], strict=True):
                 (package / f"{platform}-build.json").write_text(json.dumps({
                     "schema": 1, "platform": platform, "source": "a" * 40, "tree": "c" * 40,
@@ -149,7 +176,7 @@ class PublicationOrderTests(unittest.TestCase):
                     for name in release.PACKAGE_FILES[:2]:
                         uploaded = next(Path(argument) for argument in args if Path(argument).name == name)
                         self.assertNotEqual(uploaded.parent, package)
-                        self.assertEqual(uploaded.read_bytes(), b"qualified")
+                        self.assertEqual(release.digest(uploaded), initial_hashes[name])
                 if args[:3] == ("gh", "release", "create") and resuming:
                     notes_index = args.index("--notes-file") + 1
                     assets = [Path(argument) for argument in args[notes_index + 1:]]
@@ -288,6 +315,36 @@ class PublicationOrderTests(unittest.TestCase):
         events = self.exercise("newer-stable", channel="stable")
         self.assertTrue(any(e[:3] == ("gh", "release", "create") for e in events))
         self.assertFalse(any(e[:3] == ("gh", "release", "edit") for e in events))
+
+    def test_windows_receipt_cannot_qualify_unusable_stable_archive(self):
+        events = self.exercise("windows-package", channel="stable")
+        self.assertFalse(any(event[0] == "api" and "/git/tags" in event[1] for event in events))
+        self.assertFalse(any(event[:3] == ("gh", "release", "create") for event in events))
+
+    def test_stable_windows_zip_integrity_and_contents(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            archive = Path(temporary) / "windows.zip"
+            windows_package(archive)
+            release.verify_stable_windows(archive)
+            original = archive.read_bytes()
+            archive.write_bytes(original.replace(b"Unpack the complete archive", b"Changed the entire archive!", 1))
+            with self.assertRaisesRegex(ValueError, "failed ZIP integrity"):
+                release.verify_stable_windows(archive)
+            link = ZipInfo("Meridian/altered")
+            link.create_system = 3
+            link.external_attr = stat.S_IFLNK << 16
+            for fixture, message in (
+                ({"omit": "Launch Meridian.cmd"}, "Launch Meridian.cmd"),
+                ({"omit": "bin/meridian-desktop.exe"}, "missing required file"),
+                ({"executable_machine": 0xAA64}, "not x64 PE32"),
+                ({"extra": "Meridian/../outside.txt"}, "unsafe member"),
+                ({"extra": "Meridian/BIN/extra.txt"}, "conflicting path spellings"),
+                ({"extra": "Meridian/bin"}, "file as a directory"),
+                ({"extra": link}, "unsafe member"),
+            ):
+                with self.subTest(fixture=fixture), self.assertRaisesRegex(ValueError, message):
+                    windows_package(archive, **fixture)
+                    release.verify_stable_windows(archive)
 
     def test_active_stable_publisher_prevents_tag_and_draft_creation(self):
         events = self.exercise("stable-lock", channel="stable")

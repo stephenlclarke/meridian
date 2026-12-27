@@ -60,7 +60,7 @@ prepare_snapshot() {
 
 # Preserve measured results while moving absolute source paths between checkouts.
 rebind_reports() {
-  "$python" -B - "$1" "$2" "${reports[@]}" <<'PYTHON'
+  "$python" -B - "$1" "$2" "$3" "${reports[@]}" <<'PYTHON'
 import json
 import os
 from pathlib import Path
@@ -71,9 +71,9 @@ from xml.sax.saxutils import escape
 sys.path.insert(0, str(Path.cwd() / ".github/scripts"))
 from coverage_workspace import workspace_path
 
-source, destination = map(Path, sys.argv[1:3])
-for relative in sys.argv[3:]:
-    output = workspace_path(relative, destination)
+source, destination, storage = map(Path, sys.argv[1:4])
+for relative in sys.argv[4:]:
+    output = workspace_path(relative, storage)
     path = Path(relative)
     result = path.read_text(encoding="utf-8")
     if not result:
@@ -116,7 +116,7 @@ case "$mode" in
       printf '%s\n' 'Run make dev-macos-check on this commit before publishing its coverage.' >&2
       exit 1
     fi
-    rebind_reports "$root" "$snapshot"
+    rebind_reports "$root" "$snapshot" "$snapshot"
     "$python" -B .github/scripts/verify_sonar_policy.py
     sonar-scanner "-Dsonar.projectVersion=$revision" "-Dsonar.scm.revision=$revision" \
       -Dsonar.qualitygate.wait=true -Dsonar.scanner.responseTimeout=300 \
@@ -163,13 +163,13 @@ if [[ "$(git rev-parse HEAD)" != "$commit" || -n "$(git status --porcelain)" ]];
   exit 1
 fi
 
-rebind_reports "$snapshot" "$root"
-cd "$root"
+publication="$work/publication"
+mkdir -p "$publication/coverage"
+rebind_reports "$snapshot" "$root" "$publication"
 validate_paths "$revision_file" "$manifest" "$archive"
-printf '%s\n' "$commit" > "$work/revision"
-/usr/bin/shasum -a 256 "${reports[@]}" > "$work/manifest"
-mkdir -p target/meridian-dev
-"$python" -B - "$work" "$revision_file" "$manifest" "$archive" "${reports[@]}" <<'PYTHON'
+mkdir -p "$root/target/meridian-dev"
+"$python" -B - "$root" "$publication" "$commit" "$revision_file" "$manifest" "$archive" "${reports[@]}" <<'PYTHON'
+import hashlib
 import os
 from pathlib import Path
 import sys
@@ -178,16 +178,23 @@ from zipfile import ZIP_DEFLATED, ZipFile
 sys.path.insert(0, str(Path.cwd() / ".github/scripts"))
 from coverage_workspace import workspace_path
 
-work = Path(sys.argv[1])
-revision, manifest, archive, *reports = map(workspace_path, sys.argv[2:])
-package = work / archive.name
+root, stage = map(Path, sys.argv[1:3])
+commit, revision, manifest, archive, *reports = sys.argv[3:]
+outputs = {name: workspace_path(name, root) for name in (*reports, archive, manifest, revision)}
+proofs = []
+for relative in reports:
+    with (stage / relative).open("rb") as report:
+        proofs.append(f"{hashlib.file_digest(report, 'sha256').hexdigest()}  {relative}\n")
+(stage / manifest).write_text("".join(proofs), encoding="ascii")
+(stage / revision).write_text(commit + "\n", encoding="ascii")
+package = stage / Path(archive).name
 with ZipFile(package, "x", compression=ZIP_DEFLATED) as output:
-    for report in reports:
-        output.write(report, report.relative_to(Path.cwd()))
-    output.write(work / "revision", revision.relative_to(Path.cwd()))
-    output.write(work / "manifest", manifest.relative_to(Path.cwd()))
-os.replace(package, archive)
-os.replace(work / "manifest", manifest)
-os.replace(work / "revision", revision)
+    for name in (*reports, revision, manifest):
+        output.write(stage / name, name)
+for name in reports:
+    os.replace(stage / name, outputs[name])
+os.replace(package, outputs[archive])
+os.replace(stage / manifest, outputs[manifest])
+os.replace(stage / revision, outputs[revision])
 PYTHON
 printf 'Reports: %s\n' "$archive"
