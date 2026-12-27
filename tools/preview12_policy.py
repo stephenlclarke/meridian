@@ -402,6 +402,13 @@ def _verify_macho_arm64(path):
         _verify_macho_header(stream.read(32), path.name, {2})
 
 
+def verify_macos_notarization(app):
+    _checked_output(STAPLER, "stapler", "validate", str(app))
+    gate = _checked_output(GATEKEEPER, "--assess", "--type", "execute", "--verbose=4", str(app))
+    if "accepted" not in gate or "source=Notarized Developer ID" not in gate:
+        raise ValueError(f"Mac bundle lacks accepted notarized Gatekeeper identity: {app.name}")
+
+
 def _verify_mac_bundle(app, identifier, executable, top_level):
     with (app / "Contents/Info.plist").open("rb") as stream:
         info = plistlib.load(stream)
@@ -418,10 +425,7 @@ def _verify_mac_bundle(app, identifier, executable, top_level):
             or f"Authority={AUTHORITY}" not in lines or "(runtime)" not in signature):
         raise ValueError(f"Preview 12 Mac bundle is not the approved hardened Developer ID: {app.name}")
     if top_level:
-        _checked_output(STAPLER, "stapler", "validate", str(app))
-        gate = _checked_output(GATEKEEPER, "--assess", "--type", "execute", "--verbose=4", str(app))
-        if "accepted" not in gate or "Notarized Developer ID" not in gate:
-            raise ValueError(f"Preview 12 Mac bundle lacks accepted notarized Gatekeeper identity: {app.name}")
+        verify_macos_notarization(app)
     return info
 
 

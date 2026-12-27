@@ -237,6 +237,7 @@ def verify_macos(archive, *, require_arm64=False, source_notices=None, release_p
         if source_notices is not None:
             verify_macos_source_notices(app, *source_notices)
         if release_profile is not None:
+            preview12_policy.verify_macos_notarization(app)
             verify_macos_launch_profile(app / "Contents/MacOS/LaunchMeridian", release_profile)
 
 

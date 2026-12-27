@@ -870,6 +870,33 @@ class InputBoundaryTests(unittest.TestCase):
 
 
 class SignatureAndPlanningTests(unittest.TestCase):
+    def test_macos_publication_requires_a_ticket_and_notarized_gatekeeper_identity(self):
+        def extract(executable, *arguments):
+            if executable == "/usr/bin/ditto":
+                (Path(arguments[-1]) / "Meridian.app").mkdir()
+            return ""
+
+        policy = release.preview12_policy
+        for output in (subprocess.CalledProcessError(1, policy.STAPLER),
+                       "accepted\nsource=Developer ID", "accepted\nsource=Notarized Developer ID"):
+            with self.subTest(output=output), patch.object(release, "run", side_effect=extract), patch.object(
+                release.subprocess, "run", return_value=argparse.Namespace(stderr="Authority=Developer ID Application: Test"),
+            ), patch.object(policy, "_checked_output", side_effect=[output, output]) as approval, patch.object(
+                release, "verify_macos_launch_profile",
+            ) as probe:
+                if isinstance(output, subprocess.CalledProcessError):
+                    with self.assertRaises(subprocess.CalledProcessError):
+                        release.verify_macos(Path("archive.zip"), release_profile=Path("release/saves"))
+                    probe.assert_not_called()
+                elif "Notarized Developer ID" not in output:
+                    with self.assertRaisesRegex(ValueError, "notarized Gatekeeper identity"):
+                        release.verify_macos(Path("archive.zip"), release_profile=Path("release/saves"))
+                    probe.assert_not_called()
+                else:
+                    release.verify_macos(Path("archive.zip"), release_profile=Path("release/saves"))
+                    self.assertEqual([call.args[0] for call in approval.call_args_list], [policy.STAPLER, policy.GATEKEEPER])
+                    probe.assert_called_once()
+
     def test_signature_checks_extracted_app_and_rejects_missing_multiple_and_adhoc(self):
         for count, identity, valid in [(0, "", False), (2, "", False),
                                        (1, "Signature=adhoc", False),
