@@ -117,7 +117,7 @@ case "$mode" in
       cp "$root/$report" "$report"
     done
     if [[ "$(cat "$revision_file")" != "$revision" ]] ||
-        ! cmp -s "$manifest" <(/usr/bin/shasum -a 256 "${reports[@]}"); then
+        ! cmp -s "$manifest" <(/usr/bin/shasum -a 256 "${reports[@]}" "$revision_file"); then
       printf '%s\n' 'Run make dev-macos-check on this commit before publishing its coverage.' >&2
       exit 1
     fi
@@ -189,12 +189,12 @@ from coverage_workspace import workspace_path
 root, stage = map(Path, sys.argv[1:3])
 commit, revision, manifest, archive, *reports = sys.argv[3:]
 outputs = {name: workspace_path(name, root) for name in (*reports, archive, manifest, revision)}
+(stage / revision).write_text(commit + "\n", encoding="ascii")
 proofs = []
-for relative in reports:
+for relative in (*reports, revision):
     with (stage / relative).open("rb") as report:
         proofs.append(f"{hashlib.file_digest(report, 'sha256').hexdigest()}  {relative}\n")
 (stage / manifest).write_text("".join(proofs), encoding="ascii")
-(stage / revision).write_text(commit + "\n", encoding="ascii")
 package = stage / Path(archive).name
 with ZipFile(package, "x", compression=ZIP_DEFLATED) as output:
     for name in (*reports, revision, manifest):
