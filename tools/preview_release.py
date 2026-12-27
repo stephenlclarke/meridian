@@ -439,7 +439,7 @@ def verify_windows_archive(archive, commit, tree, expected):
         raise ValueError("Windows archive failed ZIP integrity") from error
 
 
-def verify_stable_receipts(archives, commit, tree, expected):
+def verify_build_receipts(archives, commit, tree, expected):
     directory = archives[0].parent
     for platform, archive in zip(("macos", "windows"), archives, strict=True):
         path = directory / f"{platform}-build.json"
@@ -604,7 +604,7 @@ def publish_package(commit, tag, channel, files, *, published=None):
         staging.mkdir()
         archives = [copy_package_input(source, staging) for source in (macos, windows)]
         content = copy_package_input(notes, staging).read_text()
-        if stable:
+        if tag != preview12_policy.TAG:
             for platform in ("macos", "windows"):
                 copy_package_input(macos.parent / f"{platform}-build.json", staging)
         if tag == preview12_policy.TAG:
@@ -615,9 +615,8 @@ def publish_package(commit, tag, channel, files, *, published=None):
         expected = {path.name: digest(path) for path in archives}
         if tag != preview12_policy.TAG:
             tree = source_commit(run("git", "rev-parse", f"{commit}^{{tree}}"))
-            if stable:
-                verify_stable_receipts(archives, commit, tree, expected)
-            source = commit, tree, preview12_policy._expected_source_notices(commit)
+            verify_build_receipts(archives, commit, tree, expected)
+            source = commit, tree, preview12_policy._expected_source_notices(commit, include_dependencies=True)
             verify_windows_archive(archives[1], *source)
             verify_macos(archives[0], require_arm64=True, source_notices=source)
         if approved_archives is not None and expected != approved_archives:

@@ -422,6 +422,30 @@ class PublicationOrderTests(unittest.TestCase):
         self.assertFalse(any(event[0] == "api" and "/git/tags" in event[1] for event in events))
         self.assertFalse(any(event[:3] == ("gh", "release", "create") for event in events))
 
+    def test_next_preview_rejects_a_build_receipt_bound_to_different_archive(self):
+        events = self.exercise("receipt", channel="preview")
+        self.assertFalse(any(event[:3] == ("gh", "release", "create") for event in events))
+
+    def test_modern_release_notice_map_includes_both_mission_dependency_trees(self):
+        paths = ("LICENSE", "crates/meridian-missions/notices/luajit/LICENSE",
+                 "crates/meridian-mission-content/notices/sha2/LICENSE-MIT")
+        table = b"\0".join(f"100644 blob {'b' * 40}\t{name}".encode() for name in paths)
+        def git(command, *args):
+            return table if command == "ls-tree" else NOTICE
+        with patch.object(release.preview12_policy, "_git_bytes", side_effect=git):
+            modern = release.preview12_policy._expected_source_notices("a" * 40, include_dependencies=True)
+            historical = release.preview12_policy._expected_source_notices("a" * 40)
+        self.assertEqual(set(historical), {"LICENSE"})
+        expected = {f"Dependency provenance/{hashlib.sha256(path.encode()).hexdigest()[:16]}-{Path(path).name}"
+                    for path in paths[1:]}
+        self.assertEqual(set(modern) - set(historical), expected)
+        self.assertEqual(release.required_macos_notice_sources(modern), {*paths, "Cargo.lock"})
+        with tempfile.TemporaryDirectory() as temporary:
+            windows = Path(temporary) / "windows.zip"
+            windows_package(windows)
+            with self.assertRaisesRegex(ValueError, "incomplete or changed current Git source notice inventory"):
+                release.verify_windows_archive(windows, *NOTICE_SOURCE[:2], modern)
+
     def test_stable_windows_zip_integrity_and_contents(self):
         with tempfile.TemporaryDirectory() as temporary:
             archive = Path(temporary) / "windows.zip"

@@ -508,7 +508,7 @@ def _notice_location(path):
     return None
 
 
-def _expected_source_notices(commit):
+def _expected_source_notices(commit, *, include_dependencies=False):
     """Derive every current notice/provenance path and byte pin from protected Git blobs."""
     _hex(commit, 40)
     result = {}
@@ -517,6 +517,12 @@ def _expected_source_notices(commit):
         mode, kind, blob = header.decode().split()
         path = raw_path.decode()
         destination = _notice_location(path)
+        parts = PurePosixPath(path).parts
+        if include_dependencies and parts[:3] in {("crates", "meridian-missions", "notices"),
+                                                   ("crates", "meridian-mission-content", "notices")}:
+            # Keep Windows extraction paths short, even for deeply nested upstream files.
+            path_id = hashlib.sha256(raw_path).hexdigest()[:16]
+            destination = f"Dependency provenance/{path_id}-{parts[-1]}"
         if destination is None:
             continue
         if kind != "blob" or mode != "100644" or destination in result:
