@@ -155,26 +155,27 @@ def require_successful_attempt(latest, required_checks, error, alternatives=()):
     if not latest or latest["status"] != "completed" or latest["conclusion"] != "success":
         raise ValueError(error)
     route = f"repos/{REPOSITORY}/actions/runs/{latest['id']}/attempts"
-    pending = [(required, set(required)) for required in (required_checks, *alternatives)]
+    pending = [(set(required), {}) for required in (required_checks, *alternatives)]
     for attempt in range(latest["run_attempt"], 0, -1):
         jobs = api(f"{route}/{attempt}/jobs?per_page=100")["jobs"]
         if alternatives and any(
             job["name"] in required_checks and job["conclusion"] not in {"success", "skipped"}
-            and any(job["name"] in remaining for _, remaining in pending)
+            and any(job["name"] in remaining for remaining, _ in pending)
             for job in jobs
         ):
             raise ValueError(error)
         viable = []
-        for required, remaining in pending:
+        for remaining, completed in pending:
             selected = [job for job in jobs if job["name"] in remaining]
             successful = {job["name"] for job in selected if job["conclusion"] == "success"}
             if len(successful) != len(selected):
                 continue
             # A partial rerun retains jobs that were not scheduled again.
             remaining.difference_update(successful)
+            completed.update(dict.fromkeys(successful, attempt))
             if not remaining:
-                return required
-            viable.append((required, remaining))
+                return completed
+            viable.append((remaining, completed))
         if not viable:
             break
         pending = viable
@@ -205,8 +206,19 @@ def verify_promotion(commit, channel):
     completed = require_successful_attempt(
         latest, REQUIRED_RELEASE_CHECKS, error, alternatives=(REUSED_RELEASE_CHECKS,),
     )
-    if completed == REUSED_RELEASE_CHECKS and reusable_release_evidence(commit, channel) is None:
-        raise ValueError("The promotion no longer has verified native evidence for this commit")
+    if completed.keys() == REUSED_RELEASE_CHECKS:
+        verify_reused_release_evidence(latest["id"], completed["Reuse release platform coverage"], commit, channel)
+
+
+def native_release_artifact(candidate):
+    require_successful_attempt(candidate, REQUIRED_RELEASE_CHECKS, "Native release checks did not run")
+    artifact_name = f"release-platform-coverage-{candidate['run_attempt']}"
+    artifacts = api(f"repos/{REPOSITORY}/actions/runs/{candidate['id']}/artifacts?per_page=100")["artifacts"]
+    for artifact in artifacts:
+        if (artifact["name"] == artifact_name and not artifact["expired"]
+                and type(artifact["id"]) is int and artifact["id"] > 0):
+            return artifact["id"]
+    return None
 
 
 def reusable_release_evidence(commit, channel):
@@ -218,16 +230,32 @@ def reusable_release_evidence(commit, channel):
         if candidate["head_sha"] != commit or candidate["head_branch"] != other or candidate["event"] != "push":
             continue
         try:
-            require_successful_attempt(candidate, REQUIRED_RELEASE_CHECKS, "Native release checks did not run")
+            artifact = native_release_artifact(candidate)
         except ValueError:
             continue
-        artifact_name = f"release-platform-coverage-{candidate['run_attempt']}"
-        artifacts = api(f"repos/{REPOSITORY}/actions/runs/{candidate['id']}/artifacts?per_page=100")["artifacts"]
-        for artifact in artifacts:
-            if (artifact["name"] == artifact_name and not artifact["expired"]
-                    and type(artifact["id"]) is int and artifact["id"] > 0):
-                return candidate["id"], artifact["id"]
+        if artifact is not None:
+            return candidate["id"], artifact
     return None
+
+
+def verify_reused_release_evidence(run_id, attempt, commit, channel):
+    with tempfile.TemporaryDirectory(prefix="meridian-release-reuse-") as directory:
+        run("gh", "run", "download", str(run_id), "--repo", REPOSITORY,
+            "--name", f"release-native-reuse-{attempt}", "--dir", directory)
+        receipt = Path(directory) / "native-reuse.json"
+        if receipt.is_symlink() or not receipt.is_file() or receipt.stat().st_size > 4096:
+            raise ValueError("Missing or invalid native release reuse receipt")
+        data = preview12_policy._json(receipt.read_bytes())
+    if (not isinstance(data, dict) or data.get("revision") != commit
+            or any(type(data.get(key)) is not int or data[key] < 1 for key in ("run", "artifact"))):
+        raise ValueError("Native release reuse receipt differs from the promoted commit")
+    candidate = api(f"repos/{REPOSITORY}/actions/runs/{data['run']}")
+    other = {"preview": "stable", "stable": "preview"}[channel]
+    if (candidate["id"] != data["run"] or candidate["head_sha"] != commit
+            or candidate["head_branch"] != other or candidate["event"] != "push"
+            or candidate["path"] != ".github/workflows/release.yml"
+            or native_release_artifact(candidate) != data["artifact"]):
+        raise ValueError("The promotion no longer has the exact native release evidence it reused")
 
 
 def package_files(identifier, channel="preview"):

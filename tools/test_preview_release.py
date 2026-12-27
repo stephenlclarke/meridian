@@ -1222,13 +1222,37 @@ class SignatureAndPlanningTests(unittest.TestCase):
         for evidence in ((6, 17), None):
             with self.subTest(evidence=evidence), patch.object(
                 release, "api", side_effect=[branch, {"workflow_runs": [run]}, jobs],
-            ), patch.object(release, "reusable_release_evidence", return_value=evidence) as find:
+            ), patch.object(release, "verify_reused_release_evidence", side_effect=(
+                None if evidence else ValueError("The promotion no longer has the exact native release evidence it reused")
+            )) as check:
                 if evidence:
                     release.verify_promotion(commit, "stable")
                 else:
-                    with self.assertRaisesRegex(ValueError, "no longer has verified native evidence"):
+                    with self.assertRaisesRegex(ValueError, "no longer has the exact native release evidence"):
                         release.verify_promotion(commit, "stable")
-                find.assert_called_once_with(commit, "stable")
+                check.assert_called_once_with(8, 1, commit, "stable")
+
+    def test_reused_receipt_pins_exact_release_run_and_artifact(self):
+        commit = "a" * 40
+        provider = workflow_run(6, "preview", path=".github/workflows/release.yml")
+
+        def download(*args):
+            self.assertEqual(args[0:4], ("gh", "run", "download", "8"))
+            self.assertIn("release-native-reuse-2", args)
+            destination = Path(args[args.index("--dir") + 1])
+            receipt = {"revision": commit, "run": 6, "artifact": 17}
+            (destination / "native-reuse.json").write_text(json.dumps(receipt), encoding="utf-8")
+
+        for retained in (17, 18, None):
+            with self.subTest(retained=retained), patch.object(release, "run", side_effect=download), patch.object(
+                release, "api", return_value=provider,
+            ) as api, patch.object(release, "native_release_artifact", return_value=retained):
+                if retained == 17:
+                    release.verify_reused_release_evidence(8, 2, commit, "stable")
+                else:
+                    with self.assertRaisesRegex(ValueError, "exact native release evidence"):
+                        release.verify_reused_release_evidence(8, 2, commit, "stable")
+                api.assert_called_once_with(f"repos/{release.REPOSITORY}/actions/runs/6")
 
     def test_macos_rejects_ambiguous_members_before_extraction(self):
         cases = [(("Wrapper/App.app/Info.plist",) * 2, "Duplicate or case-colliding"),

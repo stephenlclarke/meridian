@@ -21,7 +21,7 @@ The icon uses the detailed SH171 Medusa mesh. The oblique view follows the ship 
 
 The Goshawk surface-fit audit and Mule source verifier require Python assertions when run as scripts or imported as modules. Run them with the default interpreter settings.
 
-Install the pinned scientific test dependencies in the active Python environment before running `make ci` or discovering the Python tests.
+Install the pinned scientific test dependencies and Coverage.py in the active Python environment before running `make ci` or discovering the Python tests.
 
 ```bash
 python -m pip install --only-binary :all: -r tools/requirements-goshawk-surface-fit.txt
