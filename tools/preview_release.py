@@ -4,6 +4,7 @@ from contextlib import contextmanager, nullcontext
 import hashlib
 import json
 import os
+import plistlib
 import re
 import shutil
 import stat
@@ -16,6 +17,7 @@ import preview12_policy
 
 REPOSITORY = "stephenlclarke/meridian"
 CODESIGN = "/usr/bin/codesign"
+LIPO = "/usr/bin/lipo"
 STAGING_ROOT = Path.home() / ".local/share/meridian-preview-releases"
 STABLE_STAGING_ROOT = Path.home() / ".local/share/meridian-stable-releases"
 PACKAGE_FILES = ("Meridian-macos-arm64.zip", "Meridian-windows-x64.zip", "RELEASE-NOTES.md")
@@ -31,7 +33,7 @@ REQUIRED_RELEASE_CHECKS = {
 
 
 def run(executable, *args):
-    if executable not in {"git", "gh", "/usr/bin/ditto", CODESIGN}:
+    if executable not in {"git", "gh", "/usr/bin/ditto", CODESIGN, LIPO}:
         raise ValueError("Only the fixed release tools may run")
     return subprocess.check_output([executable, *args], text=True).strip()
 
@@ -118,18 +120,26 @@ def plan(commit):
     return tag, [r["tag_name"] for r in latest[2:]]
 
 
-def stable_plan(commit, tag):
+def stable_release_state(commit, tag, *, recover=False):
     match = STABLE_TAG.fullmatch(tag or "")
     if not match:
         raise ValueError("Stable releases require an explicit vMAJOR.MINOR.PATCH tag")
     require_main_source(commit)
+    published = [release for release in releases() if not release["draft"] and not release["prerelease"]]
+    if recover:
+        existing = next((release for release in published if release["tag_name"] == tag), None)
+        if existing is not None:
+            return existing
     version = tuple(map(int, match.groups()))
-    for release in releases():
-        if release["draft"] or release["prerelease"]:
-            continue
+    for release in published:
         previous = STABLE_TAG.fullmatch(release["tag_name"])
         if previous and version <= tuple(map(int, previous.groups())):
             raise ValueError("Stable release version must increase")
+    return None
+
+
+def stable_plan(commit, tag):
+    stable_release_state(commit, tag)
     return tag, []
 
 
@@ -194,7 +204,7 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def verify_macos(archive):
+def verify_macos(archive, *, require_arm64=False):
     # ditto preserves the signed app's modes, symlinks and bundle metadata.
     with tempfile.TemporaryDirectory(prefix="meridian-release-signature-") as temporary:
         run("/usr/bin/ditto", "-x", "-k", str(archive), temporary)
@@ -207,7 +217,22 @@ def verify_macos(archive):
             text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         )
         if "Authority=Developer ID Application:" not in result.stderr:
-            raise ValueError("macOS preview requires a Developer ID Application signature")
+            raise ValueError("macOS release requires a Developer ID Application signature")
+        if require_arm64:
+            verify_macos_arm64(apps[0])
+
+
+def verify_macos_arm64(app):
+    with (app / "Contents/Info.plist").open("rb") as stream:
+        executable = plistlib.load(stream).get("CFBundleExecutable")
+    if not isinstance(executable, str) or executable in {"", ".", ".."} or Path(executable).name != executable:
+        raise ValueError("Stable macOS app has an invalid bundle executable name")
+    native = app / "Contents/MacOS"
+    for name in sorted({executable, "meridian-desktop"}):
+        binary = native / name
+        if (binary.is_symlink() or not binary.is_file() or not binary.resolve().is_relative_to(app.resolve())
+                or "arm64" not in run(LIPO, "-archs", str(binary)).split()):
+            raise ValueError(f"Stable macOS executable requires arm64: {name}")
 
 
 def verify_downloads(tag, expected):
@@ -346,13 +371,13 @@ def create_draft(tag, commit, archives, checksums, metadata, notes):
         "--notes-file", str(notes), *(str(p) for p in archives), str(checksums), str(metadata))
 
 
-def verify_existing_draft(release, tag, commit, expected, notes):
-    if (not release["draft"] or release["prerelease"] != bool(TAG.fullmatch(tag))
+def verify_existing_release(release, tag, commit, expected, notes, *, draft):
+    if (release["draft"] != draft or release["prerelease"] != bool(TAG.fullmatch(tag))
             or (release.get("body") or "").rstrip("\n") != notes.read_text().rstrip("\n")):
-        raise ValueError(f"Existing release does not match the prepared draft: {tag}")
+        raise ValueError(f"Existing release does not match the prepared package: {tag}")
     assets = [asset["name"] for asset in release["assets"]]
     if sorted(assets) != sorted(expected):
-        raise ValueError(f"Existing draft has different assets: {tag}")
+        raise ValueError(f"Existing release has different assets: {tag}")
     verify_release_tag(release_tag_ref(tag), tag, commit)
 
 
@@ -386,15 +411,21 @@ def publish(args):
     stable = args.channel == "stable"
     if not stable and args.tag:
         raise ValueError("Preview release tags are calculated from main history")
-    tag, removal = stable_plan(commit, args.tag) if stable else plan(commit)
+    if stable:
+        tag, removal = args.tag, []
+        published = stable_release_state(commit, tag, recover=not args.plan)
+    else:
+        tag, removal = plan(commit)
+        published = None
     print(json.dumps({"tag": tag, "source": commit, "remove_after_verified_publication": removal}))
     if args.plan:
         return
-    verify_checks(commit)
-    verify_promotion(commit, args.channel)
+    if published is None:
+        verify_checks(commit)
+        verify_promotion(commit, args.channel)
     with stable_publication_lock() if stable else nullcontext():
         files = package_files(args.package, args.channel)
-        publish_package(commit, tag, args.channel, files)
+        publish_package(commit, tag, args.channel, files, published=published)
 
 
 def copy_package_input(source, destination):
@@ -414,7 +445,7 @@ def copy_package_input(source, destination):
     return destination / source.name
 
 
-def publish_package(commit, tag, channel, files):
+def publish_package(commit, tag, channel, files, *, published=None):
     macos, windows, notes, receipt_path = files
     stable = channel == "stable"
     approval = None
@@ -430,7 +461,7 @@ def publish_package(commit, tag, channel, files):
             copy_package_input(macos.parent / preview12_policy.APPROVAL, staging)
             approval, approved_archives = preview12_policy.verify(*archives, commit, run)
         else:
-            verify_macos(archives[0])
+            verify_macos(archives[0], require_arm64=stable)
             approved_archives = None
         expected = {path.name: digest(path) for path in archives}
         if stable:
@@ -438,32 +469,43 @@ def publish_package(commit, tag, channel, files):
         if approved_archives is not None and expected != approved_archives:
             raise ValueError("Preview 12 archive changed after independent approval")
         checksums, metadata, full_notes = write_metadata(Path(temporary), tag, commit, expected, content)
-        verify_promotion(commit, channel)
-        if stable:
-            stable_plan(commit, tag)
         expected.update({p.name: digest(p) for p in [checksums, metadata]})
-        draft = next((release for release in releases() if release["tag_name"] == tag), None)
-        if draft is None:
-            create_draft(tag, commit, archives, checksums, metadata, full_notes)
+        if published is not None:
+            verify_existing_release(published, tag, commit, expected, full_notes, draft=False)
         else:
-            verify_existing_draft(draft, tag, commit, expected, full_notes)
-        verify_downloads(tag, expected)
-        make_draft_public(tag, commit, channel)
+            verify_promotion(commit, channel)
+            if stable:
+                stable_plan(commit, tag)
+            draft = next((release for release in releases() if release["tag_name"] == tag), None)
+            if draft is None:
+                create_draft(tag, commit, archives, checksums, metadata, full_notes)
+            else:
+                verify_existing_release(draft, tag, commit, expected, full_notes, draft=True)
+            verify_downloads(tag, expected)
+            make_draft_public(tag, commit, channel)
         verify_downloads(tag, expected)
         receipt = api(f"repos/{REPOSITORY}/releases/tags/{tag}")
-        with receipt_path.open("x") as stream:
-            evidence = {"release": receipt, "verifiedDownloads": expected}
-            if approval is not None:
-                evidence["preview12ApprovalSHA256"] = approval
-            json.dump(evidence, stream, indent=2)
-            stream.write("\n")
-            stream.flush()
-            os.fsync(stream.fileno())
+        write_receipt(receipt_path, receipt, expected, approval)
         if not stable:
             for old in previews(releases())[3:]:
                 run("gh", "release", "delete", old["tag_name"], "--repo", REPOSITORY,
                     "--yes", "--cleanup-tag")
         print(receipt["html_url"])
+
+
+def write_receipt(path, receipt, expected, approval):
+    evidence = {"release": receipt, "verifiedDownloads": expected}
+    if approval is not None:
+        evidence["preview12ApprovalSHA256"] = approval
+    # Install a complete receipt while preserving exclusive creation of the final name.
+    with tempfile.TemporaryDirectory(prefix=".release-receipt-", dir=path.parent) as temporary:
+        complete = Path(temporary) / path.name
+        with complete.open("x") as stream:
+            json.dump(evidence, stream, indent=2)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.link(complete, path)
 
 
 def main(argv=None):

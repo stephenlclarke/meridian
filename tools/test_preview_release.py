@@ -4,6 +4,7 @@ import argparse
 import contextlib
 import io
 import json
+import plistlib
 import stat
 import struct
 import subprocess
@@ -113,6 +114,8 @@ class PublicationOrderTests(unittest.TestCase):
         stable = channel == "stable"
         events = []
         resuming = bool(failure and failure.startswith("resume-"))
+        public_recovery = bool(failure and failure.startswith("public-"))
+        retaining = resuming or public_recovery
         retrying = False
         draft = {}
         uploaded_hashes = {}
@@ -141,6 +144,8 @@ class PublicationOrderTests(unittest.TestCase):
                 if "/branches/" in path:
                     if failure == "superseded" and any(event[0] == "download-verified" for event in events):
                         return {"commit": {"sha": "f" * 40}}
+                    if public_recovery and retrying:
+                        return {"commit": {"sha": "f" * 40}}
                     return {"commit": {"sha": "a" * 40}}
                 if "/actions/workflows/release.yml/runs" in path:
                     return {"workflow_runs": [workflow_run(7, channel)]}
@@ -157,11 +162,14 @@ class PublicationOrderTests(unittest.TestCase):
                     return [{"ref": f"refs/tags/{draft['tag_name']}",
                              "object": {"type": "tag", "sha": "b" * 40}}] if draft else []
                 if "/git/tags/" in path:
-                    target = "f" * 40 if failure == "resume-wrong-source" else "a" * 40
+                    wrong_source = failure in {"resume-wrong-source", "public-wrong-source"}
+                    target = "f" * 40 if wrong_source else "a" * 40
                     return {"tag": draft["tag_name"], "object": {"type": "commit", "sha": target}}
                 if "/git/tags" in path:
                     return {"sha": "b" * 40}
                 if "/releases/tags/" in path:
+                    if public_recovery and not retrying and failure == "public-matching-receipt":
+                        raise ValueError("receipt temporarily unavailable")
                     return {"html_url": "https://example.test/release"}
                 return {}
             def run(*args):
@@ -177,23 +185,26 @@ class PublicationOrderTests(unittest.TestCase):
                         uploaded = next(Path(argument) for argument in args if Path(argument).name == name)
                         self.assertNotEqual(uploaded.parent, package)
                         self.assertEqual(release.digest(uploaded), initial_hashes[name])
-                if args[:3] == ("gh", "release", "create") and resuming:
+                if args[:3] == ("gh", "release", "create") and retaining:
                     notes_index = args.index("--notes-file") + 1
                     assets = [Path(argument) for argument in args[notes_index + 1:]]
                     uploaded_hashes.update({asset.name: release.digest(asset) for asset in assets})
                     draft.update(tag_name=args[3], draft=True, prerelease=not stable,
                                  body=Path(args[notes_index]).read_text(),
                                  assets=[{"name": asset.name} for asset in assets])
-                if args[:3] == ("gh", "release", "edit") and resuming:
+                if args[:3] == ("gh", "release", "edit") and retaining:
                     draft.update(draft=False, id=42, published_at="2026-12-27T18:00:00Z")
                 if args[:3] == ("gh", "release", "delete"):
                     self.assertTrue((package / "release-receipt.json").is_file())
                 return ""
             def verify(tag, expected):
                 events.append(("download-verified", tag))
-                if failure == "download" or (retrying and expected != uploaded_hashes):
+                if (failure == "download" or (retrying and expected != uploaded_hashes)
+                        or (public_recovery and draft.get("draft") is False and not retrying
+                            and failure != "public-matching-receipt")):
                     raise ValueError("download mismatch")
-            def signature(archive):
+            def signature(archive, *, require_arm64):
+                self.assertEqual(require_arm64, stable)
                 events.append(("signature-verified", archive))
                 if failure == "signature":
                     raise ValueError("invalid signature")
@@ -217,7 +228,7 @@ class PublicationOrderTests(unittest.TestCase):
                 (root / ".publication-lock").mkdir()
             snapshots = iter([[], [], [], rows] if stable else [[], [], rows])
             def list_releases():
-                if resuming:
+                if retaining:
                     return [draft] if draft else []
                 return next(snapshots)
             with patch.object(release, "STAGING_ROOT", root), \
@@ -233,20 +244,21 @@ class PublicationOrderTests(unittest.TestCase):
                         release.publish(args)
                 else:
                     release.publish(args)
-                if resuming:
-                    self.assertTrue(draft["draft"])
+                if retaining:
+                    self.assertEqual(draft["draft"], resuming)
                     retrying = True
                     if failure == "resume-wrong-assets":
                         draft["assets"].append({"name": "unrelated.zip"})
-                    if failure == "resume-wrong-bytes":
+                    if failure in {"resume-wrong-bytes", "public-wrong-bytes"}:
                         uploaded_hashes[release.PACKAGE_FILES[0]] = "0" * 64
-                    if failure == "resume-matching":
+                    if failure in {"resume-matching", "public-matching-download", "public-matching-receipt"}:
                         release.publish(args)
                         self.assertTrue((package / "release-receipt.json").is_file())
                     else:
                         with self.assertRaises(ValueError):
                             release.publish(args)
-                        self.assertTrue(draft["draft"])
+                        self.assertEqual(draft["draft"], resuming)
+                        self.assertFalse((package / "release-receipt.json").exists())
             self.assertEqual((root / ".publication-lock").exists(), failure == "stable-lock")
         return events
 
@@ -409,6 +421,16 @@ class PublicationOrderTests(unittest.TestCase):
                     tag_updates = [event for event in events if event[0] == "api" and event[1].endswith("/git/refs")]
                     self.assertEqual(len(tag_updates), 1)
 
+    def test_public_stable_release_recovers_missing_receipt_without_republishing(self):
+        for mode in ("matching-download", "matching-receipt", "wrong-source", "wrong-bytes"):
+            with self.subTest(mode=mode):
+                events = self.exercise(f"public-{mode}", channel="stable")
+                operations = [event[2] for event in events if event[:2] == ("gh", "release")]
+                self.assertEqual(operations, ["create", "edit"])
+                release_tag_updates = [event for event in events
+                                       if event[0] == "api" and event[1].endswith("/git/refs")]
+                self.assertEqual(len(release_tag_updates), 1)
+
     def test_failed_download_does_not_publish_or_prune(self):
         events = self.exercise("download")
         self.assertFalse(any(e[:3] == ("gh", "release", "edit") for e in events))
@@ -510,6 +532,31 @@ class SignatureAndPlanningTests(unittest.TestCase):
                 else:
                     with self.assertRaises(ValueError):
                         release.verify_macos(Path("qualified.zip"))
+
+    def test_stable_macos_checks_both_signed_bundle_launcher_and_game_architecture(self):
+        executables = {"LaunchMeridian", "meridian-desktop"}
+        for wrong in (None, *sorted(executables)):
+            with self.subTest(intel_only=wrong):
+                def tool(*args):
+                    if args[0] == "/usr/bin/ditto":
+                        app = Path(args[-1]) / "Meridian.app/Contents"
+                        (app / "MacOS").mkdir(parents=True)
+                        (app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleExecutable": "LaunchMeridian"}))
+                        for name in executables:
+                            (app / "MacOS" / name).write_bytes(b"signed input")
+                    if args[0] == release.LIPO:
+                        return "x86_64" if Path(args[-1]).name == wrong else "x86_64 arm64"
+                    return ""
+                with patch.object(release, "run", side_effect=tool) as command, patch.object(
+                    release.subprocess, "run", return_value=argparse.Namespace(stderr="Authority=Developer ID Application: Verified"),
+                ):
+                    if wrong is None:
+                        release.verify_macos(Path("qualified.zip"), require_arm64=True)
+                        checked = {Path(call.args[-1]).name for call in command.call_args_list if call.args[0] == release.LIPO}
+                        self.assertEqual(checked, executables)
+                    else:
+                        with self.assertRaisesRegex(ValueError, f"requires arm64: {wrong}"):
+                            release.verify_macos(Path("qualified.zip"), require_arm64=True)
 
     def test_exact_checks_require_one_successful_main_run_and_sonar(self):
         commit = "a" * 40
