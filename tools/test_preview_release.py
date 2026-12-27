@@ -138,6 +138,10 @@ class PublicationOrderTests(unittest.TestCase):
                     raise ValueError("invalid signature")
             rows = [dict(id=i, tag_name=f"v0.1.0-preview.{i}", draft=False,
                          prerelease=True, published_at=f"2026-11-{10+i}") for i in range(1, 5)]
+            if failure == "newer-stable":
+                rows.append(dict(tag_name="v2.0.0", draft=False, prerelease=False))
+            if failure == "stable-lock":
+                (root / ".publication-lock").mkdir()
             with patch.object(release, "STAGING_ROOT", root), \
                  patch.object(release, "STABLE_STAGING_ROOT", root), \
                  patch.object(release, "api", side_effect=api), \
@@ -151,6 +155,7 @@ class PublicationOrderTests(unittest.TestCase):
                         release.publish(args)
                 else:
                     release.publish(args)
+            self.assertEqual((root / ".publication-lock").exists(), failure == "stable-lock")
         return events
 
     def test_publish_verifies_twice_and_saves_receipt_before_pruning(self):
@@ -187,6 +192,13 @@ class PublicationOrderTests(unittest.TestCase):
         events = self.exercise("superseded", channel="stable")
         self.assertTrue(any(event[:3] == ("gh", "release", "create") for event in events))
         self.assertFalse(any(event[:3] == ("gh", "release", "edit") for event in events))
+
+    def test_newer_release_or_active_publisher_keeps_stable_draft_private(self):
+        for failure in ("newer-stable", "stable-lock"):
+            with self.subTest(failure=failure):
+                events = self.exercise(failure, channel="stable")
+                self.assertTrue(any(e[:3] == ("gh", "release", "create") for e in events))
+                self.assertFalse(any(e[:3] == ("gh", "release", "edit") for e in events))
 
     def test_failed_download_does_not_publish_or_prune(self):
         events = self.exercise("download")

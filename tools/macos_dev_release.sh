@@ -14,10 +14,12 @@ fi
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$root"
 target=${CARGO_TARGET_DIR:-"$root/target"}
+commit=$(git rev-parse HEAD)
+source_status=$(git status --porcelain)
 toolchain=$(python3 -c 'import tomllib; print(tomllib.load(open("rust-toolchain.toml", "rb"))["toolchain"]["channel"])')
 version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
-revision=$(git rev-parse HEAD)
-if [[ -n "$(git status --porcelain)" ]]; then
+revision=$commit
+if [[ -n "$source_status" ]]; then
   revision="$revision (local changes)"
 fi
 
@@ -47,6 +49,10 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$target/$architecture/release/meridian-desktop" "$app/Contents/MacOS/meridian-desktop"
 cp crates/meridian-desktop/assets/branding/meridian.icns "$app/Contents/Resources/"
 cp LICENSE "$app/Contents/Resources/"
+if [[ "$(git rev-parse HEAD)" != "$commit" || "$(git status --porcelain)" != "$source_status" ]]; then
+  printf '%s\n' 'The source changed during the Dev build. Build again from a steady checkout.' >&2
+  exit 1
+fi
 cat > "$app/Contents/MacOS/LaunchMeridianDev" <<'LAUNCHER'
 #!/bin/sh
 set -eu

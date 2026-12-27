@@ -251,6 +251,27 @@ def create_draft(tag, commit, archives, checksums, metadata, notes):
         "--notes-file", str(notes), *(str(p) for p in archives), str(checksums), str(metadata))
 
 
+def make_draft_public(tag, commit, channel):
+    if channel == "preview":
+        verify_promotion(commit, channel)
+        run("gh", "release", "edit", tag, "--repo", REPOSITORY,
+            "--draft=false", "--prerelease", "--latest=false")
+        return
+
+    # All stable publication uses the MBP's shared release staging directory.
+    lock = STABLE_STAGING_ROOT / ".publication-lock"
+    try:
+        lock.mkdir()
+    except FileExistsError as error:
+        raise ValueError("Another stable publication holds the staging lock") from error
+    try:
+        verify_promotion(commit, channel)
+        stable_plan(commit, tag)
+        run("gh", "release", "edit", tag, "--repo", REPOSITORY, "--draft=false", "--latest=true")
+    finally:
+        lock.rmdir()
+
+
 def publish(args):
     commit = source_commit(args.commit)
     stable = args.channel == "stable"
@@ -283,9 +304,7 @@ def publish(args):
         create_draft(tag, commit, archives, checksums, metadata, full_notes)
         expected.update({p.name: digest(p) for p in [checksums, metadata]})
         verify_downloads(tag, expected)
-        verify_promotion(commit, args.channel)
-        release_flags = ["--prerelease", "--latest=false"] if not stable else ["--latest=true"]
-        run("gh", "release", "edit", tag, "--repo", REPOSITORY, "--draft=false", *release_flags)
+        make_draft_public(tag, commit, args.channel)
         verify_downloads(tag, expected)
         receipt = api(f"repos/{REPOSITORY}/releases/tags/{tag}")
         with receipt_path.open("x") as stream:
