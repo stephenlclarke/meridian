@@ -260,13 +260,32 @@ def write_metadata(root, tag, commit, expected, notes):
     return checksums, metadata, full_notes
 
 
+def release_tag_ref(tag):
+    expected = f"refs/tags/{tag}"
+    refs = api(f"repos/{REPOSITORY}/git/matching-refs/tags/{tag}")
+    return next((entry["object"] for entry in refs if entry["ref"] == expected), None)
+
+
+def verify_release_tag(ref, tag, commit):
+    if ref is None or ref["type"] != "tag":
+        raise ValueError(f"An annotated tag is required for release {tag}")
+    annotation = api(f"repos/{REPOSITORY}/git/tags/{source_commit(ref['sha'])}")
+    target = annotation["object"]
+    if annotation["tag"] != tag or target["type"] != "commit" or target["sha"] != commit:
+        raise ValueError(f"Existing tag points to a different release source: {tag}")
+
+
 def create_draft(tag, commit, archives, checksums, metadata, notes):
-    # Tag/ref creation refuses conflicts. Published tags are never moved.
-    obj = api(f"repos/{REPOSITORY}/git/tags", "-f", f"tag={tag}",
-              "-f", f"message=Meridian {tag}\nSource: {commit}",
-              "-f", f"object={commit}", "-f", "type=commit")
-    api(f"repos/{REPOSITORY}/git/refs", "-f", f"ref=refs/tags/{tag}",
-        "-f", f"sha={source_commit(obj['sha'])}")
+    # Ref creation is create-only. A verified matching tag can survive an interrupted upload.
+    ref = release_tag_ref(tag)
+    if ref is None:
+        obj = api(f"repos/{REPOSITORY}/git/tags", "-f", f"tag={tag}",
+                  "-f", f"message=Meridian {tag}\nSource: {commit}",
+                  "-f", f"object={commit}", "-f", "type=commit")
+        api(f"repos/{REPOSITORY}/git/refs", "-f", f"ref=refs/tags/{tag}",
+            "-f", f"sha={source_commit(obj['sha'])}")
+    else:
+        verify_release_tag(ref, tag, commit)
     prerelease = ["--prerelease"] if TAG.fullmatch(tag) else []
     run("gh", "release", "create", tag, "--repo", REPOSITORY,
         "--verify-tag", "--draft", *prerelease, "--title", f"Meridian {tag}",
@@ -280,13 +299,7 @@ def verify_existing_draft(release, tag, commit, expected, notes):
     assets = [asset["name"] for asset in release["assets"]]
     if sorted(assets) != sorted(expected):
         raise ValueError(f"Existing draft has different assets: {tag}")
-    ref = api(f"repos/{REPOSITORY}/git/ref/tags/{tag}")["object"]
-    if ref["type"] != "tag":
-        raise ValueError(f"Existing draft requires an annotated release tag: {tag}")
-    annotation = api(f"repos/{REPOSITORY}/git/tags/{source_commit(ref['sha'])}")
-    target = annotation["object"]
-    if annotation["tag"] != tag or target["type"] != "commit" or target["sha"] != commit:
-        raise ValueError(f"Existing draft tag points to a different release source: {tag}")
+    verify_release_tag(release_tag_ref(tag), tag, commit)
 
 
 @contextmanager

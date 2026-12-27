@@ -126,8 +126,9 @@ class PublicationOrderTests(unittest.TestCase):
                     return {"jobs": successful_jobs(release.REQUIRED_CHECKS)}
                 if "/actions/runs/7/attempts/1/jobs" in path:
                     return {"jobs": successful_jobs(release.REQUIRED_RELEASE_CHECKS)}
-                if "/git/ref/tags/" in path:
-                    return {"object": {"type": "tag", "sha": "b" * 40}}
+                if "/git/matching-refs/tags/" in path:
+                    return [{"ref": f"refs/tags/{draft['tag_name']}",
+                             "object": {"type": "tag", "sha": "b" * 40}}] if draft else []
                 if "/git/tags/" in path:
                     target = "f" * 40 if failure == "resume-wrong-source" else "a" * 40
                     return {"tag": draft["tag_name"], "object": {"type": "commit", "sha": target}}
@@ -299,6 +300,46 @@ class PublicationOrderTests(unittest.TestCase):
                 events = self.exercise("main-recheck", channel=channel)
                 self.assertTrue(any(e[:3] == ("gh", "release", "create") for e in events))
                 self.assertFalse(any(e[:3] == ("gh", "release", "edit") for e in events))
+
+    def test_interrupted_creation_reuses_only_the_exact_annotated_tag(self):
+        commit = "a" * 40
+        annotation = "b" * 40
+        tag = "v1.0.0"
+        ref = f"refs/tags/{tag}"
+        sibling = {"ref": ref + "-preview.1", "object": {"type": "tag", "sha": "c" * 40}}
+        events = []
+        retained = []
+
+        def api(path, *fields):
+            if "/matching-refs/" in path:
+                return [sibling, *retained]
+            if path.endswith("/git/tags"):
+                events.append("annotate")
+                return {"sha": annotation}
+            if path.endswith("/git/refs"):
+                events.append("create ref")
+                retained.append({"ref": ref, "object": {"type": "tag", "sha": annotation}})
+                return {}
+            self.assertTrue(path.endswith(f"/git/tags/{annotation}"))
+            return {"tag": tag, "object": {"type": "commit", "sha": commit}}
+
+        with patch.object(release, "api", side_effect=api), patch.object(
+            release, "run", side_effect=[subprocess.CalledProcessError(1, "gh"), ""],
+        ) as gh:
+            files = [Path("mac.zip"), Path("win.zip")], Path("checksums"), Path("metadata"), Path("notes")
+            with self.assertRaises(subprocess.CalledProcessError):
+                release.create_draft(tag, commit, *files)
+            release.create_draft(tag, commit, *files)
+            self.assertEqual(events, ["annotate", "create ref"])
+            self.assertEqual(gh.call_count, 2)
+        for kind, target in (("commit", commit), ("tag", "d" * 40)):
+            retained[:] = [{"ref": ref, "object": {"type": kind, "sha": annotation}}]
+            with self.subTest(kind=kind, target=target), patch.object(release, "api", side_effect=[
+                [sibling, *retained], {"tag": tag, "object": {"type": "commit", "sha": target}},
+            ]), patch.object(release, "run") as gh:
+                with self.assertRaises(ValueError):
+                    release.create_draft(tag, commit, *files)
+                gh.assert_not_called()
 
     def test_deferred_draft_can_resume_only_with_matching_tag_and_assets(self):
         for channel in ("preview", "stable"):

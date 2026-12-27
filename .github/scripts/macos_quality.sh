@@ -7,10 +7,29 @@ reports=(coverage/lcov.info coverage/clippy.json coverage/python-sonar.xml
          coverage/hull-studio.lcov coverage/branding-sonar.xml)
 revision_file=coverage/dev-macos-revision
 manifest=coverage/dev-macos.sha256
+archive=target/meridian-dev/Meridian-Dev-Coverage.zip
 work=
 snapshot=
 root=$(pwd -P)
 
+validate_paths() {
+  "$python" -B - "$root" "$@" <<'PYTHON'
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path.cwd() / ".github/scripts"))
+from coverage_workspace import workspace_path
+
+root = Path(sys.argv[1])
+for path in sys.argv[2:]:
+    workspace_path(path, root)
+PYTHON
+}
+
+validate_paths coverage "$revision_file" "$manifest" "${reports[@]}"
+if [[ "$mode" == check ]]; then
+  validate_paths "$archive"
+fi
 mkdir -p coverage
 lock="$root/coverage/.dev-macos-lock"
 if ! mkdir "$lock"; then
@@ -43,22 +62,31 @@ prepare_snapshot() {
 rebind_reports() {
   "$python" -B - "$1" "$2" "${reports[@]}" <<'PYTHON'
 import json
+import os
 from pathlib import Path
 import sys
+import tempfile
 from xml.sax.saxutils import escape
 
-source, destination = sys.argv[1:3]
+sys.path.insert(0, str(Path.cwd() / ".github/scripts"))
+from coverage_workspace import workspace_path
+
+source, destination = map(Path, sys.argv[1:3])
 for relative in sys.argv[3:]:
+    output = workspace_path(relative, destination)
     path = Path(relative)
     result = path.read_text(encoding="utf-8")
     if not result:
         sys.exit(f"Missing coverage measurements in {path}")
-    before, after = source, destination
+    before, after = str(source), str(destination)
     if path.suffix == ".json":
-        before, after = (json.dumps(value)[1:-1] for value in (source, destination))
+        before, after = (json.dumps(value)[1:-1] for value in (before, after))
     elif path.suffix == ".xml":
-        before, after = (escape(value) for value in (source, destination))
-    (Path(destination) / path).write_text(result.replace(before, after), encoding="utf-8")
+        before, after = (escape(value) for value in (before, after))
+    with tempfile.TemporaryDirectory(prefix=".report-", dir=output.parent) as temporary:
+        report = Path(temporary) / output.name
+        report.write_text(result.replace(before, after), encoding="utf-8")
+        os.replace(report, output)
 PYTHON
 }
 
@@ -137,9 +165,29 @@ fi
 
 rebind_reports "$snapshot" "$root"
 cd "$root"
-printf '%s\n' "$commit" > "$revision_file"
-/usr/bin/shasum -a 256 "${reports[@]}" > "$manifest"
+validate_paths "$revision_file" "$manifest" "$archive"
+printf '%s\n' "$commit" > "$work/revision"
+/usr/bin/shasum -a 256 "${reports[@]}" > "$work/manifest"
 mkdir -p target/meridian-dev
-/usr/bin/zip -q "$work/Meridian-Dev-Coverage.zip" "${reports[@]}" "$revision_file" "$manifest"
-mv -f "$work/Meridian-Dev-Coverage.zip" target/meridian-dev/
-printf '%s\n' 'Reports: target/meridian-dev/Meridian-Dev-Coverage.zip'
+"$python" -B - "$work" "$revision_file" "$manifest" "$archive" "${reports[@]}" <<'PYTHON'
+import os
+from pathlib import Path
+import sys
+from zipfile import ZIP_DEFLATED, ZipFile
+
+sys.path.insert(0, str(Path.cwd() / ".github/scripts"))
+from coverage_workspace import workspace_path
+
+work = Path(sys.argv[1])
+revision, manifest, archive, *reports = map(workspace_path, sys.argv[2:])
+package = work / archive.name
+with ZipFile(package, "x", compression=ZIP_DEFLATED) as output:
+    for report in reports:
+        output.write(report, report.relative_to(Path.cwd()))
+    output.write(work / "revision", revision.relative_to(Path.cwd()))
+    output.write(work / "manifest", manifest.relative_to(Path.cwd()))
+os.replace(package, archive)
+os.replace(work / "manifest", manifest)
+os.replace(work / "revision", revision)
+PYTHON
+printf 'Reports: %s\n' "$archive"
