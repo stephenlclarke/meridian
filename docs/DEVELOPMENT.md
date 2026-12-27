@@ -58,11 +58,11 @@ make ci-local PYTHON=python
 
 The MacBook runs documentation lint, Rust format, all-target check, workspace tests, strict Clippy, Python coverage, Hull Studio JavaScript coverage and native Medusa raster coverage. Hull Studio writes its LCOV report to `coverage/hull-studio.lcov`. The Python lane prints its report directory under `coverage/`. That directory contains the test log, raw coverage data and XML.
 
-The Windows CI job measures Hull Studio's native file publication during its existing desktop test lane. The main Sonar scan reads that report alongside the Linux Python coverage and native renderer reports.
+The main Sonar scan uses measured macOS Rust, Python, Hull Studio JavaScript and branding coverage. Stable release checks record the Linux native window and Windows export coverage as separate release evidence.
 
 Recreate the raster report with `make branding-coverage PYTHON=python`. This uses Clang and its matching LLVM tools and saves `coverage/branding-sonar.xml` alongside `coverage/branding-sonar-llvm.lcov`. To import the raster measurements in a local coverage-enabled scan of committed main, add `-Dsonar.coverageReportPaths="$PWD/coverage/branding-sonar.xml"` to the scanner arguments. Hosted main CI supplies the same option after generating the report.
 
-Run Linux on the MacBook in a dedicated Ubuntu Lima guest with host mounts and SSH agent forwarding disabled. Provision the pinned Rust toolchain with LLVM tools, cargo-llvm-cov 0.9.1, Coverage.py 7.17.3 and the Ubuntu build and X11 packages in the [CI workflow](../.github/workflows/ci.yml). Fill the guest's Cargo cache with `cargo fetch --locked` during setup. Set `CI_LINUX_PYTHON` to the Python executable in the guest's coverage environment if it differs from `python3`.
+Run Linux on the MacBook in a dedicated Ubuntu Lima guest with host mounts and SSH agent forwarding disabled. Provision the pinned Rust toolchain with LLVM tools, cargo-llvm-cov 0.9.1, Coverage.py 7.17.3 and the Ubuntu build and X11 packages in the [stable native coverage workflow](../.github/workflows/coverage-native.yml). Fill the guest's Cargo cache with `cargo fetch --locked` during setup. Set `CI_LINUX_PYTHON` to the Python executable in the guest's coverage environment if it differs from `python3`.
 
 ```bash
 make ci-linux-vm CI_LINUX_VM=ci CI_LINUX_PYTHON=/path/in/guest/bin/python
@@ -70,7 +70,7 @@ make ci-linux-vm CI_LINUX_VM=ci CI_LINUX_PYTHON=/path/in/guest/bin/python
 
 The command copies the exact committed Git tree to an empty guest directory. It runs the Linux Rust tests with LLVM coverage, strict Clippy and the native X11 checks. It copies the logs and reports back to `coverage/` on the MacBook and removes the temporary guest checkout. Use the Dell for the native MSVC commands above on the same commit.
 
-The local lanes run without GitHub Actions. Pull requests and published commits retain the named GitHub checks, the existing SonarQube publication step and the preview release process. Fork pull requests use GitHub-hosted runners.
+The local lanes run without GitHub Actions. Pull requests and main run on macOS. The disposable MacBook VM handles eligible Rust jobs. Fork pull requests and the remaining CI jobs use GitHub-hosted macOS. The Sonar scan remains on main.
 
 ### Meridian MacBook runner
 
@@ -87,10 +87,32 @@ Wait for the active job to finish and stop the LaunchAgent before updating Tart.
 ### Batch integration
 
 1. Start the local integration branch at the current local main. Record the exact head and base of each PR in the batch. Include its dependencies and keep the original PR links.
-2. Merge and resolve the entire batch locally. Run the MacBook and Linux guest lanes in parallel when capacity allows. Run native Windows checks on the Dell. Record the tested commit and run the local Sonar gate before advancing local main.
+2. Merge and resolve the entire batch locally. Run the MacBook lane. Keep the Linux guest and native Windows checks for stable releases. Record the tested commit and run the local Sonar gate before advancing local main.
 3. When publishing, open or update one integration PR for the qualified batch. Run GitHub CI on that combined commit. Keep the original PRs and their branch bases until the batch lands and the published main gate passes.
 
-GitHub runs the full Linux Python suite in the required Coverage reports job. The macOS and Windows Rust jobs still run their own Python suite. This removes one duplicate Linux Python run from each full GitHub run.
+Routine CI checks Rust formatting, compilation and workspace tests on macOS. A separate macOS job measures workspace Rust coverage and records strict Clippy diagnostics, Hull Studio JavaScript and native Medusa raster coverage. Four macOS jobs split the full Python suite. Only the shard with historical geometry tests fetches the pinned archive. Every hull measurement shard checks the complete pin inventory and replays its assigned byte comparisons. Coverage reports combines the four databases and verifies the reports before the main Sonar job imports them.
+
+### Branches and releases
+
+Develop on `main`. Create feature branches from `main` and merge them there through reviewed pull requests. Promote a tested main commit by fast-forwarding `preview` or `stable` to that exact SHA. Promote directly from `main` to each branch so the release retains its reviewed source. Keep feature work and release-only commits off the promotion branches.
+
+Normal [CI](../.github/workflows/ci.yml) runs on macOS. A push to `preview` or `stable` triggers [Release checks](../.github/workflows/release.yml). The promoted commit must come from main and must have passed main CI and Sonar. Linux runs instrumented Rust, strict Clippy, native X11, Hull Studio and the Python suite. Windows Rust and Windows Python run in parallel. Windows Python tests Hull Studio at its minimum version, measures the native exporter and replays the pinned geometry cases. Release coverage verifies the platform reports and retains their measured data separately from the main analysis.
+
+Fetch main and choose the reviewed SHA to promote. A regular push will refuse a non-fast-forward promotion.
+
+```bash
+git fetch origin main
+release_sha=$(git rev-parse origin/main)
+git push origin "$release_sha:refs/heads/preview"
+```
+
+Use `refs/heads/stable` to promote to stable. After the release branch's checks pass, stage the verified package archives and notes and publish from the exact branch tip. Use `make preview-release` for a prerelease and `make stable-release` for an explicit stable SemVer tag. Both commands check the exact promotion run before publishing. See [release packaging](PREVIEW-RELEASES.md).
+
+### Local macOS Dev builds
+
+Run `make dev-macos` on the Apple silicon MBP to build an ad hoc signed `Meridian Dev.app` ZIP from the current checkout. The archive and its checksum are printed under `target/meridian-dev/` by default. Run `make dev-macos-install` to install it in `~/Applications/Meridian Dev.app`.
+
+The launcher uses `~/Library/Application Support/Meridian Dev` for saves. The bundle records the source SHA and marks local changes. Dev builds use the current checkout, so a feature branch can be played without promotion, GitHub Actions or a public release.
 
 ## Review and integration
 
@@ -148,16 +170,7 @@ Changes confined to `docs/meridian/` run documentation checks and acknowledge
 the required Rust checks without building. Coverage and main SonarQube wait for
 the next change that requires a build. Mixed changes and manually dispatched
 coverage runs retain their normal checks.
-For a coverage timing trial, dispatch CI twice on the same commit with
-`coverage_trial=serial` and `coverage_trial=parallel`. Each trial runs only
-the Coverage reports job. The parallel schedule uses one runner and a second
-checkout for the Python suite. Compare test counts, LCOV and Python XML covered
-lines, job time and queue time before adopting a faster schedule. Full CI
-uses the parallel schedule. In a paired trial, collection fell from 53m00s
-to 44m54s. Both runs exercised the same tests and covered the same Python
-and Rust lines. The native frame hit counts varied. The runner image revisions
-also differed. See the [serial run](https://github.com/stephenlclarke/meridian/actions/runs/45843663640)
-and [parallel run](https://github.com/stephenlclarke/meridian/actions/runs/45843658736).
+The serial and parallel timing trial receipts remain in the [serial run](https://github.com/stephenlclarke/meridian/actions/runs/45843663640) and [parallel run](https://github.com/stephenlclarke/meridian/actions/runs/45843658736).
 
 ### Recovering a hosted macOS allocation failure
 

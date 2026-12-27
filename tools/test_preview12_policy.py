@@ -331,9 +331,9 @@ class Preview12PolicyTests(unittest.TestCase):
                 policy.verify_inventory(path, "macos", approved)
 
     def test_preview12_dispatch_refuses_before_any_release_mutation(self):
-        args = argparse.Namespace(commit=SOURCE, package="qualified", plan=False)
+        args = argparse.Namespace(commit=SOURCE, package="qualified", plan=False, channel="preview", tag=None)
         with patch.object(release, "plan", return_value=(policy.TAG, [])), patch.object(release, "package_files", return_value=[Path("mac"), Path("win"), Path("notes"), Path("receipt")]), \
-             patch.object(release, "verify_checks"), patch.object(release, "verify_macos") as historical, patch.object(policy, "verify", side_effect=ValueError("approval refused")), \
+             patch.object(release, "verify_checks"), patch.object(release, "verify_promotion"), patch.object(release, "verify_macos") as historical, patch.object(policy, "verify", side_effect=ValueError("approval refused")), \
              patch.object(release, "create_draft") as draft, contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(ValueError, "approval refused"):
             release.publish(args)
         historical.assert_not_called(); draft.assert_not_called()
@@ -356,9 +356,9 @@ class Preview12PolicyTests(unittest.TestCase):
                 policy.load_approval(sidecar, SOURCE, lambda *args: TREE if SOURCE in args[-1] else "e" * 40)
             hashes = {path.name: digest(path.read_bytes()) for path in (mac, win)}
             approval_sha = "e" * 64
-            args = argparse.Namespace(commit=SOURCE, package="qualified", plan=False)
+            args = argparse.Namespace(commit=SOURCE, package="qualified", plan=False, channel="preview", tag=None)
             with patch.object(release, "plan", return_value=(policy.TAG, [])), patch.object(release, "package_files", return_value=[mac, win, notes, receipt]), \
-                 patch.object(release, "verify_checks"), patch.object(release, "verify_macos") as historical, patch.object(policy, "verify", return_value=(approval_sha, hashes)), \
+                 patch.object(release, "verify_checks"), patch.object(release, "verify_promotion"), patch.object(release, "verify_macos") as historical, patch.object(policy, "verify", return_value=(approval_sha, hashes)), \
                  patch.object(release, "create_draft") as draft, patch.object(release, "verify_downloads") as downloads, patch.object(release, "run"), \
                  patch.object(release, "api", return_value={"html_url": "https://example.test/release"}), patch.object(release, "releases", return_value=[]), contextlib.redirect_stdout(io.StringIO()):
                 release.publish(args)
@@ -368,7 +368,7 @@ class Preview12PolicyTests(unittest.TestCase):
             self.assertEqual(json.loads(receipt.read_text())["preview12ApprovalSHA256"], approval_sha)
             mac.write_bytes(b"changed after approval")
             with patch.object(release, "plan", return_value=(policy.TAG, [])), patch.object(release, "package_files", return_value=[mac, win, notes, parent / "unused-receipt.json"]), \
-                 patch.object(release, "verify_checks"), patch.object(policy, "verify", return_value=(approval_sha, hashes)), patch.object(release, "create_draft") as draft, \
+                 patch.object(release, "verify_checks"), patch.object(release, "verify_promotion"), patch.object(policy, "verify", return_value=(approval_sha, hashes)), patch.object(release, "create_draft") as draft, \
                  contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(ValueError, "archive changed"):
                 release.publish(args)
             draft.assert_not_called()

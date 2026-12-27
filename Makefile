@@ -1,4 +1,4 @@
-.PHONY: coverage-paths hull-studio-coverage branding-coverage docs-check fmt fmt-check check test clippy geometry-source-history assets-check ci ci-rust ci-local ci-linux-vm run preview-plan preview-release
+.PHONY: coverage-paths hull-studio-coverage branding-coverage docs-check fmt fmt-check check test clippy geometry-source-history assets-check ci ci-rust ci-local ci-linux-vm run preview-plan preview-release stable-plan stable-release dev-macos dev-macos-install
 
 PYTHON ?= python3
 
@@ -52,12 +52,24 @@ ci-linux-vm:
 run:
 	cargo run --locked -p meridian-desktop
 
-# Preview packages and notes are prepared by the existing platform owners.
+# Release packages and notes are prepared by the platform owners.
 preview-plan:
 	python3 -B tools/preview_release.py --commit "$(PREVIEW_COMMIT)" --plan
 
 preview-release:
 	python3 -B tools/preview_release.py --commit "$(PREVIEW_COMMIT)" --package "$(PREVIEW_PACKAGE)"
+
+stable-plan:
+	python3 -B tools/preview_release.py --channel stable --commit "$(STABLE_COMMIT)" --tag "$(STABLE_TAG)" --plan
+
+stable-release:
+	python3 -B tools/preview_release.py --channel stable --commit "$(STABLE_COMMIT)" --tag "$(STABLE_TAG)" --package "$(STABLE_PACKAGE)"
+
+dev-macos:
+	bash tools/macos_dev_release.sh
+
+dev-macos-install:
+	bash tools/macos_dev_release.sh --install
 
 .PHONY: hull-studio
 hull-studio:

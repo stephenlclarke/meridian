@@ -1,4 +1,4 @@
-"""Publish qualified platform previews; version, verify downloads, then retain three."""
+"""Publish a qualified preview or stable release from its promotion branch."""
 import argparse
 import hashlib
 import json
@@ -13,10 +13,12 @@ import preview12_policy
 REPOSITORY = "stephenlclarke/meridian"
 CODESIGN = "/usr/bin/codesign"
 STAGING_ROOT = Path.home() / ".local/share/meridian-preview-releases"
+STABLE_STAGING_ROOT = Path.home() / ".local/share/meridian-stable-releases"
 PACKAGE_FILES = ("Meridian-macos-arm64.zip", "Meridian-windows-x64.zip", "RELEASE-NOTES.md")
 TAG = re.compile(r"v(\d+)\.(\d+)\.(\d+)-preview\.([1-9]\d*)\Z")
+STABLE_TAG = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\Z")
 COMMIT = re.compile(r"([a-z]+)(?:\([^\n)]+\))?(!)?: ")
-REQUIRED_CHECKS = {"Rust (ubuntu-latest)", "Rust (windows-latest)", "Rust (macos-latest)",
+REQUIRED_CHECKS = {"Rust (macos-latest)",
                    "Documentation", "Coverage reports", "SonarQube (main)"}
 
 
@@ -85,10 +87,14 @@ def releases():
     return [release for page in pages for release in page]
 
 
-def plan(commit):
+def require_main_source(commit):
     comparison = api(f"repos/{REPOSITORY}/compare/{commit}...main")
     if comparison["status"] not in {"ahead", "identical"}:
-        raise ValueError("Preview source must be on remote main")
+        raise ValueError("Release source must be on remote main")
+
+
+def plan(commit):
+    require_main_source(commit)
     latest = previews(releases())
     previous = latest[0]["tag_name"] if latest else None
     revision = commit
@@ -104,13 +110,46 @@ def plan(commit):
     return tag, [r["tag_name"] for r in latest[2:]]
 
 
-def package_files(identifier):
+def stable_plan(commit, tag):
+    match = STABLE_TAG.fullmatch(tag or "")
+    if not match:
+        raise ValueError("Stable releases require an explicit vMAJOR.MINOR.PATCH tag")
+    require_main_source(commit)
+    version = tuple(map(int, match.groups()))
+    for release in releases():
+        if release["draft"] or release["prerelease"]:
+            continue
+        previous = STABLE_TAG.fullmatch(release["tag_name"])
+        if previous and version <= tuple(map(int, previous.groups())):
+            raise ValueError("Stable release version must increase")
+    return tag, []
+
+
+def verify_promotion(commit, channel):
+    if channel not in {"preview", "stable"}:
+        raise ValueError("Release branch must be preview or stable")
+    branch = api(f"repos/{REPOSITORY}/branches/{channel}")
+    if branch["commit"]["sha"] != commit:
+        raise ValueError(f"Release source must be the current {channel} branch tip")
+    route = f"repos/{REPOSITORY}/actions/workflows/release.yml/runs"
+    page = api(f"{route}?branch={channel}&head_sha={commit}&event=push&per_page=100")
+    matches = [
+        run for run in page["workflow_runs"]
+        if run["head_sha"] == commit and run["head_branch"] == channel and run["event"] == "push"
+    ]
+    latest = max(matches, key=lambda run: run["id"], default=None)
+    if not latest or latest["status"] != "completed" or latest["conclusion"] != "success":
+        raise ValueError(f"The exact commit must pass release checks on {channel} before publication")
+
+
+def package_files(identifier, channel="preview"):
     """Accept a package identifier, never agent-supplied filesystem paths."""
     if not identifier or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", identifier):
         raise ValueError("Package identifier must contain only lowercase letters, digits and hyphens")
-    if STAGING_ROOT.is_symlink():
+    staging = STABLE_STAGING_ROOT if channel == "stable" else STAGING_ROOT
+    if staging.is_symlink():
         raise ValueError("Release staging root must not be a symlink")
-    root = STAGING_ROOT.resolve(strict=True)
+    root = staging.resolve(strict=True)
     directory = root / identifier
     if directory.is_symlink() or directory.resolve(strict=True).parent != root:
         raise ValueError("Package directory must stay inside release staging")
@@ -147,7 +186,7 @@ def verify_downloads(tag, expected):
     with tempfile.TemporaryDirectory(prefix="meridian-release-download-") as temporary:
         run("gh", "release", "download", tag, "--repo", REPOSITORY, "--dir", temporary)
         for name, sha in expected.items():
-            if name not in {*PACKAGE_FILES[:2], "SHA256SUMS.txt", "preview.json"}:
+            if name not in {*PACKAGE_FILES[:2], "SHA256SUMS.txt", "preview.json", "release.json"}:
                 raise ValueError("Unexpected downloadable asset filename")
             if digest(Path(temporary) / name) != sha:
                 raise ValueError(f"Downloaded asset differs: {name}")
@@ -164,7 +203,7 @@ def verify_checks(commit):
 
 def write_metadata(root, tag, commit, expected, notes):
     checksums = root / "SHA256SUMS.txt"
-    metadata = root / "preview.json"
+    metadata = root / ("preview.json" if TAG.fullmatch(tag) else "release.json")
     full_notes = root / "release-notes.md"
     with checksums.open("x") as stream:
         stream.writelines(f"{sha}  {name}\n" for name, sha in expected.items())
@@ -183,19 +222,24 @@ def create_draft(tag, commit, archives, checksums, metadata, notes):
               "-f", f"object={commit}", "-f", "type=commit")
     api(f"repos/{REPOSITORY}/git/refs", "-f", f"ref=refs/tags/{tag}",
         "-f", f"sha={source_commit(obj['sha'])}")
+    prerelease = ["--prerelease"] if TAG.fullmatch(tag) else []
     run("gh", "release", "create", tag, "--repo", REPOSITORY,
-        "--verify-tag", "--draft", "--prerelease", "--title", f"Meridian {tag}",
+        "--verify-tag", "--draft", *prerelease, "--title", f"Meridian {tag}",
         "--notes-file", str(notes), *(str(p) for p in archives), str(checksums), str(metadata))
 
 
 def publish(args):
     commit = source_commit(args.commit)
-    tag, removal = plan(commit)
+    stable = args.channel == "stable"
+    if not stable and args.tag:
+        raise ValueError("Preview release tags are calculated from main history")
+    tag, removal = stable_plan(commit, args.tag) if stable else plan(commit)
     print(json.dumps({"tag": tag, "source": commit, "remove_after_verified_publication": removal}))
     if args.plan:
         return
-    macos, windows, notes, receipt_path = package_files(args.package)
     verify_checks(commit)
+    verify_promotion(commit, args.channel)
+    macos, windows, notes, receipt_path = package_files(args.package, args.channel)
     approval = None
     approved_archives = None
     if tag == preview12_policy.TAG:
@@ -210,11 +254,12 @@ def publish(args):
         content = stream.read()
     with tempfile.TemporaryDirectory(prefix="meridian-release-upload-") as temporary:
         checksums, metadata, full_notes = write_metadata(Path(temporary), tag, commit, expected, content)
+        verify_promotion(commit, args.channel)
         create_draft(tag, commit, archives, checksums, metadata, full_notes)
         expected.update({p.name: digest(p) for p in [checksums, metadata]})
         verify_downloads(tag, expected)
-        run("gh", "release", "edit", tag, "--repo", REPOSITORY,
-            "--draft=false", "--prerelease", "--latest=false")
+        release_flags = ["--prerelease", "--latest=false"] if not stable else ["--latest=true"]
+        run("gh", "release", "edit", tag, "--repo", REPOSITORY, "--draft=false", *release_flags)
         verify_downloads(tag, expected)
         receipt = api(f"repos/{REPOSITORY}/releases/tags/{tag}")
         with receipt_path.open("x") as stream:
@@ -225,15 +270,18 @@ def publish(args):
             stream.write("\n")
             stream.flush()
             os.fsync(stream.fileno())
-        for old in previews(releases())[3:]:
-            run("gh", "release", "delete", old["tag_name"], "--repo", REPOSITORY,
-                "--yes", "--cleanup-tag")
+        if not stable:
+            for old in previews(releases())[3:]:
+                run("gh", "release", "delete", old["tag_name"], "--repo", REPOSITORY,
+                    "--yes", "--cleanup-tag")
         print(receipt["html_url"])
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--commit", required=True)
+    parser.add_argument("--channel", choices=("preview", "stable"), default="preview")
+    parser.add_argument("--tag", help="Explicit version tag for a stable release")
     parser.add_argument("--package", help="Identifier of a prepared package inside release staging")
     parser.add_argument("--plan", action="store_true", help="Read-only version and retention plan")
     publish(parser.parse_args(argv))

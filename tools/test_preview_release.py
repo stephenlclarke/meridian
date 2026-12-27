@@ -73,7 +73,8 @@ class PreviewVersionTests(unittest.TestCase):
 
 
 class PublicationOrderTests(unittest.TestCase):
-    def exercise(self, failure=None):
+    def exercise(self, failure=None, channel="preview"):
+        stable = channel == "stable"
         events = []
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -81,11 +82,19 @@ class PublicationOrderTests(unittest.TestCase):
             package.mkdir()
             for name in release.PACKAGE_FILES:
                 (package / name).write_bytes(b"qualified")
-            args = argparse.Namespace(commit="a" * 40, package="qualified", plan=False)
+            args = argparse.Namespace(commit="a" * 40, package="qualified", plan=False,
+                                      channel=channel, tag="v1.0.0" if stable else None)
             def api(path, *fields):
                 events.append(("api", path))
                 if "/compare/" in path:
                     return {"status": "ahead"}
+                if "/branches/" in path:
+                    return {"commit": {"sha": "a" * 40}}
+                if "/actions/workflows/release.yml/runs" in path:
+                    return {"workflow_runs": [
+                        {"id": 7, "head_sha": "a" * 40, "head_branch": channel, "event": "push",
+                         "status": "completed", "conclusion": "success"}
+                    ]}
                 if "/check-runs" in path:
                     return {"check_runs": [dict(id=i, name=n, conclusion="success")
                             for i, n in enumerate(["Rust (ubuntu-latest)", "Rust (windows-latest)",
@@ -116,6 +125,7 @@ class PublicationOrderTests(unittest.TestCase):
             rows = [dict(id=i, tag_name=f"v0.1.0-preview.{i}", draft=False,
                          prerelease=True, published_at=f"2026-11-{10+i}") for i in range(1, 5)]
             with patch.object(release, "STAGING_ROOT", root), \
+                 patch.object(release, "STABLE_STAGING_ROOT", root), \
                  patch.object(release, "api", side_effect=api), \
                  patch.object(release, "run", side_effect=run), \
                  patch.object(release, "releases", side_effect=[[], rows]), \
@@ -139,6 +149,16 @@ class PublicationOrderTests(unittest.TestCase):
         self.assertLess(verifies[1], deletion)
         self.assertEqual(events[deletion][3], "v0.1.0-preview.1")
         self.assertIn("--cleanup-tag", events[deletion])
+
+    def test_stable_publication_uses_stable_promotion_and_does_not_prune_previews(self):
+        events = self.exercise(channel="stable")
+        create = next(event for event in events if event[:3] == ("gh", "release", "create"))
+        edit = next(event for event in events if event[:3] == ("gh", "release", "edit"))
+        self.assertIn("v1.0.0", create)
+        self.assertNotIn("--prerelease", create)
+        self.assertIn("--latest=true", edit)
+        self.assertFalse(any(event[:3] == ("gh", "release", "delete") for event in events))
+        self.assertTrue(any("branch=stable&head_sha=" in str(event) for event in events))
 
     def test_bad_signature_creates_neither_tag_nor_release(self):
         events = self.exercise("signature")
@@ -248,8 +268,9 @@ class SignatureAndPlanningTests(unittest.TestCase):
                         release.verify_macos(Path("qualified.zip"))
 
     def test_exact_checks_use_latest_result_and_refuse_missing_or_failed_sonar(self):
+        main_checks = ("Rust (macos-latest)", "Documentation", "Coverage reports", "SonarQube (main)")
         checks = [dict(id=i, name=name, conclusion="success")
-                  for i, name in enumerate(release.REQUIRED_CHECKS)]
+                  for i, name in enumerate(main_checks)]
         with patch.object(release, "api", return_value={"check_runs": checks}):
             release.verify_checks("a" * 40)
         for extra in [[], [dict(id=100, name="SonarQube (main)", conclusion="failure")]]:
@@ -257,6 +278,35 @@ class SignatureAndPlanningTests(unittest.TestCase):
             with patch.object(release, "api", return_value={"check_runs": selected}), \
                  self.assertRaises(ValueError):
                 release.verify_checks("a" * 40)
+
+    def test_release_checks_bind_the_exact_promoted_branch_separately_from_main_ci(self):
+        commit = "a" * 40
+        branch = {"commit": {"sha": commit}}
+        run = {"id": 3, "head_sha": commit, "head_branch": "stable", "event": "push",
+               "status": "completed", "conclusion": "success"}
+        with patch.object(release, "api", side_effect=[branch, {"workflow_runs": [run]}]):
+            release.verify_promotion(commit, "stable")
+        for changes in [{"head_branch": "preview"}, {"head_sha": "b" * 40},
+                        {"event": "workflow_dispatch"}, {"conclusion": "failure"},
+                        {"status": "in_progress"}]:
+            previous = dict(run, **changes)
+            with self.subTest(changes=changes), \
+                 patch.object(release, "api", side_effect=[branch, {"workflow_runs": [previous]}]), \
+                 self.assertRaises(ValueError):
+                release.verify_promotion(commit, "stable")
+        with patch.object(release, "api", return_value={"commit": {"sha": "b" * 40}}), \
+             self.assertRaises(ValueError):
+            release.verify_promotion(commit, "stable")
+
+    def test_stable_version_must_be_numeric_and_increase(self):
+        commit = "a" * 40
+        published = {"tag_name": "v1.2.0", "draft": False, "prerelease": False}
+        with patch.object(release, "api", return_value={"status": "ahead"}), \
+             patch.object(release, "releases", return_value=[published]):
+            self.assertEqual(release.stable_plan(commit, "v1.2.1"), ("v1.2.1", []))
+            for version in ["v01.2.0", "v1.2.0", "v1.0.0", "v2.0.0-preview.1"]:
+                with self.subTest(version=version), self.assertRaises(ValueError):
+                    release.stable_plan(commit, version)
 
     def test_api_and_paginated_releases_decode_structured_output(self):
         with patch.object(release, "run", return_value='{"sha":"abc"}'):
