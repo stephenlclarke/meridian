@@ -697,7 +697,7 @@ def _verify_executable_sections(stream, header, offset, size, path, platform):
                     or raw_offset % file_alignment or raw_size % file_alignment):
                 raise ValueError(error)
             raw_ranges.append((raw_offset, raw_offset + raw_size))
-            if flags & 0x20000000 and address <= entry < address + raw_size:
+            if flags & 0x20000000 and address <= entry < address + min(virtual_size, raw_size):
                 executable_entry = True
     raw_ranges.sort()
     if not executable_entry or any(left[1] > right[0] for left, right in zip(raw_ranges, raw_ranges[1:])):

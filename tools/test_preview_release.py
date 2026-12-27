@@ -55,7 +55,8 @@ def windows_package(path, *, omit=None, executable_machine=0x8664, extra=None,
     characteristics = 0x0002 if pe_invalid != "characteristics" else 0x2000
     struct.pack_into("<HH", image, 132, executable_machine, 2 if overlapping else 1)
     struct.pack_into("<HHH", image, 148, 240, characteristics, 0x20B)
-    struct.pack_into("<I", image, 152 + 16, 4096)
+    entry = {"entry-in-file-padding": 4096 + 128, "entry-in-zero-fill": 4096 + 512}.get(pe_invalid, 4096)
+    struct.pack_into("<I", image, 152 + 16, entry)
     section_alignment = 0 if pe_invalid == "zero-alignment" else 4096
     file_alignment = 768 if pe_invalid == "bad-file-alignment" else 512
     struct.pack_into("<II", image, 152 + 32, section_alignment, file_alignment)
@@ -64,7 +65,8 @@ def windows_package(path, *, omit=None, executable_machine=0x8664, extra=None,
     image[392:400] = b".text\0\0\0"
     address = 4097 if pe_invalid == "section-alignment" else 4096
     raw_offset = {"out-of-bounds": 1024, "raw-alignment": 513}.get(pe_invalid, 512)
-    struct.pack_into("<IIII", image, 400, 128, address, 512, raw_offset)
+    virtual_size = 640 if pe_invalid == "entry-in-zero-fill" else 128
+    struct.pack_into("<IIII", image, 400, virtual_size, address, 512, raw_offset)
     struct.pack_into("<I", image, 392 + 36, 0x40000040 if pe_invalid == "no-execute" else 0x60000020)
     image[512] = 0xC3
     if overlapping:
@@ -490,6 +492,8 @@ class PublicationOrderTests(unittest.TestCase):
                 ({"pe_invalid": "section-alignment"}, "invalid PE executable"),
                 ({"pe_invalid": "raw-alignment"}, "invalid PE executable"),
                 ({"pe_invalid": "virtual-overlap"}, "invalid PE executable"),
+                ({"pe_invalid": "entry-in-file-padding"}, "invalid PE executable"),
+                ({"pe_invalid": "entry-in-zero-fill"}, "invalid PE executable"),
                 ({"extra": link}, "unsafe member"),
             ):
                 with self.subTest(fixture=fixture), self.assertRaisesRegex(ValueError, message):
