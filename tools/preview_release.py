@@ -246,9 +246,12 @@ def verify_macos_arm64(app):
     native = app / "Contents/MacOS"
     for name in sorted({executable, "meridian-desktop"}):
         binary = native / name
-        if (binary.is_symlink() or not binary.is_file() or not binary.resolve().is_relative_to(app.resolve())
-                or "arm64" not in run(LIPO, "-archs", str(binary)).split()):
-            raise ValueError(f"Stable macOS executable requires arm64: {name}")
+        if binary.is_symlink() or not binary.is_file() or not binary.resolve().is_relative_to(app.resolve()):
+            raise ValueError(f"macOS bundle executable has an invalid path: {name}")
+        if not os.access(binary, os.X_OK):
+            raise ValueError(f"macOS bundle file is not executable: {name}")
+        if "arm64" not in run(LIPO, "-archs", str(binary)).split():
+            raise ValueError(f"macOS executable requires arm64: {name}")
 
 
 def verify_downloads(tag, expected):
@@ -287,6 +290,28 @@ def reject_private_archive_members(bundle):
             raise ValueError(f"Private save or session data in release archive: {member.filename}")
 
 
+def required_macos_notice_sources(expected):
+    required = {"Cargo.lock"}
+    fleet = {}
+    for destination, pin in expected.items():
+        path = PurePosixPath(destination)
+        source = pin["sourcePath"]
+        if path.parts[0] != "Fleet provenance" or path.name == "LICENSE":
+            required.add(source)
+        if path.parts[0] == "Fleet provenance":
+            fleet.setdefault(path.parent, {})[path.name] = source
+    for hull, files in fleet.items():
+        provenance = {source for name, source in files.items()
+                      if name in {"MANIFEST.json", "SOURCE.json", "SOURCE-GEOMETRY.json"}
+                      or name.endswith("-PROVENANCE.json")}
+        if not provenance:
+            provenance = {files[name] for name in ("resource.toml", "resource.toml.gz") if name in files}
+        if not provenance:
+            raise ValueError(f"Git fleet source inventory lacks provenance for {hull.name}")
+        required.update(provenance)
+    return required
+
+
 def verify_macos_source_notices(app, commit, tree, expected):
     resources = app / "Contents/Resources"
     name = preview12_policy.SOURCE_NOTICE_INVENTORY_JSON
@@ -297,9 +322,7 @@ def verify_macos_source_notices(app, commit, tree, expected):
     if (not isinstance(inventory, dict) or inventory.get("source") != commit
             or inventory.get("tree") != tree or not isinstance(inventory.get("files"), list)):
         raise ValueError("macOS source notice inventory differs from release source")
-    required = {"Cargo.lock"} | {pin["sourcePath"] for path, pin in expected.items()
-                                if not path.startswith("Fleet provenance/")
-                                or PurePosixPath(path).name in {"LICENSE", "SOURCE.json"}}
+    required = required_macos_notice_sources(expected)
     seen = set()
     for notice in inventory["files"]:
         if not isinstance(notice, dict):
@@ -594,7 +617,7 @@ def publish_package(commit, tag, channel, files, *, published=None):
                 verify_stable_receipts(archives, commit, tree, expected)
             source = commit, tree, preview12_policy._expected_source_notices(commit)
             verify_windows_archive(archives[1], *source)
-            verify_macos(archives[0], require_arm64=stable, source_notices=source)
+            verify_macos(archives[0], require_arm64=True, source_notices=source)
         if approved_archives is not None and expected != approved_archives:
             raise ValueError("Preview 12 archive changed after independent approval")
         checksums, metadata, full_notes = write_metadata(Path(temporary), tag, commit, expected, content)

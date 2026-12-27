@@ -273,7 +273,7 @@ class PublicationOrderTests(unittest.TestCase):
                             and failure != "public-matching-receipt")):
                     raise ValueError("download mismatch")
             def signature(archive, *, require_arm64, source_notices):
-                self.assertEqual(require_arm64, stable)
+                self.assertTrue(require_arm64)
                 self.assertEqual(source_notices, NOTICE_SOURCE)
                 events.append(("signature-verified", archive))
                 if failure == "signature":
@@ -518,6 +518,31 @@ class PublicationOrderTests(unittest.TestCase):
             inventory_path.write_text(json.dumps(inventory))
             release.verify_macos_source_notices(app, *NOTICE_SOURCE[:2], NOTICE_PINS | audio)
 
+    def test_required_fleet_notice_records_follow_actual_source_names(self):
+        fleet = {
+            "Fleet provenance/SH001/LICENSE": {"sourcePath": "assets/fleet/sh001/LICENSE"},
+            "Fleet provenance/SH001/MANIFEST.json": {"sourcePath": "assets/fleet/sh001/MANIFEST.json"},
+            "Fleet provenance/SH001/VISUAL-PROVENANCE.json": {"sourcePath": "assets/fleet/sh001/VISUAL-PROVENANCE.json"},
+            "Fleet provenance/SH001/resource.toml": {"sourcePath": "assets/fleet/sh001/resource.toml"},
+            "Fleet provenance/SH015/resource.toml": {"sourcePath": "assets/fleet/sh015/resource.toml"},
+            "Fleet provenance/SH105/SOURCE-GEOMETRY.json": {"sourcePath": "assets/fleet/sh105/SOURCE-GEOMETRY.json"},
+        }
+        required = release.required_macos_notice_sources(NOTICE_PINS | fleet)
+        self.assertNotIn("assets/fleet/sh001/resource.toml", required)
+        self.assertEqual(required, {"Cargo.lock", "LICENSE", "assets/fleet/sh001/LICENSE",
+                                    "assets/fleet/sh001/MANIFEST.json", "assets/fleet/sh001/VISUAL-PROVENANCE.json",
+                                    "assets/fleet/sh015/resource.toml", "assets/fleet/sh105/SOURCE-GEOMETRY.json"})
+        with tempfile.TemporaryDirectory() as temporary, patch.object(
+            release.preview12_policy, "_git_bytes", return_value=NOTICE,
+        ):
+            archive = Path(temporary) / "mac.zip"
+            macos_package(archive)
+            with ZipFile(archive) as package:
+                package.extractall(temporary)
+            app = Path(temporary).resolve() / "Wrapper/Meridian.app"
+            with self.assertRaisesRegex(ValueError, "VISUAL-PROVENANCE.json.*sh015/resource.toml.*SOURCE-GEOMETRY.json"):
+                release.verify_macos_source_notices(app, *NOTICE_SOURCE[:2], NOTICE_PINS | fleet)
+
     def test_active_stable_publisher_prevents_tag_and_draft_creation(self):
         events = self.exercise("stable-lock", channel="stable")
         self.assertFalse(any("/git/tags" in str(e) for e in events))
@@ -744,8 +769,9 @@ class SignatureAndPlanningTests(unittest.TestCase):
 
     def test_stable_macos_checks_both_signed_bundle_launcher_and_game_architecture(self):
         executables = {"LaunchMeridian", "meridian-desktop"}
-        for wrong in (None, *sorted(executables)):
-            with self.subTest(intel_only=wrong):
+        for wrong, no_exec in ((None, None), ("LaunchMeridian", None),
+                               ("meridian-desktop", None), (None, "meridian-desktop")):
+            with self.subTest(intel_only=wrong, non_executable=no_exec):
                 def tool(*args):
                     if args[0] == "/usr/bin/ditto":
                         app = Path(args[-1]) / "Meridian.app/Contents"
@@ -758,8 +784,11 @@ class SignatureAndPlanningTests(unittest.TestCase):
                     return ""
                 with patch.object(release, "run", side_effect=tool) as command, patch.object(
                     release.subprocess, "run", return_value=argparse.Namespace(stderr="Authority=Developer ID Application: Verified"),
-                ):
-                    if wrong is None:
+                ), patch.object(release.os, "access", side_effect=lambda p, mode: p.name != no_exec):
+                    if no_exec:
+                        with self.assertRaisesRegex(ValueError, f"not executable: {no_exec}"):
+                            release.verify_macos(Path("qualified.zip"), require_arm64=True)
+                    elif wrong is None:
                         release.verify_macos(Path("qualified.zip"), require_arm64=True)
                         checked = {Path(call.args[-1]).name for call in command.call_args_list if call.args[0] == release.LIPO}
                         self.assertEqual(checked, executables)
