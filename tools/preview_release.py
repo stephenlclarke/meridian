@@ -168,12 +168,16 @@ def require_successful_attempt(runs, required_checks, error):
     raise ValueError(error)
 
 
-def verify_promotion(commit, channel):
+def require_promotion_tip(commit, channel):
     if channel not in {"preview", "stable"}:
         raise ValueError("Release branch must be preview or stable")
     branch = api(f"repos/{REPOSITORY}/branches/{channel}")
     if branch["commit"]["sha"] != commit:
         raise ValueError(f"Release source must be the current {channel} branch tip")
+
+
+def verify_promotion(commit, channel):
+    require_promotion_tip(commit, channel)
     route = f"repos/{REPOSITORY}/actions/workflows/release.yml/runs"
     page = api(f"{route}?branch={channel}&head_sha={commit}&event=push&per_page=100")
     matches = [
@@ -396,8 +400,13 @@ def create_draft(tag, commit, archives, checksums, metadata, notes):
         "--notes-file", str(notes), *(str(p) for p in archives), str(checksums), str(metadata))
 
 
+def release_for_tag(tag):
+    return next((release for release in releases() if release["tag_name"] == tag), None)
+
+
 def verify_existing_release(release, tag, commit, expected, notes, *, draft):
-    if (release["draft"] != draft or release["prerelease"] != bool(TAG.fullmatch(tag))
+    if (release is None or release["tag_name"] != tag or release["draft"] != draft
+            or release["prerelease"] != bool(TAG.fullmatch(tag))
             or (release.get("body") or "").rstrip("\n") != notes.read_text().rstrip("\n")):
         raise ValueError(f"Existing release does not match the prepared package: {tag}")
     assets = [asset["name"] for asset in release["assets"]]
@@ -435,12 +444,13 @@ def stable_publication_lock():
         yield
 
 
-def make_draft_public(tag, commit, channel):
+def make_draft_public(tag, commit, channel, expected, notes):
     verify_promotion(commit, channel)
     if channel == "stable":
         stable_plan(commit, tag)
     verify_checks(commit)
-    verify_release_tag(release_tag_ref(tag), tag, commit)
+    verify_existing_release(release_for_tag(tag), tag, commit, expected, notes, draft=True)
+    require_promotion_tip(commit, channel)
     flags = ["--latest=true"] if channel == "stable" else ["--prerelease", "--latest=false"]
     run("gh", "release", "edit", tag, "--repo", REPOSITORY, "--draft=false", *flags)
 
@@ -515,16 +525,16 @@ def publish_package(commit, tag, channel, files, *, published=None):
             verify_promotion(commit, channel)
             if stable:
                 stable_plan(commit, tag)
-            draft = next((release for release in releases() if release["tag_name"] == tag), None)
+            draft = release_for_tag(tag)
             if draft is None:
                 create_draft(tag, commit, archives, checksums, metadata, full_notes)
             else:
                 verify_existing_release(draft, tag, commit, expected, full_notes, draft=True)
             verify_downloads(tag, expected)
-            make_draft_public(tag, commit, channel)
+            make_draft_public(tag, commit, channel, expected, full_notes)
         verify_downloads(tag, expected)
         receipt = api(f"repos/{REPOSITORY}/releases/tags/{tag}")
-        verify_release_tag(release_tag_ref(tag), tag, commit)
+        verify_existing_release(receipt, tag, commit, expected, full_notes, draft=False)
         write_receipt(receipt_path, receipt, expected, approval)
         if not stable:
             for old in previews(releases())[3:]:

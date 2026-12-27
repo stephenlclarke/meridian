@@ -129,6 +129,7 @@ class PublicationOrderTests(unittest.TestCase):
         draft = {}
         uploaded_hashes = {}
         tag_ref = None
+        promotion_moved = False
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             package = root / "qualified"
@@ -148,12 +149,12 @@ class PublicationOrderTests(unittest.TestCase):
             args = argparse.Namespace(commit="a" * 40, package="qualified", plan=False,
                                       channel=channel, tag="v1.0.0" if stable else None)
             def api(path, *fields):
-                nonlocal tag_ref
+                nonlocal tag_ref, promotion_moved
                 events.append(("api", path))
                 if "/compare/" in path:
                     return {"status": "ahead"}
                 if "/branches/" in path:
-                    if failure == "superseded" and any(event[0] == "download-verified" for event in events):
+                    if promotion_moved or (failure == "superseded" and any(event[0] == "download-verified" for event in events)):
                         return {"commit": {"sha": "f" * 40}}
                     if public_recovery and retrying:
                         return {"commit": {"sha": "f" * 40}}
@@ -173,6 +174,8 @@ class PublicationOrderTests(unittest.TestCase):
                     return [{"ref": tag_ref, "object": {"type": "tag", "sha": "b" * 40}}] if tag_ref else []
                 if "/git/tags/" in path:
                     downloads = sum(event[0] == "download-verified" for event in events)
+                    if failure == "promotion-after-ci" and downloads == 1:
+                        promotion_moved = True
                     wrong_source = ((retrying and failure in {"resume-wrong-source", "public-wrong-source"})
                                     or (failure == "retag-before" and downloads >= 1)
                                     or (failure == "retag-after" and downloads >= 2))
@@ -186,7 +189,7 @@ class PublicationOrderTests(unittest.TestCase):
                 if "/releases/tags/" in path:
                     if public_recovery and not retrying and failure == "public-matching-receipt":
                         raise ValueError("receipt temporarily unavailable")
-                    return {"html_url": "https://example.test/release"}
+                    return dict(draft, html_url="https://example.test/release")
                 return {}
             def run(*args):
                 events.append(args)
@@ -201,20 +204,29 @@ class PublicationOrderTests(unittest.TestCase):
                         uploaded = next(Path(argument) for argument in args if Path(argument).name == name)
                         self.assertNotEqual(uploaded.parent, package)
                         self.assertEqual(release.digest(uploaded), initial_hashes[name])
-                if args[:3] == ("gh", "release", "create") and retaining:
+                if args[:3] == ("gh", "release", "create"):
                     notes_index = args.index("--notes-file") + 1
                     assets = [Path(argument) for argument in args[notes_index + 1:]]
                     uploaded_hashes.update({asset.name: release.digest(asset) for asset in assets})
                     draft.update(tag_name=args[3], draft=True, prerelease=not stable,
                                  body=Path(args[notes_index]).read_text(),
                                  assets=[{"name": asset.name} for asset in assets])
-                if args[:3] == ("gh", "release", "edit") and retaining:
+                if args[:3] == ("gh", "release", "edit"):
                     draft.update(draft=False, id=42, published_at="2026-12-27T18:00:00Z")
                 if args[:3] == ("gh", "release", "delete"):
                     self.assertTrue((package / "release-receipt.json").is_file())
                 return ""
             def verify(tag, expected):
                 events.append(("download-verified", tag))
+                if draft.get("draft") is False:
+                    if failure == "metadata-notes-after":
+                        draft["body"] = "edited notes during publication"
+                    elif failure == "metadata-assets-after":
+                        draft["assets"].append({"name": "unrelated.zip"})
+                    elif failure == "metadata-channel-after":
+                        draft["prerelease"] = stable
+                elif failure == "metadata-notes-before":
+                    draft["body"] = "edited notes before publication"
                 if (failure == "download" or (retrying and expected != uploaded_hashes)
                         or (public_recovery and draft.get("draft") is False and not retrying
                             and failure != "public-matching-receipt")):
@@ -236,15 +248,16 @@ class PublicationOrderTests(unittest.TestCase):
                         data = json.loads(receipt.read_text())
                         data["archiveSha256"] = release.digest(staged)
                         receipt.write_text(json.dumps(data))
-            rows = [dict(id=i, tag_name=f"v0.1.0-preview.{i}", draft=False,
+            rows = [dict(id=i, tag_name=f"v0.0.1-preview.{i}", draft=False,
                          prerelease=True, published_at=f"2026-11-{10+i}") for i in range(1, 5)]
             if failure == "newer-stable":
                 rows.append(dict(tag_name="v2.0.0", draft=False, prerelease=False))
-            snapshots = iter([[], [], [], rows] if stable else [[], [], rows])
             def list_releases():
-                if retaining:
-                    return [draft] if draft else []
-                return next(snapshots)
+                if not draft:
+                    return []
+                if failure == "newer-stable" or (not stable and not draft["draft"] and not retaining):
+                    return [draft, *rows]
+                return [draft]
             with patch.object(release, "STAGING_ROOT", root), \
                  patch.object(release, "STABLE_STAGING_ROOT", root), \
                  patch.object(release, "api", side_effect=api), \
@@ -277,6 +290,8 @@ class PublicationOrderTests(unittest.TestCase):
                             release.publish(args)
                         self.assertEqual(draft["draft"], resuming)
                         self.assertFalse((package / "release-receipt.json").exists())
+            if failure and failure != "replace-staging" and not retaining:
+                self.assertFalse((package / "release-receipt.json").exists())
             self.assertEqual((root / ".publication-lock").is_file(), stable)
         return events
 
@@ -288,8 +303,9 @@ class PublicationOrderTests(unittest.TestCase):
         self.assertLess(verifies[0], edit)
         self.assertLess(edit, verifies[1])
         self.assertLess(verifies[1], deletion)
-        self.assertEqual(events[deletion][3], "v0.1.0-preview.1")
-        self.assertIn("--cleanup-tag", events[deletion])
+        pruned = [event for event in events if event[:3] == ("gh", "release", "delete")]
+        self.assertEqual([event[3] for event in pruned], ["v0.0.1-preview.2", "v0.0.1-preview.1"])
+        self.assertTrue(all("--cleanup-tag" in event for event in pruned))
 
     def test_stable_publication_uses_stable_promotion_and_does_not_prune_previews(self):
         events = self.exercise(channel="stable")
@@ -482,6 +498,22 @@ with release.stable_publication_lock():
                     events = self.exercise(f"retag-{when}", channel=channel)
                     operations = [event[2] for event in events if event[:2] == ("gh", "release")]
                     self.assertEqual(operations, ["create"] if when == "before" else ["create", "edit"])
+
+    def test_promotion_movement_after_ci_and_tag_checks_leaves_draft_private(self):
+        for channel in ("preview", "stable"):
+            with self.subTest(channel=channel):
+                events = self.exercise("promotion-after-ci", channel=channel)
+                operations = [event[2] for event in events if event[:2] == ("gh", "release")]
+                self.assertEqual(operations, ["create"])
+                self.assertIn(f"/branches/{channel}", events[-1][1])
+
+    def test_changed_release_metadata_blocks_publication_or_receipt(self):
+        for channel in ("preview", "stable"):
+            for mode in ("notes-before", "notes-after", "assets-after", "channel-after"):
+                with self.subTest(channel=channel, mode=mode):
+                    events = self.exercise(f"metadata-{mode}", channel=channel)
+                    operations = [event[2] for event in events if event[:2] == ("gh", "release")]
+                    self.assertEqual(operations, ["create"] if mode.endswith("before") else ["create", "edit"])
 
     def test_public_stable_release_recovers_missing_receipt_without_republishing(self):
         for mode in ("matching-download", "matching-receipt", "wrong-source", "wrong-bytes"):

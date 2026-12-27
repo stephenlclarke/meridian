@@ -366,14 +366,14 @@ class Preview12PolicyTests(unittest.TestCase):
             with patch.object(release, "plan", return_value=(policy.TAG, [])), patch.object(release, "package_files", return_value=[mac, win, notes, receipt]), \
                  patch.object(release, "verify_checks"), patch.object(release, "verify_promotion"), patch.object(release, "verify_macos") as historical, patch.object(policy, "verify", return_value=(approval_sha, hashes)), \
                  patch.object(release, "create_draft") as draft, patch.object(release, "verify_downloads") as downloads, patch.object(release, "run"), \
-                 patch.object(release, "release_tag_ref"), patch.object(release, "verify_release_tag") as tag_check, \
+                 patch.object(release, "require_promotion_tip"), patch.object(release, "verify_existing_release") as release_check, \
                  patch.object(release, "api", return_value={"html_url": "https://example.test/release"}), patch.object(release, "releases", return_value=[]), contextlib.redirect_stdout(io.StringIO()):
                 release.publish(args)
             historical.assert_not_called()
             uploaded = draft.call_args.args[2]
             self.assertEqual([path.name for path in uploaded], [mac.name, win.name])
             self.assertTrue(all(path.parent != parent for path in uploaded))
-            self.assertEqual(tag_check.call_count, 2)
+            self.assertEqual([call.kwargs for call in release_check.call_args_list], [{"draft": True}, {"draft": False}])
             self.assertEqual(set(downloads.call_args.args[1]), {mac.name, win.name, "SHA256SUMS.txt", "preview.json"})
             self.assertEqual(json.loads(receipt.read_text())["preview12ApprovalSHA256"], approval_sha)
             mac.write_bytes(b"changed after approval")
