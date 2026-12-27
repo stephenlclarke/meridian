@@ -111,6 +111,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$build_target/$architecture/release/meridian-desktop" "$app/Contents/MacOS/meridian-desktop"
 cp crates/meridian-desktop/assets/branding/meridian.icns "$app/Contents/Resources/"
 cp LICENSE "$app/Contents/Resources/"
+python3 -B tools/macos_dev_notices.py "$app/Contents/Resources/Notices"
 source_after=$(source_fingerprint)
 if [[ "$(git rev-parse HEAD)" != "$commit" || "$source_after" != "$source_before" ]]; then
   printf '%s\n' 'The source changed during the Dev build. Build again from a steady checkout.' >&2

@@ -113,7 +113,7 @@ Use `refs/heads/stable` to promote to stable. After the release branch's checks 
 
 Run `make dev-macos` on the Apple silicon MBP to build an ad hoc signed `Meridian Dev.app` ZIP from the current checkout. The archive and its checksum are printed under `target/meridian-dev/` by default. A custom `CARGO_TARGET_DIR` must be outside the checkout or inside an ignored directory with no tracked files. Run `make dev-macos-install` to install it in `~/Applications/Meridian Dev.app`.
 
-The launcher uses `~/Library/Application Support/Meridian Dev` for saves. The bundle records the source SHA and marks local changes. Dev builds use the current checkout, so a feature branch can be played without promotion, GitHub Actions or a public release.
+The launcher uses `~/Library/Application Support/Meridian Dev` for saves. The bundle records the source SHA and marks local changes. It stages the fleet licences and provenance, audio provenance, and tracked dependency notices before signing. Dev builds use the current checkout, so a feature branch can be played without promotion, GitHub Actions or a public release.
 
 Run `make dev-macos-check PYTHON=/path/to/coverage-venv/bin/python` on the MBP for formatting, documentation, Rust, Python, Studio and branding checks. It measures coverage in a detached checkout of the committed source. The Python suite verifies every transitive hull replay pin and replays every receipt. The command needs `cargo-llvm-cov`, the Rust LLVM tools component, Node, and a Python 3.13 environment with the hashed dependencies in `.github/requirements-coverage-ci.txt`. It writes the measured reports to `coverage/` and creates `target/meridian-dev/Meridian-Dev-Coverage.zip` for attaching to a GitHub issue or review when needed.
 

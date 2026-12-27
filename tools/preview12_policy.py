@@ -664,19 +664,26 @@ def _verify_executable_sections(stream, header, offset, size, path, platform):
     if len(optional) != optional_size or len(table) != 40 * sections:
         raise ValueError(error)
     entry = struct.unpack_from("<I", optional, 16)[0]
+    section_alignment, file_alignment = struct.unpack_from("<II", optional, 32)
+    if (not file_alignment or file_alignment & (file_alignment - 1) or section_alignment < file_alignment
+            or (section_alignment < 4096 and section_alignment != file_alignment)
+            or (section_alignment >= 4096 and not 512 <= file_alignment <= 65536)):
+        raise ValueError(error)
     image_size, header_size = struct.unpack_from("<II", optional, 56)
     directories = struct.unpack_from("<I", optional, 108)[0]
-    if not entry or not table_end <= header_size <= size or 112 + directories * 8 > optional_size:
+    if (not entry or not table_end <= header_size <= size or 112 + directories * 8 > optional_size
+            or image_size % section_alignment or header_size % file_alignment):
         raise ValueError(error)
     raw_ranges = []
     executable_entry = False
     for start in range(0, len(table), 40):
         virtual_size, address, raw_size, raw_offset = struct.unpack_from("<IIII", table, start + 8)
         flags = struct.unpack_from("<I", table, start + 36)[0]
-        if not address or address + max(virtual_size, raw_size) > image_size:
+        if not address or address % section_alignment or address + max(virtual_size, raw_size) > image_size:
             raise ValueError(error)
         if raw_size:
-            if raw_offset < header_size or raw_offset + raw_size > size:
+            if (raw_offset < header_size or raw_offset + raw_size > size
+                    or raw_offset % file_alignment or raw_size % file_alignment):
                 raise ValueError(error)
             raw_ranges.append((raw_offset, raw_offset + raw_size))
             if flags & 0x20000000 and address <= entry < address + raw_size:

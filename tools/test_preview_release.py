@@ -16,6 +16,7 @@ from unittest.mock import patch
 from zipfile import ZipFile, ZipInfo
 
 import preview_release as release
+from macos_dev_notices import stage_notices
 
 
 def workflow_run(identifier, branch, **changes):
@@ -54,10 +55,15 @@ def windows_package(path, *, omit=None, executable_machine=0x8664, extra=None,
     struct.pack_into("<HH", image, 132, executable_machine, 1)
     struct.pack_into("<HHH", image, 148, 240, characteristics, 0x20B)
     struct.pack_into("<I", image, 152 + 16, 4096)
+    section_alignment = 0 if pe_invalid == "zero-alignment" else 4096
+    file_alignment = 768 if pe_invalid == "bad-file-alignment" else 512
+    struct.pack_into("<II", image, 152 + 32, section_alignment, file_alignment)
     struct.pack_into("<II", image, 152 + 56, 8192, 512)
     struct.pack_into("<I", image, 152 + 108, 16)
     image[392:400] = b".text\0\0\0"
-    struct.pack_into("<IIII", image, 400, 128, 4096, 512, 1024 if pe_invalid == "out-of-bounds" else 512)
+    address = 4097 if pe_invalid == "section-alignment" else 4096
+    raw_offset = {"out-of-bounds": 1024, "raw-alignment": 513}.get(pe_invalid, 512)
+    struct.pack_into("<IIII", image, 400, 128, address, 512, raw_offset)
     struct.pack_into("<I", image, 392 + 36, 0x40000040 if pe_invalid == "no-execute" else 0x60000020)
     image[512] = 0xC3
     if pe_invalid == "truncated":
@@ -448,6 +454,10 @@ class PublicationOrderTests(unittest.TestCase):
                 ({"pe_invalid": "characteristics"}, "invalid PE executable"),
                 ({"pe_invalid": "out-of-bounds"}, "invalid PE executable"),
                 ({"pe_invalid": "no-execute"}, "invalid PE executable"),
+                ({"pe_invalid": "zero-alignment"}, "invalid PE executable"),
+                ({"pe_invalid": "bad-file-alignment"}, "invalid PE executable"),
+                ({"pe_invalid": "section-alignment"}, "invalid PE executable"),
+                ({"pe_invalid": "raw-alignment"}, "invalid PE executable"),
                 ({"extra": link}, "unsafe member"),
             ):
                 with self.subTest(fixture=fixture), self.assertRaisesRegex(ValueError, message):
@@ -542,6 +552,27 @@ class PublicationOrderTests(unittest.TestCase):
             app = Path(temporary).resolve() / "Wrapper/Meridian.app"
             with self.assertRaisesRegex(ValueError, "VISUAL-PROVENANCE.json.*sh015/resource.toml.*SOURCE-GEOMETRY.json"):
                 release.verify_macos_source_notices(app, *NOTICE_SOURCE[:2], NOTICE_PINS | fleet)
+
+    def test_dev_notices_include_current_fleet_audio_and_dependency_records(self):
+        sources = ("Cargo.lock", "LICENSE", "assets/fleet/sh001/LICENSE", "assets/fleet/sh001/VISUAL-PROVENANCE.json",
+                   "assets/fleet/sh015/LICENSE", "assets/fleet/sh015/resource.toml",
+                   "crates/meridian-desktop/src/audio/source-provenance.json",
+                   "crates/meridian-desktop/src/audio/fixtures/manifest.json",
+                   "crates/meridian-missions/notices/example/LICENSE")
+        ignored = "assets/fleet/sh001/engineering.json"
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            for source in (*sources, ignored):
+                path = root / source
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(source)
+            destination = root / "package/Notices"
+            data = "\0".join((*sources, ignored)).encode()
+            with patch("macos_dev_notices.subprocess.check_output", return_value=data):
+                stage_notices(root, destination)
+            self.assertEqual({path.relative_to(destination).as_posix() for path in destination.rglob("*")
+                              if path.is_file()}, set(sources))
+            self.assertTrue(all((destination / source).read_text() == source for source in sources))
 
     def test_active_stable_publisher_prevents_tag_and_draft_creation(self):
         events = self.exercise("stable-lock", channel="stable")
