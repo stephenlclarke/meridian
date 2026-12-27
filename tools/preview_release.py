@@ -273,6 +273,22 @@ def create_draft(tag, commit, archives, checksums, metadata, notes):
         "--notes-file", str(notes), *(str(p) for p in archives), str(checksums), str(metadata))
 
 
+def verify_existing_draft(release, tag, commit, expected, notes):
+    if (not release["draft"] or release["prerelease"] != bool(TAG.fullmatch(tag))
+            or (release.get("body") or "").rstrip("\n") != notes.read_text().rstrip("\n")):
+        raise ValueError(f"Existing release does not match the prepared draft: {tag}")
+    assets = [asset["name"] for asset in release["assets"]]
+    if sorted(assets) != sorted(expected):
+        raise ValueError(f"Existing draft has different assets: {tag}")
+    ref = api(f"repos/{REPOSITORY}/git/ref/tags/{tag}")["object"]
+    if ref["type"] != "tag":
+        raise ValueError(f"Existing draft requires an annotated release tag: {tag}")
+    annotation = api(f"repos/{REPOSITORY}/git/tags/{source_commit(ref['sha'])}")
+    target = annotation["object"]
+    if annotation["tag"] != tag or target["type"] != "commit" or target["sha"] != commit:
+        raise ValueError(f"Existing draft tag points to a different release source: {tag}")
+
+
 @contextmanager
 def stable_publication_lock():
     # All stable publication uses the MBP's shared release staging directory.
@@ -358,8 +374,12 @@ def publish_package(commit, tag, channel, files):
         verify_promotion(commit, channel)
         if stable:
             stable_plan(commit, tag)
-        create_draft(tag, commit, archives, checksums, metadata, full_notes)
         expected.update({p.name: digest(p) for p in [checksums, metadata]})
+        draft = next((release for release in releases() if release["tag_name"] == tag), None)
+        if draft is None:
+            create_draft(tag, commit, archives, checksums, metadata, full_notes)
+        else:
+            verify_existing_draft(draft, tag, commit, expected, full_notes)
         verify_downloads(tag, expected)
         make_draft_public(tag, commit, channel)
         verify_downloads(tag, expected)

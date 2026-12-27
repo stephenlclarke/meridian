@@ -88,6 +88,10 @@ class PublicationOrderTests(unittest.TestCase):
     def exercise(self, failure=None, channel="preview"):
         stable = channel == "stable"
         events = []
+        resuming = bool(failure and failure.startswith("resume-"))
+        retrying = False
+        draft = {}
+        uploaded_hashes = {}
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             package = root / "qualified"
@@ -114,13 +118,19 @@ class PublicationOrderTests(unittest.TestCase):
                 if "/actions/workflows/release.yml/runs" in path:
                     return {"workflow_runs": [workflow_run(7, channel)]}
                 if "/actions/workflows/ci.yml/runs" in path:
-                    if failure == "main-recheck" and any(event[0] == "download-verified" for event in events):
+                    defer = failure == "main-recheck" or (resuming and not retrying)
+                    if defer and any(event[0] == "download-verified" for event in events):
                         return {"workflow_runs": [workflow_run(8, "main", status="in_progress", conclusion=None)]}
                     return {"workflow_runs": [workflow_run(6, "main")]}
                 if "/actions/runs/6/attempts/1/jobs" in path:
                     return {"jobs": successful_jobs(release.REQUIRED_CHECKS)}
                 if "/actions/runs/7/attempts/1/jobs" in path:
                     return {"jobs": successful_jobs(release.REQUIRED_RELEASE_CHECKS)}
+                if "/git/ref/tags/" in path:
+                    return {"object": {"type": "tag", "sha": "b" * 40}}
+                if "/git/tags/" in path:
+                    target = "f" * 40 if failure == "resume-wrong-source" else "a" * 40
+                    return {"tag": draft["tag_name"], "object": {"type": "commit", "sha": target}}
                 if "/git/tags" in path:
                     return {"sha": "b" * 40}
                 if "/releases/tags/" in path:
@@ -139,12 +149,21 @@ class PublicationOrderTests(unittest.TestCase):
                         uploaded = next(Path(argument) for argument in args if Path(argument).name == name)
                         self.assertNotEqual(uploaded.parent, package)
                         self.assertEqual(uploaded.read_bytes(), b"qualified")
+                if args[:3] == ("gh", "release", "create") and resuming:
+                    notes_index = args.index("--notes-file") + 1
+                    assets = [Path(argument) for argument in args[notes_index + 1:]]
+                    uploaded_hashes.update({asset.name: release.digest(asset) for asset in assets})
+                    draft.update(tag_name=args[3], draft=True, prerelease=not stable,
+                                 body=Path(args[notes_index]).read_text(),
+                                 assets=[{"name": asset.name} for asset in assets])
+                if args[:3] == ("gh", "release", "edit") and resuming:
+                    draft.update(draft=False, id=42, published_at="2026-12-27T18:00:00Z")
                 if args[:3] == ("gh", "release", "delete"):
                     self.assertTrue((package / "release-receipt.json").is_file())
                 return ""
             def verify(tag, expected):
                 events.append(("download-verified", tag))
-                if failure == "download":
+                if failure == "download" or (retrying and expected != uploaded_hashes):
                     raise ValueError("download mismatch")
             def signature(archive):
                 events.append(("signature-verified", archive))
@@ -168,11 +187,16 @@ class PublicationOrderTests(unittest.TestCase):
                 rows.append(dict(tag_name="v2.0.0", draft=False, prerelease=False))
             if failure == "stable-lock":
                 (root / ".publication-lock").mkdir()
+            snapshots = iter([[], [], [], rows] if stable else [[], [], rows])
+            def list_releases():
+                if resuming:
+                    return [draft] if draft else []
+                return next(snapshots)
             with patch.object(release, "STAGING_ROOT", root), \
                  patch.object(release, "STABLE_STAGING_ROOT", root), \
                  patch.object(release, "api", side_effect=api), \
                  patch.object(release, "run", side_effect=run), \
-                 patch.object(release, "releases", side_effect=[[], [], rows] if stable else [[], rows]), \
+                 patch.object(release, "releases", side_effect=list_releases), \
                  patch.object(release, "verify_downloads", side_effect=verify), \
                  patch.object(release, "verify_macos", side_effect=signature), \
                  contextlib.redirect_stdout(io.StringIO()):
@@ -181,6 +205,20 @@ class PublicationOrderTests(unittest.TestCase):
                         release.publish(args)
                 else:
                     release.publish(args)
+                if resuming:
+                    self.assertTrue(draft["draft"])
+                    retrying = True
+                    if failure == "resume-wrong-assets":
+                        draft["assets"].append({"name": "unrelated.zip"})
+                    if failure == "resume-wrong-bytes":
+                        uploaded_hashes[release.PACKAGE_FILES[0]] = "0" * 64
+                    if failure == "resume-matching":
+                        release.publish(args)
+                        self.assertTrue((package / "release-receipt.json").is_file())
+                    else:
+                        with self.assertRaises(ValueError):
+                            release.publish(args)
+                        self.assertTrue(draft["draft"])
             self.assertEqual((root / ".publication-lock").exists(), failure == "stable-lock")
         return events
 
@@ -261,6 +299,17 @@ class PublicationOrderTests(unittest.TestCase):
                 events = self.exercise("main-recheck", channel=channel)
                 self.assertTrue(any(e[:3] == ("gh", "release", "create") for e in events))
                 self.assertFalse(any(e[:3] == ("gh", "release", "edit") for e in events))
+
+    def test_deferred_draft_can_resume_only_with_matching_tag_and_assets(self):
+        for channel in ("preview", "stable"):
+            for mode in ("matching", "wrong-source", "wrong-assets", "wrong-bytes"):
+                with self.subTest(channel=channel, mode=mode):
+                    events = self.exercise(f"resume-{mode}", channel=channel)
+                    operations = [event[2] for event in events if event[:2] == ("gh", "release")]
+                    self.assertEqual(operations.count("create"), 1)
+                    self.assertEqual(operations.count("edit"), int(mode == "matching"))
+                    tag_updates = [event for event in events if event[0] == "api" and event[1].endswith("/git/refs")]
+                    self.assertEqual(len(tag_updates), 1)
 
     def test_failed_download_does_not_publish_or_prune(self):
         events = self.exercise("download")

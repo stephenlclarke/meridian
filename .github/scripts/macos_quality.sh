@@ -69,9 +69,9 @@ case "$mode" in
       printf '%s\n' 'Sonar publication requires a clean checkout of main.' >&2
       exit 1
     fi
-    remote=$(git ls-remote --exit-code origin refs/heads/main)
-    if [[ "${remote%%$'\t'*}" != "$revision" ]]; then
-      printf '%s\n' 'Local main must match the published main commit.' >&2
+    remote=$(gh api --hostname github.com repos/stephenlclarke/meridian/git/ref/heads/main --jq .object.sha)
+    if [[ "$remote" != "$revision" ]]; then
+      printf '%s\n' 'Local main must match stephenlclarke/meridian main on GitHub.' >&2
       exit 1
     fi
     if [[ ! -f "$revision_file" || ! -f "$manifest" ]]; then
