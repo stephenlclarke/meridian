@@ -390,6 +390,32 @@ class SignatureAndPlanningTests(unittest.TestCase):
                     verify()
                 self.assertEqual(api.call_count, len(prefix) + 1)
 
+    def test_partial_rerun_uses_latest_result_for_each_required_job(self):
+        commit = "a" * 40
+        for channel, verify, required, rerun_job, prefix in (
+            ("main", lambda: release.verify_checks(commit), release.REQUIRED_CHECKS, "SonarQube (main)", []),
+            ("preview", lambda: release.verify_promotion(commit, "preview"), release.REQUIRED_RELEASE_CHECKS,
+             "Windows Python", [{"commit": {"sha": commit}}]),
+        ):
+            rerun = workflow_run(6, channel, run_attempt=2)
+            workflow = {"workflow_runs": [rerun]}
+            earlier_jobs = successful_jobs(required - {rerun_job})
+            prior_failure = dict(name=rerun_job, conclusion="failure")
+            current = {"jobs": successful_jobs([rerun_job])}
+            with self.subTest(channel=channel), patch.object(
+                release, "api", side_effect=[*prefix, workflow, current, {"jobs": [*earlier_jobs, prior_failure]}],
+            ) as api:
+                verify()
+                self.assertIn("/actions/runs/6/attempts/2/jobs", api.call_args_list[-2].args[0])
+                self.assertIn("/actions/runs/6/attempts/1/jobs", api.call_args.args[0])
+            for current_failure in ("failure", "skipped"):
+                with self.subTest(channel=channel, conclusion=current_failure), patch.object(
+                    release, "api", side_effect=[*prefix, workflow,
+                                                 {"jobs": [dict(name=rerun_job, conclusion=current_failure)]}],
+                ) as api, self.assertRaises(ValueError):
+                    verify()
+                self.assertEqual(api.call_count, len(prefix) + 2)
+
     def test_stable_version_must_be_numeric_and_increase(self):
         commit = "a" * 40
         published = {"tag_name": "v1.2.0", "draft": False, "prerelease": False}

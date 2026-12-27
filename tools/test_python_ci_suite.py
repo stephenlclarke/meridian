@@ -36,6 +36,19 @@ class PythonCISuiteTests(unittest.TestCase):
                         expected_hulls = None if name == "windows" else runner.NATIVE_REPLAYS[method]
                         self.assertEqual(case.receipt_hulls, expected_hulls)
 
+    def test_single_shard_preserves_all_tests_and_replay_receipts(self):
+        loader = unittest.TestLoader()
+        complete = unittest.TestSuite((loader.loadTestsFromTestCase(replays.HullMeasurementReplays),
+                                       loader.loadTestsFromTestCase(replays.ReplayHarnessTests),
+                                       loader.loadTestsFromTestCase(studio.HullStudioTests)))
+        selected = list(runner.cases(runner.shard(complete, 0, 1)))
+        self.assertEqual([test.id() for test in selected], [test.id() for test in runner.cases(complete)])
+        for test in selected:
+            if isinstance(test, replays.HullMeasurementReplays):
+                self.assertTrue(test.verify_all_pins)
+                self.assertEqual(test.receipt_shard, (0, 1))
+                self.assertIsNone(test.receipt_hulls)
+
     def test_ordinary_tests_run_once_and_each_replay_gets_every_shard(self):
         loader = unittest.TestLoader()
         first = loader.loadTestsFromTestCase(replays.HullMeasurementReplays)

@@ -136,12 +136,19 @@ def require_successful_attempt(runs, required_checks, error):
                                         run["id"], run["run_attempt"]), default=None)
     if not latest or latest["status"] != "completed" or latest["conclusion"] != "success":
         raise ValueError(error)
-    route = f"repos/{REPOSITORY}/actions/runs/{latest['id']}/attempts/{latest['run_attempt']}/jobs"
-    jobs = api(f"{route}?per_page=100")["jobs"]
-    selected = [job for job in jobs if job["name"] in required_checks]
-    successful = {job["name"] for job in selected if job["conclusion"] == "success"}
-    if successful != required_checks or len(selected) != len(required_checks):
-        raise ValueError(error)
+    route = f"repos/{REPOSITORY}/actions/runs/{latest['id']}/attempts"
+    remaining = set(required_checks)
+    for attempt in range(latest["run_attempt"], 0, -1):
+        jobs = api(f"{route}/{attempt}/jobs?per_page=100")["jobs"]
+        selected = [job for job in jobs if job["name"] in remaining]
+        successful = {job["name"] for job in selected if job["conclusion"] == "success"}
+        if len(successful) != len(selected):
+            raise ValueError(error)
+        # A partial rerun retains jobs that were not scheduled again.
+        remaining.difference_update(successful)
+        if not remaining:
+            return
+    raise ValueError(error)
 
 
 def verify_promotion(commit, channel):

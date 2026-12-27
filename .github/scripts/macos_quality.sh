@@ -87,7 +87,8 @@ fi
 
 "$python" -B crates/meridian-geometry/tools/verify_section_source.py --fetch-history
 export COVERAGE_FILE="$work/.coverage"
-COVERAGE_CORE=sysmon "$python" -B -m coverage run -m unittest discover -s tools -p 'test_*.py' -v
+# A single shard runs the full suite and checks every transitive replay pin.
+COVERAGE_CORE=sysmon "$python" -B -m coverage run .github/scripts/python_ci_suite.py shard 0 1
 "$python" -B -m coverage xml -o coverage/python.xml
 make coverage-paths hull-studio-coverage branding-coverage PYTHON="$python"
 
