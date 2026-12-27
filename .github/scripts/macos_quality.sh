@@ -133,8 +133,8 @@ case "$mode" in
       "-Dsonar.rust.clippyReport.reportPaths=$PWD/coverage/clippy.json"
     exit
     ;;
-  rust|check) ;;
-  *) printf '%s\n' 'Usage: macos_quality.sh [check|rust|sonar]' >&2; exit 2 ;;
+  rust|check|ci) ;;
+  *) printf '%s\n' 'Usage: macos_quality.sh [check|ci|rust|sonar]' >&2; exit 2 ;;
 esac
 
 rm -f "$revision_file" "$manifest"
@@ -159,7 +159,11 @@ if [[ "$mode" == rust ]]; then
 fi
 
 "$python" -B crates/meridian-geometry/tools/verify_section_source.py --fetch-history
-export COVERAGE_FILE="$work/.coverage"
+if [[ "$mode" == ci ]]; then
+  export COVERAGE_FILE="$PWD/coverage/python-coverage.data"
+else
+  export COVERAGE_FILE="$work/.coverage"
+fi
 # A single shard runs the full suite and checks every transitive replay pin.
 COVERAGE_CORE=sysmon "$python" -B -m coverage run .github/scripts/python_ci_suite.py shard 0 1
 "$python" -B -m coverage combine --append --keep coverage/python-coverage.data.studio
@@ -169,6 +173,10 @@ make coverage-paths hull-studio-coverage branding-coverage PYTHON="$python"
 if [[ "$(git rev-parse HEAD)" != "$commit" || -n "$(git status --porcelain)" ]]; then
   printf '%s\n' 'The isolated coverage source changed while checks were running.' >&2
   exit 1
+fi
+if [[ "$mode" == ci ]]; then
+  "$python" -B -m coverage report tools/measure_goshawk_surface_fit.py
+  exit
 fi
 
 publication="$work/publication"

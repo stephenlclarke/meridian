@@ -1,0 +1,72 @@
+"""Verify exact coverage transfer between the isolated VM and GitHub."""
+
+import json
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".github/scripts"))
+import ci_coverage_evidence as evidence
+
+
+class CoverageEvidenceTests(unittest.TestCase):
+    revision = "a" * 40
+
+    def setUp(self):
+        directory = self.enterContext(tempfile.TemporaryDirectory())
+        self.source = Path(directory).resolve() / "guest & coverage"
+        self.target = self.source.with_name("host & scanner")
+        coverage = self.source / "coverage"
+        coverage.mkdir(parents=True)
+        for name in evidence.REPORTS:
+            (coverage / name).write_text("measured data\n", encoding="utf-8")
+        self.enterContext(patch.object(evidence.subprocess, "check_output", return_value=self.revision + "\n"))
+
+    def test_accepts_the_exact_artifact_and_rebinds_source_paths(self):
+        path = self.source / "coverage/lcov.info"
+        path.write_text(f"SF:{self.source}/crates/lib.rs\nDA:8,3\nend_of_record\n", encoding="utf-8")
+        report = self.source / "coverage/python.xml"
+        report.write_text(
+            f"<sources><source>{evidence.escape(str(self.source))}</source></sources>",
+            encoding="utf-8",
+        )
+        evidence.process("record", self.revision, self.source)
+        shutil.copytree(self.source, self.target)
+        evidence.process("verify", self.revision, self.target)
+        evidence.process("rebind", self.revision, self.target)
+        self.assertEqual(
+            (self.target / "coverage/lcov.info").read_text(encoding="utf-8"),
+            f"SF:{self.target}/crates/lib.rs\nDA:8,3\nend_of_record\n",
+        )
+        self.assertEqual(
+            (self.target / "coverage/python.xml").read_text(encoding="utf-8"),
+            f"<sources><source>{evidence.escape(str(self.target))}</source></sources>",
+        )
+        self.assertIn(str(self.source), path.read_text(encoding="utf-8"))
+
+    def test_rejects_the_wrong_commit_and_missing_or_tampered_reports(self):
+        evidence.process("record", self.revision, self.source)
+        with self.assertRaisesRegex(ValueError, "checked out revision"):
+            evidence.process("verify", "b" * 40, self.source)
+        report = self.source / "coverage/studio-smoke.xml"
+        report.write_text("different data\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "recorded revision and hashes"):
+            evidence.process("verify", self.revision, self.source)
+        report.unlink()
+        with self.assertRaisesRegex(ValueError, "Missing measured coverage"):
+            evidence.process("record", self.revision, self.source)
+
+    def test_cli_rejects_a_receipt_without_an_absolute_origin(self):
+        with patch.object(evidence, "ROOT", self.source), patch.object(
+            sys, "argv", ["ci_coverage_evidence.py", "record", self.revision],
+        ):
+            evidence.main()
+        receipt = self.source / "coverage/ci-evidence.json"
+        data = json.loads(receipt.read_text(encoding="utf-8"))
+        data["checkout"] = "relative/worker"
+        receipt.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "no valid originating checkout"):
+            evidence.process("verify", self.revision, self.source)

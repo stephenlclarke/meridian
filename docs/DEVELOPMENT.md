@@ -70,11 +70,11 @@ make ci-linux-vm CI_LINUX_VM=ci CI_LINUX_PYTHON=/path/in/guest/bin/python
 
 The command copies the exact committed Git tree to an empty guest directory. It runs the Linux Rust tests with LLVM coverage, strict Clippy and the native X11 checks. It copies the logs and reports back to `coverage/` on the MacBook and removes the temporary guest checkout. Use the Dell for the native MSVC commands above on the same commit.
 
-The local lanes run without GitHub Actions. Pull requests and main run on macOS. The disposable MacBook VM handles eligible Rust jobs. Fork pull requests and the remaining CI jobs use GitHub-hosted macOS. The Sonar scan remains on main.
+The local lanes run without GitHub Actions. Pull requests and main run on macOS. The disposable MacBook VM handles eligible change classification, Rust checks and measured coverage in one job. Fork pull requests use GitHub-hosted macOS. Documentation and coverage verification run on GitHub-hosted macOS. The Sonar scan remains on main.
 
 ### Meridian MacBook runner
 
-The repository variable `MERIDIAN_MBP_RUNNER` enables the disposable macOS runner when its value is `enabled`. The existing `Rust (macos-latest)` check uses that runner for owner-authored Meridian pull requests to `main` and owner pushes to `main`. The other required checks run as usual. To use GitHub-hosted macOS for new runs while the MBP is unavailable, disable the variable.
+The repository variable `MERIDIAN_MBP_RUNNER` enables the disposable macOS runner when its value is `enabled`. The `Rust (macos-latest)` check uses that runner for owner-authored Meridian pull requests to `main` and owner pushes to `main`. The job keeps the same runner admission checks and uploads one coverage artifact tied to the tested commit. To use GitHub-hosted macOS for new runs while the MBP is unavailable, disable the variable.
 
 Use the clean, stopped `meridian-ci-base` Tart image on the MBP. The [guest provisioner](../.github/scripts/provision_meridian_macos_guest.sh) installs the public toolchain and GitHub runner binaries in a standard guest account with no personal files. It disables the image's administrator and automatic login and pins the Tart guest agent to the host-only RPC release v0.16.0. Before registration, the supervisor checks the guest admission version through that boot-time service. The service starts GitHub jobs as the standard account. Reprovision the base when the supervisor requires a new guest admission version. Never register the base image itself.
 
@@ -91,7 +91,7 @@ Wait for the active job to finish and stop the LaunchAgent before updating Tart.
 3. Open or update one integration PR for the qualified batch. Merge after the required review and GitHub checks pass on the exact PR head.
 4. Verify the Sonar quality gate for the published `main` commit. To publish measurements from the MBP, check out that exact commit on local `main`, run `make dev-macos-check`, then `make sonar-local`. Keep the original PRs and their branch bases until the batch lands and the published main gate passes.
 
-Routine CI checks Rust formatting, compilation and workspace tests on macOS. A separate macOS job measures workspace Rust coverage and records strict Clippy diagnostics, Hull Studio JavaScript and native Medusa raster coverage. Four macOS jobs split the full Python suite. Only the shard with historical geometry tests fetches the pinned archive. Every hull measurement shard checks the complete pin inventory and replays its assigned byte comparisons. Coverage reports combines the four databases and verifies the reports before the main Sonar job imports them.
+Routine CI checks Rust formatting, compilation and workspace tests on macOS. The same job measures workspace Rust coverage and records strict Clippy diagnostics, Hull Studio JavaScript and native Medusa raster coverage. It runs the full Python suite once, fetches the pinned archive once and combines the Python and Hull Studio HTTP measurements. Coverage reports checks the artifact's commit and report hashes. The main Sonar job verifies the same artifact and binds source paths to its checkout before importing coverage.
 
 ### Branches and releases
 

@@ -15,44 +15,14 @@ permissions:
   contents: read
 
 jobs:
-
-  changes:
-    name: Classify changed paths
-    if: github.event_name != 'workflow_dispatch'
-    runs-on: macos-latest
-    outputs:
-      meridian_docs_only: ${{ steps.paths.outputs.meridian_docs_only }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-          sparse-checkout: .github
-      - name: Check the full change against the previous tree
-        id: paths
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        shell: bash
-        run: |
-          paths=$(mktemp)
-          git diff --no-renames --name-only -z "$BASE" "$GITHUB_SHA" -- > "$paths"
-          docs_only=false
-          while IFS= read -r -d '' path; do
-            case "$path" in
-              docs/meridian/*) docs_only=true ;;
-              *) docs_only=false; break ;;
-            esac
-          done < "$paths"
-          printf 'meridian_docs_only=%s\n' "$docs_only" >> "$GITHUB_OUTPUT"
-
   rust:
-    needs: changes
-    if: "!cancelled()"
     name: Rust (macos-latest)
+    outputs:
+      docs_only: ${{ steps.paths.outputs.docs_only }}
+      artifact: ${{ steps.reports.outputs.artifact-id }}
     # The host verifies the run and job again before registering a one-job VM.
     runs-on: >-
-      ${{ needs.changes.outputs.meridian_docs_only == 'true' && 'macos-latest' ||
-          (vars.MERIDIAN_MBP_RUNNER == 'enabled' &&
+      ${{ (vars.MERIDIAN_MBP_RUNNER == 'enabled' &&
            github.repository == 'stephenlclarke/meridian' &&
            github.actor_id == '22142777' && github.triggering_actor == 'stephenlclarke' &&
            ((github.event_name == 'pull_request' &&
@@ -78,26 +48,67 @@ jobs:
             exit 1
           fi
           echo 'Verified the isolated Meridian macOS ARM64 guest.'
-      - name: Acknowledge the docs-only change
-        if: needs.changes.outputs.meridian_docs_only == 'true'
-        run: printf '%s\n' 'Only docs/meridian changed. Documentation checks still run.'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: needs.changes.outputs.meridian_docs_only != 'true'
         with:
+          fetch-depth: 2
           persist-credentials: false
-      - name: Install pinned Rust toolchain
-        if: needs.changes.outputs.meridian_docs_only != 'true'
+      - name: Classify changes using the exact previous tree
+        id: paths
         shell: bash
-        run: rustup toolchain install 1.99.0 --profile minimal --component rustfmt --component clippy
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: bash .github/scripts/classify_ci_changes.sh
+      - name: Acknowledge the docs-only change
+        if: steps.paths.outputs.docs_only == 'true'
+        run: printf '%s\n' 'Only docs/meridian changed. Documentation checks still run.'
+      - name: Install pinned Rust toolchain
+        if: steps.paths.outputs.docs_only != 'true'
+        run: rustup toolchain install 1.99.0 --profile minimal --component rustfmt --component clippy --component llvm-tools-preview
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        if: needs.changes.outputs.meridian_docs_only != 'true'
-      # Format the complete default workspace without rewriting pinned path dependencies.
-      - run: cargo fmt -- --check
-        if: needs.changes.outputs.meridian_docs_only != 'true'
-      - run: cargo check --workspace --all-targets --locked
-        if: needs.changes.outputs.meridian_docs_only != 'true'
-      - run: cargo test --workspace --locked
-        if: needs.changes.outputs.meridian_docs_only != 'true'
+        if: steps.paths.outputs.docs_only != 'true'
+      - name: Check Rust format, compile and test
+        if: steps.paths.outputs.docs_only != 'true'
+        run: |
+          cargo fmt -- --check
+          cargo check --workspace --all-targets --locked
+          cargo test --workspace --locked
+      - uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2
+        if: steps.paths.outputs.docs_only != 'true'
+        with:
+          tool: cargo-llvm-cov@0.9.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: steps.paths.outputs.docs_only != 'true' && runner.environment != 'self-hosted'
+        with:
+          python-version: '3.13'
+      - name: Use the disposable guest's pinned Python
+        if: steps.paths.outputs.docs_only != 'true' && runner.environment == 'self-hosted'
+        shell: bash
+        run: |
+          /opt/meridian-ci/bin/python3.13 -m venv "$RUNNER_TEMP/meridian-coverage"
+          printf '%s\n' "$RUNNER_TEMP/meridian-coverage/bin" >> "$GITHUB_PATH"
+      - name: Install pinned coverage dependencies
+        if: steps.paths.outputs.docs_only != 'true'
+        run: |
+          python -m pip install --require-hashes --only-binary :all: -r .github/requirements-coverage-ci.txt
+      - name: Measure all macOS coverage and record the source
+        if: steps.paths.outputs.docs_only != 'true'
+        run: |
+          PYTHON=python bash .github/scripts/macos_quality.sh ci
+          python -B .github/scripts/ci_coverage_evidence.py record "$GITHUB_SHA"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.paths.outputs.docs_only != 'true'
+        id: reports
+        with:
+          name: coverage-reports-${{ github.run_attempt }}
+          if-no-files-found: error
+          path: |
+            coverage/ci-evidence.json
+            coverage/lcov.info
+            coverage/clippy.json
+            coverage/python.xml
+            coverage/hull-studio.lcov
+            coverage/branding-sonar.xml
+            coverage/studio-smoke.xml
 
   docs:
     name: Documentation
@@ -110,198 +121,46 @@ jobs:
         run: npm install --ignore-scripts --no-audit --no-fund --prefix /tmp/meridian-docs markdownlint-cli2@0.22.1
       - run: /tmp/meridian-docs/node_modules/.bin/markdownlint-cli2 '**/*.md'
 
-  coverage_macos:
-    needs: changes
-    if: "!cancelled() && needs.changes.outputs.meridian_docs_only != 'true'"
-    name: macOS Rust and renderer coverage
-    runs-on: macos-latest
-    outputs:
-      artifact: ${{ steps.reports.outputs.artifact-id }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install pinned Rust toolchain
-        run: rustup toolchain install 1.99.0 --profile minimal --component llvm-tools-preview --component clippy
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          key: coverage
-      - uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2
-        with:
-          tool: cargo-llvm-cov@0.9.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.13'
-      - name: Install pinned coverage and branding dependencies
-        run: |
-          python -m pip install --require-hashes --only-binary :all: -r .github/requirements-coverage-ci.txt
-      - name: Measure Rust and Studio HTTP coverage and collect Clippy diagnostics
-        run: bash .github/scripts/macos_quality.sh rust
-      - name: Collect Hull Studio coverage
-        run: make hull-studio-coverage
-      - name: Collect native Medusa raster coverage
-        run: make branding-coverage PYTHON=python
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        id: reports
-        with:
-          name: coverage-macos-${{ github.run_attempt }}
-          path: coverage/
-          if-no-files-found: error
-
-  coverage_python:
-    needs: changes
-    outputs:
-      shard_0: ${{ matrix.shard == 0 && steps.reports.outputs.artifact-id || '' }}
-      shard_1: ${{ matrix.shard == 1 && steps.reports.outputs.artifact-id || '' }}
-      shard_2: ${{ matrix.shard == 2 && steps.reports.outputs.artifact-id || '' }}
-      shard_3: ${{ matrix.shard == 3 && steps.reports.outputs.artifact-id || '' }}
-    if: "!cancelled() && needs.changes.outputs.meridian_docs_only != 'true'"
-    name: Python coverage (${{ matrix.shard }})
-    runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [0, 1, 2, 3]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.13'
-      - name: Install pinned Python coverage tooling
-        run: |
-          python -m pip install --require-hashes --only-binary :all: -r .github/requirements-coverage-ci.txt
-      - name: Fetch history for the selected historical geometry tests
-        shell: bash
-        env:
-          SHARD: ${{ matrix.shard }}
-        run: |
-          selected=$(python -B .github/scripts/python_ci_suite.py --list shard "$SHARD" 4)
-          if grep -Fq 'test_historical_geometry_verifiers.' <<< "$selected"; then
-            python -B crates/meridian-geometry/tools/verify_section_source.py --fetch-history
-          fi
-      - name: Measure a Python test shard
-        shell: bash
-        env:
-          SHARD: ${{ matrix.shard }}
-          COVERAGE_CORE: sysmon
-        run: |
-          work=$(mktemp -d)
-          export COVERAGE_FILE="$work/.coverage"
-          mkdir -p coverage-python
-          python -B -m coverage run --parallel-mode .github/scripts/python_ci_suite.py shard "$SHARD" 4 \
-            2>&1 | tee "coverage-python/python-tests-$SHARD.log"
-          python -B -m coverage combine "$work"
-          mv "$COVERAGE_FILE" "coverage-python/python-$SHARD.data"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        id: reports
-        with:
-          name: coverage-python-${{ matrix.shard }}-${{ github.run_attempt }}
-          path: coverage-python/
-          if-no-files-found: error
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
-        with:
-          name: failed-python-coverage-${{ matrix.shard }}-${{ github.run_attempt }}
-          path: coverage-python/
-
   coverage:
-    needs: [changes, coverage_macos, coverage_python]
-    outputs:
-      artifact: ${{ steps.reports.outputs.artifact-id }}
-    if: "!cancelled() && needs.changes.outputs.meridian_docs_only != 'true'"
     name: Coverage reports
+    needs: rust
+    if: "!cancelled()"
     runs-on: macos-latest
+    outputs:
+      artifact: ${{ needs.rust.outputs.artifact }}
     steps:
-      - name: Require every coverage job to pass
+      - name: Require successful macOS build and coverage
         env:
-          MAC_RESULT: ${{ needs.coverage_macos.result }}
-          PYTHON_RESULT: ${{ needs.coverage_python.result }}
-          MAC_ARTIFACT: ${{ needs.coverage_macos.outputs.artifact }}
-          PYTHON_0: ${{ needs.coverage_python.outputs.shard_0 }}
-          PYTHON_1: ${{ needs.coverage_python.outputs.shard_1 }}
-          PYTHON_2: ${{ needs.coverage_python.outputs.shard_2 }}
-          PYTHON_3: ${{ needs.coverage_python.outputs.shard_3 }}
+          RESULT: ${{ needs.rust.result }}
+          DOCS_ONLY: ${{ needs.rust.outputs.docs_only }}
+          ARTIFACT: ${{ needs.rust.outputs.artifact }}
+        shell: bash
         run: |
-          if [[ "$MAC_RESULT" != success || "$PYTHON_RESULT" != success ]]; then
-            echo 'macOS coverage and all Python shards must succeed.' >&2
+          if [[ "$RESULT" != success ]]; then
+            echo 'The macOS build and coverage job did not pass.' >&2
             exit 1
           fi
-          for id in "$MAC_ARTIFACT" "$PYTHON_0" "$PYTHON_1" "$PYTHON_2" "$PYTHON_3"; do
-            if [[ ! "$id" =~ ^[1-9][0-9]*$ ]]; then
-              echo 'Missing immutable artifact ID from a coverage job.' >&2
-              exit 1
-            fi
-          done
+          if [[ "$DOCS_ONLY" != true && ! "$ARTIFACT" =~ ^[1-9][0-9]*$ ]]; then
+            echo 'Missing immutable macOS coverage artifact ID.' >&2
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.rust.outputs.docs_only != 'true'
         with:
           persist-credentials: false
+          sparse-checkout: .github/scripts
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: needs.rust.outputs.docs_only != 'true'
         with:
-          artifact-ids: ${{ needs.coverage_macos.outputs.artifact }}
+          artifact-ids: ${{ needs.rust.outputs.artifact }}
           path: coverage/
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          artifact-ids: >-
-            ${{ format('{0},{1},{2},{3}', needs.coverage_python.outputs.shard_0,
-            needs.coverage_python.outputs.shard_1, needs.coverage_python.outputs.shard_2,
-            needs.coverage_python.outputs.shard_3) }}
-          merge-multiple: true
-          path: coverage/python-shards/
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.13'
-      - name: Install the pinned Python coverage reader
-        run: |
-          python -m pip install --require-hashes --only-binary :all: -r .github/requirements-python-coverage.txt
-      - name: Combine every measured report
-        shell: bash
-        env:
-          COVERAGE_FILE: coverage/python-coverage.data
-        run: |
-          python_reports=(coverage/python-shards/python-{0..3}.data coverage/python-coverage.data.studio)
-          for report in "${python_reports[@]}" coverage/{lcov.info,clippy.json,hull-studio.lcov,branding-sonar.xml,studio-smoke.xml}; do
-            if [[ ! -s "$report" ]]; then
-              echo "Missing coverage report $report" >&2
-              exit 1
-            fi
-          done
-          python -B - "${python_reports[@]}" <<'PYTHON'
-          import os
-          import sys
-          from coverage import CoverageData
-
-          output = CoverageData(os.environ["COVERAGE_FILE"])
-          output.erase()
-          combined = CoverageData(no_disk=True)
-          for report in sys.argv[1:]:
-              shard = CoverageData(report)
-              shard.read()
-              contributions = {
-                  path: set(shard.lines(path) or []) for path in shard.measured_files()
-              }
-              if not any(contributions.values()):
-                  raise SystemExit(f"No measured Python lines in {report}")
-              combined.update(shard)
-              for path, lines in contributions.items():
-                  if not lines.issubset(combined.lines(path) or []):
-                      raise SystemExit(f"Missing measured contribution from {report} for {path}")
-          output.update(combined)
-          output.write()
-          PYTHON
-          python -B -m coverage xml -o coverage/python.xml
-          python -B -m coverage report tools/measure_goshawk_surface_fit.py
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        id: reports
-        with:
-          name: coverage-reports-${{ github.run_attempt }}
-          path: coverage/
-          if-no-files-found: error
+      - name: Verify measured coverage against this commit
+        if: needs.rust.outputs.docs_only != 'true'
+        run: python3 -B .github/scripts/ci_coverage_evidence.py verify "$GITHUB_SHA"
 
   sonar:
     name: SonarQube (main)
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.coverage.result == 'success'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.coverage.result == 'success' && needs.coverage.outputs.artifact != ''
     needs: [rust, docs, coverage]
     runs-on: macos-latest
     steps:
@@ -319,7 +178,9 @@ jobs:
         with:
           python-version: '3.13'
       - name: Bind coverage paths across Cargo analysis modules
-        run: python -B tools/coverage_paths.py --root . --input coverage/python.xml --output coverage/python-sonar.xml
+        run: |
+          python -B .github/scripts/ci_coverage_evidence.py rebind "$GITHUB_SHA"
+          python -B tools/coverage_paths.py --root . --input coverage/python.xml --output coverage/python-sonar.xml
       - name: Verify effective Sonar new-code policy
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
