@@ -595,13 +595,19 @@ def verify_existing_release(release, tag, commit, expected, notes, *, draft, all
     assets = release["assets"]
     uploaded = {asset["name"]: asset.get("digest") for asset in assets if asset.get("state") == "uploaded"}
     expected_digests = {name: f"sha256:{sha}" for name, sha in expected.items()}
+    resumable = draft and allow_missing
+    starters = {asset["name"]: asset["id"] for asset in assets
+                if resumable and asset.get("state") == "starter" and asset.get("size") == 0
+                and not asset.get("digest")
+                and type(asset.get("id")) is int and asset["id"] > 0}
     missing = expected.keys() - uploaded.keys()
-    if (len(assets) != len(uploaded)
+    if (len(assets) != len(uploaded) + len(starters) or not starters.keys() <= missing
+            or any(sum(asset.get("id") == asset_id for asset in assets) != 1 for asset_id in starters.values())
             or any(name not in expected_digests or expected_digests[name] != sha for name, sha in uploaded.items())
-            or (missing and not (draft and allow_missing))):
+            or (missing and not resumable)):
         raise ValueError(f"Existing release has different assets: {tag}")
     verify_release_tag(release_tag_ref(tag), tag, commit)
-    return missing
+    return missing, starters
 
 
 def lock_publication_file(descriptor):
@@ -722,8 +728,11 @@ def publish_package(commit, tag, channel, files, *, published=None):
             if draft is None:
                 create_draft(tag, commit, archives, checksums, metadata, full_notes)
             else:
-                missing = verify_existing_release(draft, tag, commit, expected, full_notes, draft=True, allow_missing=True)
+                missing, starters = verify_existing_release(draft, tag, commit, expected, full_notes,
+                                                            draft=True, allow_missing=True)
                 if missing:
+                    for asset_id in starters.values():
+                        run("gh", "api", "--method", "DELETE", f"repos/{REPOSITORY}/releases/assets/{asset_id}")
                     assets = (str(path) for path in (*archives, checksums, metadata) if path.name in missing)
                     run("gh", "release", "upload", tag, "--repo", REPOSITORY, *assets)
                     verify_existing_release(release_for_tag(tag), tag, commit, expected, full_notes, draft=True)

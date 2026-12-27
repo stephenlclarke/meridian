@@ -271,6 +271,11 @@ class PublicationOrderTests(unittest.TestCase):
                         uploaded_hashes[path.name] = release.digest(path)
                         draft["assets"].append({"name": path.name, "state": "uploaded",
                                                 "digest": f"sha256:{uploaded_hashes[path.name]}"})
+                if args[:4] == ("gh", "api", "--method", "DELETE"):
+                    asset_id = int(args[-1].rsplit("/", 1)[1])
+                    asset = next(item for item in draft["assets"] if item.get("id") == asset_id)
+                    self.assertEqual(asset["state"], "starter")
+                    draft["assets"].remove(asset)
                 if args[:3] == ("gh", "release", "edit"):
                     draft.update(draft=False, id=42, published_at="2026-12-27T18:00:00Z")
                 if args[:3] == ("gh", "release", "delete"):
@@ -347,13 +352,17 @@ class PublicationOrderTests(unittest.TestCase):
                     retrying = True
                     if failure == "resume-wrong-assets":
                         draft["assets"].append({"name": "unrelated.zip"})
-                    if failure == "resume-partial":
+                    if failure in {"resume-partial", "resume-starter", "resume-bad-starter"}:
                         absent = release.PACKAGE_FILES[1]
                         draft["assets"] = [asset for asset in draft["assets"] if asset["name"] != absent]
                         uploaded_hashes.pop(absent)
+                        if failure.startswith("resume-") and failure != "resume-partial":
+                            draft["assets"].append({"name": absent, "state": "starter", "id": 456,
+                                                    "size": int(failure == "resume-bad-starter")})
                     if failure in {"resume-wrong-bytes", "public-wrong-bytes"}:
                         uploaded_hashes[release.PACKAGE_FILES[0]] = "0" * 64
-                    if failure in {"resume-matching", "resume-partial", "public-matching-download", "public-matching-receipt"}:
+                    if failure in {"resume-matching", "resume-partial", "resume-starter",
+                                   "public-matching-download", "public-matching-receipt"}:
                         release.publish(args)
                         self.assertTrue((package / "release-receipt.json").is_file())
                     else:
@@ -626,27 +635,34 @@ class PublicationOrderTests(unittest.TestCase):
                 release.verify_macos_source_notices(app, *NOTICE_SOURCE[:2], NOTICE_PINS | fleet)
 
     def test_dev_notices_include_current_fleet_audio_and_tracked_dependency_records(self):
+        manifest_path = "crates/meridian-missions/notices/DEPENDENCIES.json"
         tracked = ("Cargo.lock", "LICENSE", "assets/fleet/sh001/LICENSE", "assets/fleet/sh001/VISUAL-PROVENANCE.json",
                    "assets/fleet/sh001/TEXTURE-SOURCE.json", "crates/meridian-desktop/src/audio/source-provenance.json",
                    "crates/meridian-desktop/src/audio/fixtures/manifest.json",
-                   "crates/meridian-missions/notices/example/LICENSE", *release.preview12_policy.MISSION_NOTICE_LOCATIONS)
+                   "crates/meridian-missions/notices/example/LICENSE", manifest_path,
+                   *release.preview12_policy.MISSION_NOTICE_LOCATIONS)
         new_fleet = ("assets/fleet/sh015/LICENSE", "assets/fleet/sh015/resource.toml")
+        new_notice = "crates/meridian-missions/notices/new-package/LICENSE"
         ignored = ("assets/fleet/sh001/engineering.json", "crates/meridian-missions/notices/local-backup.txt")
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
-            for source in (*tracked, *new_fleet, *ignored):
+            for source in (*tracked, *new_fleet, *ignored, new_notice):
                 path = root / source
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(source)
+            manifest = {"dependencies": [{"notices": [{"file": "notices/new-package/LICENSE",
+                                                       "sha256": hashlib.sha256(new_notice.encode()).hexdigest()}]}]}
+            (root / manifest_path).write_text(json.dumps(manifest))
             destination = root / "package/Notices"
-            recorded = ["\0".join(ignored[:1]).encode(), "\0".join(tracked).encode(), "\0".join(new_fleet).encode()]
+            recorded = ["\0".join(ignored[:1]).encode(), "\0".join(tracked).encode(), "\0".join(new_fleet).encode(),
+                        "\0".join((new_notice, ignored[1])).encode()]
             with patch("macos_dev_notices.subprocess.check_output", side_effect=recorded) as git:
                 stage_notices(root, destination)
-                self.assertEqual(git.call_args.args[0][-2:], ["--", "assets/fleet"])
-            shipped = {*tracked, *new_fleet}
+                self.assertEqual(git.call_args_list[2].args[0][-2:], ["--", "assets/fleet"])
+            shipped = {*tracked, *new_fleet, new_notice}
             self.assertEqual({path.relative_to(destination).as_posix() for path in destination.rglob("*")
                               if path.is_file()}, shipped)
-            self.assertTrue(all((destination / source).read_text() == source for source in shipped))
+            self.assertTrue(all((destination / source).read_bytes() == (root / source).read_bytes() for source in shipped))
             for missing in ("assets/fleet/sh001/LICENSE", "crates/meridian-missions/notices/example/LICENSE",
                             "crates/meridian-desktop/src/audio/source-provenance.json"):
                 (root / missing).unlink()
@@ -656,6 +672,11 @@ class PublicationOrderTests(unittest.TestCase):
                     stage_notices(root, root / "incomplete/Notices")
                 self.assertFalse((root / "incomplete").exists())
                 (root / missing).write_text(missing)
+            (root / new_notice).write_text("different bytes")
+            with patch("macos_dev_notices.subprocess.check_output", side_effect=recorded), self.assertRaisesRegex(
+                ValueError, "differs from its local inventory",
+            ):
+                stage_notices(root, root / "incomplete/Notices")
 
     def test_dev_notices_reject_staged_removal_of_mandatory_source_files(self):
         audio = "crates/meridian-desktop/src/audio/source-provenance.json"
@@ -761,14 +782,16 @@ with release.stable_publication_lock():
 
     def test_deferred_draft_can_resume_only_with_matching_tag_and_assets(self):
         for channel in ("preview", "stable"):
-            for mode in ("matching", "partial", "wrong-source", "wrong-assets", "wrong-bytes"):
+            for mode in ("matching", "partial", "starter", "bad-starter", "wrong-source", "wrong-assets", "wrong-bytes"):
                 with self.subTest(channel=channel, mode=mode):
                     events = self.exercise(f"resume-{mode}", channel=channel)
                     operations = [event[2] for event in events if event[:2] == ("gh", "release")]
                     self.assertEqual(operations.count("create"), 1)
-                    self.assertEqual(operations.count("edit"), int(mode in {"matching", "partial"}))
-                    self.assertEqual(operations.count("upload"), int(mode == "partial"))
-                    if mode == "partial":
+                    self.assertEqual(operations.count("edit"), int(mode in {"matching", "partial", "starter"}))
+                    self.assertEqual(operations.count("upload"), int(mode in {"partial", "starter"}))
+                    deletes = [event for event in events if event[:4] == ("gh", "api", "--method", "DELETE")]
+                    self.assertEqual(len(deletes), int(mode == "starter"))
+                    if mode in {"partial", "starter"}:
                         upload = next(event for event in events if event[:3] == ("gh", "release", "upload"))
                         self.assertEqual([Path(path).name for path in upload[6:]], [release.PACKAGE_FILES[1]])
                     tag_updates = [event for event in events if event[0] == "api" and event[1].endswith("/git/refs")]
