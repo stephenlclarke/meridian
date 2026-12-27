@@ -446,7 +446,8 @@ class PublicationOrderTests(unittest.TestCase):
         dependencies = ("crates/meridian-missions/notices/luajit/LICENSE",
                         "crates/meridian-mission-content/notices/sha2/LICENSE-MIT")
         audio = release.preview12_policy.AUDIO_NOTICE_LOCATIONS
-        paths = ("LICENSE", *dependencies, *audio)
+        missions = release.preview12_policy.MISSION_NOTICE_LOCATIONS
+        paths = ("LICENSE", *dependencies, *audio, *missions)
         table = b"\0".join(f"100644 blob {'b' * 40}\t{name}".encode() for name in paths)
         def git(command, *args):
             return table if command == "ls-tree" else NOTICE
@@ -456,7 +457,7 @@ class PublicationOrderTests(unittest.TestCase):
         self.assertEqual(set(historical), {"LICENSE", *audio.values()})
         expected = {f"Dependency provenance/{hashlib.sha256(path.encode()).hexdigest()[:16]}-{Path(path).name}"
                     for path in dependencies}
-        self.assertEqual(set(modern) - set(historical), expected)
+        self.assertEqual(set(modern) - set(historical), expected | set(missions.values()))
         self.assertEqual(release.required_macos_notice_sources(modern), {*paths, "Cargo.lock"})
         with tempfile.TemporaryDirectory() as temporary:
             windows = Path(temporary) / "windows.zip"
@@ -464,15 +465,18 @@ class PublicationOrderTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "incomplete or changed current Git source notice inventory"):
                 release.verify_windows_archive(windows, *NOTICE_SOURCE[:2], modern)
 
-    def test_modern_release_refuses_each_missing_audio_source_in_git(self):
+    def test_modern_release_refuses_each_missing_audio_or_mission_source_in_git(self):
         audio = release.preview12_policy.AUDIO_NOTICE_LOCATIONS
-        for missing in audio:
-            paths = ("LICENSE", *(path for path in audio if path != missing))
+        missions = release.preview12_policy.MISSION_NOTICE_LOCATIONS
+        sources = audio | missions
+        for missing in sources:
+            paths = ("LICENSE", *(path for path in sources if path != missing))
             table = b"\0".join(f"100644 blob {'b' * 40}\t{path}".encode() for path in paths)
             def git(command, *args):
                 return table if command == "ls-tree" else NOTICE
             with self.subTest(missing=missing), patch.object(release.preview12_policy, "_git_bytes", side_effect=git):
-                with self.assertRaisesRegex(ValueError, f"Promoted Git tree lacks audio provenance: {missing}"):
+                kind = "audio" if missing in audio else "mission"
+                with self.assertRaisesRegex(ValueError, f"Promoted Git tree lacks {kind} provenance: {missing}"):
                     release.preview12_policy._expected_source_notices("a" * 40, modern_release=True)
 
     def test_stable_windows_zip_integrity_and_contents(self):
@@ -625,7 +629,7 @@ class PublicationOrderTests(unittest.TestCase):
         tracked = ("Cargo.lock", "LICENSE", "assets/fleet/sh001/LICENSE", "assets/fleet/sh001/VISUAL-PROVENANCE.json",
                    "assets/fleet/sh001/TEXTURE-SOURCE.json", "crates/meridian-desktop/src/audio/source-provenance.json",
                    "crates/meridian-desktop/src/audio/fixtures/manifest.json",
-                   "crates/meridian-missions/notices/example/LICENSE")
+                   "crates/meridian-missions/notices/example/LICENSE", *release.preview12_policy.MISSION_NOTICE_LOCATIONS)
         new_fleet = ("assets/fleet/sh015/LICENSE", "assets/fleet/sh015/resource.toml")
         ignored = ("assets/fleet/sh001/engineering.json", "crates/meridian-missions/notices/local-backup.txt")
         with tempfile.TemporaryDirectory() as temporary:
@@ -657,10 +661,11 @@ class PublicationOrderTests(unittest.TestCase):
         audio = "crates/meridian-desktop/src/audio/source-provenance.json"
         waveform = "crates/meridian-desktop/src/audio/fixtures/manifest.json"
         dependency = "crates/meridian-missions/notices/example/LICENSE"
+        missions = release.preview12_policy.MISSION_NOTICE_LOCATIONS
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
             subprocess.run(["git", "init", "-q", str(root)], check=True)
-            for source in ("Cargo.lock", "LICENSE", audio, waveform, dependency):
+            for source in ("Cargo.lock", "LICENSE", audio, waveform, dependency, *missions):
                 file_path = root / source
                 file_path.parent.mkdir(parents=True, exist_ok=True)
                 file_path.write_text(source)
@@ -668,7 +673,7 @@ class PublicationOrderTests(unittest.TestCase):
             subprocess.run([*git, "add", "--all"], check=True)
             subprocess.run([*git, "-c", "user.name=Notice Test", "-c", "user.email=test@example.com",
                             "commit", "-qm", "Track source notices", "--no-gpg-sign"], check=True)
-            for source in (audio, waveform, dependency):
+            for source in (audio, waveform, dependency, *missions):
                 subprocess.run([*git, "rm", "-q", "--", source], check=True)
                 with self.subTest(source=source), self.assertRaisesRegex(ValueError, source):
                     stage_notices(root, root / "incomplete/Notices")
@@ -1030,32 +1035,43 @@ class SignatureAndPlanningTests(unittest.TestCase):
                 char game[4096];
                 uint32_t size = sizeof game;
                 if (_NSGetExecutablePath(game, &size)) return 2;
-                strcpy(strrchr(game, '/') + 1, "meridian-desktop");
+                char *name = strrchr(game, '/') + 1;
+                strcpy(name, "../Info.plist");
+                FILE *plist = fopen(game, "r");
+                char metadata[4096];
+                if (!plist || !fgets(metadata, sizeof metadata, plist) || !strstr(metadata, "verified fixture")) return 3;
+                fclose(plist);
+                strcpy(name, "meridian-desktop");
                 execl(game, "meridian-desktop", "--save-dir", profile, (char *)NULL);
                 return 1;
             }}
         '''
         with tempfile.TemporaryDirectory() as directory:
-            launcher = Path(directory) / "LaunchMeridian"
+            app = Path(directory) / "Meridian.app"
+            launcher = app / "Contents/MacOS/LaunchMeridian"
+            launcher.parent.mkdir(parents=True)
+            (app / "Contents/Info.plist").write_bytes(b"verified fixture\n")
             subprocess.run(["/usr/bin/clang", "-arch", "arm64", "-xc", "-", "-o", str(launcher)],
                            check=True, input=code.encode())
-            release.verify_macos_launch_profile(launcher, previous)
+            release.verify_macos_launch_profile(app, previous)
             with self.assertRaisesRegex(ValueError, "required release save directory"):
-                release.verify_macos_launch_profile(launcher, candidate)
-            relative_launcher = launcher.with_name("WorkingDirectoryLauncher")
-            subprocess.run(["/usr/bin/clang", "-arch", "arm64", "-xc", "-", "-o", str(relative_launcher)],
+                release.verify_macos_launch_profile(app, candidate)
+            subprocess.run(["/usr/bin/clang", "-arch", "arm64", "-xc", "-", "-o", str(launcher)],
                            check=True, input=code.replace('execl(game,', 'execl("./meridian-desktop",').encode())
             with self.assertRaisesRegex(ValueError, "Isolated macOS launcher probe failed"):
-                release.verify_macos_launch_profile(relative_launcher, previous)
+                release.verify_macos_launch_profile(app, previous)
 
     def test_macos_probe_reports_a_sandbox_failure_before_comparing_arguments(self):
         refusal = subprocess.CompletedProcess([], 1, b"", b"sandbox_apply: Operation not permitted\n")
         with tempfile.TemporaryDirectory() as directory:
-            launcher = Path(directory) / "LaunchMeridian"
+            app = Path(directory) / "Meridian.app"
+            launcher = app / "Contents/MacOS/LaunchMeridian"
+            launcher.parent.mkdir(parents=True)
+            (app / "Contents/Info.plist").write_bytes(b"verified fixture\n")
             launcher.write_bytes(b"launcher")
             with patch.object(release, "run"), patch.object(release.subprocess, "run", side_effect=[None, refusal]):
                 with self.assertRaisesRegex(ValueError, "probe failed.*sandbox_apply: Operation not permitted"):
-                    release.verify_macos_launch_profile(launcher, Path("profile"))
+                    release.verify_macos_launch_profile(app, Path("profile"))
 
     def test_exact_checks_require_one_successful_main_run_and_sonar(self):
         commit = "a" * 40

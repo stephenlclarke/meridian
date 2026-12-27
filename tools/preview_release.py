@@ -240,7 +240,7 @@ def verify_macos(archive, *, require_arm64=False, source_notices=None, release_p
             verify_macos_source_notices(app, *source_notices)
         if release_profile is not None:
             preview12_policy.verify_macos_notarization(app)
-            verify_macos_launch_profile(app / "Contents/MacOS/LaunchMeridian", release_profile)
+            verify_macos_launch_profile(app, release_profile)
 
 
 def verify_macos_arm64(app):
@@ -286,17 +286,21 @@ def macos_release_profile(tag, commit):
     return Path("Library/Application Support") / channel_folder / f"{tag}-{source_commit(commit)}" / "saves"
 
 
-def verify_macos_launch_profile(launcher, relative_profile):
+def verify_macos_launch_profile(app, relative_profile):
     # Run only the verified launcher. A native stub records what it would pass to the game.
     with tempfile.TemporaryDirectory(prefix="meridian-release-launcher-") as directory:
         root = Path(directory).resolve()
-        probe = root / "LaunchMeridian"
-        game = root / "meridian-desktop"
+        contents = root / app.name / "Contents"
+        native = contents / "MacOS"
+        native.mkdir(parents=True)
+        probe = native / "LaunchMeridian"
+        game = native / "meridian-desktop"
         home = root / "profile"
         working_directory = root / "working"
         home.mkdir()
         working_directory.mkdir()
-        shutil.copy2(launcher, probe)
+        shutil.copy2(app / "Contents/Info.plist", contents / "Info.plist")
+        shutil.copy2(app / "Contents/MacOS/LaunchMeridian", probe)
         # A copied executable no longer has its Developer ID bundle. Sign the disposable copy.
         run(CODESIGN, "--remove-signature", str(probe))
         run(CODESIGN, "--force", "--sign", "-", str(probe))

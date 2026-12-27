@@ -5,7 +5,7 @@ from pathlib import Path
 import shutil
 import subprocess
 
-from preview12_policy import AUDIO_NOTICE_LOCATIONS, _notice_location
+from preview12_policy import AUDIO_NOTICE_LOCATIONS, MISSION_NOTICE_LOCATIONS, _notice_location
 from preview_release import required_macos_notice_sources
 
 
@@ -19,12 +19,13 @@ def stage_notices(root, destination):
     new_fleet = git_paths(root, "ls-files", "-z", "--others", "--exclude-standard", "--", "assets/fleet")
     inventory = {}
     for relative in tracked | new_fleet:
-        notice = _notice_location(relative)
+        notice = _notice_location(relative, modern_release=True)
         if notice is not None:
             inventory[notice] = {"sourcePath": relative}
     dependency_notices = {relative for relative in tracked
                           if relative.startswith("crates/") and "/notices/" in relative}
-    required = sorted(required_macos_notice_sources(inventory) | dependency_notices | AUDIO_NOTICE_LOCATIONS.keys())
+    mandatory = AUDIO_NOTICE_LOCATIONS.keys() | MISSION_NOTICE_LOCATIONS.keys()
+    required = sorted(required_macos_notice_sources(inventory) | dependency_notices | mandatory)
     for relative in required:
         path = root / relative
         if path.resolve() != path or not path.is_file():

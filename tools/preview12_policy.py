@@ -493,9 +493,13 @@ AUDIO_NOTICE_LOCATIONS = {
     "crates/meridian-desktop/src/audio/source-provenance.json": "Original audio provenance/SOURCE-PROVENANCE.json",
     "crates/meridian-desktop/src/audio/fixtures/manifest.json": "Original audio provenance/REFERENCE-WAVEFORMS.json",
 }
+MISSION_NOTICE_LOCATIONS = {
+    "crates/meridian-mission-content/SOURCE.json": "Mission provenance/meridian-mission-content/SOURCE.json",
+    "crates/meridian-missions/SOURCE.json": "Mission provenance/meridian-missions/SOURCE.json",
+}
 
 
-def _notice_location(path):
+def _notice_location(path, *, modern_release=False):
     item = PurePosixPath(path)
     parts = item.parts
     if parts[:2] == ("assets", "fleet") and len(parts) == 4 and (item.name == "LICENSE" or item.name.endswith((".json", ".toml", ".json.gz", ".toml.gz"))):
@@ -511,6 +515,8 @@ def _notice_location(path):
         return "LEGACY-REUSE.md"
     if path in {"integration/unwritten-route/LICENSE", "integration/unwritten-route/SOURCE.json"}:
         return f"Original Unwritten Route provenance/{item.name}"
+    if modern_release and path in MISSION_NOTICE_LOCATIONS:
+        return MISSION_NOTICE_LOCATIONS[path]
     return AUDIO_NOTICE_LOCATIONS.get(path)
 
 
@@ -522,7 +528,7 @@ def _expected_source_notices(commit, *, modern_release=False):
         header, raw_path = entry.split(b"\t", 1)
         mode, kind, blob = header.decode().split()
         path = raw_path.decode()
-        destination = _notice_location(path)
+        destination = _notice_location(path, modern_release=modern_release)
         parts = PurePosixPath(path).parts
         if modern_release and parts[:3] in {("crates", "meridian-missions", "notices"),
                                             ("crates", "meridian-mission-content", "notices")}:
@@ -537,9 +543,10 @@ def _expected_source_notices(commit, *, modern_release=False):
         result[destination] = {"sourcePath": path, "commit": commit, "blob": blob,
                                "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "mode": 0o644}
     if modern_release:
-        missing = sorted(path for path, name in AUDIO_NOTICE_LOCATIONS.items() if name not in result)
-        if missing:
-            raise ValueError(f"Promoted Git tree lacks audio provenance: {', '.join(missing)}")
+        for kind, records in (("audio", AUDIO_NOTICE_LOCATIONS), ("mission", MISSION_NOTICE_LOCATIONS)):
+            missing = sorted(path for path, name in records.items() if name not in result)
+            if missing:
+                raise ValueError(f"Promoted Git tree lacks {kind} provenance: {', '.join(missing)}")
     hulls = {name.split("/")[1] for name in result if name.startswith("Fleet provenance/")}
     if not result or any(f"Fleet provenance/{hull}/LICENSE" not in result for hull in hulls):
         raise ValueError("Incomplete current source notice inventory in protected Git tree")
