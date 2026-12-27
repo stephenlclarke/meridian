@@ -49,6 +49,7 @@ class PythonCISuiteTests(unittest.TestCase):
                 identity = test.id()
                 seen[identity] += 1
                 if identity in first_ids:
+                    self.assertTrue(test.verify_all_pins)
                     partitions[identity].add(test.receipt_shard)
         self.assertEqual(seen, Counter({**dict.fromkeys(first_ids, 4), **dict.fromkeys(second_ids, 1)}))
         self.assertTrue(all(shards == {(index, 4) for index in range(4)} for shards in partitions.values()))

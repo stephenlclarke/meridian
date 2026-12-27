@@ -47,6 +47,7 @@ def shard(suite, index, count):
     for test in cases(suite):
         kind = type(test)
         if f"{kind.__module__}.{kind.__qualname__}" == REPLAY_CLASS:
+            test.verify_all_pins = True
             test.receipt_shard = index, count
             selected.addTest(test)
         elif modules.setdefault(kind.__module__, len(modules)) % count == index:

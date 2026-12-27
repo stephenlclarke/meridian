@@ -82,6 +82,13 @@ class PublicationOrderTests(unittest.TestCase):
             package.mkdir()
             for name in release.PACKAGE_FILES:
                 (package / name).write_bytes(b"qualified")
+            for platform, name in zip(("macos", "windows"), release.PACKAGE_FILES[:2], strict=True):
+                (package / f"{platform}-build.json").write_text(json.dumps({
+                    "schema": 1, "platform": platform, "source": "a" * 40, "tree": "c" * 40,
+                    "archiveSha256": release.digest(package / name),
+                }))
+            if failure == "receipt":
+                (package / "windows-build.json").write_text("{}")
             args = argparse.Namespace(commit="a" * 40, package="qualified", plan=False,
                                       channel=channel, tag="v1.0.0" if stable else None)
             def api(path, *fields):
@@ -89,17 +96,22 @@ class PublicationOrderTests(unittest.TestCase):
                 if "/compare/" in path:
                     return {"status": "ahead"}
                 if "/branches/" in path:
+                    if failure == "superseded" and any(event[0] == "download-verified" for event in events):
+                        return {"commit": {"sha": "f" * 40}}
                     return {"commit": {"sha": "a" * 40}}
                 if "/actions/workflows/release.yml/runs" in path:
                     return {"workflow_runs": [
                         {"id": 7, "head_sha": "a" * 40, "head_branch": channel, "event": "push",
                          "status": "completed", "conclusion": "success"}
                     ]}
-                if "/check-runs" in path:
-                    return {"check_runs": [dict(id=i, name=n, conclusion="success")
-                            for i, n in enumerate(["Rust (ubuntu-latest)", "Rust (windows-latest)",
-                                                  "Rust (macos-latest)", "Documentation",
-                                                  "Coverage reports", "SonarQube (main)"])]}
+                if "/actions/workflows/ci.yml/runs" in path:
+                    return {"workflow_runs": [
+                        {"id": 6, "head_sha": "a" * 40, "head_branch": "main", "event": "push",
+                         "status": "completed", "conclusion": "success"}
+                    ]}
+                if "/actions/runs/6/jobs" in path:
+                    return {"jobs": [dict(name=name, conclusion="success")
+                                     for name in release.REQUIRED_CHECKS]}
                 if "/git/tags" in path:
                     return {"sha": "b" * 40}
                 if "/releases/tags/" in path:
@@ -109,6 +121,8 @@ class PublicationOrderTests(unittest.TestCase):
                 events.append(args)
                 if args[:2] == ("git", "log"):
                     return "feat: flight\0"
+                if args[:2] == ("git", "rev-parse"):
+                    return "c" * 40
                 if args[:2] == ("git", "show"):
                     return '[workspace.package]\nversion = "0.1.0"'
                 if args[:3] == ("gh", "release", "delete"):
@@ -164,6 +178,15 @@ class PublicationOrderTests(unittest.TestCase):
         events = self.exercise("signature")
         self.assertFalse(any("/git/tags" in str(e) for e in events))
         self.assertFalse(any(e[:2] == ("gh", "release") for e in events))
+
+    def test_invalid_stable_package_receipt_prevents_draft_creation(self):
+        events = self.exercise("receipt", channel="stable")
+        self.assertFalse(any("/git/tags" in str(event) for event in events))
+
+    def test_superseded_promotion_keeps_the_draft_private(self):
+        events = self.exercise("superseded", channel="stable")
+        self.assertTrue(any(event[:3] == ("gh", "release", "create") for event in events))
+        self.assertFalse(any(event[:3] == ("gh", "release", "edit") for event in events))
 
     def test_failed_download_does_not_publish_or_prune(self):
         events = self.exercise("download")
@@ -267,17 +290,23 @@ class SignatureAndPlanningTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         release.verify_macos(Path("qualified.zip"))
 
-    def test_exact_checks_use_latest_result_and_refuse_missing_or_failed_sonar(self):
+    def test_exact_checks_require_one_successful_main_run_and_sonar(self):
+        commit = "a" * 40
         main_checks = ("Rust (macos-latest)", "Documentation", "Coverage reports", "SonarQube (main)")
-        checks = [dict(id=i, name=name, conclusion="success")
-                  for i, name in enumerate(main_checks)]
-        with patch.object(release, "api", return_value={"check_runs": checks}):
-            release.verify_checks("a" * 40)
-        for extra in [[], [dict(id=100, name="SonarQube (main)", conclusion="failure")]]:
-            selected = checks[:-1] if not extra else checks + extra
-            with patch.object(release, "api", return_value={"check_runs": selected}), \
+        jobs = [dict(name=name, conclusion="success") for name in main_checks]
+        run = {"id": 6, "head_sha": commit, "head_branch": "main", "event": "push",
+               "status": "completed", "conclusion": "success"}
+        unrelated = dict(run, id=7, head_branch="preview")
+        with patch.object(release, "api", side_effect=[{"workflow_runs": [unrelated, run]}, {"jobs": jobs}]) as api:
+            release.verify_checks(commit)
+            self.assertIn("/actions/runs/6/jobs", api.call_args.args[0])
+        for selected in (jobs[:-1], jobs[:-1] + [dict(name=main_checks[-1], conclusion="skipped")]):
+            with patch.object(release, "api", side_effect=[{"workflow_runs": [run]}, {"jobs": selected}]), \
                  self.assertRaises(ValueError):
-                release.verify_checks("a" * 40)
+                release.verify_checks(commit)
+        with patch.object(release, "api", return_value={"workflow_runs": [unrelated]}), \
+             self.assertRaises(ValueError):
+            release.verify_checks(commit)
 
     def test_release_checks_bind_the_exact_promoted_branch_separately_from_main_ci(self):
         commit = "a" * 40

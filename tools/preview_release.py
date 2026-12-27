@@ -193,12 +193,35 @@ def verify_downloads(tag, expected):
 
 
 def verify_checks(commit):
-    checks = api(f"repos/{REPOSITORY}/commits/{commit}/check-runs?per_page=100")["check_runs"]
-    latest = {}
-    for check in sorted(checks, key=lambda c: c["id"]):
-        latest[check["name"]] = check["conclusion"]
-    if any(latest.get(name) != "success" for name in REQUIRED_CHECKS):
+    route = f"repos/{REPOSITORY}/actions/workflows/ci.yml/runs"
+    candidates = api(f"{route}?branch=main&head_sha={commit}&per_page=100")["workflow_runs"]
+    matches = [
+        run for run in candidates
+        if run["head_sha"] == commit and run["head_branch"] == "main"
+        and run["event"] in {"push", "workflow_dispatch"}
+    ]
+    latest = max(matches, key=lambda run: run["id"], default=None)
+    if not latest or latest["status"] != "completed" or latest["conclusion"] != "success":
         raise ValueError("Exact-main CI and Sonar must pass before publication")
+    jobs = api(f"repos/{REPOSITORY}/actions/runs/{latest['id']}/jobs?filter=latest&per_page=100")["jobs"]
+    successful = {job["name"] for job in jobs if job["conclusion"] == "success"}
+    if not REQUIRED_CHECKS <= successful:
+        raise ValueError("Exact-main CI and Sonar must pass before publication")
+
+
+def verify_stable_packages(archives, commit, expected):
+    tree = source_commit(run("git", "rev-parse", f"{commit}^{{tree}}"))
+    directory = archives[0].parent
+    for platform, archive in zip(("macos", "windows"), archives, strict=True):
+        path = directory / f"{platform}-build.json"
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(f"Missing {platform} build receipt")
+        data = json.loads(path.read_text())
+        if data != {
+            "schema": 1, "platform": platform, "source": commit, "tree": tree,
+            "archiveSha256": expected[archive.name],
+        }:
+            raise ValueError(f"{platform} build receipt differs from the promoted source or archive")
 
 
 def write_metadata(root, tag, commit, expected, notes):
@@ -248,6 +271,8 @@ def publish(args):
         verify_macos(macos)
     archives = [macos, windows]
     expected = {p.name: digest(p) for p in archives}
+    if stable:
+        verify_stable_packages(archives, commit, expected)
     if approved_archives is not None and expected != approved_archives:
         raise ValueError("Preview 12 archive changed after independent approval")
     with notes.open() as stream:
@@ -258,6 +283,7 @@ def publish(args):
         create_draft(tag, commit, archives, checksums, metadata, full_notes)
         expected.update({p.name: digest(p) for p in [checksums, metadata]})
         verify_downloads(tag, expected)
+        verify_promotion(commit, args.channel)
         release_flags = ["--prerelease", "--latest=false"] if not stable else ["--latest=true"]
         run("gh", "release", "edit", tag, "--repo", REPOSITORY, "--draft=false", *release_flags)
         verify_downloads(tag, expected)
