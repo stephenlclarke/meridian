@@ -205,6 +205,12 @@ enum QuitRecovery {
     Discard,
 }
 
+#[derive(Debug, PartialEq, Eq)]
+enum ConfirmedQuit {
+    Save,
+    KeepPreviousSave,
+}
+
 const DEFAULT_FLIGHT_WINDOW: [u32; 2] = [1280, 720];
 pub(crate) const MIN_WINDOW_LOGICAL: [f64; 2] = [640.0, 360.0];
 const DESTROYED_NOTICE: &str =
@@ -915,6 +921,17 @@ impl App {
     }
 
     fn key(&mut self, code: KeyCode, event_loop: &ActiveEventLoop) {
+        if self.quit_confirmation {
+            match self.quit_confirmation_key(code) {
+                Some(ConfirmedQuit::Save) => self.request_quit(event_loop),
+                Some(ConfirmedQuit::KeepPreviousSave) => {
+                    self.shutdown_audio();
+                    event_loop.exit();
+                }
+                None => {}
+            }
+            return;
+        }
         if self.game.is_internal_validation() {
             match self.validation_control(code) {
                 Ok(mule_validation::Control::Quit) => self.request_quit(event_loop),
@@ -1402,23 +1419,24 @@ impl App {
         self.request_redraw();
     }
 
-    fn quit_confirmation_key(&mut self, code: KeyCode, repeat: bool) -> bool {
-        if repeat {
-            return false;
+    fn quit_confirmation_key(&mut self, code: KeyCode) -> Option<ConfirmedQuit> {
+        if code == KeyCode::Escape {
+            self.quit_confirmation = false;
+            self.clear_held_input();
+            self.request_redraw();
+            return None;
         }
-        match code {
-            KeyCode::Escape => {
-                self.quit_confirmation = false;
-                self.clear_held_input();
-                self.request_redraw();
-                false
-            }
-            KeyCode::Enter | KeyCode::NumpadEnter if self.modifiers.is_empty() => {
-                self.quit_confirmation = false;
-                true
-            }
-            _ => false,
+        if !self.modifiers.is_empty() {
+            return None;
         }
+        let destroyed = player_destroyed(&self.game.world);
+        let confirmed = match code {
+            KeyCode::Enter | KeyCode::NumpadEnter if !destroyed => ConfirmedQuit::Save,
+            KeyCode::KeyQ if destroyed => ConfirmedQuit::KeepPreviousSave,
+            _ => return None,
+        };
+        self.quit_confirmation = false;
+        Some(confirmed)
     }
 
     fn request_quit(&mut self, event_loop: &ActiveEventLoop) {
@@ -1930,17 +1948,10 @@ impl App {
         if self.consume_synthetic_fire_input(event.physical_key, event.state, is_synthetic) {
             return;
         }
-        if self.quit_confirmation {
-            if !is_synthetic
-                && event.state == ElementState::Pressed
-                && self.focused
-                && !self.occluded
-                && let PhysicalKey::Code(code) = event.physical_key
-                && self.quit_confirmation_key(code, event.repeat)
-            {
-                self.request_quit(event_loop);
-            }
-        } else if let Some(code) = self.route_keyboard(
+        if self.quit_confirmation && is_synthetic {
+            return;
+        }
+        if let Some(code) = self.route_keyboard(
             event.physical_key,
             event.state,
             event.repeat,
@@ -1993,6 +2004,13 @@ impl App {
             } else if self.replayed_fire_down {
                 return None;
             }
+        }
+        if self.quit_confirmation {
+            if state == ElementState::Released {
+                self.release_flight_key(code);
+                return None;
+            }
+            return (self.focused && !self.occluded && !repeat).then_some(code);
         }
         if self.game.is_internal_validation() {
             return self.route_validation_keyboard(code, state, repeat);
@@ -2528,7 +2546,7 @@ impl App {
                 "PAUSED"
             },
             if self.quit_confirmation {
-                crate::help::SAVE_AND_QUIT
+                crate::help::quit_prompt_title(player_destroyed(&self.game.world))
             } else {
                 "H / ? Help"
             },
@@ -2658,7 +2676,7 @@ impl App {
             .map(flight_routes::Planner::panel);
         let quit_panel = self
             .quit_confirmation
-            .then(crate::help::Panel::quit_confirmation);
+            .then(|| crate::help::Panel::quit_confirmation(player_destroyed(&self.game.world)));
         let overlay = quit_panel
             .as_ref()
             .or(occupied_panel.as_ref())

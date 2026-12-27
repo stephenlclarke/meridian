@@ -70,6 +70,7 @@ These controls describe the current source build. In a downloaded preview, press
 | `Ctrl+Shift+M` | Toggle sound for this session. |
 | `Esc` with a commander | Go back in screens and overlays. From the cockpit or Commander Details, open **Save and quit?**. |
 | `Return` / `Esc` at the quit prompt | Save and quit / return to the previous screen. A save failure keeps the app open. |
+| `Q` at the quit prompt after destruction | Quit and keep the previous save. |
 | Close window | Save and exit. A save failure keeps the app open. |
 
 #### At a station

@@ -7,7 +7,13 @@ pub(crate) const CHARTER_INQUIRY: &str = "Orbital charter desk";
 pub(crate) const WAYFARER_INDUCTION: &str = "Wayfarer induction";
 pub(crate) const FLIGHT_STATUS: &str = "Flight status";
 pub(crate) const FLIGHT_CONTROLS: &str = "Flight controls";
-pub(crate) const SAVE_AND_QUIT: &str = "Save and quit?";
+pub(crate) fn quit_prompt_title(destroyed: bool) -> &'static str {
+    if destroyed {
+        "Quit and keep previous save?"
+    } else {
+        "Save and quit?"
+    }
+}
 
 pub const MAX_LINES: usize = 18;
 pub const MAX_COLUMNS: usize = 78;
@@ -118,12 +124,20 @@ impl Panel {
         panel
     }
 
-    pub(crate) fn quit_confirmation() -> Self {
-        let mut panel = Self::new(
-            SAVE_AND_QUIT,
-            &["Your commander will be saved before Meridian closes."],
-        );
-        panel.footer = "Return Save and quit | Escape Cancel";
+    pub(crate) fn quit_confirmation(destroyed: bool) -> Self {
+        let (description, footer) = if destroyed {
+            (
+                "Your ship was destroyed. Quit will keep your previous save.",
+                "Q Keep previous save and quit | Escape Cancel",
+            )
+        } else {
+            (
+                "Your commander will be saved before Meridian closes.",
+                "Return Save and quit | Escape Cancel",
+            )
+        };
+        let mut panel = Self::new(quit_prompt_title(destroyed), &[description]);
+        panel.footer = footer;
         panel
     }
 
