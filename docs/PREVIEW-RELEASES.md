@@ -65,6 +65,8 @@ For the next preview and every stable release, include both audio provenance fil
 
 For an MBP-only Dev build, use [the local macOS build](DEVELOPMENT.md#local-macos-dev-builds).
 
+For a current Mac preview or stable package, set `CFBundleExecutable` to the signed `LaunchMeridian` executable. The launcher must start the separate `meridian-desktop` binary with `--save-dir` set to the release profile. Verify that starting the extracted app from Finder uses that profile.
+
 The macOS archive must contain a Developer ID Application signed app. Verify its extracted bundle with codesign; the publisher repeats that check. Notarization is specific to the submitted artifact. For Preview 8, verify the actual new accepted job and stapled ticket on the final downloaded app; an older acceptance cannot qualify new code. Historical agreement HTTP403 and status HTTP401 observations do not describe the completed Preview 8 submission. No unchanged retry or acceptance of legal terms is implied. Windows code-signing trust is separate from compilation; do not claim an unsigned binary is signed or that build tests establish native gameplay acceptance. No certificate purchase or paid service enrollment is automatic.
 
 The former v0.5 Mac archive was reassessed on 17 November: strict Developer ID verification passed, while Gatekeeper reported Unnotarized Developer ID and stapler found no ticket. Those historical results remain attached to that older artifact. Only its managed release and tag were removed after verified Preview 8 publication and a durable receipt; retained v0.7 and v0.6 archives/tags were not rewritten or re-signed. The new EMP acceptance does not retrospectively notarize older archives.

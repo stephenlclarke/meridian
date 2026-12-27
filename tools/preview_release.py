@@ -241,10 +241,10 @@ def verify_macos(archive, *, require_arm64=False, source_notices=None):
 def verify_macos_arm64(app):
     with (app / "Contents/Info.plist").open("rb") as stream:
         executable = plistlib.load(stream).get("CFBundleExecutable")
-    if not isinstance(executable, str) or executable in {"", ".", ".."} or Path(executable).name != executable:
-        raise ValueError("Stable macOS app has an invalid bundle executable name")
+    if executable != "LaunchMeridian":
+        raise ValueError("macOS release requires the separate LaunchMeridian bundle launcher")
     native = app / "Contents/MacOS"
-    for name in sorted({executable, "meridian-desktop"}):
+    for name in (executable, "meridian-desktop"):
         binary = native / name
         if binary.is_symlink() or not binary.is_file() or not binary.resolve().is_relative_to(app.resolve()):
             raise ValueError(f"macOS bundle executable has an invalid path: {name}")
@@ -252,6 +252,12 @@ def verify_macos_arm64(app):
             raise ValueError(f"macOS bundle file is not executable: {name}")
         if "arm64" not in run(LIPO, "-archs", str(binary)).split():
             raise ValueError(f"macOS executable requires arm64: {name}")
+    launcher = native / executable
+    game = native / "meridian-desktop"
+    if launcher.stat().st_size == game.stat().st_size and digest(launcher) == digest(game):
+        raise ValueError("macOS release launcher duplicates the game executable")
+    if b"--save-dir\0" not in launcher.read_bytes():
+        raise ValueError("macOS release launcher must pass an explicit save directory")
 
 
 def verify_downloads(tag, expected):

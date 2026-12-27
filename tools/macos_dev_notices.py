@@ -5,18 +5,18 @@ from pathlib import Path
 import shutil
 import subprocess
 
-from preview12_policy import _notice_location
+from preview12_policy import AUDIO_NOTICE_LOCATIONS, _notice_location
 from preview_release import required_macos_notice_sources
 
 
 def git_paths(root, *arguments):
-    recorded = subprocess.check_output(["git", "ls-files", "-z", *arguments], cwd=root)
+    recorded = subprocess.check_output(["git", *arguments], cwd=root)
     return {os.fsdecode(path) for path in recorded.split(b"\0") if path}
 
 
 def stage_notices(root, destination):
-    tracked = git_paths(root, "--cached")
-    new_fleet = git_paths(root, "--others", "--exclude-standard", "--", "assets/fleet")
+    tracked = git_paths(root, "ls-files", "-z", "--cached") | git_paths(root, "ls-tree", "-rz", "--name-only", "HEAD")
+    new_fleet = git_paths(root, "ls-files", "-z", "--others", "--exclude-standard", "--", "assets/fleet")
     inventory = {}
     for relative in tracked | new_fleet:
         notice = _notice_location(relative)
@@ -24,7 +24,7 @@ def stage_notices(root, destination):
             inventory[notice] = {"sourcePath": relative}
     dependency_notices = {relative for relative in tracked
                           if relative.startswith("crates/") and "/notices/" in relative}
-    required = sorted(required_macos_notice_sources(inventory) | dependency_notices)
+    required = sorted(required_macos_notice_sources(inventory) | dependency_notices | AUDIO_NOTICE_LOCATIONS.keys())
     for relative in required:
         path = root / relative
         if path.resolve() != path or not path.is_file():

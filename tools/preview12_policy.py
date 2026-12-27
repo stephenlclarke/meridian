@@ -485,6 +485,12 @@ def _git_bytes(*args):
     return subprocess.check_output(["git", *args])
 
 
+AUDIO_NOTICE_LOCATIONS = {
+    "crates/meridian-desktop/src/audio/source-provenance.json": "Original audio provenance/SOURCE-PROVENANCE.json",
+    "crates/meridian-desktop/src/audio/fixtures/manifest.json": "Original audio provenance/REFERENCE-WAVEFORMS.json",
+}
+
+
 def _notice_location(path):
     item = PurePosixPath(path)
     parts = item.parts
@@ -501,11 +507,7 @@ def _notice_location(path):
         return "LEGACY-REUSE.md"
     if path in {"integration/unwritten-route/LICENSE", "integration/unwritten-route/SOURCE.json"}:
         return f"Original Unwritten Route provenance/{item.name}"
-    if path == "crates/meridian-desktop/src/audio/source-provenance.json":
-        return "Original audio provenance/SOURCE-PROVENANCE.json"
-    if path == "crates/meridian-desktop/src/audio/fixtures/manifest.json":
-        return "Original audio provenance/REFERENCE-WAVEFORMS.json"
-    return None
+    return AUDIO_NOTICE_LOCATIONS.get(path)
 
 
 def _expected_source_notices(commit, *, include_dependencies=False):

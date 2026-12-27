@@ -608,7 +608,7 @@ class PublicationOrderTests(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(source)
             destination = root / "package/Notices"
-            recorded = ["\0".join((*tracked, ignored[0])).encode(), "\0".join(new_fleet).encode()]
+            recorded = ["\0".join(ignored[:1]).encode(), "\0".join(tracked).encode(), "\0".join(new_fleet).encode()]
             with patch("macos_dev_notices.subprocess.check_output", side_effect=recorded) as git:
                 stage_notices(root, destination)
                 self.assertEqual(git.call_args.args[0][-2:], ["--", "assets/fleet"])
@@ -625,6 +625,30 @@ class PublicationOrderTests(unittest.TestCase):
                     stage_notices(root, root / "incomplete/Notices")
                 self.assertFalse((root / "incomplete").exists())
                 (root / missing).write_text(missing)
+
+    def test_dev_notices_reject_staged_removal_of_mandatory_source_files(self):
+        audio = "crates/meridian-desktop/src/audio/source-provenance.json"
+        waveform = "crates/meridian-desktop/src/audio/fixtures/manifest.json"
+        dependency = "crates/meridian-missions/notices/example/LICENSE"
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            for source in ("Cargo.lock", "LICENSE", audio, waveform, dependency):
+                file_path = root / source
+                file_path.parent.mkdir(parents=True, exist_ok=True)
+                file_path.write_text(source)
+            git = ["git", "-C", str(root)]
+            subprocess.run([*git, "add", "--all"], check=True)
+            subprocess.run([*git, "-c", "user.name=Notice Test", "-c", "user.email=test@example.com",
+                            "commit", "-qm", "Track source notices", "--no-gpg-sign"], check=True)
+            for source in (audio, waveform, dependency):
+                subprocess.run([*git, "rm", "-q", "--", source], check=True)
+                with self.subTest(source=source), self.assertRaisesRegex(ValueError, source):
+                    stage_notices(root, root / "incomplete/Notices")
+                self.assertFalse((root / "incomplete").exists())
+                subprocess.run([*git, "restore", "--staged", "--worktree", "--", source], check=True)
+            stage_notices(root, root / "ready/Notices")
+            self.assertEqual((root / "ready/Notices" / audio).read_text(), audio)
 
     def test_active_stable_publisher_prevents_tag_and_draft_creation(self):
         events = self.exercise("stable-lock", channel="stable")
@@ -860,8 +884,8 @@ class SignatureAndPlanningTests(unittest.TestCase):
                         app = Path(args[-1]) / "Meridian.app/Contents"
                         (app / "MacOS").mkdir(parents=True)
                         (app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleExecutable": "LaunchMeridian"}))
-                        for name in executables:
-                            (app / "MacOS" / name).write_bytes(b"signed input")
+                        (app / "MacOS/LaunchMeridian").write_bytes(b"launcher\0--save-dir\0")
+                        (app / "MacOS/meridian-desktop").write_bytes(b"game")
                     if args[0] == release.LIPO:
                         return "x86_64" if Path(args[-1]).name == wrong else "x86_64 arm64"
                     return ""
@@ -878,6 +902,23 @@ class SignatureAndPlanningTests(unittest.TestCase):
                     else:
                         with self.assertRaisesRegex(ValueError, f"requires arm64: {wrong}"):
                             release.verify_macos(Path("qualified.zip"), require_arm64=True)
+
+    def test_macos_requires_the_separate_release_profile_launcher(self):
+        for executable, launcher, error in (
+            ("meridian-desktop", b"--save-dir\0", "separate LaunchMeridian"),
+            ("LaunchMeridian", b"game", "duplicates the game executable"),
+            ("LaunchMeridian", b"default profile launcher", "explicit save directory"),
+        ):
+            with self.subTest(executable=executable, launcher=launcher), tempfile.TemporaryDirectory() as directory:
+                app = Path(directory).resolve() / "Meridian.app"
+                native = app / "Contents/MacOS"
+                native.mkdir(parents=True)
+                (native.parent / "Info.plist").write_bytes(plistlib.dumps({"CFBundleExecutable": executable}))
+                for name, data in (("LaunchMeridian", launcher), ("meridian-desktop", b"game")):
+                    (native / name).write_bytes(data)
+                    (native / name).chmod(0o755)
+                with patch.object(release, "run", return_value="arm64"), self.assertRaisesRegex(ValueError, error):
+                    release.verify_macos_arm64(app)
 
     def test_exact_checks_require_one_successful_main_run_and_sonar(self):
         commit = "a" * 40
