@@ -45,7 +45,24 @@ PYTHON
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$root"
-target=${CARGO_TARGET_DIR:-"$root/target"}
+target=$(python3 - "${CARGO_TARGET_DIR:-"$root/target"}" <<'PYTHON'
+from pathlib import Path
+import subprocess
+import sys
+
+target = Path(sys.argv[1]).resolve()
+root = Path.cwd()
+if target == root:
+    sys.exit("The Dev build output directory cannot be the checkout root.")
+if target.is_relative_to(root):
+    relative = target.relative_to(root).as_posix() + "/"
+    ignored = subprocess.run(["git", "check-ignore", "-q", "--no-index", "--", relative], check=False)
+    tracked = subprocess.check_output(["git", "--literal-pathspecs", "ls-files", "-z", "--", relative])
+    if ignored.returncode or tracked:
+        sys.exit("Use an ignored build output directory or one outside the checkout.")
+print(target)
+PYTHON
+)
 commit=$(git rev-parse HEAD)
 source_status=$(git status --porcelain)
 source_before=$(source_fingerprint)

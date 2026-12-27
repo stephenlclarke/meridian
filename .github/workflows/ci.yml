@@ -267,7 +267,29 @@ jobs:
               exit 1
             fi
           done
-          python -B -m coverage combine --keep "${python_reports[@]}"
+          python -B - "${python_reports[@]}" <<'PYTHON'
+          import os
+          import sys
+          from coverage import CoverageData
+
+          output = CoverageData(os.environ["COVERAGE_FILE"])
+          output.erase()
+          combined = CoverageData(no_disk=True)
+          for report in sys.argv[1:]:
+              shard = CoverageData(report)
+              shard.read()
+              contributions = {
+                  path: set(shard.lines(path) or []) for path in shard.measured_files()
+              }
+              if not any(contributions.values()):
+                  raise SystemExit(f"No measured Python lines in {report}")
+              combined.update(shard)
+              for path, lines in contributions.items():
+                  if not lines.issubset(combined.lines(path) or []):
+                      raise SystemExit(f"Missing measured contribution from {report} for {path}")
+          output.update(combined)
+          output.write()
+          PYTHON
           python -B -m coverage xml -o coverage/python.xml
           python -B -m coverage report tools/measure_goshawk_surface_fit.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -110,7 +110,7 @@ Use `refs/heads/stable` to promote to stable. After the release branch's checks 
 
 ### Local macOS Dev builds
 
-Run `make dev-macos` on the Apple silicon MBP to build an ad hoc signed `Meridian Dev.app` ZIP from the current checkout. The archive and its checksum are printed under `target/meridian-dev/` by default. Run `make dev-macos-install` to install it in `~/Applications/Meridian Dev.app`.
+Run `make dev-macos` on the Apple silicon MBP to build an ad hoc signed `Meridian Dev.app` ZIP from the current checkout. The archive and its checksum are printed under `target/meridian-dev/` by default. A custom `CARGO_TARGET_DIR` must be outside the checkout or inside an ignored directory with no tracked files. Run `make dev-macos-install` to install it in `~/Applications/Meridian Dev.app`.
 
 The launcher uses `~/Library/Application Support/Meridian Dev` for saves. The bundle records the source SHA and marks local changes. Dev builds use the current checkout, so a feature branch can be played without promotion, GitHub Actions or a public release.
 
