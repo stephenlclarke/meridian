@@ -71,7 +71,7 @@ toolchain=$(python3 -c 'import tomllib; print(tomllib.load(open("rust-toolchain.
 version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
 revision=$commit
 if [[ "$source_before" == dirty:* ]]; then
-  revision="$revision (local changes)"
+  revision="$revision (local changes SHA-256: ${source_before#dirty:})"
 fi
 
 architecture=aarch64-apple-darwin
