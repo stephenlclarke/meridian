@@ -5,6 +5,7 @@ import contextlib
 import hashlib
 import io
 import json
+import platform
 import plistlib
 import stat
 import struct
@@ -285,9 +286,11 @@ class PublicationOrderTests(unittest.TestCase):
                         or (public_recovery and draft.get("draft") is False and not retrying
                             and failure != "public-matching-receipt")):
                     raise ValueError("download mismatch")
-            def signature(archive, *, require_arm64, source_notices):
+            def signature(archive, *, require_arm64, source_notices, release_profile):
                 self.assertTrue(require_arm64)
                 self.assertEqual(source_notices, NOTICE_SOURCE)
+                self.assertEqual(release_profile.parts[2], "Meridian Stable" if stable else "Meridian Preview")
+                self.assertTrue(release_profile.parent.name.endswith("-" + "a" * 40))
                 events.append(("signature-verified", archive))
                 if failure == "signature":
                     raise ValueError("invalid signature")
@@ -907,7 +910,6 @@ class SignatureAndPlanningTests(unittest.TestCase):
         for executable, launcher, error in (
             ("meridian-desktop", b"--save-dir\0", "separate LaunchMeridian"),
             ("LaunchMeridian", b"game", "duplicates the game executable"),
-            ("LaunchMeridian", b"default profile launcher", "explicit save directory"),
         ):
             with self.subTest(executable=executable, launcher=launcher), tempfile.TemporaryDirectory() as directory:
                 app = Path(directory).resolve() / "Meridian.app"
@@ -919,6 +921,29 @@ class SignatureAndPlanningTests(unittest.TestCase):
                     (native / name).chmod(0o755)
                 with patch.object(release, "run", return_value="arm64"), self.assertRaisesRegex(ValueError, error):
                     release.verify_macos_arm64(app)
+
+    @unittest.skipUnless(sys.platform == "darwin" and platform.machine() == "arm64", "requires Apple silicon macOS")
+    def test_macos_probe_rejects_an_older_release_profile(self):
+        tag = "v0.15.0-preview.1"
+        previous = release.macos_release_profile(tag, "a" * 40)
+        candidate = release.macos_release_profile(tag, "b" * 40)
+        code = f'''#include <stdio.h>
+            #include <stdlib.h>
+            #include <unistd.h>
+            int main(void) {{
+                char profile[4096];
+                snprintf(profile, sizeof profile, "%s/%s", getenv("HOME"), {json.dumps(str(previous))});
+                execl("./meridian-desktop", "meridian-desktop", "--save-dir", profile, (char *)NULL);
+                return 1;
+            }}
+        '''
+        with tempfile.TemporaryDirectory() as directory:
+            launcher = Path(directory) / "LaunchMeridian"
+            subprocess.run(["/usr/bin/clang", "-arch", "arm64", "-xc", "-", "-o", str(launcher)],
+                           check=True, input=code.encode())
+            release.verify_macos_launch_profile(launcher, previous)
+            with self.assertRaisesRegex(ValueError, "required release save directory"):
+                release.verify_macos_launch_profile(launcher, candidate)
 
     def test_exact_checks_require_one_successful_main_run_and_sonar(self):
         commit = "a" * 40

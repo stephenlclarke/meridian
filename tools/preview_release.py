@@ -213,7 +213,7 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def verify_macos(archive, *, require_arm64=False, source_notices=None):
+def verify_macos(archive, *, require_arm64=False, source_notices=None, release_profile=None):
     if source_notices is not None:
         with ZipFile(archive) as bundle:
             reject_private_archive_members(bundle)
@@ -236,6 +236,8 @@ def verify_macos(archive, *, require_arm64=False, source_notices=None):
             verify_macos_arm64(app)
         if source_notices is not None:
             verify_macos_source_notices(app, *source_notices)
+        if release_profile is not None:
+            verify_macos_launch_profile(app / "Contents/MacOS/LaunchMeridian", release_profile)
 
 
 def verify_macos_arm64(app):
@@ -256,8 +258,49 @@ def verify_macos_arm64(app):
     game = native / "meridian-desktop"
     if launcher.stat().st_size == game.stat().st_size and digest(launcher) == digest(game):
         raise ValueError("macOS release launcher duplicates the game executable")
-    if b"--save-dir\0" not in launcher.read_bytes():
-        raise ValueError("macOS release launcher must pass an explicit save directory")
+
+
+def macos_release_profile(tag, commit):
+    channel_folder = "Meridian Preview" if TAG.fullmatch(tag) else "Meridian Stable"
+    return Path("Library/Application Support") / channel_folder / f"{tag}-{source_commit(commit)}" / "saves"
+
+
+def verify_macos_launch_profile(launcher, relative_profile):
+    # Run only the verified launcher. A native stub records what it would pass to the game.
+    with tempfile.TemporaryDirectory(prefix="meridian-release-launcher-") as directory:
+        root = Path(directory).resolve()
+        probe = root / "LaunchMeridian"
+        game = root / "meridian-desktop"
+        home = root / "profile"
+        home.mkdir()
+        shutil.copy2(launcher, probe)
+        # A copied executable no longer has its Developer ID bundle. Sign the disposable copy.
+        run(CODESIGN, "--remove-signature", str(probe))
+        run(CODESIGN, "--force", "--sign", "-", str(probe))
+        subprocess.run(["/usr/bin/clang", "-arch", "arm64", "-xc", "-", "-o", str(game)], check=True, input=b"""
+            #include <stdio.h>
+            int main(int argc, char **argv) {
+                for (int i = 1; i < argc; i++) {
+                    fputs(argv[i], stdout);
+                    fputc(0, stdout);
+                }
+                return 0;
+            }
+        """)
+        quoted = {name: json.dumps(str(path), ensure_ascii=False)
+                  for name, path in (("root", root), ("probe", probe), ("game", game))}
+        sandbox = f'''(version 1) (allow default)
+            (deny file-write*) (deny network*) (deny process-fork)
+            (deny file-read* (subpath "/Users") (subpath "/Volumes")
+                             (subpath "/private/tmp") (subpath "/private/var/folders"))
+            (allow file-read* (subpath {quoted['root']}))
+            (deny process-exec)
+            (allow process-exec (literal {quoted['probe']}) (literal {quoted['game']}))'''
+        expected = b"--save-dir\0" + os.fsencode(home / relative_profile) + b"\0"
+        result = subprocess.run(["/usr/bin/sandbox-exec", "-p", sandbox, str(probe)],
+                                cwd=root, env={"HOME": str(home)}, capture_output=True, timeout=10, check=False)
+        if result.returncode or result.stdout != expected:
+            raise ValueError(f"macOS launcher did not select the required release save directory: {relative_profile}")
 
 
 def verify_downloads(tag, expected):
@@ -625,7 +668,8 @@ def publish_package(commit, tag, channel, files, *, published=None):
             verify_build_receipts(archives, commit, tree, expected)
             source = commit, tree, preview12_policy._expected_source_notices(commit, include_dependencies=True)
             verify_windows_archive(archives[1], *source)
-            verify_macos(archives[0], require_arm64=True, source_notices=source)
+            verify_macos(archives[0], require_arm64=True, source_notices=source,
+                         release_profile=macos_release_profile(tag, commit))
         if approved_archives is not None and expected != approved_archives:
             raise ValueError("Preview 12 archive changed after independent approval")
         checksums, metadata, full_notes = write_metadata(Path(temporary), tag, commit, expected, content)

@@ -11,6 +11,12 @@ archive=target/meridian-dev/Meridian-Dev-Coverage.zip
 work=
 snapshot=
 root=$(pwd -P)
+commit=$(git rev-parse HEAD)
+
+if ! cmp -s "${BASH_SOURCE[0]}" <(git show "$commit:.github/scripts/macos_quality.sh"); then
+  printf '%s\n' 'The Mac quality harness must match the committed script.' >&2
+  exit 1
+fi
 
 validate_paths() {
   "$python" -B - "$root" "$@" <<'PYTHON'
@@ -92,7 +98,7 @@ PYTHON
 
 case "$mode" in
   sonar)
-    revision=$(git rev-parse HEAD)
+    revision=$commit
     if [[ "$(git symbolic-ref -q HEAD)" != refs/heads/main || -n "$(git status --porcelain --untracked-files=all)" ]]; then
       printf '%s\n' 'Sonar publication requires a clean checkout of main.' >&2
       exit 1
@@ -133,7 +139,6 @@ case "$mode" in
 esac
 
 rm -f "$revision_file" "$manifest"
-commit=$(git rev-parse HEAD)
 if [[ "$mode" == check ]]; then
   prepare_snapshot "$commit"
   export CARGO_TARGET_DIR="$root/target/meridian-dev-quality"
