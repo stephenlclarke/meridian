@@ -1,5 +1,5 @@
 //! Callback decisions exercised without an event loop, window, GPU or private player save.
-use super::{App, FrameAdvance, QuitRecovery, step_frame};
+use super::{App, ConfirmedQuit, FrameAdvance, QuitRecovery, step_frame};
 use crate::{
     docked_screens as ui,
     profile::tests::{TestDirectory, open},
@@ -32,6 +32,75 @@ fn launched(app: &mut App) {
         assert_eq!(app.advance_frame(true, 1), FrameAdvance::Continue(None));
     }
     assert_eq!(app.game.world.snapshot().mode, FlightMode::Flight);
+}
+
+#[test]
+fn quit_confirmation_cancels_without_saving_and_return_commits_for_cold_continue() {
+    use winit::keyboard::ModifiersState;
+
+    for in_flight in [false, true] {
+        let directory = TestDirectory::new();
+        let mut app = app(&directory);
+        ok(app.game.save());
+        let slot = directory.0.join("commander.meridian");
+        let previous_save = ok(std::fs::read(&slot));
+        if in_flight {
+            launched(&mut app);
+        }
+        let mode = if in_flight {
+            FlightMode::Flight
+        } else {
+            FlightMode::Docked
+        };
+        app.paused = !in_flight;
+        let snapshot = app.game.world.snapshot();
+
+        app.open_quit_confirmation();
+        assert!(app.modal_open() && !app.simulation_active());
+        assert!(app.frame_title(false, mode).ends_with(" | Save and quit?"));
+        assert_eq!(
+            key(&mut app, KeyCode::Escape, ElementState::Pressed, true, None),
+            None
+        );
+        assert_eq!(
+            key(&mut app, KeyCode::Enter, ElementState::Pressed, true, None),
+            None
+        );
+        assert!(app.quit_confirmation);
+        assert!(app.consume_synthetic_fire_input(
+            PhysicalKey::Code(KeyCode::KeyZ),
+            ElementState::Pressed,
+            true
+        ));
+        assert!(app.replayed_fire_down);
+        assert_eq!(
+            key(&mut app, KeyCode::KeyZ, ElementState::Released, false, None),
+            None
+        );
+        assert!(!app.replayed_fire_down);
+        assert_eq!(app.quit_confirmation_key(KeyCode::Escape), None);
+        assert!(!app.modal_open() && app.paused != in_flight);
+        assert_eq!(app.game.world.snapshot(), snapshot);
+        assert_eq!(ok(std::fs::read(&slot)), previous_save);
+
+        app.open_quit_confirmation();
+        app.modifiers = ModifiersState::CONTROL;
+        assert_eq!(app.quit_confirmation_key(KeyCode::Enter), None);
+        assert!(app.quit_confirmation);
+        app.modifiers = ModifiersState::empty();
+        assert_eq!(
+            app.quit_confirmation_key(KeyCode::Enter),
+            Some(ConfirmedQuit::Save)
+        );
+        assert!(!app.modal_open());
+        assert!(app.save_for_quit());
+        drop(app);
+
+        let mut continued = open(&directory.0);
+        ok(continued.continue_saved());
+        assert_eq!(continued.world.snapshot(), snapshot);
+        assert_eq!(continued.world.snapshot().mode, mode);
+    }
 }
 
 #[test]
@@ -148,6 +217,23 @@ fn actual_solar_destruction_freezes_catchup_keeps_hud_and_requires_explicit_reco
         app.frame_title(false, terminal_snapshot.mode)
             .contains("DESTROYED | STOPPED")
     );
+    app.open_quit_confirmation();
+    assert!(
+        app.frame_title(false, terminal_snapshot.mode)
+            .ends_with(" | Quit and keep previous save?")
+    );
+    assert_eq!(app.quit_confirmation_key(KeyCode::Enter), None);
+    assert!(app.quit_confirmation);
+    assert_eq!(
+        key(&mut app, KeyCode::KeyQ, ElementState::Pressed, true, None),
+        None
+    );
+    assert_eq!(
+        app.quit_confirmation_key(KeyCode::KeyQ),
+        Some(ConfirmedQuit::KeepPreviousSave)
+    );
+    assert!(!app.modal_open());
+    assert_eq!(ok(std::fs::read(&slot)), durable);
 
     // The core rejects a post-death tick by design; the host never treats that
     // terminal state as a process-fatal error, even with stale held controls.

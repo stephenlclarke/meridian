@@ -447,7 +447,7 @@ fn normal_docked_launch_and_all_flight_views_keep_critical_rows_visible_at_minim
                 "Shift+2 Cancel",
                 "Ctrl+S Save",
                 "Ctrl+R Reload",
-                "Escape Save/Quit",
+                "Escape Quit menu",
             ] {
                 assert!(text.contains(control), "Missing help control {control}");
             }

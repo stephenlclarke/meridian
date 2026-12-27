@@ -736,7 +736,7 @@ fn session_review_help_uses_b_cancel_and_escape_first_only_dismisses_help() {
         panel
             .lines
             .iter()
-            .any(|line| line == "After help: B cancels; Escape saves and quits")
+            .any(|line| line == "After help: B cancels the review; Escape opens the Quit menu")
     );
     assert!(
         !panel

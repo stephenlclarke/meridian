@@ -7,6 +7,13 @@ pub(crate) const CHARTER_INQUIRY: &str = "Orbital charter desk";
 pub(crate) const WAYFARER_INDUCTION: &str = "Wayfarer induction";
 pub(crate) const FLIGHT_STATUS: &str = "Flight status";
 pub(crate) const FLIGHT_CONTROLS: &str = "Flight controls";
+pub(crate) fn quit_prompt_title(destroyed: bool) -> &'static str {
+    if destroyed {
+        "Quit and keep previous save?"
+    } else {
+        "Save and quit?"
+    }
+}
 
 pub const MAX_LINES: usize = 18;
 pub const MAX_COLUMNS: usize = 78;
@@ -114,6 +121,23 @@ impl Panel {
         } else {
             "Enter Request mandate | Escape Cancel"
         };
+        panel
+    }
+
+    pub(crate) fn quit_confirmation(destroyed: bool) -> Self {
+        let (description, footer) = if destroyed {
+            (
+                "Your ship was destroyed. Quit will keep your previous save.",
+                "Q Keep previous save and quit | Escape Cancel",
+            )
+        } else {
+            (
+                "Your commander will be saved before Meridian closes.",
+                "Return Save and quit | Escape Cancel",
+            )
+        };
+        let mut panel = Self::new(quit_prompt_title(destroyed), &[description]);
+        panel.footer = footer;
         panel
     }
 
@@ -253,7 +277,7 @@ impl Panel {
             "Commander details",
             &[
                 "Shift+J Clue Journal",
-                "Ctrl+S Save | Ctrl+R Reload | Ctrl+Enter Fullscreen | Escape Save/Quit",
+                "Ctrl+S Save | Ctrl+R Reload | Ctrl+Enter Fullscreen | Escape Quit menu",
             ],
         );
         if has_berth {
@@ -345,7 +369,7 @@ impl Panel {
                 "Shift+M Rock/ore | Shift+V Wreck cargo | Fit core + matching targeting module",
                 "Basic aligns | Advanced approaches | Docking+nav docks | Specialists auto-work",
                 "I Mission details | Shift+I Target details | Shift+3 Gunnery | 7 Trade goal",
-                "Ctrl+S Save | Ctrl+R Reload | Ctrl+Enter Fullscreen | Escape Save/Quit",
+                "Ctrl+S Save | Ctrl+R Reload | Ctrl+Enter Fullscreen | Escape Quit menu",
             ],
         );
         panel.lines.insert(
@@ -362,7 +386,10 @@ impl Panel {
             ),
         );
         panel.footer = "I Flight status | Escape / H / ? Close help";
-        panel.review(review, "After help: B cancels; Escape saves and quits");
+        panel.review(
+            review,
+            "After help: B cancels the review; Escape opens the Quit menu",
+        );
         // The host app appends the audio control; reserve that row as well as title/footer.
         if panel.lines.len() < MAX_LINES - 3 {
             panel
@@ -384,11 +411,14 @@ impl Panel {
                 "Shift+5 Close practice | Shift+4 Reception | Shift+3 Practice review",
                 "Shift+6/7/8 Defensive flight review/close/course",
                 "7 Trade goal | R from goal to review | 6 Review cancellation",
-                "Ctrl+S Save | Ctrl+R Reload | Ctrl+Enter Fullscreen | Escape Save/Quit",
+                "Ctrl+S Save | Ctrl+R Reload | Ctrl+Enter Fullscreen | Escape Quit menu",
             ],
         );
         panel.navigation();
-        panel.review(review, "After help: B cancels; Escape saves and quits");
+        panel.review(
+            review,
+            "After help: B cancels the review; Escape opens the Quit menu",
+        );
         panel
     }
 

@@ -68,7 +68,10 @@ These controls describe the current source build. In a downloaded preview, press
 | `Ctrl+S` / `Ctrl+R` | Save / reload the current save. |
 | `Ctrl+Enter` | Toggle fullscreen. |
 | `Ctrl+Shift+M` | Toggle sound for this session. |
-| `Esc` in flight or close window | Save and exit. The app stays open if the save fails. |
+| `Esc` with a commander | Go back in screens and overlays. From the cockpit or Commander Details, open **Save and quit?**. |
+| `Return` / `Esc` at the quit prompt | Save and quit / return to the previous screen. A save failure keeps the app open. |
+| `Q` at the quit prompt after destruction | Quit and keep the previous save. |
+| Close window | Save and exit. A save failure keeps the app open. |
 
 #### At a station
 
