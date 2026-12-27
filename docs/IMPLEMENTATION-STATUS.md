@@ -1,5 +1,7 @@
 # Implementation and validation status
 
+The flight layout uses the arrow keys for pitch and roll, comma and period for thrust, slash to brake and Space to fire or work. W selects the tool or weapon. Tab, F and T cycle scanner contacts, assistance and missile states. With no route or destination, J makes a checked 3 km local jump. [Flight controls](../README.md#in-flight) · [Local jump rules](WORLD-NAVIGATION.md#short-jump-within-a-system)
+
 The [local-first CI commands](DEVELOPMENT.md#local-first-ci) run the MacBook checks and Linux X11 coverage from a committed checkout. Native Windows qualification remains on the Dell.
 
 Main CI can reuse passing PR checks when the tested Git tree matches the merged tree and the original coverage artifact verifies. Sonar analyses the exact main commit. The [CI guide](DEVELOPMENT.md#local-first-ci) describes the fallback checks.
@@ -20,9 +22,9 @@ At a station, open **Ctrl+Shift+X** and confirm **Activate / refit Medusa at max
 
 ## Front Mining Laser combat control
 
-The desktop maps Shift+Z to the fitted front Mining Laser's combat command.
-Plain Z keeps its mining and contextual work controls. The callback test covers
-both routes with the same purchased item. Native validation is pending.
+Press **W** to switch between the fitted weapon and contextual tools. Hold
+**Space** to use the selected mode. The same purchased Mining Laser can fire in
+combat and mine asteroids. Clear any automatic mining target before you fire.
 
 ## Terminal resource replay
 
@@ -112,7 +114,7 @@ The scanner development branch adds distance-ordered Tab selection and manual de
 
 The [automatic work candidate](AUTOMATIC-WORK.md) uses the existing targets and fitted tools for approach, mining and salvage. Tab starts work with the required equipment. Delete clears the selection. Manual steering takes over while keeping the scanner mark. The target panel reports the current World operation. Dell passed the earned mining and cold Continue test at `200c0289`. The corrected earned salvage approach on Dell at `63fb125c` recovered all nine cargo units and preserved them through Continue. Combined native acceptance remains open.
 
-In flight, **Shift+R** previews routes supported by the fitted navigation computer. Confirm a route to save it before using **J** to jump. **Y** reads the fitted energy system, charge, capacity and recharge rate. [Flight controls](EQUIPMENT-PLAYABLE.md#plot-a-route-in-flight)
+In flight, **R** previews routes supported by the fitted navigation computer. Confirm a route to save it before using **J** to jump. **Y** reads the fitted energy system, charge, capacity and recharge rate. [Flight controls](EQUIPMENT-PLAYABLE.md#plot-a-route-in-flight)
 
 The equipment development branch adds **Shift+F** to choose orientation-only scanner assistance. With a targeting core fitted, the computer faces the selected contact while the pilot controls speed, tools and docking. Gameplay and desktop checks cover the control. Native qualification is pending.
 

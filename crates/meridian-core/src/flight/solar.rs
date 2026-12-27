@@ -9,7 +9,7 @@ use crate::{
 use std::sync::Arc;
 
 mod history;
-pub(super) use history::replay_launch_step;
+pub(super) use history::{local_jump_in_travel_envelope, replay_launch_step};
 #[derive(Clone, Copy)]
 pub(in crate::flight) enum LegacyStop {
     CharterFixture,
@@ -27,7 +27,7 @@ const NOSE_THRESHOLD: f64 = 0.8;
 const MAX_RUN_STEPS: u16 = 600;
 const RUNS_PER_CHUNK: usize = 64;
 const RECEIPTS_PER_CHUNK: usize = 256;
-const NPC_STOPS_PER_CHUNK: usize = 16;
+const TRAFFIC_WITNESSES_PER_CHUNK: usize = 16;
 
 /// Immutable completed chunks are shared across prospective flight steps. Only the
 /// current, fixed-size tail is cloned for a normal append or held-control extension.
@@ -137,6 +137,7 @@ impl From<Snapshot> for MotionFrame {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum Motion {
     Active(FlightInput),
+    LocalJump,
     Stopped { input: FlightInput, kind: StopKind },
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -161,6 +162,12 @@ impl MotionFrame {
         motion: Motion,
         hull: impl Into<super::FlightDynamics>,
     ) -> Option<Self> {
+        if motion == Motion::LocalJump {
+            return Some(Self {
+                position: super::local_jump::destination(self.position, self.orientation),
+                ..self
+            });
+        }
         let Motion::Active(input) = motion else {
             return Some(Self { speed: 0.0, ..self });
         };
@@ -218,12 +225,13 @@ impl Motion {
     fn input(self) -> FlightInput {
         match self {
             Self::Active(input) | Self::Stopped { input, .. } => input,
+            Self::LocalJump => FlightInput::default(),
         }
     }
     fn refusal(self) -> Option<super::MotionRefusal> {
         use super::MotionRefusal;
         match self {
-            Self::Active(_) => None,
+            Self::Active(_) | Self::LocalJump => None,
             Self::Stopped { kind, .. } => Some(match kind {
                 StopKind::Celestial => MotionRefusal::CelestialContact,
                 StopKind::Traffic
@@ -340,7 +348,7 @@ pub(super) struct Receipt {
     pub(super) added: u16,
 }
 #[derive(Debug, Clone, PartialEq)]
-struct NpcRefusal {
+struct TrafficWitness {
     clock: u64,
     scene: crate::traffic::MissileScene,
 }
@@ -355,7 +363,7 @@ struct Last {
 pub(super) struct State {
     runs: ChunkLog<Run, RUNS_PER_CHUNK>,
     receipts: ChunkLog<Receipt, RECEIPTS_PER_CHUNK>,
-    npc_refusals: ChunkLog<NpcRefusal, NPC_STOPS_PER_CHUNK>,
+    traffic_witnesses: ChunkLog<TrafficWitness, TRAFFIC_WITNESSES_PER_CHUNK>,
     last: Option<Last>,
     legacy_origin: Option<Anchor>,
     legacy_format: bool,
@@ -552,12 +560,13 @@ impl State {
         state.legacy_format = false;
         if matches!(
             motion,
-            Motion::Stopped {
-                kind: StopKind::Traffic,
-                ..
-            }
+            Motion::LocalJump
+                | Motion::Stopped {
+                    kind: StopKind::Traffic,
+                    ..
+                }
         ) {
-            state.npc_refusals.push(NpcRefusal {
+            state.traffic_witnesses.push(TrafficWitness {
                 clock: opening.clock,
                 scene: world.traffic.missile_scene(
                     nav.system,

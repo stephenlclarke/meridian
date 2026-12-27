@@ -58,6 +58,7 @@ pub enum Action {
     BuySelected,
     SellSelected,
     Jump,
+    LocalJump,
     Launch,
 }
 
@@ -571,6 +572,13 @@ impl Session {
                     .map(|_| "Jump spooling. Fuel debits on arrival.".into())
                     .map_err(|e| e.to_string())
             }
+            Action::LocalJump => {
+                self.invalidate();
+                world
+                    .request_local_jump(world.snapshot().tick)
+                    .map(|_| "Local jump complete | 3 km ahead".into())
+                    .map_err(str::to_owned)
+            }
             Action::Launch => {
                 self.invalidate();
                 world
@@ -922,7 +930,7 @@ impl Session {
             && let Some(resources) = world.flight_resources_snapshot()
         {
             lines.push(format!(
-                "Z FIRE {} {} | ENERGY {}.{:02} | HEAT {}.{} | COOLDOWN {} TICKS",
+                "SPACE FIRE {} {} | ENERGY {}.{:02} | HEAT {}.{} | COOLDOWN {} TICKS",
                 crate::flight_lesson::view_name(world.selected_laser_view()),
                 laser.weapon.label(),
                 resources.energy_hundredths / 100,
@@ -1181,12 +1189,15 @@ fn practice_line(world: &World) -> Option<String> {
             PracticeStatus::Consented => "PRACTICE ACCEPTED | L LAUNCH".into(),
             PracticeStatus::Failed => "PRACTICE FAILED | ORDINARY TARGET HIT".into(),
             PracticeStatus::Active if practice.first_hits < 3 => {
-                format!("PRACTICE BEACONS HIT {}/3 | Z FIRE", practice.first_hits)
+                format!(
+                    "PRACTICE BEACONS HIT {}/3 | SPACE FIRE",
+                    practice.first_hits
+                )
             }
             PracticeStatus::Active => match reception {
                 Some(state) if state.ready => "CEASEFIRE COMPLETE | DOCK AT AVENOR".into(),
                 Some(state) => format!(
-                    "CEASEFIRE {:.2} / {:.2} SEC | KEEP Z RELEASED",
+                    "CEASEFIRE {:.2} / {:.2} SEC | KEEP SPACE RELEASED",
                     f32::from(state.quiet_ticks) / 60.0,
                     f32::from(PRACTICE_QUIET_TICKS) / 60.0,
                 ),

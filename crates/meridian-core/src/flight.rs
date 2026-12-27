@@ -11,6 +11,7 @@ pub use ecm::{
 };
 mod celestial;
 mod custody_rescue;
+mod local_jump;
 pub use custody_rescue::RescueBody;
 mod medusa_preview;
 use medusa_preview::FlightDynamics;

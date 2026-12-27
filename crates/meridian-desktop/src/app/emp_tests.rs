@@ -244,8 +244,8 @@ fn emp_input_is_physical_tick_bound_and_help_focus_pause_never_replay_a_held_key
     }
     let before = ok(a.game.world.save_bytes());
     assert_eq!(
-        key(&mut a, KeyCode::KeyU, ElementState::Pressed),
-        Some(KeyCode::KeyU)
+        key(&mut a, KeyCode::KeyE, ElementState::Pressed),
+        Some(KeyCode::KeyE)
     );
     assert_eq!(a.advance_frame(true, 0), FrameAdvance::Continue(None));
     assert_eq!(ok(a.game.world.save_bytes()), before);
@@ -259,7 +259,7 @@ fn emp_input_is_physical_tick_bound_and_help_focus_pause_never_replay_a_held_key
     );
     assert_eq!(key(&mut a, KeyCode::KeyH, ElementState::Pressed), None);
     assert!(a.help.is_some());
-    assert!(!a.keys.contains(&KeyCode::KeyU));
+    assert!(!a.keys.contains(&KeyCode::KeyE));
     let paused = ok(a.game.world.save_bytes());
     assert_eq!(a.advance_frame(true, 600), FrameAdvance::Continue(None));
     assert_eq!(ok(a.game.world.save_bytes()), paused);
@@ -276,7 +276,7 @@ fn emp_input_is_physical_tick_bound_and_help_focus_pause_never_replay_a_held_key
         crate::help::Panel::flight(None, None)
             .lines
             .iter()
-            .any(|l| l.contains("Hold U 10 seconds"))
+            .any(|l| l.contains("Hold E 10 seconds"))
     );
 }
 #[test]
@@ -375,8 +375,8 @@ fn actual_recent_attacker_charge_uses_six_hundred_host_ticks_and_never_retries_w
     let mut a = app(&d, 12001);
     let target = recent_attacker(&mut a);
     assert_eq!(
-        key(&mut a, KeyCode::KeyU, ElementState::Pressed),
-        Some(KeyCode::KeyU)
+        key(&mut a, KeyCode::KeyE, ElementState::Pressed),
+        Some(KeyCode::KeyE)
     );
     let mut charging = false;
     for _ in 0..1200 {
@@ -424,7 +424,7 @@ fn actual_recent_attacker_charge_uses_six_hundred_host_ticks_and_never_retries_w
     assert!(hud.contains(if terminal.charge_release.is_some() {
         "PULSE RELEASED"
     } else {
-        "REFUSED; RELEASE U"
+        "REFUSED; RELEASE E"
     }));
     advance(&mut a, 10);
     assert_eq!(

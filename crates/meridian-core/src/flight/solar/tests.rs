@@ -574,6 +574,30 @@ fn return_to_corona(world: &mut World) {
 }
 
 #[test]
+fn local_jump_after_solar_exposure_requires_its_traffic_witness_on_continue() {
+    let mut world = World::new_commander(18319).unwrap();
+    solar_approach(&mut world);
+    leave_corona(&mut world);
+    assert!(ratio(&world) > THERMAL_LIMIT);
+    let before = world.snapshot();
+    world.request_local_jump(before.tick).unwrap();
+    let after = world.snapshot();
+    assert_eq!(world.solar.runs.last().unwrap().motion, Motion::LocalJump);
+    let saved = world.save_bytes().unwrap();
+    assert_eq!(World::from_save_bytes(&saved).unwrap().snapshot(), after);
+
+    let mut forged = World::from_save_bytes(&saved).unwrap();
+    let witness_count = forged.solar.traffic_witnesses.iter().count();
+    forged.solar.traffic_witnesses.remove(witness_count - 1);
+    assert!(
+        world
+            .restore_bytes(&forged.unchecked_test_save().unwrap())
+            .is_err()
+    );
+    assert_eq!(world.save_bytes().unwrap(), saved);
+}
+
+#[test]
 fn chunked_history_crosses_old_limit_and_repeated_same_commander_scooping_remains_live() {
     let mut world = World::new_commander(18303).unwrap();
     secret(&mut world, XyzzyAction::Enter);
@@ -869,14 +893,14 @@ fn actual_npc_scene_proves_only_the_bound_attempted_sweep_and_witness_codec() {
         clock: world.combat.physical_tick(),
         frame,
     };
-    let witness = NpcRefusal {
+    let witness = TrafficWitness {
         clock: opening.clock,
         scene,
     };
     let mut writer = Writer::new();
     witness.encode(&mut writer).unwrap();
     let mut reader = Reader::new(&writer.bytes);
-    assert_eq!(NpcRefusal::decode(&mut reader).unwrap(), witness);
+    assert_eq!(TrafficWitness::decode(&mut reader).unwrap(), witness);
     assert!(reader.finished());
     let motion = Motion::Stopped {
         input: FlightInput::default(),

@@ -58,7 +58,7 @@ constraints, and launch/tick chronology. Version 3 and earlier saves are
 refused atomically. The desktop holds the short-lived beam presentation
 outside the save.
 
-Hold **Z** during flight to fire. The desktop samples the held trigger after
+Hold **Space** during flight to fire. The desktop samples the held trigger after
 successful fixed steps, clears it with the existing focus and pause input
 reset, and suppresses it during jump spool. The flight HUD displays energy,
 heat and cooldown. The existing depth-tested scene draws a short ribbon from

@@ -31,10 +31,10 @@ These profiles keep energy capacity 380. Recharge is 7, 14, 21 or 28 hundredths 
 
 ## One resource journal and actual contacts
 
-With a Mining Laser fitted to the selected front mount, hold **Shift+Z** to fire
-it in combat. Use **Z** for mining and contextual work. Both actions use the
-same fitted item, energy pool and cooldown. Press **Delete** to release an
-automatic mining target before using the combat chord.
+With a Mining Laser fitted to the selected front mount, press **W** to select
+the weapon and hold **Space** to fire in combat. Press **W** again to return to
+mining and contextual work. Both modes use the same fitted item, energy pool
+and cooldown. Clear any automatic mining target before you fire.
 
 The accepted NPC player's resource journal remains the only player-pool history. Its entries stay nine bytes: physical clock plus kind. Existing Berth/Pulse tags stay 0/1; new ordinary laser spends use tags 3 through 6. Mining work tags 32 through 43 are reserved for MC1's genuine sealed strokes and are not accepted by an empty or successful `None` adapter.
 
