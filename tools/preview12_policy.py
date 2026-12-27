@@ -510,7 +510,7 @@ def _notice_location(path):
     return AUDIO_NOTICE_LOCATIONS.get(path)
 
 
-def _expected_source_notices(commit, *, include_dependencies=False):
+def _expected_source_notices(commit, *, modern_release=False):
     """Derive every current notice/provenance path and byte pin from protected Git blobs."""
     _hex(commit, 40)
     result = {}
@@ -520,8 +520,8 @@ def _expected_source_notices(commit, *, include_dependencies=False):
         path = raw_path.decode()
         destination = _notice_location(path)
         parts = PurePosixPath(path).parts
-        if include_dependencies and parts[:3] in {("crates", "meridian-missions", "notices"),
-                                                   ("crates", "meridian-mission-content", "notices")}:
+        if modern_release and parts[:3] in {("crates", "meridian-missions", "notices"),
+                                            ("crates", "meridian-mission-content", "notices")}:
             # Keep Windows extraction paths short, even for deeply nested upstream files.
             path_id = hashlib.sha256(raw_path).hexdigest()[:16]
             destination = f"Dependency provenance/{path_id}-{parts[-1]}"
@@ -532,6 +532,10 @@ def _expected_source_notices(commit, *, include_dependencies=False):
         data = _git_bytes("cat-file", "blob", _hex(blob, 40))
         result[destination] = {"sourcePath": path, "commit": commit, "blob": blob,
                                "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "mode": 0o644}
+    if modern_release:
+        missing = sorted(path for path, name in AUDIO_NOTICE_LOCATIONS.items() if name not in result)
+        if missing:
+            raise ValueError(f"Promoted Git tree lacks audio provenance: {', '.join(missing)}")
     hulls = {name.split("/")[1] for name in result if name.startswith("Fleet provenance/")}
     if not result or any(f"Fleet provenance/{hull}/LICENSE" not in result for hull in hulls):
         raise ValueError("Incomplete current source notice inventory in protected Git tree")

@@ -299,10 +299,16 @@ def verify_macos_launch_profile(launcher, relative_profile):
             (deny process-exec)
             (allow process-exec (literal {quoted['probe']}) (literal {quoted['game']}))'''
         expected = b"--save-dir\0" + os.fsencode(home / relative_profile) + b"\0"
-        result = subprocess.run(["/usr/bin/sandbox-exec", "-p", sandbox, str(probe)],
-                                cwd=working_directory, env={"HOME": str(home)}, capture_output=True,
-                                timeout=10, check=False)
-        if result.returncode or result.stdout != expected:
+        try:
+            result = subprocess.run(["/usr/bin/sandbox-exec", "-p", sandbox, str(probe)],
+                                    cwd=working_directory, env={"HOME": str(home)}, capture_output=True,
+                                    timeout=10, check=False)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise ValueError(f"Could not run the isolated macOS launcher probe: {error}") from error
+        if result.returncode:
+            diagnostic = result.stderr[:400].decode(errors="replace").strip()
+            raise ValueError(f"Isolated macOS launcher probe failed (exit {result.returncode}): {diagnostic!r}")
+        if result.stdout != expected:
             raise ValueError(f"macOS launcher did not select the required release save directory: {relative_profile}")
 
 
@@ -669,7 +675,7 @@ def publish_package(commit, tag, channel, files, *, published=None):
         if tag != preview12_policy.TAG:
             tree = source_commit(run("git", "rev-parse", f"{commit}^{{tree}}"))
             verify_build_receipts(archives, commit, tree, expected)
-            source = commit, tree, preview12_policy._expected_source_notices(commit, include_dependencies=True)
+            source = commit, tree, preview12_policy._expected_source_notices(commit, modern_release=True)
             verify_windows_archive(archives[1], *source)
             verify_macos(archives[0], require_arm64=True, source_notices=source,
                          release_profile=macos_release_profile(tag, commit))
