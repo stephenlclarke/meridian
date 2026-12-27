@@ -87,8 +87,9 @@ Wait for the active job to finish and stop the LaunchAgent before updating Tart.
 ### Batch integration
 
 1. Start the local integration branch at the current local main. Record the exact head and base of each PR in the batch. Include its dependencies and keep the original PR links.
-2. Merge and resolve the entire batch locally. Run the MacBook lane. Keep the Linux guest and native Windows checks for stable releases. Record the tested commit and run the local Sonar gate before advancing local main.
-3. When publishing, open or update one integration PR for the qualified batch. Run GitHub CI on that combined commit. Keep the original PRs and their branch bases until the batch lands and the published main gate passes.
+2. Merge and resolve the entire batch locally. Commit the resulting integration candidate and run `make dev-macos-check` against that exact commit. Record the commit, the local checks and their reports. Run Linux and Windows qualification on the preview and stable branches.
+3. Open or update one integration PR for the qualified batch. Merge after the required review and GitHub checks pass on the exact PR head.
+4. Verify the Sonar quality gate for the published `main` commit. To publish measurements from the MBP, check out that exact commit on local `main`, run `make dev-macos-check`, then `make sonar-local`. Keep the original PRs and their branch bases until the batch lands and the published main gate passes.
 
 Routine CI checks Rust formatting, compilation and workspace tests on macOS. A separate macOS job measures workspace Rust coverage and records strict Clippy diagnostics, Hull Studio JavaScript and native Medusa raster coverage. Four macOS jobs split the full Python suite. Only the shard with historical geometry tests fetches the pinned archive. Every hull measurement shard checks the complete pin inventory and replays its assigned byte comparisons. Coverage reports combines the four databases and verifies the reports before the main Sonar job imports them.
 

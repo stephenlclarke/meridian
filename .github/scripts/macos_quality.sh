@@ -75,6 +75,7 @@ fi
 
 toolchain=$("$python" -c 'import tomllib; print(tomllib.load(open("rust-toolchain.toml", "rb"))["toolchain"]["channel"])')
 if [[ "$mode" == check ]]; then
+  make docs-check
   rustup run "$toolchain" cargo fmt -- --check
   rustup run "$toolchain" cargo check --workspace --all-targets --locked
 fi
