@@ -36,7 +36,8 @@ def platform_suite(suite, platform):
             continue
         if f"{kind.__module__}.{kind.__qualname__}" == REPLAY_CLASS:
             test.verify_all_pins = True
-            test.receipt_hulls = NATIVE_REPLAYS[test.id().rsplit(".", 1)[-1]]
+            method = test.id().rsplit(".", 1)[-1]
+            test.receipt_hulls = None if platform == "windows" else NATIVE_REPLAYS[method]
         selected.addTest(test)
     return selected
 

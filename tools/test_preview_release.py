@@ -151,7 +151,7 @@ class PublicationOrderTests(unittest.TestCase):
                  patch.object(release, "STABLE_STAGING_ROOT", root), \
                  patch.object(release, "api", side_effect=api), \
                  patch.object(release, "run", side_effect=run), \
-                 patch.object(release, "releases", side_effect=[[], rows]), \
+                 patch.object(release, "releases", side_effect=[[], [], rows] if stable else [[], rows]), \
                  patch.object(release, "verify_downloads", side_effect=verify), \
                  patch.object(release, "verify_macos", side_effect=signature), \
                  contextlib.redirect_stdout(io.StringIO()):
@@ -198,12 +198,15 @@ class PublicationOrderTests(unittest.TestCase):
         self.assertTrue(any(event[:3] == ("gh", "release", "create") for event in events))
         self.assertFalse(any(event[:3] == ("gh", "release", "edit") for event in events))
 
-    def test_newer_release_or_active_publisher_keeps_stable_draft_private(self):
-        for failure in ("newer-stable", "stable-lock"):
-            with self.subTest(failure=failure):
-                events = self.exercise(failure, channel="stable")
-                self.assertTrue(any(e[:3] == ("gh", "release", "create") for e in events))
-                self.assertFalse(any(e[:3] == ("gh", "release", "edit") for e in events))
+    def test_newer_release_during_upload_keeps_stable_draft_private(self):
+        events = self.exercise("newer-stable", channel="stable")
+        self.assertTrue(any(e[:3] == ("gh", "release", "create") for e in events))
+        self.assertFalse(any(e[:3] == ("gh", "release", "edit") for e in events))
+
+    def test_active_stable_publisher_prevents_tag_and_draft_creation(self):
+        events = self.exercise("stable-lock", channel="stable")
+        self.assertFalse(any("/git/tags" in str(e) for e in events))
+        self.assertFalse(any(e[:2] == ("gh", "release") for e in events))
 
     def test_new_main_attempt_keeps_both_release_drafts_private(self):
         for channel in ("preview", "stable"):

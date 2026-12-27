@@ -1,5 +1,6 @@
 """Publish a qualified preview or stable release from its promotion branch."""
 import argparse
+from contextlib import contextmanager, nullcontext
 import hashlib
 import json
 import os
@@ -251,14 +252,8 @@ def create_draft(tag, commit, archives, checksums, metadata, notes):
         "--notes-file", str(notes), *(str(p) for p in archives), str(checksums), str(metadata))
 
 
-def make_draft_public(tag, commit, channel):
-    if channel == "preview":
-        verify_promotion(commit, channel)
-        verify_checks(commit)
-        run("gh", "release", "edit", tag, "--repo", REPOSITORY,
-            "--draft=false", "--prerelease", "--latest=false")
-        return
-
+@contextmanager
+def stable_publication_lock():
     # All stable publication uses the MBP's shared release staging directory.
     lock = STABLE_STAGING_ROOT / ".publication-lock"
     try:
@@ -266,12 +261,18 @@ def make_draft_public(tag, commit, channel):
     except FileExistsError as error:
         raise ValueError("Another stable publication holds the staging lock") from error
     try:
-        verify_promotion(commit, channel)
-        stable_plan(commit, tag)
-        verify_checks(commit)
-        run("gh", "release", "edit", tag, "--repo", REPOSITORY, "--draft=false", "--latest=true")
+        yield
     finally:
         lock.rmdir()
+
+
+def make_draft_public(tag, commit, channel):
+    verify_promotion(commit, channel)
+    if channel == "stable":
+        stable_plan(commit, tag)
+    verify_checks(commit)
+    flags = ["--latest=true"] if channel == "stable" else ["--prerelease", "--latest=false"]
+    run("gh", "release", "edit", tag, "--repo", REPOSITORY, "--draft=false", *flags)
 
 
 def publish(args):
@@ -285,7 +286,14 @@ def publish(args):
         return
     verify_checks(commit)
     verify_promotion(commit, args.channel)
-    macos, windows, notes, receipt_path = package_files(args.package, args.channel)
+    files = package_files(args.package, args.channel)
+    with stable_publication_lock() if stable else nullcontext():
+        publish_package(commit, tag, args.channel, files)
+
+
+def publish_package(commit, tag, channel, files):
+    macos, windows, notes, receipt_path = files
+    stable = channel == "stable"
     approval = None
     approved_archives = None
     if tag == preview12_policy.TAG:
@@ -302,11 +310,13 @@ def publish(args):
         content = stream.read()
     with tempfile.TemporaryDirectory(prefix="meridian-release-upload-") as temporary:
         checksums, metadata, full_notes = write_metadata(Path(temporary), tag, commit, expected, content)
-        verify_promotion(commit, args.channel)
+        verify_promotion(commit, channel)
+        if stable:
+            stable_plan(commit, tag)
         create_draft(tag, commit, archives, checksums, metadata, full_notes)
         expected.update({p.name: digest(p) for p in [checksums, metadata]})
         verify_downloads(tag, expected)
-        make_draft_public(tag, commit, args.channel)
+        make_draft_public(tag, commit, channel)
         verify_downloads(tag, expected)
         receipt = api(f"repos/{REPOSITORY}/releases/tags/{tag}")
         with receipt_path.open("x") as stream:

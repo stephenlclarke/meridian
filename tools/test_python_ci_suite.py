@@ -32,7 +32,9 @@ class PythonCISuiteTests(unittest.TestCase):
                 for case in selected:
                     if isinstance(case, replays.HullMeasurementReplays):
                         self.assertTrue(case.verify_all_pins)
-                        self.assertEqual(case.receipt_hulls, runner.NATIVE_REPLAYS[case.id().rsplit(".", 1)[-1]])
+                        method = case.id().rsplit(".", 1)[-1]
+                        expected_hulls = None if name == "windows" else runner.NATIVE_REPLAYS[method]
+                        self.assertEqual(case.receipt_hulls, expected_hulls)
 
     def test_ordinary_tests_run_once_and_each_replay_gets_every_shard(self):
         loader = unittest.TestLoader()

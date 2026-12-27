@@ -7,6 +7,21 @@ reports=(coverage/lcov.info coverage/clippy.json coverage/python-sonar.xml
          coverage/hull-studio.lcov coverage/branding-sonar.xml)
 revision_file=coverage/dev-macos-revision
 manifest=coverage/dev-macos.sha256
+work=
+
+mkdir -p coverage
+lock=coverage/.dev-macos-lock
+if ! mkdir "$lock"; then
+  printf '%s\n' 'Another local Mac check or Sonar scan is using the coverage reports in this checkout.' >&2
+  exit 1
+fi
+cleanup() {
+  if [[ -n "$work" ]]; then
+    rm -rf "$work"
+  fi
+  rmdir "$lock"
+}
+trap cleanup EXIT
 
 case "$mode" in
   sonar)
@@ -26,7 +41,7 @@ case "$mode" in
       exit 1
     fi
     "$python" -B .github/scripts/verify_sonar_policy.py
-    exec sonar-scanner "-Dsonar.projectVersion=$revision" "-Dsonar.scm.revision=$revision" \
+    sonar-scanner "-Dsonar.projectVersion=$revision" "-Dsonar.scm.revision=$revision" \
       -Dsonar.qualitygate.wait=true -Dsonar.scanner.responseTimeout=300 \
       -Dsonar.scanner.socketTimeout=300 \
       "-Dsonar.python.coverage.reportPaths=$PWD/coverage/python-sonar.xml" \
@@ -34,12 +49,12 @@ case "$mode" in
       "-Dsonar.coverageReportPaths=$PWD/coverage/branding-sonar.xml" \
       "-Dsonar.rust.lcov.reportPaths=$PWD/coverage/lcov.info" \
       "-Dsonar.rust.clippyReport.reportPaths=$PWD/coverage/clippy.json"
+    exit
     ;;
   rust|check) ;;
   *) printf '%s\n' 'Usage: macos_quality.sh [check|rust|sonar]' >&2; exit 2 ;;
 esac
 
-mkdir -p coverage
 rm -f "$revision_file" "$manifest"
 commit=$(git rev-parse HEAD)
 revision=$commit
@@ -60,7 +75,6 @@ fi
 
 "$python" -B crates/meridian-geometry/tools/verify_section_source.py --fetch-history
 work=$(mktemp -d "$PWD/coverage/python-dev.XXXXXXXX")
-trap 'rm -rf "$work"' EXIT
 export COVERAGE_FILE="$work/.coverage"
 COVERAGE_CORE=sysmon "$python" -B -m coverage run -m unittest discover -s tools -p 'test_*.py' -v
 "$python" -B -m coverage xml -o coverage/python.xml
