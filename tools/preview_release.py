@@ -315,11 +315,15 @@ def publish(args):
 
 
 def copy_package_input(source, destination):
-    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0)
+    flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    invalid_input = f"Release package input must be a regular file: {source.name}"
     try:
+        if not stat.S_ISREG(source.lstat().st_mode):
+            raise ValueError(invalid_input)
         with os.fdopen(os.open(source, flags), "rb") as original:
             if not stat.S_ISREG(os.fstat(original.fileno()).st_mode):
-                raise ValueError(f"Release package input must be a regular file: {source.name}")
+                raise ValueError(invalid_input)
             with (destination / source.name).open("xb") as copy:
                 shutil.copyfileobj(original, copy)
     except OSError as error:

@@ -210,6 +210,27 @@ class PublicationOrderTests(unittest.TestCase):
         self.assertTrue(any(event[:3] == ("gh", "release", "create") for event in events))
         self.assertTrue(any(event[:3] == ("gh", "release", "edit") for event in events))
 
+    def test_snapshot_without_posix_open_flags_preserves_binary_data_and_refuses_nonfiles(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "package.zip"
+            destination = root / "snapshot"
+            destination.mkdir()
+            data = b"binary\r\n\x1a\x00payload"
+            source.write_bytes(data)
+            with patch.multiple(release.os, O_NOFOLLOW=0, O_NONBLOCK=0, create=True):
+                copied = release.copy_package_input(source, destination)
+                self.assertEqual(copied.read_bytes(), data)
+                with self.assertRaisesRegex(ValueError, "must be a regular file"):
+                    release.copy_package_input(destination, root)
+                link = root / "linked.zip"
+                try:
+                    link.symlink_to(source)
+                except (OSError, NotImplementedError):
+                    return
+                with self.assertRaisesRegex(ValueError, "must be a regular file"):
+                    release.copy_package_input(link, destination)
+
     def test_bad_signature_creates_neither_tag_nor_release(self):
         events = self.exercise("signature")
         self.assertFalse(any("/git/tags" in str(e) for e in events))
