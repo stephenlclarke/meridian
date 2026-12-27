@@ -1,4 +1,4 @@
-.PHONY: coverage-paths hull-studio-coverage branding-coverage docs-check fmt fmt-check check test clippy geometry-source-history assets-check ci ci-rust ci-local ci-linux-vm run preview-plan preview-release stable-plan stable-release dev-macos dev-macos-install
+.PHONY: coverage-paths hull-studio-coverage branding-coverage docs-check fmt fmt-check check test clippy geometry-source-history assets-check ci ci-rust ci-local ci-linux-vm run preview-plan preview-release stable-plan stable-release dev-macos dev-macos-install dev-macos-check sonar-local
 
 PYTHON ?= python3
 
@@ -70,6 +70,12 @@ dev-macos:
 
 dev-macos-install:
 	bash tools/macos_dev_release.sh --install
+
+dev-macos-check: docs-check fmt-check check
+	PYTHON="$(PYTHON)" bash .github/scripts/macos_quality.sh
+
+sonar-local:
+	PYTHON="$(PYTHON)" bash .github/scripts/macos_quality.sh sonar
 
 .PHONY: hull-studio
 hull-studio:
