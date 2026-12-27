@@ -12,6 +12,18 @@ from unittest.mock import patch
 import preview_release as release
 
 
+def workflow_run(identifier, branch, **changes):
+    created = f"2026-12-27T00:{identifier:02}:00Z"
+    row = dict(id=identifier, head_sha="a" * 40, head_branch=branch, event="push",
+               status="completed", conclusion="success", run_attempt=1,
+               created_at=created, run_started_at=created)
+    return dict(row, **changes)
+
+
+def successful_jobs(checks):
+    return [dict(name=name, conclusion="success") for name in checks]
+
+
 class PreviewVersionTests(unittest.TestCase):
     def test_initial_version_uses_workspace_base(self):
         self.assertEqual(release.next_tag(None, ["feat: flight"], "0.1.0"), "v0.1.0-preview.1")
@@ -100,23 +112,15 @@ class PublicationOrderTests(unittest.TestCase):
                         return {"commit": {"sha": "f" * 40}}
                     return {"commit": {"sha": "a" * 40}}
                 if "/actions/workflows/release.yml/runs" in path:
-                    return {"workflow_runs": [
-                        {"id": 7, "head_sha": "a" * 40, "head_branch": channel, "event": "push",
-                         "status": "completed", "conclusion": "success"}
-                    ]}
+                    return {"workflow_runs": [workflow_run(7, channel)]}
                 if "/actions/workflows/ci.yml/runs" in path:
                     if failure == "main-recheck" and any(event[0] == "download-verified" for event in events):
-                        return {"workflow_runs": [
-                            {"id": 8, "head_sha": "a" * 40, "head_branch": "main", "event": "push",
-                             "status": "in_progress", "conclusion": None}
-                        ]}
-                    return {"workflow_runs": [
-                        {"id": 6, "head_sha": "a" * 40, "head_branch": "main", "event": "push",
-                         "status": "completed", "conclusion": "success"}
-                    ]}
-                if "/actions/runs/6/jobs" in path:
-                    return {"jobs": [dict(name=name, conclusion="success")
-                                     for name in release.REQUIRED_CHECKS]}
+                        return {"workflow_runs": [workflow_run(8, "main", status="in_progress", conclusion=None)]}
+                    return {"workflow_runs": [workflow_run(6, "main")]}
+                if "/actions/runs/6/attempts/1/jobs" in path:
+                    return {"jobs": successful_jobs(release.REQUIRED_CHECKS)}
+                if "/actions/runs/7/attempts/1/jobs" in path:
+                    return {"jobs": successful_jobs(release.REQUIRED_RELEASE_CHECKS)}
                 if "/git/tags" in path:
                     return {"sha": "b" * 40}
                 if "/releases/tags/" in path:
@@ -320,13 +324,12 @@ class SignatureAndPlanningTests(unittest.TestCase):
     def test_exact_checks_require_one_successful_main_run_and_sonar(self):
         commit = "a" * 40
         main_checks = ("Rust (macos-latest)", "Documentation", "Coverage reports", "SonarQube (main)")
-        jobs = [dict(name=name, conclusion="success") for name in main_checks]
-        run = {"id": 6, "head_sha": commit, "head_branch": "main", "event": "push",
-               "status": "completed", "conclusion": "success"}
-        unrelated = dict(run, id=7, head_branch="preview")
+        jobs = successful_jobs(main_checks)
+        run = workflow_run(6, "main")
+        unrelated = workflow_run(7, "preview")
         with patch.object(release, "api", side_effect=[{"workflow_runs": [unrelated, run]}, {"jobs": jobs}]) as api:
             release.verify_checks(commit)
-            self.assertIn("/actions/runs/6/jobs", api.call_args.args[0])
+            self.assertIn("/actions/runs/6/attempts/1/jobs", api.call_args.args[0])
         for selected in (jobs[:-1], jobs[:-1] + [dict(name=main_checks[-1], conclusion="skipped")]):
             with patch.object(release, "api", side_effect=[{"workflow_runs": [run]}, {"jobs": selected}]), \
                  self.assertRaises(ValueError):
@@ -338,10 +341,20 @@ class SignatureAndPlanningTests(unittest.TestCase):
     def test_release_checks_bind_the_exact_promoted_branch_separately_from_main_ci(self):
         commit = "a" * 40
         branch = {"commit": {"sha": commit}}
-        run = {"id": 3, "head_sha": commit, "head_branch": "stable", "event": "push",
-               "status": "completed", "conclusion": "success"}
-        with patch.object(release, "api", side_effect=[branch, {"workflow_runs": [run]}]):
+        run = workflow_run(3, "stable")
+        checks = ("Verify release source", "Windows Rust", "Windows Python",
+                  "Linux Rust and native coverage / Native renderer coverage", "Release platform coverage")
+        jobs = successful_jobs(checks)
+        with patch.object(release, "api", side_effect=[branch, {"workflow_runs": [run]}, {"jobs": jobs}]) as api:
             release.verify_promotion(commit, "stable")
+            self.assertIn("/actions/runs/3/attempts/1/jobs", api.call_args.args[0])
+        for check in checks:
+            other_jobs = [job for job in jobs if job["name"] != check]
+            for selected in (other_jobs, other_jobs + [dict(name=check, conclusion="skipped")]):
+                with self.subTest(check=check, returned_jobs=len(selected)), \
+                     patch.object(release, "api", side_effect=[branch, {"workflow_runs": [run]}, {"jobs": selected}]), \
+                     self.assertRaisesRegex(ValueError, "must pass release checks on stable"):
+                    release.verify_promotion(commit, "stable")
         for changes in [{"head_branch": "preview"}, {"head_sha": "b" * 40},
                         {"event": "workflow_dispatch"}, {"conclusion": "failure"},
                         {"status": "in_progress"}]:
@@ -353,6 +366,29 @@ class SignatureAndPlanningTests(unittest.TestCase):
         with patch.object(release, "api", return_value={"commit": {"sha": "b" * 40}}), \
              self.assertRaises(ValueError):
             release.verify_promotion(commit, "stable")
+
+    def test_later_rerun_takes_precedence_over_higher_run_id(self):
+        commit = "a" * 40
+        for channel, verify, required, prefix in (
+            ("main", lambda: release.verify_checks(commit), release.REQUIRED_CHECKS, []),
+            ("preview", lambda: release.verify_promotion(commit, "preview"), release.REQUIRED_RELEASE_CHECKS,
+             [{"commit": {"sha": commit}}]),
+        ):
+            older = workflow_run(8, channel, run_started_at=None,
+                                 event="workflow_dispatch" if channel == "main" else "push")
+            rerun = workflow_run(6, channel, run_attempt=2, run_started_at="2026-12-27T00:09:00Z")
+            jobs = {"jobs": successful_jobs(required)}
+            with self.subTest(channel=channel), \
+                 patch.object(release, "api", side_effect=[*prefix, {"workflow_runs": [older, rerun]}, jobs]) as api:
+                verify()
+                self.assertIn("/actions/runs/6/attempts/2/jobs", api.call_args.args[0])
+            for status, conclusion in (("queued", None), ("completed", "failure")):
+                failed = dict(rerun, status=status, conclusion=conclusion)
+                with self.subTest(channel=channel, status=status), \
+                     patch.object(release, "api", side_effect=[*prefix, {"workflow_runs": [older, failed]}]) as api, \
+                     self.assertRaises(ValueError):
+                    verify()
+                self.assertEqual(api.call_count, len(prefix) + 1)
 
     def test_stable_version_must_be_numeric_and_increase(self):
         commit = "a" * 40

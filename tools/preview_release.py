@@ -21,6 +21,10 @@ STABLE_TAG = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\Z")
 COMMIT = re.compile(r"([a-z]+)(?:\([^\n)]+\))?(!)?: ")
 REQUIRED_CHECKS = {"Rust (macos-latest)",
                    "Documentation", "Coverage reports", "SonarQube (main)"}
+REQUIRED_RELEASE_CHECKS = {
+    "Verify release source", "Windows Rust", "Windows Python",
+    "Linux Rust and native coverage / Native renderer coverage", "Release platform coverage",
+}
 
 
 def run(executable, *args):
@@ -126,6 +130,20 @@ def stable_plan(commit, tag):
     return tag, []
 
 
+def require_successful_attempt(runs, required_checks, error):
+    # A rerun keeps its workflow run ID but gets a new start time and attempt number.
+    latest = max(runs, key=lambda run: (run.get("run_started_at") or run["created_at"],
+                                        run["id"], run["run_attempt"]), default=None)
+    if not latest or latest["status"] != "completed" or latest["conclusion"] != "success":
+        raise ValueError(error)
+    route = f"repos/{REPOSITORY}/actions/runs/{latest['id']}/attempts/{latest['run_attempt']}/jobs"
+    jobs = api(f"{route}?per_page=100")["jobs"]
+    selected = [job for job in jobs if job["name"] in required_checks]
+    successful = {job["name"] for job in selected if job["conclusion"] == "success"}
+    if successful != required_checks or len(selected) != len(required_checks):
+        raise ValueError(error)
+
+
 def verify_promotion(commit, channel):
     if channel not in {"preview", "stable"}:
         raise ValueError("Release branch must be preview or stable")
@@ -138,9 +156,8 @@ def verify_promotion(commit, channel):
         run for run in page["workflow_runs"]
         if run["head_sha"] == commit and run["head_branch"] == channel and run["event"] == "push"
     ]
-    latest = max(matches, key=lambda run: run["id"], default=None)
-    if not latest or latest["status"] != "completed" or latest["conclusion"] != "success":
-        raise ValueError(f"The exact commit must pass release checks on {channel} before publication")
+    require_successful_attempt(matches, REQUIRED_RELEASE_CHECKS,
+                               f"The exact commit must pass release checks on {channel} before publication")
 
 
 def package_files(identifier, channel="preview"):
@@ -201,13 +218,8 @@ def verify_checks(commit):
         if run["head_sha"] == commit and run["head_branch"] == "main"
         and run["event"] in {"push", "workflow_dispatch"}
     ]
-    latest = max(matches, key=lambda run: run["id"], default=None)
-    if not latest or latest["status"] != "completed" or latest["conclusion"] != "success":
-        raise ValueError("Exact-main CI and Sonar must pass before publication")
-    jobs = api(f"repos/{REPOSITORY}/actions/runs/{latest['id']}/jobs?filter=latest&per_page=100")["jobs"]
-    successful = {job["name"] for job in jobs if job["conclusion"] == "success"}
-    if not REQUIRED_CHECKS <= successful:
-        raise ValueError("Exact-main CI and Sonar must pass before publication")
+    require_successful_attempt(matches, REQUIRED_CHECKS,
+                               "Exact-main CI and Sonar must pass before publication")
 
 
 def verify_stable_packages(archives, commit, expected):
