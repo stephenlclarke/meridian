@@ -105,6 +105,11 @@ class PublicationOrderTests(unittest.TestCase):
                          "status": "completed", "conclusion": "success"}
                     ]}
                 if "/actions/workflows/ci.yml/runs" in path:
+                    if failure == "main-recheck" and any(event[0] == "download-verified" for event in events):
+                        return {"workflow_runs": [
+                            {"id": 8, "head_sha": "a" * 40, "head_branch": "main", "event": "push",
+                             "status": "in_progress", "conclusion": None}
+                        ]}
                     return {"workflow_runs": [
                         {"id": 6, "head_sha": "a" * 40, "head_branch": "main", "event": "push",
                          "status": "completed", "conclusion": "success"}
@@ -197,6 +202,13 @@ class PublicationOrderTests(unittest.TestCase):
         for failure in ("newer-stable", "stable-lock"):
             with self.subTest(failure=failure):
                 events = self.exercise(failure, channel="stable")
+                self.assertTrue(any(e[:3] == ("gh", "release", "create") for e in events))
+                self.assertFalse(any(e[:3] == ("gh", "release", "edit") for e in events))
+
+    def test_new_main_attempt_keeps_both_release_drafts_private(self):
+        for channel in ("preview", "stable"):
+            with self.subTest(channel=channel):
+                events = self.exercise("main-recheck", channel=channel)
                 self.assertTrue(any(e[:3] == ("gh", "release", "create") for e in events))
                 self.assertFalse(any(e[:3] == ("gh", "release", "edit") for e in events))
 

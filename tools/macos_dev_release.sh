@@ -11,11 +11,44 @@ if [[ $# -gt 1 || "$(uname -s)" != Darwin || "$(uname -m)" != arm64 ]]; then
   exit 2
 fi
 
+# Include the actual bytes of changed tracked and untracked source files.
+# The Git status alone cannot distinguish two edits to an already-dirty file.
+source_fingerprint() {
+  python3 - <<'PYTHON'
+import hashlib
+import os
+from pathlib import Path
+import subprocess
+
+unstaged = subprocess.check_output([
+    "git", "ls-files", "-z", "--modified", "--deleted", "--others", "--exclude-standard",
+])
+staged = subprocess.check_output([
+    "git", "diff", "--cached", "--name-only", "--no-renames", "-z", "HEAD",
+])
+digest = hashlib.sha256()
+for name in sorted(set((unstaged + staged).split(b"\0")) - {b""}):
+    path = Path(os.fsdecode(name))
+    digest.update(name + b"\0")
+    if path.is_symlink():
+        digest.update(b"link\0" + os.fsencode(os.readlink(path)) + b"\0")
+    elif path.is_file():
+        with path.open("rb") as source:
+            digest.update(b"file\0" + hashlib.file_digest(source, "sha256").digest())
+    elif path.exists():
+        raise ValueError(f"Unsupported Dev source path: {path}")
+    else:
+        digest.update(b"missing\0")
+print(digest.hexdigest())
+PYTHON
+}
+
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$root"
 target=${CARGO_TARGET_DIR:-"$root/target"}
 commit=$(git rev-parse HEAD)
 source_status=$(git status --porcelain)
+source_before=$(source_fingerprint)
 toolchain=$(python3 -c 'import tomllib; print(tomllib.load(open("rust-toolchain.toml", "rb"))["toolchain"]["channel"])')
 version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
 revision=$commit
@@ -49,7 +82,8 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$target/$architecture/release/meridian-desktop" "$app/Contents/MacOS/meridian-desktop"
 cp crates/meridian-desktop/assets/branding/meridian.icns "$app/Contents/Resources/"
 cp LICENSE "$app/Contents/Resources/"
-if [[ "$(git rev-parse HEAD)" != "$commit" || "$(git status --porcelain)" != "$source_status" ]]; then
+source_after=$(source_fingerprint)
+if [[ "$(git rev-parse HEAD)" != "$commit" || "$source_after" != "$source_before" ]]; then
   printf '%s\n' 'The source changed during the Dev build. Build again from a steady checkout.' >&2
   exit 1
 fi

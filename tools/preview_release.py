@@ -254,6 +254,7 @@ def create_draft(tag, commit, archives, checksums, metadata, notes):
 def make_draft_public(tag, commit, channel):
     if channel == "preview":
         verify_promotion(commit, channel)
+        verify_checks(commit)
         run("gh", "release", "edit", tag, "--repo", REPOSITORY,
             "--draft=false", "--prerelease", "--latest=false")
         return
@@ -267,6 +268,7 @@ def make_draft_public(tag, commit, channel):
     try:
         verify_promotion(commit, channel)
         stable_plan(commit, tag)
+        verify_checks(commit)
         run("gh", "release", "edit", tag, "--repo", REPOSITORY, "--draft=false", "--latest=true")
     finally:
         lock.rmdir()
