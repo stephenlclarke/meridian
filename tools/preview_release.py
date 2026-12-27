@@ -405,10 +405,11 @@ def verify_windows_archive(archive, commit, tree, expected):
                     entry = members.get(str(parent).casefold())
                     if entry is not None and not entry.is_dir():
                         raise ValueError(f"Windows archive uses a file as a directory: {parent}")
+            launcher_name = "Launch Meridian.cmd"
             launchers = [PurePosixPath(member.filename) for member in members.values()
-                         if not member.is_dir() and PurePosixPath(member.filename).name == "Launch Meridian.cmd"]
-            if len(launchers) != 1 or len(launchers[0].parts) > 2:
-                raise ValueError("Windows archive requires one top-level Launch Meridian.cmd")
+                         if not member.is_dir() and PurePosixPath(member.filename).name.casefold() == launcher_name.casefold()]
+            if (len(launchers) != 1 or launchers[0].name != launcher_name or len(launchers[0].parts) > 2):
+                raise ValueError("Windows archive requires one top-level Launch Meridian.cmd with its exact spelling")
             root = launchers[0].parent
             executable = str(root / "bin/meridian-desktop.exe")
             required = [*map(str, launchers), executable, str(root / "README.txt"),

@@ -460,6 +460,8 @@ class PublicationOrderTests(unittest.TestCase):
             link.external_attr = stat.S_IFLNK << 16
             for fixture, message in (
                 ({"omit": "Launch Meridian.cmd"}, "Launch Meridian.cmd"),
+                ({"extra": "launch meridian.cmd"}, "one top-level Launch Meridian.cmd"),
+                ({"extra": "Elsewhere/LAUNCH MERIDIAN.CMD"}, "one top-level Launch Meridian.cmd"),
                 ({"omit": "bin/meridian-desktop.exe"}, "missing required file"),
                 ({"executable_machine": 0xAA64}, "not x64 PE32"),
                 ({"extra": "Meridian/../outside.txt"}, "unsafe member"),
