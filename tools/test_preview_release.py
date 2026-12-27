@@ -29,7 +29,15 @@ def successful_jobs(checks):
     return [dict(name=name, conclusion="success") for name in checks]
 
 
-def windows_package(path, *, omit=None, executable_machine=0x8664, extra=None, wrapper="Meridian"):
+WINDOWS_LAUNCHER = (
+    b'@echo off\r\nsetlocal\r\npushd "%~dp0" || exit /b 1\r\n'
+    b'"%~dp0bin\\meridian-desktop.exe" --save-dir "%~dp0saves-stable-test"\r\n'
+    b'set "MERIDIAN_EXIT=%ERRORLEVEL%"\r\npopd\r\nexit /b %MERIDIAN_EXIT%\r\n'
+)
+
+
+def windows_package(path, *, omit=None, executable_machine=0x8664, extra=None,
+                    wrapper="Meridian", launcher=WINDOWS_LAUNCHER):
     image = bytearray(90)
     image[:2] = b"MZ"
     struct.pack_into("<I", image, 0x3C, 64)
@@ -37,7 +45,7 @@ def windows_package(path, *, omit=None, executable_machine=0x8664, extra=None, w
     struct.pack_into("<H", image, 68, executable_machine)
     struct.pack_into("<H", image, 88, 0x20B)
     members = {
-        "Launch Meridian.cmd": b'@echo off\r\n"%~dp0bin\\meridian-desktop.exe"\r\n',
+        "Launch Meridian.cmd": launcher,
         "bin/meridian-desktop.exe": image,
         "README.txt": b"Unpack the complete archive.",
         "SOURCE-NOTICE-INVENTORY.json": b"{}",
@@ -120,6 +128,7 @@ class PublicationOrderTests(unittest.TestCase):
         retrying = False
         draft = {}
         uploaded_hashes = {}
+        tag_ref = None
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             package = root / "qualified"
@@ -139,6 +148,7 @@ class PublicationOrderTests(unittest.TestCase):
             args = argparse.Namespace(commit="a" * 40, package="qualified", plan=False,
                                       channel=channel, tag="v1.0.0" if stable else None)
             def api(path, *fields):
+                nonlocal tag_ref
                 events.append(("api", path))
                 if "/compare/" in path:
                     return {"status": "ahead"}
@@ -160,12 +170,17 @@ class PublicationOrderTests(unittest.TestCase):
                 if "/actions/runs/7/attempts/1/jobs" in path:
                     return {"jobs": successful_jobs(release.REQUIRED_RELEASE_CHECKS)}
                 if "/git/matching-refs/tags/" in path:
-                    return [{"ref": f"refs/tags/{draft['tag_name']}",
-                             "object": {"type": "tag", "sha": "b" * 40}}] if draft else []
+                    return [{"ref": tag_ref, "object": {"type": "tag", "sha": "b" * 40}}] if tag_ref else []
                 if "/git/tags/" in path:
-                    wrong_source = failure in {"resume-wrong-source", "public-wrong-source"}
+                    downloads = sum(event[0] == "download-verified" for event in events)
+                    wrong_source = ((retrying and failure in {"resume-wrong-source", "public-wrong-source"})
+                                    or (failure == "retag-before" and downloads >= 1)
+                                    or (failure == "retag-after" and downloads >= 2))
                     target = "f" * 40 if wrong_source else "a" * 40
-                    return {"tag": draft["tag_name"], "object": {"type": "commit", "sha": target}}
+                    return {"tag": tag_ref.removeprefix("refs/tags/"), "object": {"type": "commit", "sha": target}}
+                if path.endswith("/git/refs"):
+                    tag_ref = next(field.removeprefix("ref=") for field in fields if field.startswith("ref="))
+                    return {}
                 if "/git/tags" in path:
                     return {"sha": "b" * 40}
                 if "/releases/tags/" in path:
@@ -362,6 +377,10 @@ class PublicationOrderTests(unittest.TestCase):
                 ({"extra": "Meridian/assets./entry.txt"}, "unsafe member"),
                 ({"extra": "Meridian/assets /entry.txt"}, "unsafe member"),
                 ({"extra": "Meridian/control\x1f.txt"}, "unsafe member"),
+                ({"launcher": WINDOWS_LAUNCHER.replace(b' "%~dp0saves-stable-test"', b'')}, "approved game command"),
+                ({"launcher": b"exit /b 0\r\n" + WINDOWS_LAUNCHER}, "approved game command"),
+                ({"launcher": WINDOWS_LAUNCHER + b"exit /b 0\r\n"}, "approved game command"),
+                ({"extra": "Meridian/saves-stable-test/commander.meridian"}, "save directory empty"),
                 ({"extra": link}, "unsafe member"),
             ):
                 with self.subTest(fixture=fixture), self.assertRaisesRegex(ValueError, message):
@@ -455,6 +474,14 @@ with release.stable_publication_lock():
                     self.assertEqual(operations.count("edit"), int(mode == "matching"))
                     tag_updates = [event for event in events if event[0] == "api" and event[1].endswith("/git/refs")]
                     self.assertEqual(len(tag_updates), 1)
+
+    def test_tag_movement_blocks_publication_or_receipt_at_each_boundary(self):
+        for channel in ("preview", "stable"):
+            for when in ("before", "after"):
+                with self.subTest(channel=channel, when=when):
+                    events = self.exercise(f"retag-{when}", channel=channel)
+                    operations = [event[2] for event in events if event[:2] == ("gh", "release")]
+                    self.assertEqual(operations, ["create"] if when == "before" else ["create", "edit"])
 
     def test_public_stable_release_recovers_missing_receipt_without_republishing(self):
         for mode in ("matching-download", "matching-receipt", "wrong-source", "wrong-bytes"):

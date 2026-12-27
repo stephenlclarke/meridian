@@ -267,6 +267,19 @@ def valid_windows_path_component(component):
             and component.split(".", 1)[0].rstrip(" ").upper() not in WINDOWS_DEVICE_NAMES)
 
 
+def stable_windows_profile(script):
+    # Match the full batch file and allow only an adjacent, isolated save directory.
+    launcher = re.fullmatch(
+        rb'@echo off\nsetlocal\npushd "%~dp0" \|\| exit /b 1\n'
+        rb'"%~dp0bin\\meridian-desktop\.exe" --save-dir "%~dp0(saves-[a-z0-9]+(?:-[a-z0-9]+)*)"\n'
+        rb'set "MERIDIAN_EXIT=%ERRORLEVEL%"\npopd\nexit /b %MERIDIAN_EXIT%\n',
+        script.replace(b"\r\n", b"\n"),
+    )
+    if launcher is None or len(launcher[1]) > 255:
+        raise ValueError("Windows launcher does not match the approved game command and save directory")
+    return launcher[1].decode("ascii")
+
+
 def verify_stable_windows(archive):
     try:
         with ZipFile(archive) as bundle:
@@ -305,10 +318,13 @@ def verify_stable_windows(archive):
                 if member is None or member.filename != name or member.file_size == 0:
                     raise ValueError(f"Windows archive missing required file: {name}")
             with bundle.open(str(launchers[0])) as script:
-                lines = script.read(4096).lower().splitlines()
-            launcher_command = b'"%~dp0bin\\meridian-desktop.exe"'
-            if not any(line.lstrip().startswith(launcher_command) for line in lines):
-                raise ValueError("Windows launcher does not start the packaged executable")
+                profile = stable_windows_profile(script.read(4096))
+                if script.read(1):
+                    raise ValueError("Windows launcher has data after the approved command")
+            save_root = str(root / profile).casefold()
+            if (save_root in members and not members[save_root].is_dir()
+                    or any(name.startswith(save_root + "/") for name in members)):
+                raise ValueError("Windows archive must leave the launcher save directory empty")
             with bundle.open(executable) as binary:
                 preview12_policy.verify_x64_pe(binary, executable, "Stable Windows")
             corrupted = bundle.testzip()
@@ -424,6 +440,7 @@ def make_draft_public(tag, commit, channel):
     if channel == "stable":
         stable_plan(commit, tag)
     verify_checks(commit)
+    verify_release_tag(release_tag_ref(tag), tag, commit)
     flags = ["--latest=true"] if channel == "stable" else ["--prerelease", "--latest=false"]
     run("gh", "release", "edit", tag, "--repo", REPOSITORY, "--draft=false", *flags)
 
@@ -507,6 +524,7 @@ def publish_package(commit, tag, channel, files, *, published=None):
             make_draft_public(tag, commit, channel)
         verify_downloads(tag, expected)
         receipt = api(f"repos/{REPOSITORY}/releases/tags/{tag}")
+        verify_release_tag(release_tag_ref(tag), tag, commit)
         write_receipt(receipt_path, receipt, expected, approval)
         if not stable:
             for old in previews(releases())[3:]:
