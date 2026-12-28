@@ -1,0 +1,185 @@
+name: Release checks
+
+on:
+  push:
+    branches: [preview, stable]
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    name: Verify release source
+    runs-on: macos-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require a promotion from main history
+        shell: bash
+        env:
+          PREVIOUS_SHA: ${{ github.event.before }}
+          BRANCH_CREATED: ${{ github.event.created }}
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/preview && "$GITHUB_REF" != refs/heads/stable ]]; then
+            echo 'Release checks require a promotion to preview or stable.' >&2
+            exit 1
+          fi
+          git merge-base --is-ancestor "$GITHUB_SHA^{commit}" refs/remotes/origin/main
+          if [[ "$BRANCH_CREATED" == true && "$PREVIOUS_SHA" == 0000000000000000000000000000000000000000 ]]; then
+            exit 0
+          fi
+          if [[ ! "$PREVIOUS_SHA" =~ ^[0-9a-f]{40}$ ]] ||
+             ! git merge-base --is-ancestor "$PREVIOUS_SHA^{commit}" "$GITHUB_SHA^{commit}"; then
+            echo 'Release branch updates must be fast-forward promotions.' >&2
+            exit 1
+          fi
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Verify the promoted commit passed main CI and Sonar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: tools
+        shell: bash
+        run: |
+          python -B - "$(git rev-parse HEAD)" <<'PYTHON'
+          import sys
+          from preview_release import verify_checks
+
+          verify_checks(sys.argv[1])
+          PYTHON
+
+  windows_rust:
+    needs: source
+    name: Windows Rust
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        shell: bash
+        run: rustup toolchain install 1.99.0 --profile minimal --component rustfmt --component clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        # Keep the previous Windows matrix member's Rust cache namespace.
+        with:
+          shared-key: rust
+      - run: cargo test --workspace --locked
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  windows_python:
+    needs: source
+    name: Windows Python
+    runs-on: windows-latest
+    outputs:
+      windows_studio_artifact: ${{ steps.windows_studio.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+      - name: Test Studio on its minimum supported Windows Python version
+        run: python -B -m unittest tools.test_hull_studio -v
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Install pinned Windows Python test and coverage dependencies
+        run: |
+          python -m pip install --require-hashes --only-binary :all: -r .github/requirements-coverage-ci.txt
+      - name: Measure native Windows Studio exports
+        shell: bash
+        env:
+          COVERAGE_FILE: coverage/windows-studio.data
+        run: |
+          mkdir -p coverage
+          python -B -m coverage run -m unittest tools.test_hull_studio -v
+          python -B -m coverage xml --include='*/hull_studio/studio.py,*/windows_export.py' -o coverage/windows-studio.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: windows_studio
+        with:
+          name: windows-studio-coverage-${{ github.run_attempt }}
+          path: |
+            coverage/windows-studio.data
+            coverage/windows-studio.xml
+          if-no-files-found: error
+      - name: Fetch the pinned historical geometry source
+        run: python -B crates/meridian-geometry/tools/verify_section_source.py --fetch-history
+      - name: Test native Python portability
+        run: python -B .github/scripts/python_ci_suite.py platform windows
+
+  linux:
+    needs: source
+    name: Linux Rust and native coverage
+    uses: ./.github/workflows/coverage-native.yml
+
+  coverage:
+    name: Release platform coverage
+    needs: [source, linux, windows_rust, windows_python]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: ${{ needs.linux.outputs.artifact }}
+          path: coverage/
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: ${{ needs.windows_python.outputs.windows_studio_artifact }}
+          path: coverage/
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Install the pinned Python coverage reader
+        run: |
+          python -m pip install --require-hashes --only-binary :all: -r .github/requirements-python-coverage.txt
+      - name: Require native release coverage evidence
+        shell: bash
+        run: |
+          for report in lcov.info clippy.json hull-studio.lcov branding-sonar.xml python-coverage.data windows-studio.data; do
+            if [[ ! -s "coverage/$report" ]]; then
+              echo "Missing release coverage report: $report" >&2
+              exit 1
+            fi
+          done
+      - name: Check the Linux and Windows contributions
+        env:
+          COVERAGE_FILE: coverage/python-combined.data
+        run: |
+          python -B -m coverage combine --keep coverage/python-coverage.data coverage/windows-studio.data
+          python -B - <<'PYTHON'
+          import os
+          from pathlib import PureWindowsPath
+          from coverage import CoverageData
+
+          combined = CoverageData(os.environ['COVERAGE_FILE'])
+          combined.read()
+          studio = 'tools/hull_studio/studio.py'
+          required = {
+              'coverage/python-coverage.data': (studio,),
+              'coverage/windows-studio.data': (studio, 'tools/hull_studio/windows_export.py'),
+          }
+          for report, sources in required.items():
+              data = CoverageData(report)
+              data.read()
+              by_source = {PureWindowsPath(path).as_posix(): path for path in data.measured_files()}
+              for source in sources:
+                  original = set(data.lines(by_source[source]) or []) if source in by_source else set()
+                  if not original or not original.issubset(combined.lines(source) or []):
+                      raise SystemExit(f'{report} did not contribute its native coverage for {source}')
+          PYTHON
+          python -B -m coverage xml -o coverage/python-combined.xml
+          python -B tools/coverage_paths.py --root . --input coverage/python-combined.xml --output coverage/python-sonar.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-platform-coverage-${{ github.run_attempt }}
+          path: coverage/
+          if-no-files-found: error

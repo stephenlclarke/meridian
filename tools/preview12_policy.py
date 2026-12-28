@@ -402,6 +402,13 @@ def _verify_macho_arm64(path):
         _verify_macho_header(stream.read(32), path.name, {2})
 
 
+def verify_macos_notarization(app):
+    _checked_output(STAPLER, "stapler", "validate", str(app))
+    gate = _checked_output(GATEKEEPER, "--assess", "--type", "execute", "--verbose=4", str(app))
+    if "accepted" not in gate or "source=Notarized Developer ID" not in gate:
+        raise ValueError(f"Mac bundle lacks accepted notarized Gatekeeper identity: {app.name}")
+
+
 def _verify_mac_bundle(app, identifier, executable, top_level):
     with (app / "Contents/Info.plist").open("rb") as stream:
         info = plistlib.load(stream)
@@ -418,10 +425,7 @@ def _verify_mac_bundle(app, identifier, executable, top_level):
             or f"Authority={AUTHORITY}" not in lines or "(runtime)" not in signature):
         raise ValueError(f"Preview 12 Mac bundle is not the approved hardened Developer ID: {app.name}")
     if top_level:
-        _checked_output(STAPLER, "stapler", "validate", str(app))
-        gate = _checked_output(GATEKEEPER, "--assess", "--type", "execute", "--verbose=4", str(app))
-        if "accepted" not in gate or "Notarized Developer ID" not in gate:
-            raise ValueError(f"Preview 12 Mac bundle lacks accepted notarized Gatekeeper identity: {app.name}")
+        verify_macos_notarization(app)
     return info
 
 
@@ -485,7 +489,17 @@ def _git_bytes(*args):
     return subprocess.check_output(["git", *args])
 
 
-def _notice_location(path):
+AUDIO_NOTICE_LOCATIONS = {
+    "crates/meridian-desktop/src/audio/source-provenance.json": "Original audio provenance/SOURCE-PROVENANCE.json",
+    "crates/meridian-desktop/src/audio/fixtures/manifest.json": "Original audio provenance/REFERENCE-WAVEFORMS.json",
+}
+MISSION_NOTICE_LOCATIONS = {
+    "crates/meridian-mission-content/SOURCE.json": "Mission provenance/meridian-mission-content/SOURCE.json",
+    "crates/meridian-missions/SOURCE.json": "Mission provenance/meridian-missions/SOURCE.json",
+}
+
+
+def _notice_location(path, *, modern_release=False):
     item = PurePosixPath(path)
     parts = item.parts
     if parts[:2] == ("assets", "fleet") and len(parts) == 4 and (item.name == "LICENSE" or item.name.endswith((".json", ".toml", ".json.gz", ".toml.gz"))):
@@ -501,14 +515,12 @@ def _notice_location(path):
         return "LEGACY-REUSE.md"
     if path in {"integration/unwritten-route/LICENSE", "integration/unwritten-route/SOURCE.json"}:
         return f"Original Unwritten Route provenance/{item.name}"
-    if path == "crates/meridian-desktop/src/audio/source-provenance.json":
-        return "Original audio provenance/SOURCE-PROVENANCE.json"
-    if path == "crates/meridian-desktop/src/audio/fixtures/manifest.json":
-        return "Original audio provenance/REFERENCE-WAVEFORMS.json"
-    return None
+    if modern_release and path in MISSION_NOTICE_LOCATIONS:
+        return MISSION_NOTICE_LOCATIONS[path]
+    return AUDIO_NOTICE_LOCATIONS.get(path)
 
 
-def _expected_source_notices(commit):
+def _expected_source_notices(commit, *, modern_release=False):
     """Derive every current notice/provenance path and byte pin from protected Git blobs."""
     _hex(commit, 40)
     result = {}
@@ -516,7 +528,13 @@ def _expected_source_notices(commit):
         header, raw_path = entry.split(b"\t", 1)
         mode, kind, blob = header.decode().split()
         path = raw_path.decode()
-        destination = _notice_location(path)
+        destination = _notice_location(path, modern_release=modern_release)
+        parts = PurePosixPath(path).parts
+        if modern_release and parts[:3] in {("crates", "meridian-missions", "notices"),
+                                            ("crates", "meridian-mission-content", "notices")}:
+            # Keep Windows extraction paths short, even for deeply nested upstream files.
+            path_id = hashlib.sha256(raw_path).hexdigest()[:16]
+            destination = f"Dependency provenance/{path_id}-{parts[-1]}"
         if destination is None:
             continue
         if kind != "blob" or mode != "100644" or destination in result:
@@ -524,10 +542,25 @@ def _expected_source_notices(commit):
         data = _git_bytes("cat-file", "blob", _hex(blob, 40))
         result[destination] = {"sourcePath": path, "commit": commit, "blob": blob,
                                "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "mode": 0o644}
+    if modern_release:
+        for kind, records in (("audio", AUDIO_NOTICE_LOCATIONS), ("mission", MISSION_NOTICE_LOCATIONS)):
+            missing = sorted(path for path, name in records.items() if name not in result)
+            if missing:
+                raise ValueError(f"Promoted Git tree lacks {kind} provenance: {', '.join(missing)}")
     hulls = {name.split("/")[1] for name in result if name.startswith("Fleet provenance/")}
     if not result or any(f"Fleet provenance/{hull}/LICENSE" not in result for hull in hulls):
         raise ValueError("Incomplete current source notice inventory in protected Git tree")
     return result
+
+
+def verify_source_notice_inventory(inventory, commit, tree, expected, label):
+    if (not isinstance(inventory, dict) or inventory.get("status") != "EXACT_SOURCE_INVENTORY"
+            or inventory.get("sourceTrees") != {commit: tree}):
+        raise ValueError(f"{label} source notice inventory differs from release source")
+    hulls = sorted({name.split("/")[1] for name in expected if name.startswith("Fleet provenance/")})
+    if (not expected or inventory.get("files") != expected or inventory.get("noticeCount") != len(expected)
+            or inventory.get("fleetHulls") != hulls or inventory.get("fleetHullCount") != len(hulls)):
+        raise ValueError(f"{label} incomplete or changed current Git source notice inventory")
 
 
 def _verify_source_notices(bundle, members, platform, commit, tree, source_notices=None):
@@ -535,13 +568,8 @@ def _verify_source_notices(bundle, members, platform, commit, tree, source_notic
     name = SOURCE_NOTICE_INVENTORY_JSON
     _required_file(files, name)
     inventory = _json(_read_member(bundle, name))
-    if inventory.get("status") != "EXACT_SOURCE_INVENTORY" or inventory.get("sourceTrees") != {commit: tree}:
-        raise ValueError(f"Preview 12 {platform} source notice inventory differs from release source")
-    notices = inventory.get("files", {})
-    expected = _expected_source_notices(commit) if source_notices is None else source_notices
-    hulls = sorted({name.split("/")[1] for name in expected if name.startswith("Fleet provenance/")})
-    if notices != expected or inventory.get("noticeCount") != len(expected) or inventory.get("fleetHulls") != hulls or inventory.get("fleetHullCount") != len(hulls):
-        raise ValueError(f"Preview 12 {platform} incomplete or changed current Git source notice inventory")
+    notices = _expected_source_notices(commit) if source_notices is None else source_notices
+    verify_source_notice_inventory(inventory, commit, tree, notices, f"Preview 12 {platform}")
     prefixes = [f"{app}/Contents/Resources/Notices/" for app in (FLEET, MEDUSA, SHOWROOM)] if platform == "macos" else ["notices/"]
     for relative, pin in notices.items():
         _member_name(relative)
@@ -630,17 +658,72 @@ def _verify_windows_runtime_inventory(bundle, files, runtime):
         _verify_pe(bundle, path)
 
 
+def verify_x64_pe(stream, path, platform, *, executable_size=None):
+    first = stream.read(64)
+    if len(first) != 64 or first[:2] != b"MZ":
+        raise ValueError(f"{platform} invalid PE: {path}")
+    offset = struct.unpack_from("<I", first, 0x3C)[0]
+    if not 64 <= offset <= 1024 * 1024:
+        raise ValueError(f"{platform} invalid PE offset: {path}")
+    header = stream.read(offset - 64 + 26)[offset - 64:]
+    if len(header) != 26 or header[:4] != b"PE\0\0" or struct.unpack_from("<H", header, 4)[0] != 0x8664 or struct.unpack_from("<H", header, 24)[0] != 0x20B:
+        raise ValueError(f"{platform} member is not x64 PE32+: {path}")
+    if executable_size is not None:
+        _verify_executable_sections(stream, header, offset, executable_size, path, platform)
+
+
+def _verify_executable_sections(stream, header, offset, size, path, platform):
+    sections = struct.unpack_from("<H", header, 6)[0]
+    optional_size, characteristics = struct.unpack_from("<HH", header, 20)
+    error = f"{platform} has invalid PE executable headers or sections: {path}"
+    if (not 1 <= sections <= 96 or optional_size < 112 or not characteristics & 0x0002
+            or characteristics & 0x2000):
+        raise ValueError(error)
+    table_end = offset + 24 + optional_size + 40 * sections
+    if table_end > size:
+        raise ValueError(error)
+    optional = header[24:26] + stream.read(optional_size - 2)
+    table = stream.read(40 * sections)
+    if len(optional) != optional_size or len(table) != 40 * sections:
+        raise ValueError(error)
+    entry = struct.unpack_from("<I", optional, 16)[0]
+    section_alignment, file_alignment = struct.unpack_from("<II", optional, 32)
+    if (not file_alignment or file_alignment & (file_alignment - 1) or section_alignment < file_alignment
+            or (section_alignment < 4096 and section_alignment != file_alignment)
+            or (section_alignment >= 4096 and not 512 <= file_alignment <= 65536)):
+        raise ValueError(error)
+    image_size, header_size = struct.unpack_from("<II", optional, 56)
+    directories = struct.unpack_from("<I", optional, 108)[0]
+    if (not entry or not table_end <= header_size <= size or 112 + directories * 8 > optional_size
+            or image_size % section_alignment or header_size % file_alignment):
+        raise ValueError(error)
+    raw_ranges = []
+    executable_entry = False
+    virtual_end = (header_size + section_alignment - 1) // section_alignment * section_alignment
+    for start in range(0, len(table), 40):
+        virtual_size, address, raw_size, raw_offset = struct.unpack_from("<IIII", table, start + 8)
+        flags = struct.unpack_from("<I", table, start + 36)[0]
+        extent = max(virtual_size, raw_size)
+        if not extent or address < virtual_end or address % section_alignment:
+            raise ValueError(error)
+        virtual_end = address + (extent + section_alignment - 1) // section_alignment * section_alignment
+        if virtual_end > image_size:
+            raise ValueError(error)
+        if raw_size:
+            if (raw_offset < header_size or raw_offset + raw_size > size
+                    or raw_offset % file_alignment or raw_size % file_alignment):
+                raise ValueError(error)
+            raw_ranges.append((raw_offset, raw_offset + raw_size))
+            if flags & 0x20000000 and address <= entry < address + min(virtual_size, raw_size):
+                executable_entry = True
+    raw_ranges.sort()
+    if not executable_entry or any(left[1] > right[0] for left, right in zip(raw_ranges, raw_ranges[1:])):
+        raise ValueError(error)
+
+
 def _verify_pe(bundle, path):
     with bundle.open(f"{ROOT}/{path}") as stream:
-        first = stream.read(64)
-        if len(first) != 64 or first[:2] != b"MZ":
-            raise ValueError(f"Preview 12 Windows invalid PE: {path}")
-        offset = struct.unpack_from("<I", first, 0x3C)[0]
-        if not 64 <= offset <= 1024 * 1024:
-            raise ValueError(f"Preview 12 Windows invalid PE offset: {path}")
-        header = stream.read(offset - 64 + 26)[offset - 64:]
-    if len(header) != 26 or header[:4] != b"PE\0\0" or struct.unpack_from("<H", header, 4)[0] != 0x8664 or struct.unpack_from("<H", header, 24)[0] != 0x20B:
-        raise ValueError(f"Preview 12 Windows member is not x64 PE32+: {path}")
+        verify_x64_pe(stream, path, "Preview 12 Windows")
 
 
 def _launcher_bytes(lines):

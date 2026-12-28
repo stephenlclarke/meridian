@@ -208,9 +208,15 @@ def worker_count():
 
 
 class HullMeasurementReplays(unittest.TestCase):
+    receipt_shard = (0, 1)
+    receipt_hulls = None
+    verify_all_pins = False
+
     def assert_replays(self, suffix, required, modes, hull_modes=None):
         hull_modes = {} if hull_modes is None else hull_modes
         cases = list(measurement_cases(suffix))
+        if self.receipt_hulls is not None:
+            required = required | self.receipt_hulls
         missing = required - {folder.name for folder, _ in cases}
         self.assertFalse(missing, f'Missing measurement hulls: {sorted(missing)}')
         jobs = []
@@ -221,6 +227,11 @@ class HullMeasurementReplays(unittest.TestCase):
                 self.assertTrue(script.is_file(), f'Missing pinned measurement CLI: {script_name}')
                 self.assertEqual(hashlib.sha256(script.read_bytes()).hexdigest(),
                                  criteria['replayPins'][script_name])
+                if self.verify_all_pins:
+                    for pinned_name, digest in criteria['replayPins'].items():
+                        path = ROOT / pinned_name
+                        self.assertTrue(path.is_file(), f'Missing pinned replay input: {pinned_name}')
+                        self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), digest, pinned_name)
                 commands = criteria['byteReplay']['commands']
                 selected_modes = hull_modes.get(folder.name, modes)
                 self.assertCountEqual(measurement_commands(commands, script_name), [
@@ -236,10 +247,16 @@ class HullMeasurementReplays(unittest.TestCase):
 
         active = active_coverage()
         branch = active[1].get_option('run:branch') if active else False
+        # Every shard verifies each replay CLI and expected receipt above. Each measured
+        # subprocess belongs to exactly one shard in the same deterministic order.
+        if self.receipt_hulls is not None:
+            jobs = [job for job in jobs if job[0] in self.receipt_hulls]
+        index, count = self.receipt_shard
+        selected_jobs = jobs[index::count]
         with tempfile.TemporaryDirectory(prefix='meridian-replay-coverage-') as scratch:
             with ThreadPoolExecutor(max_workers=worker_count()) as pool:
                 scheduled = []
-                for index, (hull, script, flags, receipt, expected) in enumerate(jobs):
+                for index, (hull, script, flags, receipt, expected) in enumerate(selected_jobs):
                     coverage_file = Path(scratch) / f'worker-{index}.coverage' if active else None
                     future = pool.submit(replay, script, flags, coverage_file, branch)
                     scheduled.append((hull, script, receipt, expected, coverage_file, future))
@@ -281,20 +298,26 @@ class ReplayHarnessTests(unittest.TestCase):
             'byteReplay': {'commands': [self.command]},
         }
 
-    def probe(self, *, source=None, receipt=None, commands=None, authored_modes=None, output=None, error=None):
+    def probe(self, *, source=None, receipt=None, commands=None, authored_modes=None, output=None, error=None,
+              receipt_shard=(0, 1), receipt_hulls=None, required=None, verify_all_pins=False):
         self.script.write_bytes(self.source if source is None else source)
         self.receipt.write_bytes(self.expected if receipt is None else receipt)
         criteria = dict(self.criteria, byteReplay={'commands': [self.command] if commands is None else commands})
         (self.folder / 'CRITERIA.json').write_text(json.dumps(criteria))
         module = sys.modules[__name__]
         result = unittest.TestResult()
-        with (patch.object(module, 'ROOT', self.root), patch.object(module, 'REQUIRED', {self.folder.name}),
+        required = {self.folder.name} if required is None else required
+        with (patch.object(module, 'ROOT', self.root), patch.object(module, 'REQUIRED', required),
               patch.object(module, 'AUTHORED_MODES', authored_modes or {}),
               patch.object(module, 'MODES', FIT_ONLY_MODES),
               patch.object(module, 'active_coverage', return_value=None),
               patch.object(module, 'replay', return_value=self.expected if output is None else output,
                            side_effect=error) as launch):
-            HullMeasurementReplays('test_frozen_fit_and_difference_are_recomputed_byte_for_byte').run(result)
+            case = HullMeasurementReplays('test_frozen_fit_and_difference_are_recomputed_byte_for_byte')
+            case.receipt_shard = receipt_shard
+            case.receipt_hulls = receipt_hulls
+            case.verify_all_pins = verify_all_pins
+            case.run(result)
         return result, launch
 
     def test_changed_script_report_or_command_is_refused_before_dispatch(self):
@@ -303,6 +326,54 @@ class ReplayHarnessTests(unittest.TestCase):
                 result, launch = self.probe(**change)
                 self.assertFalse(result.wasSuccessful())
                 self.assertEqual(len(result.failures), 1)
+                launch.assert_not_called()
+
+    def test_shards_replay_each_receipt_once_and_still_check_all_pins(self):
+        difference = self.folder / 'LOD-DIFFERENCE.json'
+        difference.write_bytes(self.expected)
+        self.criteria['replayPins'][difference.relative_to(self.root).as_posix()] = (
+            hashlib.sha256(self.expected).hexdigest())
+        modes = {self.folder.name: LOD_MODES}
+        command = self.command.replace('.py |', '.py --difference |').replace(
+            'SURFACE-FIT.json', difference.name)
+        for index, flags in enumerate(((), ('--difference',))):
+            result, launch = self.probe(commands=[self.command, command], authored_modes=modes,
+                                        receipt_shard=(index, 2))
+            self.assertTrue(result.wasSuccessful(), result.failures)
+            launch.assert_called_once_with(self.script, flags, None, False)
+
+        difference.write_bytes(b'changed\n')
+        result, _ = self.probe(commands=[self.command, command], authored_modes=modes, receipt_shard=(0, 2))
+        self.assertFalse(result.wasSuccessful())
+        self.assertEqual(len(result.failures), 1)
+
+    def test_native_subset_replays_all_selected_hulls_and_refuses_a_missing_hull(self):
+        result, launch = self.probe(receipt_hulls={self.folder.name})
+        self.assertTrue(result.wasSuccessful(), result.failures)
+        launch.assert_called_once_with(self.script, (), None, False)
+
+        result, launch = self.probe(receipt_hulls={self.folder.name, 'sh041-missing'})
+        self.assertFalse(result.wasSuccessful())
+        self.assertIn('sh041-missing', result.failures[0][1])
+        launch.assert_not_called()
+
+        result, launch = self.probe(receipt_hulls={self.folder.name}, required={self.folder.name, 'sh041-missing'})
+        self.assertFalse(result.wasSuccessful())
+        self.assertIn('sh041-missing', result.failures[0][1])
+        launch.assert_not_called()
+
+    def test_native_validation_checks_transitive_pins_with_or_without_filtering(self):
+        helper = self.root / 'tools/prepare_example.py'
+        helper.write_bytes(b'# pinned helper\r\n')
+        name = helper.relative_to(self.root).as_posix()
+        self.criteria['replayPins'][name] = hashlib.sha256(b'# pinned helper\n').hexdigest()
+
+        for hulls in (None, set()):
+            with self.subTest(hulls=hulls):
+                result, launch = self.probe(receipt_hulls=hulls, verify_all_pins=True)
+                self.assertFalse(result.wasSuccessful())
+                self.assertEqual(len(result.failures), 1)
+                self.assertIn(name, result.failures[0][1])
                 launch.assert_not_called()
 
     def test_authored_profile_requires_and_dispatches_each_pinned_mode(self):
