@@ -193,17 +193,23 @@ def require_promotion_tip(commit, channel):
         raise ValueError(f"Release source must be the current {channel} branch tip")
 
 
-def verify_promotion(commit, channel):
-    require_promotion_tip(commit, channel)
+def latest_release_push(channel, commit=None):
     route = f"repos/{REPOSITORY}/actions/workflows/release.yml/runs"
     branch = "stable" if channel == "stable" else "preview"
-    page = api(f"{route}?branch={branch}&event=push&per_page=100")
-    pushes = [
+    source = f"&head_sha={source_commit(commit)}" if commit is not None else ""
+    page = api(f"{route}?branch={branch}{source}&event=push&per_page=100")
+    pushes = (
         run for run in page["workflow_runs"]
         if run["head_branch"] == channel and run["event"] == "push"
-    ]
+        and (commit is None or run["head_sha"] == commit)
+    )
     # Reruns belong to their original push. They cannot supersede a later promotion event.
-    latest = max(pushes, key=lambda run: (run["created_at"], run["id"]), default=None)
+    return max(pushes, key=lambda run: (run["created_at"], run["id"]), default=None)
+
+
+def verify_promotion(commit, channel):
+    require_promotion_tip(commit, channel)
+    latest = latest_release_push(channel)
     error = f"The exact commit must pass release checks on {channel} before publication"
     if latest is None or latest["head_sha"] != commit:
         raise ValueError(error)
@@ -226,20 +232,16 @@ def native_release_artifact(candidate):
 
 
 def reusable_release_evidence(commit, channel):
-    """Find an immutable artifact from successful native checks on the other release branch."""
+    """Use the other branch's latest qualification of this exact commit."""
     other = {"preview": "stable", "stable": "preview"}[channel]
-    route = f"repos/{REPOSITORY}/actions/workflows/release.yml/runs"
-    response = api(f"{route}?branch={other}&head_sha={source_commit(commit)}&event=push&status=success&per_page=20")
-    for candidate in response["workflow_runs"]:
-        if candidate["head_sha"] != commit or candidate["head_branch"] != other or candidate["event"] != "push":
-            continue
-        try:
-            artifact = native_release_artifact(candidate)
-        except ValueError:
-            continue
-        if artifact is not None:
-            return candidate["id"], artifact
-    return None
+    candidate = latest_release_push(other, commit)
+    if candidate is None or candidate.get("path") != ".github/workflows/release.yml":
+        return None
+    try:
+        artifact = native_release_artifact(candidate)
+    except ValueError:
+        return None
+    return (candidate["id"], artifact) if artifact is not None else None
 
 
 def verify_reused_release_evidence(run_id, attempt, commit, channel):
@@ -253,12 +255,7 @@ def verify_reused_release_evidence(run_id, attempt, commit, channel):
     if (not isinstance(data, dict) or data.get("revision") != commit
             or any(type(data.get(key)) is not int or data[key] < 1 for key in ("run", "artifact"))):
         raise ValueError("Native release reuse receipt differs from the promoted commit")
-    candidate = api(f"repos/{REPOSITORY}/actions/runs/{data['run']}")
-    other = {"preview": "stable", "stable": "preview"}[channel]
-    if (candidate["id"] != data["run"] or candidate["head_sha"] != commit
-            or candidate["head_branch"] != other or candidate["event"] != "push"
-            or candidate["path"] != ".github/workflows/release.yml"
-            or native_release_artifact(candidate) != data["artifact"]):
+    if reusable_release_evidence(commit, channel) != (data["run"], data["artifact"]):
         raise ValueError("The promotion no longer has the exact native release evidence it reused")
 
 

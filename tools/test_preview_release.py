@@ -1218,20 +1218,34 @@ class SignatureAndPlanningTests(unittest.TestCase):
 
     def test_reuses_only_completed_native_evidence_for_the_same_commit(self):
         commit = "a" * 40
-        provider = workflow_run(6, "preview")
+        provider = workflow_run(6, "preview", path=".github/workflows/release.yml")
         jobs = {"jobs": successful_jobs(release.REQUIRED_RELEASE_CHECKS)}
         artifact = {"name": "release-platform-coverage-1", "expired": False, "id": 17}
         with patch.object(release, "api", side_effect=[{"workflow_runs": [provider]}, jobs,
                                                        {"artifacts": [artifact]}]) as api:
             self.assertEqual(release.reusable_release_evidence(commit, "stable"), (6, 17))
             self.assertIn(f"branch=preview&head_sha={commit}", api.call_args_list[0].args[0])
+            self.assertNotIn("status=", api.call_args_list[0].args[0])
         for replies in (
             [{"workflow_runs": [dict(provider, head_sha="b" * 40)]}],
+            [{"workflow_runs": [dict(provider, path=".github/workflows/ci.yml")]}],
             [{"workflow_runs": [provider]}, {"jobs": successful_jobs(release.REUSED_RELEASE_CHECKS)}],
             [{"workflow_runs": [provider]}, jobs, {"artifacts": [dict(artifact, expired=True)]}],
         ):
             with self.subTest(replies=replies), patch.object(release, "api", side_effect=replies):
                 self.assertIsNone(release.reusable_release_evidence(commit, "stable"))
+
+    def test_release_reuse_refuses_superseded_native_coverage(self):
+        commit = "a" * 40
+        old = workflow_run(6, "preview", path=".github/workflows/release.yml", run_attempt=2,
+                           run_started_at="2026-12-27T01:00:00Z")
+        for status, conclusion in (("completed", "failure"), ("queued", None), ("in_progress", None)):
+            newer = workflow_run(8, "preview", path=old["path"], status=status, conclusion=conclusion)
+            with self.subTest(status=status), patch.object(
+                release, "api", side_effect=[{"workflow_runs": [old, newer]}],
+            ) as api:
+                self.assertIsNone(release.reusable_release_evidence(commit, "stable"))
+                self.assertEqual(api.call_count, 1)
 
     def test_publish_reuse_requires_a_second_branch_native_provider(self):
         commit = "a" * 40
@@ -1262,16 +1276,21 @@ class SignatureAndPlanningTests(unittest.TestCase):
             receipt = {"revision": commit, "run": 6, "artifact": 17}
             (destination / "native-reuse.json").write_text(json.dumps(receipt), encoding="utf-8")
 
-        for retained in (17, 18, None):
-            with self.subTest(retained=retained), patch.object(release, "run", side_effect=download), patch.object(
-                release, "api", return_value=provider,
-            ) as api, patch.object(release, "native_release_artifact", return_value=retained):
-                if retained == 17:
+        newer = workflow_run(8, "preview", path=provider["path"], conclusion="failure")
+        jobs = {"jobs": successful_jobs(release.REQUIRED_RELEASE_CHECKS)}
+        for retained, providers in ((17, [provider]), (18, [provider]), (None, [provider]),
+                                    (17, [provider, newer])):
+            artifacts = {"artifacts": [{"name": "release-platform-coverage-1", "expired": False, "id": retained}]}
+            with self.subTest(retained=retained, providers=providers), patch.object(
+                release, "run", side_effect=download,
+            ), patch.object(release, "api", side_effect=[{"workflow_runs": providers}, jobs, artifacts]) as api:
+                if retained == 17 and providers == [provider]:
                     release.verify_reused_release_evidence(8, 2, commit, "stable")
                 else:
                     with self.assertRaisesRegex(ValueError, "exact native release evidence"):
                         release.verify_reused_release_evidence(8, 2, commit, "stable")
-                api.assert_called_once_with(f"repos/{release.REPOSITORY}/actions/runs/6")
+                self.assertIn(f"branch=preview&head_sha={commit}", api.call_args_list[0].args[0])
+                self.assertEqual(api.call_count, 3 if providers == [provider] else 1)
 
     def test_macos_rejects_ambiguous_members_before_extraction(self):
         cases = [(("Wrapper/App.app/Info.plist",) * 2, "Duplicate or case-colliding"),
