@@ -13,7 +13,7 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import call, patch
 from zipfile import ZipFile, ZipInfo
 
 import preview_release as release
@@ -1163,6 +1163,25 @@ class SignatureAndPlanningTests(unittest.TestCase):
              self.assertRaises(ValueError):
             release.verify_promotion(commit, "stable")
 
+    def test_promotion_uses_fixed_github_endpoints_for_supported_channels(self):
+        commit = "a" * 40
+        branch = json.dumps({"commit": {"sha": commit}})
+        repository = "repos/stephenlclarke/meridian"
+        for channel in ("preview", "stable"):
+            with self.subTest(channel=channel), patch.object(
+                release.subprocess, "check_output", side_effect=[branch, '{"workflow_runs": []}'],
+            ) as github, self.assertRaisesRegex(ValueError, "must pass release checks"):
+                release.verify_promotion(commit, channel)
+            self.assertEqual(github.call_args_list, [
+                call(["gh", "api", f"{repository}/branches/{channel}"], text=True),
+                call(["gh", "api", f"{repository}/actions/workflows/release.yml/runs"
+                      f"?branch={channel}&event=push&per_page=100"], text=True),
+            ])
+        with patch.object(release.subprocess, "check_output") as github, \
+             self.assertRaisesRegex(ValueError, "Release branch must be preview or stable"):
+            release.verify_promotion(commit, "main")
+        github.assert_not_called()
+
     def test_later_rerun_takes_precedence_over_higher_run_id(self):
         commit = "a" * 40
         for channel, verify, required, prefix in (
@@ -1196,6 +1215,82 @@ class SignatureAndPlanningTests(unittest.TestCase):
                     release.verify_promotion(commit, "preview")
                 self.assertEqual(api.call_count, 2)
                 self.assertNotIn("head_sha=", api.call_args.args[0])
+
+    def test_reuses_only_completed_native_evidence_for_the_same_commit(self):
+        commit = "a" * 40
+        provider = workflow_run(6, "preview", path=".github/workflows/release.yml")
+        jobs = {"jobs": successful_jobs(release.REQUIRED_RELEASE_CHECKS)}
+        artifact = {"name": "release-platform-coverage-1", "expired": False, "id": 17}
+        with patch.object(release, "api", side_effect=[{"workflow_runs": [provider]}, jobs,
+                                                       {"artifacts": [artifact]}]) as api:
+            self.assertEqual(release.reusable_release_evidence(commit, "stable"), (6, 17))
+            self.assertIn(f"branch=preview&head_sha={commit}", api.call_args_list[0].args[0])
+            self.assertNotIn("status=", api.call_args_list[0].args[0])
+        for replies in (
+            [{"workflow_runs": [dict(provider, head_sha="b" * 40)]}],
+            [{"workflow_runs": [dict(provider, path=".github/workflows/ci.yml")]}],
+            [{"workflow_runs": [provider]}, {"jobs": successful_jobs(release.REUSED_RELEASE_CHECKS)}],
+            [{"workflow_runs": [provider]}, jobs, {"artifacts": [dict(artifact, expired=True)]}],
+        ):
+            with self.subTest(replies=replies), patch.object(release, "api", side_effect=replies):
+                self.assertIsNone(release.reusable_release_evidence(commit, "stable"))
+
+    def test_release_reuse_refuses_superseded_native_coverage(self):
+        commit = "a" * 40
+        old = workflow_run(6, "preview", path=".github/workflows/release.yml", run_attempt=2,
+                           run_started_at="2026-12-27T01:00:00Z")
+        for status, conclusion in (("completed", "failure"), ("queued", None), ("in_progress", None)):
+            newer = workflow_run(8, "preview", path=old["path"], status=status, conclusion=conclusion)
+            with self.subTest(status=status), patch.object(
+                release, "api", side_effect=[{"workflow_runs": [old, newer]}],
+            ) as api:
+                self.assertIsNone(release.reusable_release_evidence(commit, "stable"))
+                self.assertEqual(api.call_count, 1)
+
+    def test_publish_reuse_requires_a_second_branch_native_provider(self):
+        commit = "a" * 40
+        branch = {"commit": {"sha": commit}}
+        run = workflow_run(8, "stable")
+        jobs = {"jobs": successful_jobs(release.REUSED_RELEASE_CHECKS)}
+        for evidence in ((6, 17), None):
+            with self.subTest(evidence=evidence), patch.object(
+                release, "api", side_effect=[branch, {"workflow_runs": [run]}, jobs],
+            ), patch.object(release, "verify_reused_release_evidence", side_effect=(
+                None if evidence else ValueError("The promotion no longer has the exact native release evidence it reused")
+            )) as check:
+                if evidence:
+                    release.verify_promotion(commit, "stable")
+                else:
+                    with self.assertRaisesRegex(ValueError, "no longer has the exact native release evidence"):
+                        release.verify_promotion(commit, "stable")
+                check.assert_called_once_with(8, 1, commit, "stable")
+
+    def test_reused_receipt_pins_exact_release_run_and_artifact(self):
+        commit = "a" * 40
+        provider = workflow_run(6, "preview", path=".github/workflows/release.yml")
+
+        def download(*args):
+            self.assertEqual(args[0:4], ("gh", "run", "download", "8"))
+            self.assertIn("release-native-reuse-2", args)
+            destination = Path(args[args.index("--dir") + 1])
+            receipt = {"revision": commit, "run": 6, "artifact": 17}
+            (destination / "native-reuse.json").write_text(json.dumps(receipt), encoding="utf-8")
+
+        newer = workflow_run(8, "preview", path=provider["path"], conclusion="failure")
+        jobs = {"jobs": successful_jobs(release.REQUIRED_RELEASE_CHECKS)}
+        for retained, providers in ((17, [provider]), (18, [provider]), (None, [provider]),
+                                    (17, [provider, newer])):
+            artifacts = {"artifacts": [{"name": "release-platform-coverage-1", "expired": False, "id": retained}]}
+            with self.subTest(retained=retained, providers=providers), patch.object(
+                release, "run", side_effect=download,
+            ), patch.object(release, "api", side_effect=[{"workflow_runs": providers}, jobs, artifacts]) as api:
+                if retained == 17 and providers == [provider]:
+                    release.verify_reused_release_evidence(8, 2, commit, "stable")
+                else:
+                    with self.assertRaisesRegex(ValueError, "exact native release evidence"):
+                        release.verify_reused_release_evidence(8, 2, commit, "stable")
+                self.assertIn(f"branch=preview&head_sha={commit}", api.call_args_list[0].args[0])
+                self.assertEqual(api.call_count, 3 if providers == [provider] else 1)
 
     def test_macos_rejects_ambiguous_members_before_extraction(self):
         cases = [(("Wrapper/App.app/Info.plist",) * 2, "Duplicate or case-colliding"),
@@ -1233,12 +1328,13 @@ class SignatureAndPlanningTests(unittest.TestCase):
                 self.assertIn("/actions/runs/6/attempts/2/jobs", api.call_args_list[-2].args[0])
                 self.assertIn("/actions/runs/6/attempts/1/jobs", api.call_args.args[0])
             for current_failure in ("failure", "skipped"):
+                history = [{"jobs": []}] if channel == "preview" and current_failure == "skipped" else []
                 with self.subTest(channel=channel, conclusion=current_failure), patch.object(
                     release, "api", side_effect=[*prefix, workflow,
-                                                 {"jobs": [dict(name=rerun_job, conclusion=current_failure)]}],
+                                                 {"jobs": [dict(name=rerun_job, conclusion=current_failure)]}, *history],
                 ) as api, self.assertRaises(ValueError):
                     verify()
-                self.assertEqual(api.call_count, len(prefix) + 2)
+                self.assertEqual(api.call_count, len(prefix) + 2 + len(history))
 
     def test_stable_version_must_be_numeric_and_increase(self):
         commit = "a" * 40

@@ -32,7 +32,7 @@ def platform_suite(suite, platform):
     for test in cases(suite):
         kind = type(test)
         if platform == "windows" and kind.__module__ == "test_hull_studio":
-            # Studio already runs in the Windows compatibility and coverage steps.
+            # Studio is measured once at its minimum supported Python version.
             continue
         if f"{kind.__module__}.{kind.__qualname__}" == REPLAY_CLASS:
             test.verify_all_pins = True

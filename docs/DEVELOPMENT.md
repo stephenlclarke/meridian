@@ -21,7 +21,7 @@ The icon uses the detailed SH171 Medusa mesh. The oblique view follows the ship 
 
 The Goshawk surface-fit audit and Mule source verifier require Python assertions when run as scripts or imported as modules. Run them with the default interpreter settings.
 
-Install the pinned scientific test dependencies in the active Python environment before running `make ci` or discovering the Python tests.
+Install the pinned scientific test dependencies and Coverage.py in the active Python environment before running `make ci` or discovering the Python tests.
 
 ```bash
 python -m pip install --only-binary :all: -r tools/requirements-goshawk-surface-fit.txt
@@ -70,11 +70,11 @@ make ci-linux-vm CI_LINUX_VM=ci CI_LINUX_PYTHON=/path/in/guest/bin/python
 
 The command copies the exact committed Git tree to an empty guest directory. It runs the Linux Rust tests with LLVM coverage, strict Clippy and the native X11 checks. It copies the logs and reports back to `coverage/` on the MacBook and removes the temporary guest checkout. Use the Dell for the native MSVC commands above on the same commit.
 
-The local lanes run without GitHub Actions. Pull requests and main run on macOS. The disposable MacBook VM handles eligible Rust jobs. Fork pull requests and the remaining CI jobs use GitHub-hosted macOS. The Sonar scan remains on main.
+The local lanes run without GitHub Actions. Pull requests and main run on macOS. The disposable MacBook VM handles eligible change classification, Rust checks and measured coverage in one job. Fork pull requests use GitHub-hosted macOS. Documentation and coverage verification run on GitHub-hosted macOS. The Sonar scan remains on main.
 
 ### Meridian MacBook runner
 
-The repository variable `MERIDIAN_MBP_RUNNER` enables the disposable macOS runner when its value is `enabled`. The existing `Rust (macos-latest)` check uses that runner for owner-authored Meridian pull requests to `main` and owner pushes to `main`. The other required checks run as usual. To use GitHub-hosted macOS for new runs while the MBP is unavailable, disable the variable.
+The repository variable `MERIDIAN_MBP_RUNNER` enables the disposable macOS runner when its value is `enabled`. The `Rust (macos-latest)` check uses that runner for owner-authored Meridian pull requests to `main` and owner pushes to `main`. The job keeps the same runner admission checks and uploads one coverage artifact tied to the tested commit. To use GitHub-hosted macOS for new runs while the MBP is unavailable, disable the variable.
 
 Use the clean, stopped `meridian-ci-base` Tart image on the MBP. The [guest provisioner](../.github/scripts/provision_meridian_macos_guest.sh) installs the public toolchain and GitHub runner binaries in a standard guest account with no personal files. It disables the image's administrator and automatic login and pins the Tart guest agent to the host-only RPC release v0.16.0. Before registration, the supervisor checks the guest admission version through that boot-time service. The service starts GitHub jobs as the standard account. Reprovision the base when the supervisor requires a new guest admission version. Never register the base image itself.
 
@@ -91,13 +91,13 @@ Wait for the active job to finish and stop the LaunchAgent before updating Tart.
 3. Open or update one integration PR for the qualified batch. Merge after the required review and GitHub checks pass on the exact PR head.
 4. Verify the Sonar quality gate for the published `main` commit. To publish measurements from the MBP, check out that exact commit on local `main`, run `make dev-macos-check`, then `make sonar-local`. Keep the original PRs and their branch bases until the batch lands and the published main gate passes.
 
-Routine CI checks Rust formatting, compilation and workspace tests on macOS. A separate macOS job measures workspace Rust coverage and records strict Clippy diagnostics, Hull Studio JavaScript and native Medusa raster coverage. Four macOS jobs split the full Python suite. Only the shard with historical geometry tests fetches the pinned archive. Every hull measurement shard checks the complete pin inventory and replays its assigned byte comparisons. Coverage reports combines the four databases and verifies the reports before the main Sonar job imports them.
+Routine CI checks Rust formatting and runs the Rust workspace tests once with coverage. Strict all-target Clippy checks compilation and records diagnostics. The same job measures Hull Studio JavaScript and native Medusa raster coverage. It runs the full Python suite once, fetches the pinned archive once and combines the Python and Hull Studio HTTP measurements. Coverage reports checks the artifact's commit and report hashes. The main Sonar job uses the same artifact and binds source paths to its checkout before importing coverage.
 
 ### Branches and releases
 
 Develop on `main`. Create feature branches from `main` and merge them there through reviewed pull requests. Promote a tested main commit by fast-forwarding `preview` or `stable` to that exact SHA. Promote directly from `main` to each branch so the release retains its reviewed source. Keep feature work and release-only commits off the promotion branches.
 
-Normal [CI](../.github/workflows/ci.yml) runs on macOS. A push to `preview` or `stable` triggers [Release checks](../.github/workflows/release.yml). The promoted commit must come from main and must have passed main CI and Sonar. Linux runs instrumented Rust, strict Clippy, native X11, Hull Studio and the Python suite. Windows Rust and Windows Python run in parallel. Windows Python tests Hull Studio at its minimum version, measures the native exporter and replays the pinned geometry cases. Release coverage verifies the platform reports and retains their measured data separately from the main analysis.
+Normal [CI](../.github/workflows/ci.yml) runs on macOS. A push to `preview` or `stable` triggers [Release checks](../.github/workflows/release.yml). The promoted commit must come from main and must have passed main CI and Sonar. Linux runs instrumented Rust, strict Clippy, native X11, Hull Studio and the Python suite. Windows Rust and Windows Python run in parallel. Windows Python measures the Studio and native exporter tests once at the minimum supported Python version, then runs the remaining replay suite in Python 3.13. Release coverage verifies the platform reports and retains them separately from main. If the other release branch already qualified the same commit, the promotion verifies and reuses that run's immutable native coverage artifact.
 
 Fetch main and choose the reviewed SHA to promote. A regular push will refuse a non-fast-forward promotion.
 
