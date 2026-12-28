@@ -13,7 +13,7 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import call, patch
 from zipfile import ZipFile, ZipInfo
 
 import preview_release as release
@@ -1162,6 +1162,25 @@ class SignatureAndPlanningTests(unittest.TestCase):
         with patch.object(release, "api", return_value={"commit": {"sha": "b" * 40}}), \
              self.assertRaises(ValueError):
             release.verify_promotion(commit, "stable")
+
+    def test_promotion_uses_fixed_github_endpoints_for_supported_channels(self):
+        commit = "a" * 40
+        branch = json.dumps({"commit": {"sha": commit}})
+        repository = "repos/stephenlclarke/meridian"
+        for channel in ("preview", "stable"):
+            with self.subTest(channel=channel), patch.object(
+                release.subprocess, "check_output", side_effect=[branch, '{"workflow_runs": []}'],
+            ) as github, self.assertRaisesRegex(ValueError, "must pass release checks"):
+                release.verify_promotion(commit, channel)
+            self.assertEqual(github.call_args_list, [
+                call(["gh", "api", f"{repository}/branches/{channel}"], text=True),
+                call(["gh", "api", f"{repository}/actions/workflows/release.yml/runs"
+                      f"?branch={channel}&event=push&per_page=100"], text=True),
+            ])
+        with patch.object(release.subprocess, "check_output") as github, \
+             self.assertRaisesRegex(ValueError, "Release branch must be preview or stable"):
+            release.verify_promotion(commit, "main")
+        github.assert_not_called()
 
     def test_later_rerun_takes_precedence_over_higher_run_id(self):
         commit = "a" * 40

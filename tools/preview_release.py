@@ -183,9 +183,12 @@ def require_successful_attempt(latest, required_checks, error, alternatives=()):
 
 
 def require_promotion_tip(commit, channel):
-    if channel not in {"preview", "stable"}:
+    if channel == "preview":
+        branch = api(f"repos/{REPOSITORY}/branches/preview")
+    elif channel == "stable":
+        branch = api(f"repos/{REPOSITORY}/branches/stable")
+    else:
         raise ValueError("Release branch must be preview or stable")
-    branch = api(f"repos/{REPOSITORY}/branches/{channel}")
     if branch["commit"]["sha"] != commit:
         raise ValueError(f"Release source must be the current {channel} branch tip")
 
@@ -193,7 +196,8 @@ def require_promotion_tip(commit, channel):
 def verify_promotion(commit, channel):
     require_promotion_tip(commit, channel)
     route = f"repos/{REPOSITORY}/actions/workflows/release.yml/runs"
-    page = api(f"{route}?branch={channel}&event=push&per_page=100")
+    branch = "stable" if channel == "stable" else "preview"
+    page = api(f"{route}?branch={branch}&event=push&per_page=100")
     pushes = [
         run for run in page["workflow_runs"]
         if run["head_branch"] == channel and run["event"] == "push"
