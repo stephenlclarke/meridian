@@ -14,6 +14,7 @@ import shutil
 import signal
 import stat
 import subprocess
+from tempfile import TemporaryFile
 import time
 
 
@@ -21,16 +22,23 @@ REPO = "stephenlclarke/meridian"
 REPO_ID = 1458978069
 OWNER_ID = 22142777
 WORKFLOW_ID = 419431121
-BASE = "meridian-ci-base"
+BASE = "meridian-ci-development-base"
 TART = str(Path.home() / "Library/Application Support/MeridianCI/tools/tart.app/Contents/MacOS/tart")
 TART_SIGNATURE = (
     '=anchor apple generic and identifier "com.github.cirruslabs.tart"'
     ' and certificate leaf[subject.OU] = "9M2P8L4D89"'
 )
 GUEST_JOB_COMMAND = "/opt/meridian-ci/bin/run-job"
-ADMISSION_VERSION = "meridian-admission-v5"
-GUEST_PREPARE_TIMEOUT = 90
-JOB_NAME = "Rust (macos-latest)"
+ADMISSION_VERSION = "meridian-admission-v7"
+GUEST_BOOT_TIMEOUT = 180
+JOB_NAMES = {
+    "reuse": "Reuse PR validation",
+    "docs": "Documentation",
+    "rust": "Rust (macos-latest)",
+    "coverage": "Coverage reports",
+    "sonar": "SonarQube (main)",
+}
+MAIN_JOBS = {"reuse", "sonar"}
 LABELS = {"self-hosted", "macos", "arm64", "meridian-mbp"}
 SERVICE_PATH = "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 NETWORK = ("out @host", "out @peers", "out 100.64.0.0/10", "out 169.254.0.0/16")
@@ -43,16 +51,27 @@ class Job:
     job_id: int
     revision: str
     event: str
+    kind: str
 
     def __post_init__(self):
         if any(type(value) is not int or value < 1 for value in (self.run, self.attempt, self.job_id)):
             raise RuntimeError("GitHub job identifiers must be positive integers.")
         if not re.fullmatch(r"[0-9a-f]{40}", self.revision) or self.event not in {"pull_request", "push"}:
             raise RuntimeError("The GitHub job revision or event is invalid.")
+        if self.kind not in JOB_NAMES or (self.kind in MAIN_JOBS and self.event != "push"):
+            raise RuntimeError("The GitHub job is outside the approved development lane.")
 
     @property
     def label(self):
-        return f"meridian-{self.run}-{self.attempt}"
+        label = f"meridian-{self.run}-{self.attempt}"
+        return label if self.kind == "rust" else f"{label}-{self.kind}"
+
+    def admits(self, row):
+        return (
+            row["name"] == JOB_NAMES[self.kind]
+            and row["status"] == "queued" and row["head_sha"] == self.revision
+            and {label.casefold() for label in row["labels"]} == LABELS | {self.label}
+        )
 
 
 def log(message):
@@ -93,11 +112,14 @@ def queued_job():
         if not trusted_run(run):
             continue
         jobs = github(f"actions/runs/{run['id']}/attempts/{run['run_attempt']}/jobs")["jobs"]
-        for row in jobs:
-            if row["name"] != JOB_NAME or row["status"] != "queued" or row["head_sha"] != run["head_sha"]:
+        # Finish the small documentation job before a long Rust job when both are ready.
+        ready = {row["name"]: row for row in jobs if row["status"] == "queued"}
+        for kind, name in JOB_NAMES.items():
+            if name not in ready or (kind in MAIN_JOBS and run["event"] != "push"):
                 continue
-            job = Job(run["id"], run["run_attempt"], row["id"], run["head_sha"], run["event"])
-            if {label.casefold() for label in row["labels"]} == LABELS | {job.label}:
+            row = ready[name]
+            job = Job(run["id"], run["run_attempt"], row["id"], run["head_sha"], run["event"], kind)
+            if job.admits(row):
                 return job
     return None
 
@@ -107,9 +129,9 @@ def verify_before_registration(job):
         raise RuntimeError("Require approval for all outside contributors before using the MBP runner.")
     run = github(f"actions/runs/{job.run}")
     row = github(f"actions/jobs/{job.job_id}")
-    if not (trusted_run(run) and run["run_attempt"] == job.attempt and run["head_sha"] == job.revision
-            and row["name"] == JOB_NAME and row["status"] == "queued" and row["head_sha"] == job.revision
-            and {label.casefold() for label in row["labels"]} == LABELS | {job.label}):
+    if not (trusted_run(run) and run["id"] == job.run and run["run_attempt"] == job.attempt
+            and run["head_sha"] == job.revision and run["event"] == job.event
+            and row["id"] == job.job_id and job.admits(row)):
         raise RuntimeError("The approved macOS job changed before registration.")
 
 
@@ -146,40 +168,35 @@ def delete_clone(state):
     log(f"Deleted disposable VM {name}")
 
 
-def wait_for_guest(name, vm):
-    for _ in range(36):
+def connect_to_guest(name, vm, job, output):
+    command = [TART, "exec", "-i", name, GUEST_JOB_COMMAND,
+               str(job.run), str(job.attempt), job.revision, job.event, job.kind]
+    deadline = time.monotonic() + GUEST_BOOT_TIMEOUT
+    while time.monotonic() < deadline:
         if vm.poll() is not None:
             raise RuntimeError("Tart stopped before the guest became ready.")
+        worker = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=output, text=True)
         try:
-            subprocess.run(
-                [TART, "exec", name, "/bin/test", "-x", GUEST_JOB_COMMAND],
-                timeout=10, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            )
-        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
-            time.sleep(5)
-            continue
-        try:
-            version = subprocess.check_output(
-                [TART, "exec", name, GUEST_JOB_COMMAND, "--prepare"],
-                timeout=GUEST_PREPARE_TIMEOUT, text=True, stderr=subprocess.DEVNULL,
-            )
-        except subprocess.CalledProcessError as error:
-            raise RuntimeError("Reprovision the macOS base before registering a runner.") from error
-        if version.strip() != ADMISSION_VERSION:
-            raise RuntimeError("Reprovision the macOS base before registering a runner.")
-        return
+            while worker.poll() is None and time.monotonic() < deadline:
+                version, newline, _ = os.pread(output.fileno(), 128, 0).partition(b"\n")
+                if newline:
+                    if version != ADMISSION_VERSION.encode("ascii"):
+                        raise RuntimeError("Reprovision the macOS base before registering a runner.")
+                    return worker
+                time.sleep(1)
+        except BaseException:
+            close_guest(worker)
+            raise
+        close_guest(worker)
+        output.seek(0)
+        output.truncate()
+        time.sleep(3)
     raise RuntimeError("The disposable macOS guest did not become ready.")
 
 
-def listen(name, job, runner_id, registration):
-    command = [TART, "exec", "-i", name, GUEST_JOB_COMMAND,
-               str(job.run), str(job.attempt), job.revision, job.event]
-    worker = subprocess.Popen(command, stdin=subprocess.PIPE, text=True)
+def close_guest(worker):
     try:
-        worker.stdin.write(registration + "\n")
         worker.stdin.close()
-        wait_for_assignment(worker, job, runner_id)
-        wait_for_completion(worker, job)
     finally:
         if worker.poll() is None:
             worker.kill()
@@ -262,13 +279,23 @@ def run_job(state, job):
             stdin=subprocess.DEVNULL,
             env=environment,
         )
-        wait_for_guest(name, vm)
-        verify_before_registration(job)
-        config = github("actions/runners/generate-jitconfig", {
-            "name": name, "runner_group_id": 1, "labels": sorted(LABELS | {job.label}), "work_folder": "_work",
-        })
-        log(f"Registered one-job VM {name} for GitHub job {job.job_id}")
-        listen(name, job, config["runner"]["id"], config.pop("encoded_jit_config"))
+        with TemporaryFile(mode="w+b") as output:
+            worker = connect_to_guest(name, vm, job, output)
+            try:
+                verify_before_registration(job)
+                config = github("actions/runners/generate-jitconfig", {
+                    "name": name, "runner_group_id": 1, "labels": sorted(LABELS | {job.label}), "work_folder": "_work",
+                })
+                log(f"Registered one-job VM {name} for GitHub job {job.job_id}")
+                worker.stdin.write(config.pop("encoded_jit_config") + "\n")
+                worker.stdin.close()
+                wait_for_assignment(worker, job, config["runner"]["id"])
+                wait_for_completion(worker, job)
+            finally:
+                close_guest(worker)
+                output.seek(0)
+                for line in output:
+                    log(line.decode("utf-8", errors="replace").rstrip())
     finally:
         delete_clone(state)
         if vm is not None:

@@ -19,6 +19,15 @@ CHECKS = {"Rust (macos-latest)", "Documentation", "Coverage reports"}
 
 
 def api(route):
+    if not re.fullmatch(
+        r"commits/[0-9a-f]{40}/pulls\?per_page=100"
+        r"|actions/workflows/ci\.yml/runs\?event=pull_request&head_sha=[0-9a-f]{40}&per_page=100"
+        r"|actions/runs/[1-9][0-9]*/(?:jobs|artifacts)\?per_page=100"
+        r"|git/commits/[0-9a-f]{40}"
+        r"|compare/[0-9a-f]{40}\.\.\.[0-9a-f]{40}",
+        route,
+    ):
+        raise ValueError("Unexpected GitHub evidence API route")
     request = Request(API + route, headers={
         "Accept": "application/vnd.github+json",
         "Authorization": "Bearer " + os.environ["GH_TOKEN"],

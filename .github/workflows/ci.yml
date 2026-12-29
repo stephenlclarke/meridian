@@ -18,7 +18,11 @@ jobs:
   reuse:
     name: Reuse PR validation
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'stephenlclarke/meridian'
-    runs-on: macos-latest
+    runs-on: >-
+      ${{ (vars.MERIDIAN_MBP_RUNNER == 'development' &&
+           github.actor_id == '22142777' && github.triggering_actor == 'stephenlclarke' &&
+           fromJSON(format('["self-hosted","macOS","ARM64","meridian-mbp","meridian-{0}-{1}-reuse"]', github.run_id, github.run_attempt))) ||
+          'macos-latest' }}
     permissions:
       actions: read
       contents: read
@@ -71,7 +75,7 @@ jobs:
       artifact: ${{ steps.reports.outputs.artifact-id }}
     # The host verifies the run and job again before registering a one-job VM.
     runs-on: >-
-      ${{ (vars.MERIDIAN_MBP_RUNNER == 'enabled' &&
+      ${{ (contains(fromJSON('["enabled","development"]'), vars.MERIDIAN_MBP_RUNNER) &&
            github.repository == 'stephenlclarke/meridian' &&
            github.actor_id == '22142777' && github.triggering_actor == 'stephenlclarke' &&
            ((github.event_name == 'pull_request' &&
@@ -162,11 +166,26 @@ jobs:
     name: Documentation
     needs: reuse
     if: "!cancelled() && needs.reuse.outputs.artifact == ''"
-    runs-on: macos-latest
+    runs-on: >-
+      ${{ (vars.MERIDIAN_MBP_RUNNER == 'development' &&
+           github.repository == 'stephenlclarke/meridian' &&
+           github.actor_id == '22142777' && github.triggering_actor == 'stephenlclarke' &&
+           ((github.event_name == 'pull_request' &&
+             github.event.pull_request.head.repo.full_name == github.repository &&
+             github.event.pull_request.user.id == 22142777 &&
+             github.event.pull_request.base.ref == 'main') ||
+            (github.event_name == 'push' && github.ref == 'refs/heads/main')) &&
+           fromJSON(format('["self-hosted","macOS","ARM64","meridian-mbp","meridian-{0}-{1}-docs"]', github.run_id, github.run_attempt))) ||
+          'macos-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: runner.environment == 'self-hosted'
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
       - name: Install documentation checker without lifecycle scripts
         run: npm install --ignore-scripts --no-audit --no-fund --prefix /tmp/meridian-docs markdownlint-cli2@0.22.1
       - run: /tmp/meridian-docs/node_modules/.bin/markdownlint-cli2 '**/*.md'
@@ -175,7 +194,17 @@ jobs:
     name: Coverage reports
     needs: [reuse, rust]
     if: "!cancelled() && needs.reuse.outputs.artifact == ''"
-    runs-on: macos-latest
+    runs-on: >-
+      ${{ (vars.MERIDIAN_MBP_RUNNER == 'development' &&
+           github.repository == 'stephenlclarke/meridian' &&
+           github.actor_id == '22142777' && github.triggering_actor == 'stephenlclarke' &&
+           ((github.event_name == 'pull_request' &&
+             github.event.pull_request.head.repo.full_name == github.repository &&
+             github.event.pull_request.user.id == 22142777 &&
+             github.event.pull_request.base.ref == 'main') ||
+            (github.event_name == 'push' && github.ref == 'refs/heads/main')) &&
+           fromJSON(format('["self-hosted","macOS","ARM64","meridian-mbp","meridian-{0}-{1}-coverage"]', github.run_id, github.run_attempt))) ||
+          'macos-latest' }}
     outputs:
       artifact: ${{ needs.rust.outputs.artifact }}
     steps:
@@ -216,7 +245,12 @@ jobs:
        (needs.rust.result == 'success' && needs.docs.result == 'success' &&
         needs.coverage.result == 'success' && needs.coverage.outputs.artifact != ''))
     needs: [reuse, rust, docs, coverage]
-    runs-on: macos-latest
+    runs-on: >-
+      ${{ (vars.MERIDIAN_MBP_RUNNER == 'development' &&
+           github.repository == 'stephenlclarke/meridian' && github.event_name == 'push' &&
+           github.actor_id == '22142777' && github.triggering_actor == 'stephenlclarke' &&
+           fromJSON(format('["self-hosted","macOS","ARM64","meridian-mbp","meridian-{0}-{1}-sonar"]', github.run_id, github.run_attempt))) ||
+          'macos-latest' }}
     permissions:
       actions: read
       contents: read
@@ -234,6 +268,7 @@ jobs:
       - name: Install pinned Rust toolchain
         run: rustup toolchain install 1.99.0 --profile minimal
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: runner.environment != 'self-hosted'
         with:
           python-version: '3.13'
       - name: Bind coverage paths across Cargo analysis modules

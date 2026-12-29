@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -52,6 +53,19 @@ class MergedPullRequestTests(unittest.TestCase):
             ]) as api:
                 self.assertIsNone(reuse.select(self.main))
                 self.assertEqual(api.call_count, 2)
+
+    def test_only_allows_known_routes_at_the_http_boundary(self):
+        allowed = f"git/commits/{self.head}"
+        with patch.dict(os.environ, {"GH_TOKEN": "test"}), patch.object(reuse, "urlopen") as send:
+            send.return_value.__enter__.return_value.read.return_value = "{}"
+            self.assertEqual(reuse.api(allowed), {})
+            self.assertEqual(send.call_args.args[0].full_url, reuse.API + allowed)
+            send.reset_mock()
+            for route in ("actions/runs/18/extra?per_page=100", "actions/runs/18%2fextra/jobs?per_page=100",
+                          f"{allowed}?extra=1", "git/commits/HEAD", "./" + allowed):
+                with self.subTest(route=route), self.assertRaisesRegex(ValueError, "Unexpected GitHub evidence"):
+                    reuse.api(route)
+            send.assert_not_called()
 
     def test_direct_pushes_and_unlinked_pull_requests_fall_back(self):
         deleted_repo = dict(self.pull["head"], repo=None)
