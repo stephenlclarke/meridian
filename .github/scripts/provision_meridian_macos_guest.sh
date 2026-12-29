@@ -30,6 +30,12 @@ if ! id "$account" >/dev/null 2>&1; then
 fi
 sudo -n install -d -o "$account" -g staff -m 0700 "$home" "$home/actions-runner"
 sudo -n install -d -o root -m 0755 "$prefix" "$prefix/bin" "$prefix/python"
+# SonarScanner verifies its distribution with GnuPG. Install it inside the image.
+sudo -n -u admin env -i HOME=/Users/admin USER=admin LOGNAME=admin \
+  PATH=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin HOMEBREW_NO_AUTO_UPDATE=1 \
+  /opt/homebrew/bin/brew install --force-bottle gnupg
+sudo -n -u "$account" /opt/homebrew/bin/gpg --version
+sudo -n -u "$account" /opt/homebrew/bin/dirmngr --version
 
 sudo -n tee "$prefix/bin/seal-guest" >/dev/null <<'SEAL'
 #!/bin/bash
@@ -64,6 +70,8 @@ sudo -n env UV_PYTHON_INSTALL_DIR="$prefix/python" "$prefix/bin/uv" python insta
 python=$(sudo -n env UV_PYTHON_INSTALL_DIR="$prefix/python" "$prefix/bin/uv" python find --managed-python 3.13.18)
 case "$python" in "$prefix"/python/*) ;; *) exit 1;; esac
 sudo -n ln -sfn "$python" "$prefix/bin/python3.13"
+sudo -n ln -sfn "$python" "$prefix/bin/python3"
+sudo -n ln -sfn "$python" "$prefix/bin/python"
 
 runner_release=https://github.com/actions/runner/releases/download/v2.338.2/actions-runner-osx-arm64-2.338.2.tar.gz
 download "$runner_release" "$scratch/runner.tar.gz" 25a065af409ffa317ab4d5a3b614dd15fc9c40f2172bc1b35a1b1258e919a388
@@ -87,6 +95,7 @@ sudo -n -u "$account" env -i HOME="$home" USER="$account" LOGNAME="$account" PAT
 sudo -n tee "$prefix/bin/verify-job.sh" >/dev/null <<'HOOK'
 #!/bin/bash
 set -euo pipefail
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 reject_job() {
   echo 'Stopping the runner worker before it can execute an unexpected job.' >&2
   # A failed hook alone still permits steps that run after a failure.
@@ -98,14 +107,22 @@ reject_job() {
     '$1 == uid && $NF ~ /(^|\/)Runner[.]Worker$/ {print $2}')
 }
 trap reject_job EXIT
-read -r run attempt revision event < /opt/meridian-ci/expected-job
-if [[ "${GITHUB_REPOSITORY_ID:-}" != 1458978069 || "${GITHUB_JOB:-}" != rust ||
+[[ "$(uname -m)" == arm64 && "$(id -un)" == meridianci ]]
+[[ ! -e /Users/sclarke && ! -e '/Volumes/My Shared Files' ]]
+[[ -z "${SSH_AUTH_SOCK:-}${GH_TOKEN:-}${GITHUB_TOKEN:-}" ]]
+if grep -qi virtiofs <<< "$(mount)" || sudo -n true 2>/dev/null; then
+  echo 'The Meridian guest has a shared filesystem or passwordless administrator access.' >&2
+  exit 1
+fi
+read -r run attempt revision event job < /opt/meridian-ci/expected-job
+if [[ "${GITHUB_REPOSITORY_ID:-}" != 1458978069 || "${GITHUB_JOB:-}" != "$job" ||
       "${GITHUB_RUN_ID:-}" != "$run" || "${GITHUB_RUN_ATTEMPT:-}" != "$attempt" ||
       "${GITHUB_EVENT_NAME:-}" != "$event" ]]; then
   echo 'This VM is reserved for another Meridian job.' >&2
   exit 1
 fi
 if [[ "$event" == push ]]; then
+  test "$GITHUB_REF" = refs/heads/main
   test "$GITHUB_SHA" = "$revision"
 else
   /opt/meridian-ci/bin/python3.13 -I - "$revision" "$GITHUB_EVENT_PATH" <<'PY'
@@ -148,18 +165,21 @@ if [[ "$#" -eq 1 && "$1" == --prepare ]]; then
   grep -Fq 'program = /opt/meridian-ci/bin/tart-guest-agent' <<< "$rpc"
   [[ "$(/opt/meridian-ci/bin/tart-guest-agent --version)" == 'tart-guest-agent version 0.16.0'* ]]
   prepare_guest
-  printf '%s\n' meridian-admission-v5
+  printf '%s\n' meridian-admission-v6
   exit 0
 fi
-test "$#" -eq 4
+test "$#" -eq 5
 [[ "$1" =~ ^[0-9]+$ && "$2" =~ ^[0-9]+$ && "$3" =~ ^[0-9a-f]{40}$ ]]
-[[ "$4" == push || "$4" == pull_request ]]
+case "$4:$5" in
+  push:reuse|push:sonar|push:docs|push:rust|push:coverage|pull_request:docs|pull_request:rust|pull_request:coverage) ;;
+  *) exit 1 ;;
+esac
 prepare_guest
 umask 022
-printf '%s %s %s %s\n' "$1" "$2" "$3" "$4" > /opt/meridian-ci/expected-job
+printf '%s %s %s %s %s\n' "$1" "$2" "$3" "$4" "$5" > /opt/meridian-ci/expected-job
 exec /usr/bin/sudo -n -u meridianci /usr/bin/env -i \
   HOME=/Users/meridianci USER=meridianci LOGNAME=meridianci \
-  PATH=/Users/meridianci/.cargo/bin:/opt/meridian-ci/bin:/usr/bin:/bin:/usr/sbin:/sbin \
+  PATH=/Users/meridianci/.cargo/bin:/opt/meridian-ci/bin:/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin \
   ACTIONS_RUNNER_HOOK_JOB_STARTED=/opt/meridian-ci/bin/verify-job.sh \
   /bin/bash -c 'set -eu; umask 077; cd "$HOME/actions-runner"; IFS= read -r registration; exec ./run.sh --jitconfig "$registration"'
 RUN

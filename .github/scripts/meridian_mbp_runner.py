@@ -21,16 +21,23 @@ REPO = "stephenlclarke/meridian"
 REPO_ID = 1458978069
 OWNER_ID = 22142777
 WORKFLOW_ID = 419431121
-BASE = "meridian-ci-base"
+BASE = "meridian-ci-development-base"
 TART = str(Path.home() / "Library/Application Support/MeridianCI/tools/tart.app/Contents/MacOS/tart")
 TART_SIGNATURE = (
     '=anchor apple generic and identifier "com.github.cirruslabs.tart"'
     ' and certificate leaf[subject.OU] = "9M2P8L4D89"'
 )
 GUEST_JOB_COMMAND = "/opt/meridian-ci/bin/run-job"
-ADMISSION_VERSION = "meridian-admission-v5"
+ADMISSION_VERSION = "meridian-admission-v6"
 GUEST_PREPARE_TIMEOUT = 90
-JOB_NAME = "Rust (macos-latest)"
+JOB_NAMES = {
+    "reuse": "Reuse PR validation",
+    "docs": "Documentation",
+    "rust": "Rust (macos-latest)",
+    "coverage": "Coverage reports",
+    "sonar": "SonarQube (main)",
+}
+MAIN_JOBS = {"reuse", "sonar"}
 LABELS = {"self-hosted", "macos", "arm64", "meridian-mbp"}
 SERVICE_PATH = "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 NETWORK = ("out @host", "out @peers", "out 100.64.0.0/10", "out 169.254.0.0/16")
@@ -43,16 +50,27 @@ class Job:
     job_id: int
     revision: str
     event: str
+    kind: str
 
     def __post_init__(self):
         if any(type(value) is not int or value < 1 for value in (self.run, self.attempt, self.job_id)):
             raise RuntimeError("GitHub job identifiers must be positive integers.")
         if not re.fullmatch(r"[0-9a-f]{40}", self.revision) or self.event not in {"pull_request", "push"}:
             raise RuntimeError("The GitHub job revision or event is invalid.")
+        if self.kind not in JOB_NAMES or (self.kind in MAIN_JOBS and self.event != "push"):
+            raise RuntimeError("The GitHub job is outside the approved development lane.")
 
     @property
     def label(self):
-        return f"meridian-{self.run}-{self.attempt}"
+        label = f"meridian-{self.run}-{self.attempt}"
+        return label if self.kind == "rust" else f"{label}-{self.kind}"
+
+    def admits(self, row):
+        return (
+            row["name"] == JOB_NAMES[self.kind]
+            and row["status"] == "queued" and row["head_sha"] == self.revision
+            and {label.casefold() for label in row["labels"]} == LABELS | {self.label}
+        )
 
 
 def log(message):
@@ -93,11 +111,14 @@ def queued_job():
         if not trusted_run(run):
             continue
         jobs = github(f"actions/runs/{run['id']}/attempts/{run['run_attempt']}/jobs")["jobs"]
-        for row in jobs:
-            if row["name"] != JOB_NAME or row["status"] != "queued" or row["head_sha"] != run["head_sha"]:
+        # Finish the small documentation job before a long Rust job when both are ready.
+        ready = {row["name"]: row for row in jobs if row["status"] == "queued"}
+        for kind, name in JOB_NAMES.items():
+            if name not in ready or (kind in MAIN_JOBS and run["event"] != "push"):
                 continue
-            job = Job(run["id"], run["run_attempt"], row["id"], run["head_sha"], run["event"])
-            if {label.casefold() for label in row["labels"]} == LABELS | {job.label}:
+            row = ready[name]
+            job = Job(run["id"], run["run_attempt"], row["id"], run["head_sha"], run["event"], kind)
+            if job.admits(row):
                 return job
     return None
 
@@ -107,9 +128,9 @@ def verify_before_registration(job):
         raise RuntimeError("Require approval for all outside contributors before using the MBP runner.")
     run = github(f"actions/runs/{job.run}")
     row = github(f"actions/jobs/{job.job_id}")
-    if not (trusted_run(run) and run["run_attempt"] == job.attempt and run["head_sha"] == job.revision
-            and row["name"] == JOB_NAME and row["status"] == "queued" and row["head_sha"] == job.revision
-            and {label.casefold() for label in row["labels"]} == LABELS | {job.label}):
+    if not (trusted_run(run) and run["id"] == job.run and run["run_attempt"] == job.attempt
+            and run["head_sha"] == job.revision and run["event"] == job.event
+            and row["id"] == job.job_id and job.admits(row)):
         raise RuntimeError("The approved macOS job changed before registration.")
 
 
@@ -147,6 +168,7 @@ def delete_clone(state):
 
 
 def wait_for_guest(name, vm):
+    preparation_failures = 0
     for _ in range(36):
         if vm.poll() is not None:
             raise RuntimeError("Tart stopped before the guest became ready.")
@@ -164,7 +186,11 @@ def wait_for_guest(name, vm):
                 timeout=GUEST_PREPARE_TIMEOUT, text=True, stderr=subprocess.DEVNULL,
             )
         except subprocess.CalledProcessError as error:
-            raise RuntimeError("Reprovision the macOS base before registering a runner.") from error
+            preparation_failures += 1
+            if preparation_failures == 3:
+                raise RuntimeError("Reprovision the macOS base before registering a runner.") from error
+            time.sleep(5)
+            continue
         if version.strip() != ADMISSION_VERSION:
             raise RuntimeError("Reprovision the macOS base before registering a runner.")
         return
@@ -173,7 +199,7 @@ def wait_for_guest(name, vm):
 
 def listen(name, job, runner_id, registration):
     command = [TART, "exec", "-i", name, GUEST_JOB_COMMAND,
-               str(job.run), str(job.attempt), job.revision, job.event]
+               str(job.run), str(job.attempt), job.revision, job.event, job.kind]
     worker = subprocess.Popen(command, stdin=subprocess.PIPE, text=True)
     try:
         worker.stdin.write(registration + "\n")

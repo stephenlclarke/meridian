@@ -39,7 +39,7 @@ class MacBookRunnerAdmissionTests(unittest.TestCase):
         }
         self.job = {
             "id": 30,
-            "name": runner.JOB_NAME,
+            "name": runner.JOB_NAMES["rust"],
             "head_sha": self.run["head_sha"],
             "status": "queued",
             "labels": ["self-hosted", "macOS", "ARM64", "meridian-mbp", "meridian-10-2"],
@@ -64,7 +64,7 @@ class MacBookRunnerAdmissionTests(unittest.TestCase):
     def test_queue_requires_the_current_attempt_label(self):
         pages = [[], [{"workflow_runs": []}, {"workflow_runs": [self.run]}]]
         with patch.object(runner, "github", side_effect=[*pages, {"jobs": [self.job]}]) as api:
-            self.assertEqual(runner.queued_job(), runner.Job(10, 2, 30, "a" * 40, "pull_request"))
+            self.assertEqual(runner.queued_job(), runner.Job(10, 2, 30, "a" * 40, "pull_request", "rust"))
             self.assertIn("status=in_progress", api.call_args_list[1].args[0])
             self.assertTrue(api.call_args_list[1].kwargs["paginate"])
         old_attempt = deepcopy(self.job)
@@ -73,11 +73,38 @@ class MacBookRunnerAdmissionTests(unittest.TestCase):
             self.assertIsNone(runner.queued_job())
 
     def test_rejects_invalid_job_metadata(self):
-        selected = runner.Job(10, 2, 30, "a" * 40, "pull_request")
+        selected = runner.Job(10, 2, 30, "a" * 40, "pull_request", "rust")
         for fields in ({"run": 0}, {"attempt": "2"}, {"job_id": True},
-                       {"revision": "a" * 39}, {"event": "workflow_dispatch"}):
+                       {"revision": "a" * 39}, {"event": "workflow_dispatch"},
+                       {"kind": "release"}, {"kind": "sonar"}, {"kind": "reuse"}):
             with self.subTest(fields=fields), self.assertRaises(RuntimeError):
                 replace(selected, **fields)
+
+    def test_pick_docs_before_rust_and_require_a_job_specific_label(self):
+        docs = self.job | {"name": runner.JOB_NAMES["docs"], "id": 31,
+                           "labels": [*self.job["labels"][:-1], "meridian-10-2-docs"]}
+        pages = [[], [{"workflow_runs": [self.run]}]]
+        with patch.object(runner, "github", side_effect=[*pages, {"jobs": [self.job, docs]}]):
+            self.assertEqual(runner.queued_job(), runner.Job(10, 2, 31, "a" * 40, "pull_request", "docs"))
+        for label in ("meridian-10-2", "meridian-10-2-coverage", "meridian-10-1-docs"):
+            with self.subTest(label=label), patch.object(runner, "github", side_effect=[*pages, {"jobs": [
+                docs | {"labels": [*docs["labels"][:-1], label]},
+            ]}]):
+                self.assertIsNone(runner.queued_job())
+
+    def test_choose_main_only_jobs_only_for_main_push(self):
+        main = self.run | {"event": "push", "head_branch": "main"}
+        for kind in ("reuse", "sonar"):
+            row = self.job | {"name": runner.JOB_NAMES[kind],
+                              "labels": [*self.job["labels"][:-1], f"meridian-10-2-{kind}"]}
+            with self.subTest(kind=kind), patch.object(runner, "github", side_effect=[
+                [], [{"workflow_runs": [main]}], {"jobs": [row]},
+            ]):
+                self.assertEqual(runner.queued_job(), runner.Job(10, 2, 30, "a" * 40, "push", kind))
+            with patch.object(runner, "github", side_effect=[
+                [], [{"workflow_runs": [self.run]}], {"jobs": [row]},
+            ]):
+                self.assertIsNone(runner.queued_job())
 
     def test_github_uses_the_fixed_client_and_supplies_registration_json_on_stdin(self):
         with patch.object(runner.subprocess, "check_output", return_value='{"value": 1}') as command:
@@ -96,13 +123,14 @@ class MacBookRunnerAdmissionTests(unittest.TestCase):
             )
 
     def test_registration_rejects_weaker_approval_or_a_changed_job(self):
-        selected = runner.Job(10, 2, 30, "a" * 40, "pull_request")
+        selected = runner.Job(10, 2, 30, "a" * 40, "pull_request", "rust")
         with patch.object(runner, "github", return_value={"approval_policy": "first_time_contributors"}) as api:
             with self.assertRaisesRegex(RuntimeError, "all outside contributors"):
                 runner.verify_before_registration(selected)
             api.assert_called_once_with("actions/permissions/fork-pr-contributor-approval")
         approval = {"approval_policy": "all_external_contributors"}
-        for job in (self.job | {"status": "in_progress"}, self.job | {"head_sha": "b" * 40}):
+        for job in (self.job | {"status": "in_progress"}, self.job | {"head_sha": "b" * 40},
+                    self.job | {"id": 31}, self.job | {"name": runner.JOB_NAMES["docs"]}):
             with self.subTest(job=job), patch.object(runner, "github", side_effect=[approval, self.run, job]):
                 with self.assertRaisesRegex(RuntimeError, "job changed"):
                     runner.verify_before_registration(selected)
@@ -112,7 +140,7 @@ class MacBookRunnerAdmissionTests(unittest.TestCase):
     def test_retries_assignment_and_rejects_another_runner(self):
         worker = Mock()
         worker.poll.return_value = None
-        selected = runner.Job(10, 2, 30, "a" * 40, "pull_request")
+        selected = runner.Job(10, 2, 30, "a" * 40, "pull_request", "rust")
         timeout = subprocess.TimeoutExpired("gh", 30)
         with (patch.object(runner, "github", side_effect=[timeout, {"runner_id": 22}]),
               patch.object(runner.time, "sleep")):
@@ -164,10 +192,26 @@ class MacBookRunnerAdmissionTests(unittest.TestCase):
             probe.assert_not_called()
             prepare.assert_not_called()
 
+    def test_retries_guest_preparation_before_discarding_the_clone(self):
+        vm = Mock()
+        vm.poll.return_value = None
+        booting = subprocess.CalledProcessError(1, runner.GUEST_JOB_COMMAND)
+        with (patch.object(runner.subprocess, "run"), patch.object(runner.time, "sleep"),
+              patch.object(runner.subprocess, "check_output", side_effect=[
+                  booting, runner.ADMISSION_VERSION + "\n",
+              ]) as prepare):
+            runner.wait_for_guest("meridian-job", vm)
+            self.assertEqual(prepare.call_count, 2)
+            prepare.reset_mock()
+            prepare.side_effect = booting
+            with self.assertRaisesRegex(RuntimeError, "Reprovision"):
+                runner.wait_for_guest("meridian-job", vm)
+            self.assertEqual(prepare.call_count, 3)
+
     def test_allows_only_a_short_exit_grace_after_cancellation(self):
         worker = Mock()
         worker.wait.side_effect = subprocess.TimeoutExpired("tart", 15)
-        selected = runner.Job(10, 2, 30, "a" * 40, "pull_request")
+        selected = runner.Job(10, 2, 30, "a" * 40, "pull_request", "rust")
         with patch.object(runner, "github", return_value={"status": "completed", "conclusion": "cancelled"}):
             runner.wait_for_completion(worker, selected)
         self.assertEqual([call.kwargs["timeout"] for call in worker.wait.call_args_list], [15, 30])
@@ -234,7 +278,7 @@ class MacBookRunnerAdmissionTests(unittest.TestCase):
             self.assertTrue(state.exists())
 
     def test_passes_only_one_job_registration_to_the_guest_over_stdin(self):
-        job = runner.Job(10, 2, 30, "a" * 40, "pull_request")
+        job = runner.Job(10, 2, 30, "a" * 40, "pull_request", "rust")
         worker = Mock()
         worker.poll.side_effect = [0, None]
         name = "meridian-job-10-2-1234abcd"
@@ -243,7 +287,7 @@ class MacBookRunnerAdmissionTests(unittest.TestCase):
               patch.object(runner, "wait_for_completion") as finish):
             runner.listen(name, job, 22, "test-registration")
             process.assert_called_once_with(
-                [runner.TART, "exec", "-i", name, runner.GUEST_JOB_COMMAND, "10", "2", job.revision, job.event],
+                [runner.TART, "exec", "-i", name, runner.GUEST_JOB_COMMAND, "10", "2", job.revision, job.event, job.kind],
                 stdin=subprocess.PIPE, text=True,
             )
             worker.stdin.write.assert_called_once_with("test-registration\n")
@@ -257,7 +301,7 @@ class MacBookRunnerAdmissionTests(unittest.TestCase):
             finish.assert_called_once_with(worker, job)
 
     def test_disposable_clone_is_rechecked_before_registration_and_always_cleaned(self):
-        job = runner.Job(10, 2, 30, "a" * 40, "pull_request")
+        job = runner.Job(10, 2, 30, "a" * 40, "pull_request", "rust")
         name = "meridian-job-10-2-1234abcd"
         worker = Mock()
         with TemporaryDirectory() as directory:
