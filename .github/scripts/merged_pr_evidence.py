@@ -58,10 +58,15 @@ def select(revision):
             and (run["head_repository"] or {}).get("id") == REPOSITORY_ID)
     run = max(runs, key=lambda item: (item["created_at"], item["id"]), default=None)
     if (run is None or run["status"] != "completed" or run["conclusion"] != "success"
-            or run["actor"]["id"] != OWNER_ID or not positive_id(run["id"])):
+            or run["actor"]["id"] != OWNER_ID):
+        return None
+    run_id = run["id"]
+    if not positive_id(run_id):
         return None
 
-    jobs = [job for job in api(f"actions/runs/{run['id']}/jobs?per_page=100")["jobs"]
+    # Only the decimal representation of a validated integer may enter the API path.
+    run_path = f"actions/runs/{int(run_id):d}"
+    jobs = [job for job in api(f"{run_path}/jobs?per_page=100")["jobs"]
             if job["name"] in CHECKS]
     if (len(jobs) != len(CHECKS) or {job["name"] for job in jobs} != CHECKS
             or any(job["conclusion"] != "success" or job["head_sha"] != head
@@ -74,16 +79,16 @@ def select(revision):
 
     # Partial retries can change the reported attempt for a carried-forward job.
     # Match the upload to the actual execution window of the successful Rust job.
-    artifacts = api(f"actions/runs/{run['id']}/artifacts?per_page=100")["artifacts"]
+    artifacts = api(f"{run_path}/artifacts?per_page=100")["artifacts"]
     evidence = [artifact for artifact in artifacts
                 if re.fullmatch(r"coverage-reports-[1-9][0-9]*", artifact["name"])
                 and not artifact["expired"] and positive_id(artifact["id"])
-                and artifact["workflow_run"]["id"] == run["id"]
+                and artifact["workflow_run"]["id"] == run_id
                 and artifact["workflow_run"]["head_sha"] == head
                 and rust["started_at"] <= artifact["created_at"] <= rust["completed_at"]]
     if len(evidence) != 1:
         return None
-    return {"run": run["id"], "artifact": evidence[0]["id"], "pull_request": pull["number"], "head": head}
+    return {"run": run_id, "artifact": evidence[0]["id"], "pull_request": pull["number"], "head": head}
 
 
 def authenticate(revision, head, pull_request, root):
