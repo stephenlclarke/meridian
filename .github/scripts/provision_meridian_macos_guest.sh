@@ -146,6 +146,10 @@ set -euo pipefail
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 test "$(id -u)" -eq 0
 prepare_guest() {
+  local rpc
+  rpc=$(launchctl print system/com.stephenclarke.meridian-guest-rpc)
+  grep -Fq 'program = /opt/meridian-ci/bin/tart-guest-agent' <<< "$rpc"
+  [[ "$(/opt/meridian-ci/bin/tart-guest-agent --version)" == 'tart-guest-agent version 0.16.0'* ]]
   /opt/meridian-ci/bin/seal-guest
   if [[ "$(stat -f %Su /dev/console)" == admin ]]; then
     # Some cloned images retain a console session even after automatic login is disabled.
@@ -161,11 +165,8 @@ prepare_guest() {
   fi
 }
 if [[ "$#" -eq 1 && "$1" == --prepare ]]; then
-  rpc=$(launchctl print system/com.stephenclarke.meridian-guest-rpc)
-  grep -Fq 'program = /opt/meridian-ci/bin/tart-guest-agent' <<< "$rpc"
-  [[ "$(/opt/meridian-ci/bin/tart-guest-agent --version)" == 'tart-guest-agent version 0.16.0'* ]]
   prepare_guest
-  printf '%s\n' meridian-admission-v6
+  printf '%s\n' meridian-admission-v7
   exit 0
 fi
 test "$#" -eq 5
@@ -174,9 +175,10 @@ case "$4:$5" in
   push:reuse|push:sonar|push:docs|push:rust|push:coverage|pull_request:docs|pull_request:rust|pull_request:coverage) ;;
   *) exit 1 ;;
 esac
-prepare_guest
+prepare_guest >/dev/null
 umask 022
 printf '%s %s %s %s %s\n' "$1" "$2" "$3" "$4" "$5" > /opt/meridian-ci/expected-job
+printf '%s\n' meridian-admission-v7
 exec /usr/bin/sudo -n -u meridianci /usr/bin/env -i \
   HOME=/Users/meridianci USER=meridianci LOGNAME=meridianci \
   PATH=/Users/meridianci/.cargo/bin:/opt/meridian-ci/bin:/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin \
