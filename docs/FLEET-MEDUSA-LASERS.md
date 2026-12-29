@@ -10,7 +10,7 @@ After confirming **U Store**, **Y Fit** can open a new review for the same gun a
 
 ## Fire the selected mount
 
-Select **0** for front, **1** for aft, **2** for port or **3** for starboard. Hold **Z** to fire along the selected view. With the Mining Laser fitted to the front mount, hold **Shift+Z** for combat. Release and press **Z** again with **Shift** held if the chord breaks or the fitted laser changes. The installed class determines damage and the interval between shots. All four mounts draw from the same energy supply and share heat and cooldown. Switching views during cooldown keeps the remaining delay.
+Select **0** for front, **1** for aft, **2** for port or **3** for starboard. Hold **Space** to fire along the selected view or use the selected work tool. Press **W** to select weapon use before firing a fitted front Mining Laser in combat. Release **Space** before firing again after switching modes. The installed class determines damage and the interval between shots. All four mounts draw from the same energy supply and share heat and cooldown. Switching views during cooldown keeps the remaining delay.
 
 The Mining Laser can fire from a combat mount. Asteroid extraction uses the front tool. **Continue** restores the fitted and stored items. The maximum outfit refits Alien Lasers and stores the guns they replace.
 

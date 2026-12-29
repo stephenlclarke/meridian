@@ -758,9 +758,9 @@ fn paid_mining_fit_help_distinguishes_manual_tool_and_automatic_work() {
     }
     let panel = app.help_panel();
     let text = panel.lines.join("\n");
-    assert!(text.contains("Z Mine / scoop / cut / occupied review"));
-    assert!(text.contains("Shift+Z Fire Mining Laser"));
-    assert!(text.contains("F Manual/assist"));
+    assert!(text.contains("Space Use work tool or Mining Laser"));
+    assert!(text.contains("W Switch tool or weapon"));
+    assert!(text.contains("F Full assist, face only, or manual"));
     assert!(text.contains("Specialists auto-work"));
     assert!(!text.contains("no automatic pickup"));
     assert!(!text.contains("Z unavailable"));
@@ -944,6 +944,46 @@ fn sh171_lasers_held_fire_uses_the_ordinary_fleet_view_and_restores_the_mount() 
 }
 
 #[test]
+fn weapon_mode_requires_a_new_space_press_after_changing_medusa_mounts() {
+    let directory = TestDirectory::new();
+    let mut app = app(&directory);
+    activate(&mut app);
+    ok(app.game.command(Action::Launch));
+    ok(app.game.world.step(FlightInput::default()));
+    app.paused = false;
+    app.game_key(KeyCode::KeyW);
+    press(&mut app, KeyCode::Space);
+    assert!(matches!(
+        app.fire_intent(),
+        super::FireIntent::Weapon { .. }
+    ));
+
+    let view = press(&mut app, KeyCode::Digit1).unwrap_or_else(|| panic!("rear view key"));
+    app.game_key(view);
+    assert_eq!(app.advance_frame(true, 1), FrameAdvance::Continue(None));
+    assert_eq!(app.fire_intent(), super::FireIntent::Idle);
+    assert!(app.pulse.is_none());
+
+    app.route_keyboard(
+        PhysicalKey::Code(KeyCode::Space),
+        ElementState::Released,
+        false,
+        None,
+    );
+    press(&mut app, KeyCode::Space);
+    assert_eq!(app.advance_frame(true, 1), FrameAdvance::Continue(None));
+    let rear = app
+        .game
+        .world
+        .laser_mount_snapshot(meridian_core::FlightView::Rear)
+        .unwrap_or_else(|| panic!("rear mount"));
+    assert_eq!(
+        app.pulse.map(|shot| shot.fitted_item_id),
+        Some(rear.fitted_item_id)
+    );
+}
+
+#[test]
 fn an_empty_medusa_mount_refuses_fire_without_spending_from_the_front_mount() {
     use meridian_core::{FlightView, ModuleAction};
 
@@ -977,17 +1017,17 @@ fn an_empty_medusa_mount_refuses_fire_without_spending_from_the_front_mount() {
         (
             KeyCode::Digit1,
             FlightView::Rear,
-            "Z: no laser fitted to REAR",
+            "Space: no laser fitted to REAR",
         ),
         (
             KeyCode::Digit2,
             FlightView::Left,
-            "Z: no laser fitted to LEFT",
+            "Space: no laser fitted to LEFT",
         ),
         (
             KeyCode::Digit3,
             FlightView::Right,
-            "Z: no laser fitted to RIGHT",
+            "Space: no laser fitted to RIGHT",
         ),
     ] {
         let routed =

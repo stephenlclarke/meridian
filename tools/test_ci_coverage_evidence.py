@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -16,6 +17,7 @@ from combine_ci_python_coverage import combine
 
 class CoverageEvidenceTests(unittest.TestCase):
     revision = "a" * 40
+    tree = "c" * 40
 
     def setUp(self):
         directory = self.enterContext(tempfile.TemporaryDirectory())
@@ -25,7 +27,7 @@ class CoverageEvidenceTests(unittest.TestCase):
         coverage.mkdir(parents=True)
         for name in evidence.REPORTS:
             (coverage / name).write_text("measured data\n", encoding="utf-8")
-        self.enterContext(patch.object(evidence.subprocess, "check_output", return_value=self.revision + "\n"))
+        self.enterContext(patch.object(evidence.subprocess, "check_output", return_value=f"{self.revision}\n{self.tree}\n"))
 
     def test_accepts_the_exact_artifact_and_rebinds_source_paths(self):
         path = self.source / "coverage/lcov.info"
@@ -91,4 +93,44 @@ class CoverageEvidenceTests(unittest.TestCase):
                 report.unlink()
                 with self.assertRaisesRegex(ValueError, "No measured Python lines"):
                     combine(output, report_paths)
+
+
+class MergedCoverageEvidenceTests(unittest.TestCase):
+    def test_rebinds_identical_git_tree_and_rejects_unproven_coverage(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+
+            def git(*args):
+                return subprocess.check_output(["git", *args], cwd=root, text=True).strip()
+
+            git("init", "-q")
+            git("config", "user.name", "CI fixture")
+            git("config", "user.email", "ci@example.invalid")
+            git("config", "commit.gpgsign", "false")
+            source = root / "tracked.rs"
+            source.write_text("fn one() {}\n", encoding="utf-8")
+            git("add", "tracked.rs")
+            git("commit", "-qm", "PR test checkout")
+            tested = git("rev-parse", "HEAD")
+            (root / "coverage").mkdir()
+            for name in evidence.REPORTS:
+                (root / "coverage" / name).write_text("measured data\n", encoding="utf-8")
+            evidence.process("record", tested, root, pull_request=12)
+
+            git("commit", "-qm", "Squash commit with identical files", "--allow-empty")
+            merged = git("rev-parse", "HEAD")
+            self.assertNotEqual(tested, merged)
+            evidence.process("verify", merged, root, pull_request=12, source_revision=tested)
+            evidence.process("rebind", merged, root, pull_request=12, source_revision=tested)
+            with self.assertRaisesRegex(ValueError, "recorded revision"):
+                evidence.process("verify", merged, root)
+            with self.assertRaisesRegex(ValueError, "merged PR and its exact Git tree"):
+                evidence.process("verify", merged, root, pull_request=13, source_revision=tested)
+            with self.assertRaisesRegex(ValueError, "merged PR and its exact Git tree"):
+                evidence.process("verify", merged, root, pull_request=12, source_revision=merged)
+
+            source.write_text("fn two() {}\n", encoding="utf-8")
+            git("commit", "-qam", "Different files on main")
+            with self.assertRaisesRegex(ValueError, "merged PR and its exact Git tree"):
+                evidence.process("rebind", git("rev-parse", "HEAD"), root, pull_request=12, source_revision=tested)
                 report.write_bytes(payload)

@@ -124,8 +124,19 @@ impl Sortie {
                 if tick == stop {
                     return Ok(());
                 }
-                player = player.advance(motion, hull).ok_or(INVALID)?;
-                body.advance(player.pose().ok_or(INVALID)?);
+                let next = player.advance(motion, hull).ok_or(INVALID)?;
+                let pose = next.pose().ok_or(INVALID)?;
+                if motion == Motion::LocalJump
+                    && super::super::local_jump::within_actor_lock(
+                        player.pose().ok_or(INVALID)?.position,
+                        pose.position,
+                        body.pose.position,
+                    )
+                {
+                    return Err(INVALID);
+                }
+                player = next;
+                body.advance(pose);
                 tick = tick.checked_add(1).ok_or(INVALID)?;
             }
         }

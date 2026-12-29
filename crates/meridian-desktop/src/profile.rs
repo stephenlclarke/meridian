@@ -1476,7 +1476,8 @@ impl Profile {
                     fit.equipment_used(),
                     fit.utility_used()
                 ),
-                "L launch | W/S throttle | A/D yaw | arrows pitch | Q/E roll | Space brake".into(),
+                "L launch | ,/. thrust | A/D yaw | Up/Down pitch | Left/Right roll | / brake"
+                    .into(),
                 "Docked: B cargo expansion | [ / ] cabin count".into(),
                 "Ctrl+S save | Ctrl+R continue | Ctrl+Enter fullscreen | P pause | Esc Quit menu"
                     .into(),

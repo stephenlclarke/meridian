@@ -60,8 +60,9 @@ impl App {
                 renderer.scanner_viewport()
             });
         let tick = self.game.world.snapshot().tick;
+        let previously_selected = self.game.world.targeting_snapshot().is_some();
         let result = match cycle {
-            ScannerCycle::All => self.game.world.cycle_scanner_target(tick, size),
+            ScannerCycle::All => self.game.world.cycle_scanner_target_or_clear(tick, size),
             ScannerCycle::Mining => self.game.world.cycle_mining_contact(tick, size),
             ScannerCycle::Salvage => self.game.world.cycle_salvage_contact(tick, size),
         };
@@ -81,6 +82,7 @@ impl App {
                 },
             ),
             Ok(false) => match cycle {
+                ScannerCycle::All if previously_selected => "Target released",
                 ScannerCycle::All => "NO SCANNER TARGETS",
                 ScannerCycle::Mining if !self.game.world.work_targeting_fit().mining => {
                     "Fit a targeting core and Mining Targeting Module"
@@ -120,24 +122,43 @@ impl App {
     }
 
     pub(super) fn toggle_computer_assistance(&mut self) {
-        let result = self.game.world.toggle_scanner_assistance();
-        self.notice.set(match result {
-            Ok(true) if self.game.world.targeting_tier().is_none() => {
-                "Manual targeting: fit a core for assistance".into()
-            }
-            Ok(true) => "Target assistance enabled".into(),
-            Ok(false) => "Manual target designation; assistance off".into(),
-            Err(error) => error.to_string(),
-        });
+        let result = self.game.world.cycle_scanner_assistance();
+        self.notice
+            .set(result.unwrap_or_else(|message| message).into());
         self.request_redraw();
     }
 
     pub(super) fn lock_computer_target(&mut self) {
+        use super::Action;
+
+        if let Some(state) = self.game.world.missile_snapshot() {
+            if state.armed {
+                let result = self
+                    .game
+                    .command(Action::ToggleMissileArm)
+                    .and_then(|_| self.game.command(Action::CycleMissileLock));
+                self.notice.set(match result {
+                    Ok(message) => format!("Missile safe | {message}"),
+                    Err(error) => error,
+                });
+                self.request_redraw();
+                return;
+            }
+            if state.lock.is_some() || state.npc_lock.is_some() {
+                let message = self.game.command(Action::ToggleMissileArm);
+                self.notice.set(message.unwrap_or_else(|error| error));
+                self.request_redraw();
+                return;
+            }
+        }
         let tick = self.game.world.snapshot().tick;
         let result = self.game.world.request_selected_target_missile_lock(tick);
         self.notice.set(match result {
             Ok(id) => format!("Missile locked on ship {}", id.serial()),
-            Err(error) => error.to_string(),
+            Err(_) => self
+                .game
+                .command(Action::CycleMissileLock)
+                .unwrap_or_else(|error| error),
         });
         self.request_redraw();
     }
@@ -212,7 +233,7 @@ mod tests {
     }
 
     #[test]
-    fn flight_t_requires_selected_ship_and_details_remain_host_local() {
+    fn flight_t_does_not_arm_and_target_details_remain_host_local() {
         let directory = TestDirectory::new();
         let mut profile = open(&directory.0);
         assert!(
@@ -234,18 +255,34 @@ mod tests {
             .world
             .request_flight_view(FlightView::Rear, tick)
             .unwrap_or_else(|e| panic!("{e}"));
-        let missile = app.game.world.missile_snapshot();
+        app.game_key(KeyCode::KeyT);
+        let missile = app
+            .game
+            .world
+            .missile_snapshot()
+            .unwrap_or_else(|| panic!("missile state"));
+        assert!(!missile.armed);
+        if missile.npc_lock.is_some() {
+            app.game_key(KeyCode::KeyT);
+            assert!(
+                app.game
+                    .world
+                    .missile_snapshot()
+                    .is_some_and(|state| state.armed)
+            );
+            app.game_key(KeyCode::KeyT);
+            assert!(
+                app.game
+                    .world
+                    .missile_snapshot()
+                    .is_some_and(|state| !state.armed)
+            );
+        }
         let before = app
             .game
             .world
             .save_bytes()
             .unwrap_or_else(|e| panic!("{e}"));
-        app.game_key(KeyCode::KeyT);
-        assert_eq!(
-            app.notice.text.as_deref(),
-            Some("Lock an actual live target")
-        );
-        assert_eq!(app.game.world.missile_snapshot(), missile);
         assert!(app.game.world.targeting_tier().is_none());
         let expected = app.game.world.scanner_targets();
         assert!(expected.len() > 1);
@@ -301,7 +338,7 @@ mod tests {
             crate::help::Panel::flight(None, None)
                 .lines
                 .iter()
-                .any(|line| line.contains("T Lock selected ship"))
+                .any(|line| line.contains("T Lock, arm, then safe"))
         );
     }
 
@@ -336,7 +373,6 @@ mod tests {
             .unwrap_or_else(|| panic!("assisted target"));
         assert_eq!(first.identity, expected[0].0);
         assert!(first.tier.is_some());
-        app.modifiers = winit::keyboard::ModifiersState::SHIFT;
         app.game_key(KeyCode::KeyF);
         let facing = app
             .game
@@ -345,7 +381,6 @@ mod tests {
             .unwrap_or_else(|| panic!("target"));
         assert_eq!(facing.identity, first.identity);
         assert_eq!(facing.guidance, "Orientation only");
-        app.modifiers = winit::keyboard::ModifiersState::empty();
         assert!(!app.game.world.manual_scanner_target());
         app.game_key(KeyCode::KeyF);
         assert!(app.game.world.manual_scanner_target());
@@ -365,13 +400,26 @@ mod tests {
                 .map(|snapshot| snapshot.identity),
             Some(first.identity)
         );
+        for (contact, _) in expected.iter().skip(1) {
+            app.game_key(KeyCode::Tab);
+            assert_eq!(
+                app.game
+                    .world
+                    .targeting_snapshot()
+                    .map(|target| target.identity),
+                Some(*contact)
+            );
+        }
+        app.game_key(KeyCode::Tab);
+        assert!(app.game.world.targeting_snapshot().is_none());
+        assert_eq!(app.notice.text.as_deref(), Some("Target released"));
         app.game_key(KeyCode::Tab);
         assert_eq!(
             app.game
                 .world
                 .targeting_snapshot()
-                .map(|snapshot| snapshot.identity),
-            Some(expected[1].0)
+                .map(|target| target.identity),
+            Some(first.identity)
         );
     }
 }

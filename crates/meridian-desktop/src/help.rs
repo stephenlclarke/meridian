@@ -316,8 +316,8 @@ impl Panel {
         if facing != meridian_core::FlightView::Front {
             let mount = crate::flight_lesson::view_name(facing);
             panel.lines[1] = weapon.map_or_else(
-                || format!("Z: no laser fitted to {mount}"),
-                |name| format!("Z Fire {mount} {name}"),
+                || format!("Space: no laser fitted to {mount}"),
+                |name| format!("Space Fire {mount} {name}"),
             );
         }
         panel
@@ -358,14 +358,14 @@ impl Panel {
         let mut panel = Self::new(
             FLIGHT_CONTROLS,
             &[
-                "W/S Accelerate/slow | Space Brake to zero | Arrows Pitch | A/D Yaw | Q/E Roll",
+                ",/. Thrust | / Brake | Up/Down Pitch | Left/Right Roll | A/D Yaw",
                 "N Start or cancel auto-docking | 0 Front | 1 Rear | 2 Left | 3 Right view",
-                "T Lock selected ship for missiles | 8 Next missile target | 9 Arm / safe",
-                "= Launch | - Safe/clear | K ECM (22) | Hold U 10 seconds: EMP; release cancels",
-                "Shift+R Routes | Y Energy | Occupied: Enter/Escape | Tab marks without core",
-                "J Jump | Shift+J Clue Journal | P Pause | Shift+4 Reception | Shift+5 Close",
+                "T Lock, arm, then safe and advance | = Launch | - Safe and clear",
+                "K ECM (22) | Hold E 10 seconds for EMP | Release to cancel",
+                "R Routes | J Jump to system or 3 km ahead | Y Energy | P Pause",
+                "Shift+J Clue Journal | Shift+4 Reception | Shift+5 Close",
                 "Shift+1 Flight lesson | Shift+2 Cancel | C Lesson details | Shift+8 T03 course",
-                "Tab Next scanner target | F Manual/assist | Shift+F Face only | Delete Release",
+                "Tab Next target, then clear | F Full assist, face only, or manual",
                 "Shift+M Rock/ore | Shift+V Wreck cargo | Fit core + matching targeting module",
                 "Basic aligns | Advanced approaches | Docking+nav docks | Specialists auto-work",
                 "I Mission details | Shift+I Target details | Shift+3 Gunnery | 7 Trade goal",
@@ -375,12 +375,12 @@ impl Panel {
         panel.lines.insert(
             1,
             weapon.map_or_else(
-                || "Z: no fitted front laser | scoop ore | cut wreck | occupied review".into(),
+                || "Space Use work tool | W Switch tool or weapon".into(),
                 |weapon| {
                     if weapon == "Mining Laser" {
-                        "Z Mine / scoop / cut / occupied review | Shift+Z Fire Mining Laser".into()
+                        "Space Use work tool or Mining Laser | W Switch tool or weapon".into()
                     } else {
-                        format!("Z Fire fitted {weapon} | scoop ore | cut wreck | occupied review")
+                        format!("Space Use work tool or {weapon} | W Switch tool or weapon")
                     }
                 },
             ),
@@ -653,20 +653,20 @@ mod tests {
             Panel::flight(Some("Mining Laser"), None)
                 .lines
                 .iter()
-                .any(|line| line.contains("Shift+Z Fire Mining Laser"))
+                .any(|line| line.contains("W Switch tool or weapon"))
         );
         let flight = Panel::flight(Some("MINING"), None);
         assert!(
             flight
                 .lines
                 .iter()
-                .any(|line| line.starts_with("Z Fire fitted MINING"))
+                .any(|line| line.starts_with("Space Use work tool or MINING"))
         );
         assert!(
             Panel::flight(None, None)
                 .lines
                 .iter()
-                .any(|line| line.contains("no fitted front laser"))
+                .any(|line| line.contains("Space Use work tool"))
         );
         let station = Panel::station(Screen::Showroom, None, false, false);
         assert!(
@@ -687,9 +687,9 @@ mod tests {
     fn flight_help_names_the_laser_on_the_selected_mount() {
         use meridian_core::FlightView;
         for (weapon, expected) in [
-            (Some("Beam Laser"), "Z Fire LEFT Beam Laser"),
-            (Some("Naval Laser"), "Z Fire LEFT Naval Laser"),
-            (None, "Z: no laser fitted to LEFT"),
+            (Some("Beam Laser"), "Space Fire LEFT Beam Laser"),
+            (Some("Naval Laser"), "Space Fire LEFT Naval Laser"),
+            (None, "Space: no laser fitted to LEFT"),
         ] {
             let panel = Panel::flight_facing(weapon, None, FlightView::Left);
             assert_eq!(panel.lines[1], expected);
@@ -717,8 +717,8 @@ mod tests {
                     "C Lesson details",
                     "I Mission details",
                     "Shift+I Target details",
-                    "Tab Next scanner target",
-                    "F Manual/assist",
+                    "Tab Next target, then clear",
+                    "F Full assist, face only, or manual",
                     "Ctrl+Shift+M Toggle sound",
                 ] {
                     assert!(text.contains(required), "Missing {required}");

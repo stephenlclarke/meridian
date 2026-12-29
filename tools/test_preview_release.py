@@ -1309,6 +1309,22 @@ class SignatureAndPlanningTests(unittest.TestCase):
                     release.verify_macos(archive, source_notices=NOTICE_SOURCE)
                 tools.assert_not_called()
 
+    def test_main_accepts_reused_pr_validation_only_with_a_passing_sonar_run(self):
+        commit = "a" * 40
+        run = workflow_run(6, "main")
+        skipped = [dict(name=name, conclusion="skipped")
+                   for name in release.REQUIRED_CHECKS - {"SonarQube (main)"}]
+        for passing in (release.REUSED_MAIN_CHECKS, {"SonarQube (main)"}, {"Reuse PR validation"}):
+            jobs = successful_jobs(passing) + skipped
+            with self.subTest(passing=passing), patch.object(release, "api", side_effect=[
+                {"workflow_runs": [run]}, {"jobs": jobs},
+            ]):
+                if passing == release.REUSED_MAIN_CHECKS:
+                    release.verify_checks(commit)
+                else:
+                    with self.assertRaisesRegex(ValueError, "Exact-main CI and Sonar must pass"):
+                        release.verify_checks(commit)
+
     def test_partial_rerun_uses_latest_result_for_each_required_job(self):
         commit = "a" * 40
         for channel, verify, required, rerun_job, prefix in (

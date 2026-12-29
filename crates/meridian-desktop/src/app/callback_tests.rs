@@ -35,6 +35,159 @@ fn launched(app: &mut App) {
 }
 
 #[test]
+fn flight_layout_uses_punctuation_and_switches_the_space_trigger_with_w() {
+    let directory = TestDirectory::new();
+    let mut app = app(&directory);
+    launched(&mut app);
+    app.paused = false;
+    let baseline = app.game.world.snapshot();
+    key(&mut app, KeyCode::Comma, ElementState::Pressed, false, None);
+    key(
+        &mut app,
+        KeyCode::ArrowRight,
+        ElementState::Pressed,
+        false,
+        None,
+    );
+    assert_eq!(app.advance_frame(true, 1), FrameAdvance::Continue(None));
+    let moving = app.game.world.snapshot();
+    assert!(moving.speed > baseline.speed);
+    assert_ne!(moving.orientation, baseline.orientation);
+    key(
+        &mut app,
+        KeyCode::Comma,
+        ElementState::Released,
+        false,
+        None,
+    );
+    key(
+        &mut app,
+        KeyCode::ArrowRight,
+        ElementState::Released,
+        false,
+        None,
+    );
+    key(&mut app, KeyCode::Slash, ElementState::Pressed, false, None);
+    assert_eq!(app.advance_frame(true, 1), FrameAdvance::Continue(None));
+    assert!(app.game.world.snapshot().speed < moving.speed);
+    key(
+        &mut app,
+        KeyCode::Slash,
+        ElementState::Released,
+        false,
+        None,
+    );
+
+    app.game_key(KeyCode::KeyW);
+    key(&mut app, KeyCode::Space, ElementState::Pressed, false, None);
+    let laser = app
+        .game
+        .world
+        .selected_laser_snapshot()
+        .unwrap_or_else(|| panic!("stock laser"));
+    assert_eq!(
+        app.fire_intent(),
+        super::FireIntent::Weapon {
+            item: laser.fitted_item_id,
+            view: meridian_core::FlightView::Front,
+        }
+    );
+    app.game_key(KeyCode::KeyW);
+    assert_eq!(app.fire_intent(), super::FireIntent::Idle);
+    key(
+        &mut app,
+        KeyCode::Space,
+        ElementState::Released,
+        false,
+        None,
+    );
+    key(&mut app, KeyCode::Space, ElementState::Pressed, false, None);
+    assert_eq!(app.fire_intent(), super::FireIntent::Contextual);
+}
+
+#[test]
+fn tab_restarts_immediately_after_releasing_the_last_scanner_contact() {
+    let directory = TestDirectory::new();
+    let mut app = app(&directory);
+    launched(&mut app);
+    app.paused = false;
+    let contacts = app.game.world.scanner_targets();
+    let first = contacts
+        .first()
+        .unwrap_or_else(|| panic!("scanner contacts"))
+        .0;
+    for _ in &contacts {
+        app.game_key(KeyCode::Tab);
+        assert!(app.game.world.targeting_snapshot().is_some());
+    }
+    app.game_key(KeyCode::Delete);
+    assert!(app.game.world.targeting_snapshot().is_none());
+    app.game_key(KeyCode::Tab);
+    assert_eq!(
+        app.game
+            .world
+            .targeting_snapshot()
+            .map(|target| target.identity),
+        Some(first)
+    );
+}
+
+#[test]
+fn j_jumps_locally_without_a_destination_and_uses_the_saved_route_when_set() {
+    use meridian_core::navigation::SystemId;
+
+    let directory = TestDirectory::new();
+    let mut app = app(&directory);
+    let mut menu = ok(super::Docked::new(&app.game.world));
+    menu.route = Some(SystemId::AVENOR);
+    app.docked = Some(menu);
+    launched(&mut app);
+    app.paused = false;
+    for _ in 0..135 {
+        ok(app.game.world.step(FlightInput {
+            pitch: 1.0,
+            ..FlightInput::default()
+        }));
+    }
+    let (before, after) = (0..1200)
+        .find_map(|_| {
+            ok(app.game.world.step(FlightInput {
+                throttle: 0.12,
+                ..FlightInput::default()
+            }));
+            let before = app.game.world.snapshot();
+            app.game_key(KeyCode::KeyJ);
+            let after = app.game.world.snapshot();
+            (after.position != before.position).then_some((before, after))
+        })
+        .unwrap_or_else(|| {
+            panic!(
+                "J did not publish a clear local jump: {:?}",
+                app.notice.text
+            )
+        });
+    assert_eq!(after.navigation, before.navigation);
+    assert_eq!(app.docked.as_ref().and_then(|menu| menu.route), None);
+    assert_eq!(
+        app.notice.text.as_deref(),
+        Some("Local jump complete | 3 km ahead")
+    );
+
+    app.game_key(KeyCode::KeyR);
+    assert!(app.flight_routes.is_some());
+    assert!(app.flight_route_key(KeyCode::Escape, false));
+    let route = ok(app.game.world.route_alternatives(SystemId::RENAS))
+        .into_iter()
+        .find(|route| route.plan.systems().get(1) == Some(&SystemId::RENAS))
+        .unwrap_or_else(|| panic!("direct Renas route"));
+    ok(app.game.navigation_route(Some(&route.plan)));
+    app.game_key(KeyCode::KeyJ);
+    let spooling = app.game.world.snapshot();
+    assert_eq!(spooling.position, after.position);
+    assert!(spooling.navigation.is_some_and(|nav| nav.travel.is_some()));
+}
+
+#[test]
 fn quit_confirmation_cancels_without_saving_and_return_commits_for_cold_continue() {
     use winit::keyboard::ModifiersState;
 
@@ -178,7 +331,7 @@ fn actual_solar_destruction_freezes_catchup_keeps_hud_and_requires_explicit_reco
             .destroyed
     );
     let mut app = App::with_profile(profile);
-    app.keys.insert(KeyCode::KeyW);
+    app.keys.insert(KeyCode::Comma);
     for _ in 0..500 {
         assert!(matches!(
             app.advance_frame(true, 8),
@@ -898,6 +1051,19 @@ fn paid_mining_laser_routes_one_sound_per_actual_accepted_shot() {
         None
     );
     app.modifiers_changed(winit::keyboard::ModifiersState::empty());
+    app.game_key(KeyCode::KeyW);
+    key(&mut app, KeyCode::Space, ElementState::Pressed, false, None);
+    assert_eq!(app.fire_intent(), super::FireIntent::Idle);
+    assert_eq!(app.advance_frame(true, 1), FrameAdvance::Continue(None));
+    assert_eq!(recording.borrow().sounds, [Launch, Laser, Laser, Laser]);
+    key(
+        &mut app,
+        KeyCode::Space,
+        ElementState::Released,
+        false,
+        None,
+    );
+    app.game_key(KeyCode::KeyW);
     ok(app.game.world.toggle_scanner_assistance());
     assert!(app.game.world.pilot_operates_selected_tool());
     assert_eq!(
@@ -1623,9 +1789,9 @@ fn active_callback_uses_held_axes_and_fire_on_actual_advanced_ticks() {
     for code in [
         KeyCode::ArrowUp,
         KeyCode::KeyD,
-        KeyCode::KeyE,
-        KeyCode::KeyW,
-        KeyCode::KeyZ,
+        KeyCode::ArrowRight,
+        KeyCode::Comma,
+        KeyCode::Space,
     ] {
         assert_eq!(
             key(&mut app, code, ElementState::Pressed, false, None),
@@ -1676,10 +1842,10 @@ fn opposite_controls_cancel_and_brake_overrides_the_held_throttle() {
         KeyCode::ArrowDown,
         KeyCode::KeyA,
         KeyCode::KeyD,
-        KeyCode::KeyQ,
-        KeyCode::KeyE,
-        KeyCode::KeyW,
-        KeyCode::Space,
+        KeyCode::ArrowLeft,
+        KeyCode::ArrowRight,
+        KeyCode::Comma,
+        KeyCode::Slash,
     ] {
         assert_eq!(
             key(&mut app, code, ElementState::Pressed, false, None),

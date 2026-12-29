@@ -2,7 +2,7 @@
 
 These controls apply to the current Fleet build. Shift+5 reviews closure of an attempt. Shift+3 reviews a fresh attempt after closure. [Practice history and retry](SAFE-GUNNERY-ATTEMPTS.md)
 
-At the Avenor main berth, press Shift+3 to review one safe gunnery practice sortie. Enter confirms and saves the choice. B cancels. After launch, continue into clear flight to open the range. Hold Z to fire the fitted front Pulse Laser. A newly hit beacon flashes white. Press H, then I, to check the distinct hit count in Flight Status. After the third hit, release Z for three continuous, unpaused flight seconds. Return to the actual Avenor main berth and press Shift+4 to review reception. Enter confirms reception and saves the Safe Gunnery Family Trace once.
+At the Avenor main berth, press Shift+3 to review one safe gunnery practice sortie. Enter confirms and saves the choice. B cancels. After launch, continue into clear flight to open the range. Hold Space to fire the fitted front Pulse Laser. A newly hit beacon flashes white. Press H, then I, to check the distinct hit count in Flight Status. After the third hit, release Space for three continuous, unpaused flight seconds. Return to the actual Avenor main berth and press Shift+4 to review reception. Enter confirms reception and saves the Safe Gunnery Family Trace once.
 
 The practice provider follows original L337 revision
 `a11fe16924d87d06021816f9037952afcbac08db` and its
@@ -31,7 +31,7 @@ and ship-to-beacon physical collision remain open.
   normal dock ticks, confirm, and cold Continue the persisted choice.
 - Launch without consent and verify that no practice range opens. On the
   accepted departure, fly clear, acquire the distinct cyan targets and use
-  the real Z trigger. Confirm a first hit, a repeat that leaves the count
+  the Space trigger. Confirm a first hit, a repeat that leaves the count
   unchanged, and an obstructed shot that cannot credit a beacon.
 - Verify active hit state across cold Continue and retirement after a real
   physical dock or jump. Verify a previously qualified v4 paid-bay and hot

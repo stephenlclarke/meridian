@@ -99,24 +99,24 @@ These controls describe the current source build. In a downloaded preview, press
 | Key | Action |
 | --- | --- |
 | `L` at a berth | Launch. |
-| `W` / `S` | Increase / decrease thrust. |
-| `↑` / `↓` | Pitch. |
+| `,` / `.` | Increase / decrease thrust. |
+| `↑` / `↓` | Pitch up / down. |
+| `←` / `→` | Roll left / right. |
 | `A` / `D` | Yaw. |
-| `Q` / `E` | Roll. |
-| `Space` | Brake. |
+| `/` | Brake. |
 | `0`, `1`, `2`, `3` | Look front, rear, left or right, in that order. |
 | `N` | Start or cancel docking with a fitted navigation computer. |
-| `Shift+R` | Open routes on the fitted navigation computer. Use the arrow keys to select and `Enter` to save. |
-| `J` | Jump to the selected destination. |
-| `Tab` / `Delete` | Cycle contacts by distance / release the target. |
-| `F` / `Shift+F` | Switch targeting assistance / switch between full assistance and facing the marked contact. |
+| `R` | Open routes on the fitted navigation computer. Use the arrow keys to select and `Enter` to save. |
+| `J` | Jump to the selected system. Without a destination, jump 3 km straight ahead when clear of mass lock and obstacles. |
+| `Tab` | Cycle contacts by distance, then clear the target. |
+| `F` | Cycle full assistance, face the target only, and manual targeting. |
 | `Shift+I` / `Y` | Read target details / read the fitted energy system. |
 | `Shift+M` / `Shift+V` | Cycle rocks and ore / cycle salvage wrecks. Fit the matching targeting module and a targeting core. |
-| Hold `Z` | Fire the fitted laser or use the selected work tool. |
-| Hold `Shift+Z` | Fire a fitted front Mining Laser in combat. |
-| `T` / `8` / `9` | Lock the selected ship for missiles / select the next ship or practice lock / arm or safe. |
+| Hold `Space` | Fire the fitted laser or use the selected work tool. |
+| `W` | Switch between tool and weapon use. |
+| `T` | Lock the marked ship or first available contact, then arm, then safe and move to the next contact. |
 | `=` / `-` | Launch one missile / safe and unlock. |
-| Hold `U` | Charge the fitted EMP. Release early to cancel. |
+| Hold `E` | Charge the fitted EMP. Release early to cancel. |
 
 #### Missions and training
 

@@ -60,8 +60,17 @@ fn player_destroyed(world: &World) -> bool {
 enum FireIntent {
     Idle,
     Contextual,
+    Weapon { item: u64, view: FlightView },
     ManualWork(meridian_core::equipment::WorkTargetId),
     FrontMiningCombat(u64),
+}
+
+fn fire_key(code: KeyCode) -> bool {
+    matches!(code, KeyCode::Space | KeyCode::KeyZ)
+}
+
+fn emp_key(code: KeyCode) -> bool {
+    matches!(code, KeyCode::KeyE | KeyCode::KeyU)
 }
 
 fn front_mining_item(world: &World) -> Option<u64> {
@@ -97,7 +106,19 @@ impl FireIntent {
     }
 
     fn cancel_unfitted_combat(&mut self, world: &World) {
-        if matches!(self, Self::FrontMiningCombat(_)) && !self.uses_combat_override(world) {
+        let valid = match *self {
+            Self::FrontMiningCombat(_) => self.uses_combat_override(world),
+            Self::Weapon { item, view } => {
+                local_flight(world)
+                    && !automatic_mining_selected(world)
+                    && world.selected_laser_view() == view
+                    && world
+                        .selected_laser_snapshot()
+                        .is_some_and(|laser| laser.fitted_item_id == item)
+            }
+            _ => true,
+        };
+        if !valid {
             *self = Self::Idle;
         }
     }
@@ -134,9 +155,11 @@ fn step_frame(
         {
             *pulse = None;
             *mining = None;
-        } else if (matches!(fire, FireIntent::FrontMiningCombat(_))
-            || (*fire == FireIntent::Contextual
-                && FlightTrigger::current(world) == FlightTrigger::MountedLaser))
+        } else if (matches!(
+            fire,
+            FireIntent::Weapon { .. } | FireIntent::FrontMiningCombat(_)
+        ) || (*fire == FireIntent::Contextual
+            && FlightTrigger::current(world) == FlightTrigger::MountedLaser))
             && occupied_cut::ready_target(world).is_none()
         {
             if *fire == FireIntent::Contextual
@@ -262,6 +285,7 @@ struct App {
     medusa_redraw_retry: Option<Instant>,
     celestial: crate::celestial::WorldAdapter,
     quit_confirmation: bool,
+    weapon_only: bool,
     quit_failed: bool,
     terminal_redraw_pending: bool,
     renderer: Option<Renderer>,
@@ -391,6 +415,7 @@ impl App {
             #[cfg(feature = "medusa-contact-validation")]
             medusa_redraw_retry: None,
             quit_confirmation: false,
+            weapon_only: false,
             quit_failed: false,
             terminal_redraw_pending: false,
             celestial: crate::celestial::WorldAdapter::default(),
@@ -1621,11 +1646,15 @@ impl App {
             self.notice.set(DESTROYED_NOTICE.into());
             return;
         }
-        if code == KeyCode::KeyU && self.game.world.snapshot().mode == FlightMode::Flight {
-            self.notice.set("EMP: hold U for ten seconds; release to cancel. Recent-attacker self-defence only.".into());
+        if emp_key(code) && self.game.world.snapshot().mode == FlightMode::Flight {
+            self.notice.set("EMP: hold E for ten seconds. Release to cancel. Recent-attacker self-defence only.".into());
             return;
         }
         let in_flight = self.game.world.snapshot().mode == FlightMode::Flight;
+        if code == KeyCode::KeyJ && self.paused {
+            self.notice.set("Resume flight before jumping".into());
+            return;
+        }
         if in_flight {
             match code {
                 KeyCode::Enter
@@ -1641,7 +1670,9 @@ impl App {
                 }
                 KeyCode::KeyQ | KeyCode::Escape => self.game.world.clear_isolation_arm(),
                 KeyCode::KeyY if self.modifiers.is_empty() => return self.show_energy_status(),
-                KeyCode::KeyR if self.modifiers == ModifiersState::SHIFT => {
+                KeyCode::KeyR
+                    if self.modifiers.is_empty() || self.modifiers == ModifiersState::SHIFT =>
+                {
                     return self.open_flight_routes();
                 }
                 KeyCode::Tab => return self.cycle_computer_target(ScannerCycle::All),
@@ -1656,6 +1687,16 @@ impl App {
                 }
                 KeyCode::KeyF => return self.toggle_computer_assistance(),
                 KeyCode::KeyT => return self.lock_computer_target(),
+                KeyCode::KeyW if self.modifiers.is_empty() => {
+                    self.weapon_only = !self.weapon_only;
+                    self.held_fire_intent = FireIntent::Idle;
+                    self.notice.set(if self.weapon_only {
+                        "Weapon selected | Hold Space to fire".into()
+                    } else {
+                        "Tool selected | Hold Space to work or fire".into()
+                    });
+                    return;
+                }
                 KeyCode::Backspace | KeyCode::Delete => return self.release_computer_target(),
                 KeyCode::KeyI if self.modifiers.shift_key() => return self.toggle_target_details(),
                 _ => {}
@@ -1684,8 +1725,8 @@ impl App {
                 if let Some(route) = self.game.world.active_route_progress() {
                     if let Some(next) = route.next_system {
                         Action::JumpTo(next)
-                    } else if route.status == RouteStatus::Complete
-                        && self
+                    } else if route.status == RouteStatus::Complete {
+                        if self
                             .game
                             .world
                             .snapshot()
@@ -1696,8 +1737,11 @@ impl App {
                                     navigation.system,
                                 )
                             })
-                    {
-                        Action::Jump
+                        {
+                            Action::Jump
+                        } else {
+                            Action::LocalJump
+                        }
                     } else {
                         let message = match route.status {
                             RouteStatus::RefuelRequired => {
@@ -1716,6 +1760,22 @@ impl App {
                         return;
                     }
                 } else {
+                    let has_lesson_goal =
+                        self.game
+                            .world
+                            .snapshot()
+                            .navigation
+                            .is_some_and(|navigation| {
+                                crate::trade_lesson::has_travel_goal(
+                                    &self.game.world,
+                                    navigation.system,
+                                )
+                            });
+                    let without_chart_destination = if has_lesson_goal {
+                        Action::Jump
+                    } else {
+                        Action::LocalJump
+                    };
                     match self.docked.as_mut() {
                         Some(menu)
                             if menu.route.is_some_and(|target| {
@@ -1723,20 +1783,14 @@ impl App {
                                     .world
                                     .snapshot()
                                     .navigation
-                                    .is_some_and(|navigation| {
-                                        navigation.system == target
-                                            && crate::trade_lesson::has_travel_goal(
-                                                &self.game.world,
-                                                target,
-                                            )
-                                    })
+                                    .is_some_and(|navigation| navigation.system == target)
                             }) =>
                         {
                             menu.route = None;
-                            Action::Jump
+                            without_chart_destination
                         }
-                        Some(menu) => menu.route.map_or(Action::Jump, Action::JumpTo),
-                        None => Action::Jump,
+                        Some(menu) => menu.route.map_or(without_chart_destination, Action::JumpTo),
+                        None => without_chart_destination,
                     }
                 }
             }
@@ -1785,7 +1839,7 @@ impl App {
                 .and_then(|s| s.last_activation)
                 .is_some_and(|a| Some(a) != prior_ecm)
         {
-            self.keys.remove(&KeyCode::KeyU);
+            self.keys.retain(|&code| !emp_key(code));
         }
         self.notice.missile = missile;
         self.publish_audio(false);
@@ -1803,9 +1857,9 @@ impl App {
             let input = FlightInput {
                 pitch: self.axis(KeyCode::ArrowUp, KeyCode::ArrowDown),
                 yaw: self.axis(KeyCode::KeyD, KeyCode::KeyA),
-                roll: self.axis(KeyCode::KeyE, KeyCode::KeyQ),
-                throttle: self.axis(KeyCode::KeyW, KeyCode::KeyS),
-                brake: self.keys.contains(&KeyCode::Space),
+                roll: self.axis(KeyCode::ArrowRight, KeyCode::ArrowLeft),
+                throttle: self.axis(KeyCode::Comma, KeyCode::Period),
+                brake: self.keys.contains(&KeyCode::Slash),
             };
             self.step_emp_frame(input, ticks)
         } else {
@@ -1968,15 +2022,15 @@ impl App {
         state: ElementState,
         is_synthetic: bool,
     ) -> bool {
-        if !is_synthetic || physical_key != PhysicalKey::Code(KeyCode::KeyZ) {
+        if !is_synthetic || !matches!(physical_key, PhysicalKey::Code(code) if fire_key(code)) {
             return false;
         }
         if state == ElementState::Pressed {
-            // Refocus may replay Z before visibility or modifier events arrive.
+            // Refocus may replay the trigger before visibility or modifier events arrive.
             // Keep this state through input resets until a real release arrives.
             self.replayed_fire_down = true;
         }
-        self.keys.remove(&KeyCode::KeyZ);
+        self.keys.retain(|&code| !fire_key(code));
         self.held_fire_intent = FireIntent::Idle;
         self.request_redraw();
         true
@@ -1996,12 +2050,14 @@ impl App {
         let PhysicalKey::Code(code) = physical_key else {
             return None;
         };
-        if code == KeyCode::KeyZ {
+        if fire_key(code) {
             if state == ElementState::Released || (cfg!(windows) && !repeat) {
                 // On Windows the native repeat flag distinguishes a new press from a held key
                 // even if the focus replay sampled that press before its event arrived.
                 self.replayed_fire_down = false;
-            } else if self.replayed_fire_down {
+            } else if self.replayed_fire_down
+                && self.game.world.snapshot().mode == FlightMode::Flight
+            {
                 return None;
             }
         }
@@ -2065,12 +2121,15 @@ impl App {
         {
             return None;
         }
-        if code == KeyCode::KeyZ
-            && self.simulation_active()
-            && !self.keys.contains(&code)
-            && self.press_flight_trigger(code)
-        {
-            return None;
+        if fire_key(code) && !self.fire_held() {
+            if self.simulation_active() && self.game.world.snapshot().mode == FlightMode::Flight {
+                if self.press_flight_trigger(code) {
+                    return None;
+                }
+            } else {
+                // A trigger pressed before launch or while paused requires a fresh press.
+                self.held_fire_intent = FireIntent::Idle;
+            }
         }
         if !self.menu_active() {
             self.keys.insert(code);
@@ -2108,7 +2167,7 @@ impl App {
         repeat: bool,
     ) -> Option<KeyCode> {
         if state == ElementState::Released {
-            self.keys.remove(&code);
+            self.release_flight_key(code);
             return None;
         }
         if !self.focused || self.occluded || repeat {
@@ -2118,13 +2177,13 @@ impl App {
             code,
             KeyCode::ArrowUp
                 | KeyCode::ArrowDown
+                | KeyCode::ArrowLeft
+                | KeyCode::ArrowRight
                 | KeyCode::KeyA
                 | KeyCode::KeyD
-                | KeyCode::KeyQ
-                | KeyCode::KeyE
-                | KeyCode::KeyW
-                | KeyCode::KeyS
-                | KeyCode::Space
+                | KeyCode::Comma
+                | KeyCode::Period
+                | KeyCode::Slash
         );
         if held {
             self.keys.insert(code);
@@ -2134,10 +2193,10 @@ impl App {
 
     fn release_flight_key(&mut self, code: KeyCode) {
         self.keys.remove(&code);
-        if code == KeyCode::KeyZ {
+        if fire_key(code) && !self.fire_held() {
             self.held_fire_intent = FireIntent::Contextual;
         }
-        if code == KeyCode::KeyU && self.occupied_cut.is_none() {
+        if emp_key(code) && !self.keys.iter().copied().any(emp_key) && self.occupied_cut.is_none() {
             self.cancel_emp_input();
         }
     }
@@ -2200,10 +2259,30 @@ impl App {
         if !self.menu_active() {
             self.keys.insert(code);
         }
+        if self.weapon_only {
+            self.held_fire_intent = FireIntent::Idle;
+            let world = &self.game.world;
+            if local_flight(world) {
+                if automatic_mining_selected(world) {
+                    self.notice
+                        .set("Clear the automated mining target before firing".into());
+                    self.request_redraw();
+                } else if let Some(laser) = world.selected_laser_snapshot() {
+                    self.held_fire_intent = FireIntent::Weapon {
+                        item: laser.fitted_item_id,
+                        view: world.selected_laser_view(),
+                    };
+                } else {
+                    self.notice.set("No laser fitted for this view".into());
+                    self.request_redraw();
+                }
+            }
+            return false;
+        }
         self.held_fire_intent = match self.requested_front_mining_combat() {
             Some(_) if automatic_mining_selected(&self.game.world) => {
                 self.notice
-                    .set("Press Delete to release automatic mining before firing".into());
+                    .set("Clear the scanner target before firing the Mining Laser".into());
                 self.request_redraw();
                 FireIntent::Idle
             }
@@ -2228,11 +2307,15 @@ impl App {
     }
 
     fn fire_intent(&self) -> FireIntent {
-        if !self.keys.contains(&KeyCode::KeyZ) {
+        if !self.fire_held() {
             FireIntent::Idle
         } else {
             self.held_fire_intent
         }
+    }
+
+    fn fire_held(&self) -> bool {
+        self.keys.iter().copied().any(fire_key)
     }
 
     fn modifiers_changed(&mut self, modifiers: ModifiersState) {
@@ -2252,7 +2335,7 @@ impl App {
         if self.replayed_fire_down {
             return false;
         }
-        if self.keys.contains(&KeyCode::KeyZ) {
+        if self.fire_held() {
             self.fire_intent().uses_combat_override(&self.game.world)
         } else {
             self.requested_front_mining_combat().is_some()
@@ -2262,7 +2345,7 @@ impl App {
     }
 
     fn cockpit_trigger(&self) -> FlightTrigger {
-        if self.shows_front_mining_combat_sight() {
+        if self.weapon_only || self.shows_front_mining_combat_sight() {
             FlightTrigger::MountedLaser
         } else if let FireIntent::ManualWork(work) = self.fire_intent()
             && self.game.world.selected_laser_view() == FlightView::Front

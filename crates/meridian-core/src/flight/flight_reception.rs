@@ -245,7 +245,7 @@ impl World {
             self.flight_reception_admission(expected_tick)?;
         }
         if view != FlightView::Front {
-            self.interrupt_charter_observation();
+            self.interrupt_charter_observation("Trial interrupted by a change of view.");
             self.clear_isolation_arm();
         }
         if self.flight_reception.view != view {

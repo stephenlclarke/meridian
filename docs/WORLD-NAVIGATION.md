@@ -31,6 +31,14 @@ Fresh creation reserves eleven distinct nonzero IDs: owner seed, hull seed+1, in
 
 `request_jump(SystemId, current_tick)` requires genuine profile/drive ownership, Flight mode, a known different G01 target, actual station distance, current fuel and source reach. Rejected stale, duplicate, unknown, mass-locked, out-of-range and unfunded requests leave World unchanged. Fuel is not charged at request time. Accepted ticks advance the private activation; rejected inputs do not. On completion World publishes the checked debit, destination and new visit together, retaining attained speed and entering Flight16000 ahead of the actual station. No dock context is granted by that hyperspace transition.
 
+### Short jump within a system
+
+Press **J** in active flight without a destination to move 3 km along the ship's nose, whichever view is selected. A saved route or active trade-lesson destination takes priority. Local jumps retain speed, fuel and the current system visit. The drive needs time after launch or a previous jump before it will admit another displacement outside the current flight envelope.
+
+The full path must clear nearby ships and stations, solid flight obstacles and the gravity wells of the sun and planet. The drive refuses while disabled by EMP, during a pending inter-system jump or while the defensive training beacons are active. Refusal leaves the ship in place. An accepted jump clears guidance and interrupts timed readings. It does not count as docking or as a physical capture sweep.
+
+The 3 km distance, 600 m actor mass lock and four-radius celestial mass lock come from the original `inSystemJump` and `massLocked` rules. Meridian checks those clearances along the whole path. [Pinned original source](https://github.com/stephenlclarke/l337/blob/19a177e66093716928947f7246e0b664e4a6ad07/Sources/L337Core/Game.swift#L6334)
+
 `current_dock_context()` returns an opaque private-field binding only for the actual initial start or a subsequent admitted physical station entry. It contains owner, actual ship, system, main-orbital actor entity1, visit, dock sequence, committed tick and `InitialStart` versus `PhysicalEntry`. Launch and travel invalidate the current binding. `dock_context_is_current` checks a retained binding against the actual owning World. Snapshots, catalogue rows, routes and public location IDs cannot construct this context or authorize freight progress.
 
 Root's mission composition must use this actual context, actual account inventory and a real source-grounded contact roster to project G3's private World facts. This slice does not create Arlen/crew consent, publish mission receipts, implement a disk writer, refuel for free or provide save restoration. Existing pure local station constructors have no commander/location authority. Source stock and inventory must never be recreated as a load repair.

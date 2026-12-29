@@ -1,7 +1,7 @@
 use super::{
     Anchor, ChunkLog, FlightInput, FlightMode, INVALID, Last, LegacyStop, MAX_RUN_STEPS, Motion,
-    MotionFrame, NpcRefusal, Reader, Receipt, Run, SaveError, Snapshot, SolarScoopStatus,
-    SolarSnapshot, State, StopKind, SystemId, THERMAL_LIMIT, World, Writer, accepted_exposure,
+    MotionFrame, Reader, Receipt, Run, SaveError, Snapshot, SolarScoopStatus, SolarSnapshot, State,
+    StopKind, SystemId, THERMAL_LIMIT, TrafficWitness, World, Writer, accepted_exposure,
 };
 use crate::freight::g02::CommanderAccount;
 
@@ -12,7 +12,7 @@ const RECEIPT_BYTES: usize = 20;
 const ANCHOR_BYTES: usize = 59;
 const LAST_BYTES: usize = 86;
 const NPC_SCENE_BYTES: usize = 512;
-const NPC_REFUSAL_BYTES: usize = 8 + 2 + NPC_SCENE_BYTES;
+const TRAFFIC_WITNESS_BYTES: usize = 8 + 2 + NPC_SCENE_BYTES;
 
 fn log_bytes<T, const N: usize>(log: &ChunkLog<T, N>, record_bytes: usize) -> usize {
     4usize
@@ -130,41 +130,7 @@ impl Anchor {
         {
             return Err(INVALID);
         }
-        let (jumps, arrival) = world.jump_journal.visit_origin(self.visit);
-        let launch = self
-            .visit
-            .checked_sub(1)
-            .and_then(|visit| visit.checked_sub(jumps))
-            .ok_or(INVALID)?;
-        let berth = world.damage.berth_clock(launch).ok_or(INVALID)?;
-        let (origin, clock) = if let Some(arrival) = arrival {
-            ([0.0_f32, 0.0, 16000.0], arrival)
-        } else {
-            (world.historic_launch_start(self.visit)?.position, berth)
-        };
-        if clock < berth
-            || world
-                .damage
-                .berth_clock(launch.checked_add(1).ok_or(INVALID)?)
-                .is_some_and(|next| self.clock >= next)
-        {
-            return Err(INVALID);
-        }
-        let elapsed = self.clock.checked_sub(clock).ok_or(INVALID)?;
-        let bound = elapsed as f64
-            * f64::from(
-                world.flight_dynamics_at_visit(self.visit).flight_rates().0
-                    * super::super::FIXED_DELTA_SECONDS
-                    * super::super::DISTANCE_PER_SPEED_UNIT,
-            )
-            + 1.0;
-        let distance = origin
-            .into_iter()
-            .zip(self.frame.position)
-            .map(|(a, b)| (f64::from(a) - f64::from(b)).powi(2))
-            .sum::<f64>()
-            .sqrt();
-        if distance > bound {
+        if !local_jump_in_travel_envelope(world, self.visit, self.clock, self.frame.position) {
             return Err(INVALID);
         }
         Ok(())
@@ -175,10 +141,64 @@ impl Anchor {
             && self.frame.near(other.frame)
     }
 }
+
+pub(in crate::flight) fn local_jump_in_travel_envelope(
+    world: &World,
+    visit: u64,
+    clock: u64,
+    position: [f32; 3],
+) -> bool {
+    let (jumps, arrival) = world.jump_journal.visit_origin(visit);
+    let Some(launch) = visit
+        .checked_sub(1)
+        .and_then(|visit| visit.checked_sub(jumps))
+    else {
+        return false;
+    };
+    let Some(berth) = world.damage.berth_clock(launch) else {
+        return false;
+    };
+    let (origin, start) = if let Some(arrival) = arrival {
+        ([0.0, 0.0, 16000.0], arrival)
+    } else if let Ok(frame) = world.historic_launch_start(visit) {
+        (frame.position, berth)
+    } else {
+        return false;
+    };
+    if start < berth
+        || launch.checked_add(1).is_none_or(|next| {
+            world
+                .damage
+                .berth_clock(next)
+                .is_some_and(|next| clock >= next)
+        })
+    {
+        return false;
+    }
+    let Some(elapsed) = clock.checked_sub(start) else {
+        return false;
+    };
+    let bound = elapsed as f64
+        * f64::from(
+            world.flight_dynamics_at_visit(visit).flight_rates().0
+                * super::super::FIXED_DELTA_SECONDS
+                * super::super::DISTANCE_PER_SPEED_UNIT,
+        )
+        + 1.0;
+    let distance = origin
+        .into_iter()
+        .zip(position)
+        .map(|(a, b)| (f64::from(a) - f64::from(b)).powi(2))
+        .sum::<f64>()
+        .sqrt();
+    distance <= bound
+}
+
 impl Motion {
     pub(in crate::flight) fn encode(self, w: &mut Writer) {
         let tag = match self {
             Self::Active(_) => 1,
+            Self::LocalJump => 12,
             Self::Stopped { kind, .. } => match kind {
                 StopKind::Celestial => 2,
                 StopKind::Traffic => 3,
@@ -218,6 +238,9 @@ impl Motion {
         input.validate().map_err(|_| INVALID)?;
         if tag == 1 {
             return Ok(Self::Active(input));
+        }
+        if tag == 12 && input == FlightInput::default() {
+            return Ok(Self::LocalJump);
         }
         let kind = match tag {
             2 => StopKind::Celestial,
@@ -427,7 +450,7 @@ pub(in crate::flight) fn replay_launch_step(
         ..opening
     })
 }
-impl NpcRefusal {
+impl TrafficWitness {
     pub(super) fn encode(&self, w: &mut Writer) -> Result<(), SaveError> {
         let mut scene = Writer::new();
         self.scene.encode(&mut scene);
@@ -463,22 +486,66 @@ impl NpcRefusal {
     }
 }
 
+fn traffic_witness<'a>(
+    world: &World,
+    anchor: Anchor,
+    data: &crate::station::OriginalStationData,
+    witnesses: &mut impl Iterator<Item = &'a TrafficWitness>,
+) -> Result<&'a crate::traffic::MissileScene, SaveError> {
+    let witness = witnesses.next().ok_or(INVALID)?;
+    let scene = &witness.scene;
+    if witness.clock != anchor.clock
+        || scene.world_tick != anchor.tick
+        || scene.system != anchor.system
+        || !matches!(scene.stage, crate::traffic::SceneStage::Command(emission) if emission <= world.combat.emissions)
+    {
+        return Err(INVALID);
+    }
+    world
+        .traffic
+        .validate_missile_scene(scene, world.state.tick, data)?;
+    Ok(scene)
+}
+
 pub(super) fn replay_motion<'a>(
     world: &World,
     anchor: Anchor,
     motion: Motion,
     scene: &crate::celestial::Snapshot,
     mule: Option<&super::super::mule_renas::HistoricMuleCollider>,
-    witnesses: &mut impl Iterator<Item = &'a NpcRefusal>,
+    witnesses: &mut impl Iterator<Item = &'a TrafficWitness>,
 ) -> Result<MotionFrame, SaveError> {
     let hull = world.flight_dynamics_at_visit(anchor.visit);
     let (_, _, pitch_rate, yaw_rate, roll_rate) = hull.flight_rates();
     let input = motion.input();
+    let is_jump = motion == Motion::LocalJump;
     let attempted = anchor
         .frame
-        .advance(Motion::Active(input), hull)
+        .advance(
+            if is_jump {
+                motion
+            } else {
+                Motion::Active(input)
+            },
+            hull,
+        )
         .ok_or(INVALID)?;
     let data = world.station_at_visit(anchor.visit).ok_or(INVALID)?;
+    if is_jump
+        && (!super::super::local_jump::gravity_clear(
+            scene,
+            anchor.frame.position,
+            attempted.position,
+            data.player_radius(),
+        ) || !local_jump_in_travel_envelope(
+            world,
+            anchor.visit,
+            anchor.clock.checked_add(1).ok_or(INVALID)?,
+            attempted.position,
+        ))
+    {
+        return Err(INVALID);
+    }
     if scene.blocks_motion(
         anchor.frame.position,
         anchor.frame.position,
@@ -528,12 +595,34 @@ pub(super) fn replay_motion<'a>(
             .flatten()
             .all(|fixture| fixture.motion_clear(data, before, after, angular))
     };
-    use crate::station::remote_utility::Contact;
+    use crate::station::remote_utility::{self, Contact};
+    let utility_present = anchor.system == crate::navigation::SystemId::MAMANAR
+        && world.utility_admitted_by(anchor.tick)
+        && world.utility_energy_at(anchor.clock) > 0;
+    if is_jump {
+        use super::super::local_jump::{traffic_mass_locked, within_actor_lock};
+
+        let traffic = traffic_witness(world, anchor, data, witnesses)?;
+        let locked = |centre| within_actor_lock(before.position, after.position, centre);
+        if locked(data.station_pose().pose.position)
+            || (utility_present && locked(remote_utility::OFFSET))
+            || traffic_mass_locked(traffic, before.position, after.position)
+            || !traffic.player_motion_clear(
+                before.position,
+                after.position,
+                data.player_npc_clearance(),
+            )
+            || mule.is_some_and(|actor| locked(actor.pose.position))
+            || world
+                .admitted_ark_pose_at(anchor.system, data, anchor.tick)
+                .is_some_and(|pose| locked(pose.position))
+        {
+            return Err(INVALID);
+        }
+    }
     let contact = data
         .station_contact(
-            anchor.system == crate::navigation::SystemId::MAMANAR
-                && world.utility_admitted_by(anchor.tick)
-                && world.utility_energy_at(anchor.clock) > 0,
+            utility_present,
             before,
             after,
             f64::from(attempted.speed * super::super::DISTANCE_PER_SPEED_UNIT),
@@ -561,52 +650,40 @@ pub(super) fn replay_motion<'a>(
         }
         return Ok(attempted);
     };
-    let justified = match kind {
-        StopKind::Celestial => false,
-        StopKind::Traffic => {
-            let witness = witnesses.next().ok_or(INVALID)?;
-            let s = &witness.scene;
-            if witness.clock != anchor.clock
-                || s.world_tick != anchor.tick
-                || s.system != anchor.system
-                || !matches!(s.stage, crate::traffic::SceneStage::Command(emission) if emission <= world.combat.emissions)
-            {
-                return Err(INVALID);
+    let justified =
+        match kind {
+            StopKind::Celestial => false,
+            StopKind::Traffic => !traffic_witness(world, anchor, data, witnesses)?
+                .player_motion_clear(before.position, after.position, data.player_npc_clearance()),
+            StopKind::RecoveryActor => {
+                asteroid_clear() && fixture_clear() && !mule_blocked()? && !recorder_clear()
             }
-            world
-                .traffic
-                .validate_missile_scene(s, world.state.tick, data)?;
-            !s.player_motion_clear(before.position, after.position, data.player_npc_clearance())
-        }
-        StopKind::RecoveryActor => {
-            asteroid_clear() && fixture_clear() && !mule_blocked()? && !recorder_clear()
-        }
-        StopKind::Mule => mule_blocked()?,
-        StopKind::Ark => ark_blocked(),
-        StopKind::Asteroid => !asteroid_clear(),
-        StopKind::ContractFixture => {
-            asteroid_clear()
-                && fixture_clear()
-                && recorder_clear()
-                && !mule_blocked()?
-                && !recovery_clear()
-        }
-        StopKind::CharterFixture => asteroid_clear() && !mule_blocked()? && !fixture_clear(),
-        StopKind::Station => {
-            asteroid_clear()
-                && fixture_clear()
-                && recorder_clear()
-                && recovery_clear()
-                && contact == Contact::Obstruction
-        }
-        StopKind::Entry => {
-            asteroid_clear()
-                && fixture_clear()
-                && recorder_clear()
-                && recovery_clear()
-                && contact == Contact::UnsafeEntry
-        }
-    };
+            StopKind::Mule => mule_blocked()?,
+            StopKind::Ark => ark_blocked(),
+            StopKind::Asteroid => !asteroid_clear(),
+            StopKind::ContractFixture => {
+                asteroid_clear()
+                    && fixture_clear()
+                    && recorder_clear()
+                    && !mule_blocked()?
+                    && !recovery_clear()
+            }
+            StopKind::CharterFixture => asteroid_clear() && !mule_blocked()? && !fixture_clear(),
+            StopKind::Station => {
+                asteroid_clear()
+                    && fixture_clear()
+                    && recorder_clear()
+                    && recovery_clear()
+                    && contact == Contact::Obstruction
+            }
+            StopKind::Entry => {
+                asteroid_clear()
+                    && fixture_clear()
+                    && recorder_clear()
+                    && recovery_clear()
+                    && contact == Contact::UnsafeEntry
+            }
+        };
     if !justified {
         return Err(INVALID);
     }
@@ -661,7 +738,7 @@ impl State {
                 + usize::from(self.last.is_some()) * LAST_BYTES)
                 .saturating_add(log_bytes(&self.runs, RUN_BYTES))
                 .saturating_add(log_bytes(&self.receipts, RECEIPT_BYTES))
-                .saturating_add(log_bytes(&self.npc_refusals, NPC_REFUSAL_BYTES))
+                .saturating_add(log_bytes(&self.traffic_witnesses, TRAFFIC_WITNESS_BYTES))
         }
     }
     pub(in crate::flight) fn encode(&self, w: &mut Writer) -> Result<(), SaveError> {
@@ -683,9 +760,12 @@ impl State {
             w.u16(receipt.added);
             Ok(())
         })?;
-        encode_log(w, &self.npc_refusals, NPC_REFUSAL_BYTES, |w, witness| {
-            witness.encode(w)
-        })?;
+        encode_log(
+            w,
+            &self.traffic_witnesses,
+            TRAFFIC_WITNESS_BYTES,
+            |w, witness| witness.encode(w),
+        )?;
         w.option(self.last.as_ref(), |w, last| {
             last.anchor.encode(w);
             w.u16(last.fuel);
@@ -718,7 +798,7 @@ impl State {
                 added: r.u16()?,
             })
         })?;
-        let npc_refusals = decode_log(r, NPC_REFUSAL_BYTES, NpcRefusal::decode)?;
+        let traffic_witnesses = decode_log(r, TRAFFIC_WITNESS_BYTES, TrafficWitness::decode)?;
         let last = r.option(|r| {
             Ok(Last {
                 anchor: Anchor::decode(r)?,
@@ -730,7 +810,7 @@ impl State {
         let result = Self {
             runs,
             receipts,
-            npc_refusals,
+            traffic_witnesses,
             last,
             legacy_origin,
             legacy_format: false,
@@ -755,7 +835,7 @@ impl State {
         let owner = world.combat_identity().ok_or(INVALID)?.owner;
         let mut previous: Option<Last> = None;
         let mut receipts = self.receipts.iter();
-        let mut witnesses = self.npc_refusals.iter();
+        let mut witnesses = self.traffic_witnesses.iter();
         let mut mule_visit = None;
         let mut mule = None;
         for run in self.runs.iter() {
@@ -883,7 +963,7 @@ impl State {
             let mut origin = Self::default();
             origin.initialize_legacy_origin(world)?;
             return if self.receipts.is_empty()
-                && self.npc_refusals.is_empty()
+                && self.traffic_witnesses.is_empty()
                 && self.last.is_none()
                 && origin.legacy_origin.is_none()
             {
@@ -961,7 +1041,7 @@ fn replay_solar_steps<'a>(
     opening: SolarRunOpening,
     geometry: SolarReplayScene<'_>,
     receipts: &mut impl Iterator<Item = &'a Receipt>,
-    witnesses: &mut impl Iterator<Item = &'a NpcRefusal>,
+    witnesses: &mut impl Iterator<Item = &'a TrafficWitness>,
 ) -> Result<Last, SaveError> {
     let SolarRunOpening {
         mut condition,

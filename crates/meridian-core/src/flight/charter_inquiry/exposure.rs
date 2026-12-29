@@ -44,8 +44,8 @@ impl Endpoint {
     }
 }
 impl World {
-    pub(in crate::flight) fn interrupt_charter_observation(&mut self) {
-        self.stop_charter_trial("Trial interrupted by a change of view.");
+    pub(in crate::flight) fn interrupt_charter_observation(&mut self, reason: &'static str) {
+        self.stop_charter_trial(reason);
         self.charter_inquiry.capture = None;
         self.charter_inquiry.exposure = None;
     }

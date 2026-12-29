@@ -376,7 +376,15 @@ impl World {
         expected_tick: u64,
         size: [u32; 2],
     ) -> Result<bool, StepError> {
-        self.cycle_scanner_contacts(expected_tick, size, TargetFilter::All)
+        self.cycle_scanner_contacts(expected_tick, size, TargetFilter::All, false)
+    }
+
+    pub fn cycle_scanner_target_or_clear(
+        &mut self,
+        expected_tick: u64,
+        size: [u32; 2],
+    ) -> Result<bool, StepError> {
+        self.cycle_scanner_contacts(expected_tick, size, TargetFilter::All, true)
     }
 
     /// Select a live rock or released ore fragment using the fitted mining computer.
@@ -385,7 +393,7 @@ impl World {
         expected_tick: u64,
         size: [u32; 2],
     ) -> Result<bool, StepError> {
-        self.cycle_scanner_contacts(expected_tick, size, TargetFilter::Mining)
+        self.cycle_scanner_contacts(expected_tick, size, TargetFilter::Mining, false)
     }
 
     /// Select a terminal wreck with external cargo still available for recovery.
@@ -394,7 +402,7 @@ impl World {
         expected_tick: u64,
         size: [u32; 2],
     ) -> Result<bool, StepError> {
-        self.cycle_scanner_contacts(expected_tick, size, TargetFilter::Salvage)
+        self.cycle_scanner_contacts(expected_tick, size, TargetFilter::Salvage, false)
     }
 
     fn cycle_scanner_contacts(
@@ -402,6 +410,7 @@ impl World {
         expected_tick: u64,
         size: [u32; 2],
         filter: TargetFilter,
+        clear_after_last: bool,
     ) -> Result<bool, StepError> {
         if expected_tick != self.state.tick {
             return Err(StepError::StaleCommand);
@@ -472,7 +481,8 @@ impl World {
             TargetFilter::Salvage => &mut self.targeting.salvage_visited,
             _ => &mut self.targeting.visited,
         };
-        let skip_on_wrap = if ordered.iter().all(|id| visited.contains(id)) {
+        let wrapped = ordered.iter().all(|id| visited.contains(id));
+        let skip_on_wrap = if wrapped {
             visited.clear();
             if ordered.len() > 1 {
                 self.targeting.selected
@@ -482,9 +492,13 @@ impl World {
         } else {
             None
         };
-        let next = ordered
-            .into_iter()
-            .find(|id| Some(*id) != skip_on_wrap && !visited.contains(id));
+        let next = if wrapped && clear_after_last && self.targeting.selected.is_some() {
+            None
+        } else {
+            ordered
+                .into_iter()
+                .find(|id| Some(*id) != skip_on_wrap && !visited.contains(id))
+        };
         if let Some(id) = next {
             if !self.targeting.visited.contains(&id) {
                 self.targeting.visited.push(id);
@@ -614,6 +628,29 @@ impl World {
                 .map_err(|_| StepError::InvalidMode)?;
         }
         Ok(enabled)
+    }
+
+    /// Cycle the fitted scanner through full assistance, facing only and manual designation.
+    pub fn cycle_scanner_assistance(&mut self) -> Result<&'static str, &'static str> {
+        if self.is_paused() || self.targeting_origin().is_none() {
+            return Err("Resume local flight to change targeting");
+        }
+        if self.targeting_tier().is_none() {
+            return Err("Manual targeting: fit a core for assistance");
+        }
+        if self.targeting.manual || self.targeting.pilot_override {
+            self.targeting.orientation_only = false;
+            self.toggle_scanner_assistance()
+                .map_err(|_| "Target assistance unavailable")?;
+            Ok("Target assistance enabled")
+        } else if self.targeting.orientation_only {
+            self.toggle_scanner_assistance()
+                .map_err(|_| "Target assistance unavailable")?;
+            Ok("Manual target designation; assistance off")
+        } else {
+            self.toggle_orientation_only()?;
+            Ok("Target assistance: face contact only")
+        }
     }
 
     pub(super) fn station_docking_assistance(&self) -> bool {

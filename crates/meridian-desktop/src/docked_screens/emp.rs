@@ -70,7 +70,7 @@ pub(crate) fn rows(world: &World) -> Vec<EquipmentRow> {
                     "Requires TL {} | Station TL {}",
                     offer.required_technology, offer.technology
                 ),
-                "Separate bank; eight units per pulse; hold U in flight for ten seconds".into(),
+                "Separate bank; eight units per pulse; hold E in flight for ten seconds".into(),
                 "Recent-attacker self-defence only; unsupported contacts refuse without spending"
                     .into(),
             ];
@@ -159,12 +159,12 @@ pub(crate) fn status(world: &World) -> Option<String> {
             format!("HOLD {:.1}/10S", s.charge_ticks as f64 / 60.0)
         }
         Some(meridian_core::EmpChargePhase::Released) if s.charge_release.is_none() => {
-            "REFUSED; RELEASE U".into()
+            "REFUSED; RELEASE E".into()
         }
         Some(meridian_core::EmpChargePhase::Released) => "PULSE RELEASED".into(),
         Some(meridian_core::EmpChargePhase::Cancelled) => "CANCELLED".into(),
         None => if s.item.fitted {
-            "HOLD U: EMP"
+            "HOLD E: EMP"
         } else {
             "STORED"
         }

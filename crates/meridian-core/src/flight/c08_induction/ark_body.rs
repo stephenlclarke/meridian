@@ -158,10 +158,20 @@ impl World {
         if self.state.mode == FlightMode::Docked {
             return None;
         }
-        self.c08.ark_body?;
-        self.local_ark_pose_at(nav.system, self.station_data.as_ref()?, self.state.tick)
+        self.admitted_ark_pose_at(nav.system, self.station_data.as_ref()?, self.state.tick)
     }
-    pub(super) fn local_ark_pose_at(
+    pub(in crate::flight) fn admitted_ark_pose_at(
+        &self,
+        system: SystemId,
+        data: &OriginalStationData,
+        tick: u64,
+    ) -> Option<RigidPose> {
+        let body = self.c08.ark_body?;
+        (tick >= body.tick)
+            .then(|| self.local_ark_pose_at(system, data, tick))
+            .flatten()
+    }
+    fn local_ark_pose_at(
         &self,
         system: SystemId,
         data: &OriginalStationData,
@@ -202,14 +212,11 @@ impl World {
         after: RigidPose,
         angle: f64,
     ) -> bool {
-        let Some(body) = self.c08.ark_body else {
-            return false;
-        };
-        if tick <= body.tick {
-            return false;
-        }
         // The player's sweep precedes the ark update at this tick.
-        let Some(pose) = self.local_ark_pose_at(system, data, tick.saturating_sub(1)) else {
+        let Some(pose) = tick
+            .checked_sub(1)
+            .and_then(|opening| self.admitted_ark_pose_at(system, data, opening))
+        else {
             return false;
         };
         !Some(pose).zip(geometry()).is_some_and(|(pose, hull)| {

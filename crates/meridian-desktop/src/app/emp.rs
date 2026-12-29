@@ -1,6 +1,6 @@
 //! Actual per-physical-tick held control; the core alone owns release and electrical effects.
 use super::{
-    App, DESTROYED_NOTICE, FlightInput, KeyCode, MotionRefusal, StepError, player_destroyed,
+    App, DESTROYED_NOTICE, FlightInput, MotionRefusal, StepError, emp_key, player_destroyed,
     step_frame,
 };
 impl App {
@@ -30,7 +30,7 @@ impl App {
                 break;
             }
             let previous = self.game.world.emp_snapshot().and_then(|s| s.charge_phase);
-            let held = self.keys.contains(&KeyCode::KeyU);
+            let held = self.keys.iter().copied().any(emp_key);
             if held || self.game.world.emp_snapshot().is_some() {
                 let tick = self.game.world.snapshot().tick;
                 if let Err(error) = self.game.world.request_emp_trigger(held, tick)
@@ -51,7 +51,7 @@ impl App {
                 || fired = true,
             )?
             .or(refusal);
-            if self.keys.contains(&KeyCode::KeyZ) {
+            if self.fire_held() {
                 self.held_fire_intent = fire;
             }
             if self.game.world.isolation_transition_ready() {
@@ -121,13 +121,13 @@ impl App {
             return;
         }
         let message = match s.charge_phase {
-            Some(Charging) => "EMP charging; hold U for ten seconds; release cancels",
+            Some(Charging) => "EMP charging; hold E for ten seconds; release cancels",
             Some(Cancelled) => "EMP charge cancelled; no pulse spent",
             Some(Released) if s.charge_release.is_some() => {
                 "EMP pulse released; shield/electrical effects only"
             }
             Some(Released) => {
-                "EMP release refused; no pulse spent; release U before another attempt"
+                "EMP release refused; no pulse spent; release E before another attempt"
             }
             None => return,
         };
