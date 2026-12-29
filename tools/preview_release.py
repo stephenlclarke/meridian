@@ -27,6 +27,7 @@ STABLE_TAG = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\Z")
 COMMIT = re.compile(r"([a-z]+)(?:\([^\n)]+\))?(!)?: ")
 REQUIRED_CHECKS = {"Rust (macos-latest)",
                    "Documentation", "Coverage reports", "SonarQube (main)"}
+REUSED_MAIN_CHECKS = {"Reuse PR validation", "SonarQube (main)"}
 PENDING_SAVE = re.compile(r"\.save-[0-9]+-[0-9a-f]{16}\.pending")
 MAX_NOTICE_INVENTORY_BYTES = 10 * 1024**2
 REQUIRED_RELEASE_CHECKS = {
@@ -429,7 +430,8 @@ def verify_checks(commit):
     latest = max(matches, key=lambda run: (run.get("run_started_at") or run["created_at"],
                                            run["id"], run["run_attempt"]), default=None)
     require_successful_attempt(latest, REQUIRED_CHECKS,
-                               "Exact-main CI and Sonar must pass before publication")
+                               "Exact-main CI and Sonar must pass before publication",
+                               alternatives=(REUSED_MAIN_CHECKS,))
 
 
 def bounded_archive_members(bundle, platform):

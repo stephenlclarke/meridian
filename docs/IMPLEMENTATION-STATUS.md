@@ -2,6 +2,8 @@
 
 The [local-first CI commands](DEVELOPMENT.md#local-first-ci) run the MacBook checks and Linux X11 coverage from a committed checkout. Native Windows qualification remains on the Dell.
 
+Main CI can reuse passing PR checks when the tested Git tree matches the merged tree and the original coverage artifact verifies. Sonar analyses the exact main commit. The [CI guide](DEVELOPMENT.md#local-first-ci) describes the fallback checks.
+
 The [Convoy Watch charter inquiry](CHARTER-INQUIRY.md#convoy-watch) follows the three public archive references through physical survey, bench trial, station audit and clue closure. Each commander can retain this case alongside Glass Meridian through Continue.
 
 ## Local MCP inspection

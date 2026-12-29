@@ -15,8 +15,53 @@ permissions:
   contents: read
 
 jobs:
+  reuse:
+    name: Reuse PR validation
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'stephenlclarke/meridian'
+    runs-on: macos-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      artifact: ${{ steps.verify.outcome == 'success' && steps.select.outputs.artifact || '' }}
+      run: ${{ steps.verify.outcome == 'success' && steps.select.outputs.run || '' }}
+      pull_request: ${{ steps.verify.outcome == 'success' && steps.select.outputs.pull_request || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
+        continue-on-error: true
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Find successful CI for the merged pull request
+        id: select
+        if: steps.checkout.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B .github/scripts/merged_pr_evidence.py
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        id: download
+        if: steps.select.outcome == 'success' && steps.select.outputs.artifact != ''
+        continue-on-error: true
+        with:
+          artifact-ids: ${{ steps.select.outputs.artifact }}
+          run-id: ${{ steps.select.outputs.run }}
+          github-token: ${{ github.token }}
+          path: coverage/
+      - name: Verify the passing PR measured the exact main tree
+        id: verify
+        if: steps.download.outcome == 'success'
+        continue-on-error: true
+        env:
+          PULL_REQUEST: ${{ steps.select.outputs.pull_request }}
+        run: python3 -B .github/scripts/ci_coverage_evidence.py verify "$GITHUB_SHA" --pull-request "$PULL_REQUEST"
+
   rust:
     name: Rust (macos-latest)
+    needs: reuse
+    if: "!cancelled() && needs.reuse.outputs.artifact == ''"
     outputs:
       docs_only: ${{ steps.paths.outputs.docs_only }}
       artifact: ${{ steps.reports.outputs.artifact-id }}
@@ -89,9 +134,11 @@ jobs:
           python -m pip install --require-hashes --only-binary :all: -r .github/requirements-coverage-ci.txt
       - name: Measure all macOS coverage and record the source
         if: steps.paths.outputs.docs_only != 'true'
+        env:
+          PULL_REQUEST: ${{ github.event.pull_request.number || '0' }}
         run: |
           PYTHON=python bash .github/scripts/macos_quality.sh ci
-          python -B .github/scripts/ci_coverage_evidence.py record "$GITHUB_SHA"
+          python -B .github/scripts/ci_coverage_evidence.py record "$GITHUB_SHA" --pull-request "$PULL_REQUEST"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.paths.outputs.docs_only != 'true'
         id: reports
@@ -109,6 +156,8 @@ jobs:
 
   docs:
     name: Documentation
+    needs: reuse
+    if: "!cancelled() && needs.reuse.outputs.artifact == ''"
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -120,8 +169,8 @@ jobs:
 
   coverage:
     name: Coverage reports
-    needs: rust
-    if: "!cancelled()"
+    needs: [reuse, rust]
+    if: "!cancelled() && needs.reuse.outputs.artifact == ''"
     runs-on: macos-latest
     outputs:
       artifact: ${{ needs.rust.outputs.artifact }}
@@ -157,9 +206,16 @@ jobs:
 
   sonar:
     name: SonarQube (main)
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.coverage.result == 'success' && needs.coverage.outputs.artifact != ''
-    needs: [rust, docs, coverage]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
+      ((needs.reuse.result == 'success' && needs.reuse.outputs.artifact != '') ||
+       (needs.rust.result == 'success' && needs.docs.result == 'success' &&
+        needs.coverage.result == 'success' && needs.coverage.outputs.artifact != ''))
+    needs: [reuse, rust, docs, coverage]
     runs-on: macos-latest
+    permissions:
+      actions: read
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -167,7 +223,9 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          artifact-ids: ${{ needs.coverage.outputs.artifact }}
+          artifact-ids: ${{ needs.reuse.outputs.artifact || needs.coverage.outputs.artifact }}
+          run-id: ${{ needs.reuse.outputs.run || github.run_id }}
+          github-token: ${{ needs.reuse.outputs.artifact != '' && github.token || '' }}
           path: coverage/
       - name: Install pinned Rust toolchain
         run: rustup toolchain install 1.99.0 --profile minimal
@@ -175,8 +233,10 @@ jobs:
         with:
           python-version: '3.13'
       - name: Bind coverage paths across Cargo analysis modules
+        env:
+          PULL_REQUEST: ${{ needs.reuse.outputs.pull_request || '0' }}
         run: |
-          python -B .github/scripts/ci_coverage_evidence.py rebind "$GITHUB_SHA"
+          python -B .github/scripts/ci_coverage_evidence.py rebind "$GITHUB_SHA" --pull-request "$PULL_REQUEST"
           python -B tools/coverage_paths.py --root . --input coverage/python.xml --output coverage/python-sonar.xml
       - name: Verify effective Sonar new-code policy
         env:
