@@ -9,7 +9,6 @@ from urllib.request import Request, urlopen
 
 API = "https://api.github.com/repos/stephenlclarke/meridian/"
 REPOSITORY_ID = 1458978069
-OWNER_ID = 22142777
 CHECKS = {"Rust (macos-latest)", "Documentation", "Coverage reports"}
 
 
@@ -30,8 +29,7 @@ def merged_pr(revision):
     for pull in api(f"commits/{revision}/pulls?per_page=100"):
         if (pull["merge_commit_sha"] == revision and pull["merged_at"]
                 and pull["base"]["ref"] == "main" and pull["base"]["repo"]["id"] == REPOSITORY_ID
-                and (pull["head"]["repo"] or {}).get("id") == REPOSITORY_ID
-                and pull["user"]["id"] == OWNER_ID):
+                and positive_id((pull["head"]["repo"] or {}).get("id"))):
             return pull
     return None
 
@@ -43,6 +41,7 @@ def select(revision):
     if pull is None:
         return None
     head = pull["head"]["sha"]
+    head_repository = pull["head"]["repo"]["id"]
     if not re.fullmatch(r"[0-9a-f]{40}", head) or not positive_id(pull["number"]):
         return None
     route = f"actions/workflows/ci.yml/runs?event=pull_request&head_sha={head}&per_page=100"
@@ -50,10 +49,10 @@ def select(revision):
             if run["event"] == "pull_request" and run["head_sha"] == head
             and run["head_branch"] == pull["head"]["ref"] and run["path"] == ".github/workflows/ci.yml"
             and run["repository"]["id"] == REPOSITORY_ID
-            and (run["head_repository"] or {}).get("id") == REPOSITORY_ID)
+            and (run["head_repository"] or {}).get("id") == head_repository)
     run = max(runs, key=lambda item: (item["created_at"], item["id"]), default=None)
     if (run is None or run["status"] != "completed" or run["conclusion"] != "success"
-            or run["actor"]["id"] != OWNER_ID or not positive_id(run["id"])):
+            or not positive_id(run["id"])):
         return None
 
     jobs = [job for job in api(f"actions/runs/{run['id']}/jobs?per_page=100")["jobs"]

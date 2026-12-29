@@ -15,12 +15,11 @@ class MergedPullRequestTests(unittest.TestCase):
         self.main = "a" * 40
         self.head = "b" * 40
         self.repo = {"id": reuse.REPOSITORY_ID}
-        self.owner = {"id": reuse.OWNER_ID}
         self.pull = {"number": 12, "merge_commit_sha": self.main, "merged_at": "2026-12-28T11:00:00Z",
-                     "base": {"ref": "main", "repo": self.repo}, "user": self.owner,
+                     "base": {"ref": "main", "repo": self.repo},
                      "head": {"ref": "ci/reuse", "repo": self.repo, "sha": self.head}}
         self.run = {"id": 18, "head_sha": self.head, "head_branch": "ci/reuse", "repository": self.repo,
-                    "head_repository": self.repo, "actor": self.owner, "event": "pull_request",
+                    "head_repository": self.repo, "event": "pull_request",
                     "path": ".github/workflows/ci.yml", "status": "completed", "conclusion": "success",
                     "created_at": "2026-12-28T10:00:00Z"}
         self.jobs = [dict(name=name, head_sha=self.head, conclusion="success", run_attempt=6,
@@ -39,10 +38,22 @@ class MergedPullRequestTests(unittest.TestCase):
             self.assertEqual(reuse.select(self.main), {"run": 18, "artifact": 25, "pull_request": 12})
         self.assertNotIn("status=success", api.call_args_list[1].args[0])
 
-    def test_direct_pushes_and_untrusted_pull_requests_fall_back(self):
-        fork = dict(self.pull["head"], repo={"id": 5})
+    def test_fork_must_match_the_head_repository_of_the_base_workflow_run(self):
+        fork = {"id": 5}
+        pull = dict(self.pull, head=dict(self.pull["head"], repo=fork))
+        run = dict(self.run, head_repository=fork)
+        with patch.object(reuse, "api", side_effect=[
+            [pull], {"workflow_runs": [self.run, run]}, {"jobs": self.jobs}, {"artifacts": [self.artifact]},
+        ]):
+            self.assertEqual(reuse.select(self.main), {"run": 18, "artifact": 25, "pull_request": 12})
+        with patch.object(reuse, "api", side_effect=[[pull], {"workflow_runs": [self.run]}]):
+            self.assertIsNone(reuse.select(self.main))
+
+    def test_direct_pushes_and_unlinked_pull_requests_fall_back(self):
+        deleted_repo = dict(self.pull["head"], repo=None)
+        wrong_base = dict(self.pull["base"], repo={"id": 5})
         for pulls in ([], [dict(self.pull, merged_at=None)], [dict(self.pull, merge_commit_sha="c" * 40)],
-                      [dict(self.pull, head=fork)], [dict(self.pull, user={"id": 5})]):
+                      [dict(self.pull, head=deleted_repo)], [dict(self.pull, base=wrong_base)]):
             with self.subTest(pulls=pulls), patch.object(reuse, "api", return_value=pulls) as api:
                 self.assertIsNone(reuse.select(self.main))
                 api.assert_called_once()
