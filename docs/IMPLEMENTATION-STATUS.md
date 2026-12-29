@@ -116,7 +116,7 @@ The [automatic work candidate](AUTOMATIC-WORK.md) uses the existing targets and 
 
 In flight, **R** previews routes supported by the fitted navigation computer. Confirm a route to save it before using **J** to jump. **Y** reads the fitted energy system, charge, capacity and recharge rate. [Flight controls](EQUIPMENT-PLAYABLE.md#plot-a-route-in-flight)
 
-The equipment development branch adds **Shift+F** to choose orientation-only scanner assistance. With a targeting core fitted, the computer faces the selected contact while the pilot controls speed, tools and docking. Gameplay and desktop checks cover the control. Native qualification is pending.
+Use **F** to cycle scanner assistance. With a targeting core fitted, orientation-only assistance faces the selected contact while the pilot controls speed, tools and docking. Native qualification is pending.
 
 The equipment development branch adds **Shift+M** for rocks and ore and **Shift+V** for wrecks with recoverable cargo. Each shortcut requires its matching targeting module and a fitted core. [Equipment controls](EQUIPMENT-PLAYABLE.md#salvage-contact-selection)
 
