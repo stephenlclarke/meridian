@@ -72,7 +72,7 @@ The command copies the exact committed Git tree to an empty guest directory. It 
 
 The local lanes run without GitHub Actions. Pull requests and main run on macOS. The disposable MacBook VM handles eligible change classification, Rust checks and measured coverage in one job. Fork pull requests use GitHub-hosted macOS. Documentation and coverage verification run on GitHub-hosted macOS. The Sonar scan remains on main.
 
-On a merge to `main`, CI can reuse the merged PR's passing Rust, Documentation and Coverage reports checks from Meridian's PR workflow. It verifies the original artifact from the successful Rust job, all report hashes and the tested Git tree before skipping the duplicate jobs. Sonar checks out the exact main commit and binds the verified reports to that checkout. A different tree, direct push, expired artifact or missing proof uses the normal main validation path.
+On a merge to `main`, CI can reuse passing Rust, Documentation and Coverage reports checks from an owner-authored PR in Meridian. It checks the original artifact and report hashes against the GitHub-signed test merge and compares its tree with `main`. Sonar checks out the exact main commit and binds the verified reports to that checkout. Fork PRs, direct pushes, different trees and expired or missing evidence use the normal main validation path.
 
 ### Meridian MacBook runner
 

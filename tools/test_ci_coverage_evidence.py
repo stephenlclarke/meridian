@@ -120,15 +120,17 @@ class MergedCoverageEvidenceTests(unittest.TestCase):
             git("commit", "-qm", "Squash commit with identical files", "--allow-empty")
             merged = git("rev-parse", "HEAD")
             self.assertNotEqual(tested, merged)
-            evidence.process("verify", merged, root, pull_request=12)
-            evidence.process("rebind", merged, root, pull_request=12)
+            evidence.process("verify", merged, root, pull_request=12, source_revision=tested)
+            evidence.process("rebind", merged, root, pull_request=12, source_revision=tested)
             with self.assertRaisesRegex(ValueError, "recorded revision"):
                 evidence.process("verify", merged, root)
             with self.assertRaisesRegex(ValueError, "merged PR and its exact Git tree"):
-                evidence.process("verify", merged, root, pull_request=13)
+                evidence.process("verify", merged, root, pull_request=13, source_revision=tested)
+            with self.assertRaisesRegex(ValueError, "merged PR and its exact Git tree"):
+                evidence.process("verify", merged, root, pull_request=12, source_revision=merged)
 
             source.write_text("fn two() {}\n", encoding="utf-8")
             git("commit", "-qam", "Different files on main")
             with self.assertRaisesRegex(ValueError, "merged PR and its exact Git tree"):
-                evidence.process("rebind", git("rev-parse", "HEAD"), root, pull_request=12)
+                evidence.process("rebind", git("rev-parse", "HEAD"), root, pull_request=12, source_revision=tested)
                 report.write_bytes(payload)

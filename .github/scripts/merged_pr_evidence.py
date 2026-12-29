@@ -1,14 +1,20 @@
 """Select immutable coverage from the successful CI run of a merged PR."""
 
+import argparse
 import json
 import os
 from pathlib import Path
 import re
+import subprocess
 from urllib.request import Request, urlopen
+
+from ci_coverage_evidence import process
+from coverage_workspace import ROOT, workspace_path
 
 
 API = "https://api.github.com/repos/stephenlclarke/meridian/"
 REPOSITORY_ID = 1458978069
+OWNER_ID = 22142777
 CHECKS = {"Rust (macos-latest)", "Documentation", "Coverage reports"}
 
 
@@ -29,7 +35,8 @@ def merged_pr(revision):
     for pull in api(f"commits/{revision}/pulls?per_page=100"):
         if (pull["merge_commit_sha"] == revision and pull["merged_at"]
                 and pull["base"]["ref"] == "main" and pull["base"]["repo"]["id"] == REPOSITORY_ID
-                and positive_id((pull["head"]["repo"] or {}).get("id"))):
+                and (pull["head"]["repo"] or {}).get("id") == REPOSITORY_ID
+                and pull["user"]["id"] == OWNER_ID):
             return pull
     return None
 
@@ -41,7 +48,6 @@ def select(revision):
     if pull is None:
         return None
     head = pull["head"]["sha"]
-    head_repository = pull["head"]["repo"]["id"]
     if not re.fullmatch(r"[0-9a-f]{40}", head) or not positive_id(pull["number"]):
         return None
     route = f"actions/workflows/ci.yml/runs?event=pull_request&head_sha={head}&per_page=100"
@@ -49,10 +55,10 @@ def select(revision):
             if run["event"] == "pull_request" and run["head_sha"] == head
             and run["head_branch"] == pull["head"]["ref"] and run["path"] == ".github/workflows/ci.yml"
             and run["repository"]["id"] == REPOSITORY_ID
-            and (run["head_repository"] or {}).get("id") == head_repository)
+            and (run["head_repository"] or {}).get("id") == REPOSITORY_ID)
     run = max(runs, key=lambda item: (item["created_at"], item["id"]), default=None)
     if (run is None or run["status"] != "completed" or run["conclusion"] != "success"
-            or not positive_id(run["id"])):
+            or run["actor"]["id"] != OWNER_ID or not positive_id(run["id"])):
         return None
 
     jobs = [job for job in api(f"actions/runs/{run['id']}/jobs?per_page=100")["jobs"]
@@ -77,14 +83,48 @@ def select(revision):
                 and rust["started_at"] <= artifact["created_at"] <= rust["completed_at"]]
     if len(evidence) != 1:
         return None
-    return {"run": run["id"], "artifact": evidence[0]["id"], "pull_request": pull["number"]}
+    return {"run": run["id"], "artifact": evidence[0]["id"], "pull_request": pull["number"], "head": head}
+
+
+def authenticate(revision, head, pull_request, root):
+    if not head or not re.fullmatch(r"[0-9a-f]{40}", head) or not positive_id(pull_request):
+        raise ValueError("Expected an exact PR head and number")
+    receipt = workspace_path("coverage/ci-evidence.json", root)
+    tested = json.loads(receipt.read_text(encoding="utf-8")).get("revision")
+    if not isinstance(tested, str) or not re.fullmatch(r"[0-9a-f]{40}", tested):
+        raise ValueError("Missing exact tested PR commit")
+    parent, tree = subprocess.check_output(
+        ["git", "rev-parse", "HEAD^1", "HEAD^{tree}"], cwd=root, text=True,
+    ).splitlines()
+    merge = api(f"git/commits/{tested}")
+    parents = [item["sha"] for item in merge["parents"]]
+    # GitHub's PR test merge can have a different SHA from the final squash.
+    if (merge["sha"] != tested or merge["verification"]["verified"] is not True
+            or merge["committer"]["email"] != "noreply@github.com"
+            or merge["tree"]["sha"] != tree or len(parents) != 2 or parents[1] != head):
+        raise ValueError("GitHub's tested PR merge commit does not match main")
+    base = parents[0]
+    if base != parent and (not re.fullmatch(r"[0-9a-f]{40}", base)
+                           or api(f"compare/{base}...{parent}")["status"] not in {"ahead", "identical"}):
+        raise ValueError("GitHub's tested PR merge commit does not match main")
+    process("verify", revision, root, pull_request=pull_request, source_revision=tested)
+    return {"source_revision": tested}
 
 
 def main():
-    try:
-        evidence = select(os.environ["GITHUB_SHA"])
-    except (OSError, KeyError, TypeError, ValueError):
-        evidence = None
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=("select", "authenticate"))
+    parser.add_argument("--head")
+    parser.add_argument("--pull-request", type=int)
+    args = parser.parse_args()
+    revision = os.environ["GITHUB_SHA"]
+    if args.mode == "authenticate":
+        evidence = authenticate(revision, args.head, args.pull_request, ROOT)
+    else:
+        try:
+            evidence = select(revision)
+        except (OSError, KeyError, TypeError, ValueError):
+            evidence = None
     if evidence is None:
         print("No eligible PR coverage is available. Main will run the normal checks.")
         return

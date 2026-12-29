@@ -27,11 +27,13 @@ jobs:
       artifact: ${{ steps.verify.outcome == 'success' && steps.select.outputs.artifact || '' }}
       run: ${{ steps.verify.outcome == 'success' && steps.select.outputs.run || '' }}
       pull_request: ${{ steps.verify.outcome == 'success' && steps.select.outputs.pull_request || '' }}
+      source_revision: ${{ steps.verify.outputs.source_revision }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         id: checkout
         continue-on-error: true
         with:
+          fetch-depth: 2
           persist-credentials: false
           sparse-checkout: .github/scripts
       - name: Find successful CI for the merged pull request
@@ -40,7 +42,7 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 -B .github/scripts/merged_pr_evidence.py
+        run: python3 -B .github/scripts/merged_pr_evidence.py select
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         id: download
         if: steps.select.outcome == 'success' && steps.select.outputs.artifact != ''
@@ -55,8 +57,10 @@ jobs:
         if: steps.download.outcome == 'success'
         continue-on-error: true
         env:
+          GH_TOKEN: ${{ github.token }}
           PULL_REQUEST: ${{ steps.select.outputs.pull_request }}
-        run: python3 -B .github/scripts/ci_coverage_evidence.py verify "$GITHUB_SHA" --pull-request "$PULL_REQUEST"
+          PR_HEAD: ${{ steps.select.outputs.head }}
+        run: python3 -B .github/scripts/merged_pr_evidence.py authenticate --head "$PR_HEAD" --pull-request "$PULL_REQUEST"
 
   rust:
     name: Rust (macos-latest)
@@ -235,8 +239,10 @@ jobs:
       - name: Bind coverage paths across Cargo analysis modules
         env:
           PULL_REQUEST: ${{ needs.reuse.outputs.pull_request || '0' }}
+          SOURCE_REVISION: ${{ needs.reuse.outputs.source_revision }}
         run: |
-          python -B .github/scripts/ci_coverage_evidence.py rebind "$GITHUB_SHA" --pull-request "$PULL_REQUEST"
+          python -B .github/scripts/ci_coverage_evidence.py rebind "$GITHUB_SHA" \
+            --pull-request "$PULL_REQUEST" --source-revision "$SOURCE_REVISION"
           python -B tools/coverage_paths.py --root . --input coverage/python.xml --output coverage/python-sonar.xml
       - name: Verify effective Sonar new-code policy
         env:

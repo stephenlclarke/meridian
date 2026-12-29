@@ -45,7 +45,7 @@ def rebind_paths(origin, target, root):
         path.write_text(original.replace(f"{before}/", f"{after}/"), encoding="utf-8")
 
 
-def process(mode, revision, root, pull_request=0):
+def process(mode, revision, root, pull_request=0, source_revision=None):
     head, tree = subprocess.check_output(
         ["git", "rev-parse", "HEAD", "HEAD^{tree}"], cwd=root, text=True,
     ).splitlines()
@@ -62,9 +62,9 @@ def process(mode, revision, root, pull_request=0):
     data = json.loads(path.read_text(encoding="utf-8"))
     origin = data.get("checkout")
     if pull_request:
-        tested_revision = data.get("revision")
         if (data.get("pull_request") != pull_request or data.get("tree") != tree
-                or not isinstance(tested_revision, str) or not re.fullmatch(r"[0-9a-f]{40}", tested_revision)):
+                or not source_revision or not re.fullmatch(r"[0-9a-f]{40}", source_revision)
+                or data.get("revision") != source_revision):
             raise ValueError("Coverage evidence must match the merged PR and its exact Git tree")
     elif data.get("revision") != revision:
         raise ValueError("Coverage files do not match the recorded revision and hashes")
@@ -81,8 +81,9 @@ def main():
     parser.add_argument("mode", choices=("record", "verify", "rebind"))
     parser.add_argument("revision")
     parser.add_argument("--pull-request", type=int, default=0)
+    parser.add_argument("--source-revision")
     args = parser.parse_args()
-    process(args.mode, args.revision, ROOT, args.pull_request)
+    process(args.mode, args.revision, ROOT, args.pull_request, args.source_revision)
 
 
 if __name__ == "__main__":
