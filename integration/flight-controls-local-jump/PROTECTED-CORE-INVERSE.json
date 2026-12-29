@@ -1,0 +1,38 @@
+{
+  "base": "794763cd71b0bc1837b3d34b898e3637cf657dfd",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "e518f2d5bac6b4224d49063d72be4fe3434b44db71a825c6a216dcbe12768bd6",
+      "afterSHA256": "70579fe940824fc8a699a74c5c1c0d699da070abd08253456225f9bf8dd3307c",
+      "hunks": [
+        {
+          "offset": 427,
+          "before": "",
+          "after": "mod local_jump;\n"
+        }
+      ]
+    },
+    "flight/flight_reception.rs": {
+      "beforeSHA256": "eef7437f5805032e2da9746da4a5450b95a03c624c2cb65b7eb6d4a3899b6dca",
+      "afterSHA256": "b8e2d597fee1bfccf4a490cc292ec94f7537d534be15d362226bded2bc49954b",
+      "hunks": [
+        {
+          "offset": 7305,
+          "before": "            self.interrupt_charter_observation();\n",
+          "after": "            self.interrupt_charter_observation(\"Trial interrupted by a change of view.\");\n"
+        }
+      ]
+    },
+    "flight/mining/tests.rs": {
+      "beforeSHA256": "13d3878f9768394f1609bef403fa533e984a8dde17854f278f8e249b2a02914c",
+      "afterSHA256": "a9af0cc376388569c9789ae2f2c5cb47f087ce88b813d8053def9359a8e4af55",
+      "hunks": [
+        {
+          "offset": 72651,
+          "before": "",
+          "after": "fn local_jump_advances_renas_feeder_time_without_programmer_credit() {\n    use crate::Feeder;\n    let mut world = primary_feeder_approach();\n    world.cancel_targeting();\n    let pitch = world.flight_dynamics().flight_rates().2;\n    let turn_ticks =\n        (core::f32::consts::FRAC_PI_2 / (pitch * crate::FIXED_DELTA_SECONDS)).ceil() as u16;\n    for _ in 0..turn_ticks {\n        ok(world.step(FlightInput {\n            pitch: 1.0,\n            ..FlightInput::default()\n        }));\n    }\n    let before = some((0..1800).find_map(|_| {\n        ok(world.step(FlightInput {\n            throttle: 0.12,\n            ..FlightInput::default()\n        }));\n        let meter = some(world.feeder_meter(Feeder::Primary));\n        world\n            .request_local_jump(world.snapshot().tick)\n            .ok()\n            .map(|()| meter)\n    }));\n    let after = some(world.feeder_meter(Feeder::Primary));\n    assert_eq!(after.supply + 1, before.supply);\n    assert_eq!(after.work_ticks, before.work_ticks);\n    assert_eq!(after.verification_ticks, before.verification_ticks);\n    assert!(\n        world\n            .feeder_actors()\n            .iter()\n            .any(|actor| actor.id.role == Feeder::Primary)\n    );\n    assert!(!world.isolation_transition_ready());\n}\n\n#[test]\n"
+        }
+      ]
+    }
+  }
+}
