@@ -41,6 +41,17 @@ class MergedPullRequestTests(unittest.TestCase):
             self.assertEqual(reuse.select(self.main), {"run": 18, "artifact": 25, "pull_request": 12,
                                                        "head": self.head})
         self.assertNotIn("status=success", api.call_args_list[1].args[0])
+        self.assertEqual([call.args[0] for call in api.call_args_list[2:]], [
+            "actions/runs/18/jobs?per_page=100", "actions/runs/18/artifacts?per_page=100",
+        ])
+
+    def test_rejects_invalid_run_ids_before_requesting_run_resources(self):
+        for run_id in ("18/extra", "18%2fextra", "18", True, 18.0, 0, -1):
+            with self.subTest(run_id=run_id), patch.object(reuse, "api", side_effect=[
+                [self.pull], {"workflow_runs": [dict(self.run, id=run_id)]},
+            ]) as api:
+                self.assertIsNone(reuse.select(self.main))
+                self.assertEqual(api.call_count, 2)
 
     def test_direct_pushes_and_unlinked_pull_requests_fall_back(self):
         deleted_repo = dict(self.pull["head"], repo=None)
