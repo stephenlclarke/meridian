@@ -160,7 +160,7 @@ class MacBookRunnerAdmissionTests(unittest.TestCase):
         vm.poll.return_value = worker.poll.return_value = None
         with (TemporaryFile(mode="w+b") as output,
               patch.object(runner.subprocess, "Popen", return_value=worker) as start,
-              patch.object(runner.os, "pread", return_value=b"unexpected-version\n")):
+              patch.object(runner.os, "pread", return_value=b"unexpected-version\n", create=True)):
             with self.assertRaisesRegex(RuntimeError, "Reprovision"):
                 runner.connect_to_guest("meridian-job", vm, job, output)
             start.assert_called_once_with(
@@ -179,7 +179,7 @@ class MacBookRunnerAdmissionTests(unittest.TestCase):
         version = (runner.ADMISSION_VERSION + "\n").encode("ascii")
         with (TemporaryFile(mode="w+b") as output,
               patch.object(runner.subprocess, "Popen", side_effect=[failed, worker]) as start,
-              patch.object(runner.os, "pread", side_effect=[b"", version]),
+              patch.object(runner.os, "pread", side_effect=[b"", version], create=True),
               patch.object(runner.time, "sleep")):
             self.assertIs(runner.connect_to_guest("meridian-job", vm, job, output), worker)
             self.assertEqual(start.call_count, 2)
