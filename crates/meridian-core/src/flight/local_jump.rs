@@ -136,6 +136,7 @@ impl World {
             .map_err(|_| "Local jump could not be committed")?;
         self.cancel_targeting();
         self.cancel_auto_docking();
+        self.advance_selected_work();
         self.advance_feeders(isolation);
         self.interrupt_charter_observation("Trial interrupted by a local jump.");
         Ok(())
