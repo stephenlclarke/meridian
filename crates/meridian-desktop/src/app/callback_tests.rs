@@ -106,6 +106,33 @@ fn flight_layout_uses_punctuation_and_switches_the_space_trigger_with_w() {
 }
 
 #[test]
+fn tab_restarts_immediately_after_releasing_the_last_scanner_contact() {
+    let directory = TestDirectory::new();
+    let mut app = app(&directory);
+    launched(&mut app);
+    app.paused = false;
+    let contacts = app.game.world.scanner_targets();
+    let first = contacts
+        .first()
+        .unwrap_or_else(|| panic!("scanner contacts"))
+        .0;
+    for _ in &contacts {
+        app.game_key(KeyCode::Tab);
+        assert!(app.game.world.targeting_snapshot().is_some());
+    }
+    app.game_key(KeyCode::Delete);
+    assert!(app.game.world.targeting_snapshot().is_none());
+    app.game_key(KeyCode::Tab);
+    assert_eq!(
+        app.game
+            .world
+            .targeting_snapshot()
+            .map(|target| target.identity),
+        Some(first)
+    );
+}
+
+#[test]
 fn j_jumps_locally_without_a_destination_and_uses_the_saved_route_when_set() {
     use meridian_core::navigation::SystemId;
 

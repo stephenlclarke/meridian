@@ -131,11 +131,13 @@ impl World {
         {
             return Err("Local jump is not ready. Allow the drive time to recover");
         }
+        let isolation = self.isolation_sample().map(|(owner, _)| (owner, None));
         self.publish_step(next, Some(solar::Motion::LocalJump))
             .map_err(|_| "Local jump could not be committed")?;
         self.cancel_targeting();
         self.cancel_auto_docking();
-        self.interrupt_orbital_reading();
+        self.advance_feeders(isolation);
+        self.interrupt_charter_observation("Trial interrupted by a local jump.");
         Ok(())
     }
 }

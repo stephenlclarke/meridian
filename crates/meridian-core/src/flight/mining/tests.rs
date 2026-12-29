@@ -1908,6 +1908,44 @@ fn primary_feeder_approach() -> World {
 }
 
 #[test]
+fn local_jump_advances_renas_feeder_time_without_programmer_credit() {
+    use crate::Feeder;
+    let mut world = primary_feeder_approach();
+    world.cancel_targeting();
+    let pitch = world.flight_dynamics().flight_rates().2;
+    let turn_ticks =
+        (core::f32::consts::FRAC_PI_2 / (pitch * crate::FIXED_DELTA_SECONDS)).ceil() as u16;
+    for _ in 0..turn_ticks {
+        ok(world.step(FlightInput {
+            pitch: 1.0,
+            ..FlightInput::default()
+        }));
+    }
+    let before = some((0..1800).find_map(|_| {
+        ok(world.step(FlightInput {
+            throttle: 0.12,
+            ..FlightInput::default()
+        }));
+        let meter = some(world.feeder_meter(Feeder::Primary));
+        world
+            .request_local_jump(world.snapshot().tick)
+            .ok()
+            .map(|()| meter)
+    }));
+    let after = some(world.feeder_meter(Feeder::Primary));
+    assert_eq!(after.supply + 1, before.supply);
+    assert_eq!(after.work_ticks, before.work_ticks);
+    assert_eq!(after.verification_ticks, before.verification_ticks);
+    assert!(
+        world
+            .feeder_actors()
+            .iter()
+            .any(|actor| actor.id.role == Feeder::Primary)
+    );
+    assert!(!world.isolation_transition_ready());
+}
+
+#[test]
 fn external_isolation_dry_contact_needs_mechanical_opening_and_later_meter() {
     use crate::Feeder;
     let mut w = primary_feeder_approach();

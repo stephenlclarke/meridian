@@ -492,7 +492,7 @@ impl World {
         } else {
             None
         };
-        let next = if wrapped && clear_after_last {
+        let next = if wrapped && clear_after_last && self.targeting.selected.is_some() {
             None
         } else {
             ordered
