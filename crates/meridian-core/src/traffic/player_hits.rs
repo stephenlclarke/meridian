@@ -282,8 +282,12 @@ fn first_lareria_clock_requires_new_save_budget() {
         s.encode(&mut w);
         w.bytes.len()
     };
-    assert_eq!(old.lareria_growth(), size(&next) - size(&old));
-    assert_eq!(next.lareria_growth(), 0);
-    assert_eq!(State::fresh(3).lareria_growth(), 0);
+    assert_eq!(old.lareria_growth(false), size(&next) - size(&old));
+    assert_eq!(next.lareria_growth(false), 0);
+    assert_eq!(State::fresh(3).lareria_growth(false), 0);
+    assert_eq!(
+        State::fresh(3).lareria_growth(true),
+        size(&next) - size(&old)
+    );
     assert!(!next.proof_grows_from(&next));
 }

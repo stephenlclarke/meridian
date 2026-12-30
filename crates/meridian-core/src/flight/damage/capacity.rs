@@ -63,6 +63,7 @@ impl World {
                     &self.mining,
                     missiles,
                     traffic,
+                    combat,
                 ))
             })
             .ok_or(SaveError::TooLarge)?;
@@ -177,6 +178,7 @@ impl World {
                     mining,
                     &prepared.missiles,
                     traffic,
+                    &prepared.combat,
                 ))
             })
             .and_then(|n| n.checked_add(feeder_growth))

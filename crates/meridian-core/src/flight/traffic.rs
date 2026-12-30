@@ -7,10 +7,17 @@ use crate::docking::RigidPose;
 use crate::station_services::StationMarkets;
 use crate::traffic::{self, BeamSource, TrafficContact, TrafficSnapshot};
 impl World {
+    pub(super) fn traffic_offence(
+        &self,
+        combat: &super::combat::State,
+        system: crate::navigation::SystemId,
+    ) -> bool {
+        combat.station_attacked(system) || self.occupied_salvage.crime_in(system)
+    }
     pub(super) fn validate_traffic_player_scenes(&self) -> Result<(), crate::save::SaveError> {
         let invalid = crate::save::SaveError::InvalidState("NPC player scene receipt");
         if !self.traffic.fleet_valid(&self.fleet_access(), |system| {
-            self.combat.station_attacked(system) || self.occupied_salvage.crime_in(system)
+            self.traffic_offence(&self.combat, system)
         }) {
             return Err(invalid);
         }
@@ -268,8 +275,7 @@ impl World {
                 },
                 markets,
                 &|| self.fleet_access(),
-                prepared.combat.station_attacked(current.system)
-                    || self.occupied_salvage.crime_in(current.system),
+                self.traffic_offence(&prepared.combat, current.system),
             )
             .map_err(|_| StepError::NonFiniteState)?;
         if traffic.player_hits().len() > self.traffic.player_hits().len() {

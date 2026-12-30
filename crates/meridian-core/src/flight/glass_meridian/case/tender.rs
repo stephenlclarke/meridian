@@ -316,7 +316,7 @@ impl World {
         facing: FlightView,
         weapon: OrdinaryWeapon,
     ) {
-        let Some(site) = self.glass_site() else {
+        let Some(site) = self.glass_damage_site() else {
             return;
         };
         if let Some(t) = self.glass_case.trips.last_mut()

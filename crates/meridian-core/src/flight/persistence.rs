@@ -583,7 +583,14 @@ impl World {
         mining: &crate::mining::State,
         missiles: &super::missiles::State,
     ) -> usize {
-        self.arrival_budget(navigation, ecm, mining, missiles, &self.traffic)
+        self.arrival_budget(
+            navigation,
+            ecm,
+            mining,
+            missiles,
+            &self.traffic,
+            &self.combat,
+        )
     }
 
     pub(super) fn arrival_budget(
@@ -593,13 +600,15 @@ impl World {
         mining: &crate::mining::State,
         missiles: &super::missiles::State,
         projected: &crate::traffic::State,
+        combat: &combat::State,
     ) -> usize {
         let Some(nav) = navigation.map(|n| n.snapshot(0)) else {
             return 0;
         };
         // Keep the space after arrival until activity expands the codec.
         let local = if nav.system == crate::navigation::SystemId::LARERIA {
-            projected.lareria_growth()
+            projected
+                .lareria_growth(self.traffic_offence(combat, crate::navigation::SystemId::LARERIA))
         } else {
             0
         };
@@ -607,7 +616,8 @@ impl World {
             return local;
         };
         let traffic = if travel.destination == crate::navigation::SystemId::LARERIA {
-            projected.lareria_growth()
+            projected
+                .lareria_growth(self.traffic_offence(combat, crate::navigation::SystemId::LARERIA))
         } else {
             0
         };

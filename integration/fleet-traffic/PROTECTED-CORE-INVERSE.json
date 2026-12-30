@@ -132,7 +132,7 @@
     },
     "flight/damage/capacity.rs": {
       "beforeSHA256": "7ec1a2af2e176fd69686f28b9d8e08c2c514aa9e5a0b5fca5e9fc2cac872bf0c",
-      "afterSHA256": "36d4993ec7ee85a6184584ff541bc1504aa7d99c099a4f09e334f637e40e78d2",
+      "afterSHA256": "6f5385f4b53a772f44ae2f04ab206b38f311fc4015c9a485914e83f0c49c99c3",
       "hunks": [
         {
           "offset": 2012,
@@ -142,17 +142,17 @@
         {
           "offset": 2195,
           "before": "",
-          "after": "                    traffic,\n"
+          "after": "                    traffic,\n                    combat,\n"
         },
         {
-          "offset": 6396,
+          "offset": 6424,
           "before": "                n.checked_add(self.pending_arrival_reserve_for(\n",
           "after": "                n.checked_add(self.arrival_budget(\n"
         },
         {
-          "offset": 6572,
+          "offset": 6600,
           "before": "",
-          "after": "                    traffic,\n"
+          "after": "                    traffic,\n                    &prepared.combat,\n"
         }
       ]
     },
@@ -307,7 +307,7 @@
     },
     "flight/persistence.rs": {
       "beforeSHA256": "a02ccd78e11b29b38efecadc6cb224d2bd184c4a7433a0f0dc53fa2da780f46f",
-      "afterSHA256": "8908d8ae522931c784a2528a0af2b68e6c02d6f1fdc406e711a7a2239642fdaa",
+      "afterSHA256": "537ce0f37d4ab72513ae65ff654db0a5f0deac2996a5953200970aa436cc5eeb",
       "hunks": [
         {
           "offset": 478,
@@ -427,200 +427,200 @@
         {
           "offset": 22070,
           "before": "",
-          "after": "        self.arrival_budget(navigation, ecm, mining, missiles, &self.traffic)\n    }\n\n    pub(super) fn arrival_budget(\n        &self,\n        navigation: Option<NavigationState>,\n        ecm: &super::ecm::State,\n        mining: &crate::mining::State,\n        missiles: &super::missiles::State,\n        projected: &crate::traffic::State,\n    ) -> usize {\n"
+          "after": "        self.arrival_budget(\n            navigation,\n            ecm,\n            mining,\n            missiles,\n            &self.traffic,\n            &self.combat,\n        )\n    }\n\n    pub(super) fn arrival_budget(\n        &self,\n        navigation: Option<NavigationState>,\n        ecm: &super::ecm::State,\n        mining: &crate::mining::State,\n        missiles: &super::missiles::State,\n        projected: &crate::traffic::State,\n        combat: &combat::State,\n    ) -> usize {\n"
         },
         {
-          "offset": 22522,
+          "offset": 22651,
           "before": "        let Some(travel) = nav.travel else { return 0 };\n",
-          "after": "        // Keep the space after arrival until activity expands the codec.\n        let local = if nav.system == crate::navigation::SystemId::LARERIA {\n            projected.lareria_growth()\n        } else {\n            0\n        };\n        let Some(travel) = nav.travel else {\n            return local;\n        };\n        let traffic = if travel.destination == crate::navigation::SystemId::LARERIA {\n            projected.lareria_growth()\n        } else {\n            0\n        };\n"
+          "after": "        // Keep the space after arrival until activity expands the codec.\n        let local = if nav.system == crate::navigation::SystemId::LARERIA {\n            projected\n                .lareria_growth(self.traffic_offence(combat, crate::navigation::SystemId::LARERIA))\n        } else {\n            0\n        };\n        let Some(travel) = nav.travel else {\n            return local;\n        };\n        let traffic = if travel.destination == crate::navigation::SystemId::LARERIA {\n            projected\n                .lareria_growth(self.traffic_offence(combat, crate::navigation::SystemId::LARERIA))\n        } else {\n            0\n        };\n"
         },
         {
-          "offset": 23629,
+          "offset": 23924,
           "before": "",
           "after": "            + traffic\n"
         },
         {
-          "offset": 23739,
+          "offset": 24034,
           "before": "        receipts.saturating_sub(\n            NavigationState::PENDING_PAYLOAD_BYTES + missiles.locked_payload_bytes(),\n        )\n",
           "after": "        local\n            + receipts.saturating_sub(\n                NavigationState::PENDING_PAYLOAD_BYTES + missiles.locked_payload_bytes(),\n            )\n"
         },
         {
-          "offset": 31552,
+          "offset": 31847,
           "before": "",
           "after": "    // Bound every automatic escort sample independently of older ordinary\n    // saves and the pre-existing solar history limit.\n    pub(super) fn escort_budget(&self) -> usize {\n        let extra = self.outer.track_bytes() + self.outer.escort_reserve();\n        if extra == 0 {\n            0\n        } else {\n            extra + ESCORT_EXTENSION.len() + 6 + 4\n        }\n    }\n"
         },
         {
-          "offset": 32024,
+          "offset": 32319,
           "before": "        if self.solar.encoded_len() > limit {\n",
           "after": "        if self.solar.encoded_len() > limit || self.escort_budget() > MAX_ESCORT_HISTORY_BYTES {\n"
         },
         {
-          "offset": 32176,
+          "offset": 32471,
           "before": "        if !self.solar.is_empty() {\n",
           "after": "        if !self.solar.is_empty() || self.outer.track_bytes() != 0 {\n"
         },
         {
-          "offset": 32336,
+          "offset": 32631,
           "before": "            w.bytes.extend(SOLAR_EXTENSION);\n            self.solar.encode(w)?;\n",
           "after": "            if self.outer.track_bytes() != 0 {\n                w.bytes.extend(ESCORT_EXTENSION);\n                self.outer.encode_tracks(w);\n            }\n            if !self.solar.is_empty() {\n                w.bytes.extend(SOLAR_EXTENSION);\n                self.solar.encode(w)?;\n            }\n"
         },
         {
-          "offset": 34578,
+          "offset": 34873,
           "before": "",
           "after": "        self.outer.encode(&mut w);\n"
         },
         {
-          "offset": 34664,
+          "offset": 34959,
           "before": "        self.encode_charter_extensions(&mut w, paired);\n",
           "after": "        self.encode_charter_extensions(&mut w, paired)?;\n"
         },
         {
-          "offset": 35042,
+          "offset": 35337,
           "before": "    fn encode_saved_header(&self, w: &mut Writer, paired: bool) {\n        let induction_stage = [\n",
           "after": "    fn induction_tag(&self) -> &'static [u8; 8] {\n        [\n            (self.c08.exchange.started(), INDUCTION_EXCHANGE),\n"
         },
         {
-          "offset": 36573,
+          "offset": 36868,
           "before": "        .unwrap_or(MAGIC);\n",
           "after": "        .unwrap_or(MAGIC)\n    }\n    fn encode_saved_header(&self, w: &mut Writer, paired: bool) {\n        let induction_stage = if self.c08.losses.started() {\n            INDUCTION_DAMAGE\n        } else {\n            self.induction_tag()\n        };\n"
         },
         {
-          "offset": 37572,
+          "offset": 37867,
           "before": "            w.bytes.extend(GLASS_EXTENSION);\n",
           "after": "            w.bytes.extend(self.glass_save_tag());\n"
         },
         {
-          "offset": 37732,
+          "offset": 38027,
           "before": "        let base_fingerprint = if self.solar.legacy_header() {\n",
           "after": "        let base_fingerprint = if self.outer.track_bytes() != 0 {\n            escort_content_fingerprint(!self.solar.is_empty())\n        } else if self.solar.legacy_header() {\n"
         },
         {
-          "offset": 39014,
+          "offset": 39309,
           "before": "    fn encode_charter_extensions(&self, w: &mut Writer, paired: bool) {\n",
           "after": "    fn encode_charter_extensions(&self, w: &mut Writer, paired: bool) -> Result<(), SaveError> {\n"
         },
         {
-          "offset": 39627,
+          "offset": 39922,
           "before": "            w.bytes.extend(GLASS_EXTENSION);\n",
           "after": "            w.bytes.extend(self.glass_save_tag());\n"
         },
         {
-          "offset": 39712,
+          "offset": 40007,
           "before": "",
           "after": "            if self.glass_save_tag() != GLASS_EXTENSION {\n                self.glass_hits.encode(w);\n                self.glass_readings.encode(w);\n                if self.glass_case.has_evidence() {\n                    self.glass_case.encode(w)?;\n                }\n            }\n"
         },
         {
-          "offset": 40461,
+          "offset": 40756,
           "before": "",
           "after": "        Ok(())\n"
         },
         {
-          "offset": 42561,
+          "offset": 42856,
           "before": "",
           "after": "        if self.c08.losses.started() {\n            w.bytes.extend(self.induction_tag());\n            self.c08.losses.encode(w)?;\n        }\n"
         },
         {
-          "offset": 42996,
+          "offset": 43291,
           "before": "",
           "after": "        self.encode_ark_history(w)\n    }\n    pub(super) fn archive_ark(&self) -> Result<Vec<u8>, SaveError> {\n        let mut w = Writer::new();\n        w.bytes.extend(self.induction_tag());\n        self.encode_ark_history(&mut w)?;\n        Ok(w.bytes)\n    }\n    fn encode_ark_history(&self, w: &mut Writer) -> Result<(), SaveError> {\n"
         },
         {
-          "offset": 45607,
+          "offset": 45902,
           "before": "",
           "after": "                if self.c08.exchange.started() {\n                    self.c08.exchange.encode(w);\n                }\n"
         },
         {
-          "offset": 49442,
+          "offset": 49737,
           "before": "        if layout.solar_expected == Some(true) {\n",
           "after": "        if layout.escort_expected || layout.solar_expected == Some(true) {\n"
         },
         {
-          "offset": 49607,
+          "offset": 49902,
           "before": "            if solar.fixed::<8>()? != *SOLAR_EXTENSION {\n                return Err(SaveError::InvalidEncoding);\n",
           "after": "            if layout.escort_expected {\n                if solar.fixed::<8>()? != *ESCORT_EXTENSION {\n                    return Err(SaveError::InvalidEncoding);\n                }\n                candidate.outer.decode_tracks(&mut solar)?;\n                if candidate.outer.track_bytes() == 0 {\n                    return Err(SaveError::InvalidEncoding);\n                }\n"
         },
         {
-          "offset": 49995,
+          "offset": 50290,
           "before": "            candidate.solar = super::solar::State::decode(&mut solar, layout.legacy_stop)?;\n",
           "after": "            if layout.solar_expected == Some(true) {\n                if layout.solar_end - layout.base_end - solar.consumed() + 4\n                    > MAX_SOLAR_HISTORY_BYTES\n                    || solar.fixed::<8>()? != *SOLAR_EXTENSION\n                {\n                    return Err(SaveError::InvalidEncoding);\n                }\n                candidate.solar = super::solar::State::decode(&mut solar, layout.legacy_stop)?;\n            }\n"
         },
         {
-          "offset": 50754,
+          "offset": 51049,
           "before": "",
           "after": "        }\n        // Historical fuel at the charter audit includes the restored solar receipts.\n        if candidate.c08.exchange.started() {\n            candidate.c08.exchange.validate(&candidate)?;\n"
         },
         {
-          "offset": 53911,
+          "offset": 54206,
           "before": "                OriginalNavigation::bundled().map_err(|_| SaveError::ContentMismatch)?,\n",
           "after": "                OriginalNavigation::world().map_err(|_| SaveError::ContentMismatch)?,\n"
         },
         {
-          "offset": 54162,
+          "offset": 54457,
           "before": "",
           "after": "            outer: Default::default(),\n            glass_case: Default::default(),\n            glass_hits: Default::default(),\n            glass_readings: Default::default(),\n"
         },
         {
-          "offset": 56918,
+          "offset": 57213,
           "before": "",
           "after": "        candidate.outer = Box::new(super::outer::Log::decode(r)?);\n"
         },
         {
-          "offset": 58944,
+          "offset": 59239,
           "before": "        if layout.has_glass {\n            if tag != Some(*GLASS_EXTENSION) {\n",
           "after": "        if let Some(glass_tag) = layout.glass_tag {\n            if tag != Some(glass_tag) {\n"
         },
         {
-          "offset": 59193,
+          "offset": 59488,
           "before": "",
           "after": "            if glass_tag != *GLASS_EXTENSION {\n                self.glass_hits = super::glass_meridian::clocks::impacts::Hits::decode(r)?;\n                *self.glass_readings =\n                    super::glass_meridian::clocks::readings::Readings::decode(r)?;\n                if glass_tag == *CASE_EXTENSION {\n                    *self.glass_case = super::glass_meridian::case::Case::decode(r, self)?;\n                }\n                if *self.glass_save_tag() != glass_tag {\n                    return Err(SaveError::InvalidEncoding);\n                }\n            }\n"
         },
         {
-          "offset": 64205,
+          "offset": 64500,
           "before": "",
           "after": "        let stage = if stage == InductionStage::Damage {\n            let actual = induction_stage(&r.fixed::<8>()?)\n                .filter(|s| *s >= InductionStage::Ark && *s < InductionStage::Damage)\n                .ok_or(SaveError::InvalidState(\"C08 damage stage\"))?;\n            self.c08.losses = c08::loss::Losses::decode(r)?;\n            actual\n        } else {\n            stage\n        };\n"
         },
         {
-          "offset": 65062,
+          "offset": 65357,
           "before": "",
           "after": "        if self.c08.losses.reserve() {\n            let invalid = SaveError::InvalidState(\"C08 retired ark\");\n            let mut active = std::mem::take(&mut self.c08);\n            let mut old = Reader::new(&active.losses.retired);\n            let previous = induction_stage(&old.fixed::<8>()?)\n                .filter(|s| *s >= InductionStage::ArkBody && *s <= InductionStage::Onward)\n                .ok_or(invalid)?;\n            self.c08.seed_key = active.seed_key;\n            self.c08.losses = active.losses.original();\n            self.decode_ark_history(&mut old, previous)?;\n            if !old.finished() || !self.wayfarer_ark_destroyed() {\n                return Err(invalid);\n            }\n            let ark = self.c08.ark.as_ref().ok_or(invalid)?;\n            ark.validate(active.seed_key.ok_or(invalid)?, self)?;\n            self.c08.ark_body.ok_or(invalid)?.validate(ark, self)?;\n            self.validate_active_ark_leg()?;\n            self.validate_induction_hits(true)?;\n            active.losses.refund = self\n                .wayfarer_ark_fuel_purchase()\n                .map_or(10_000, |p| p.escrow_after);\n            self.c08 = active;\n        }\n        self.decode_ark_history(r, stage)\n    }\n    fn decode_ark_history(\n        &mut self,\n        r: &mut Reader<'_>,\n        stage: InductionStage,\n    ) -> Result<(), SaveError> {\n        use super::c08_induction as c08;\n"
         },
         {
-          "offset": 69343,
+          "offset": 69638,
           "before": "",
           "after": "            if stage >= InductionStage::Exchange {\n                self.decode_exchange(r)?;\n            }\n"
         },
         {
-          "offset": 71082,
+          "offset": 71377,
           "before": "        if self.solar.encoded_len() > self.solar.file_limit() {\n",
           "after": "        if self.solar.encoded_len() > self.solar.file_limit()\n            || self.escort_budget() > MAX_ESCORT_HISTORY_BYTES\n        {\n"
         },
         {
-          "offset": 71688,
+          "offset": 71983,
           "before": "",
           "after": "        self.glass_hits.validate(self)?;\n        self.glass_readings.validate(self)?;\n        self.glass_case.validate(self)?;\n        self.outer.validate(self)?;\n"
         },
         {
-          "offset": 76470,
+          "offset": 76765,
           "before": "                + self.c08.active_tonnes(),\n",
           "after": "                + self.c08.active_tonnes()\n                + self.outer.tonnes()\n                + self.glass_case.tonnes(),\n"
         },
         {
-          "offset": 78587,
+          "offset": 78882,
           "before": "                    .checked_add(ammunition.paid)\n",
           "after": "                    .checked_add(ammunition.paid + self.outer.spent())\n"
         },
         {
-          "offset": 80713,
+          "offset": 81008,
           "before": "                        revisions.checked_add(self.c08.mass_events().count() as u64)\n",
           "after": "                        revisions.checked_add(\n                            self.c08.account_events().count() as u64\n                                + self.outer.events().count() as u64\n                                + self.glass_case.account_events().count() as u64,\n                        )\n"
         },
         {
-          "offset": 81210,
+          "offset": 81505,
           "before": "                        self.cold_chain.income()\n",
           "after": "                        self.c08.exchange.reward()\n                            + self.outer.reward()\n                            + self.glass_case.reward()\n                            + self.cold_chain.income()\n"
         },
         {
-          "offset": 89213,
+          "offset": 89508,
           "before": "",
           "after": "        if self.c08.losses.reserve() {\n            self.validate_replacement()?;\n        }\n        self.validate_induction_hits(false)?;\n"
         }
@@ -680,27 +680,32 @@
     },
     "flight/traffic.rs": {
       "beforeSHA256": "ffdeb70eb5b454377867023ccb7ac2140b58664d1487c503709b52b484d6eaf5",
-      "afterSHA256": "87c3cd82415d33b1469dde52032a0c54b4eee05a197fee54fe496352a9ff081a",
+      "afterSHA256": "56e21245f43462d180bcf21229a62954b91eb16c3b8caf4f31f89020de4eb340",
       "hunks": [
         {
-          "offset": 556,
+          "offset": 372,
           "before": "",
-          "after": "        if !self.traffic.fleet_valid(&self.fleet_access(), |system| {\n            self.combat.station_attacked(system) || self.occupied_salvage.crime_in(system)\n        }) {\n            return Err(invalid);\n        }\n"
+          "after": "    pub(super) fn traffic_offence(\n        &self,\n        combat: &super::combat::State,\n        system: crate::navigation::SystemId,\n    ) -> bool {\n        combat.station_attacked(system) || self.occupied_salvage.crime_in(system)\n    }\n"
         },
         {
-          "offset": 5141,
+          "offset": 794,
+          "before": "",
+          "after": "        if !self.traffic.fleet_valid(&self.fleet_access(), |system| {\n            self.traffic_offence(&self.combat, system)\n        }) {\n            return Err(invalid);\n        }\n"
+        },
+        {
+          "offset": 5343,
           "before": "        if self.occupied_salvage.crime_in(system) {\n",
           "after": "        if self.occupied_salvage.crime_in(system) || self.combat.station_attacked(system) {\n"
         },
         {
-          "offset": 9753,
+          "offset": 9955,
           "before": "            .prepare_step(\n",
           "after": "            .prepare_local_step(\n"
         },
         {
-          "offset": 11016,
+          "offset": 11218,
           "before": "",
-          "after": "                &|| self.fleet_access(),\n                prepared.combat.station_attacked(current.system)\n                    || self.occupied_salvage.crime_in(current.system),\n"
+          "after": "                &|| self.fleet_access(),\n                self.traffic_offence(&prepared.combat, current.system),\n"
         }
       ]
     },
@@ -1550,7 +1555,7 @@
     },
     "traffic/persistence.rs": {
       "beforeSHA256": "56a8f98e5a1f4a57b65f7fc62e9784ef695f9b84f858e833eef6c2801af64dce",
-      "afterSHA256": "dbd5d0bddf862797a3c3d3adf16132c37f7803bdd0db2efb5fee8cb31c1bfa2b",
+      "afterSHA256": "f2e44dea03d9df823cf85e3ef1e513821eabf77ecf8af2157ef3b1a23514de07",
       "hunks": [
         {
           "offset": 2905,
@@ -1615,65 +1620,65 @@
         {
           "offset": 16904,
           "before": "",
-          "after": "    pub(crate) fn lareria_growth(&self) -> usize {\n        if self.enabled && self.seed.is_multiple_of(2) && !self.extended_encoding() {\n            // Third u64 clock, extra actor option tags and the matching\n            // peer slots in each existing player-hit receipt.\n            8 + (MAX_TRAFFIC_ACTORS - 4) * (1 + self.player_hits.len())\n        } else {\n            0\n        }\n    }\n    pub(super) fn extended_encoding(&self) -> bool {\n        self.enabled\n            && (self.clocks[2] != 0\n                || self.actors[4..].iter().any(Option::is_some)\n                || self.actors.iter().flatten().any(|a| a.id.entry_is_new()))\n    }\n"
+          "after": "    pub(crate) fn lareria_growth(&self, external_offence: bool) -> usize {\n        if self.enabled\n            && (self.seed.is_multiple_of(2) || external_offence)\n            && !self.extended_encoding()\n        {\n            // Third u64 clock, extra actor option tags and the matching\n            // peer slots in each existing player-hit receipt.\n            8 + (MAX_TRAFFIC_ACTORS - 4) * (1 + self.player_hits.len())\n        } else {\n            0\n        }\n    }\n    pub(super) fn extended_encoding(&self) -> bool {\n        self.enabled\n            && (self.clocks[2] != 0\n                || self.actors[4..].iter().any(Option::is_some)\n                || self.actors.iter().flatten().any(|a| a.id.entry_is_new()))\n    }\n"
         },
         {
-          "offset": 17604,
+          "offset": 17682,
           "before": "        w.bool(self.enabled);\n",
           "after": "        let extended = self.extended_encoding();\n        let slots = if extended { MAX_TRAFFIC_ACTORS } else { 4 };\n        w.u8(if extended { 2 } else { u8::from(self.enabled) });\n"
         },
         {
-          "offset": 17811,
+          "offset": 17889,
           "before": "        for clock in self.clocks {\n",
           "after": "        for clock in self.clocks.into_iter().take(if extended { 3 } else { 2 }) {\n"
         },
         {
-          "offset": 17929,
+          "offset": 18007,
           "before": "        for a in &self.actors {\n",
           "after": "        for a in &self.actors[..slots] {\n"
         },
         {
-          "offset": 18237,
+          "offset": 18315,
           "before": "            hit.encode(w);\n",
           "after": "            hit.encode(w, slots);\n"
         },
         {
-          "offset": 18799,
+          "offset": 18877,
           "before": "        let enabled = r.bool()?;\n",
           "after": "        let tag = r.u8()?;\n        if tag > 2 {\n            return Err(INVALID);\n        }\n        let enabled = tag != 0;\n        let slots = if tag == 2 { MAX_TRAFFIC_ACTORS } else { 4 };\n"
         },
         {
-          "offset": 19018,
+          "offset": 19096,
           "before": "        let clocks = [r.u64()?, r.u64()?];\n        let actors = r.array(|r| r.option(Actor::decode))?;\n",
           "after": "        let clocks = [r.u64()?, r.u64()?, if tag == 2 { r.u64()? } else { 0 }];\n        let mut actors = Box::new([None; MAX_TRAFFIC_ACTORS]);\n        for a in &mut actors[..slots] {\n            *a = r.option(Actor::decode)?;\n        }\n        if tag != 2 && actors.iter().flatten().any(|a| a.id.entry_is_new()) {\n            return Err(INVALID);\n        }\n"
         },
         {
-          "offset": 19861,
+          "offset": 19939,
           "before": "            player_hits.push(NpcPlayerHit::decode(r)?);\n",
           "after": "            player_hits.push(NpcPlayerHit::decode(r, slots)?);\n"
         },
         {
-          "offset": 28412,
+          "offset": 28490,
           "before": "    fn encode(&self, w: &mut Writer) {\n",
           "after": "    fn encode(&self, w: &mut Writer, slots: usize) {\n"
         },
         {
-          "offset": 28835,
+          "offset": 28913,
           "before": "        for peer in &self.peers {\n",
           "after": "        for peer in &self.peers[..slots] {\n"
         },
         {
-          "offset": 29184,
+          "offset": 29262,
           "before": "    fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {\n",
           "after": "    fn decode(r: &mut Reader<'_>, slots: usize) -> Result<Self, SaveError> {\n"
         },
         {
-          "offset": 29647,
+          "offset": 29725,
           "before": "            peers: r.array(|r| r.option(|r| Ok((NpcId::decode(r)?, read_rigid(r)?))))?,\n",
           "after": "            peers: Box::new([None; MAX_TRAFFIC_ACTORS]),\n"
         },
         {
-          "offset": 29759,
+          "offset": 29837,
           "before": "",
           "after": "        for peer in &mut hit.peers[..slots] {\n            *peer = r.option(|r| Ok((NpcId::decode(r)?, read_rigid(r)?)))?;\n        }\n"
         }
@@ -1681,7 +1686,7 @@
     },
     "traffic/player_hits.rs": {
       "beforeSHA256": "0eae283f48b6ff167422bb8eb7ca4e136fd22fc7af1c4ffea30f88a566444e16",
-      "afterSHA256": "74d231e33a40d8ebf54512f3cb749e468691fa06f9cb23a6c0dcb5fad805ba7c",
+      "afterSHA256": "c7aeba8ff064a9f0d0b72c6867b11f0cdfd20f6c1cdd81955b388b0e726e5bf8",
       "hunks": [
         {
           "offset": 1762,
@@ -1721,7 +1726,7 @@
         {
           "offset": 10601,
           "before": "",
-          "after": "\n#[test]\nfn first_lareria_clock_requires_new_save_budget() {\n    let old = State::fresh(2);\n    let mut next = old.clone();\n    next.clocks[2] = 1;\n    assert!(next.proof_grows_from(&old));\n    let size = |s: &State| {\n        let mut w = crate::save::Writer::new();\n        s.encode(&mut w);\n        w.bytes.len()\n    };\n    assert_eq!(old.lareria_growth(), size(&next) - size(&old));\n    assert_eq!(next.lareria_growth(), 0);\n    assert_eq!(State::fresh(3).lareria_growth(), 0);\n    assert!(!next.proof_grows_from(&next));\n}\n"
+          "after": "\n#[test]\nfn first_lareria_clock_requires_new_save_budget() {\n    let old = State::fresh(2);\n    let mut next = old.clone();\n    next.clocks[2] = 1;\n    assert!(next.proof_grows_from(&old));\n    let size = |s: &State| {\n        let mut w = crate::save::Writer::new();\n        s.encode(&mut w);\n        w.bytes.len()\n    };\n    assert_eq!(old.lareria_growth(false), size(&next) - size(&old));\n    assert_eq!(next.lareria_growth(false), 0);\n    assert_eq!(State::fresh(3).lareria_growth(false), 0);\n    assert_eq!(\n        State::fresh(3).lareria_growth(true),\n        size(&next) - size(&old)\n    );\n    assert!(!next.proof_grows_from(&next));\n}\n"
         }
       ]
     },

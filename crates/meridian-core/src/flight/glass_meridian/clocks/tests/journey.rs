@@ -80,6 +80,23 @@ fn collect(w: &mut World, b: Body) {
         let mut lost = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();
         approach(&mut lost, p.add(Vec3::new(500., 0., 0.)));
         aim_3d(&mut lost, p);
+        // A jump countdown suspends recovery but cannot make a visible
+        // recorder invulnerable to a paid laser discharge.
+        let from = lost.snapshot().navigation.unwrap().system;
+        let chart = crate::navigation::OriginalNavigation::bundled().unwrap();
+        let dest = (0..256)
+            .map(|system| Site { system, ..from })
+            .filter(|s| *s != from)
+            .min_by(|a, b| {
+                chart
+                    .distance_ly(from, *a)
+                    .unwrap()
+                    .total_cmp(&chart.distance_ly(from, *b).unwrap())
+            })
+            .unwrap();
+        lost.request_jump(dest, lost.snapshot().tick).unwrap();
+        cold(&mut lost);
+        assert!(lost.snapshot().navigation.unwrap().travel.is_some());
         for _ in 0..2 {
             let shot = lost.request_fire_front_laser(lost.snapshot().tick).unwrap();
             assert!(

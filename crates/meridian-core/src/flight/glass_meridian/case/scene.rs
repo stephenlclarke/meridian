@@ -197,11 +197,16 @@ pub(super) fn face(w: &World, i: usize, a: Anchor) -> Option<f64> {
 }
 impl World {
     pub(super) fn glass_site(&self) -> Option<Anchor> {
+        if self.navigation?.snapshot(0).travel.is_some() {
+            return None;
+        }
+        self.glass_damage_site()
+    }
+    pub(super) fn glass_damage_site(&self) -> Option<Anchor> {
         if self.glass_meridian.is_none()
             || self.navigation?.snapshot(0).system.galaxy != 0
             || self.state.mode != FlightMode::Flight
             || !self.pulse.alive()
-            || self.navigation?.snapshot(0).travel.is_some()
         {
             return None;
         }
