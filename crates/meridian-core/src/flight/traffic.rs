@@ -165,6 +165,7 @@ impl World {
         next: Snapshot,
         navigation: Option<NavigationState>,
         prepared: &super::missiles::PreparedStep,
+        allow_npc_fire: bool,
     ) -> Result<Option<(traffic::State, StationMarkets)>, StepError> {
         let Some(markets) = self.station_markets.as_ref() else {
             return Ok(None);
@@ -276,6 +277,7 @@ impl World {
                 markets,
                 &|| self.fleet_access(),
                 self.traffic_offence(&prepared.combat, current.system),
+                allow_npc_fire,
             )
             .map_err(|_| StepError::NonFiniteState)?;
         if traffic.player_hits().len() > self.traffic.player_hits().len() {

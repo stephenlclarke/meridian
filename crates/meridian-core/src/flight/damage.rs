@@ -810,7 +810,7 @@ impl State {
         events.sort_by_key(|&(clock, phase, sequence, _)| (clock, phase, sequence));
         Ok(events)
     }
-    /// Called once by the missile validator, after its genuine impact graph is checked.
+    /// Check the current pools on restore and before retrying a capacity-limited combat tick.
     pub(super) fn validate_resources(
         &self,
         world: &World,

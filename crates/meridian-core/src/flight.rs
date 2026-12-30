@@ -1188,6 +1188,7 @@ impl World {
         next: Snapshot,
         navigation: Option<NavigationState>,
         prepared: &mut missiles::PreparedStep,
+        allow_npc_fire: bool,
     ) -> Result<
         Option<(
             crate::traffic::State,
@@ -1195,7 +1196,7 @@ impl World {
         )>,
         StepError,
     > {
-        let result = self.prepare_traffic_step(next, navigation, prepared)?;
+        let result = self.prepare_traffic_step(next, navigation, prepared, allow_npc_fire)?;
         if let Some((traffic, _)) = &result {
             prepared.traffic = traffic.clone();
             for hit in traffic
@@ -1238,10 +1239,21 @@ impl World {
 
     fn publish_station_step(
         &mut self,
-        mut next: Snapshot,
+        next: Snapshot,
         motion: Option<solar::Motion>,
         entry_contact: Option<(crate::navigation::DockOrigin, remote_utility::Sweep)>,
     ) -> Result<(), StepError> {
+        self.try_station_step(next, motion, entry_contact, true)
+    }
+
+    fn try_station_step(
+        &mut self,
+        opening: Snapshot,
+        motion: Option<solar::Motion>,
+        entry_contact: Option<(crate::navigation::DockOrigin, remote_utility::Sweep)>,
+        allow_npc_fire: bool,
+    ) -> Result<(), StepError> {
+        let mut next = opening;
         let recorder_start = self.recorder_sample(false);
         let flight_reception_start = self.flight_reception_start();
         let entry = next.mode == FlightMode::Docked && self.state.mode != FlightMode::Docked;
@@ -1264,7 +1276,8 @@ impl World {
             _ => self.mining.clone(),
         };
         let mut prepared = self.prepare_missile_step(next, navigation, &self.traffic)?;
-        let mut traffic = self.prepare_station_traffic(next, navigation, &mut prepared)?;
+        let mut traffic =
+            self.prepare_station_traffic(next, navigation, &mut prepared, allow_npc_fire)?;
         let cancelled_ecm_jump = entry
             && self
                 .navigation
@@ -1374,6 +1387,18 @@ impl World {
             self.warrant
                 .step(previous_route, next_route, next, motion)
                 .map_err(|_| StepError::NonFiniteState)?;
+        } else if allow_npc_fire
+            && prepared.traffic.added_beams_since(&self.traffic)
+            && self.navigation.is_some_and(|nav| {
+                self.damage
+                    .validate_resources(self, nav.dock_sequence())
+                    .is_ok()
+            })
+        {
+            // Like the shot-count limit, the byte limit can prevent automatic
+            // fire. Discard the entire unpublished candidate (including damage)
+            // and check the same tick once more without new NPC beams.
+            return self.try_station_step(opening, motion, entry_contact, false);
         } else if warrant_growth > 0 {
             // Ordinary flight may continue after the warrant recorder runs out of space.
             // The missed tick ends this sighting. Earlier witness history stays intact.

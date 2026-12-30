@@ -903,3 +903,51 @@ fn missile_station_reducer_and_codec_keep_three_independent_attack_windows() {
         [2, 3, 4]
     );
 }
+
+#[test]
+fn patrol_at_save_capacity_keeps_flying_without_publishing_partial_hits() {
+    let mut w = World::new_commander(1402).unwrap();
+    for act in [
+        crate::XyzzyAction::Enter,
+        crate::XyzzyAction::FitShield(crate::ShieldGrade::AdvancedII),
+    ] {
+        let r = w.review_xyzzy(act, 0).unwrap();
+        w.prepare_xyzzy(r, 0).unwrap().commit();
+    }
+    let review = w
+        .review_defensive(crate::DefensiveAction::Accept, 0)
+        .unwrap();
+    w.prepare_defensive(review, 0).unwrap().commit();
+    launch(&mut w);
+    aim_station(&mut w);
+    assert!(matches!(
+        w.request_fire_front_laser(w.snapshot().tick)
+            .unwrap()
+            .contact,
+        PulseContact::StationBlocked { .. }
+    ));
+    for _ in 0..10_800 {
+        w.step(FlightInput::default()).unwrap();
+    }
+    let hits = w.traffic.receipt_count();
+    let remaining = crate::save::MAX_SAVE_BYTES - w.encoded_current_size().unwrap();
+    let reserve = super::super::warrant::RETURN_SAVE_HEADROOM;
+    assert!(
+        (100..crate::traffic::MAX_TRAFFIC_SHOTS).contains(&hits),
+        "{hits}"
+    );
+    assert!(
+        (reserve..reserve + 500).contains(&remaining),
+        "{remaining} remaining"
+    );
+    let tick = w.snapshot().tick;
+    let mut resumed = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();
+    for _ in 0..240 {
+        resumed.step(FlightInput::default()).unwrap();
+    }
+    assert_eq!(resumed.snapshot().tick, tick + 240);
+    assert_eq!(resumed.traffic.receipt_count(), hits);
+    let restored = World::from_save_bytes(&resumed.save_bytes().unwrap()).unwrap();
+    assert_eq!(restored.traffic, resumed.traffic);
+    assert_eq!(restored.damage, resumed.damage);
+}

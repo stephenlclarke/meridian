@@ -9,8 +9,8 @@ use super::{
 };
 use crate::freight::g02::SavedDomainSummary;
 use crate::save::{
-    MAX_ESCORT_HISTORY_BYTES, MAX_SAVE_BYTES, MAX_SAVE_FILE_BYTES, MAX_SOLAR_HISTORY_BYTES, Reader,
-    SAVE_VERSION, SaveError, Writer, checksum,
+    MAX_ESCORT_HISTORY_BYTES, MAX_ISOLATION_BYTES, MAX_SAVE_BYTES, MAX_SAVE_FILE_BYTES,
+    MAX_SOLAR_HISTORY_BYTES, Reader, SAVE_VERSION, SaveError, Writer, checksum,
 };
 use crate::station_services::{SavedServiceSummary, StationMarkets};
 
@@ -450,7 +450,7 @@ fn decode_saved_layout(
     } else {
         (body.len(), body.len())
     };
-    if base_end + 8 > MAX_SAVE_BYTES {
+    if base_end + 8 > MAX_SAVE_BYTES + MAX_ISOLATION_BYTES {
         return Err(SaveError::TooLarge);
     }
     Ok(SavedLayout {
@@ -556,7 +556,15 @@ impl World {
             &self.flight_reception,
             &Commerce::current(self),
         )
-        .map(|w| w.bytes.len() + 8 + self.ordinary_save_reserve())
+        .map(|(_, ordinary)| ordinary)
+    }
+    // Charge only the actual bounded G11 payload separately. Its tag, lengths,
+    // visit history and all other base records remain in the ordinary budget.
+    fn ordinary_size(&self, base_len: usize, payload: usize) -> Result<usize, SaveError> {
+        let ordinary = base_len
+            .checked_sub(payload)
+            .ok_or(SaveError::InvalidEncoding)?;
+        Ok(ordinary + 8 + self.ordinary_save_reserve())
     }
     fn ordinary_save_reserve(&self) -> usize {
         self.defensive.remaining_bytes()
@@ -859,7 +867,7 @@ impl World {
         lesson: &flight_reception::State,
         commerce: &Commerce<'_>,
     ) -> Result<Vec<u8>, SaveError> {
-        let mut w = self.encode_saved_base(practice, history, trace, lesson, commerce)?;
+        let (mut w, _) = self.encode_saved_base(practice, history, trace, lesson, commerce)?;
         self.encode_solar_extension(&mut w, self.solar.file_limit())?;
         let digest = checksum(&w.bytes);
         w.u64(digest);
@@ -906,7 +914,7 @@ impl World {
         trace: Option<practice::PracticeAttemptId>,
         lesson: &flight_reception::State,
         commerce: &Commerce<'_>,
-    ) -> Result<Writer, SaveError> {
+    ) -> Result<(Writer, usize), SaveError> {
         let mut w = Writer::new();
         let paired = self.other_charter.mandate.is_some();
         self.encode_saved_header(&mut w, paired);
@@ -950,13 +958,14 @@ impl World {
         self.outer.encode(&mut w);
         self.encode_navigation_extensions(&mut w);
         self.encode_charter_extensions(&mut w, paired)?;
-        self.encode_contract_extensions(&mut w)?;
+        let isolation = self.encode_contract_extensions(&mut w)?;
         self.encode_induction(&mut w)?;
         // The checksum remains part of the original fixed ordinary budget.
-        if w.bytes.len() + 8 + self.ordinary_save_reserve() > MAX_SAVE_BYTES {
+        let ordinary = self.ordinary_size(w.bytes.len(), isolation)?;
+        if ordinary > MAX_SAVE_BYTES {
             return Err(SaveError::TooLarge);
         }
-        Ok(w)
+        Ok((w, ordinary))
     }
 
     fn induction_tag(&self) -> &'static [u8; 8] {
@@ -1095,7 +1104,7 @@ impl World {
         Ok(())
     }
 
-    fn encode_contract_extensions(&self, w: &mut Writer) -> Result<(), SaveError> {
+    fn encode_contract_extensions(&self, w: &mut Writer) -> Result<usize, SaveError> {
         if self.cold_chain.issued() > 0 {
             w.bytes.extend(CLINIC_EXTENSION);
             self.cold_chain.encode(w);
@@ -1140,15 +1149,17 @@ impl World {
             w.bytes.extend(b"MG090002");
             pell.write(w)?;
         }
-        if let Some(s) = &self.isolation {
-            w.bytes.extend(b"MG110002");
-            s.write(w, self.navigation)?;
-        }
+        let isolation = if let Some(s) = &self.isolation {
+            w.bytes.extend(b"MG110003");
+            s.write(w, self.navigation)?
+        } else {
+            0
+        };
         if !self.contribution.is_empty() {
             w.bytes.extend(CONTRIBUTION_EXTENSION);
             self.contribution.encode(w);
         }
-        Ok(())
+        Ok(isolation)
     }
 
     fn encode_induction(&self, w: &mut Writer) -> Result<(), SaveError> {
@@ -1389,7 +1400,11 @@ impl World {
         if candidate.c08.exchange.started() {
             candidate.c08.exchange.validate(&candidate)?;
         }
-        if layout.base_end + 8 + candidate.ordinary_save_reserve() > MAX_SAVE_BYTES {
+        let isolation = candidate
+            .isolation
+            .as_ref()
+            .map_or(0, super::isolation::State::payload_len);
+        if candidate.ordinary_size(layout.base_end, isolation)? > MAX_SAVE_BYTES {
             return Err(SaveError::TooLarge);
         }
         let nav = candidate.validate_saved_world(
@@ -1404,6 +1419,7 @@ impl World {
             candidate.validate_charter_case(nav)?;
             std::mem::swap(&mut candidate.charter_inquiry, &mut candidate.other_charter);
         }
+        candidate.traffic.compact_volleys();
         candidate
             .restore_renas_mule()
             .map_err(|_| SaveError::ContentMismatch)?;
@@ -1674,8 +1690,12 @@ impl World {
             tag = next_tag(r)?;
         }
         let old_isolation_format = tag == Some(*b"MG110001");
-        if old_isolation_format || tag == Some(*b"MG110002") {
-            self.isolation = Some(super::isolation::State::read(r, self.navigation)?);
+        if old_isolation_format || tag == Some(*b"MG110003") {
+            self.isolation = Some(super::isolation::State::read(
+                r,
+                old_isolation_format,
+                self.navigation,
+            )?);
             tag = next_tag(r)?;
         }
         if legacy_contract_stop

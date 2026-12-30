@@ -354,10 +354,9 @@ impl State {
         let clock = self
             .shots
             .iter()
-            .filter(|h| {
-                h.world_tick <= tick && (h.victim == id || h.source == super::BeamSource::Npc(id))
-            })
-            .map(|h| h.local_tick)
+            .filter(|h| h.victim == id || h.source == super::BeamSource::Npc(id))
+            .flat_map(|h| h.pulse_ticks())
+            .filter_map(|(local, world)| (world <= tick).then_some(local))
             .chain(
                 self.missile_hits
                     .iter()

@@ -67,7 +67,15 @@ impl World {
                 ))
             })
             .ok_or(SaveError::TooLarge)?;
-        MAX_SAVE_BYTES.checked_sub(total).ok_or(SaveError::TooLarge)
+        let remaining = MAX_SAVE_BYTES
+            .checked_sub(total)
+            .ok_or(SaveError::TooLarge)?;
+        if traffic.added_beams_since(&self.traffic)
+            && remaining < crate::flight::warrant::RETURN_SAVE_HEADROOM
+        {
+            return Err(SaveError::TooLarge);
+        }
+        Ok(remaining)
     }
     pub(in crate::flight) fn check_step_combat_capacity(
         &self,
@@ -218,12 +226,13 @@ impl World {
                 .checked_add(crate::navigation::CompletedJump::ENCODED_SIZE)
                 .ok_or(SaveError::TooLarge)?;
         }
-        let warrant_headroom = if warrant_growth > 0 {
+        // A firefight must leave room to record a physical return and berth.
+        let return_headroom = if warrant_growth > 0 || traffic.added_beams_since(&self.traffic) {
             crate::flight::warrant::RETURN_SAVE_HEADROOM
         } else {
             0
         };
-        if total > MAX_SAVE_BYTES - warrant_headroom {
+        if total > MAX_SAVE_BYTES - return_headroom {
             return Err(SaveError::TooLarge);
         }
         Ok(())

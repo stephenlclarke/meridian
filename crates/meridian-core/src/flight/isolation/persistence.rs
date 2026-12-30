@@ -3,11 +3,8 @@ use super::{
     Desk, DockOrigin, End, Feeder, INVALID, Meter, OriginalNavigation, SaveError, State, SystemId,
     Visit, World, contact, stock_jump_fuel_cost,
 };
-use crate::save::{Reader, Writer};
+use crate::save::{MAX_ISOLATION_BYTES, Reader, Writer};
 
-// Two independent histories of 256 segments (60 bytes each),
-// loan and terminal receipts, and the 14 possible original laser contacts.
-const RECORD: usize = 32800;
 const VISIT_BYTES: usize = 32;
 impl World {
     pub(in crate::flight) fn feeder_visit_growth(
@@ -42,11 +39,7 @@ impl State {
                 || n.system == SystemId::RENAS
                     && self.visits.last().is_none_or(|v| v.visit != n.visit))
     }
-    pub(in crate::flight) fn write(
-        &self,
-        out: &mut Writer,
-        nav: Option<crate::navigation::NavigationState>,
-    ) -> Result<(), SaveError> {
+    fn payload(&self) -> Writer {
         let mut w = Writer::new();
         self.issue.encode(&mut w);
         w.u64(self.issue_clock);
@@ -65,11 +58,22 @@ impl State {
             d.encode(w);
             w.bool(*paid)
         });
-        if w.bytes.len() > RECORD {
+        w
+    }
+    pub(in crate::flight) fn payload_len(&self) -> usize {
+        self.payload().bytes.len()
+    }
+    pub(in crate::flight) fn write(
+        &self,
+        out: &mut Writer,
+        nav: Option<crate::navigation::NavigationState>,
+    ) -> Result<usize, SaveError> {
+        let w = self.payload();
+        let used = w.bytes.len();
+        if used > MAX_ISOLATION_BYTES {
             return Err(SaveError::TooLarge);
         }
-        out.u16(w.bytes.len() as u16);
-        w.bytes.resize(RECORD, 0);
+        out.u16(used as u16);
         out.bytes.extend(w.bytes);
         out.u16(u16::try_from(self.visits.len()).map_err(|_| SaveError::TooLarge)?);
         for v in &self.visits {
@@ -82,18 +86,27 @@ impl State {
             out.bytes.extend([0u8; VISIT_BYTES]);
         }
 
-        Ok(())
+        Ok(used)
     }
     pub(in crate::flight) fn read(
         input: &mut Reader<'_>,
+        archived_fixture: bool,
         nav: Option<crate::navigation::NavigationState>,
     ) -> Result<Self, SaveError> {
         let used = usize::from(input.u16()?);
-        let bytes = input.fixed::<RECORD>()?;
-        if used > RECORD || bytes[used..].iter().any(|b| *b != 0) {
+        if used > MAX_ISOLATION_BYTES {
             return Err(INVALID);
         }
-        let mut r = Reader::new(&bytes[..used]);
+        let mut r = input.subreader(used)?;
+        // Original captured MG110001 fixtures include zero fill after the payload.
+        if archived_fixture {
+            let mut padding = input.subreader(MAX_ISOLATION_BYTES - used)?;
+            while !padding.finished() {
+                if padding.u8()? != 0 {
+                    return Err(INVALID);
+                }
+            }
+        }
         let issue = Desk::decode(&mut r)?;
         let issue_clock = r.u64()?;
         let fuel = r.u16()?;

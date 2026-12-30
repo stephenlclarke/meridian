@@ -2,7 +2,7 @@
 
 Only one open profile can own a save directory. Closing the profile releases its lock immediately, including when a concurrently starting process still holds a copy of the file descriptor.
 
-Preview 12 supports saves made by the current build, including a Peregrine commander who exchanges hulls at a berth and later continues in the Medusa. The reader checks format **17**, its content fingerprint and the command history before replacing the live world. Earlier builds have no compatibility guarantee. Open an earlier profile with its matching build or use a separate save directory for Preview 12.
+Meridian supports saves made by the current build, including a Peregrine commander who exchanges hulls at a berth and later continues in the Medusa. The reader checks format **17**, its content fingerprint and the command history before replacing the live world. Earlier builds have no compatibility guarantee. Open an earlier profile with its matching build or use a separate save directory for Preview 12.
 
 Ordinary startup presents Commander details. An empty slot creates a fresh Avenor commander in memory. A valid save shows its existing identity, ship, location and credits. The game holds the saved pose, mode and tick while Commander details is open. Press Enter to resume a saved flight. Station screens and launch require a valid berth. Pressing L resumes a paused docked commander only when World admits departure. If launch is refused, an immediate save still records the paused berth. Startup leaves the save slot untouched.
 
@@ -19,6 +19,10 @@ The current format has no migration checkpoint. All completed jumps carry ordere
 The core has no filesystem, window, GPU, wall-clock, global identity allocator or external process dependency. Root's host must own atomic disk writing, file custody, real quit/restart interaction and user-visible errors. There is no migration, best-effort repair, fallback new game, restock or compatibility alias.
 
 ## Format and retained state
+
+The game commits the commander, ship, cargo and mission progress together. A failed write leaves the previous save intact. The ordinary data budget is 65,536 bytes. Solar history, escort tracks and the G11 programmer record each have separate limits inside the same file. G11 stores the actual loan, contact, meter and return data up to 32,800 bytes. The visit list still counts towards ordinary data. A new loan uses 98 bytes for the payload.
+
+Pre-1.0 builds can change the save format. The new G11 record replaces the padded development format. A save containing an earlier development loan may require a fresh commander.
 
 The envelope carries the current version and exact compiled content identity. Any different version returns `UnsupportedVersion`. The bounded input, checksum, content and semantic validation still apply. The suffix stores traffic, damage, mining and the exact jump journal before its final checksum.
 

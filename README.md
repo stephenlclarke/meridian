@@ -63,6 +63,8 @@ These controls describe the current source build. In a downloaded preview, press
 
 #### Help and saves
 
+One [commander save](docs/WORLD-SAVE-CONTINUE.md) keeps your ship, credits, cargo and mission progress together. Before v1.0.0, a new build may require a fresh commander.
+
 | Key | Action |
 | --- | --- |
 | `H` or `?` | Open or close help for the current screen. |

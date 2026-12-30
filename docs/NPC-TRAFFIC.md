@@ -2,6 +2,12 @@
 
 The [shipyard catalogue](FLEET-PROGRESSION.md) groups designs by mission. A ship’s pilot determines its behaviour. A Peregrine may carry goods or attack a trader.
 
+## Combat saves
+
+For consecutive pulses between the same NPC ships on the same shield, the save keeps the first and latest contacts and a count of intervening hits. Both simulation clocks must advance at the exact firing interval. The game still checks each collision during flight. On load, it checks the retained contact geometry and uses the pulse times to validate energy, heat and damage. Player hits, missile evidence and wreck contacts retain their own records.
+
+Each pulse counts towards the 128-contact limit. If a new automatic shot would use the space needed to return and dock, the simulation discards that proposed tick and tries it once without automatic fire. The rejected shot spends no energy and does no damage.
+
 ## Local flights
 
 | Pilot | Source | Behaviour |

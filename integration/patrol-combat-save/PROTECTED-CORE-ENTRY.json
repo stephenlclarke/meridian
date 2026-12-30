@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "patrol-combat-save",
+  "undoBefore": [
+    "fleet-traffic"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/patrol-combat-save/PROTECTED-CORE-INVERSE.json",
+  "base": "aab7212a38382fb5be62b864de6f724294116964",
+  "sha256": "c375d224ec7777e60a5ba9225554c3b8cd1c621cc3a543f3d822a08351cb0fd5",
+  "label": "Compact G11 and NPC volleys, reserve a return berth during combat"
+}

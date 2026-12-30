@@ -401,26 +401,32 @@ impl State {
         actions: &mut Vec<ResourceEvent>,
     ) {
         for (i, b) in self.shots.iter().enumerate() {
-            if b.local_tick > clock || b.world_tick > world {
+            if b.source != BeamSource::Npc(a.id) && b.victim != a.id {
                 continue;
             }
-            let included = b.world_tick < world
-                || match (stage, b.source) {
-                    (SceneStage::Command(_), BeamSource::Npc(_)) => true,
-                    (SceneStage::Command(e), BeamSource::Player { emission, .. }) => emission <= e,
-                    _ => false,
-                };
-            if !included {
-                continue;
-            }
-            if b.source == BeamSource::Npc(a.id) {
-                actions.push((b.resource_order(i), ResourceAction::Fire));
-            }
-            if b.victim == a.id {
-                actions.push((
-                    b.resource_order(i),
-                    ResourceAction::Laser(b.front, b.weapon.damage_hundredths()),
-                ));
+            for (local_tick, world_tick) in b.pulse_ticks() {
+                let included = world_tick < world
+                    || (world_tick == world
+                        && match (stage, b.source) {
+                            (SceneStage::Command(_), BeamSource::Npc(_)) => true,
+                            (SceneStage::Command(e), BeamSource::Player { emission, .. }) => {
+                                emission <= e
+                            }
+                            _ => false,
+                        });
+                if local_tick > clock || !included {
+                    continue;
+                }
+                let order = (local_tick, world_tick, b.resource_order(i).2, i);
+                if b.source == BeamSource::Npc(a.id) {
+                    actions.push((order, ResourceAction::Fire));
+                }
+                if b.victim == a.id {
+                    actions.push((
+                        order,
+                        ResourceAction::Laser(b.front, b.weapon.damage_hundredths()),
+                    ));
+                }
             }
         }
     }

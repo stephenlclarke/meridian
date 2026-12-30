@@ -250,12 +250,18 @@ impl State {
         }) {
             return Err(INVALID);
         }
-        let incoming = self.shots.iter().filter(|s| s.victim == a.id).count();
+        let incoming = self
+            .shots
+            .iter()
+            .filter(|s| s.victim == a.id)
+            .map(TrafficBeam::pulse_count)
+            .sum();
         let outgoing = self
             .shots
             .iter()
             .filter(|s| s.source == BeamSource::Npc(a.id))
-            .count()
+            .map(TrafficBeam::pulse_count)
+            .sum::<usize>()
             + self
                 .player_hits
                 .iter()
@@ -293,7 +299,7 @@ impl State {
             self.shots
                 .iter()
                 .filter(|shot| shot.victim == a.id)
-                .map(|shot| u64::from(shot.weapon.damage_hundredths()))
+                .map(|shot| u64::from(shot.weapon.damage_hundredths()) * shot.pulse_count() as u64)
                 .sum(),
         )?;
         if usize::from(a.resources.incoming_missiles)
@@ -309,7 +315,7 @@ impl State {
             .shots
             .iter()
             .filter(|s| s.source == BeamSource::Npc(a.id))
-            .map(|s| s.local_tick)
+            .flat_map(|s| s.pulse_ticks().map(|(tick, _)| tick))
             .chain(
                 self.player_hits
                     .iter()
@@ -357,7 +363,10 @@ impl State {
         let mut player_emission = 0;
         let mut prior_world = 0;
         let mut last_npc = [None; MAX_TRAFFIC_ACTORS];
-        for shot in self.shots.iter() {
+        for (index, shot) in self.shots.iter().enumerate() {
+            if shot.prior_pulses != 0 && (index == 0 || !shot.follows(&self.shots[index - 1])) {
+                return Err(INVALID);
+            }
             if !shot.weapon.is_laser()
                 || (matches!(shot.source, BeamSource::Npc(_))
                     && shot.weapon != crate::flight::OrdinaryWeapon::FrontPulseLaser)
@@ -522,6 +531,7 @@ impl State {
         for _ in 0..count {
             shots.push(TrafficBeam::decode(r, version)?);
         }
+        let count = shots.iter().map(TrafficBeam::pulse_count).sum::<usize>();
         let hits = usize::from(r.u16()?);
         if hits + count > MAX_TRAFFIC_SHOTS {
             return Err(INVALID);
@@ -730,7 +740,11 @@ impl TrafficBeam {
     fn encode(self, w: &mut Writer) {
         match self.source {
             BeamSource::Npc(id) => {
-                w.u8(0);
+                w.u8(if self.prior_pulses == 0 {
+                    0
+                } else {
+                    0x80 | self.prior_pulses
+                });
                 id.encode(w);
             }
             BeamSource::Player {
@@ -763,7 +777,7 @@ impl TrafficBeam {
     fn decode(r: &mut Reader<'_>, version: u16) -> Result<Self, SaveError> {
         let tag = r.u8()?;
         let source = match tag {
-            0 => BeamSource::Npc(NpcId::decode(r)?),
+            0 | 0x81..=0xff => BeamSource::Npc(NpcId::decode(r)?),
             1 | 2 => BeamSource::Player {
                 owner: r.u64()?,
                 hull: r.u64()?,
@@ -780,6 +794,7 @@ impl TrafficBeam {
             None
         };
         Ok(Self {
+            prior_pulses: if tag > 0x80 { tag & 0x7f } else { 0 },
             source,
             mounted_pose,
             victim: NpcId::decode(r)?,

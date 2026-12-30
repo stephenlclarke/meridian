@@ -2081,3 +2081,25 @@ fn planned_trade_reservation_blocks_tonne_ore_intake_across_continue() {
         assert_eq!(ok(candidate.save_bytes()), saved);
     }
 }
+
+#[test]
+fn external_isolation_saves_only_the_used_loan_and_rejects_bad_lengths() {
+    let mut world = ok(World::new_commander(11105));
+    let before = ok(world.save_bytes()).len();
+    let action = some(world.review_isolation(crate::IsolationAction::Borrow));
+    ok(world.publish_isolation(action, |_| Ok::<_, String>(())));
+    let bytes = ok(world.save_bytes());
+    let offset = some(bytes.windows(8).position(|p| p == b"MG110003")) + 8;
+    let used = u16::from_le_bytes([bytes[offset], bytes[offset + 1]]);
+    assert_eq!(used, 98);
+    assert!(bytes.len() < before + 512);
+    assert_eq!(ok(World::from_save_bytes(&bytes)).isolation_cargo(), 1);
+    for bad in [0, used - 1, used + 1, u16::MAX] {
+        let mut corrupt = bytes.clone();
+        corrupt[offset..offset + 2].copy_from_slice(&bad.to_le_bytes());
+        let end = corrupt.len() - 8;
+        let checksum = crate::save::checksum(&corrupt[..end]);
+        corrupt[end..].copy_from_slice(&checksum.to_le_bytes());
+        assert!(World::from_save_bytes(&corrupt).is_err());
+    }
+}

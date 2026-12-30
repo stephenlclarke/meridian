@@ -290,8 +290,9 @@ fn publication_enforces_outer_native_and_script_caps_before_payload_decoding() {
     assert_eq!(meridian_core::save::MAX_SAVE_BYTES, 65_536);
     assert_eq!(meridian_core::save::MAX_SOLAR_HISTORY_BYTES, 8_388_608);
     assert_eq!(meridian_core::save::MAX_ESCORT_HISTORY_BYTES, 42_498);
-    assert_eq!(MAX_SAVE_FILE_BYTES, 8_496_642);
-    assert_eq!(MAX_FLIGHT_PUBLICATION_BYTES, 42_051_154);
+    assert_eq!(meridian_core::save::MAX_ISOLATION_BYTES, 32_800);
+    assert_eq!(MAX_SAVE_FILE_BYTES, 8_529_442);
+    assert_eq!(MAX_FLIGHT_PUBLICATION_BYTES, 42_083_954);
     assert!(matches!(
         serialize_flight_publication(&vec![0; MAX_SAVE_FILE_BYTES + 1], &instance),
         Err(Error::Limit("native publication bytes"))

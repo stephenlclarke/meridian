@@ -8,9 +8,11 @@ pub const MAX_SAVE_BYTES: usize = 65_536;
 pub const MAX_SOLAR_HISTORY_BYTES: usize = 8 * 1024 * 1024;
 /// Six escorts, each with 120 fixed-size anchors, length bytes, tag and offset.
 pub const MAX_ESCORT_HISTORY_BYTES: usize = 6 * (120 * 59 + 1) + 8 + 4;
-/// The three budgets are independent. Unused history cannot enlarge the base.
+/// Two G11 meters of up to 256 segments each, contacts, loan and settlement.
+pub const MAX_ISOLATION_BYTES: usize = 32_800;
+/// The four budgets are independent. Unused history cannot enlarge the base.
 pub const MAX_SAVE_FILE_BYTES: usize =
-    MAX_SAVE_BYTES + MAX_SOLAR_HISTORY_BYTES + MAX_ESCORT_HISTORY_BYTES;
+    MAX_SAVE_BYTES + MAX_SOLAR_HISTORY_BYTES + MAX_ESCORT_HISTORY_BYTES + MAX_ISOLATION_BYTES;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {

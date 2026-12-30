@@ -12,7 +12,7 @@ impl State {
         context: TickContext<'_>,
         markets: &StationMarkets,
     ) -> Result<(Self, StationMarkets), TrafficError> {
-        self.prepare_local_step(context, markets, &crate::FleetAccess::starting, false)
+        self.prepare_local_step(context, markets, &crate::FleetAccess::starting, false, true)
     }
     pub(crate) fn prepare_local_step(
         &self,
@@ -20,6 +20,7 @@ impl State {
         markets: &StationMarkets,
         access: &dyn Fn() -> crate::FleetAccess,
         external_offence: bool,
+        allow_npc_fire: bool,
     ) -> Result<(Self, StationMarkets), TrafficError> {
         let TickContext {
             system,
@@ -73,14 +74,16 @@ impl State {
         {
             State::finish_trade(actor, &mut market, world_tick)?;
         }
-        next.fire_npc_beams(
-            system,
-            data,
-            context.player_after,
-            world_tick,
-            beam_clear,
-            (context.player_target, response),
-        )?;
+        if allow_npc_fire {
+            next.fire_npc_beams(
+                system,
+                data,
+                context.player_after,
+                world_tick,
+                beam_clear,
+                (context.player_target, response),
+            )?;
+        }
         Ok((next, market))
     }
 }
