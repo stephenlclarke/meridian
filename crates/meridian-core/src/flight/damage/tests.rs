@@ -404,6 +404,26 @@ fn exact_byte_budget_refuses_coupled_fire_before_resources_receipts_or_legal_cha
     assert_eq!(world.legal_value(), legal);
 }
 #[test]
+fn trade_flight_preserves_return_space_when_a_clear_shot_would_consume_it() {
+    let mut world = ok(World::new_commander(19004));
+    let review = ok(world.review_navigation_trade(crate::NavigationTradeAction::Accept, 0));
+    ok(world.prepare_navigation_trade(review, 0)).commit();
+    crate::flight::practice::tests::launch(&mut world);
+    crate::flight::missiles::tests::stop(&mut world);
+    crate::flight::practice::tests::aim_at(
+        &mut world,
+        crate::docking::Vec3::new(0.0, 0.0, 20000.0),
+    );
+    pad_shared_record(&mut world, crate::flight::warrant::RETURN_SAVE_HEADROOM);
+    let before = ok(world.unchecked_test_save());
+    assert_eq!(
+        world.request_fire_front_pulse(world.snapshot().tick),
+        Err(FireError::SequenceExhausted)
+    );
+    assert_eq!(ok(world.unchecked_test_save()), before);
+}
+
+#[test]
 fn whole_save_byte_limit_refuses_a_real_discharge_before_the_decode_event_bound() {
     let mut world = ok(World::new_commander(19003));
     crate::flight::practice::tests::launch(&mut world);

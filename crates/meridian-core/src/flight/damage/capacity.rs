@@ -30,21 +30,6 @@ pub(in crate::flight) enum StepCapacity {
     RetryWithoutFire,
 }
 
-impl combat::State {
-    // Pure target practice has no police response. Once combat starts, keep
-    // the return margin even when later player shots miss every actor.
-    pub(in crate::flight) fn discharge_reserve(&self, traffic: &traffic::State) -> usize {
-        if self.incidents > 0
-            || !traffic.beam_receipts().is_empty()
-            || !traffic.player_hits().is_empty()
-        {
-            crate::flight::warrant::RETURN_SAVE_HEADROOM
-        } else {
-            0
-        }
-    }
-}
-
 impl World {
     pub(in crate::flight) fn check_fire_combat_capacity(
         &self,
@@ -86,9 +71,20 @@ impl World {
         let remaining = MAX_SAVE_BYTES
             .checked_sub(total)
             .ok_or(SaveError::TooLarge)?;
-        // A missed discharge also grows the damage journal. Protect the
-        // same return margin even when no traffic receipt was added.
-        if total > ordinary && remaining < combat.discharge_reserve(traffic) {
+        // Even a clear shot adds a resource receipt. A peaceful local range
+        // needs one berth. Ordinary flight and any patrol need the full return.
+        let peaceful_range = practice.is_some_and(practice::Practice::has_live_beacons)
+            && combat.incidents == 0
+            && traffic.receipt_count() == 0
+            && self
+                .navigation
+                .is_some_and(|n| !self.traffic_offence(combat, n.snapshot(0).system));
+        let reserve = if peaceful_range {
+            crate::flight::warrant::LOCAL_DOCK_HEADROOM
+        } else {
+            crate::flight::warrant::RETURN_SAVE_HEADROOM
+        };
+        if total > ordinary && remaining < reserve {
             return Err(SaveError::TooLarge);
         }
         Ok((remaining, missions))

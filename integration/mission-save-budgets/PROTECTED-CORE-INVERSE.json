@@ -51,7 +51,7 @@
     },
     "flight/damage/capacity.rs": {
       "beforeSHA256": "510612fcb68cb6e0317ec47a9814bded08a0c7224f6ea313666cfb7ea9ab7b7c",
-      "afterSHA256": "31c56b860ca5c07736cc2e2a401c533b842494137a2d4cb7ddf06c2984a4df0d",
+      "afterSHA256": "7eb173e33563d0c44282eac6d42573893d18951434bd57e936292c677bf7f090",
       "hunks": [
         {
           "offset": 0,
@@ -76,105 +76,105 @@
         {
           "offset": 821,
           "before": "",
-          "after": "pub(in crate::flight) enum StepCapacity {\n    Ready,\n    SkipWarrant,\n    RetryWithoutFire,\n}\n\nimpl combat::State {\n    // Pure target practice has no police response. Once combat starts, keep\n    // the return margin even when later player shots miss every actor.\n    pub(in crate::flight) fn discharge_reserve(&self, traffic: &traffic::State) -> usize {\n        if self.incidents > 0\n            || !traffic.beam_receipts().is_empty()\n            || !traffic.player_hits().is_empty()\n        {\n            crate::flight::warrant::RETURN_SAVE_HEADROOM\n        } else {\n            0\n        }\n    }\n}\n\n"
+          "after": "pub(in crate::flight) enum StepCapacity {\n    Ready,\n    SkipWarrant,\n    RetryWithoutFire,\n}\n\n"
         },
         {
-          "offset": 1713,
+          "offset": 1205,
           "before": "    ) -> Result<usize, SaveError> {\n",
           "after": "    ) -> Result<(usize, MissionBudget), SaveError> {\n"
         },
         {
-          "offset": 1812,
+          "offset": 1304,
           "before": "            return Ok(MAX_SAVE_BYTES);\n",
           "after": "            return Ok((MAX_SAVE_BYTES, MissionBudget::default()));\n"
         },
         {
-          "offset": 2046,
+          "offset": 1538,
           "before": "            self.practice,\n",
           "after": ""
         },
         {
-          "offset": 2057,
+          "offset": 1549,
           "before": "        let new = parts(traffic, damage, combat, pulse, missiles, practice);\n        let total = self\n            .encoded_current_size()?\n",
           "after": "        let new = parts(traffic, damage, combat, pulse, missiles);\n        let (ordinary, missions) =\n            self.projected_budgets(practice, &self.navigation_trade, self.navigation)?;\n        let total = ordinary\n"
         },
         {
-          "offset": 2908,
+          "offset": 2400,
           "before": "        if traffic.added_beams_since(&self.traffic)\n            && remaining < crate::flight::warrant::RETURN_SAVE_HEADROOM\n        {\n",
-          "after": "        // A missed discharge also grows the damage journal. Protect the\n        // same return margin even when no traffic receipt was added.\n        if total > ordinary && remaining < combat.discharge_reserve(traffic) {\n"
+          "after": "        // Even a clear shot adds a resource receipt. A peaceful local range\n        // needs one berth. Ordinary flight and any patrol need the full return.\n        let peaceful_range = practice.is_some_and(practice::Practice::has_live_beacons)\n            && combat.incidents == 0\n            && traffic.receipt_count() == 0\n            && self\n                .navigation\n                .is_some_and(|n| !self.traffic_offence(combat, n.snapshot(0).system));\n        let reserve = if peaceful_range {\n            crate::flight::warrant::LOCAL_DOCK_HEADROOM\n        } else {\n            crate::flight::warrant::RETURN_SAVE_HEADROOM\n        };\n        if total > ordinary && remaining < reserve {\n"
         },
         {
-          "offset": 3185,
+          "offset": 3153,
           "before": "        Ok(remaining)\n",
           "after": "        Ok((remaining, missions))\n"
         },
         {
-          "offset": 3694,
+          "offset": 3662,
           "before": "    ) -> Result<(), SaveError> {\n",
           "after": "    ) -> Result<StepCapacity, SaveError> {\n"
         },
         {
-          "offset": 3878,
+          "offset": 3846,
           "before": "            return Ok(());\n",
           "after": "            return Ok(StepCapacity::Ready);\n"
         },
         {
-          "offset": 5343,
+          "offset": 5311,
           "before": "            return Ok(());\n",
           "after": "            return Ok(StepCapacity::Ready);\n"
         },
         {
-          "offset": 5554,
+          "offset": 5522,
           "before": "            self.practice,\n",
           "after": ""
         },
         {
-          "offset": 5722,
+          "offset": 5690,
           "before": "            prepared.practice,\n",
           "after": ""
         },
         {
-          "offset": 5844,
+          "offset": 5812,
           "before": "        let mut total = self\n            .encoded_current_size()?\n",
           "after": "        let (ordinary, missions) = self.projected_budgets(\n            prepared.practice,\n            trade.unwrap_or(&self.navigation_trade),\n            navigation,\n        )?;\n        missions.check(Mission::Isolation, feeder_growth)?;\n        let mut total = ordinary\n"
         },
         {
-          "offset": 6827,
+          "offset": 6795,
           "before": "            self.navigation_trade.encode(w);\n",
           "after": ""
         },
         {
-          "offset": 7045,
+          "offset": 7013,
           "before": "            trade.unwrap_or(&self.navigation_trade).encode(w);\n",
           "after": ""
         },
         {
-          "offset": 7607,
+          "offset": 7575,
           "before": "            .and_then(|n| n.checked_add(feeder_growth))\n            .and_then(|n| n.checked_add(warrant_growth))\n",
           "after": ""
         },
         {
-          "offset": 9150,
+          "offset": 9118,
           "before": "",
           "after": "        self.admit_combat_step(\n            total,\n            traffic.added_beams_since(&self.traffic),\n            &missions,\n            warrant_growth,\n        )\n    }\n\n    fn admit_combat_step(\n        &self,\n        total: usize,\n        new_beams: bool,\n        missions: &MissionBudget,\n        warrant_growth: usize,\n    ) -> Result<StepCapacity, SaveError> {\n"
         },
         {
-          "offset": 9597,
+          "offset": 9565,
           "before": "        let return_headroom = if warrant_growth > 0 || traffic.added_beams_since(&self.traffic) {\n",
           "after": "        let return_headroom = if new_beams {\n"
         },
         {
-          "offset": 9795,
+          "offset": 9763,
           "before": "",
           "after": "            // Every damage entry needs an emission, a launch or a berth.\n            // Reject an impossible journal without replaying every fitted\n            // weapon and spend on each saturated flight tick.\n            let dock = self\n                .navigation\n                .ok_or(SaveError::NoCommander)?\n                .dock_sequence();\n            let events = self.combat.emissions.saturating_add(dock.saturating_mul(2));\n            if self.damage.events.len() as u64 > events {\n                return Err(super::INVALID);\n            }\n            if new_beams {\n                return Ok(StepCapacity::RetryWithoutFire);\n            }\n"
         },
         {
-          "offset": 10503,
+          "offset": 10471,
           "before": "        Ok(())\n",
           "after": "        // An optional sighting cannot suppress an otherwise valid hit.\n        if missions.check(Mission::Warrant, warrant_growth).is_err() {\n            return Ok(StepCapacity::SkipWarrant);\n        }\n        Ok(StepCapacity::Ready)\n"
         },
         {
-          "offset": 10746,
+          "offset": 10714,
           "before": "",
           "after": "\n#[test]\nfn full_warrant_only_skips_the_sighting_unless_the_beam_itself_would_overflow()\n-> Result<(), SaveError> {\n    let world = World::new_commander(1403).map_err(|_| SaveError::NoCommander)?;\n    let mut missions = MissionBudget::default();\n    missions.reserve(Mission::Warrant, crate::save::MAX_MISSION_BYTES)?;\n    let limit = MAX_SAVE_BYTES - crate::flight::warrant::RETURN_SAVE_HEADROOM;\n    assert!(matches!(\n        world.admit_combat_step(limit, true, &missions, 1)?,\n        StepCapacity::SkipWarrant\n    ));\n    assert!(matches!(\n        world.admit_combat_step(limit + 1, true, &missions, 1)?,\n        StepCapacity::RetryWithoutFire\n    ));\n    assert!(matches!(\n        world.admit_combat_step(limit + 1, false, &missions, 0)?,\n        StepCapacity::Ready\n    ));\n    assert!(matches!(\n        world.admit_combat_step(MAX_SAVE_BYTES + 1, false, &missions, 0),\n        Err(SaveError::TooLarge)\n    ));\n    Ok(())\n}\n"
         }
@@ -182,45 +182,50 @@
     },
     "flight/damage/tests.rs": {
       "beforeSHA256": "3f110da32bba29b976642c4692649be9eb997929981a259497002185adc5033b",
-      "afterSHA256": "ab501c1d0d5bc7e5e4f5d59fbcdc94df5f9b53dd321ccf0d554cc4d8ebebd216",
+      "afterSHA256": "478348795e0b9bb1f6a1afee95b2331e72f8fd7f94c0db38af8b9f36ae16b59b",
       "hunks": [
         {
-          "offset": 16001,
+          "offset": 13253,
+          "before": "",
+          "after": "fn trade_flight_preserves_return_space_when_a_clear_shot_would_consume_it() {\n    let mut world = ok(World::new_commander(19004));\n    let review = ok(world.review_navigation_trade(crate::NavigationTradeAction::Accept, 0));\n    ok(world.prepare_navigation_trade(review, 0)).commit();\n    crate::flight::practice::tests::launch(&mut world);\n    crate::flight::missiles::tests::stop(&mut world);\n    crate::flight::practice::tests::aim_at(\n        &mut world,\n        crate::docking::Vec3::new(0.0, 0.0, 20000.0),\n    );\n    pad_shared_record(&mut world, crate::flight::warrant::RETURN_SAVE_HEADROOM);\n    let before = ok(world.unchecked_test_save());\n    assert_eq!(\n        world.request_fire_front_pulse(world.snapshot().tick),\n        Err(FireError::SequenceExhausted)\n    );\n    assert_eq!(ok(world.unchecked_test_save()), before);\n}\n\n#[test]\n"
+        },
+        {
+          "offset": 16847,
           "before": "",
           "after": "pub(in crate::flight) fn pad_shared_record(world: &mut World, room: usize) {\n    let padding = MAX_SAVE_BYTES - ok(world.encoded_current_size()) - room;\n    // The padding is synthetic. Wide contact rows add 28 bytes over a\n    // nine-byte pulse row, so they let this fixture hit the exact byte boundary.\n    let wide = padding % 9;\n    let narrow = (padding - 37 * wide) / 9;\n    let events = Arc::make_mut(&mut world.damage.events);\n    events.extend(std::iter::repeat_n(\n        Event {\n            clock: 1,\n            kind: Kind::MountedContact(\n                crate::FlightView::Front,\n                crate::OrdinaryWeapon::FrontPulseLaser,\n                [0; 7],\n            ),\n        },\n        wide,\n    ));\n    events.extend(std::iter::repeat_n(\n        Event {\n            clock: 1,\n            kind: Kind::Pulse,\n        },\n        narrow,\n    ));\n    assert_eq!(MAX_SAVE_BYTES - ok(world.encoded_current_size()), room);\n}\n\n"
         },
         {
-          "offset": 16951,
+          "offset": 17797,
           "before": "fn near_capacity_off_route_jump_preserves_the_route_if_the_arrival_receipt_cannot_fit() {\n",
           "after": "fn near_capacity_off_route_jump_preserves_the_route_if_the_spool_cannot_fit() {\n"
         },
         {
-          "offset": 18036,
+          "offset": 18882,
           "before": "    let size = ok(world.encoded_current_size());\n    let count = (MAX_SAVE_BYTES - size - 20) / 9;\n    // Pad only the negative capacity fixture, as in the successful off-route control.\n    world.damage.events = Arc::new(vec![\n        Event {\n            clock: 1,\n            kind: Kind::Pulse\n        };\n        count\n    ]);\n",
           "after": "    let original = Arc::clone(&world.damage.events);\n    // Even cancelling the route cannot fit the pending jump at zero free bytes.\n    pad_shared_record(&mut world, 0);\n"
         },
         {
-          "offset": 18531,
+          "offset": 19377,
           "before": "",
           "after": "    // With twenty free bytes the cancelled route makes enough room for the\n    // jump. The T04 journey receipt has its own reservation.\n    world.damage.events = original;\n    pad_shared_record(&mut world, 20);\n    ok(world.request_jump(SystemId::NAVIDOR, tick));\n    assert!(world.active_route_progress().is_none());\n"
         },
         {
-          "offset": 19431,
+          "offset": 20277,
           "before": "        let growth = CompletedJump::ENCODED_SIZE + 2 * size_of::<u64>();\n",
           "after": "        let growth = if world.practice.is_some() {\n            crate::flight::NavigationState::PENDING_PAYLOAD_BYTES\n        } else {\n            CompletedJump::ENCODED_SIZE + 2 * size_of::<u64>()\n        };\n"
         },
         {
-          "offset": 21765,
+          "offset": 22611,
           "before": "    let padding = MAX_SAVE_BYTES - ok(world.encoded_current_size()) - room;\n    // The padding is synthetic. Wide contact rows add 28 bytes over a\n    // nine-byte pulse row, so they let this fixture hit the exact byte boundary.\n    let wide = padding % 9;\n    let narrow = (padding - 37 * wide) / 9;\n    let events = Arc::make_mut(&mut world.damage.events);\n    events.extend(std::iter::repeat_n(\n        Event {\n            clock: 1,\n            kind: Kind::MountedContact(\n                crate::FlightView::Front,\n                crate::OrdinaryWeapon::FrontPulseLaser,\n                [0; 7],\n            ),\n        },\n        wide,\n    ));\n    events.extend(std::iter::repeat_n(\n        Event {\n            clock: 1,\n            kind: Kind::Pulse,\n        },\n        narrow,\n    ));\n    assert_eq!(MAX_SAVE_BYTES - ok(world.encoded_current_size()), room);\n",
           "after": "    pad_shared_record(&mut world, room);\n"
         },
         {
-          "offset": 22008,
+          "offset": 22854,
           "before": "    // 18-byte lock spends five bytes of arrival credit. A nine-byte event leaves four.\n",
           "after": "    // 18-byte lock leaves nine bytes after a pulse. T02 pays for its own retirement.\n"
         },
         {
-          "offset": 22396,
+          "offset": 23242,
           "before": "        world.check_fire_combat_capacity(\n            &world.traffic,\n            &damage,\n            &world.combat,\n            &world.pulse,\n            &missiles,\n            world.practice,\n        ),\n        Ok(4)\n",
           "after": "        world\n            .check_fire_combat_capacity(\n                &world.traffic,\n                &damage,\n                &world.combat,\n                &world.pulse,\n                &missiles,\n                world.practice,\n            )\n            .map(|(ordinary, _)| ordinary),\n        Ok(9)\n"
         }
@@ -638,7 +643,7 @@
     },
     "flight/weapons.rs": {
       "beforeSHA256": "219028831ad9f779e137b835cc9edd5d2cbe7df9d83c67651d228342fa5b4f93",
-      "afterSHA256": "c157800939011849a7fd30a2f514b0efd83b8c5d18c475183707f743ce459df6",
+      "afterSHA256": "b3ec963f8b51a8c87a4ddb35af5c1f3f913d6755424e136e0c7db8f7778590ce",
       "hunks": [
         {
           "offset": 32362,
@@ -648,7 +653,7 @@
         {
           "offset": 32555,
           "before": "",
-          "after": "        // Weapon and damage events use shared storage. A struck mission\n        // object records its receipt against that mission alone.\n        use crate::save::Mission;\n        let remaining = match contact {\n            PulseContact::OutlookMarker { .. } => missions.remaining(Mission::Outlook),\n            PulseContact::SurveyMarker { .. } => missions.remaining(Mission::Survey),\n            PulseContact::Glass { .. } | PulseContact::GlassClock { .. } => {\n                missions.remaining(Mission::Glass)\n            }\n            PulseContact::InductionHull { .. } => missions.remaining(Mission::Induction),\n            PulseContact::RescueBody { .. } => missions.remaining(Mission::Rescue),\n            PulseContact::RecoveryActor { .. } => missions.remaining(Mission::Recorder),\n            _ => ordinary.saturating_sub(combat.discharge_reserve(&traffic)),\n        };\n"
+          "after": "        // Weapon and damage events use shared storage. A struck mission\n        // object records its receipt against that mission alone.\n        use crate::save::Mission;\n        let remaining = match contact {\n            PulseContact::OutlookMarker { .. } => missions.remaining(Mission::Outlook),\n            PulseContact::SurveyMarker { .. } => missions.remaining(Mission::Survey),\n            PulseContact::Glass { .. } | PulseContact::GlassClock { .. } => {\n                missions.remaining(Mission::Glass)\n            }\n            PulseContact::InductionHull { .. } => missions.remaining(Mission::Induction),\n            PulseContact::RescueBody { .. } => missions.remaining(Mission::Rescue),\n            PulseContact::RecoveryActor { .. } => missions.remaining(Mission::Recorder),\n            _ => ordinary.saturating_sub(super::warrant::RETURN_SAVE_HEADROOM),\n        };\n"
         }
       ]
     },

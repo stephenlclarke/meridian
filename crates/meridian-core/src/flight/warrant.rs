@@ -15,6 +15,8 @@ const REPLAY_STEP_LIMIT: u64 = 60 * 60 * 60;
 const ECM_LAUNCH_SAMPLE: usize = 18 + 29 + crate::traffic::MAX_TRAFFIC_ACTORS * 109;
 // Navigation, freight and modular history each retain the dock, and freight retains the roster.
 const BERTH_SAVE_BYTES: usize = 3 * DockContext::SAVE_BYTES + 25;
+// A local practice sortie needs one berth and its nine-byte resource reset.
+pub(super) const LOCAL_DOCK_HEADROOM: usize = BERTH_SAVE_BYTES + 9;
 // Two visits with their fixed fields and option tags, three closures and the ECM departure.
 const ECM_RETURN_BYTES: usize = 2 * 54 + 2 + 18 + 17 + 18 + 26 + ECM_LAUNCH_SAMPLE;
 // Keep both berths, two dock events and the launch event, pending travel and the arrival journals.
