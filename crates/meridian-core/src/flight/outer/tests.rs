@@ -121,15 +121,20 @@ fn aim(w: &mut World, s: Step) {
     } else {
         pose.position
     };
-    let side = p.add(Vec3::new(
-        if s.action == Kind::Ready && w.snapshot().position[0] < 0. {
-            -650.
-        } else {
-            650.
-        },
-        0.,
-        0.,
-    ));
+    let small_view = id == GlassBody::UnionBison && s.action == Kind::Dispatch;
+    let side = if small_view {
+        pose.position.add(Vec3::new(1000., 17., 5.))
+    } else {
+        p.add(Vec3::new(
+            if s.action == Kind::Ready && w.snapshot().position[0] < 0. {
+                -650.
+            } else {
+                650.
+            },
+            0.,
+            0.,
+        ))
+    };
     approach(w, side);
     aim_3d(w, p);
     let ray = w.expedition_anchor().unwrap().pose().unwrap();
@@ -142,12 +147,30 @@ fn aim(w: &mut World, s: Step) {
     if dist < 500. {
         approach(w, ray.position.add(ray.orientation.z.scale(contact - dist)));
     }
-    aim_3d(w, p);
+    let assisted = id == GlassBody::UnionBison && s.action != Kind::Escort;
+    // At 640 × 360 the scanner is 191 pixels high. A sight just above
+    // the hull can miss while inside the normal pixel tolerance.
+    let (initial, viewport) = if small_view {
+        (pose.position.add(Vec3::new(0., 17., 5.)), [640, 191])
+    } else {
+        (if assisted { pose.position } else { p }, [1280, 720])
+    };
+    aim_3d(w, initial);
     w.cancel_targeting();
     for _ in 0..16 {
-        w.cycle_scanner_target(w.snapshot().tick, [1280, 720])
-            .unwrap();
+        w.cycle_scanner_target(w.snapshot().tick, viewport).unwrap();
         if w.selected_orbital_target() == Some(TargetIdentity::Glass(id)) {
+            if assisted {
+                // Both initial broadside rays miss. Give the scanner
+                // a full second to acquire the hull before opening the review.
+                let mesh = id.model().mesh().unwrap();
+                let ray = w.expedition_anchor().unwrap().pose().unwrap();
+                assert!(mesh.ray_distance(pose, ray, 1500.).is_none());
+                assert!(!w.manual_scanner_target());
+                tick(w, 60);
+                let ray = w.expedition_anchor().unwrap().pose().unwrap();
+                assert!(mesh.ray_distance(pose, ray, 1500.).is_some());
+            }
             return;
         }
     }
