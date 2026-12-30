@@ -139,6 +139,16 @@ fn paid_native_ore_admits_after_a_real_tick_and_retains_terminal_beam_loss() {
     let terminal = work(&mut world);
     let belt = some(world.mining_belt_snapshot());
     let ore = belt.pending_ore[0];
+    // Replay a real release at the boundary. Only the padding is synthetic.
+    let mut limited = cold(&world);
+    let reserve = crate::flight::warrant::RETURN_SAVE_HEADROOM;
+    crate::flight::damage::tests::pad_shared_record(&mut limited, reserve);
+    steps(&mut limited, 1);
+    assert!(limited.mining_ore_target(ore.id).is_none());
+    assert_eq!(
+        ok(limited.encoded_current_size()) + reserve,
+        crate::save::MAX_SAVE_BYTES
+    );
     assert_eq!(ore.mass_kg(), 1000.0);
     assert!(belt.physical_ore.is_empty());
     assert!(world.mining_ore_target(ore.id).is_none());

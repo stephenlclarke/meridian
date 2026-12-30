@@ -30,6 +30,21 @@ pub(in crate::flight) enum StepCapacity {
     RetryWithoutFire,
 }
 
+impl combat::State {
+    // Pure target practice has no police response. Once combat starts, keep
+    // the return margin even when later player shots miss every actor.
+    pub(in crate::flight) fn discharge_reserve(&self, traffic: &traffic::State) -> usize {
+        if self.incidents > 0
+            || !traffic.beam_receipts().is_empty()
+            || !traffic.player_hits().is_empty()
+        {
+            crate::flight::warrant::RETURN_SAVE_HEADROOM
+        } else {
+            0
+        }
+    }
+}
+
 impl World {
     pub(in crate::flight) fn check_fire_combat_capacity(
         &self,
@@ -73,7 +88,7 @@ impl World {
             .ok_or(SaveError::TooLarge)?;
         // A missed discharge also grows the damage journal. Protect the
         // same return margin even when no traffic receipt was added.
-        if total > ordinary && remaining < crate::flight::warrant::RETURN_SAVE_HEADROOM {
+        if total > ordinary && remaining < combat.discharge_reserve(traffic) {
             return Err(SaveError::TooLarge);
         }
         Ok((remaining, missions))

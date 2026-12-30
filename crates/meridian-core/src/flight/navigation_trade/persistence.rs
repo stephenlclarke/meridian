@@ -335,6 +335,12 @@ impl Attempt {
         if t.outcome == Outcome::Abandoned {
             // A detour can consume the last journey. The original carrier
             // may release its own tonne at any actual main orbital.
+            if (site(t.dock.system()).is_none() && t.account_revision.is_none())
+                || c.world.utility_berths.conflicts_with_main(t.dock)
+                || c.commerce.modular.rejects_historical_berth(t.dock)
+            {
+                return Err(INVALID);
+            }
             validate_berth(t.dock, c)?;
             c.world.jump_journal.validate_berth_at(t.dock, t.tick)?;
         } else {

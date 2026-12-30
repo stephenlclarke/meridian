@@ -93,6 +93,11 @@ impl Berths {
     pub(super) fn contains(&self, dock: DockContext) -> bool {
         self.0.iter().any(|(d, _)| *d == dock)
     }
+    pub(super) fn conflicts_with_main(&self, dock: DockContext) -> bool {
+        self.0.iter().any(|(remote, _)| {
+            remote.sequence() == dock.sequence() || remote.visit() == dock.visit()
+        })
+    }
     pub(super) fn is_empty(&self) -> bool {
         self.0.is_empty()
     }

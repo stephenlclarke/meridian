@@ -1351,7 +1351,7 @@ fn advance_with_rate(
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 #[test]
 fn mounted_contact_tags_keep_every_laser_and_facing_distinct() {

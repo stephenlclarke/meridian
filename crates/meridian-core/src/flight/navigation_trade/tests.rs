@@ -1156,5 +1156,26 @@ fn detour_allows_only_unpaid_cancellation_at_a_physical_non_market_berth() {
     assert_eq!(w.credits_tenths(), credits);
     assert_eq!(w.reserved_commodity_quantity(Id::Food), Some(0));
     assert_eq!(w.commodity_quantity(Id::Food), Some(1));
+    crate::flight::practice::tests::launch(&mut w);
+    w = cold(&w);
+    reject(&mut w, |world| {
+        let attempt = &mut world.navigation_trade.attempts[0];
+        attempt.accepted_account_revision = None;
+        some(attempt.terminal.as_mut()).account_revision = None;
+    });
+    reject(&mut w, |world| {
+        let t = some(world.navigation_trade.attempts[0].terminal.as_mut());
+        t.fuel.jump = 0;
+    });
+    // The commander has already relaunched. A conflicting retained remote
+    // visit must fail the trade reader itself, before later scene checks.
+    reject(&mut w, |world| {
+        let dock = some(world.navigation_trade.attempts[0].terminal).dock;
+        let sweep =
+            crate::flight::remote_utility::Sweep::capture(world.state, world.state, 0.0, 0.0);
+        world.utility_berths.record(dock, sweep);
+        let bytes = ok(world.unchecked_test_save());
+        assert_eq!(World::from_save_bytes(&bytes).err(), Some(super::INVALID));
+    });
     assert_eq!(snap(&w).trace, None);
 }

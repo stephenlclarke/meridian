@@ -479,7 +479,7 @@ fn near_capacity_off_route_jump_uses_the_space_from_its_cancelled_route() {
     assert!(ok(world.encoded_current_size()) <= MAX_SAVE_BYTES);
 }
 
-fn pad_shared_record(world: &mut World, room: usize) {
+pub(in crate::flight) fn pad_shared_record(world: &mut World, room: usize) {
     let padding = MAX_SAVE_BYTES - ok(world.encoded_current_size()) - room;
     // The padding is synthetic. Wide contact rows add 28 bytes over a
     // nine-byte pulse row, so they let this fixture hit the exact byte boundary.

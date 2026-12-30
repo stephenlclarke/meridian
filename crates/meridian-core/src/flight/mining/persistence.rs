@@ -27,12 +27,9 @@ impl World {
                 ))
             })
             .ok_or(SaveError::TooLarge)?;
-        let reserve = if damage != &self.damage {
-            super::super::warrant::RETURN_SAVE_HEADROOM
-        } else {
-            0
-        };
-        if size > MAX_SAVE_BYTES - reserve {
+        // The discharge and the following fragment admission both grow
+        // this history, even though only the first spends weapon energy.
+        if size > MAX_SAVE_BYTES - super::super::warrant::RETURN_SAVE_HEADROOM {
             return Err(SaveError::TooLarge);
         }
         Ok(())
