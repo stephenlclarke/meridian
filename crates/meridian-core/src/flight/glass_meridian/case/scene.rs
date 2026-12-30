@@ -214,10 +214,24 @@ impl World {
         ))
     }
     pub fn glass_bodies(&self) -> Vec<(GlassBody, RigidPose)> {
-        let Some(a) = self.expedition_anchor().or_else(|| self.glass_site()) else {
+        // Charging a drive suspends work, not physical contact. Use the
+        // same scene for the renderer, live movement and historical replay,
+        // including countdowns that a dock subsequently cancels.
+        if self.state.mode != FlightMode::Flight || !self.pulse.alive() {
+            return vec![];
+        }
+        let Some(id) = self.combat_identity() else {
             return vec![];
         };
-        self.glass_bodies_at(a)
+        if id.system.galaxy == 0 && self.glass_meridian.is_none() {
+            return vec![];
+        }
+        self.glass_bodies_at(Solar::anchor(
+            self.snapshot(),
+            id.system,
+            id.visit,
+            self.combat.physical_tick(),
+        ))
     }
     fn glass_bodies_at(&self, a: Anchor) -> Vec<(GlassBody, RigidPose)> {
         if let Some(actor) = self.expedition_body_at(a) {

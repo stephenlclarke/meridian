@@ -80,7 +80,9 @@ impl Desk {
                     "{} {} | {}",
                     if i == self.selected { ">" } else { " " },
                     p.destination,
-                    if p.target == self.here {
+                    if !p.reachable {
+                        "Check fuel and range".into()
+                    } else if p.target == self.here {
                         "Here".into()
                     } else if p.target.galaxy != self.here.galaxy {
                         format!("Galaxy {}", p.target.galaxy + 1)
@@ -197,7 +199,7 @@ impl App {
                     None
                 }
                 KeyF if self.has_berth() => Some(self.game.command(Action::Refuel)),
-                Enter if desk.ports.is_empty() => {
+                Enter if desk.ports.is_empty() || !desk.ports[desk.selected].reachable => {
                     desk.note = "No route within current reach.".into();
                     None
                 }
@@ -250,6 +252,13 @@ fn expedition_history_keeps_the_route_error_and_controls_visible() {
     assert!(p.lines.len() + 3 <= crate::help::MAX_LINES);
     assert!(p.lines.contains(&desk.note));
     assert!(p.footer.contains("S history"));
+    desk.ports[0].reachable = false;
+    assert!(
+        desk.panel()
+            .lines
+            .iter()
+            .any(|s| s.contains("Check fuel and range"))
+    );
     desk.ports.clear();
     assert!(
         desk.panel()

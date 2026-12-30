@@ -96,25 +96,6 @@ impl MotionFrame {
     }
 }
 impl Anchor {
-    pub(in crate::flight) fn spooling(self, w: &World) -> Result<bool, SaveError> {
-        if let Some(j) = w.jump_journal.completed_timing(self.visit)? {
-            return Ok((j.departure_tick..j.arrival_tick).contains(&self.tick));
-        }
-        let nav = w.navigation.ok_or(INVALID)?;
-        let current = nav.snapshot(0);
-        if current.visit == self.visit && current.travel.is_some() {
-            let owner = w.commander_id().ok_or(INVALID)?.seed();
-            let drive = w
-                .modular
-                .drive_at_visit(owner, w.state.tick, self.visit)
-                .ok_or(INVALID)?;
-            let j = nav
-                .pending_timing(w.state.tick, w.combat.physical_tick(), drive)?
-                .ok_or(INVALID)?;
-            return Ok(self.tick >= j.departure_tick);
-        }
-        Ok(w.ecm.cancelled_spool(self.visit, self.tick))
-    }
     pub(in crate::flight) fn encode(self, w: &mut Writer) {
         w.u8(self.system.galaxy);
         w.u16(self.system.system);
@@ -599,10 +580,8 @@ pub(super) fn replay_motion<'a>(
         input.pitch.abs() * pitch_rate + input.yaw.abs() * yaw_rate + input.roll.abs() * roll_rate,
     ) * f64::from(super::super::FIXED_DELTA_SECONDS);
     let next_tick = anchor.tick.checked_add(1).ok_or(INVALID)?;
-    let test_missions =
-        (anchor.system.galaxy != 0 || world.glass_meridian.is_some()) && !anchor.spooling(world)?;
     let ark_blocked = || {
-        (test_missions && world.glass_blocks_motion(Some(anchor), data, before, after, angular))
+        world.glass_blocks_motion(Some(anchor), data, before, after, angular)
             || world.induction_actor_blocks_motion(
                 anchor.system,
                 next_tick,

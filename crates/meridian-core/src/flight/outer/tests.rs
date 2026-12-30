@@ -182,7 +182,7 @@ fn visit(w: &mut World, target: SystemId) {
             }
         } else {
             let cat = crate::navigation::OriginalNavigation::for_galaxy(from.galaxy).unwrap();
-            cat.route_via(from, target, 13., 130, 130, fuel_stop)
+            cat.route_via(from, target, 13., (130, 130), fuel_stop, false)
                 .unwrap()[1]
         };
         w.request_launch(w.snapshot().tick).unwrap();
@@ -352,7 +352,7 @@ fn shared_expedition_career_retains_every_clue_and_rejects_missing_escort_proof(
     assert!(reader.finished());
     assert_eq!(migrated.tracks, w.outer.tracks);
     migrated.validate(&w).unwrap();
-    assert_eq!(w.physical_history_budget(), w.outer.track_bytes() + 18);
+    assert_eq!(w.escort_budget(), w.outer.track_bytes() + 18);
     w.outer.tracks[1].pop();
     assert!(w.save_bytes().is_err());
 }
@@ -371,7 +371,7 @@ fn natanas_return_has_a_fuel_vendor_on_each_leg() {
         system: 167,
     };
     let route = cat
-        .route_via(natanas, SystemId::AVENOR, 13., 130, 130, fuel_stop)
+        .route_via(natanas, SystemId::AVENOR, 13., (130, 130), fuel_stop, false)
         .unwrap();
     assert!(route.len() > 2);
     assert!(route.iter().copied().all(fuel_stop));
@@ -419,43 +419,46 @@ fn stock_reach_can_cross_a_dry_stop_but_cannot_refuel_there() {
         system: 164,
     };
     let path = cat
-        .route_via(lasen, navidor, 9., 130, 130, fuel_stop)
+        .route_via(lasen, navidor, 9., (130, 130), fuel_stop, false)
         .unwrap();
     assert_eq!(path.len(), 3);
     assert!(!fuel_stop(path[1]));
     assert!(
-        cat.route_via(lasen, navidor, 9., 1, 130, fuel_stop)
+        cat.route_via(SystemId::CEDAMAR, navidor, 13., (130, 130), fuel_stop, true)
+            .is_ok()
+    );
+    assert!(
+        cat.route_via(lasen, navidor, 9., (1, 130), fuel_stop, false)
             .is_err()
     );
 }
 
 #[test]
-fn historical_contacts_hide_only_during_the_spool() {
+fn a_charging_drive_never_removes_a_physical_contact() {
     let mut w = outbound();
-    w.request_launch(w.snapshot().tick).unwrap();
-    tick(&mut w, 2);
-    let sample = |w: &World| {
-        let n = w.snapshot().navigation.unwrap();
-        Solar::anchor(w.snapshot(), n.system, n.visit, w.combat.physical_tick())
-    };
-    let before = sample(&w);
-    tick(&mut w, 1);
-    let target = w.snapshot().navigation.unwrap().system.next_galaxy();
-    w.request_jump(target, w.snapshot().tick).unwrap();
-    let during = sample(&w);
+    visit(&mut w, STORIES[0].site(STORIES[0].steps[0]));
+    berth(&mut w);
+    if w.snapshot().mode == FlightMode::Docked {
+        w.request_launch(w.snapshot().tick).unwrap();
+        tick(&mut w, 1);
+    }
+    let before = w.glass_bodies();
+    assert!(!before.is_empty());
+    let from = w.snapshot().navigation.unwrap().system;
+    let cat = crate::navigation::OriginalNavigation::for_galaxy(from.galaxy).unwrap();
+    let dest = (0..256)
+        .map(|system| SystemId { system, ..from })
+        .find(|&s| s != from && cat.distance_ly(from, s).unwrap() < 6.)
+        .unwrap();
+    w.request_jump(dest, w.snapshot().tick).unwrap();
     cold(&mut w);
-    assert!(!before.spooling(&w).unwrap());
-    assert!(during.spooling(&w).unwrap());
-    let ticks = w
-        .snapshot()
-        .navigation
-        .unwrap()
-        .travel
-        .unwrap()
-        .remaining_ticks;
-    tick(&mut w, ticks as usize);
-    cold(&mut w);
-    assert!(!before.spooling(&w).unwrap());
-    assert!(during.spooling(&w).unwrap());
-    assert!(!sample(&w).spooling(&w).unwrap());
+    assert!(w.expedition_anchor().is_none());
+    assert_eq!(w.glass_bodies(), before);
+    assert!(w.glass_blocks_motion(
+        None,
+        w.station_data.as_ref().unwrap(),
+        before[0].1,
+        before[0].1,
+        0.
+    ));
 }

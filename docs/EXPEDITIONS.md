@@ -8,7 +8,7 @@ Press **F6** at Commander Details or during flight. On some Mac keyboards, use *
 - Fly to Navidor and physically dock. Select the drive offer, press **Enter**, check the price and press **Enter** again. Each one-use drive costs **28,500 CR**.
 - Travel goes forwards from Galaxy 1 to 8, then back to 1. The drive preserves the system number and fills the tank on arrival. A full circuit costs **228,000 CR plus normal fuel**. There is no reverse drive. Take enough money to come home.
 - Finish or cancel a trade lesson before crossing to another galaxy. Refill at fuel sellers before departing. A route can include a stop without a seller if the remaining fuel covers the next leg.
-- After launch, use **F6** to select the destination and **Enter** to start the displayed leg. At each stop check fuel. Dock and use **F** inside the desk to refill, then launch for the next leg. The ordinary **J** binding is unchanged.
+- Mission ships stay visible and solid during a jump countdown. Wait for arrival to resume work. After launch, use **F6** to select the destination and **Enter** to start the displayed leg. At each stop check fuel. Dock and use **F** inside the desk to refill, then launch for the next leg. The ordinary **J** binding is unchanged.
 
 ## Work at a site
 
@@ -16,7 +16,7 @@ The desk lists the next action for each campaign in this galaxy. Fly to the name
 
 For field work, follow the right, up and forward offsets on the HUD. Use **Tab** to select the contact. Use the front view with manual flight controls. Centre a visible surface within two degrees. Readings require 250 to 1,500 metres. To recover an object or work on it, slow to 1 m/s or less at 50 to 150 metres from the surface. Open **F6** to review and confirm.
 
-Escort positions use the bounded physical history in the save. Continue also reads older saves with inline positions.
+Escort positions use a separate 42,498-byte allowance in the save. The ordinary and solar history limits stay the same. Continue also reads older saves with inline positions.
 
 For an escort, follow within 1,500 metres. The ship waits if you fall behind. Each of 120 approach points needs a second of flight and a nearby escort. Select the ship at the last point and confirm the approach. Dock and confirm the separate reception. Open **Shift+J** to check the clue after the final settlement.
 

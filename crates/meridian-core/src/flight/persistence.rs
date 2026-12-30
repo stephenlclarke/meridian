@@ -9,8 +9,8 @@ use super::{
 };
 use crate::freight::g02::SavedDomainSummary;
 use crate::save::{
-    MAX_SAVE_BYTES, MAX_SAVE_FILE_BYTES, MAX_SOLAR_HISTORY_BYTES, Reader, SAVE_VERSION, SaveError,
-    Writer, checksum,
+    MAX_ESCORT_HISTORY_BYTES, MAX_SAVE_BYTES, MAX_SAVE_FILE_BYTES, MAX_SOLAR_HISTORY_BYTES, Reader,
+    SAVE_VERSION, SaveError, Writer, checksum,
 };
 use crate::station_services::{SavedServiceSummary, StationMarkets};
 
@@ -164,6 +164,11 @@ fn solar_content_fingerprint(has_history: bool) -> u64 {
     bytes.push(u8::from(has_history));
     checksum(&bytes)
 }
+fn escort_content_fingerprint(has_solar: bool) -> u64 {
+    let mut bytes = solar_content_fingerprint(has_solar).to_le_bytes().to_vec();
+    bytes.extend(ESCORT_EXTENSION);
+    checksum(&bytes)
+}
 fn ecm_content_fingerprint(base: u64, field: bool) -> u64 {
     let mut bytes = base.to_le_bytes().to_vec();
     bytes.extend(if field {
@@ -284,6 +289,7 @@ struct SavedLayout<'a> {
     ecm_version: Option<bool>,
     ecm_tag: &'static [u8; 8],
     solar_expected: Option<bool>,
+    escort_expected: bool,
 }
 
 struct SavedContentMarkers {
@@ -291,6 +297,7 @@ struct SavedContentMarkers {
     ecm_version: Option<bool>,
     ecm_tag: &'static [u8; 8],
     solar_expected: Option<bool>,
+    escort_expected: bool,
 }
 
 fn decode_content_markers(fingerprint: u64) -> Result<SavedContentMarkers, SaveError> {
@@ -298,6 +305,8 @@ fn decode_content_markers(fingerprint: u64) -> Result<SavedContentMarkers, SaveE
         compiled_content_fingerprint(CONTENT),
         solar_content_fingerprint(true),
         solar_content_fingerprint(false),
+        escort_content_fingerprint(false),
+        escort_content_fingerprint(true),
     ]
     .into_iter()
     .flat_map(|base| {
@@ -313,6 +322,8 @@ fn decode_content_markers(fingerprint: u64) -> Result<SavedContentMarkers, SaveE
         compiled_content_fingerprint(CONTENT),
         solar_content_fingerprint(true),
         solar_content_fingerprint(false),
+        escort_content_fingerprint(false),
+        escort_content_fingerprint(true),
     ]
     .into_iter()
     .find_map(|base| {
@@ -327,7 +338,14 @@ fn decode_content_markers(fingerprint: u64) -> Result<SavedContentMarkers, SaveE
     } else {
         ECM_EXTENSION
     };
-    let solar_expected = if fingerprint == solar_content_fingerprint(true) {
+    let escort_expected = [
+        escort_content_fingerprint(false),
+        escort_content_fingerprint(true),
+    ]
+    .contains(&fingerprint);
+    let solar_expected = if escort_expected {
+        Some(fingerprint == escort_content_fingerprint(true))
+    } else if fingerprint == solar_content_fingerprint(true) {
         Some(true)
     } else if fingerprint == solar_content_fingerprint(false) {
         Some(false)
@@ -341,6 +359,7 @@ fn decode_content_markers(fingerprint: u64) -> Result<SavedContentMarkers, SaveE
         ecm_version,
         ecm_tag,
         solar_expected,
+        escort_expected,
     })
 }
 
@@ -414,13 +433,16 @@ fn decode_saved_layout(
         ecm_version,
         ecm_tag,
         solar_expected,
+        escort_expected,
     } = decode_content_markers(fingerprint)?;
-    let (base_end, solar_end) = if solar_expected == Some(true) {
+    let (base_end, solar_end) = if escort_expected || solar_expected == Some(true) {
         let solar_end = body.len().checked_sub(4).ok_or(SaveError::Truncated)?;
         let base_end = Reader::new(&body[solar_end..]).u32()? as usize;
         if base_end < header.consumed()
             || base_end >= solar_end
-            || solar_end - base_end + 4 > MAX_SOLAR_HISTORY_BYTES
+            || solar_end - base_end + 4
+                > MAX_SOLAR_HISTORY_BYTES * usize::from(solar_expected == Some(true))
+                    + MAX_ESCORT_HISTORY_BYTES * usize::from(escort_expected)
         {
             return Err(SaveError::InvalidEncoding);
         }
@@ -448,6 +470,7 @@ fn decode_saved_layout(
         ecm_version,
         ecm_tag,
         solar_expected,
+        escort_expected,
     })
 }
 
@@ -836,19 +859,18 @@ impl World {
         Ok(w.bytes)
     }
 
-    // Physical evidence shares the capped history section. Reserve the
-    // remaining track at dispatch so no sample can exhaust ordinary space.
-    pub(super) fn physical_history_budget(&self) -> usize {
+    // Bound every automatic escort sample independently of older ordinary
+    // saves and the pre-existing solar history limit.
+    pub(super) fn escort_budget(&self) -> usize {
         let extra = self.outer.track_bytes() + self.outer.escort_reserve();
-        let solar = self.solar.encoded_len();
         if extra == 0 {
-            return solar;
+            0
+        } else {
+            extra + ESCORT_EXTENSION.len() + 6 + 4
         }
-        // Section tag, six lengths and a shared u32 base offset.
-        solar + extra + ESCORT_EXTENSION.len() + 6 + if solar == 0 { 4 } else { 0 }
     }
     fn encode_solar_extension(&self, w: &mut Writer, limit: usize) -> Result<(), SaveError> {
-        if self.physical_history_budget() > limit {
+        if self.solar.encoded_len() > limit || self.escort_budget() > MAX_ESCORT_HISTORY_BYTES {
             return Err(SaveError::TooLarge);
         }
         if !self.solar.is_empty() || self.outer.track_bytes() != 0 {
@@ -985,10 +1007,12 @@ impl World {
         if !self.defensive.is_empty() {
             w.bytes.extend(DEFENSIVE_EXTENSION);
         }
-        let base_fingerprint = if self.solar.legacy_header() && self.outer.track_bytes() == 0 {
+        let base_fingerprint = if self.outer.track_bytes() != 0 {
+            escort_content_fingerprint(!self.solar.is_empty())
+        } else if self.solar.legacy_header() {
             compiled_content_fingerprint(CONTENT)
         } else {
-            solar_content_fingerprint(!self.solar.is_empty() || self.outer.track_bytes() != 0)
+            solar_content_fingerprint(!self.solar.is_empty())
         };
         let fingerprint = if self.ecm.is_empty() {
             base_fingerprint
@@ -1322,17 +1346,22 @@ impl World {
         {
             return Err(SaveError::InvalidEncoding);
         }
-        if layout.solar_expected == Some(true) {
+        if layout.escort_expected || layout.solar_expected == Some(true) {
             let mut solar = Reader::new(&layout.body[layout.base_end..layout.solar_end]);
-            if solar.starts(ESCORT_EXTENSION) {
-                solar.fixed::<8>()?;
+            if layout.escort_expected {
+                if solar.fixed::<8>()? != *ESCORT_EXTENSION {
+                    return Err(SaveError::InvalidEncoding);
+                }
                 candidate.outer.decode_tracks(&mut solar)?;
                 if candidate.outer.track_bytes() == 0 {
                     return Err(SaveError::InvalidEncoding);
                 }
             }
-            if !solar.finished() {
-                if solar.fixed::<8>()? != *SOLAR_EXTENSION {
+            if layout.solar_expected == Some(true) {
+                if layout.solar_end - layout.base_end - solar.consumed() + 4
+                    > MAX_SOLAR_HISTORY_BYTES
+                    || solar.fixed::<8>()? != *SOLAR_EXTENSION
+                {
                     return Err(SaveError::InvalidEncoding);
                 }
                 candidate.solar = super::solar::State::decode(&mut solar, layout.legacy_stop)?;
@@ -1823,7 +1852,9 @@ impl World {
         lesson: &flight_reception::State,
         commerce: &Commerce<'_>,
     ) -> Result<crate::navigation::SavedNavigationSummary, SaveError> {
-        if self.physical_history_budget() > self.solar.file_limit() {
+        if self.solar.encoded_len() > self.solar.file_limit()
+            || self.escort_budget() > MAX_ESCORT_HISTORY_BYTES
+        {
             return Err(SaveError::TooLarge);
         }
         let navigation = self.navigation.ok_or(SaveError::NoCommander)?;

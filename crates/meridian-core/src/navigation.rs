@@ -453,9 +453,9 @@ impl OriginalNavigation {
         from: SystemId,
         to: SystemId,
         reach: f64,
-        fuel: u16,
-        capacity: u16,
+        (fuel, capacity): (u16, u16),
         refuel: impl Fn(SystemId) -> bool,
+        unlimited: bool,
     ) -> Result<Vec<SystemId>, NavigationError> {
         self.system(from)?;
         self.system(to)?;
@@ -489,7 +489,13 @@ impl OriginalNavigation {
                 let Some(remaining) = left.checked_sub(stock_jump_fuel_cost(distance)?) else {
                     continue;
                 };
-                let available = if refuel(next) { capacity } else { remaining };
+                let available = if refuel(next) {
+                    capacity
+                } else if unlimited {
+                    left
+                } else {
+                    remaining
+                };
                 if previous.is_none_or(|prior| available > prior) {
                     *previous = Some(available);
                     paths.push((next, available, Some(cursor)));

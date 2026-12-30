@@ -66,6 +66,7 @@ pub struct CampaignReview {
 #[derive(Clone, Debug)]
 pub struct ExpeditionPort {
     pub drive: bool,
+    pub reachable: bool,
     pub target: SystemId,
     pub destination: &'static str,
     pub via: &'static str,
@@ -202,20 +203,22 @@ impl World {
             .unwrap_or(0.)
             .min(f64::from(nav.fuel_capacity_units) / 10.);
         let mut plan = |to: SystemId, objective, drive| {
-            let target = if from.galaxy != to.galaxy {
-                to
+            let (target, reachable) = if from.galaxy != to.galaxy {
+                (to, true)
             } else {
-                let Ok(path) = chart.route_via(
+                match chart.route_via(
                     from,
                     to,
                     reach,
-                    nav.fuel_units,
-                    nav.fuel_capacity_units,
+                    (nav.fuel_units, nav.fuel_capacity_units),
                     fuel_stop,
-                ) else {
-                    return;
-                };
-                path.get(1).copied().unwrap_or(from)
+                    self.commander_account
+                        .as_ref()
+                        .is_some_and(|a| a.xyzzy_flags().1),
+                ) {
+                    Ok(path) => (path.get(1).copied().unwrap_or(from), true),
+                    Err(_) => (to, false),
+                }
             };
             if let (Ok(port), Ok(hop), Ok(light_years)) = (
                 cat.system(to),
@@ -224,6 +227,7 @@ impl World {
             ) {
                 result.push(ExpeditionPort {
                     drive,
+                    reachable,
                     target,
                     destination: port.name,
                     via: hop.name,

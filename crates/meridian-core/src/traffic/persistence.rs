@@ -449,7 +449,7 @@ impl State {
         Ok(())
     }
     pub(crate) fn lareria_growth(&self) -> usize {
-        if self.enabled && !self.extended_encoding() {
+        if self.enabled && self.seed.is_multiple_of(2) && !self.extended_encoding() {
             // Third u64 clock, extra actor option tags and the matching
             // peer slots in each existing player-hit receipt.
             8 + (MAX_TRAFFIC_ACTORS - 4) * (1 + self.player_hits.len())
