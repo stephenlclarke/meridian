@@ -287,7 +287,11 @@ fn serializer_and_restore_share_identity_and_retained_attempt_refusals() {
 fn publication_enforces_outer_native_and_script_caps_before_payload_decoding() {
     let pack = Pack::bundled_flight_reception().required();
     let (world, instance) = accepted(807, &pack);
-    assert_eq!(MAX_FLIGHT_PUBLICATION_BYTES, 42_008_656);
+    assert_eq!(meridian_core::save::MAX_SAVE_BYTES, 65_536);
+    assert_eq!(meridian_core::save::MAX_SOLAR_HISTORY_BYTES, 8_388_608);
+    assert_eq!(meridian_core::save::MAX_ESCORT_HISTORY_BYTES, 42_498);
+    assert_eq!(MAX_SAVE_FILE_BYTES, 8_496_642);
+    assert_eq!(MAX_FLIGHT_PUBLICATION_BYTES, 42_051_154);
     assert!(matches!(
         serialize_flight_publication(&vec![0; MAX_SAVE_FILE_BYTES + 1], &instance),
         Err(Error::Limit("native publication bytes"))
