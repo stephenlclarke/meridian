@@ -209,6 +209,6 @@
   "kind": "inverse",
   "manifest": "integration/fleet-traffic/PROTECTED-CORE-INVERSE.json",
   "base": "df0f3b25dcf9bf0ee1f180bae12e2d7cacff9e5d",
-  "sha256": "5ae3e3c64e0778e2ca4611d08d6750b35178fb78b33f0e8cfcdde7c316695fc4",
-  "label": "Mission fleet, station response, Wayfarer and Glass Meridian"
+  "sha256": "ece6dfb02a23b6571e6e1dcde5cdf6ae26ed3f086c15b613ef152ae604f81c7a",
+  "label": "Mission fleet, station response, Wayfarer, Glass Meridian and expeditions"
 }

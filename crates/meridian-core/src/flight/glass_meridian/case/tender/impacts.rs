@@ -14,6 +14,7 @@ fn health(id: GlassBody) -> u32 {
         Surveyor | Left | Right | Back | Arm => 6400,
         Inner | Middle | Outer | Cradle => 10000,
         Tender | Reserve => 39000,
+        _ => u32::MAX,
     }
 }
 impl Case {

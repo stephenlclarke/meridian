@@ -1,5 +1,6 @@
 mod audio;
 mod emp;
+mod expedition;
 mod flight_routes;
 mod manual_work;
 pub(crate) use manual_work::FlightTrigger;
@@ -299,6 +300,7 @@ struct App {
     charter_reception: Option<meridian_core::CharterDeskReview>,
     charter_review: Option<meridian_core::CharterInquiryReview>,
     occupied_cut: Option<meridian_core::OccupiedCutReview>,
+    expedition: Option<expedition::Desk>,
     flight_routes: Option<flight_routes::Planner>,
     xyzzy: Option<crate::xyzzy::Menu>,
     focused: bool,
@@ -431,6 +433,7 @@ impl App {
             charter_review: None,
             charter_reception: None,
             occupied_cut: None,
+            expedition: None,
             flight_routes: None,
             xyzzy: None,
             focused: true,
@@ -520,6 +523,7 @@ impl App {
             || self.help.is_some()
             || self.xyzzy.is_some()
             || self.occupied_cut.is_some()
+            || self.expedition.is_some()
             || self.flight_routes.is_some()
     }
 
@@ -917,6 +921,7 @@ impl App {
         self.venn_review = None;
         if !self.focused || self.occluded {
             self.flight_routes = None;
+            self.expedition = None;
         }
         if (!self.focused || self.occluded)
             && self.cancel_occupied_cut("Occupied contact cancelled on focus loss")
@@ -2193,6 +2198,7 @@ impl App {
             return None;
         }
         if self.route_occupied_cut(code, repeat)
+            || self.expedition_key(code, repeat)
             || self.flight_route_key(code, repeat)
             || self.route_audio_toggle(code, repeat)
             || self.route_help(code, repeat, text)
@@ -2871,7 +2877,8 @@ impl App {
         let route_panel = self
             .flight_routes
             .as_ref()
-            .map(flight_routes::Planner::panel);
+            .map(flight_routes::Planner::panel)
+            .or_else(|| self.expedition.as_ref().map(expedition::Desk::panel));
         let quit_panel = self
             .quit_confirmation
             .then(|| crate::help::Panel::quit_confirmation(player_destroyed(&self.game.world)));

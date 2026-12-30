@@ -137,7 +137,7 @@ pub mod tamaraw;
 pub mod tapir_mk_ii;
 pub mod tapir_shuttle;
 pub mod traffic;
-pub use flight::FleetAccess;
+pub use flight::{CampaignReview, ExpeditionPort, FleetAccess};
 pub mod unwritten_route;
 pub mod vulture_mk_i;
 pub mod vulture_raider;

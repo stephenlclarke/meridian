@@ -120,6 +120,7 @@ impl World {
                 "W04" => self.field_relief.issued() > 0,
                 "W05" => self.record_recovery.issued() > 0,
                 "C01" => self.glass_meridian_accepted(),
+                "C02" | "C03" | "C04" | "C05" | "C06" | "C07" => self.campaign_obtained(group),
                 "C08" => self.c08.commission.is_some(),
                 // Other groups await their own signed acceptance. A free inquiry
                 // with the same clue cannot stand in for a paid commission.

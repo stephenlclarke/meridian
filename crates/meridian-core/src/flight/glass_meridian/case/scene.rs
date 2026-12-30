@@ -21,11 +21,31 @@ pub enum GlassBody {
     Cradle,
     Tender,
     Reserve,
+    GlassDrone,
+    GlassProbe,
+    GlassFreighter,
+    GlassLaunch,
+    GlassShip,
+    GlassCargo,
+    GlassSignal,
+    GlassRig,
+    UnionBison,
+    UnionMule,
 }
 impl GlassBody {
     pub fn label(self) -> &'static str {
         use GlassBody::*;
         match self {
+            GlassDrone => "Larvaal drone SH125",
+            GlassProbe => "Stranded probe SH162",
+            GlassFreighter => "Onager SH018",
+            UnionBison => "Union | Bison SH005 | Machinery",
+            UnionMule => "Union | Mule SH001 | Food",
+            GlassLaunch => "Saiga SH061",
+            GlassShip => "Sol | Harrier SH026",
+            GlassCargo => "Sealed cargo",
+            GlassSignal => "Signal source",
+            GlassRig => "Field equipment",
             Surveyor => "Disabled Harrier",
             Recorder => "Original recorder (8 kg)",
             Standard => "Timing standard (1,000 kg)",
@@ -41,6 +61,16 @@ impl GlassBody {
     pub fn model(self) -> Model {
         use GlassBody::*;
         match self {
+            GlassDrone => Model::Drone,
+            GlassProbe => Model::Probe,
+            GlassFreighter => Model::Onager,
+            UnionBison => Model::Bison,
+            UnionMule => Model::Mule,
+            GlassLaunch => Model::Saiga,
+            GlassShip => Model::GlassHarrier,
+            GlassCargo => Model::GlassStandard,
+            GlassSignal => Model::GlassRelay,
+            GlassRig => Model::EnronModule,
             Surveyor | Tender | Reserve => Model::GlassHarrier,
             Recorder => Model::GlassRecorder,
             Standard => Model::GlassStandard,
@@ -168,6 +198,7 @@ pub(super) fn face(w: &World, i: usize, a: Anchor) -> Option<f64> {
 impl World {
     pub(super) fn glass_site(&self) -> Option<Anchor> {
         if self.glass_meridian.is_none()
+            || self.navigation?.snapshot(0).system.galaxy != 0
             || self.state.mode != FlightMode::Flight
             || !self.pulse.alive()
             || self.navigation?.snapshot(0).travel.is_some()
@@ -183,6 +214,14 @@ impl World {
         ))
     }
     pub fn glass_bodies(&self) -> Vec<(GlassBody, RigidPose)> {
+        if let Some(actor) = self.expedition_body() {
+            if actor.0 == GlassBody::UnionBison {
+                let mut wing = actor.1;
+                wing.position = wing.position.add(Vec3::new(-450., 350., 400.));
+                return vec![actor, (GlassBody::UnionMule, wing)];
+            }
+            return vec![actor];
+        }
         let Some(a) = self.glass_site() else {
             return vec![];
         };

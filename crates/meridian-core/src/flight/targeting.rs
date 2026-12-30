@@ -1252,7 +1252,11 @@ impl World {
                 id.label(),
                 pose,
                 Some(id.label()),
-                Some("The Glass Meridian"),
+                Some(if self.expedition_body().is_some() {
+                    "Expedition"
+                } else {
+                    "The Glass Meridian"
+                }),
                 vec![],
             ),
             Candidate::GlassClock(clock) => (

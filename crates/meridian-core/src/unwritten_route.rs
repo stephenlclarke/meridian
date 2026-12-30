@@ -198,7 +198,7 @@ impl World {
         // Only the owning reducers can mark a source pair as earned.
         let (mut earned, mut missing): (Vec<_>, Vec<_>) = BASE_CLUES
             .into_iter()
-            .partition(|clue| receipts.contains(&Some(*clue)));
+            .partition(|clue| receipts.contains(&Some(*clue)) || self.campaign_clue(clue.clue_id));
         earned.sort_by_key(|clue| clue.clue_id);
         missing.sort_by_key(|clue| clue.clue_id);
         Some(ClueProgress { earned, missing })

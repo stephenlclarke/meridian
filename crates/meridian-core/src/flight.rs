@@ -123,6 +123,8 @@ pub use mutual_contribution::ContributionReview;
 mod cold_chain;
 mod field_relief;
 mod glass_meridian;
+mod outer;
+pub use outer::{CampaignReview, ExpeditionPort};
 pub mod record_recovery;
 mod remote_utility;
 pub use field_relief::{ReliefAction, ReliefReview};
@@ -265,6 +267,7 @@ pub struct World {
     traffic: crate::traffic::State,
     targeting: targeting::State,
     discovery: targeting::discovery::State,
+    outer: Box<outer::Log>,
     glass_case: Box<glass_meridian::case::Case>,
     glass_hits: glass_meridian::clocks::impacts::Hits,
     glass_readings: Box<glass_meridian::clocks::readings::Readings>,
@@ -347,6 +350,7 @@ impl World {
             warrant: Default::default(),
             discovery: Default::default(),
             glass_meridian: None,
+            outer: Default::default(),
             glass_case: Default::default(),
             glass_hits: Default::default(),
             glass_readings: Default::default(),
@@ -445,7 +449,7 @@ impl World {
         world.traffic = crate::traffic::State::fresh(seed);
         world.mining = crate::mining::State::default();
         world.damage = damage::State::fresh();
-        world.navigation_catalogue = Some(OriginalNavigation::bundled()?);
+        world.navigation_catalogue = Some(OriginalNavigation::world()?);
         world.commander_account = Some(account);
         world.navigation = Some(navigation);
         world.freight_session = navigation.dock().map(mission::FreightSession::fresh);
@@ -557,6 +561,11 @@ impl World {
         let drive = ledger.drive().ok_or(NavigationError::WrongMode)?;
         let reach = ledger.jump_reach_ly();
         let origin = navigation.snapshot(0).system;
+        if target.galaxy != origin.galaxy
+            && (!self.galactic_drive_ready() || target != origin.next_galaxy())
+        {
+            return Err(NavigationError::UnknownSystem);
+        }
         navigation.begin_jump(
             catalogue,
             target,
@@ -810,6 +819,7 @@ impl World {
             self.advance_survey(survey);
             self.advance_glass_clock(clock);
             self.advance_glass(face, input);
+            self.advance_escort();
         }
         result
     }
@@ -1462,6 +1472,21 @@ impl World {
         // The receipt and the existing navigation, dock and wallet changes publish together.
         if let Some(leg) = completed_leg {
             self.jump_journal.append(leg);
+            if self
+                .jump_journal
+                .crossings()
+                .last()
+                .is_some_and(|(_, _, revision, _)| {
+                    self.commander_account
+                        .as_ref()
+                        .is_some_and(|a| a.revision() == revision)
+                })
+            {
+                self.commander_account
+                    .as_mut()
+                    .ok_or(StepError::NonFiniteState)?
+                    .restore_galactic_tank();
+            }
         }
         Ok(())
     }

@@ -746,6 +746,32 @@ meridian_core::InductionAction::RegisterArk => {
             Ok(msg.into())
         }
     }
+    pub(crate) fn accept_expedition(
+        &mut self,
+        review: &meridian_core::CampaignReview,
+        choice: Option<bool>,
+    ) -> Result<String, String> {
+        let store = self.store.as_ref().ok_or("Commander storage unavailable")?;
+        let before = self.world.credits_tenths().unwrap_or_default();
+        let published = self.world.confirm_expedition(review, choice, |bytes| {
+            store
+                .save(bytes, MAX_SAVE_FILE_BYTES)
+                .map_err(|e| e.to_string())
+        })?;
+        self.has_save = true;
+        self.session.invalidate();
+        let earned = self
+            .world
+            .credits_tenths()
+            .unwrap_or_default()
+            .saturating_sub(before);
+        let msg = if earned > 0 {
+            format!("{} complete | {} CR received", review.title, earned / 10)
+        } else {
+            format!("{} saved | F6 next objective", review.title)
+        };
+        publication_message(published, msg)
+    }
     pub(crate) fn receive_glass(
         &mut self,
         review: meridian_core::GlassReview,
@@ -1754,7 +1780,7 @@ pub(crate) mod tests {
             )
             .labels
             .iter()
-            .any(|label| label.text == "Narargan | Galaxy 2 unavailable")
+            .any(|label| label.text == "Narargan | Galaxy 2 | F6 Expeditions")
         };
         let trade = |side| {
             Action::CommodityTrade(CommodityTrade {

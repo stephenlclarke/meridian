@@ -2183,6 +2183,10 @@ impl State {
             .into_iter()
             .find(|i| i.id == item)
     }
+    pub(super) fn outer_scanner(&self, owner: u64, tick: u64, visit: u64) -> Option<OwnedModule> {
+        self.ledger_at(owner, tick, visit)?
+            .fitted(ModuleSlot::Targeting)
+    }
     pub(super) fn identification_item_at(
         &self,
         owner: u64,

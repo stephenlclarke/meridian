@@ -18,6 +18,18 @@ impl StationMarkets {
         self.receipts.partition_point(|r| r.revision <= revision) as u64
     }
 
+    pub(crate) fn sales_through(&self, rev: u64) -> usize {
+        self.receipts
+            .iter()
+            .filter(|r| {
+                r.revision <= rev
+                    && matches!(
+                        r.event,
+                        Event::SoldFood { .. } | Event::SoldCommodity { .. }
+                    )
+            })
+            .count()
+    }
     pub(crate) fn first_sale_revision(&self) -> Option<u64> {
         self.receipts.iter().find_map(|receipt| {
             matches!(

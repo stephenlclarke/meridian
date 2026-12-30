@@ -278,7 +278,7 @@ impl FlightModelFrame<'_> {
 
     fn prepare_recovery(
         &self,
-        slots: &mut [Option<FlightModelPass>; 21],
+        slots: &mut [Option<FlightModelPass>; 31],
         effects: &SceneEffects<'_>,
         station: Option<mesh::StationRender<'_>>,
         snapshot: &Snapshot,
@@ -417,7 +417,7 @@ pub struct Renderer {
     flight_view: FlightView,
     player_hull: meridian_core::PlayerHullKind,
     medusa_preview: bool,
-    recovery: [Option<crate::mule_render::showroom::FlightModelPass>; 21],
+    recovery: [Option<crate::mule_render::showroom::FlightModelPass>; 31],
     player_medusa: Option<crate::mule_render::showroom::FlightModelPass>,
     cevilis: [Option<crate::mule_render::showroom::FlightModelPass>; 3],
     seed_ark: Option<crate::mule_render::showroom::FlightModelPass>,

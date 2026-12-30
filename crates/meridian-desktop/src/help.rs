@@ -332,7 +332,7 @@ impl Panel {
         let mut panel = Self::new(
             "Commander details",
             &[
-                "Shift+J Clue Journal",
+                "Shift+J Clue Journal | F6 Expeditions",
                 "Ctrl+S Save | Ctrl+R Reload | Ctrl+Enter Fullscreen | Escape Quit menu",
             ],
         );
@@ -421,7 +421,7 @@ impl Panel {
                 "N Start or cancel auto-docking | 0 Front | 1 Rear | 2 Left | 3 Right view",
                 "T Lock, arm, then safe and advance | = Launch | - Safe and clear",
                 "K ECM (22) | Hold E 10 seconds for EMP | Release to cancel",
-                "R Routes | J Jump to system or 3 km ahead | Y Energy | P Pause",
+                "R Routes | J Jump system or 3 km | F6 Expeditions | Y Energy | P Pause",
                 "Shift+J Clue Journal | Shift+4 Reception | Shift+5 Close",
                 "Shift+1 Flight lesson | Shift+2 Cancel | C Lesson details | Shift+8 T03 course",
                 "Tab Next target, then clear | F Full assist, face only, or manual",

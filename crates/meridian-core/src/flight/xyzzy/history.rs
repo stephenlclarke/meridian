@@ -19,6 +19,7 @@ pub(crate) enum AccountEffect {
     TankFit { count: u8, paid: u32 },
     Solar { before: u16, units: u16 },
     Jump(u16),
+    Galactic,
     Secret(usize),
     SecretRefill(usize),
 }
@@ -69,7 +70,8 @@ impl State {
         world: &World,
         account: &crate::freight::g02::CommanderAccount,
         commerce: &Commerce<'_>,
-    ) -> Result<(), SaveError> {
+    ) -> Result<u128, SaveError> {
+        let mut supplied = 0;
         let mut events = commerce.markets.ok_or(INVALID)?.account_events();
         events.extend(
             world
@@ -125,6 +127,7 @@ impl State {
         events.extend(world.record_recovery.account_events());
         events.extend(world.c08.account_events());
         events.extend(world.glass_case.account_events());
+        events.extend(world.outer.events());
         events.extend(world.solar.receipts().map(|receipt| AccountEvent {
             revision: receipt.revision,
             effect: AccountEffect::Solar {
@@ -173,6 +176,9 @@ impl State {
             {
                 return Err(INVALID);
             }
+            if matches!(event.effect, AccountEffect::Galactic) {
+                supplied += u128::from(prefix.capacity - prefix.fuel);
+            }
             prefix = self.replay_account_effect(event.effect, world, prefix)?;
             if !world
                 .c08
@@ -195,7 +201,7 @@ impl State {
         {
             return Err(INVALID);
         }
-        Ok(())
+        Ok(supplied)
     }
 
     fn replay_account_effect(
@@ -268,6 +274,7 @@ impl State {
                     .filter(|&value| value <= capacity)
                     .ok_or(INVALID)?;
             }
+            AccountEffect::Galactic => fuel = capacity,
             AccountEffect::Jump(debit) => {
                 if fuel < debit {
                     return Err(INVALID);

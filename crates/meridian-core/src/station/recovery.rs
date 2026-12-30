@@ -21,6 +21,12 @@ pub enum RecoveryModel {
     GlassArm,
     GlassRelay,
     GlassCradle,
+    Bison,
+    Mule,
+    Onager,
+    Saiga,
+    Probe,
+    Drone,
 }
 
 pub struct RecoveryMesh {
@@ -47,7 +53,39 @@ impl RecoveryModel {
         static GLASS_ARM: OnceLock<Option<RecoveryMesh>> = OnceLock::new();
         static GLASS_RELAY: OnceLock<Option<RecoveryMesh>> = OnceLock::new();
         static GLASS_CRADLE: OnceLock<Option<RecoveryMesh>> = OnceLock::new();
+        static BISON: OnceLock<Option<RecoveryMesh>> = OnceLock::new();
+        static MULE: OnceLock<Option<RecoveryMesh>> = OnceLock::new();
+        static ONAGER: OnceLock<Option<RecoveryMesh>> = OnceLock::new();
+        static SAIGA: OnceLock<Option<RecoveryMesh>> = OnceLock::new();
+        static PROBE: OnceLock<Option<RecoveryMesh>> = OnceLock::new();
+        static DRONE: OnceLock<Option<RecoveryMesh>> = OnceLock::new();
         match self {
+            Self::Bison => BISON.get_or_init(|| {
+                mission_hull(include_bytes!(
+                    "../../../../integration/sh005-bison/SH005-STUDIO.json"
+                ))
+            }),
+            Self::Mule => MULE.get_or_init(|| {
+                mission_hull(include_bytes!(
+                    "../../../../integration/sh001-mule/MULE-STUDIO.json"
+                ))
+            }),
+            Self::Onager => ONAGER.get_or_init(|| {
+                mission_hull(include_bytes!(
+                    "../../../../integration/sh018-onager/ONAGER-STUDIO.json"
+                ))
+            }),
+            Self::Saiga => SAIGA.get_or_init(|| {
+                mission_hull(include_bytes!(
+                    "../../../../integration/sh061-saiga/SAIGA-STUDIO.json"
+                ))
+            }),
+            Self::Probe => PROBE.get_or_init(|| {
+                mission_hull(include_bytes!(
+                    "../../../../integration/sh162-larvaal-probe/ORIGINAL-INSPECTION.json"
+                ))
+            }),
+            Self::Drone => DRONE.get_or_init(load_drone),
             Self::GlassHarrier => GLASS_HARRIER.get_or_init(load_harrier),
             Self::GlassRecorder => GLASS_RECORDER.get_or_init(|| box_mesh(0.8, 0.5, 0.3)),
             Self::GlassStandard => GLASS_STANDARD.get_or_init(|| prop("timing-standard")),
@@ -139,7 +177,9 @@ struct Design {
     faces: Vec<[usize; 3]>,
     materials: Vec<LegacyMaterial>,
     face_materials: Vec<usize>,
+    #[serde(default)]
     textures: Vec<LegacyTexture>,
+    #[serde(default)]
     face_textures: Vec<LegacyMapping>,
 }
 #[derive(Deserialize)]
@@ -171,10 +211,31 @@ fn load_package() -> Option<RecoveryMesh> {
 }
 
 fn load_harrier() -> Option<RecoveryMesh> {
-    let h = HullPackage::from_json(include_bytes!(
+    mission_hull(include_bytes!(
         "../../../../integration/sh026-harrier/HARRIER-STUDIO.json"
     ))
-    .ok()?;
+}
+fn load_drone() -> Option<RecoveryMesh> {
+    let source: Archive =
+        serde_json::from_slice(include_bytes!("../../../../assets/legacy/choir/SH125.json"))
+            .ok()?;
+    let mut design = source.native_design;
+    // The original untextured drone has no face mapping table.
+    if design.face_textures.is_empty() {
+        design.face_textures = design
+            .faces
+            .iter()
+            .map(|_| LegacyMapping {
+                texture: -1,
+                uv: [[0.; 2]; 3],
+            })
+            .collect();
+    }
+    from_design(design, 19.069010749903903)
+}
+
+fn mission_hull(bytes: &[u8]) -> Option<RecoveryMesh> {
+    let h = HullPackage::from_json(bytes).ok()?;
     RecoveryMesh::new(
         h.detail.vertices,
         h.detail.triangles,

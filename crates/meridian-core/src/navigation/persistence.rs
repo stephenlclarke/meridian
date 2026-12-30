@@ -148,7 +148,7 @@ impl NavigationState {
             if pending.drive.item_ordinal != fitted_drive.0
                 || pending.remaining_ticks > fitted_drive.1.spool_ticks()
                 || catalogue
-                    .distance_ly(pending.source, pending.destination)
+                    .travel_distance(pending.source, pending.destination)
                     .map_err(|_| invalid)?
                     > fitted_reach_ly
             {
@@ -185,7 +185,7 @@ impl NavigationState {
             || self.completed_jumps > tick
             || self.completed_jumps == 0
                 && (self.fuel_spent != 0 || self.system != SystemId::AVENOR)
-            || self.completed_jumps > 0 && self.fuel_spent < self.completed_jumps
+
             || self.launches == 0 && mode != FlightMode::Docked
             || u128::from(self.fuel_spent) > u128::from(self.completed_jumps) * u128::from(super::MAX_FUEL_CAPACITY)
         {
@@ -223,7 +223,7 @@ impl NavigationState {
         }
         if let Some(p) = self.pending {
             let distance = catalogue
-                .distance_ly(p.source, p.destination)
+                .travel_distance(p.source, p.destination)
                 .map_err(|_| invalid)?;
             if mode != FlightMode::Flight
                 || p.source != self.system
@@ -232,7 +232,7 @@ impl NavigationState {
                 || p.drive.ship != self.ship
                 || p.remaining_ticks == 0
                 || p.remaining_ticks > BASIC_SPOOL_TICKS
-                || distance <= 0.0
+                || (distance <= 0.0 && p.source.galaxy == p.destination.galaxy)
                 || distance > f64::from(fuel) / 10.0
                 || stock_jump_fuel_cost(distance).map_err(|_| invalid)? != p.fuel_debit
             {

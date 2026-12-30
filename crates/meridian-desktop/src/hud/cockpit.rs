@@ -131,7 +131,10 @@ impl Cockpit {
             notice_placement: (flight.mode != FlightMode::Docked)
                 .then_some(notice::Placement::default()),
             view: world.flight_view(),
-            enron: world.enron_guidance().or_else(|| world.glass_guidance()),
+            enron: world
+                .expedition_guidance()
+                .or_else(|| world.enron_guidance())
+                .or_else(|| world.glass_guidance()),
             feeder: world.selected_work_target().and_then(|work| match work.id {
                 WorkTargetId::Feeder(id) => Some((id.role, world.feeder_meter(id.role)?)),
                 _ => None,

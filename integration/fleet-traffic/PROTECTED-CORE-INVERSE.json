@@ -3,7 +3,7 @@
   "files": {
     "flight.rs": {
       "beforeSHA256": "70579fe940824fc8a699a74c5c1c0d699da070abd08253456225f9bf8dd3307c",
-      "afterSHA256": "909b2ac1573adee717a1b2f073c9cbae7c32aa417b5577d4139f6b520d06b830",
+      "afterSHA256": "80b511da34311546c53d30a27b3d7c1a4a48f86f156e0776c48823b989c4e490",
       "hunks": [
         {
           "offset": 427,
@@ -16,54 +16,74 @@
           "after": "pub use fleet::FleetAccess;\n"
         },
         {
-          "offset": 5462,
+          "offset": 5173,
+          "before": "",
+          "after": "mod outer;\npub use outer::{CampaignReview, ExpeditionPort};\n"
+        },
+        {
+          "offset": 5522,
           "before": "",
           "after": "pub use glass_meridian::case::{GlassDesk, GlassReview, LedgerRelease, scene::GlassBody};\npub use glass_meridian::clocks::{ClockBeacon, ClockId, ClockLineage};\n"
         },
         {
-          "offset": 6244,
+          "offset": 6304,
           "before": "    CustodianFuelPurchase, InductionAction, InductionReview,\n",
           "after": "    CharterPolicy, CustodianFuelPurchase, ExchangeAction, InductionAction, InductionReview,\n    Operator,\n"
         },
         {
-          "offset": 10459,
+          "offset": 10519,
           "before": "",
-          "after": "    glass_case: Box<glass_meridian::case::Case>,\n    glass_hits: glass_meridian::clocks::impacts::Hits,\n    glass_readings: Box<glass_meridian::clocks::readings::Readings>,\n"
+          "after": "    outer: Box<outer::Log>,\n    glass_case: Box<glass_meridian::case::Case>,\n    glass_hits: glass_meridian::clocks::impacts::Hits,\n    glass_readings: Box<glass_meridian::clocks::readings::Readings>,\n"
         },
         {
-          "offset": 13664,
+          "offset": 13752,
           "before": "",
-          "after": "            glass_case: Default::default(),\n            glass_hits: Default::default(),\n            glass_readings: Default::default(),\n"
+          "after": "            outer: Default::default(),\n            glass_case: Default::default(),\n            glass_hits: Default::default(),\n            glass_readings: Default::default(),\n"
         },
         {
-          "offset": 31095,
+          "offset": 18034,
+          "before": "        world.navigation_catalogue = Some(OriginalNavigation::bundled()?);\n",
+          "after": "        world.navigation_catalogue = Some(OriginalNavigation::world()?);\n"
+        },
+        {
+          "offset": 22284,
+          "before": "",
+          "after": "        if target.galaxy != origin.galaxy\n            && (!self.galactic_drive_ready() || target != origin.next_galaxy())\n        {\n            return Err(NavigationError::UnknownSystem);\n        }\n"
+        },
+        {
+          "offset": 31418,
           "before": "",
           "after": "        let utility_start = self.enron_sample();\n"
         },
         {
-          "offset": 31458,
+          "offset": 31781,
           "before": "",
           "after": "        let clock = self.glass_clock_opening();\n        let face = self.glass_open();\n"
         },
         {
-          "offset": 32043,
+          "offset": 32366,
           "before": "",
           "after": "            self.advance_enron(utility_start);\n"
         },
         {
-          "offset": 32841,
+          "offset": 33164,
           "before": "",
-          "after": "            self.advance_glass_clock(clock);\n            self.advance_glass(face, input);\n"
+          "after": "            self.advance_glass_clock(clock);\n            self.advance_glass(face, input);\n            self.advance_escort();\n"
         },
         {
-          "offset": 55656,
+          "offset": 56014,
           "before": "        self.observe_enlirin_ark();\n        self.advance_ark_drive();\n        self.advance_ark_opening();\n        self.advance_ark_motion();\n        self.try_ark_arrival();\n        self.advance_ark_berth();\n        self.try_ark_fuel_purchase();\n        self.try_ark_relaunch();\n        self.advance_ark_egress();\n",
           "after": "        if !self.wayfarer_ark_destroyed() {\n            self.observe_enlirin_ark();\n            self.advance_ark_drive();\n            self.advance_ark_opening();\n            self.advance_ark_motion();\n            self.try_ark_arrival();\n            self.advance_ark_berth();\n            self.try_ark_fuel_purchase();\n            self.try_ark_relaunch();\n            self.advance_ark_egress();\n        }\n"
         },
         {
-          "offset": 56101,
+          "offset": 56459,
           "before": "        self.sample_cevilis_recorder(motion);\n        self.advance_rescue_flight();\n",
           "after": "        if !self.wayfarer_launch_lost() {\n            self.sample_cevilis_recorder(motion);\n            self.advance_rescue_flight();\n        }\n"
+        },
+        {
+          "offset": 57768,
+          "before": "",
+          "after": "            if self\n                .jump_journal\n                .crossings()\n                .last()\n                .is_some_and(|(_, _, revision, _)| {\n                    self.commander_account\n                        .as_ref()\n                        .is_some_and(|a| a.revision() == revision)\n                })\n            {\n                self.commander_account\n                    .as_mut()\n                    .ok_or(StepError::NonFiniteState)?\n                    .restore_galactic_tank();\n            }\n"
         }
       ]
     },
@@ -118,12 +138,12 @@
     },
     "flight/emp/tests.rs": {
       "beforeSHA256": "a56efca27093ba62c52a1f61ede86b429e39a65ada6aefbdad4c225bc4a1c022",
-      "afterSHA256": "96c364f3184fd7e2ea8549072665bcf626bf9fdb7dc46f586d83c61aa24c94d0",
+      "afterSHA256": "bffe7bdcd00e9fe6739704dd6e899d5c6be2c4657c33ac7861d277a8986eef61",
       "hunks": [
         {
           "offset": 24194,
           "before": "",
-          "after": "        glass_readings: w.glass_readings.clone(),\n        glass_case: w.glass_case.clone(),\n        glass_hits: w.glass_hits.clone(),\n"
+          "after": "        glass_readings: w.glass_readings.clone(),\n        outer: w.outer.clone(),\n        glass_case: w.glass_case.clone(),\n        glass_hits: w.glass_hits.clone(),\n"
         }
       ]
     },
@@ -208,7 +228,7 @@
     },
     "flight/modular.rs": {
       "beforeSHA256": "d824010b6d30d670d32b2e191a5d359a5965fa05c7b9c0c9983fe7fa47623a79",
-      "afterSHA256": "eeae52e7512e08b1a1088f6533dab751f190012291091d1c07f449d21813d0a5",
+      "afterSHA256": "2b1c6d4481353be8f70a8fd238cef46da5843f062624043c2cd8047d1dd483a8",
       "hunks": [
         {
           "offset": 801,
@@ -216,9 +236,14 @@
           "after": "pub(super) mod laser_slots;\n"
         },
         {
-          "offset": 53643,
+          "offset": 53650,
           "before": "",
-          "after": "    }\n\n    pub(super) fn fleet_records(&self) -> std::collections::BTreeSet<&'static str> {\n        self.events\n            .iter()\n            .filter_map(|e| match e.action {\n                ModuleAction::Dispatch(DispatchAction::Collect(_)) => Some(\"G01\"),\n                ModuleAction::Bonded(BondedAction::Accept(_)) => Some(\"G03\"),\n                ModuleAction::Passenger(PassengerAction::Board) => Some(\"G04\"),\n                ModuleAction::OrbitalOutlook(PassengerAction::Board) => Some(\"G05\"),\n                ModuleAction::Rescue(RescueAction::Accept) => Some(\"G08\"),\n                ModuleAction::OrbitalEvacuation(PassengerAction::Board) => Some(\"G14\"),\n                _ => None,\n            })\n            .collect()\n"
+          "after": "    pub(super) fn fleet_records(&self) -> std::collections::BTreeSet<&'static str> {\n        self.events\n            .iter()\n            .filter_map(|e| match e.action {\n                ModuleAction::Dispatch(DispatchAction::Collect(_)) => Some(\"G01\"),\n                ModuleAction::Bonded(BondedAction::Accept(_)) => Some(\"G03\"),\n                ModuleAction::Passenger(PassengerAction::Board) => Some(\"G04\"),\n                ModuleAction::OrbitalOutlook(PassengerAction::Board) => Some(\"G05\"),\n                ModuleAction::Rescue(RescueAction::Accept) => Some(\"G08\"),\n                ModuleAction::OrbitalEvacuation(PassengerAction::Board) => Some(\"G14\"),\n                _ => None,\n            })\n            .collect()\n    }\n\n"
+        },
+        {
+          "offset": 80308,
+          "before": "",
+          "after": "    }\n    pub(super) fn outer_scanner(&self, owner: u64, tick: u64, visit: u64) -> Option<OwnedModule> {\n        self.ledger_at(owner, tick, visit)?\n            .fitted(ModuleSlot::Targeting)\n"
         }
       ]
     },
@@ -246,7 +271,7 @@
     },
     "flight/persistence.rs": {
       "beforeSHA256": "a02ccd78e11b29b38efecadc6cb224d2bd184c4a7433a0f0dc53fa2da780f46f",
-      "afterSHA256": "d59043bb0fae1cca4f231a29460eb644c43374fbb46da3e3abe7af995766e5ae",
+      "afterSHA256": "9111009bb2c33b0240384958b84f73083d8cf16310cfe3e0ccae0418a3b52343",
       "hunks": [
         {
           "offset": 671,
@@ -299,117 +324,137 @@
           "after": "    fn glass_save_tag(&self) -> &'static [u8; 8] {\n        if self.glass_case.has_evidence() {\n            CASE_EXTENSION\n        } else if self.glass_hits.is_empty() && self.glass_readings.is_empty() {\n            GLASS_EXTENSION\n        } else {\n            CLOCK_EXTENSION\n        }\n    }\n"
         },
         {
-          "offset": 32154,
+          "offset": 32103,
+          "before": "",
+          "after": "        self.outer.encode(&mut w);\n"
+        },
+        {
+          "offset": 32189,
           "before": "        self.encode_charter_extensions(&mut w, paired);\n",
           "after": "        self.encode_charter_extensions(&mut w, paired)?;\n"
         },
         {
-          "offset": 32532,
+          "offset": 32567,
           "before": "    fn encode_saved_header(&self, w: &mut Writer, paired: bool) {\n        let induction_stage = [\n",
           "after": "    fn induction_tag(&self) -> &'static [u8; 8] {\n        [\n            (self.c08.exchange.started(), INDUCTION_EXCHANGE),\n"
         },
         {
-          "offset": 34063,
+          "offset": 34098,
           "before": "        .unwrap_or(MAGIC);\n",
           "after": "        .unwrap_or(MAGIC)\n    }\n    fn encode_saved_header(&self, w: &mut Writer, paired: bool) {\n        let induction_stage = if self.c08.losses.started() {\n            INDUCTION_DAMAGE\n        } else {\n            self.induction_tag()\n        };\n"
         },
         {
-          "offset": 35062,
+          "offset": 35097,
           "before": "            w.bytes.extend(GLASS_EXTENSION);\n",
           "after": "            w.bytes.extend(self.glass_save_tag());\n"
         },
         {
-          "offset": 36391,
+          "offset": 36426,
           "before": "    fn encode_charter_extensions(&self, w: &mut Writer, paired: bool) {\n",
           "after": "    fn encode_charter_extensions(&self, w: &mut Writer, paired: bool) -> Result<(), SaveError> {\n"
         },
         {
-          "offset": 37004,
+          "offset": 37039,
           "before": "            w.bytes.extend(GLASS_EXTENSION);\n",
           "after": "            w.bytes.extend(self.glass_save_tag());\n"
         },
         {
-          "offset": 37089,
+          "offset": 37124,
           "before": "",
           "after": "            if self.glass_save_tag() != GLASS_EXTENSION {\n                self.glass_hits.encode(w);\n                self.glass_readings.encode(w);\n                if self.glass_case.has_evidence() {\n                    self.glass_case.encode(w)?;\n                }\n            }\n"
         },
         {
-          "offset": 37838,
+          "offset": 37873,
           "before": "",
           "after": "        Ok(())\n"
         },
         {
-          "offset": 39938,
+          "offset": 39973,
           "before": "",
           "after": "        if self.c08.losses.started() {\n            w.bytes.extend(self.induction_tag());\n            self.c08.losses.encode(w)?;\n        }\n"
         },
         {
-          "offset": 40373,
+          "offset": 40408,
           "before": "",
           "after": "        self.encode_ark_history(w)\n    }\n    pub(super) fn archive_ark(&self) -> Result<Vec<u8>, SaveError> {\n        let mut w = Writer::new();\n        w.bytes.extend(self.induction_tag());\n        self.encode_ark_history(&mut w)?;\n        Ok(w.bytes)\n    }\n    fn encode_ark_history(&self, w: &mut Writer) -> Result<(), SaveError> {\n"
         },
         {
-          "offset": 42984,
+          "offset": 43019,
           "before": "",
           "after": "                if self.c08.exchange.started() {\n                    self.c08.exchange.encode(w);\n                }\n"
         },
         {
-          "offset": 47501,
+          "offset": 47536,
           "before": "",
           "after": "        // Historical fuel at the charter audit includes the restored solar receipts.\n        if candidate.c08.exchange.started() {\n            candidate.c08.exchange.validate(&candidate)?;\n        }\n"
         },
         {
-          "offset": 50901,
-          "before": "",
-          "after": "            glass_case: Default::default(),\n            glass_hits: Default::default(),\n            glass_readings: Default::default(),\n"
+          "offset": 50683,
+          "before": "                OriginalNavigation::bundled().map_err(|_| SaveError::ContentMismatch)?,\n",
+          "after": "                OriginalNavigation::world().map_err(|_| SaveError::ContentMismatch)?,\n"
         },
         {
-          "offset": 55577,
+          "offset": 50934,
+          "before": "",
+          "after": "            outer: Default::default(),\n            glass_case: Default::default(),\n            glass_hits: Default::default(),\n            glass_readings: Default::default(),\n"
+        },
+        {
+          "offset": 53690,
+          "before": "",
+          "after": "        candidate.outer = Box::new(super::outer::Log::decode(r)?);\n"
+        },
+        {
+          "offset": 55716,
           "before": "        if layout.has_glass {\n            if tag != Some(*GLASS_EXTENSION) {\n",
           "after": "        if let Some(glass_tag) = layout.glass_tag {\n            if tag != Some(glass_tag) {\n"
         },
         {
-          "offset": 55826,
+          "offset": 55965,
           "before": "",
           "after": "            if glass_tag != *GLASS_EXTENSION {\n                self.glass_hits = super::glass_meridian::clocks::impacts::Hits::decode(r)?;\n                *self.glass_readings =\n                    super::glass_meridian::clocks::readings::Readings::decode(r)?;\n                if glass_tag == *CASE_EXTENSION {\n                    *self.glass_case = super::glass_meridian::case::Case::decode(r, self)?;\n                }\n                if *self.glass_save_tag() != glass_tag {\n                    return Err(SaveError::InvalidEncoding);\n                }\n            }\n"
         },
         {
-          "offset": 60838,
+          "offset": 60977,
           "before": "",
           "after": "        let stage = if stage == InductionStage::Damage {\n            let actual = induction_stage(&r.fixed::<8>()?)\n                .filter(|s| *s >= InductionStage::Ark && *s < InductionStage::Damage)\n                .ok_or(SaveError::InvalidState(\"C08 damage stage\"))?;\n            self.c08.losses = c08::loss::Losses::decode(r)?;\n            actual\n        } else {\n            stage\n        };\n"
         },
         {
-          "offset": 61695,
+          "offset": 61834,
           "before": "",
           "after": "        if self.c08.losses.reserve() {\n            let invalid = SaveError::InvalidState(\"C08 retired ark\");\n            let mut active = std::mem::take(&mut self.c08);\n            let mut old = Reader::new(&active.losses.retired);\n            let previous = induction_stage(&old.fixed::<8>()?)\n                .filter(|s| *s >= InductionStage::ArkBody && *s <= InductionStage::Onward)\n                .ok_or(invalid)?;\n            self.c08.seed_key = active.seed_key;\n            self.c08.losses = active.losses.original();\n            self.decode_ark_history(&mut old, previous)?;\n            if !old.finished() || !self.wayfarer_ark_destroyed() {\n                return Err(invalid);\n            }\n            let ark = self.c08.ark.as_ref().ok_or(invalid)?;\n            ark.validate(active.seed_key.ok_or(invalid)?, self)?;\n            self.c08.ark_body.ok_or(invalid)?.validate(ark, self)?;\n            self.validate_active_ark_leg()?;\n            self.validate_induction_hits(true)?;\n            active.losses.refund = self\n                .wayfarer_ark_fuel_purchase()\n                .map_or(10_000, |p| p.escrow_after);\n            self.c08 = active;\n        }\n        self.decode_ark_history(r, stage)\n    }\n    fn decode_ark_history(\n        &mut self,\n        r: &mut Reader<'_>,\n        stage: InductionStage,\n    ) -> Result<(), SaveError> {\n        use super::c08_induction as c08;\n"
         },
         {
-          "offset": 65976,
+          "offset": 66115,
           "before": "",
           "after": "            if stage >= InductionStage::Exchange {\n                self.decode_exchange(r)?;\n            }\n"
         },
         {
-          "offset": 68250,
+          "offset": 68389,
           "before": "",
-          "after": "        self.glass_hits.validate(self)?;\n        self.glass_readings.validate(self)?;\n        self.glass_case.validate(self)?;\n"
+          "after": "        self.glass_hits.validate(self)?;\n        self.glass_readings.validate(self)?;\n        self.glass_case.validate(self)?;\n        self.outer.validate(self)?;\n"
         },
         {
-          "offset": 72996,
+          "offset": 73171,
           "before": "                + self.c08.active_tonnes(),\n",
-          "after": "                + self.c08.active_tonnes()\n                + self.glass_case.tonnes(),\n"
+          "after": "                + self.c08.active_tonnes()\n                + self.outer.tonnes()\n                + self.glass_case.tonnes(),\n"
         },
         {
-          "offset": 77180,
+          "offset": 75288,
+          "before": "                    .checked_add(ammunition.paid)\n",
+          "after": "                    .checked_add(ammunition.paid + self.outer.spent())\n"
+        },
+        {
+          "offset": 77414,
           "before": "                        revisions.checked_add(self.c08.mass_events().count() as u64)\n",
-          "after": "                        revisions.checked_add(\n                            self.c08.account_events().count() as u64\n                                + self.glass_case.account_events().count() as u64,\n                        )\n"
+          "after": "                        revisions.checked_add(\n                            self.c08.account_events().count() as u64\n                                + self.outer.events().count() as u64\n                                + self.glass_case.account_events().count() as u64,\n                        )\n"
         },
         {
-          "offset": 77608,
+          "offset": 77911,
           "before": "                        self.cold_chain.income()\n",
-          "after": "                        self.c08.exchange.reward()\n                            + self.glass_case.reward()\n                            + self.cold_chain.income()\n"
+          "after": "                        self.c08.exchange.reward()\n                            + self.outer.reward()\n                            + self.glass_case.reward()\n                            + self.cold_chain.income()\n"
         },
         {
-          "offset": 85561,
+          "offset": 85914,
           "before": "",
           "after": "        if self.c08.losses.reserve() {\n            self.validate_replacement()?;\n        }\n        self.validate_induction_hits(false)?;\n"
         }
@@ -561,49 +606,199 @@
     },
     "flight/xyzzy.rs": {
       "beforeSHA256": "71a3e7578720673999d2f0fe24778e73065f476090112c5d59a28def87b7ebbc",
-      "afterSHA256": "eec97cc789e5c67ac86eb3b9450b5c9e7837a75c62e6fab44f313a974e83f0c2",
+      "afterSHA256": "901d7e4c240e48e4175398be83d5b277642d7126bfd176998803fc09a7a46f90",
       "hunks": [
         {
-          "offset": 24263,
+          "offset": 21327,
+          "before": "        self.validate_account_prefix(world, account, commerce)?;\n",
+          "after": "        terms.fuel_supplied += self.validate_account_prefix(world, account, commerce)?;\n"
+        },
+        {
+          "offset": 24286,
           "before": "",
-          "after": "            && self.glass_case.tonnes() == 0\n"
+          "after": "            && self.outer.tonnes() == 0\n            && self.glass_case.tonnes() == 0\n"
         }
       ]
     },
     "flight/xyzzy/history.rs": {
       "beforeSHA256": "f8a83c15c5d4d29f8fcfdfca05d0f7ae37ec2f20227a6b511c168cd008744e1e",
-      "afterSHA256": "c2972510087a7c7c819b766963b3087afb2965086115891ca20b4be83e7b7f8e",
+      "afterSHA256": "dd819964a15d5ec5a7ef7730741ba185cd20254ee56f3b9181f06fd0d726faa6",
       "hunks": [
         {
-          "offset": 4401,
+          "offset": 707,
           "before": "",
-          "after": "        events.extend(world.glass_case.account_events());\n"
+          "after": "    Galactic,\n"
         },
         {
-          "offset": 6323,
+          "offset": 2105,
+          "before": "    ) -> Result<(), SaveError> {\n",
+          "after": "    ) -> Result<u128, SaveError> {\n        let mut supplied = 0;\n"
+        },
+        {
+          "offset": 4447,
+          "before": "",
+          "after": "        events.extend(world.glass_case.account_events());\n        events.extend(world.outer.events());\n"
+        },
+        {
+          "offset": 6335,
+          "before": "",
+          "after": "            if matches!(event.effect, AccountEffect::Galactic) {\n                supplied += u128::from(prefix.capacity - prefix.fuel);\n            }\n"
+        },
+        {
+          "offset": 6564,
           "before": "",
           "after": "            if !world\n                .c08\n                .exchange\n                .accepts_balance(event.revision, prefix.cash)\n            {\n                return Err(INVALID);\n            }\n"
+        },
+        {
+          "offset": 7308,
+          "before": "        Ok(())\n",
+          "after": "        Ok(supplied)\n"
+        },
+        {
+          "offset": 9949,
+          "before": "",
+          "after": "            AccountEffect::Galactic => fuel = capacity,\n"
+        }
+      ]
+    },
+    "freight/g02.rs": {
+      "beforeSHA256": "c58d9a35865e6394bb790e87e288978664f675ac1294800f69001f077ca718ab",
+      "afterSHA256": "c4d59ac15da977f693c6aaa13889376a1911fbfdc7c07277037fd3ef27ba6ff7",
+      "hunks": [
+        {
+          "offset": 9422,
+          "before": "",
+          "after": "    pub(crate) fn restore_galactic_tank(&mut self) {\n        self.data.fuel_tenths = self.fuel_capacity();\n    }\n    pub(crate) fn pay_drive(&mut self, price: u32) -> Option<()> {\n        self.data.credits = self.data.credits.checked_sub(price)?;\n        Some(())\n    }\n"
         }
       ]
     },
     "lib.rs": {
       "beforeSHA256": "1b54fa598ddfa7b7c7b33385e6ed191065d4280922e919838c033e7b653671d4",
-      "afterSHA256": "1a4b22a35135f0ba66c156e4bf31673713a3d0974fbf3602c3f6a533a0dfcd05",
+      "afterSHA256": "683bcfd96013efd7a714775dc461bef8a55287aaad911e1d7da92303c4e640df",
       "hunks": [
         {
           "offset": 3019,
           "before": "",
-          "after": "pub use flight::FleetAccess;\n"
+          "after": "pub use flight::{CampaignReview, ExpeditionPort, FleetAccess};\n"
         },
         {
-          "offset": 4058,
+          "offset": 4092,
           "before": "    CustodianFuelPurchase, InductionAction, InductionReview,\n",
           "after": "    CharterPolicy, CustodianFuelPurchase, ExchangeAction, InductionAction, InductionReview,\n    Operator,\n"
         },
         {
-          "offset": 6148,
+          "offset": 6182,
           "before": "pub use flight::GlassMeridianReview;\n",
           "after": "pub use flight::{\n    ClockBeacon, ClockId, ClockLineage, GlassBody, GlassDesk, GlassMeridianReview, GlassReview,\n    LedgerRelease,\n};\n"
+        }
+      ]
+    },
+    "navigation.rs": {
+      "beforeSHA256": "7733347e0147adc8e20b00334f969bd1b4de5a0882b236064e37dcd446d795cb",
+      "afterSHA256": "eb1f0ff287e85f4c6a1af849e8048d2e6cbcb83904582e7fff0a3765c2aa8fc2",
+      "hunks": [
+        {
+          "offset": 4012,
+          "before": "",
+          "after": "    pub fn next_galaxy(self) -> Self {\n        Self {\n            galaxy: self.galaxy.wrapping_add(1) % 8,\n            ..self\n        }\n    }\n"
+        },
+        {
+          "offset": 8486,
+          "before": "",
+          "after": "    world: bool,\n"
+        },
+        {
+          "offset": 10799,
+          "before": "        Ok(Self { galaxy, systems })\n",
+          "after": "        Ok(Self {\n            galaxy,\n            systems,\n            world: false,\n        })\n    }\n    pub(crate) fn world() -> Result<Self, NavigationError> {\n        let mut catalog = Self::bundled()?;\n        catalog.world = true;\n        Ok(catalog)\n    }\n    pub(crate) fn travel_distance(\n        &self,\n        from: SystemId,\n        to: SystemId,\n    ) -> Result<f64, NavigationError> {\n        if self.world && from.next_galaxy() == to && from.galaxy < 8 && from.system < 256 {\n            return Ok(0.);\n        }\n        self.distance_ly(from, to)\n"
+        },
+        {
+          "offset": 11490,
+          "before": "",
+          "after": "            if self.world && id.galaxy < 8 {\n                static OTHER: [std::sync::OnceLock<Result<OriginalNavigation, NavigationError>>;\n                    8] = [const { std::sync::OnceLock::new() }; 8];\n                return OTHER[id.galaxy as usize]\n                    .get_or_init(|| Self::for_galaxy(id.galaxy))\n                    .as_ref()\n                    .map_err(|_| NavigationError::InvalidCatalogue)?\n                    .system(id);\n            }\n"
+        },
+        {
+          "offset": 12362,
+          "before": "",
+          "after": "        if from.galaxy != to.galaxy {\n            return Err(NavigationError::UnknownSystem);\n        }\n"
+        },
+        {
+          "offset": 23362,
+          "before": "        let distance = catalogue.distance_ly(self.system, target)?;\n",
+          "after": "        let distance = catalogue.travel_distance(self.system, target)?;\n"
+        }
+      ]
+    },
+    "navigation/journal.rs": {
+      "beforeSHA256": "ddd9de79b8a3f9eb2891e9e28e9a6e85c2d62953f5b24fd7222445018b4bebae",
+      "afterSHA256": "e0324a2b1bc7cfe55300e0d06c32848d5b72c8f9c8588027dd249b50823b1a35",
+      "hunks": [
+        {
+          "offset": 8525,
+          "before": "                let distance = catalogue.distance_ly(leg.source, leg.destination).ok()?;\n",
+          "after": "                let distance = catalogue\n                    .travel_distance(leg.source, leg.destination)\n                    .ok()?;\n"
+        },
+        {
+          "offset": 14751,
+          "before": "",
+          "after": "    pub(crate) fn crossings(&self) -> impl Iterator<Item = (SystemId, u64, u64, u64)> + '_ {\n        self.legs\n            .iter()\n            .filter(|l| l.source.galaxy != l.destination.galaxy)\n            .map(|l| (l.source, l.source_visit, l.account_revision, l.arrival_tick))\n    }\n"
+        },
+        {
+          "offset": 15255,
+          "before": "                effect: crate::flight::AccountEffect::Jump(leg.debit),\n",
+          "after": "                effect: if leg.source.galaxy != leg.destination.galaxy {\n                    crate::flight::AccountEffect::Galactic\n                } else {\n                    crate::flight::AccountEffect::Jump(leg.debit)\n                },\n"
+        },
+        {
+          "offset": 21909,
+          "before": "                .distance_ly(leg.source, leg.destination)\n",
+          "after": "                .travel_distance(leg.source, leg.destination)\n"
+        },
+        {
+          "offset": 23269,
+          "before": "                || distance <= 0.0\n",
+          "after": "                || (distance <= 0.0 && leg.source.galaxy == leg.destination.galaxy)\n"
+        },
+        {
+          "offset": 25725,
+          "before": "                    .distance_ly(start.source, start.destination)\n",
+          "after": "                    .travel_distance(start.source, start.destination)\n"
+        }
+      ]
+    },
+    "navigation/persistence.rs": {
+      "beforeSHA256": "9970da1bf7b549b375ae738473ae0d8741d40c182151502a6c7716bc4a3c34a8",
+      "afterSHA256": "bd1c46ed5888587185b18fd85d34c640ca249a3c8886765697d94ad26ab4356d",
+      "hunks": [
+        {
+          "offset": 4846,
+          "before": "                    .distance_ly(pending.source, pending.destination)\n",
+          "after": "                    .travel_distance(pending.source, pending.destination)\n"
+        },
+        {
+          "offset": 6511,
+          "before": "            || self.completed_jumps > 0 && self.fuel_spent < self.completed_jumps\n",
+          "after": "\n"
+        },
+        {
+          "offset": 8057,
+          "before": "                .distance_ly(p.source, p.destination)\n",
+          "after": "                .travel_distance(p.source, p.destination)\n"
+        },
+        {
+          "offset": 8479,
+          "before": "                || distance <= 0.0\n",
+          "after": "                || (distance <= 0.0 && p.source.galaxy == p.destination.galaxy)\n"
+        }
+      ]
+    },
+    "save.rs": {
+      "beforeSHA256": "d6b7e5a51cd0044a1b48985b00f8804fc4432b0d49a744572f82c89c20e74f7e",
+      "afterSHA256": "09638e745751feb34ea0a49add9b74c85484547aa9457840bb9615852888a63c",
+      "hunks": [
+        {
+          "offset": 4501,
+          "before": "",
+          "after": "    pub(crate) fn starts(&self, tag: &[u8]) -> bool {\n        self.bytes[self.offset..].starts_with(tag)\n    }\n"
         }
       ]
     },
@@ -623,14 +818,25 @@
         }
       ]
     },
+    "station_services.rs": {
+      "beforeSHA256": "16fbfd242a855ce35ebeb151f8e76f48b1a6cad6c8682755a7332a6fdbce2327",
+      "afterSHA256": "57010ddc3165ef011a7cd6fe2f704b28122f2e4a2c0c0743def0e29dc5af6923",
+      "hunks": [
+        {
+          "offset": 7166,
+          "before": "        (0, 164) | (1, 27 | 34 | 113 | 120 | 182)\n",
+          "after": "        (0, 128 | 164 | 167) | (1..=7, 0..=255)\n"
+        }
+      ]
+    },
     "station_services/history.rs": {
       "beforeSHA256": "22bf6c05ab93f098c4b9797a30fa0d5c8964bfe9dc222f6bb019ba92e715e9e1",
-      "afterSHA256": "e583f9e149da071987b8554a95a2ea1ff9d65c44adaa73c981a06599eda0e937",
+      "afterSHA256": "4bcffdec448e56a749b054029cf3fa7cfbdbf0c07df6bde61dc5bc46bd580667",
       "hunks": [
         {
           "offset": 716,
           "before": "",
-          "after": "    pub(crate) fn transactions_through(&self, revision: u64) -> u64 {\n        self.receipts.partition_point(|r| r.revision <= revision) as u64\n    }\n\n"
+          "after": "    pub(crate) fn transactions_through(&self, revision: u64) -> u64 {\n        self.receipts.partition_point(|r| r.revision <= revision) as u64\n    }\n\n    pub(crate) fn sales_through(&self, rev: u64) -> usize {\n        self.receipts\n            .iter()\n            .filter(|r| {\n                r.revision <= rev\n                    && matches!(\n                        r.event,\n                        Event::SoldFood { .. } | Event::SoldCommodity { .. }\n                    )\n            })\n            .count()\n    }\n"
         }
       ]
     },

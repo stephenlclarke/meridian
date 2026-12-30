@@ -661,6 +661,7 @@ fn actual_secret_base_release_spends_once_drains_shield_and_preserves_hull_cargo
         discovery: w.discovery.clone(),
         glass_meridian: w.glass_meridian,
         glass_readings: w.glass_readings.clone(),
+        outer: w.outer.clone(),
         glass_case: w.glass_case.clone(),
         glass_hits: w.glass_hits.clone(),
         targeting: w.targeting.clone(),

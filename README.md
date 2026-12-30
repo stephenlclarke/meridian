@@ -124,6 +124,7 @@ These controls describe the current source build. In a downloaded preview, press
 
 | Key | Action |
 | --- | --- |
+| `F6` | Open [Expeditions](docs/EXPEDITIONS.md) for galactic travel and C02 to C07. Select with the arrows and confirm with `Enter`. |
 | `Shift+J` | Open the Unwritten Route clue journal. |
 | `W` in Commander Details | Review the [Wayfarer Exchange](docs/WAYFARER-INDUCTION-PORTS.md) at the current berth. Use Left or Right to choose a charter and `Enter` to confirm. |
 | `V` in Commander Details | Review [The Glass Meridian](docs/GLASS-MERIDIAN.md) with Venn at Avenor or Sorel at Enmadan. Use `Enter` to confirm. |

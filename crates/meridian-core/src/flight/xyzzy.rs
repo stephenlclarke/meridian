@@ -573,7 +573,7 @@ impl State {
                 return Err(INVALID);
             }
         }
-        self.validate_account_prefix(world, account, commerce)?;
+        terms.fuel_supplied += self.validate_account_prefix(world, account, commerce)?;
         Ok(terms)
     }
     pub(super) fn encode(&self, w: &mut Writer) {
@@ -658,6 +658,7 @@ impl World {
             && self.pell_tonnes() == 0
             && self.isolation_cargo() == 0
             && self.c08.active_tonnes() == 0
+            && self.outer.tonnes() == 0
             && self.glass_case.tonnes() == 0
             && self.navigation_trade.occupancy().1 == 0
             && self

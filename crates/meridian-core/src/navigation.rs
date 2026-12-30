@@ -108,6 +108,12 @@ pub struct SystemId {
     pub system: u16,
 }
 impl SystemId {
+    pub fn next_galaxy(self) -> Self {
+        Self {
+            galaxy: self.galaxy.wrapping_add(1) % 8,
+            ..self
+        }
+    }
     pub const ORVIA: Self = Self {
         galaxy: 0,
         system: 128,
@@ -266,6 +272,7 @@ impl std::error::Error for NavigationError {}
 pub struct OriginalNavigation {
     galaxy: u8,
     systems: Vec<OriginalSystem>,
+    world: bool,
 }
 impl OriginalNavigation {
     pub fn bundled() -> Result<Self, NavigationError> {
@@ -324,10 +331,38 @@ impl OriginalNavigation {
         if offset != bytes.len() {
             return Err(NavigationError::InvalidCatalogue);
         }
-        Ok(Self { galaxy, systems })
+        Ok(Self {
+            galaxy,
+            systems,
+            world: false,
+        })
+    }
+    pub(crate) fn world() -> Result<Self, NavigationError> {
+        let mut catalog = Self::bundled()?;
+        catalog.world = true;
+        Ok(catalog)
+    }
+    pub(crate) fn travel_distance(
+        &self,
+        from: SystemId,
+        to: SystemId,
+    ) -> Result<f64, NavigationError> {
+        if self.world && from.next_galaxy() == to && from.galaxy < 8 && from.system < 256 {
+            return Ok(0.);
+        }
+        self.distance_ly(from, to)
     }
     pub fn system(&self, id: SystemId) -> Result<OriginalSystem, NavigationError> {
         if id.galaxy != self.galaxy {
+            if self.world && id.galaxy < 8 {
+                static OTHER: [std::sync::OnceLock<Result<OriginalNavigation, NavigationError>>;
+                    8] = [const { std::sync::OnceLock::new() }; 8];
+                return OTHER[id.galaxy as usize]
+                    .get_or_init(|| Self::for_galaxy(id.galaxy))
+                    .as_ref()
+                    .map_err(|_| NavigationError::InvalidCatalogue)?
+                    .system(id);
+            }
             return Err(NavigationError::UnknownSystem);
         }
         self.systems
@@ -337,6 +372,9 @@ impl OriginalNavigation {
     }
     /// OriginalWorldCatalogue.distanceLY: Cartesian coordinates, no classic anisotropic conversion.
     pub fn distance_ly(&self, from: SystemId, to: SystemId) -> Result<f64, NavigationError> {
+        if from.galaxy != to.galaxy {
+            return Err(NavigationError::UnknownSystem);
+        }
         let a = self.system(from)?;
         let b = self.system(to)?;
         Ok((a.x_ly - b.x_ly).hypot(a.y_ly - b.y_ly))
@@ -697,7 +735,7 @@ impl NavigationState {
         if self.drive.owner != self.owner || self.drive.ship != self.ship {
             return Err(NavigationError::WrongMode);
         }
-        let distance = catalogue.distance_ly(self.system, target)?;
+        let distance = catalogue.travel_distance(self.system, target)?;
         if target == self.system {
             return Err(NavigationError::InvalidDistance);
         }

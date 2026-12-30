@@ -139,6 +139,9 @@ impl<'a> Reader<'a> {
         }
         values.try_into().map_err(|_| SaveError::InvalidEncoding)
     }
+    pub(crate) fn starts(&self, tag: &[u8]) -> bool {
+        self.bytes[self.offset..].starts_with(tag)
+    }
     pub(crate) fn finished(&self) -> bool {
         self.offset == self.bytes.len()
     }

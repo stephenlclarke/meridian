@@ -42,7 +42,9 @@ solar loss cases. Native validation for this change is pending.
 
 ## The Hollow Manifest trade lead
 
-The source candidate shows the Narargan lead on Commander Details after the first committed ordinary sale. The same validated market history supplies the lead after Continue. The [C03 source and acceptance plan](meridian/missions/HOLLOW-MANIFEST.md) records the physical commission and later dependencies. Galaxy 2 navigation and the original Narargan main berth are the immediate blockers to starting the commission. Compiler and native checks for the lead are pending.
+[Expeditions](EXPEDITIONS.md) connects all eight catalogues. A purchased single-use drive advances one galaxy. Ordinary market sales qualify the Narargan and Valrator offers, and two sales qualify Rakenor. Flight and station receipts record the C02 to C07 operations, fitted observations, cargo transfers, escort positions, choices, fees and clues. C01 and C08 retain their own desks.
+
+The Mac core route tests use a scratch commander, ordinary sales and explicit XYZZY financing. They pilot the ship with flight input, select surfaces, dock, save and reopen both branches of each campaign. The desktop callback covers selecting a leg, cancelling and buying the drive, and restoring it from disk. These are automated tests. The original design walkthroughs also describe wider simulation features, such as optional response fleets and separate station populations. The current campaign uses grouped impacts, one local receiving port and mission-specific custody.
 
 ## SH039 Vulture Mk III source and blocked derived candidate
 

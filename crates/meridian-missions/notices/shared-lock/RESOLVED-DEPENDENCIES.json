@@ -17,7 +17,7 @@
       "version": "0.1.0",
       "manifestPath": "crates/meridian-core/Cargo.toml",
       "licenseAsPublished": null,
-      "manifestSHA256": "70dbc55dd4b552c8568800655f694ab4dd1998a8e25b8b95d1863f01df1594e6"
+      "manifestSHA256": "f6cdbcc2d60b787744b0e3c87f2a88eecc2fc481b7d2234a41378e62be807852"
     },
     {
       "name": "meridian-desktop",

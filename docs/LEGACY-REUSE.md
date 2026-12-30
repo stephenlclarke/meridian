@@ -2,6 +2,10 @@
 
 Historical feature contract and author-stage notes. For current delivered behavior, exact validation and open limits, read [implementation status](IMPLEMENTATION-STATUS.md). Earlier UNRUN statements below apply to the original handoff, not the latest delivered source.
 
+## Larvaal drone
+
+C02 uses the MIT-licensed SH125 drone from L337 revision `19a177e66093716928947f7246e0b664e4a6ad07`, `Sources/L337Core/Resources/OriginalFleetShowroomModels/SH125.json`. Its SHA-256 is `8588f0f5d92376d7253a5978413cd7ba3c2444dd51c54d4ba83d0bdb2e4f622b`. The packaged `assets/legacy/Elite-L337-MIT.txt` covers this source.
+
 ## Reference
 
 The initial immutable legacy reference is Elite/L337 commit `a11fe16924d87d06021816f9037952afcbac08db`, tree `68fec574df12ddf74acb14747e0dd6839f478642`. It is a source reference, not a claim of full native qualification. Current Swift qualification and MBA fleet authoring continue separately; later source changes require a deliberate manifest update.

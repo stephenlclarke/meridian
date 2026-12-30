@@ -871,6 +871,7 @@ impl World {
         self.damage.encode(&mut w);
         self.mining.encode(&mut w);
         self.jump_journal.encode(&mut w);
+        self.outer.encode(&mut w);
         self.encode_navigation_extensions(&mut w);
         self.encode_charter_extensions(&mut w, paired)?;
         self.encode_contract_extensions(&mut w)?;
@@ -1358,11 +1359,12 @@ impl World {
             station_data: Some(station_data),
             medusa_preview_fit: None,
             navigation_catalogue: Some(
-                OriginalNavigation::bundled().map_err(|_| SaveError::ContentMismatch)?,
+                OriginalNavigation::world().map_err(|_| SaveError::ContentMismatch)?,
             ),
             navigation: Some(navigation),
             contribution: super::mutual_contribution::State::default(),
             navigation_route: None,
+            outer: Default::default(),
             glass_case: Default::default(),
             glass_hits: Default::default(),
             glass_readings: Default::default(),
@@ -1423,6 +1425,7 @@ impl World {
             .restore_legacy_right_naval(&candidate.traffic, &candidate.missiles)?;
         candidate.mining = crate::mining::State::decode_base(r)?;
         candidate.jump_journal = crate::navigation::JumpJournal::decode(r)?;
+        candidate.outer = Box::new(super::outer::Log::decode(r)?);
         Ok(candidate)
     }
 
@@ -1782,6 +1785,7 @@ impl World {
         self.glass_hits.validate(self)?;
         self.glass_readings.validate(self)?;
         self.glass_case.validate(self)?;
+        self.outer.validate(self)?;
         if let Some(permission) = self.glass_meridian {
             permission.validate(self)?;
         }
@@ -1893,6 +1897,7 @@ impl World {
                 + self.pell_tonnes()
                 + self.isolation_cargo()
                 + self.c08.active_tonnes()
+                + self.outer.tonnes()
                 + self.glass_case.tonnes(),
         )?;
         self.validate_saved_traffic(nav, station, markets, commerce.modular)?;
@@ -1948,7 +1953,7 @@ impl World {
             intakes.len() as u64,
             (
                 (self.contribution.count() * super::mutual_contribution::DONATION_TENTHS)
-                    .checked_add(ammunition.paid)
+                    .checked_add(ammunition.paid + self.outer.spent())
                     .ok_or(SaveError::InvalidState("contribution total"))?
                     .checked_add(modular.paid)
                     .and_then(|paid| paid.checked_add(modular.bonds_paid()))
@@ -1985,6 +1990,7 @@ impl World {
                     .and_then(|revisions| {
                         revisions.checked_add(
                             self.c08.account_events().count() as u64
+                                + self.outer.events().count() as u64
                                 + self.glass_case.account_events().count() as u64,
                         )
                     })
@@ -1994,6 +2000,7 @@ impl World {
                     .0
                     .checked_add(
                         self.c08.exchange.reward()
+                            + self.outer.reward()
                             + self.glass_case.reward()
                             + self.cold_chain.income()
                             + self.seeds.income()

@@ -429,7 +429,7 @@ fn render_commander_details(
             );
             label(
                 f,
-                "Narargan | Galaxy 2 unavailable",
+                "Narargan | Galaxy 2 | F6 Expeditions",
                 16.0,
                 163.0,
                 Ink::White,
@@ -439,7 +439,7 @@ fn render_commander_details(
         if berth.is_some() {
             label(
                 f,
-                "1 Galaxy | 2 System | 3 Showroom | 4 Market | 5 Equipment",
+                "1 Galaxy | 2 System | 3 Showroom | 4 Market | 5 Equipment | F6 Expeditions",
                 16.0,
                 if trade_lead { 181.0 } else { 155.0 },
                 Ink::Cyan,
