@@ -397,7 +397,8 @@ impl World {
             }
             w.bytes.len()
         };
-        let (ordinary, missions) = self.current_budgets()?;
+        let (ordinary, missions) =
+            self.projected_budgets(self.practice, &self.navigation_trade, navigation)?;
         missions.check(crate::save::Mission::Isolation, feeder_growth)?;
         let size = ordinary
             .checked_sub(self.ecm.encoded_len())

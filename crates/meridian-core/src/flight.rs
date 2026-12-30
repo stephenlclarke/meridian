@@ -1373,38 +1373,24 @@ impl World {
         let warrant_growth = self
             .warrant
             .step_growth(previous_route, next_route, next, motion);
-        let capacity = |warrant_growth| {
-            self.check_step_combat_capacity(
-                (next, warrant_growth),
-                navigation,
-                &prepared,
-                traffic.as_ref(),
-                (&damage, &mining, &emp.state, &ecm),
-                navigation_trade.as_ref(),
-            )
-        };
-        if capacity(warrant_growth).is_ok() {
-            self.warrant
+        match self.check_step_combat_capacity(
+            (next, warrant_growth),
+            navigation,
+            &prepared,
+            traffic.as_ref(),
+            (&damage, &mining, &emp.state, &ecm),
+            navigation_trade.as_ref(),
+        ) {
+            Ok(damage::StepCapacity::Ready) => self
+                .warrant
                 .step(previous_route, next_route, next, motion)
-                .map_err(|_| StepError::NonFiniteState)?;
-        } else if allow_npc_fire
-            && prepared.traffic.added_beams_since(&self.traffic)
-            && self.navigation.is_some_and(|nav| {
-                self.damage
-                    .validate_resources(self, nav.dock_sequence())
-                    .is_ok()
-            })
-        {
-            // Like the shot-count limit, the byte limit can prevent automatic
-            // fire. Discard the entire unpublished candidate (including damage)
-            // and check the same tick once more without new NPC beams.
-            return self.try_station_step(opening, motion, entry_contact, false);
-        } else if warrant_growth > 0 {
-            // Ordinary flight may continue after the warrant recorder runs out of space.
-            // The missed tick ends this sighting. Earlier witness history stays intact.
-            capacity(0).map_err(|_| StepError::TickOverflow)?;
-        } else {
-            return Err(StepError::TickOverflow);
+                .map_err(|_| StepError::NonFiniteState)?,
+            Ok(damage::StepCapacity::SkipWarrant) => {}
+            Ok(damage::StepCapacity::RetryWithoutFire) if allow_npc_fire => {
+                // Discard the unpublished hit and its damage together.
+                return self.try_station_step(opening, motion, entry_contact, false);
+            }
+            _ => return Err(StepError::TickOverflow),
         }
         self.commit_station_account(planned_debit, solar_account, completed_leg)?;
         // No fallible operation follows the first account mutation.

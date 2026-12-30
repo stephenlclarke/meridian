@@ -8,6 +8,6 @@
   "kind": "inverse",
   "manifest": "integration/mission-save-budgets/PROTECTED-CORE-INVERSE.json",
   "base": "aa47ace57252d1ab37add9117be6a1da761ef986",
-  "sha256": "2b5c4bd8b4a25bd911fa6c5abd2e0d14fb19dccb01ef6bf5ad66987b88e43981",
+  "sha256": "2e14ab16099d1015d2eb6b20e7d413fc0ce7518ae024f170933dbca6bcb0f503",
   "label": "Independent mission budgets in one commander save"
 }

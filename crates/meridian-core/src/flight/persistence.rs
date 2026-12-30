@@ -551,13 +551,14 @@ impl World {
         self.current_budgets().map(|(ordinary, _)| ordinary)
     }
     pub(super) fn current_budgets(&self) -> Result<(usize, MissionBudget), SaveError> {
-        self.projected_budgets(self.practice, &self.navigation_trade)
+        self.projected_budgets(self.practice, &self.navigation_trade, self.navigation)
     }
 
     pub(super) fn projected_budgets(
         &self,
         practice: Option<practice::Practice>,
         trade: &navigation_trade::State,
+        projected_navigation: Option<NavigationState>,
     ) -> Result<(usize, MissionBudget), SaveError> {
         self.encode_saved_base(
             practice,
@@ -568,6 +569,7 @@ impl World {
                 lesson: trade,
                 ..Commerce::current(self)
             },
+            projected_navigation,
         )
         .map(|(w, ordinary)| (ordinary, w.missions))
     }
@@ -584,12 +586,16 @@ impl World {
         budgets: &mut MissionBudget,
         practice: Option<practice::Practice>,
         trade: &navigation_trade::State,
+        projected_navigation: Option<NavigationState>,
     ) -> Result<(), SaveError> {
         budgets.reserve(Mission::Defensive, self.defensive.remaining_bytes())?;
         budgets.reserve(Mission::Clinic, self.cold_chain.outcome_reserve_bytes())?;
         budgets.reserve(Mission::Seeds, self.seeds.outcome_reserve_bytes())?;
         budgets.reserve(Mission::Warrant, self.warrant.outcome_reserve_bytes())?;
-        budgets.reserve(Mission::Trade, trade.next_journey_save_bytes())?;
+        // On arrival the new journey is already encoded. Only a pending
+        // jump still needs its future receipt reserved.
+        let pending = projected_navigation.is_some_and(|n| n.snapshot(0).travel.is_some());
+        budgets.reserve(Mission::Trade, trade.outcome_reserve_bytes(pending))?;
         budgets.reserve(
             Mission::Practice,
             practice.map_or(0, practice::Practice::arrival_save_growth),
@@ -886,7 +892,8 @@ impl World {
         lesson: &flight_reception::State,
         commerce: &Commerce<'_>,
     ) -> Result<Vec<u8>, SaveError> {
-        let (mut w, _) = self.encode_saved_base(practice, history, trace, lesson, commerce)?;
+        let (mut w, _) =
+            self.encode_saved_base(practice, history, trace, lesson, commerce, self.navigation)?;
         self.encode_solar_extension(&mut w, self.solar.file_limit())?;
         let digest = checksum(&w.bytes);
         w.u64(digest);
@@ -933,6 +940,7 @@ impl World {
         trace: Option<practice::PracticeAttemptId>,
         lesson: &flight_reception::State,
         commerce: &Commerce<'_>,
+        projected_navigation: Option<NavigationState>,
     ) -> Result<(Writer, usize), SaveError> {
         let mut w = Writer::new();
         let paired = self.other_charter.mandate.is_some();
@@ -991,7 +999,12 @@ impl World {
             .ok_or(SaveError::InvalidEncoding)?
             + 8
             + self.pending_arrival_reserve(self.navigation, &self.ecm);
-        self.reserve_mission_outcomes(&mut w.missions, practice, commerce.lesson)?;
+        self.reserve_mission_outcomes(
+            &mut w.missions,
+            practice,
+            commerce.lesson,
+            projected_navigation,
+        )?;
         if ordinary > MAX_SAVE_BYTES {
             return Err(SaveError::TooLarge);
         }
@@ -1096,7 +1109,7 @@ impl World {
 
     fn encode_charter_extensions(&self, w: &mut Writer, paired: bool) -> Result<(), SaveError> {
         if paired {
-            w.bytes.extend(PORTFOLIO_MAGIC);
+            w.mission(Mission::OtherCharter, |w| w.bytes.extend(PORTFOLIO_MAGIC));
             for (id, case) in [
                 (Mission::Charter, &self.charter_inquiry),
                 (Mission::OtherCharter, &self.other_charter),

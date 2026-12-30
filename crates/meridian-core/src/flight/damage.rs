@@ -8,6 +8,7 @@ use std::{
     sync::Arc,
 };
 mod capacity;
+pub(super) use capacity::StepCapacity;
 const INVALID: SaveError = SaveError::InvalidState("player resource replay");
 // Nine encoded bytes per event, admitted against the existing whole-save budget.
 const MAX_EVENTS: usize = MAX_SAVE_BYTES / 9;
@@ -810,7 +811,7 @@ impl State {
         events.sort_by_key(|&(clock, phase, sequence, _)| (clock, phase, sequence));
         Ok(events)
     }
-    /// Check the current pools on restore and before retrying a capacity-limited combat tick.
+    /// Check the current pools on restore.
     pub(super) fn validate_resources(
         &self,
         world: &World,

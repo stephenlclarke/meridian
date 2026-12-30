@@ -1073,3 +1073,64 @@ fn ordinary_fuel_before_plan_and_after_terminal_stays_outside_lesson_cost() {
     assert_eq!(snap(&w).attempts[0], before);
     let _continued = cold(&w);
 }
+
+#[test]
+fn trade_budget_preserves_cancellation_and_consumes_each_pending_journey_once() {
+    fn action(w: &mut World, command: Action) {
+        let tick = w.snapshot().tick;
+        let review = ok(w.review_navigation_trade(command, tick));
+        ok(w.prepare_navigation_trade(review, tick)).commit();
+    }
+    fn start(w: &mut World) {
+        action(w, Action::Accept);
+        action(
+            w,
+            Action::Plan {
+                destination: SystemId::RENAS,
+                commodity: Id::Food,
+            },
+        );
+    }
+    let mut w = commander(6901);
+    for _ in 0..126 {
+        start(&mut w);
+        service(&mut w, Command::BuyFood);
+        action(&mut w, Action::Cancel);
+        service(&mut w, Command::SellFood);
+    }
+    start(&mut w);
+    let mut last = cold(&w);
+    service(&mut last, Command::BuyFood);
+    action(&mut last, Action::Cancel);
+    service(&mut last, Command::SellFood);
+    start(&mut last);
+    let before = ok(last.save_bytes());
+    assert_eq!(
+        last.request_station_service(Command::BuyFood, last.snapshot().tick),
+        Err(MissionError::NavigationTrade(Error::Save(
+            crate::save::SaveError::TooLarge
+        )))
+    );
+    assert_eq!(ok(last.save_bytes()), before);
+    last = cold(&last);
+    confirm(&mut last, Action::Cancel);
+    assert_eq!(snap(&last).reserved_capacity_tonnes, 0);
+
+    // Omit one purchase to leave space for exactly three journeys.
+    action(&mut w, Action::Cancel);
+    start(&mut w);
+    service(&mut w, Command::BuyFood);
+    journey(&mut w, SystemId::RENAS);
+    journey(&mut w, SystemId::AVENOR);
+    ok(w.request_launch(w.snapshot().tick));
+    steps(&mut w, 1);
+    ok(w.request_jump(SystemId::RENAS, w.snapshot().tick));
+    w = cold(&w);
+    let ticks = some(some(w.snapshot().navigation).travel).remaining_ticks;
+    steps(&mut w, ticks as usize);
+    crate::flight::equipment::tests::dock_after_arrival(&mut w);
+    w = cold(&w);
+    assert_eq!(some(snap(&w).attempts.last()).journeys, 3);
+    confirm(&mut w, Action::Cancel);
+    assert_eq!(w.reserved_commodity_quantity(Id::Food), Some(0));
+}
