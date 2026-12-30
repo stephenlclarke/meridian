@@ -5,6 +5,17 @@ use plist::Value as Plist;
 use std::io::{Cursor, Write};
 const ICON: &str = "meridian.icns";
 
+#[cfg(unix)]
+fn icon_mode(plist_mode: u32, same_owner: bool, same_group: bool) -> Result<u32> {
+    let readers = plist_mode & 0o044;
+    // A group change can either grant or deny access when the two
+    // read bits differ. Never publish a resource to a different owner.
+    if !same_owner || (!same_group && matches!(readers, 0o040 | 0o004)) {
+        return Err("cannot preserve bundle readers".into());
+    }
+    Ok(0o600 | readers)
+}
+
 pub(crate) fn install(app: &Path) -> Result<()> {
     stage(app, replace)
 }
@@ -70,14 +81,15 @@ fn stage(app: &Path, write: impl Fn(&Path, &[u8]) -> Result<()>) -> Result<()> {
     {
         use std::os::unix::fs::{MetadataExt, PermissionsExt};
         let metadata = fs::metadata(&plist)?;
-        let readers = metadata.mode() & 0o044;
         let new = staged.as_file().metadata()?;
-        if readers & 0o040 != 0 && readers & 0o004 == 0 && new.gid() != metadata.gid() {
-            return Err("cannot preserve the bundle reader group".into());
-        }
+        let mode = icon_mode(
+            metadata.mode(),
+            new.uid() == metadata.uid(),
+            new.gid() == metadata.gid(),
+        )?;
         staged
             .as_file()
-            .set_permissions(fs::Permissions::from_mode(0o600 | readers))?;
+            .set_permissions(fs::Permissions::from_mode(mode))?;
     }
     staged.as_file().sync_all()?;
     staged.persist(icon)?;
@@ -131,11 +143,24 @@ mod tests {
     }
     #[cfg(unix)]
     #[test]
+    fn changed_group_cannot_invert_the_reader_policy() -> Result<()> {
+        for mode in [0o640, 0o604] {
+            assert!(icon_mode(mode, true, false).is_err());
+            assert_eq!(icon_mode(mode, true, true)?, mode);
+        }
+        assert!(icon_mode(0o600, false, true).is_err());
+        assert_eq!(icon_mode(0o600, true, false)?, 0o600);
+        assert_eq!(icon_mode(0o7777, true, false)?, 0o644);
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
     fn icon_limits_access_to_bundle_readers_even_on_replacement() -> Result<()> {
         use std::os::unix::fs::{MetadataExt, PermissionsExt};
         let (_tmp, app, dir, _) = bundle("meridian-desktop", false)?;
         let path = dir.join("Resources").join(ICON);
-        for mode in [0o640, 0o600] {
+        for mode in [0o640, 0o604, 0o600] {
             fs::set_permissions(dir.join("Info.plist"), fs::Permissions::from_mode(mode))?;
             install(&app)?;
             let icon = fs::metadata(&path)?;
