@@ -172,14 +172,17 @@ impl Candidate {
         }
     }
 
-    fn aim_point(self) -> Vec3 {
+    fn assisted_aim(self, height: u32) -> (Vec3, f64) {
+        let tolerance = pixel_tolerance(height);
         match self {
             // SH005's origin lies in a gap. Steer towards the central hull
-            // in model space without moving the scanner or collision pose.
+            // and limit each axis to 0.3 m of error at 1,500 m, even on
+            // small displays. The scanner and collision pose stay unchanged.
             Self::Glass(crate::GlassBody::UnionBison, pose) => {
-                pose.position.add(pose.orientation.y.scale(8.0))
+                let hull = pose.position.add(pose.orientation.y.scale(8.0));
+                (hull, tolerance.min(0.0002))
             }
-            _ => self.position(),
+            _ => (self.position(), tolerance),
         }
     }
 
@@ -286,6 +289,10 @@ fn grouped(candidate: Candidate, visible: &[NpcId], work_visible: &[WorkTargetId
         | Candidate::Survey(_)
         | Candidate::Rescue(..) => 1,
     }
+}
+
+fn pixel_tolerance(height: u32) -> f64 {
+    1.5 / (f64::from(height.max(1)) * 0.8)
 }
 
 fn target_bearing(player: RigidPose, position: Vec3) -> [f64; 2] {
@@ -1181,7 +1188,8 @@ impl World {
         let Some(player) = super::flight_pose(self.state.position, self.state.orientation) else {
             return input;
         };
-        let mut aim = work.map_or_else(|| target.aim_point(), |work| work.position);
+        let (point, tolerance) = target.assisted_aim(self.targeting.size[1]);
+        let mut aim = work.map_or(point, |work| work.position);
         let collecting =
             work.is_some_and(|w| matches!(w.id, WorkTargetId::Ore(_) | WorkTargetId::Pell(_)));
         if !collecting && let Some(standoff) = work.and_then(|w| self.work_standoff(w)) {
@@ -1208,7 +1216,6 @@ impl World {
                 elevation += 45.0_f64.atan2(55.0);
             }
         }
-        let tolerance = 1.5 / (f64::from(self.targeting.size[1].max(1)) * 0.8);
         let control = |angle: f64, rate: f32| {
             if angle.abs() <= tolerance {
                 0.0
@@ -1407,7 +1414,7 @@ impl World {
             .and_then(|catalogue| catalogue.system(actor.id.system()).ok())
             .map(|system| system.name);
         let player = super::flight_pose(self.state.position, self.state.orientation)?;
-        let tolerance = 1.5 / (f64::from(self.targeting.size[1].max(1)) * 0.8);
+        let tolerance = pixel_tolerance(self.targeting.size[1]);
         let guidance = if target_bearing(player, actor.pose.position)
             .into_iter()
             .all(|angle| angle.abs() <= tolerance)
