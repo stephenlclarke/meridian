@@ -52,17 +52,11 @@ impl State {
             return Err(SaveError::TooLarge);
         }
         w.u16(payload.bytes.len() as u16);
-        payload.bytes.resize(RECORD, 0);
         w.bytes.extend(payload.bytes);
         Ok(())
     }
-    pub(in crate::flight) fn read(r: &mut Reader<'_>) -> Result<Self, SaveError> {
-        let n = usize::from(r.u16()?);
-        let bytes = r.fixed::<RECORD>()?;
-        if n > RECORD || bytes[n..].iter().any(|x| *x != 0) {
-            return Err(INVALID);
-        }
-        let mut r = Reader::new(&bytes[..n]);
+    pub(in crate::flight) fn read(r: &mut Reader<'_>, padded: bool) -> Result<Self, SaveError> {
+        let mut r = r.mission_payload(RECORD, padded)?;
         let opening = Desk::decode(&mut r)?;
         let fuel = r.u16()?;
         let fit = [r.u64()?, r.u64()?, r.u64()?];

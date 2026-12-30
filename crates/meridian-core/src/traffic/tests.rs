@@ -65,6 +65,7 @@ fn directed_fire_replay_uses_the_resources_before_the_command() {
     let pirate = some(state.actors[1]);
     assert!(state.directed_fire_target(pirate.id));
     let contact = |emission, offset| TrafficBeam {
+        prior_pulses: 0,
         mounted_pose: None,
         weapon: crate::flight::OrdinaryWeapon::AlienLaser,
         source: BeamSource::Player {
@@ -477,4 +478,39 @@ fn native_death_freezes_resources_but_retained_scenes_keep_the_corpse_without_re
             .is_err()
     );
     assert_eq!(some(state.actors[0]), corpse);
+}
+
+#[test]
+fn npc_volley_keeps_the_current_hit_and_rejects_a_forged_cadence() {
+    let data = ok(OriginalStationData::bundled());
+    let mut state = State::fresh(12001);
+    let mut market = ok(StationMarkets::new_commander(12001));
+    let mut prior = None;
+    for time in 1..=12000 {
+        (state, market) = tick(&state, &market, &data, time);
+        if let Some(last) = state.shots.last()
+            && last.prior_pulses > 0
+        {
+            let hit: TrafficBeam = some(prior);
+            assert_eq!(last.world_tick, time);
+            assert!(
+                last.pulse_ticks()
+                    .any(|(local, world)| (local, world) == (hit.local_tick, hit.world_tick))
+            );
+            assert!(state.receipt_count() > state.shots.len());
+            ok(state.validate(12001, time, 0, &data, &market));
+            let mut writer = crate::save::Writer::new();
+            state.encode(&mut writer);
+            let mut reader = crate::save::Reader::new(&writer.bytes);
+            let mut restored = ok(State::decode(&mut reader));
+            assert!(reader.finished());
+            assert_eq!(restored, state);
+            ok(restored.validate(12001, time, 0, &data, &market));
+            some(Arc::make_mut(&mut restored.shots).last_mut()).world_tick -= 1;
+            assert!(restored.validate(12001, time, 0, &data, &market).is_err());
+            return;
+        }
+        prior = state.shots.last().copied();
+    }
+    panic!("no regular volley");
 }

@@ -164,6 +164,8 @@ pub enum BeamSource {
 }
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TrafficBeam {
+    /// Number of intervening pulses in this NPC volley. Geometry describes the last hit.
+    pub prior_pulses: u8,
     pub mounted_pose: Option<[u32; 7]>,
     pub weapon: crate::flight::OrdinaryWeapon,
     pub source: BeamSource,
@@ -403,7 +405,12 @@ impl State {
                 .last()
                 .cloned()
                 .filter(|h| h.attacker.system == system),
-            verified_crimes: (self.shots.iter().filter(|s| s.victim.slot() == 1).count()
+            verified_crimes: (self
+                .shots
+                .iter()
+                .filter(|s| s.victim.slot() == 1)
+                .map(TrafficBeam::pulse_count)
+                .sum::<usize>()
                 + self
                     .missile_hits
                     .iter()

@@ -1,5 +1,8 @@
 //! Bounded, versioned memory representation. The host owns atomic disk publication.
 use core::fmt;
+mod mission;
+pub use mission::{MAX_MISSION_BYTES, MAX_MISSION_HISTORY_BYTES};
+pub(crate) use mission::{Mission, MissionBudget};
 
 pub const SAVE_VERSION: u16 = 17;
 /// Existing independently bounded base and ordinary evidence budget.
@@ -8,9 +11,11 @@ pub const MAX_SAVE_BYTES: usize = 65_536;
 pub const MAX_SOLAR_HISTORY_BYTES: usize = 8 * 1024 * 1024;
 /// Six escorts, each with 120 fixed-size anchors, length bytes, tag and offset.
 pub const MAX_ESCORT_HISTORY_BYTES: usize = 6 * (120 * 59 + 1) + 8 + 4;
-/// The three budgets are independent. Unused history cannot enlarge the base.
+/// Two G11 meters of up to 256 segments each, contacts, loan and settlement.
+pub const MAX_ISOLATION_BYTES: usize = 32_800;
+/// The save budgets are independent. Unused history cannot enlarge the base.
 pub const MAX_SAVE_FILE_BYTES: usize =
-    MAX_SAVE_BYTES + MAX_SOLAR_HISTORY_BYTES + MAX_ESCORT_HISTORY_BYTES;
+    MAX_SAVE_BYTES + MAX_SOLAR_HISTORY_BYTES + MAX_ESCORT_HISTORY_BYTES + MAX_MISSION_HISTORY_BYTES;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
@@ -44,6 +49,7 @@ impl std::error::Error for SaveError {}
 
 pub(crate) struct Writer {
     pub(crate) bytes: Vec<u8>,
+    pub(crate) missions: MissionBudget,
 }
 #[derive(Clone)]
 pub(crate) struct Reader<'a> {
@@ -72,7 +78,10 @@ number!(f32, f32, f32, 4);
 
 impl Writer {
     pub(crate) fn new() -> Self {
-        Self { bytes: Vec::new() }
+        Self {
+            bytes: Vec::new(),
+            missions: MissionBudget::default(),
+        }
     }
     pub(crate) fn u8(&mut self, value: u8) {
         self.bytes.push(value);
@@ -114,6 +123,23 @@ impl<'a> Reader<'a> {
             .ok_or(SaveError::Truncated)?;
         self.offset = end;
         Ok(Self::new(bytes))
+    }
+    /// Current mission records contain only the declared bytes. Archived
+    /// captures must also prove their entire placeholder was zero.
+    pub(crate) fn mission_payload(
+        &mut self,
+        limit: usize,
+        padded: bool,
+    ) -> Result<Self, SaveError> {
+        let used = usize::from(self.u16()?);
+        if used > limit {
+            return Err(SaveError::TooLarge);
+        }
+        let payload = self.subreader(used)?;
+        if padded && self.subreader(limit - used)?.bytes.iter().any(|&b| b != 0) {
+            return Err(SaveError::InvalidEncoding);
+        }
+        Ok(payload)
     }
     pub(crate) fn bool(&mut self) -> Result<bool, SaveError> {
         match self.u8()? {

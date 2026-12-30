@@ -845,9 +845,23 @@ impl World {
                 )
             })
             .transpose()?;
-        let remaining = self
+        let (ordinary, missions) = self
             .check_fire_combat_capacity(&traffic, damage, &combat, &pulse, &missiles, practice)
             .map_err(|_| FireError::SequenceExhausted)?;
+        // Weapon and damage events use shared storage. A struck mission
+        // object records its receipt against that mission alone.
+        use crate::save::Mission;
+        let remaining = match contact {
+            PulseContact::OutlookMarker { .. } => missions.remaining(Mission::Outlook),
+            PulseContact::SurveyMarker { .. } => missions.remaining(Mission::Survey),
+            PulseContact::Glass { .. } | PulseContact::GlassClock { .. } => {
+                missions.remaining(Mission::Glass)
+            }
+            PulseContact::InductionHull { .. } => missions.remaining(Mission::Induction),
+            PulseContact::RescueBody { .. } => missions.remaining(Mission::Rescue),
+            PulseContact::RecoveryActor { .. } => missions.remaining(Mission::Recorder),
+            _ => ordinary.saturating_sub(super::warrant::RETURN_SAVE_HEADROOM),
+        };
         let clock_hit = if let PulseContact::GlassClock { id, .. } = contact {
             Some(self.prepare_glass_clock_hit(id, weapon, facing, impact.emission(), remaining)?)
         } else {

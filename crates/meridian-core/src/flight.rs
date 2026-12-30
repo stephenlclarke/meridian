@@ -1188,6 +1188,7 @@ impl World {
         next: Snapshot,
         navigation: Option<NavigationState>,
         prepared: &mut missiles::PreparedStep,
+        allow_npc_fire: bool,
     ) -> Result<
         Option<(
             crate::traffic::State,
@@ -1195,7 +1196,7 @@ impl World {
         )>,
         StepError,
     > {
-        let result = self.prepare_traffic_step(next, navigation, prepared)?;
+        let result = self.prepare_traffic_step(next, navigation, prepared, allow_npc_fire)?;
         if let Some((traffic, _)) = &result {
             prepared.traffic = traffic.clone();
             for hit in traffic
@@ -1238,10 +1239,21 @@ impl World {
 
     fn publish_station_step(
         &mut self,
-        mut next: Snapshot,
+        next: Snapshot,
         motion: Option<solar::Motion>,
         entry_contact: Option<(crate::navigation::DockOrigin, remote_utility::Sweep)>,
     ) -> Result<(), StepError> {
+        self.try_station_step(next, motion, entry_contact, true)
+    }
+
+    fn try_station_step(
+        &mut self,
+        opening: Snapshot,
+        motion: Option<solar::Motion>,
+        entry_contact: Option<(crate::navigation::DockOrigin, remote_utility::Sweep)>,
+        allow_npc_fire: bool,
+    ) -> Result<(), StepError> {
+        let mut next = opening;
         let recorder_start = self.recorder_sample(false);
         let flight_reception_start = self.flight_reception_start();
         let entry = next.mode == FlightMode::Docked && self.state.mode != FlightMode::Docked;
@@ -1264,7 +1276,8 @@ impl World {
             _ => self.mining.clone(),
         };
         let mut prepared = self.prepare_missile_step(next, navigation, &self.traffic)?;
-        let mut traffic = self.prepare_station_traffic(next, navigation, &mut prepared)?;
+        let mut traffic =
+            self.prepare_station_traffic(next, navigation, &mut prepared, allow_npc_fire)?;
         let cancelled_ecm_jump = entry
             && self
                 .navigation
@@ -1360,26 +1373,24 @@ impl World {
         let warrant_growth = self
             .warrant
             .step_growth(previous_route, next_route, next, motion);
-        let capacity = |warrant_growth| {
-            self.check_step_combat_capacity(
-                (next, warrant_growth),
-                navigation,
-                &prepared,
-                traffic.as_ref(),
-                (&damage, &mining, &emp.state, &ecm),
-                navigation_trade.as_ref(),
-            )
-        };
-        if capacity(warrant_growth).is_ok() {
-            self.warrant
+        match self.check_step_combat_capacity(
+            (next, warrant_growth),
+            navigation,
+            &prepared,
+            traffic.as_ref(),
+            (&damage, &mining, &emp.state, &ecm),
+            navigation_trade.as_ref(),
+        ) {
+            Ok(damage::StepCapacity::Ready) => self
+                .warrant
                 .step(previous_route, next_route, next, motion)
-                .map_err(|_| StepError::NonFiniteState)?;
-        } else if warrant_growth > 0 {
-            // Ordinary flight may continue after the warrant recorder runs out of space.
-            // The missed tick ends this sighting. Earlier witness history stays intact.
-            capacity(0).map_err(|_| StepError::TickOverflow)?;
-        } else {
-            return Err(StepError::TickOverflow);
+                .map_err(|_| StepError::NonFiniteState)?,
+            Ok(damage::StepCapacity::SkipWarrant) => {}
+            Ok(damage::StepCapacity::RetryWithoutFire) if allow_npc_fire => {
+                // Discard the unpublished hit and its damage together.
+                return self.try_station_step(opening, motion, entry_contact, false);
+            }
+            _ => return Err(StepError::TickOverflow),
         }
         self.commit_station_account(planned_debit, solar_account, completed_leg)?;
         // No fallible operation follows the first account mutation.

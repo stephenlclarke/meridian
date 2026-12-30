@@ -2,7 +2,7 @@
 
 Only one open profile can own a save directory. Closing the profile releases its lock immediately, including when a concurrently starting process still holds a copy of the file descriptor.
 
-Preview 12 supports saves made by the current build, including a Peregrine commander who exchanges hulls at a berth and later continues in the Medusa. The reader checks format **17**, its content fingerprint and the command history before replacing the live world. Earlier builds have no compatibility guarantee. Open an earlier profile with its matching build or use a separate save directory for Preview 12.
+Meridian supports saves made by the current build, including a Peregrine commander who exchanges hulls at a berth and later continues in the Medusa. The reader checks format **17**, its content fingerprint and the command history before replacing the live world. Earlier builds have no compatibility guarantee. Open an earlier profile with its matching build or use a separate save directory for Preview 12.
 
 Ordinary startup presents Commander details. An empty slot creates a fresh Avenor commander in memory. A valid save shows its existing identity, ship, location and credits. The game holds the saved pose, mode and tick while Commander details is open. Press Enter to resume a saved flight. Station screens and launch require a valid berth. Pressing L resumes a paused docked commander only when World admits departure. If launch is refused, an immediate save still records the paused berth. Startup leaves the save slot untouched.
 
@@ -19,6 +19,16 @@ The current format has no migration checkpoint. All completed jumps carry ordere
 The core has no filesystem, window, GPU, wall-clock, global identity allocator or external process dependency. Root's host must own atomic disk writing, file custody, real quit/restart interaction and user-visible errors. There is no migration, best-effort repair, fallback new game, restock or compatibility alias.
 
 ## Format and retained state
+
+The game commits the commander, ship, cargo and mission progress together. A failed write leaves the previous save intact. Each mission has a separate storage allowance in that file. A mission cannot use another mission’s space or the 65,536 bytes for shared commander and ship data.
+
+The native save has 33 progress allowances of up to 65,536 bytes each. They cover the four training lessons, contracts, both charter cases and all eight campaigns. Shared records such as equipment ownership, physical berths and flight history remain with the ship. When mission events share an equipment or expedition log, they stay in chronological order and count against the mission that owns each event. Existing limits on active contracts, attempts and individual types of evidence still apply.
+
+The game checks the same limits before saving and when loading. It reserves space for required outcomes in memory. It writes only the data present for G08 captures, G09 salvage, G11 repairs and G12 extraction. For example, the initial G11 loan adds 110 bytes including its header and counts. Its two meters and related evidence can grow to 32,800 bytes. Visits count against G11 too.
+
+The native file limit is 10,659,330 bytes, including up to 8,388,608 bytes of solar history and 42,498 bytes of escort tracks. These are ceilings. An empty mission does not allocate a 65,536-byte block on disk.
+
+Pre-1.0 builds can change the save format and may require a fresh commander.
 
 The envelope carries the current version and exact compiled content identity. Any different version returns `UnsupportedVersion`. The bounded input, checksum, content and semantic validation still apply. The suffix stores traffic, damage, mining and the exact jump journal before its final checksum.
 

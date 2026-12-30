@@ -27,7 +27,9 @@ impl World {
                 ))
             })
             .ok_or(SaveError::TooLarge)?;
-        if size > MAX_SAVE_BYTES {
+        // The discharge and the following fragment admission both grow
+        // this history, even though only the first spends weapon energy.
+        if size > MAX_SAVE_BYTES - super::super::warrant::RETURN_SAVE_HEADROOM {
             return Err(SaveError::TooLarge);
         }
         Ok(())

@@ -3,6 +3,42 @@ use super::{
     PlayerBeamInput, PlayerTarget, Resources, RigidPose, SaveError, State, SystemId, TrafficBeam,
     TrafficError, Vec3, sub, system_index, unit,
 };
+const PULSE_INTERVAL: u64 = 18;
+const POLICE_INTERVAL: u64 = 180;
+
+impl TrafficBeam {
+    pub(super) fn pulse_count(&self) -> usize {
+        usize::from(self.prior_pulses) + 1
+    }
+    fn interval(&self) -> u64 {
+        match self.source {
+            BeamSource::Npc(id) if id.police() => POLICE_INTERVAL,
+            _ => PULSE_INTERVAL,
+        }
+    }
+    // Only exact uninterrupted runs between the same two NPCs, on the same
+    // shield, can share a snapshot. Both clocks must agree across the run.
+    pub(super) fn follows(&self, first: &Self) -> bool {
+        let span = self.interval() * (1 + u64::from(self.prior_pulses));
+        matches!(self.source, BeamSource::Npc(_))
+            && self.source == first.source
+            && self.victim == first.victim
+            && self.front == first.front
+            && self.weapon == first.weapon
+            && self.local_tick.checked_sub(first.local_tick) == Some(span)
+            && self.world_tick.checked_sub(first.world_tick) == Some(span)
+    }
+    pub(super) fn pulse_ticks(&self) -> impl Iterator<Item = (u64, u64)> + '_ {
+        (0..=self.prior_pulses).rev().map(|n| {
+            let delta = self.interval() * u64::from(n);
+            (
+                self.local_tick.saturating_sub(delta),
+                self.world_tick.saturating_sub(delta),
+            )
+        })
+    }
+}
+
 impl Resources {
     pub(super) fn advance_many(&mut self, ticks: u64) -> Result<(), TrafficError> {
         if let Some(pool) = &mut self.electrical {
@@ -38,7 +74,7 @@ impl Resources {
         }
         self.energy -= 100;
         self.heat += 50;
-        self.cooldown = 18;
+        self.cooldown = PULSE_INTERVAL as u8;
         self.shots = self
             .shots
             .checked_add(1)
@@ -163,13 +199,13 @@ impl State {
                     .iter()
                     .rev()
                     .find(|h| h.attacker == actor.id)
-                    .is_some_and(|h| world_tick.saturating_sub(h.world_tick) < 180)
+                    .is_some_and(|h| world_tick.saturating_sub(h.world_tick) < POLICE_INTERVAL)
                     || self
                         .shots
                         .iter()
                         .rev()
                         .find(|h| h.source == BeamSource::Npc(actor.id))
-                        .is_some_and(|h| world_tick.saturating_sub(h.world_tick) < 180))
+                        .is_some_and(|h| world_tick.saturating_sub(h.world_tick) < POLICE_INTERVAL))
             {
                 continue;
             }
@@ -245,6 +281,7 @@ impl State {
                 .dot(sub(actor.position, target.position))
                 >= 0.0;
             let beam = TrafficBeam {
+                prior_pulses: 0,
                 mounted_pose: None,
                 weapon: crate::flight::OrdinaryWeapon::FrontPulseLaser,
                 source: BeamSource::Npc(actor.id),
@@ -311,6 +348,7 @@ impl State {
             .dot(sub(origin, victim.position))
             >= 0.0;
         next.apply_hit(TrafficBeam {
+            prior_pulses: 0,
             mounted_pose,
             weapon,
             source,
@@ -325,6 +363,34 @@ impl State {
         })?;
         Ok(next)
     }
+    fn record_pulse(shots: &mut Vec<TrafficBeam>, beam: TrafficBeam) {
+        // Keep the opening contact and the latest real surface (including a
+        // killing blow). Never fold player fire or skip a collision check.
+        if let [.., first, last] = shots.as_mut_slice()
+            && beam.follows(last)
+            && last.follows(first)
+        {
+            *last = TrafficBeam {
+                prior_pulses: last.prior_pulses + 1 + beam.prior_pulses,
+                ..beam
+            };
+        } else {
+            shots.push(beam);
+        }
+    }
+
+    /// Fold recorded contacts only after validating all their original geometry.
+    pub(crate) fn compact_volleys(&mut self) {
+        if self.shots.len() < 3 {
+            return;
+        }
+        let mut compact = Vec::with_capacity(self.shots.len());
+        for beam in self.shots.iter().copied() {
+            Self::record_pulse(&mut compact, beam);
+        }
+        self.shots = Arc::new(compact);
+    }
+
     fn apply_hit(&mut self, beam: TrafficBeam) -> Result<(), TrafficError> {
         if self.receipt_count() >= MAX_TRAFFIC_SHOTS {
             return Err(TrafficError::ReceiptCapacity);
@@ -347,7 +413,7 @@ impl State {
             actor.speed = 0.0;
         }
         self.actors[index] = Some(actor);
-        Arc::make_mut(&mut self.shots).push(beam);
+        Self::record_pulse(Arc::make_mut(&mut self.shots), beam);
         // This is still the staged traffic turn; a death with paid goods needs its own
         // matching terminal contact before the outer World can publish it.
         self.validate_terminal_manifest(actor)

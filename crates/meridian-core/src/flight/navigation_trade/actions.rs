@@ -8,7 +8,7 @@ use crate::navigation::{DockContext, SystemId, stock_jump_fuel_cost};
 use crate::station_services::CommodityId;
 
 impl World {
-    fn navigation_trade_berth(&self, tick: u64) -> Result<DockContext, Error> {
+    fn navigation_trade_berth(&self, tick: u64, action: Action) -> Result<DockContext, Error> {
         if tick != self.state.tick {
             return Err(Error::StaleReview);
         }
@@ -20,7 +20,11 @@ impl World {
         }
         let dock = self
             .current_dock_context()
-            .filter(|d| site(d.system()).is_some())
+            .filter(|d| {
+                site(d.system()).is_some()
+                    || (action == Action::Cancel
+                        && d.origin() == crate::navigation::DockOrigin::PhysicalEntry)
+            })
             .ok_or(Error::BerthRequired)?;
         if self
             .station_data
@@ -46,7 +50,7 @@ impl World {
         action: Action,
         tick: u64,
     ) -> Result<NavigationTradeReview, Error> {
-        let dock = self.navigation_trade_berth(tick)?;
+        let dock = self.navigation_trade_berth(tick, action)?;
         let plan = match action {
             Action::Accept => {
                 if self.test_tank_overfit() {

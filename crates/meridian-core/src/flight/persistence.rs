@@ -9,8 +9,9 @@ use super::{
 };
 use crate::freight::g02::SavedDomainSummary;
 use crate::save::{
-    MAX_ESCORT_HISTORY_BYTES, MAX_SAVE_BYTES, MAX_SAVE_FILE_BYTES, MAX_SOLAR_HISTORY_BYTES, Reader,
-    SAVE_VERSION, SaveError, Writer, checksum,
+    MAX_ESCORT_HISTORY_BYTES, MAX_MISSION_HISTORY_BYTES, MAX_SAVE_BYTES, MAX_SAVE_FILE_BYTES,
+    MAX_SOLAR_HISTORY_BYTES, Mission, MissionBudget, Reader, SAVE_VERSION, SaveError, Writer,
+    checksum,
 };
 use crate::station_services::{SavedServiceSummary, StationMarkets};
 
@@ -450,7 +451,7 @@ fn decode_saved_layout(
     } else {
         (body.len(), body.len())
     };
-    if base_end + 8 > MAX_SAVE_BYTES {
+    if base_end + 8 > MAX_SAVE_BYTES + MAX_MISSION_HISTORY_BYTES {
         return Err(SaveError::TooLarge);
     }
     Ok(SavedLayout {
@@ -537,8 +538,6 @@ fn decode_charter(
     Ok(tag)
 }
 impl World {
-    /// The ordinary domains retain their original independent byte ceiling. The
-    /// separately bounded solar trailer never participates in per-step admission.
     fn glass_save_tag(&self) -> &'static [u8; 8] {
         if self.glass_case.has_evidence() {
             CASE_EXTENSION
@@ -549,21 +548,59 @@ impl World {
         }
     }
     pub(super) fn encoded_current_size(&self) -> Result<usize, SaveError> {
+        self.current_budgets().map(|(ordinary, _)| ordinary)
+    }
+    pub(super) fn current_budgets(&self) -> Result<(usize, MissionBudget), SaveError> {
+        self.projected_budgets(self.practice, &self.navigation_trade, self.navigation)
+    }
+
+    pub(super) fn projected_budgets(
+        &self,
+        practice: Option<practice::Practice>,
+        trade: &navigation_trade::State,
+        projected_navigation: Option<NavigationState>,
+    ) -> Result<(usize, MissionBudget), SaveError> {
         self.encode_saved_base(
-            self.practice,
+            practice,
             &self.practice_history,
             self.practice_trace,
             &self.flight_reception,
-            &Commerce::current(self),
+            &Commerce {
+                lesson: trade,
+                ..Commerce::current(self)
+            },
+            projected_navigation,
         )
-        .map(|w| w.bytes.len() + 8 + self.ordinary_save_reserve())
+        .map(|(w, ordinary)| (ordinary, w.missions))
     }
-    fn ordinary_save_reserve(&self) -> usize {
-        self.defensive.remaining_bytes()
-            + self.cold_chain.outcome_reserve_bytes()
-            + self.seeds.outcome_reserve_bytes()
-            + self.warrant.outcome_reserve_bytes()
-            + self.pending_arrival_reserve(self.navigation, &self.ecm)
+
+    pub(super) fn mission_has_room(&self, id: Mission, growth: usize) -> bool {
+        self.current_budgets()
+            .is_ok_and(|(_, b)| b.check(id, growth).is_ok())
+    }
+
+    // Keep room for automatic events and terminal receipts in their owner's
+    // budget. No placeholder bytes are written for these reservations.
+    fn reserve_mission_outcomes(
+        &self,
+        budgets: &mut MissionBudget,
+        practice: Option<practice::Practice>,
+        trade: &navigation_trade::State,
+        projected_navigation: Option<NavigationState>,
+    ) -> Result<(), SaveError> {
+        budgets.reserve(Mission::Defensive, self.defensive.remaining_bytes())?;
+        budgets.reserve(Mission::Clinic, self.cold_chain.outcome_reserve_bytes())?;
+        budgets.reserve(Mission::Seeds, self.seeds.outcome_reserve_bytes())?;
+        budgets.reserve(Mission::Warrant, self.warrant.outcome_reserve_bytes())?;
+        // On arrival the new journey is already encoded. Only a pending
+        // jump still needs its future receipt reserved.
+        let pending = projected_navigation.is_some_and(|n| n.snapshot(0).travel.is_some());
+        budgets.reserve(Mission::Trade, trade.outcome_reserve_bytes(pending))?;
+        budgets.reserve(
+            Mission::Practice,
+            practice.map_or(0, practice::Practice::arrival_save_growth),
+        )?;
+        Ok(())
     }
 
     /// A pending travel payload is replaced by the arrival receipts. Protect any
@@ -626,12 +663,8 @@ impl World {
                 && self.utility_birth.is_none(),
         ) * super::field_relief::Birth::EXTENSION_BYTES;
         let receipts = crate::navigation::CompletedJump::ENCODED_SIZE
-            + self.navigation_trade.next_journey_save_bytes()
             + ecm.jump_arrival_save_bytes(nav.visit)
             + mining.departure_save_growth(nav.system, travel.destination)
-            + self
-                .practice
-                .map_or(0, practice::Practice::arrival_save_growth)
             + missiles.cull_save_growth()
             + traffic
             + utility;
@@ -859,7 +892,8 @@ impl World {
         lesson: &flight_reception::State,
         commerce: &Commerce<'_>,
     ) -> Result<Vec<u8>, SaveError> {
-        let mut w = self.encode_saved_base(practice, history, trace, lesson, commerce)?;
+        let (mut w, _) =
+            self.encode_saved_base(practice, history, trace, lesson, commerce, self.navigation)?;
         self.encode_solar_extension(&mut w, self.solar.file_limit())?;
         let digest = checksum(&w.bytes);
         w.u64(digest);
@@ -906,7 +940,8 @@ impl World {
         trace: Option<practice::PracticeAttemptId>,
         lesson: &flight_reception::State,
         commerce: &Commerce<'_>,
-    ) -> Result<Writer, SaveError> {
+        projected_navigation: Option<NavigationState>,
+    ) -> Result<(Writer, usize), SaveError> {
         let mut w = Writer::new();
         let paired = self.other_charter.mandate.is_some();
         self.encode_saved_header(&mut w, paired);
@@ -930,17 +965,21 @@ impl World {
         commerce.emp.encode(&mut w);
         commerce.modular.encode(&mut w);
         commerce.ammunition.encode(&mut w);
-        commerce.lesson.encode(&mut w);
-        lesson.encode(&mut w);
+        w.mission(Mission::Trade, |w| commerce.lesson.encode(w));
+        w.mission(Mission::FlightReception, |w| lesson.encode(w));
         self.missiles.encode(&mut w);
-        practice::lifecycle::encode_history(&mut w, history, trace);
-        w.option(practice.as_ref(), |w, practice| {
-            practice.encode_reception(w)
+        w.mission(Mission::Practice, |w| {
+            practice::lifecycle::encode_history(w, history, trace);
+            w.option(practice.as_ref(), |w, practice| {
+                practice.encode_reception(w)
+            });
+            w.option(practice.as_ref(), |w, practice| practice.encode(w));
         });
-        w.option(practice.as_ref(), |w, practice| practice.encode(w));
         self.combat.encode(&mut w);
-        w.option(practice.and_then(|p| p.ordinary_hit).as_ref(), |w, hit| {
-            hit.encode(w)
+        w.mission(Mission::Practice, |w| {
+            w.option(practice.and_then(|p| p.ordinary_hit).as_ref(), |w, hit| {
+                hit.encode(w)
+            })
         });
         self.pulse.encode_save(&mut w);
         self.traffic.encode(&mut w);
@@ -951,12 +990,25 @@ impl World {
         self.encode_navigation_extensions(&mut w);
         self.encode_charter_extensions(&mut w, paired)?;
         self.encode_contract_extensions(&mut w)?;
-        self.encode_induction(&mut w)?;
+        w.mission(Mission::Induction, |w| self.encode_induction(w))?;
         // The checksum remains part of the original fixed ordinary budget.
-        if w.bytes.len() + 8 + self.ordinary_save_reserve() > MAX_SAVE_BYTES {
+        let ordinary = w
+            .bytes
+            .len()
+            .checked_sub(w.missions.encoded_bytes()?)
+            .ok_or(SaveError::InvalidEncoding)?
+            + 8
+            + self.pending_arrival_reserve(self.navigation, &self.ecm);
+        self.reserve_mission_outcomes(
+            &mut w.missions,
+            practice,
+            commerce.lesson,
+            projected_navigation,
+        )?;
+        if ordinary > MAX_SAVE_BYTES {
             return Err(SaveError::TooLarge);
         }
-        Ok(w)
+        Ok((w, ordinary))
     }
 
     fn induction_tag(&self) -> &'static [u8; 8] {
@@ -1006,16 +1058,16 @@ impl World {
         // With both missions active, keep the charter stage in the header
         // and use a second tag for the C08 stage. Single-mission saves keep their original encoding.
         if self.charter_mandate().is_some() && self.c08.commission.is_some() {
-            w.bytes.extend(induction_stage);
+            w.mission(Mission::Induction, |w| w.bytes.extend(induction_stage));
         }
         if !self.discovery.is_empty() {
             w.bytes.extend(DISCOVERY_EXTENSION);
         }
         if self.glass_meridian.is_some() {
-            w.bytes.extend(self.glass_save_tag());
+            w.mission(Mission::Glass, |w| w.bytes.extend(self.glass_save_tag()));
         }
         if !self.defensive.is_empty() {
-            w.bytes.extend(DEFENSIVE_EXTENSION);
+            w.mission(Mission::Defensive, |w| w.bytes.extend(DEFENSIVE_EXTENSION));
         }
         let base_fingerprint = if self.outer.track_bytes() != 0 {
             escort_content_fingerprint(!self.solar.is_empty())
@@ -1057,19 +1109,27 @@ impl World {
 
     fn encode_charter_extensions(&self, w: &mut Writer, paired: bool) -> Result<(), SaveError> {
         if paired {
-            w.bytes.extend(PORTFOLIO_MAGIC);
-            for case in [&self.charter_inquiry, &self.other_charter] {
-                w.bytes.extend(charter_tag(case));
-                encode_charter(case, w);
+            w.mission(Mission::OtherCharter, |w| w.bytes.extend(PORTFOLIO_MAGIC));
+            for (id, case) in [
+                (Mission::Charter, &self.charter_inquiry),
+                (Mission::OtherCharter, &self.other_charter),
+            ] {
+                w.mission(id, |w| {
+                    w.bytes.extend(charter_tag(case));
+                    encode_charter(case, w);
+                });
             }
         } else {
-            encode_charter(&self.charter_inquiry, w);
+            w.mission(Mission::Charter, |w| {
+                encode_charter(&self.charter_inquiry, w)
+            });
         }
         if !self.discovery.is_empty() {
             w.bytes.extend(DISCOVERY_EXTENSION);
             self.discovery.encode(w);
         }
         if let Some(permission) = self.glass_meridian {
+            let start = w.bytes.len();
             w.bytes.extend(self.glass_save_tag());
             permission.encode(w);
             if self.glass_save_tag() != GLASS_EXTENSION {
@@ -1079,6 +1139,7 @@ impl World {
                     self.glass_case.encode(w)?;
                 }
             }
+            w.record_mission(Mission::Glass, start);
         }
         if !self.utility_berths.is_empty() {
             w.bytes.extend(UTILITY_BERTH_EXTENSION);
@@ -1097,56 +1158,61 @@ impl World {
 
     fn encode_contract_extensions(&self, w: &mut Writer) -> Result<(), SaveError> {
         if self.cold_chain.issued() > 0 {
-            w.bytes.extend(CLINIC_EXTENSION);
-            self.cold_chain.encode(w);
+            w.tagged_mission(Mission::Clinic, CLINIC_EXTENSION, |w| {
+                self.cold_chain.encode(w)
+            });
         }
         if self.seeds.issued() > 0 {
-            w.bytes.extend(SEED_EXTENSION);
-            self.seeds.encode(w);
+            w.tagged_mission(Mission::Seeds, SEED_EXTENSION, |w| self.seeds.encode(w));
         }
         if self.record_recovery.issued() > 0 {
-            w.bytes.extend(RECORDER_EXTENSION);
-            self.record_recovery.encode(w);
+            w.tagged_mission(Mission::Recorder, RECORDER_EXTENSION, |w| {
+                self.record_recovery.encode(w)
+            });
         }
         if self.field_relief.issued() > 0 {
-            w.bytes.extend(RELIEF_EXTENSION);
-            self.field_relief.encode(w);
+            w.tagged_mission(Mission::Relief, RELIEF_EXTENSION, |w| {
+                self.field_relief.encode(w)
+            });
         }
         if self.repair_loop.issued() > 0 {
-            w.bytes.extend(REPAIR_EXTENSION);
-            self.repair_loop.encode(w);
+            w.tagged_mission(Mission::Repair, REPAIR_EXTENSION, |w| {
+                self.repair_loop.encode(w)
+            });
         }
         if !self.defensive.is_empty() {
-            w.bytes.extend(DEFENSIVE_EXTENSION);
-            self.defensive.encode(w);
+            w.tagged_mission(Mission::Defensive, DEFENSIVE_EXTENSION, |w| {
+                self.defensive.encode(w)
+            });
         }
         if !self.warrant.empty() {
-            w.bytes.extend(WARRANT_EXTENSION);
-            self.warrant.encode(w);
+            w.tagged_mission(Mission::Warrant, WARRANT_EXTENSION, |w| {
+                self.warrant.encode(w)
+            });
         }
         if !self.occupied_salvage.is_empty() {
-            w.bytes.extend(OCCUPIED_CUT_EXTENSION);
-            self.occupied_salvage.encode(w);
+            w.tagged_mission(Mission::OccupiedSalvage, OCCUPIED_CUT_EXTENSION, |w| {
+                self.occupied_salvage.encode(w)
+            });
         }
         if let Some(s) = &self.survey {
-            w.bytes.extend(b"MG100001");
-            s.encode(w);
+            w.tagged_mission(Mission::Survey, b"MG100001", |w| s.encode(w));
         }
         if let Some(s) = &self.extraction {
-            w.bytes.extend(b"MG120002");
-            s.encode_record(w)?;
+            w.tagged_mission(Mission::Extraction, b"MG120003", |w| s.encode_record(w))?;
         }
         if let Some(pell) = &self.pell {
-            w.bytes.extend(b"MG090002");
-            pell.write(w)?;
+            w.tagged_mission(Mission::Pell, b"MG090003", |w| pell.write(w))?;
         }
         if let Some(s) = &self.isolation {
-            w.bytes.extend(b"MG110002");
-            s.write(w, self.navigation)?;
+            w.tagged_mission(Mission::Isolation, b"MG110003", |w| {
+                s.write(w, self.navigation)
+            })?;
         }
         if !self.contribution.is_empty() {
-            w.bytes.extend(CONTRIBUTION_EXTENSION);
-            self.contribution.encode(w);
+            w.tagged_mission(Mission::Contribution, CONTRIBUTION_EXTENSION, |w| {
+                self.contribution.encode(w)
+            });
         }
         Ok(())
     }
@@ -1389,9 +1455,6 @@ impl World {
         if candidate.c08.exchange.started() {
             candidate.c08.exchange.validate(&candidate)?;
         }
-        if layout.base_end + 8 + candidate.ordinary_save_reserve() > MAX_SAVE_BYTES {
-            return Err(SaveError::TooLarge);
-        }
         let nav = candidate.validate_saved_world(
             candidate.practice,
             &candidate.practice_history,
@@ -1404,6 +1467,10 @@ impl World {
             candidate.validate_charter_case(nav)?;
             std::mem::swap(&mut candidate.charter_inquiry, &mut candidate.other_charter);
         }
+        // Check the canonical records with exactly the same ownership and
+        // reservation rules as a live save, before publishing any restored state.
+        candidate.current_budgets()?;
+        candidate.traffic.compact_volleys();
         candidate
             .restore_renas_mule()
             .map_err(|_| SaveError::ContentMismatch)?;
@@ -1654,28 +1721,28 @@ impl World {
             self.survey = Some(super::consented_survey::State::decode(r)?);
             tag = next_tag(r)?;
         }
-        if tag == Some(*b"MG120002") {
-            self.extraction = Some(super::measured_extraction::State::decode_record(r)?);
+        if tag == Some(*b"MG120003") || tag == Some(*b"MG120002") {
+            self.extraction = Some(super::measured_extraction::State::decode_record(
+                r,
+                tag == Some(*b"MG120002"),
+            )?);
             tag = next_tag(r)?;
         } else if tag == Some(*b"MG120001") {
-            let start = r.consumed();
             self.extraction = Some(super::measured_extraction::State::decode(r)?);
-            let migrated = layout.base_end - (r.consumed() - start)
-                + 2
-                + super::measured_extraction::SAVE_RECORD_BYTES;
-            if migrated + 8 + self.ordinary_save_reserve() > MAX_SAVE_BYTES {
-                return Err(SaveError::TooLarge);
-            }
             tag = next_tag(r)?;
         }
         let old_pell_format = tag == Some(*b"MG090001");
-        if old_pell_format || tag == Some(*b"MG090002") {
-            self.pell = Some(super::identified_salvage::State::read(r)?);
+        if old_pell_format || tag == Some(*b"MG090002") || tag == Some(*b"MG090003") {
+            self.pell = Some(super::identified_salvage::State::read(
+                r,
+                tag != Some(*b"MG090003"),
+            )?);
             tag = next_tag(r)?;
         }
         let old_isolation_format = tag == Some(*b"MG110001");
-        if old_isolation_format || tag == Some(*b"MG110002") {
-            self.isolation = Some(super::isolation::State::read(r, self.navigation)?);
+        let padded = old_isolation_format || tag == Some(*b"MG110002");
+        if padded || tag == Some(*b"MG110003") {
+            self.isolation = Some(super::isolation::State::read(r, padded, self.navigation)?);
             tag = next_tag(r)?;
         }
         if legacy_contract_stop

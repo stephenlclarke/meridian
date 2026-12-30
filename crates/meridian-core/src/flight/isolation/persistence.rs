@@ -3,11 +3,8 @@ use super::{
     Desk, DockOrigin, End, Feeder, INVALID, Meter, OriginalNavigation, SaveError, State, SystemId,
     Visit, World, contact, stock_jump_fuel_cost,
 };
-use crate::save::{Reader, Writer};
+use crate::save::{MAX_ISOLATION_BYTES, Reader, Writer};
 
-// Two independent histories of 256 segments (60 bytes each),
-// loan and terminal receipts, and the 14 possible original laser contacts.
-const RECORD: usize = 32800;
 const VISIT_BYTES: usize = 32;
 impl World {
     pub(in crate::flight) fn feeder_visit_growth(
@@ -42,11 +39,7 @@ impl State {
                 || n.system == SystemId::RENAS
                     && self.visits.last().is_none_or(|v| v.visit != n.visit))
     }
-    pub(in crate::flight) fn write(
-        &self,
-        out: &mut Writer,
-        nav: Option<crate::navigation::NavigationState>,
-    ) -> Result<(), SaveError> {
+    fn payload(&self) -> Writer {
         let mut w = Writer::new();
         self.issue.encode(&mut w);
         w.u64(self.issue_clock);
@@ -65,11 +58,25 @@ impl State {
             d.encode(w);
             w.bool(*paid)
         });
-        if w.bytes.len() > RECORD {
+        w
+    }
+    pub(in crate::flight) fn write(
+        &self,
+        out: &mut Writer,
+        nav: Option<crate::navigation::NavigationState>,
+    ) -> Result<(), SaveError> {
+        let w = self.payload();
+        let used = w.bytes.len();
+        if used > MAX_ISOLATION_BYTES {
             return Err(SaveError::TooLarge);
         }
-        out.u16(w.bytes.len() as u16);
-        w.bytes.resize(RECORD, 0);
+        // Reserve the worst case for both meters plus the next visit.
+        // Only the measured portion is actually published.
+        out.missions.reserve(
+            crate::save::Mission::Isolation,
+            MAX_ISOLATION_BYTES - used + VISIT_BYTES * usize::from(self.needs_slot(nav)),
+        )?;
+        out.u16(used as u16);
         out.bytes.extend(w.bytes);
         out.u16(u16::try_from(self.visits.len()).map_err(|_| SaveError::TooLarge)?);
         for v in &self.visits {
@@ -78,27 +85,22 @@ impl State {
             out.u64(v.last_tick);
             out.u64(v.ticks);
         }
-        if self.needs_slot(nav) {
-            out.bytes.extend([0u8; VISIT_BYTES]);
-        }
-
         Ok(())
     }
     pub(in crate::flight) fn read(
         input: &mut Reader<'_>,
+        padded: bool,
         nav: Option<crate::navigation::NavigationState>,
     ) -> Result<Self, SaveError> {
-        let used = usize::from(input.u16()?);
-        let bytes = input.fixed::<RECORD>()?;
-        if used > RECORD || bytes[used..].iter().any(|b| *b != 0) {
-            return Err(INVALID);
-        }
-        let mut r = Reader::new(&bytes[..used]);
+        let mut r = input.mission_payload(MAX_ISOLATION_BYTES, padded)?;
         let issue = Desk::decode(&mut r)?;
         let issue_clock = r.u64()?;
         let fuel = r.u16()?;
         let sequence = r.u64()?;
         let count = usize::from(input.u16()?);
+        if count > (crate::save::MAX_MISSION_BYTES - MAX_ISOLATION_BYTES - 12) / VISIT_BYTES {
+            return Err(SaveError::TooLarge);
+        }
         let mut visit_reader = input.subreader(count.checked_mul(VISIT_BYTES).ok_or(INVALID)?)?;
         let mut visits = Vec::with_capacity(count);
         for _ in 0..count {
@@ -135,7 +137,7 @@ impl State {
             lost_loan,
             returned,
         };
-        if state.needs_slot(nav) && input.fixed::<VISIT_BYTES>()? != [0; VISIT_BYTES] {
+        if padded && state.needs_slot(nav) && input.fixed::<VISIT_BYTES>()? != [0; VISIT_BYTES] {
             return Err(INVALID);
         }
         Ok(state)

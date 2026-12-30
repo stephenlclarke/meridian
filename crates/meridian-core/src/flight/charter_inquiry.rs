@@ -308,6 +308,7 @@ mod tests {
         let first = ok(world.review_charter_source(GlassMeridian));
         ok(world.confirm_charter_inquiry(first, |_| Ok(())));
         let old = ok(world.save_bytes());
+        let shared = ok(world.encoded_current_size());
         let alternate = ok(world.review_charter_source(ConvoyWatch));
         assert!(
             world
@@ -317,6 +318,7 @@ mod tests {
         assert_eq!(ok(world.save_bytes()), old);
         assert!(!world.has_charter_case(ConvoyWatch));
         ok(world.confirm_charter_inquiry(alternate.clone(), |_| Ok(())));
+        assert_eq!(ok(world.encoded_current_size()), shared);
         let resume = ok(world.review_charter_source(GlassMeridian));
         ok(world.confirm_charter_inquiry(resume, |_| Ok(())));
         assert!(

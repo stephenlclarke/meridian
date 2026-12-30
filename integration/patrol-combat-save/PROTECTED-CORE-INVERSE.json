@@ -1,0 +1,396 @@
+{
+  "base": "aab7212a38382fb5be62b864de6f724294116964",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "101d3c1829e493327a7db720dff8d83a329431b1b888ad95214d657899ff3b27",
+      "afterSHA256": "90721b14d22849b79c37866270d2ab667cb04ff067ce75e3373ccc112d26a94b",
+      "hunks": [
+        {
+          "offset": 46740,
+          "before": "",
+          "after": "        allow_npc_fire: bool,\n"
+        },
+        {
+          "offset": 46931,
+          "before": "        let result = self.prepare_traffic_step(next, navigation, prepared)?;\n",
+          "after": "        let result = self.prepare_traffic_step(next, navigation, prepared, allow_npc_fire)?;\n"
+        },
+        {
+          "offset": 48261,
+          "before": "        mut next: Snapshot,\n",
+          "after": "        next: Snapshot,\n"
+        },
+        {
+          "offset": 48444,
+          "before": "",
+          "after": "        self.try_station_step(next, motion, entry_contact, true)\n    }\n\n    fn try_station_step(\n        &mut self,\n        opening: Snapshot,\n        motion: Option<solar::Motion>,\n        entry_contact: Option<(crate::navigation::DockOrigin, remote_utility::Sweep)>,\n        allow_npc_fire: bool,\n    ) -> Result<(), StepError> {\n        let mut next = opening;\n"
+        },
+        {
+          "offset": 49766,
+          "before": "        let mut traffic = self.prepare_station_traffic(next, navigation, &mut prepared)?;\n",
+          "after": "        let mut traffic =\n            self.prepare_station_traffic(next, navigation, &mut prepared, allow_npc_fire)?;\n"
+        },
+        {
+          "offset": 53964,
+          "before": "",
+          "after": "        } else if allow_npc_fire\n            && prepared.traffic.added_beams_since(&self.traffic)\n            && self.navigation.is_some_and(|nav| {\n                self.damage\n                    .validate_resources(self, nav.dock_sequence())\n                    .is_ok()\n            })\n        {\n            // Like the shot-count limit, the byte limit can prevent automatic\n            // fire. Discard the entire unpublished candidate (including damage)\n            // and check the same tick once more without new NPC beams.\n            return self.try_station_step(opening, motion, entry_contact, false);\n"
+        }
+      ]
+    },
+    "flight/combat/tests.rs": {
+      "beforeSHA256": "56b3f494ec6b63ff3971a51be27d4bac9fb332b2f7e123e7e4916ed25e1e8cd4",
+      "afterSHA256": "5888b73891e50a4442cc9c478d88c62f415d2a773f7f5664fafa59274130ba41",
+      "hunks": [
+        {
+          "offset": 33524,
+          "before": "",
+          "after": "\n#[test]\nfn patrol_at_save_capacity_keeps_flying_without_publishing_partial_hits() {\n    let mut w = World::new_commander(1402).unwrap();\n    for act in [\n        crate::XyzzyAction::Enter,\n        crate::XyzzyAction::FitShield(crate::ShieldGrade::AdvancedII),\n    ] {\n        let r = w.review_xyzzy(act, 0).unwrap();\n        w.prepare_xyzzy(r, 0).unwrap().commit();\n    }\n    let review = w\n        .review_defensive(crate::DefensiveAction::Accept, 0)\n        .unwrap();\n    w.prepare_defensive(review, 0).unwrap().commit();\n    launch(&mut w);\n    aim_station(&mut w);\n    assert!(matches!(\n        w.request_fire_front_laser(w.snapshot().tick)\n            .unwrap()\n            .contact,\n        PulseContact::StationBlocked { .. }\n    ));\n    for _ in 0..10_800 {\n        w.step(FlightInput::default()).unwrap();\n    }\n    let hits = w.traffic.receipt_count();\n    let remaining = crate::save::MAX_SAVE_BYTES - w.encoded_current_size().unwrap();\n    let reserve = super::super::warrant::RETURN_SAVE_HEADROOM;\n    assert!(\n        (100..crate::traffic::MAX_TRAFFIC_SHOTS).contains(&hits),\n        \"{hits}\"\n    );\n    assert!(\n        (reserve..reserve + 500).contains(&remaining),\n        \"{remaining} remaining\"\n    );\n    let tick = w.snapshot().tick;\n    let mut resumed = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();\n    for _ in 0..240 {\n        resumed.step(FlightInput::default()).unwrap();\n    }\n    assert_eq!(resumed.snapshot().tick, tick + 240);\n    assert_eq!(resumed.traffic.receipt_count(), hits);\n    let restored = World::from_save_bytes(&resumed.save_bytes().unwrap()).unwrap();\n    assert_eq!(restored.traffic, resumed.traffic);\n    assert_eq!(restored.damage, resumed.damage);\n}\n"
+        }
+      ]
+    },
+    "flight/damage.rs": {
+      "beforeSHA256": "8290e9a03c806d0aabdc2b2a36eb11f431e864069010d35d0a028b0720c51e2b",
+      "afterSHA256": "ade5ba119ee057a0770e081aacbf3add53cbba535566c446d9cfee325610fa0a",
+      "hunks": [
+        {
+          "offset": 32337,
+          "before": "    /// Called once by the missile validator, after its genuine impact graph is checked.\n",
+          "after": "    /// Check the current pools on restore and before retrying a capacity-limited combat tick.\n"
+        }
+      ]
+    },
+    "flight/damage/capacity.rs": {
+      "beforeSHA256": "6f5385f4b53a772f44ae2f04ab206b38f311fc4015c9a485914e83f0c49c99c3",
+      "afterSHA256": "510612fcb68cb6e0317ec47a9814bded08a0c7224f6ea313666cfb7ea9ab7b7c",
+      "hunks": [
+        {
+          "offset": 2328,
+          "before": "        MAX_SAVE_BYTES.checked_sub(total).ok_or(SaveError::TooLarge)\n",
+          "after": "        let remaining = MAX_SAVE_BYTES\n            .checked_sub(total)\n            .ok_or(SaveError::TooLarge)?;\n        if traffic.added_beams_since(&self.traffic)\n            && remaining < crate::flight::warrant::RETURN_SAVE_HEADROOM\n        {\n            return Err(SaveError::TooLarge);\n        }\n        Ok(remaining)\n"
+        },
+        {
+          "offset": 8612,
+          "before": "        let warrant_headroom = if warrant_growth > 0 {\n",
+          "after": "        // A firefight must leave room to record a physical return and berth.\n        let return_headroom = if warrant_growth > 0 || traffic.added_beams_since(&self.traffic) {\n"
+        },
+        {
+          "offset": 8887,
+          "before": "        if total > MAX_SAVE_BYTES - warrant_headroom {\n",
+          "after": "        if total > MAX_SAVE_BYTES - return_headroom {\n"
+        }
+      ]
+    },
+    "flight/mining/tests.rs": {
+      "beforeSHA256": "a9af0cc376388569c9789ae2f2c5cb47f087ce88b813d8053def9359a8e4af55",
+      "afterSHA256": "56bc5173357057640350dac95f20d50d580588a040b8d6ef3338160960fcc548",
+      "hunks": [
+        {
+          "offset": 79260,
+          "before": "",
+          "after": "\n#[test]\nfn external_isolation_saves_only_the_used_loan_and_rejects_bad_lengths() {\n    let mut world = ok(World::new_commander(11105));\n    let before = ok(world.save_bytes()).len();\n    let action = some(world.review_isolation(crate::IsolationAction::Borrow));\n    ok(world.publish_isolation(action, |_| Ok::<_, String>(())));\n    let bytes = ok(world.save_bytes());\n    let offset = some(bytes.windows(8).position(|p| p == b\"MG110003\")) + 8;\n    let used = u16::from_le_bytes([bytes[offset], bytes[offset + 1]]);\n    assert_eq!(used, 98);\n    assert!(bytes.len() < before + 512);\n    assert_eq!(ok(World::from_save_bytes(&bytes)).isolation_cargo(), 1);\n    for bad in [0, used - 1, used + 1, u16::MAX] {\n        let mut corrupt = bytes.clone();\n        corrupt[offset..offset + 2].copy_from_slice(&bad.to_le_bytes());\n        let end = corrupt.len() - 8;\n        let checksum = crate::save::checksum(&corrupt[..end]);\n        corrupt[end..].copy_from_slice(&checksum.to_le_bytes());\n        assert!(World::from_save_bytes(&corrupt).is_err());\n    }\n}\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "537ce0f37d4ab72513ae65ff654db0a5f0deac2996a5953200970aa436cc5eeb",
+      "afterSHA256": "931e7d8efddeee5691fa83c7c1569814f8677c23b41a6ddef549ca7e215f6800",
+      "hunks": [
+        {
+          "offset": 478,
+          "before": "    MAX_ESCORT_HISTORY_BYTES, MAX_SAVE_BYTES, MAX_SAVE_FILE_BYTES, MAX_SOLAR_HISTORY_BYTES, Reader,\n    SAVE_VERSION, SaveError, Writer, checksum,\n",
+          "after": "    MAX_ESCORT_HISTORY_BYTES, MAX_ISOLATION_BYTES, MAX_SAVE_BYTES, MAX_SAVE_FILE_BYTES,\n    MAX_SOLAR_HISTORY_BYTES, Reader, SAVE_VERSION, SaveError, Writer, checksum,\n"
+        },
+        {
+          "offset": 17493,
+          "before": "    if base_end + 8 > MAX_SAVE_BYTES {\n",
+          "after": "    if base_end + 8 > MAX_SAVE_BYTES + MAX_ISOLATION_BYTES {\n"
+        },
+        {
+          "offset": 21075,
+          "before": "        .map(|w| w.bytes.len() + 8 + self.ordinary_save_reserve())\n",
+          "after": "        .map(|(_, ordinary)| ordinary)\n    }\n    // Charge only the actual bounded G11 payload separately. Its tag, lengths,\n    // visit history and all other base records remain in the ordinary budget.\n    fn ordinary_size(&self, base_len: usize, payload: usize) -> Result<usize, SaveError> {\n        let ordinary = base_len\n            .checked_sub(payload)\n            .ok_or(SaveError::InvalidEncoding)?;\n        Ok(ordinary + 8 + self.ordinary_save_reserve())\n"
+        },
+        {
+          "offset": 31934,
+          "before": "        let mut w = self.encode_saved_base(practice, history, trace, lesson, commerce)?;\n",
+          "after": "        let (mut w, _) = self.encode_saved_base(practice, history, trace, lesson, commerce)?;\n"
+        },
+        {
+          "offset": 33781,
+          "before": "    ) -> Result<Writer, SaveError> {\n",
+          "after": "    ) -> Result<(Writer, usize), SaveError> {\n"
+        },
+        {
+          "offset": 35472,
+          "before": "        self.encode_contract_extensions(&mut w)?;\n",
+          "after": "        let isolation = self.encode_contract_extensions(&mut w)?;\n"
+        },
+        {
+          "offset": 35654,
+          "before": "        if w.bytes.len() + 8 + self.ordinary_save_reserve() > MAX_SAVE_BYTES {\n",
+          "after": "        let ordinary = self.ordinary_size(w.bytes.len(), isolation)?;\n        if ordinary > MAX_SAVE_BYTES {\n"
+        },
+        {
+          "offset": 35818,
+          "before": "        Ok(w)\n",
+          "after": "        Ok((w, ordinary))\n"
+        },
+        {
+          "offset": 41292,
+          "before": "    fn encode_contract_extensions(&self, w: &mut Writer) -> Result<(), SaveError> {\n",
+          "after": "    fn encode_contract_extensions(&self, w: &mut Writer) -> Result<usize, SaveError> {\n"
+        },
+        {
+          "offset": 42853,
+          "before": "        if let Some(s) = &self.isolation {\n            w.bytes.extend(b\"MG110002\");\n            s.write(w, self.navigation)?;\n        }\n",
+          "after": "        let isolation = if let Some(s) = &self.isolation {\n            w.bytes.extend(b\"MG110003\");\n            s.write(w, self.navigation)?\n        } else {\n            0\n        };\n"
+        },
+        {
+          "offset": 43182,
+          "before": "        Ok(())\n",
+          "after": "        Ok(isolation)\n"
+        },
+        {
+          "offset": 51830,
+          "before": "        if layout.base_end + 8 + candidate.ordinary_save_reserve() > MAX_SAVE_BYTES {\n",
+          "after": "        let isolation = candidate\n            .isolation\n            .as_ref()\n            .map_or(0, super::isolation::State::payload_len);\n        if candidate.ordinary_size(layout.base_end, isolation)? > MAX_SAVE_BYTES {\n"
+        },
+        {
+          "offset": 52663,
+          "before": "",
+          "after": "        candidate.traffic.compact_volleys();\n"
+        },
+        {
+          "offset": 64421,
+          "before": "        if old_isolation_format || tag == Some(*b\"MG110002\") {\n            self.isolation = Some(super::isolation::State::read(r, self.navigation)?);\n",
+          "after": "        if old_isolation_format || tag == Some(*b\"MG110003\") {\n            self.isolation = Some(super::isolation::State::read(\n                r,\n                old_isolation_format,\n                self.navigation,\n            )?);\n"
+        }
+      ]
+    },
+    "flight/traffic.rs": {
+      "beforeSHA256": "56e21245f43462d180bcf21229a62954b91eb16c3b8caf4f31f89020de4eb340",
+      "afterSHA256": "463959fea9e9293ae8df925fab50c4e3acebd04622f530a666002fd9514f34bf",
+      "hunks": [
+        {
+          "offset": 6511,
+          "before": "",
+          "after": "        allow_npc_fire: bool,\n"
+        },
+        {
+          "offset": 11361,
+          "before": "",
+          "after": "                allow_npc_fire,\n"
+        }
+      ]
+    },
+    "save.rs": {
+      "beforeSHA256": "9446d8052b6b379a3d0c0f3f2d13fbd5b6b788c3f230f756cb64b7066cc9e39b",
+      "afterSHA256": "b49bae9d1ef3aaad8fce732925ac154c6b3b753aa422c64a3719c0e28934cf0f",
+      "hunks": [
+        {
+          "offset": 551,
+          "before": "/// The three budgets are independent. Unused history cannot enlarge the base.\n",
+          "after": "/// Two G11 meters of up to 256 segments each, contacts, loan and settlement.\npub const MAX_ISOLATION_BYTES: usize = 32_800;\n/// The four budgets are independent. Unused history cannot enlarge the base.\n"
+        },
+        {
+          "offset": 793,
+          "before": "    MAX_SAVE_BYTES + MAX_SOLAR_HISTORY_BYTES + MAX_ESCORT_HISTORY_BYTES;\n",
+          "after": "    MAX_SAVE_BYTES + MAX_SOLAR_HISTORY_BYTES + MAX_ESCORT_HISTORY_BYTES + MAX_ISOLATION_BYTES;\n"
+        }
+      ]
+    },
+    "traffic.rs": {
+      "beforeSHA256": "849da9585ee798421ea8b549ca6d5e9ac2a8dcffcd9cd028e51897645665d008",
+      "afterSHA256": "d52957eefddb3b35257a7da64995dd55fdbf94843a1dc5f0f11b2890ba8df729",
+      "hunks": [
+        {
+          "offset": 5617,
+          "before": "",
+          "after": "    /// Number of intervening pulses in this NPC volley. Geometry describes the last hit.\n    pub prior_pulses: u8,\n"
+        },
+        {
+          "offset": 12735,
+          "before": "            verified_crimes: (self.shots.iter().filter(|s| s.victim.slot() == 1).count()\n",
+          "after": "            verified_crimes: (self\n                .shots\n                .iter()\n                .filter(|s| s.victim.slot() == 1)\n                .map(TrafficBeam::pulse_count)\n                .sum::<usize>()\n"
+        }
+      ]
+    },
+    "traffic/combat.rs": {
+      "beforeSHA256": "32007005801b6a1f87a3e242a772e9c309b5735774a228970ba0cfdd864d1aeb",
+      "afterSHA256": "99ad85546a5cc4c63107112ca62426c136ad75e8627d73345e99f5ca9ddd941c",
+      "hunks": [
+        {
+          "offset": 263,
+          "before": "",
+          "after": "const PULSE_INTERVAL: u64 = 18;\nconst POLICE_INTERVAL: u64 = 180;\n\nimpl TrafficBeam {\n    pub(super) fn pulse_count(&self) -> usize {\n        usize::from(self.prior_pulses) + 1\n    }\n    fn interval(&self) -> u64 {\n        match self.source {\n            BeamSource::Npc(id) if id.police() => POLICE_INTERVAL,\n            _ => PULSE_INTERVAL,\n        }\n    }\n    // Only exact uninterrupted runs between the same two NPCs, on the same\n    // shield, can share a snapshot. Both clocks must agree across the run.\n    pub(super) fn follows(&self, first: &Self) -> bool {\n        let span = self.interval() * (1 + u64::from(self.prior_pulses));\n        matches!(self.source, BeamSource::Npc(_))\n            && self.source == first.source\n            && self.victim == first.victim\n            && self.front == first.front\n            && self.weapon == first.weapon\n            && self.local_tick.checked_sub(first.local_tick) == Some(span)\n            && self.world_tick.checked_sub(first.world_tick) == Some(span)\n    }\n    pub(super) fn pulse_ticks(&self) -> impl Iterator<Item = (u64, u64)> + '_ {\n        (0..=self.prior_pulses).rev().map(|n| {\n            let delta = self.interval() * u64::from(n);\n            (\n                self.local_tick.saturating_sub(delta),\n                self.world_tick.saturating_sub(delta),\n            )\n        })\n    }\n}\n\n"
+        },
+        {
+          "offset": 3084,
+          "before": "        self.cooldown = 18;\n",
+          "after": "        self.cooldown = PULSE_INTERVAL as u8;\n"
+        },
+        {
+          "offset": 7763,
+          "before": "                    .is_some_and(|h| world_tick.saturating_sub(h.world_tick) < 180)\n",
+          "after": "                    .is_some_and(|h| world_tick.saturating_sub(h.world_tick) < POLICE_INTERVAL)\n"
+        },
+        {
+          "offset": 8054,
+          "before": "                        .is_some_and(|h| world_tick.saturating_sub(h.world_tick) < 180))\n",
+          "after": "                        .is_some_and(|h| world_tick.saturating_sub(h.world_tick) < POLICE_INTERVAL))\n"
+        },
+        {
+          "offset": 10889,
+          "before": "",
+          "after": "                prior_pulses: 0,\n"
+        },
+        {
+          "offset": 13154,
+          "before": "",
+          "after": "            prior_pulses: 0,\n"
+        },
+        {
+          "offset": 13517,
+          "before": "",
+          "after": "    fn record_pulse(shots: &mut Vec<TrafficBeam>, beam: TrafficBeam) {\n        // Keep the opening contact and the latest real surface (including a\n        // killing blow). Never fold player fire or skip a collision check.\n        if let [.., first, last] = shots.as_mut_slice()\n            && beam.follows(last)\n            && last.follows(first)\n        {\n            *last = TrafficBeam {\n                prior_pulses: last.prior_pulses + 1 + beam.prior_pulses,\n                ..beam\n            };\n        } else {\n            shots.push(beam);\n        }\n    }\n\n    /// Fold recorded contacts only after validating all their original geometry.\n    pub(crate) fn compact_volleys(&mut self) {\n        if self.shots.len() < 3 {\n            return;\n        }\n        let mut compact = Vec::with_capacity(self.shots.len());\n        for beam in self.shots.iter().copied() {\n            Self::record_pulse(&mut compact, beam);\n        }\n        self.shots = Arc::new(compact);\n    }\n\n"
+        },
+        {
+          "offset": 15361,
+          "before": "        Arc::make_mut(&mut self.shots).push(beam);\n",
+          "after": "        Self::record_pulse(Arc::make_mut(&mut self.shots), beam);\n"
+        }
+      ]
+    },
+    "traffic/emp.rs": {
+      "beforeSHA256": "51fbe18dc9c25a57cabbfe9003d7faa1d1c98936eda80951083f36036680877a",
+      "afterSHA256": "2d267c9c46e4912d419b7957d1c1bd147441df3dc7ec07b27b047756bc39f0a2",
+      "hunks": [
+        {
+          "offset": 11748,
+          "before": "            .filter(|h| {\n                h.world_tick <= tick && (h.victim == id || h.source == super::BeamSource::Npc(id))\n            })\n            .map(|h| h.local_tick)\n",
+          "after": "            .filter(|h| h.victim == id || h.source == super::BeamSource::Npc(id))\n            .flat_map(|h| h.pulse_ticks())\n            .filter_map(|(local, world)| (world <= tick).then_some(local))\n"
+        }
+      ]
+    },
+    "traffic/missiles.rs": {
+      "beforeSHA256": "e0b3a8c3287488ffa1660257bf31231eef5fac0dfec488903f213222e83e91ee",
+      "afterSHA256": "da9dc4b009990975a24b8b3d0fe31f525f37f3caef98ae6ea6db62eda25b8a55",
+      "hunks": [
+        {
+          "offset": 14764,
+          "before": "            if b.local_tick > clock || b.world_tick > world {\n",
+          "after": "            if b.source != BeamSource::Npc(a.id) && b.victim != a.id {\n"
+        },
+        {
+          "offset": 14875,
+          "before": "            let included = b.world_tick < world\n                || match (stage, b.source) {\n                    (SceneStage::Command(_), BeamSource::Npc(_)) => true,\n                    (SceneStage::Command(e), BeamSource::Player { emission, .. }) => emission <= e,\n                    _ => false,\n                };\n            if !included {\n                continue;\n            }\n            if b.source == BeamSource::Npc(a.id) {\n                actions.push((b.resource_order(i), ResourceAction::Fire));\n            }\n            if b.victim == a.id {\n                actions.push((\n                    b.resource_order(i),\n                    ResourceAction::Laser(b.front, b.weapon.damage_hundredths()),\n                ));\n",
+          "after": "            for (local_tick, world_tick) in b.pulse_ticks() {\n                let included = world_tick < world\n                    || (world_tick == world\n                        && match (stage, b.source) {\n                            (SceneStage::Command(_), BeamSource::Npc(_)) => true,\n                            (SceneStage::Command(e), BeamSource::Player { emission, .. }) => {\n                                emission <= e\n                            }\n                            _ => false,\n                        });\n                if local_tick > clock || !included {\n                    continue;\n                }\n                let order = (local_tick, world_tick, b.resource_order(i).2, i);\n                if b.source == BeamSource::Npc(a.id) {\n                    actions.push((order, ResourceAction::Fire));\n                }\n                if b.victim == a.id {\n                    actions.push((\n                        order,\n                        ResourceAction::Laser(b.front, b.weapon.damage_hundredths()),\n                    ));\n                }\n"
+        }
+      ]
+    },
+    "traffic/motion.rs": {
+      "beforeSHA256": "3971142aa83db685233f063a8a5373b6f6ca0366786f2e5715b37dcb5e32c477",
+      "afterSHA256": "7e89a8b6bc24609f6b7d0ead627664f53de8d7c62f9ca0d3feac91d4bf82b7c3",
+      "hunks": [
+        {
+          "offset": 628,
+          "before": "        self.prepare_local_step(context, markets, &crate::FleetAccess::starting, false)\n",
+          "after": "        self.prepare_local_step(context, markets, &crate::FleetAccess::starting, false, true)\n"
+        },
+        {
+          "offset": 930,
+          "before": "",
+          "after": "        allow_npc_fire: bool,\n"
+        },
+        {
+          "offset": 2883,
+          "before": "        next.fire_npc_beams(\n            system,\n            data,\n            context.player_after,\n            world_tick,\n            beam_clear,\n            (context.player_target, response),\n        )?;\n",
+          "after": "        if allow_npc_fire {\n            next.fire_npc_beams(\n                system,\n                data,\n                context.player_after,\n                world_tick,\n                beam_clear,\n                (context.player_target, response),\n            )?;\n        }\n"
+        }
+      ]
+    },
+    "traffic/persistence.rs": {
+      "beforeSHA256": "f2e44dea03d9df823cf85e3ef1e513821eabf77ecf8af2157ef3b1a23514de07",
+      "afterSHA256": "74bedb5f7a5a58f2cf04f606d0bdfd009daeca98aab0157265f30af6e90bb6ec",
+      "hunks": [
+        {
+          "offset": 9675,
+          "before": "        let incoming = self.shots.iter().filter(|s| s.victim == a.id).count();\n",
+          "after": "        let incoming = self\n            .shots\n            .iter()\n            .filter(|s| s.victim == a.id)\n            .map(TrafficBeam::pulse_count)\n            .sum();\n"
+        },
+        {
+          "offset": 9973,
+          "before": "            .count()\n",
+          "after": "            .map(TrafficBeam::pulse_count)\n            .sum::<usize>()\n"
+        },
+        {
+          "offset": 11192,
+          "before": "                .map(|shot| u64::from(shot.weapon.damage_hundredths()))\n",
+          "after": "                .map(|shot| u64::from(shot.weapon.damage_hundredths()) * shot.pulse_count() as u64)\n"
+        },
+        {
+          "offset": 11724,
+          "before": "            .map(|s| s.local_tick)\n",
+          "after": "            .flat_map(|s| s.pulse_ticks().map(|(tick, _)| tick))\n"
+        },
+        {
+          "offset": 13385,
+          "before": "        for shot in self.shots.iter() {\n",
+          "after": "        for (index, shot) in self.shots.iter().enumerate() {\n            if shot.prior_pulses != 0 && (index == 0 || !shot.follows(&self.shots[index - 1])) {\n                return Err(INVALID);\n            }\n"
+        },
+        {
+          "offset": 20095,
+          "before": "",
+          "after": "        let count = shots.iter().map(TrafficBeam::pulse_count).sum::<usize>();\n"
+        },
+        {
+          "offset": 26870,
+          "before": "                w.u8(0);\n",
+          "after": "                w.u8(if self.prior_pulses == 0 {\n                    0\n                } else {\n                    0x80 | self.prior_pulses\n                });\n"
+        },
+        {
+          "offset": 27982,
+          "before": "            0 => BeamSource::Npc(NpcId::decode(r)?),\n",
+          "after": "            0 | 0x81..=0xff => BeamSource::Npc(NpcId::decode(r)?),\n"
+        },
+        {
+          "offset": 28511,
+          "before": "",
+          "after": "            prior_pulses: if tag > 0x80 { tag & 0x7f } else { 0 },\n"
+        }
+      ]
+    },
+    "traffic/player_hits.rs": {
+      "beforeSHA256": "c7aeba8ff064a9f0d0b72c6867b11f0cdfd20f6c1cdd81955b388b0e726e5bf8",
+      "afterSHA256": "109eabf03e3c5b8a7373d502205c5944d81e3a433f2330e2f6fbeeb6807091fe",
+      "hunks": [
+        {
+          "offset": 1616,
+          "before": "        self.shots.len() + self.player_hits.len() + self.missile_hits.len()\n",
+          "after": "        self.shots\n            .iter()\n            .map(TrafficBeam::pulse_count)\n            .sum::<usize>()\n            + self.player_hits.len()\n            + self.missile_hits.len()\n    }\n    pub(crate) fn added_beams_since(&self, old: &Self) -> bool {\n        self.shots.last() != old.shots.last() || self.player_hits.len() > old.player_hits.len()\n"
+        },
+        {
+          "offset": 2101,
+          "before": "            || self.receipt_count() > old.receipt_count()\n",
+          "after": "            || self.shots.len() > old.shots.len()\n            || self.player_hits.len() > old.player_hits.len()\n            || self.missile_hits.len() > old.missile_hits.len()\n"
+        }
+      ]
+    },
+    "traffic/tests.rs": {
+      "beforeSHA256": "76a8a711a0d711fd4d8f577ca7201662667b9e4e3b1dab0513698f630024e704",
+      "afterSHA256": "aaa91864ebb3fa95583edf2849097c2b40d422fd2145f68acb13c9ce1f9c7635",
+      "hunks": [
+        {
+          "offset": 2180,
+          "before": "",
+          "after": "        prior_pulses: 0,\n"
+        },
+        {
+          "offset": 16784,
+          "before": "",
+          "after": "\n#[test]\nfn npc_volley_keeps_the_current_hit_and_rejects_a_forged_cadence() {\n    let data = ok(OriginalStationData::bundled());\n    let mut state = State::fresh(12001);\n    let mut market = ok(StationMarkets::new_commander(12001));\n    let mut prior = None;\n    for time in 1..=12000 {\n        (state, market) = tick(&state, &market, &data, time);\n        if let Some(last) = state.shots.last()\n            && last.prior_pulses > 0\n        {\n            let hit: TrafficBeam = some(prior);\n            assert_eq!(last.world_tick, time);\n            assert!(\n                last.pulse_ticks()\n                    .any(|(local, world)| (local, world) == (hit.local_tick, hit.world_tick))\n            );\n            assert!(state.receipt_count() > state.shots.len());\n            ok(state.validate(12001, time, 0, &data, &market));\n            let mut writer = crate::save::Writer::new();\n            state.encode(&mut writer);\n            let mut reader = crate::save::Reader::new(&writer.bytes);\n            let mut restored = ok(State::decode(&mut reader));\n            assert!(reader.finished());\n            assert_eq!(restored, state);\n            ok(restored.validate(12001, time, 0, &data, &market));\n            some(Arc::make_mut(&mut restored.shots).last_mut()).world_tick -= 1;\n            assert!(restored.validate(12001, time, 0, &data, &market).is_err());\n            return;\n        }\n        prior = state.shots.last().copied();\n    }\n    panic!(\"no regular volley\");\n}\n"
+        }
+      ]
+    }
+  }
+}

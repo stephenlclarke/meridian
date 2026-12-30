@@ -1,6 +1,7 @@
-//! Preflight the existing whole-save byte limit before coupled combat publication.
+//! Check shared and mission records separately before coupled combat publication.
 use super::{FlightMode, MAX_SAVE_BYTES, PulseResources, SaveError, State, World, Writer};
 use crate::flight::{NavigationState, Snapshot, combat, missiles, navigation_trade, practice};
+use crate::save::{Mission, MissionBudget};
 use crate::station_services::StationMarkets;
 use crate::traffic;
 fn size(encode: impl FnOnce(&mut Writer)) -> usize {
@@ -14,7 +15,6 @@ fn parts(
     combat: &combat::State,
     pulse: &PulseResources,
     missiles: &missiles::State,
-    practice: Option<practice::Practice>,
 ) -> usize {
     size(|w| {
         traffic.encode(w);
@@ -22,13 +22,14 @@ fn parts(
         combat.encode(w);
         pulse.encode_save(w);
         missiles.encode(w);
-        w.option(practice.as_ref(), |w, p| p.encode_reception(w));
-        w.option(practice.as_ref(), |w, p| p.encode(w));
-        w.option(practice.and_then(|p| p.ordinary_hit).as_ref(), |w, h| {
-            h.encode(w)
-        });
     })
 }
+pub(in crate::flight) enum StepCapacity {
+    Ready,
+    SkipWarrant,
+    RetryWithoutFire,
+}
+
 impl World {
     pub(in crate::flight) fn check_fire_combat_capacity(
         &self,
@@ -38,9 +39,9 @@ impl World {
         pulse: &PulseResources,
         missiles: &missiles::State,
         practice: Option<practice::Practice>,
-    ) -> Result<usize, SaveError> {
+    ) -> Result<(usize, MissionBudget), SaveError> {
         if self.commander_account.is_none() {
-            return Ok(MAX_SAVE_BYTES);
+            return Ok((MAX_SAVE_BYTES, MissionBudget::default()));
         }
         let old = parts(
             &self.traffic,
@@ -48,11 +49,11 @@ impl World {
             &self.combat,
             &self.pulse,
             &self.missiles,
-            self.practice,
         );
-        let new = parts(traffic, damage, combat, pulse, missiles, practice);
-        let total = self
-            .encoded_current_size()?
+        let new = parts(traffic, damage, combat, pulse, missiles);
+        let (ordinary, missions) =
+            self.projected_budgets(practice, &self.navigation_trade, self.navigation)?;
+        let total = ordinary
             .checked_sub(old)
             .and_then(|n| n.checked_add(new))
             .and_then(|n| n.checked_sub(self.pending_arrival_reserve(self.navigation, &self.ecm)))
@@ -67,7 +68,26 @@ impl World {
                 ))
             })
             .ok_or(SaveError::TooLarge)?;
-        MAX_SAVE_BYTES.checked_sub(total).ok_or(SaveError::TooLarge)
+        let remaining = MAX_SAVE_BYTES
+            .checked_sub(total)
+            .ok_or(SaveError::TooLarge)?;
+        // Even a clear shot adds a resource receipt. A peaceful local range
+        // needs one berth. Ordinary flight and any patrol need the full return.
+        let peaceful_range = practice.is_some_and(practice::Practice::has_live_beacons)
+            && combat.incidents == 0
+            && traffic.receipt_count() == 0
+            && self
+                .navigation
+                .is_some_and(|n| !self.traffic_offence(combat, n.snapshot(0).system));
+        let reserve = if peaceful_range {
+            crate::flight::warrant::LOCAL_DOCK_HEADROOM
+        } else {
+            crate::flight::warrant::RETURN_SAVE_HEADROOM
+        };
+        if total > ordinary && remaining < reserve {
+            return Err(SaveError::TooLarge);
+        }
+        Ok((remaining, missions))
     }
     pub(in crate::flight) fn check_step_combat_capacity(
         &self,
@@ -82,11 +102,11 @@ impl World {
             &crate::flight::ecm::State,
         ),
         trade: Option<&navigation_trade::State>,
-    ) -> Result<(), SaveError> {
+    ) -> Result<StepCapacity, SaveError> {
         let (next, warrant_growth) = step;
         let (damage, mining, emp, ecm) = resources;
         if self.commander_account.is_none() {
-            return Ok(());
+            return Ok(StepCapacity::Ready);
         }
         let (traffic, markets) = traffic
             .map_or((&self.traffic, self.station_markets.as_ref()), |(t, m)| {
@@ -116,7 +136,7 @@ impl World {
             && !emp.proof_grows_from(&self.emp)
             && ecm.unchanged_since(&self.ecm)
         {
-            return Ok(());
+            return Ok(StepCapacity::Ready);
         }
         let old = parts(
             &self.traffic,
@@ -124,7 +144,6 @@ impl World {
             &self.combat,
             &self.pulse,
             &self.missiles,
-            self.practice,
         );
         let new = parts(
             traffic,
@@ -132,12 +151,16 @@ impl World {
             &prepared.combat,
             &prepared.pulse,
             &prepared.missiles,
-            prepared.practice,
         );
         let old_mining = size(|w| self.mining.encode(w));
         let new_mining = size(|w| mining.encode(w));
-        let mut total = self
-            .encoded_current_size()?
+        let (ordinary, missions) = self.projected_budgets(
+            prepared.practice,
+            trade.unwrap_or(&self.navigation_trade),
+            navigation,
+        )?;
+        missions.check(Mission::Isolation, feeder_growth)?;
+        let mut total = ordinary
             .checked_sub(old)
             .and_then(|n| n.checked_add(new))
             .and_then(|n| n.checked_sub(old_mining))
@@ -154,7 +177,6 @@ impl World {
             if let Some(m) = &self.station_markets {
                 m.encode_save(w);
             }
-            self.navigation_trade.encode(w);
         });
         let new = size(|w| {
             if let Some(n) = navigation {
@@ -163,7 +185,6 @@ impl World {
             if let Some(m) = markets {
                 m.encode_save(w);
             }
-            trade.unwrap_or(&self.navigation_trade).encode(w);
         });
         total = total
             .checked_sub(old)
@@ -181,8 +202,6 @@ impl World {
                     &prepared.combat,
                 ))
             })
-            .and_then(|n| n.checked_add(feeder_growth))
-            .and_then(|n| n.checked_add(warrant_growth))
             .ok_or(SaveError::TooLarge)?;
         // A physical entry adds the actual supported main-station roster. The existing
         // airborne roster is absent. Rebinding changes no freight state or variable ID size.
@@ -218,14 +237,74 @@ impl World {
                 .checked_add(crate::navigation::CompletedJump::ENCODED_SIZE)
                 .ok_or(SaveError::TooLarge)?;
         }
-        let warrant_headroom = if warrant_growth > 0 {
+        self.admit_combat_step(
+            total,
+            traffic.added_beams_since(&self.traffic),
+            &missions,
+            warrant_growth,
+        )
+    }
+
+    fn admit_combat_step(
+        &self,
+        total: usize,
+        new_beams: bool,
+        missions: &MissionBudget,
+        warrant_growth: usize,
+    ) -> Result<StepCapacity, SaveError> {
+        // A firefight must leave room to record a physical return and berth.
+        let return_headroom = if new_beams {
             crate::flight::warrant::RETURN_SAVE_HEADROOM
         } else {
             0
         };
-        if total > MAX_SAVE_BYTES - warrant_headroom {
+        if total > MAX_SAVE_BYTES - return_headroom {
+            // Every damage entry needs an emission, a launch or a berth.
+            // Reject an impossible journal without replaying every fitted
+            // weapon and spend on each saturated flight tick.
+            let dock = self
+                .navigation
+                .ok_or(SaveError::NoCommander)?
+                .dock_sequence();
+            let events = self.combat.emissions.saturating_add(dock.saturating_mul(2));
+            if self.damage.events.len() as u64 > events {
+                return Err(super::INVALID);
+            }
+            if new_beams {
+                return Ok(StepCapacity::RetryWithoutFire);
+            }
             return Err(SaveError::TooLarge);
         }
-        Ok(())
+        // An optional sighting cannot suppress an otherwise valid hit.
+        if missions.check(Mission::Warrant, warrant_growth).is_err() {
+            return Ok(StepCapacity::SkipWarrant);
+        }
+        Ok(StepCapacity::Ready)
     }
+}
+
+#[test]
+fn full_warrant_only_skips_the_sighting_unless_the_beam_itself_would_overflow()
+-> Result<(), SaveError> {
+    let world = World::new_commander(1403).map_err(|_| SaveError::NoCommander)?;
+    let mut missions = MissionBudget::default();
+    missions.reserve(Mission::Warrant, crate::save::MAX_MISSION_BYTES)?;
+    let limit = MAX_SAVE_BYTES - crate::flight::warrant::RETURN_SAVE_HEADROOM;
+    assert!(matches!(
+        world.admit_combat_step(limit, true, &missions, 1)?,
+        StepCapacity::SkipWarrant
+    ));
+    assert!(matches!(
+        world.admit_combat_step(limit + 1, true, &missions, 1)?,
+        StepCapacity::RetryWithoutFire
+    ));
+    assert!(matches!(
+        world.admit_combat_step(limit + 1, false, &missions, 0)?,
+        StepCapacity::Ready
+    ));
+    assert!(matches!(
+        world.admit_combat_step(MAX_SAVE_BYTES + 1, false, &missions, 0),
+        Err(SaveError::TooLarge)
+    ));
+    Ok(())
 }

@@ -2343,8 +2343,10 @@ impl State {
             | (u32::from(self.history.active()) << 30)
             | (u32::from(!self.salvage.is_empty()) << 29)
             | (u32::from(!self.outlook.is_empty()) << 28);
+        use crate::save::Mission;
         w.u32(self.events.len() as u32 | flags);
         for e in &self.events {
+            let start = w.bytes.len();
             match e.action {
                 ModuleAction::Rescue(action) => w.u8(64 + action as u8),
                 ModuleAction::PurchaseLaser { kind, facing } => {
@@ -2448,6 +2450,16 @@ impl State {
             w.u64(e.tick);
             w.u64(e.revision);
             w.bool(e.xyzzy);
+            let mission = match e.action {
+                ModuleAction::Dispatch(_) => Mission::Dispatch,
+                ModuleAction::Bonded(_) => Mission::Bonded,
+                ModuleAction::Passenger(_) => Mission::Passenger,
+                ModuleAction::OrbitalOutlook(_) => Mission::Outlook,
+                ModuleAction::OrbitalEvacuation(_) => Mission::Evacuation,
+                ModuleAction::Rescue(_) => Mission::Rescue,
+                _ => continue,
+            };
+            w.record_mission(mission, start);
         }
         if !self.cargo_fit_history.is_empty() {
             self.encode_cargo_history(w);
@@ -2457,14 +2469,14 @@ impl State {
             self.salvage.encode(w);
         }
         if !self.outlook.is_empty() {
-            self.outlook.encode(w);
+            w.mission(Mission::Outlook, |w| self.outlook.encode(w));
         }
         if self
             .events
             .iter()
             .any(|e| e.action == ModuleAction::Rescue(RescueAction::Accept))
         {
-            self.rescue_flight.write(w);
+            w.mission(Mission::Rescue, |w| self.rescue_flight.write(w));
         }
     }
     pub(super) fn decode(
@@ -2477,7 +2489,13 @@ impl State {
         }
         let raw_count = r.u32()?;
         let count = (raw_count & 0x0fff_ffff) as usize;
-        if count > crate::save::MAX_SAVE_BYTES / 64 {
+        // Six contract ledgers interleave with the equipment history. Reject
+        // impossible counts before reading events. Per-owner limits are
+        // checked again using the actual widths when restoring the World.
+        const MIN_EVENT_BYTES: usize = DockContext::SAVE_BYTES + 3 * size_of::<u64>() + 2;
+        const MAX_EVENTS: usize =
+            (crate::save::MAX_SAVE_BYTES + 6 * crate::save::MAX_MISSION_BYTES) / MIN_EVENT_BYTES;
+        if count > MAX_EVENTS {
             return Err(SaveError::TooLarge);
         }
         let mut events = Vec::new();

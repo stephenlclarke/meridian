@@ -404,6 +404,26 @@ fn exact_byte_budget_refuses_coupled_fire_before_resources_receipts_or_legal_cha
     assert_eq!(world.legal_value(), legal);
 }
 #[test]
+fn trade_flight_preserves_return_space_when_a_clear_shot_would_consume_it() {
+    let mut world = ok(World::new_commander(19004));
+    let review = ok(world.review_navigation_trade(crate::NavigationTradeAction::Accept, 0));
+    ok(world.prepare_navigation_trade(review, 0)).commit();
+    crate::flight::practice::tests::launch(&mut world);
+    crate::flight::missiles::tests::stop(&mut world);
+    crate::flight::practice::tests::aim_at(
+        &mut world,
+        crate::docking::Vec3::new(0.0, 0.0, 20000.0),
+    );
+    pad_shared_record(&mut world, crate::flight::warrant::RETURN_SAVE_HEADROOM);
+    let before = ok(world.unchecked_test_save());
+    assert_eq!(
+        world.request_fire_front_pulse(world.snapshot().tick),
+        Err(FireError::SequenceExhausted)
+    );
+    assert_eq!(ok(world.unchecked_test_save()), before);
+}
+
+#[test]
 fn whole_save_byte_limit_refuses_a_real_discharge_before_the_decode_event_bound() {
     let mut world = ok(World::new_commander(19003));
     crate::flight::practice::tests::launch(&mut world);
@@ -479,8 +499,36 @@ fn near_capacity_off_route_jump_uses_the_space_from_its_cancelled_route() {
     assert!(ok(world.encoded_current_size()) <= MAX_SAVE_BYTES);
 }
 
+pub(in crate::flight) fn pad_shared_record(world: &mut World, room: usize) {
+    let padding = MAX_SAVE_BYTES - ok(world.encoded_current_size()) - room;
+    // The padding is synthetic. Wide contact rows add 28 bytes over a
+    // nine-byte pulse row, so they let this fixture hit the exact byte boundary.
+    let wide = padding % 9;
+    let narrow = (padding - 37 * wide) / 9;
+    let events = Arc::make_mut(&mut world.damage.events);
+    events.extend(std::iter::repeat_n(
+        Event {
+            clock: 1,
+            kind: Kind::MountedContact(
+                crate::FlightView::Front,
+                crate::OrdinaryWeapon::FrontPulseLaser,
+                [0; 7],
+            ),
+        },
+        wide,
+    ));
+    events.extend(std::iter::repeat_n(
+        Event {
+            clock: 1,
+            kind: Kind::Pulse,
+        },
+        narrow,
+    ));
+    assert_eq!(MAX_SAVE_BYTES - ok(world.encoded_current_size()), room);
+}
+
 #[test]
-fn near_capacity_off_route_jump_preserves_the_route_if_the_arrival_receipt_cannot_fit() {
+fn near_capacity_off_route_jump_preserves_the_route_if_the_spool_cannot_fit() {
     use crate::flight::NavigationTradeAction;
     use crate::navigation::{NavigationError, SystemId};
     use crate::station_services::{Command, CommodityId};
@@ -503,16 +551,9 @@ fn near_capacity_off_route_jump_preserves_the_route_if_the_arrival_receipt_canno
     let alternatives = ok(world.route_alternatives(SystemId::RENAS));
     ok(world.prepare_navigation_route(Some(&alternatives[0].plan), tick)).commit();
     crate::flight::practice::tests::launch(&mut world);
-    let size = ok(world.encoded_current_size());
-    let count = (MAX_SAVE_BYTES - size - 20) / 9;
-    // Pad only the negative capacity fixture, as in the successful off-route control.
-    world.damage.events = Arc::new(vec![
-        Event {
-            clock: 1,
-            kind: Kind::Pulse
-        };
-        count
-    ]);
+    let original = Arc::clone(&world.damage.events);
+    // Even cancelling the route cannot fit the pending jump at zero free bytes.
+    pad_shared_record(&mut world, 0);
     let before = ok(world.unchecked_test_save());
     let tick = world.snapshot().tick;
     assert_eq!(
@@ -521,6 +562,12 @@ fn near_capacity_off_route_jump_preserves_the_route_if_the_arrival_receipt_canno
     );
     assert!(world.active_route_progress().is_some());
     assert_eq!(ok(world.unchecked_test_save()), before);
+    // With twenty free bytes the cancelled route makes enough room for the
+    // jump. The T04 journey receipt has its own reservation.
+    world.damage.events = original;
+    pad_shared_record(&mut world, 20);
+    ok(world.request_jump(SystemId::NAVIDOR, tick));
+    assert!(world.active_route_progress().is_none());
 }
 
 #[test]
@@ -538,7 +585,11 @@ fn near_capacity_jump_accounts_for_mining_expiry_and_practice_retirement() {
     );
     let mining = crate::flight::mining::tests::with_depleted_asteroid();
     for mut world in [practice, mining] {
-        let growth = CompletedJump::ENCODED_SIZE + 2 * size_of::<u64>();
+        let growth = if world.practice.is_some() {
+            crate::flight::NavigationState::PENDING_PAYLOAD_BYTES
+        } else {
+            CompletedJump::ENCODED_SIZE + 2 * size_of::<u64>()
+        };
         let size = ok(world.encoded_current_size());
         let original = Arc::clone(&world.damage.events);
         let count = (MAX_SAVE_BYTES - size - growth) / 9 + 1;
@@ -594,37 +645,13 @@ fn near_capacity_jump_credits_the_beacon_lock_released_on_arrival() {
 
     let original = Arc::clone(&world.damage.events);
     let room = crate::flight::NavigationState::PENDING_PAYLOAD_BYTES;
-    let padding = MAX_SAVE_BYTES - ok(world.encoded_current_size()) - room;
-    // The padding is synthetic. Wide contact rows add 28 bytes over a
-    // nine-byte pulse row, so they let this fixture hit the exact byte boundary.
-    let wide = padding % 9;
-    let narrow = (padding - 37 * wide) / 9;
-    let events = Arc::make_mut(&mut world.damage.events);
-    events.extend(std::iter::repeat_n(
-        Event {
-            clock: 1,
-            kind: Kind::MountedContact(
-                crate::FlightView::Front,
-                crate::OrdinaryWeapon::FrontPulseLaser,
-                [0; 7],
-            ),
-        },
-        wide,
-    ));
-    events.extend(std::iter::repeat_n(
-        Event {
-            clock: 1,
-            kind: Kind::Pulse,
-        },
-        narrow,
-    ));
-    assert_eq!(MAX_SAVE_BYTES - ok(world.encoded_current_size()), room);
+    pad_shared_record(&mut world, room);
 
     ok(world.request_jump(SystemId::RENAS, tick));
     assert_eq!(MAX_SAVE_BYTES - ok(world.encoded_current_size()), 0);
 
     // Preflight a discharge candidate that invalidates its lock. Removing the
-    // 18-byte lock spends five bytes of arrival credit. A nine-byte event leaves four.
+    // 18-byte lock leaves nine bytes after a pulse. T02 pays for its own retirement.
     let mut damage = world.damage.clone();
     Arc::make_mut(&mut damage.events).push(Event {
         clock: 1,
@@ -633,15 +660,17 @@ fn near_capacity_jump_credits_the_beacon_lock_released_on_arrival() {
     let mut missiles = world.missiles.clone();
     world.clear_missing_missile_lock(&mut missiles, &world.traffic, world.practice, false);
     assert_eq!(
-        world.check_fire_combat_capacity(
-            &world.traffic,
-            &damage,
-            &world.combat,
-            &world.pulse,
-            &missiles,
-            world.practice,
-        ),
-        Ok(4)
+        world
+            .check_fire_combat_capacity(
+                &world.traffic,
+                &damage,
+                &world.combat,
+                &world.pulse,
+                &missiles,
+                world.practice,
+            )
+            .map(|(ordinary, _)| ordinary),
+        Ok(9)
     );
 
     for _ in 0..BASIC_SPOOL_TICKS {

@@ -45,11 +45,21 @@ impl State {
         }
     }
     pub(crate) fn receipt_count(&self) -> usize {
-        self.shots.len() + self.player_hits.len() + self.missile_hits.len()
+        self.shots
+            .iter()
+            .map(TrafficBeam::pulse_count)
+            .sum::<usize>()
+            + self.player_hits.len()
+            + self.missile_hits.len()
+    }
+    pub(crate) fn added_beams_since(&self, old: &Self) -> bool {
+        self.shots.last() != old.shots.last() || self.player_hits.len() > old.player_hits.len()
     }
     pub(crate) fn proof_grows_from(&self, old: &Self) -> bool {
         (self.extended_encoding() && !old.extended_encoding())
-            || self.receipt_count() > old.receipt_count()
+            || self.shots.len() > old.shots.len()
+            || self.player_hits.len() > old.player_hits.len()
+            || self.missile_hits.len() > old.missile_hits.len()
             || self.emp_events.len() > old.emp_events.len()
             || self.actors.iter().zip(&old.actors).any(|(a, b)| {
                 (a.is_some() && b.is_none())

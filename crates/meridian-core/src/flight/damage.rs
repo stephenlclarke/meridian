@@ -8,6 +8,7 @@ use std::{
     sync::Arc,
 };
 mod capacity;
+pub(super) use capacity::StepCapacity;
 const INVALID: SaveError = SaveError::InvalidState("player resource replay");
 // Nine encoded bytes per event, admitted against the existing whole-save budget.
 const MAX_EVENTS: usize = MAX_SAVE_BYTES / 9;
@@ -810,7 +811,7 @@ impl State {
         events.sort_by_key(|&(clock, phase, sequence, _)| (clock, phase, sequence));
         Ok(events)
     }
-    /// Called once by the missile validator, after its genuine impact graph is checked.
+    /// Check the current pools on restore.
     pub(super) fn validate_resources(
         &self,
         world: &World,
@@ -1350,7 +1351,7 @@ fn advance_with_rate(
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 #[test]
 fn mounted_contact_tags_keep_every_laser_and_facing_distinct() {

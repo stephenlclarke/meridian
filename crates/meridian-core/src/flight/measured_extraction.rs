@@ -230,26 +230,17 @@ impl Desk {
 }
 impl State {
     pub(super) fn encode_record(&self, w: &mut Writer) -> Result<(), SaveError> {
-        if w.bytes.len() + 2 + SAVE_RECORD_BYTES + 8 > crate::save::MAX_SAVE_BYTES {
-            return Err(SaveError::TooLarge);
-        }
         let mut payload = Writer::new();
         self.encode(&mut payload);
         if payload.bytes.len() > SAVE_RECORD_BYTES {
             return Err(SaveError::TooLarge);
         }
         w.u16(payload.bytes.len() as u16);
-        payload.bytes.resize(SAVE_RECORD_BYTES, 0);
         w.bytes.extend(payload.bytes);
         Ok(())
     }
-    pub(super) fn decode_record(r: &mut Reader<'_>) -> Result<Self, SaveError> {
-        let used = usize::from(r.u16()?);
-        let bytes = r.fixed::<SAVE_RECORD_BYTES>()?;
-        if used > SAVE_RECORD_BYTES || bytes[used..].iter().any(|b| *b != 0) {
-            return Err(INVALID);
-        }
-        let mut payload = Reader::new(&bytes[..used]);
+    pub(super) fn decode_record(r: &mut Reader<'_>, padded: bool) -> Result<Self, SaveError> {
+        let mut payload = r.mission_payload(SAVE_RECORD_BYTES, padded)?;
         let state = Self::decode(&mut payload)?;
         if !payload.finished() {
             return Err(INVALID);
@@ -852,8 +843,8 @@ impl State {
 }
 
 #[test]
-fn measured_extraction_reserves_its_full_record_before_acceptance() -> Result<(), SaveError> {
-    use crate::save::{MAX_SAVE_BYTES, Reader, SaveError, Writer};
+fn measured_extraction_writes_only_used_bytes_with_its_own_limit() -> Result<(), SaveError> {
+    use crate::save::{MAX_SAVE_BYTES, Reader, Writer};
     let bytes = include_bytes!(
         "../../../../integration/g12-measured-extraction/renas-before-grading.meridian"
     );
@@ -870,17 +861,18 @@ fn measured_extraction_reserves_its_full_record_before_acceptance() -> Result<()
     assert_eq!(maximum.bytes.len(), SAVE_RECORD_BYTES);
     state.hull_loss = None;
     let mut prefix = Writer::new();
-    prefix
-        .bytes
-        .resize(MAX_SAVE_BYTES - 8 - 2 - SAVE_RECORD_BYTES, 0);
+    prefix.bytes.resize(MAX_SAVE_BYTES, 0);
     let start = prefix.bytes.len();
     state.encode_record(&mut prefix)?;
-    assert_eq!(prefix.bytes.len() + 8, MAX_SAVE_BYTES);
-    State::decode_record(&mut Reader::new(&prefix.bytes[start..]))?;
-    *prefix.bytes.last_mut().ok_or(INVALID)? = 1;
-    assert!(State::decode_record(&mut Reader::new(&prefix.bytes[start..])).is_err());
-    prefix.bytes.truncate(start + 1);
-    assert_eq!(state.encode_record(&mut prefix), Err(SaveError::TooLarge));
-    assert_eq!(prefix.bytes.len(), start + 1);
+    let record = &mut prefix.bytes[start..];
+    let used = u16::from_le_bytes([record[0], record[1]]);
+    assert_eq!(record.len(), 2 + usize::from(used));
+    assert!(usize::from(used) < SAVE_RECORD_BYTES);
+    State::decode_record(&mut Reader::new(record), false)?;
+    assert!(State::decode_record(&mut Reader::new(&record[..record.len() - 1]), false).is_err());
+    for bad in [0, used - 1, used + 1, u16::MAX] {
+        record[..2].copy_from_slice(&bad.to_le_bytes());
+        assert!(State::decode_record(&mut Reader::new(record), false).is_err());
+    }
     Ok(())
 }

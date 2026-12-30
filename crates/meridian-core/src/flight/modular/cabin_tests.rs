@@ -491,7 +491,12 @@ fn paid_repeatable_cabins_reserve_hold_and_units_and_failed_write_is_atomic() {
     world.modular.history.remove_last_bay_for_test();
     reject_changed_history(&world, &mut live, &retained);
     world = World::from_save_bytes(&bytes).unwrap();
+    let (shared, missions) = world.current_budgets().unwrap();
     world.modular.history.remove_last_freight_for_test();
+    let (after, reduced) = world.current_budgets().unwrap();
+    assert_eq!(shared, after);
+    let freight = crate::save::Mission::Freight;
+    assert_eq!(reduced.remaining(freight) - missions.remaining(freight), 68);
     reject_changed_history(&world, &mut live, &retained);
 }
 

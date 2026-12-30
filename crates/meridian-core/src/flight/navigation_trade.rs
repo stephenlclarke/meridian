@@ -347,9 +347,17 @@ impl State {
     fn active(&self) -> Option<&Attempt> {
         self.attempts.last().filter(|a| a.terminal.is_none())
     }
-    pub(super) fn next_journey_save_bytes(&self) -> usize {
+    // The terminal option tag already exists. Keep room for its payload
+    // (tick, dock, outcome, fuel anchor and account revision) and first trace.
+    pub(super) fn outcome_reserve_bytes(&self, pending: bool) -> usize {
+        const TERMINAL: usize =
+            DockContext::SAVE_BYTES + 4 * size_of::<u64>() + 1 + size_of::<u16>();
         const JOURNEY_BYTES: usize = 5 * size_of::<u64>() + 2 * 3 + 3 * size_of::<u16>();
-        JOURNEY_BYTES * usize::from(self.active().is_some_and(|attempt| attempt.buy.is_some()))
+        self.active().map_or(0, |a| {
+            TERMINAL
+                + usize::from(self.trace.is_none())
+                + JOURNEY_BYTES * usize::from(pending && a.buy.is_some())
+        })
     }
 
     pub(super) fn carries_lesson(&self) -> bool {

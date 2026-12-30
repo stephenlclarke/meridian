@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "mission-save-budgets",
+  "undoBefore": [
+    "patrol-combat-save"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/mission-save-budgets/PROTECTED-CORE-INVERSE.json",
+  "base": "aa47ace57252d1ab37add9117be6a1da761ef986",
+  "sha256": "4a74f3a0354901344c28e990fa9270ce87f92f1c6704b3366c061a488f4ea1fc",
+  "label": "Independent mission budgets in one commander save"
+}

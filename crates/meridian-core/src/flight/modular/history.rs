@@ -228,7 +228,7 @@ impl History {
             for dock in &self.berths {
                 dock.encode_save(w);
             }
-            for changes in [&self.bay, &self.freight] {
+            fn write_changes(w: &mut Writer, changes: &[StationChange]) {
                 w.u16(changes.len() as u16);
                 for change in changes {
                     w.u64(change.revision);
@@ -236,6 +236,10 @@ impl History {
                     change.dock.encode_save(w);
                 }
             }
+            write_changes(w, &self.bay);
+            w.mission(crate::save::Mission::Freight, |w| {
+                write_changes(w, &self.freight)
+            });
         }
     }
 
