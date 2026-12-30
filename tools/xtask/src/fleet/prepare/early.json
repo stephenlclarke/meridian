@@ -1,0 +1,160 @@
+{
+  "sh042": {
+    "folder": "sh042-saker",
+    "studio": "SAKER-STUDIO.json",
+    "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+    "native": [
+      0,
+      1,
+      2,
+      3,
+      6,
+      7,
+      8,
+      11,
+      12,
+      13,
+      16
+    ],
+    "labels": [
+      "forward-barrel",
+      "upper-shroud",
+      "upper-thrust-brace",
+      "upper-drive",
+      "upper-drive",
+      "upper-drive",
+      "left-shroud",
+      "left-thrust-brace",
+      "left-drive",
+      "left-drive",
+      "left-drive",
+      "right-shroud",
+      "right-thrust-brace",
+      "right-drive",
+      "right-drive",
+      "right-drive",
+      "pressure-canopy",
+      "canopy-centre-brace",
+      "left-service-pipe",
+      "left-instrument-housing",
+      "left-louvre-0",
+      "left-louvre-1",
+      "left-louvre-2",
+      "left-louvre-3",
+      "left-louvre-4",
+      "right-service-pipe",
+      "right-instrument-housing",
+      "right-louvre-0",
+      "right-louvre-1",
+      "right-louvre-2",
+      "right-louvre-3",
+      "right-louvre-4"
+    ],
+    "palette": "forest-ivory",
+    "reference": "finite-intrinsic-empty-saker",
+    "name": "Saker",
+    "mass": 26588.0,
+    "levels": {
+      "detailed": [
+        1996,
+        3864,
+        32
+      ],
+      "native": [
+        132,
+        220,
+        11
+      ]
+    },
+    "groups": 26,
+    "hashes": {
+      "resource.toml": "94707ec289d9b4b1147158ded2c69fc3fe1225a7686ce53a6b4968b3d16c3b1f",
+      "native-export.json": "ecf4c8d379c676ef7c309ebfcb1b52870d773f6eabf0d739c0aa99a1a276f689",
+      "contract.toml": "36a903484eb884b1774baf0c18270d99916c54cc1cfa55aad32253284faf4293",
+      "engineering.json": "f113d1c0b723760cb7755ae51204d89e125bb5c3f8d1cf1f0070eaf96d54fa75",
+      "finite-dry-source.json": "0ba38f2ab61682ba99c62696c2e22120131ab560018d785ee34f8924ad85358c",
+      "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766"
+    },
+    "archive": "fleet-completion-20261019/batch-02-native-lod/SH042-design.toml",
+    "digest": "8b64ebb1529abe86018b7b2553c45f961c06f0e0a9182321ec1b528cb0a716c8"
+  },
+  "sh043": {
+    "folder": "sh043-eagle-cruiser",
+    "studio": "EAGLE-CRUISER-STUDIO.json",
+    "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+    "native": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      8,
+      9,
+      10,
+      11,
+      12,
+      15
+    ],
+    "labels": [
+      "command-backbone",
+      "left-shoulder",
+      "left-hangar-wall",
+      "left-cross-support",
+      "left-sensor-rampart",
+      "left-drive",
+      "left-drive",
+      "left-drive",
+      "right-shoulder",
+      "right-hangar-wall",
+      "right-cross-support",
+      "right-sensor-rampart",
+      "right-drive",
+      "right-drive",
+      "right-drive",
+      "bridge-canopy",
+      "bridge-centre-brace",
+      "left-service-pipe",
+      "left-instrument-housing",
+      "left-louvre-0",
+      "left-louvre-1",
+      "left-louvre-2",
+      "left-louvre-3",
+      "left-louvre-4",
+      "right-service-pipe",
+      "right-instrument-housing",
+      "right-louvre-0",
+      "right-louvre-1",
+      "right-louvre-2",
+      "right-louvre-3",
+      "right-louvre-4"
+    ],
+    "palette": "navy-copper",
+    "reference": "finite-intrinsic-empty-eagle",
+    "name": "Eagle Cruiser",
+    "mass": 295038.0,
+    "levels": {
+      "detailed": [
+        2000,
+        3876,
+        31
+      ],
+      "native": [
+        148,
+        248,
+        12
+      ]
+    },
+    "groups": 27,
+    "hashes": {
+      "resource.toml": "421e58d9de72ea55ae6762c5ec1918b114dec57d3f5aee4d69f7722cf93a9a7a",
+      "native-export.json": "c3c285005b6d3a3f9cb04f0c744126af009bd2469c2ff2ec731f8452fd409d73",
+      "contract.toml": "be5d22e65550f8420a4f61ce6c784b1161fcc645d3e542c671dd864e9e736368",
+      "engineering.json": "8cf7dc3345f41175856ef1a571e7aebc709901fd9f186b4e454b0e81e7ce90a5",
+      "finite-dry-source.json": "bf891c958e485c53f5fa941d79ed23ec0780e3a68a71089e5ed5c07006733dce",
+      "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766"
+    },
+    "archive": "fleet-completion-20261019/batch-02-native-lod/SH043-design.toml",
+    "digest": "1c7a31a989c833da95651924fa5f44ce9d7fbb56be68b4b6cffe710b1c393216"
+  }
+}

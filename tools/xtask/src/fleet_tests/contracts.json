@@ -1,0 +1,1822 @@
+{
+  "sh044": {
+    "folder": "sh044-harpy-assault",
+    "studio": "HARPY-ASSAULT-STUDIO.json",
+    "magic": "HARPVIZ1",
+    "faces": [3516, 248],
+    "scale": [1, 1],
+    "groups": 28,
+    "routes": 7,
+    "mass": 47408.0,
+    "clearance": [229, 621, 621, 1233, 1233, 1250, 1250],
+    "surface": {"detailed": 847, "native": 1642},
+    "pins": {
+      "CONTACT-RESULT.json": "1f4e76863e4b71975ecbad94e2672f315ff134163ca2c2663782b1b3c8bb5c14",
+      "CRITERIA.json": "d7038056aa236d7a56470a1ca31307030c98c6efb987013542f36bf07ba1d418",
+      "FROZEN-SOURCES.json": "0ac38adf84b666887919c19dc4fa2992b7685fc01bf03393d59ff59446167bf0"
+    },
+    "counts": {"sourceJointNames": 5},
+    "native_difference": {"vertex": 1497, "metres": 1.5, "faces": [194], "strictLowerMillimetres": 1499}
+  },
+  "sh045": {
+    "folder": "sh045-erne-corvette",
+    "studio": "ERNE-CORVETTE-STUDIO.json",
+    "magic": "ERNEVIZ1",
+    "faces": [2340, 120],
+    "scale": [1, 1],
+    "groups": 23,
+    "routes": 7,
+    "mass": 84357.0,
+    "clearance": [1743, 1743, 2659, 2659, 2979, 2979, 4144],
+    "surface": {"detailed": 891, "native": 2333},
+    "pins": {
+      "CONTACT-RESULT.json": "f8672aeb8a9c8767e4782d0e22f193ff8e04fd558ba3930a3efeadd271007eb1",
+      "CRITERIA.json": "a7d46af5bb3dafbc81f18370e4129aa5d77f568c7973db11791e1546808a48c7",
+      "FROZEN-SOURCES.json": "510b21a5a83f332624c54ee0a410aabe0e3378b1e0bdbf12bf82bc2a6b1c90c8"
+    },
+    "counts": {"sourceJointNames": 5},
+    "native_difference": {"vertex": 1127, "metres": 2.104644620927427, "faces": [14], "strictLowerMillimetres": 2103}
+  },
+  "sh046": {
+    "folder": "sh046-harpy-dropship",
+    "studio": "HARPY-DROPSHIP-STUDIO.json",
+    "magic": "DROPVIZ1",
+    "faces": [3132, 240],
+    "scale": [1, 1],
+    "groups": 27,
+    "routes": 7,
+    "mass": 51822.0,
+    "clearance": [279, 594, 594, 621, 621, 1233, 1233],
+    "surface": {"detailed": 847, "native": 1379},
+    "pins": {
+      "CONTACT-RESULT.json": "93aaee415aa30d8038ccf813871cb4c4ffb8f49c92022f3eefcbc0d5e41498a4",
+      "CRITERIA.json": "61c1538ac8be0a6cb2bad86289fdca651700b4a57726147516e9fa8abf7d4b3a",
+      "FROZEN-SOURCES.json": "40a47abb14429eae49d7579901917b710bd379ecfccdce5af212a84bcce09210"
+    },
+    "counts": {"sourceJointNames": 7},
+    "native_difference": {"vertex": 96, "metres": 1.1922905066151677, "faces": [41, 54], "strictLowerMillimetres": 1191}
+  },
+  "sh047": {
+    "folder": "sh047-harpy-gunship",
+    "studio": "HARPY-GUNSHIP-STUDIO.json",
+    "magic": "GUNSVIZ1",
+    "faces": [5040, 244],
+    "scale": [1, 1],
+    "groups": 28,
+    "routes": 7,
+    "mass": 47068.0,
+    "clearance": [621, 621, 729, 759, 759, 1233, 1233],
+    "surface": {"detailed": 847, "native": 1448},
+    "pins": {
+      "CONTACT-RESULT.json": "466be5c5690d486f17fac0aac103254cb52bda14e30082c2fef0306e4d466468",
+      "CRITERIA.json": "ff0312cea9a43b81412370cb924317b50ea38fc412564e1ce7d8157abdbc08d3",
+      "FROZEN-SOURCES.json": "0e2ae71243738431e46f91408a4a96fa0f1bf9915a9374e89dc3fabe4d7917d5"
+    },
+    "counts": {"sourceJointNames": 8},
+    "native_difference": {"vertex": 96, "metres": 1.1922905066151677, "faces": [41, 54], "strictLowerMillimetres": 1191}
+  },
+  "sh054": {
+    "folder": "sh054-hobby-fighter",
+    "studio": "HOBBY-FIGHTER-STUDIO.json",
+    "magic": "HOBBVIZ1",
+    "faces": [4620, 192],
+    "scale": [1, 1],
+    "groups": 24,
+    "routes": 7,
+    "mass": 19880.0,
+    "clearance": [558, 558, 559, 578, 578, 1094, 1094],
+    "surface": {"detailed": 1437, "native": 2441},
+    "pins": {
+      "CONTACT-RESULT.json": "7eacac9a7e3f088834006bc802128a3e760333d07105887f43bdc37a3c984b51",
+      "CRITERIA.json": "dae174c610664ed43ab9cb970beac8d2e865643a6a0b593bc0bc84e01fb4b47f",
+      "FROZEN-SOURCES.json": "1d57d1e87a8ed178780b2ca190ee095e566fc8c2d8965ddb80d3decbb983168b"
+    },
+    "counts": {"sourceJointNames": 3},
+    "native_difference": {"vertex": 2277, "metres": 1.8465154762572773, "faces": [2, 3, 12, 14, 15], "strictLowerMillimetres": 1845}
+  },
+  "sh055": {
+    "folder": "sh055-condor",
+    "studio": "CONDOR-STUDIO.json",
+    "magic": "CONDVIZ1",
+    "faces": [4504, 244],
+    "scale": [1, 1],
+    "groups": 24,
+    "routes": 7,
+    "mass": 34306.0,
+    "clearance": [793, 793, 859, 859, 979, 979, 1429],
+    "surface": {"detailed": 6047, "native": 6180},
+    "pins": {
+      "CONTACT-RESULT.json": "dd30e49a594f3e8e3c30c2903460c97d1c280ce82f65310cc35464b18e0d7b29",
+      "CRITERIA.json": "ebfb9b01cf82579a1be8fccf18bfef278486e56d7099016d3f2185f88444283e",
+      "FROZEN-SOURCES.json": "ff98284a974a974297d84771d19f9f54476c8849cc6d444761c27ef6bb8616d8"
+    },
+    "counts": {"sourceJointNames": 8},
+    "native_difference": {"vertex": 132, "metres": 1.347226300488522, "faces": [38], "strictLowerMillimetres": 1346}
+  },
+  "sh056": {
+    "folder": "sh056-aplomado-interceptor",
+    "studio": "APLOMADO-INTERCEPTOR-STUDIO.json",
+    "magic": "APLOVIZ1",
+    "faces": [2340, 120],
+    "scale": [1, 1],
+    "groups": 23,
+    "routes": 7,
+    "mass": 21754.0,
+    "clearance": [729, 729, 759, 759, 819, 919, 919],
+    "surface": {"detailed": 1522, "native": 2444},
+    "pins": {
+      "CONTACT-RESULT.json": "7bebfc443ce24226591860c94c60234e4bcc145e7cfe2ebf5c2caf426b8ce5fd",
+      "CRITERIA.json": "ebce102a7a6148884f4de198ac89b3ec81c8021020765b2a1fe6f9f9e9f201b0",
+      "FROZEN-SOURCES.json": "98296fc4c626bcb8aded2501896f9fb6239d5dbd49d291e062328c933daac603"
+    },
+    "counts": {"sourceJointNames": 5},
+    "native_difference": {"vertex": 1127, "metres": 1.6002980968140286, "faces": [14], "strictLowerMillimetres": 1599}
+  },
+  "sh057": {
+    "folder": "sh057-falconet",
+    "studio": "FALCONET-STUDIO.json",
+    "magic": "FALCVIZ1",
+    "faces": [3108, 184],
+    "scale": [1, 1],
+    "groups": 25,
+    "routes": 7,
+    "mass": 13602.0,
+    "clearance": [559, 729, 729, 743, 743, 879, 879],
+    "surface": {"detailed": 1555, "native": 2783},
+    "pins": {
+      "CONTACT-RESULT.json": "01072f033877ee4651351717447e2ce0d8ad97382c7b34bc616feb4239d30f67",
+      "CRITERIA.json": "89de75f3e600ca8d800cf11d8be40b7c3bc647c6c420ede3d537b710c43974a0",
+      "FROZEN-SOURCES.json": "3818a78bd89af63313066cbe02aed48354b9ab820fb8a0ac47c3b0a1932f64ea"
+    },
+    "counts": {"sourceJointNames": 7},
+    "native_difference": {"vertex": 1511, "metres": 1.8841243779035013, "faces": [93, 98], "strictLowerMillimetres": 1883}
+  },
+  "sh058": {
+    "folder": "sh058-muskox",
+    "studio": "MUSKOX-STUDIO.json",
+    "magic": "MUSKVIZ1",
+    "faces": [4224, 244],
+    "scale": [1, 1],
+    "groups": 25,
+    "routes": 7,
+    "mass": 113117.0,
+    "clearance": [143, 143, 144, 144, 543, 543, 608],
+    "surface": {"detailed": 2277, "native": 3342},
+    "pins": {
+      "CONTACT-RESULT.json": "0e88db4e384b4f2a6d51b1cc0b47b222bf240df70fc58e389aa766f00cab8186",
+      "CRITERIA.json": "5002a27491be6c5fa706bb124f8271aba2ed4e8b54f45291f0e4bd3d40c6e7c6",
+      "FROZEN-SOURCES.json": "4e0c895972e2093d6ceb4ede6d15c404413a1ebe74eb7812367f2879c73ea586"
+    },
+    "counts": {"sourceJointNames": 6},
+    "native_difference": {"vertex": 2168, "metres": 2.04418687688451, "faces": [155], "strictLowerMillimetres": 2043}
+  },
+  "sh059": {
+    "folder": "sh059-barbary",
+    "studio": "BARBARY-STUDIO.json",
+    "magic": "BARBVIZ1",
+    "faces": [3852, 192],
+    "scale": [1, 1],
+    "groups": 22,
+    "routes": 7,
+    "mass": 25117.0,
+    "clearance": [609, 609, 629, 629, 1544, 1544, 1609],
+    "surface": {"detailed": 2890, "native": 2881},
+    "pins": {
+      "CONTACT-RESULT.json": "e49aa6617d9eedb3fa47be2aea201733429413c74e2a87e4d8bf12550fedc293",
+      "CRITERIA.json": "3e54980fc85bbcb38707244f5b68beba529705394ae2f82e53e7421f17d64298",
+      "FROZEN-SOURCES.json": "73e706ff7b25ba3ea40a1678ad40f611f2cb2d188d7ef9a1b9ae2e9e98733d31"
+    },
+    "counts": {"sourceJointNames": 8},
+    "native_difference": {"vertex": 49, "metres": 1.273210622574068, "faces": [0], "strictLowerMillimetres": 1272}
+  },
+  "sh062": {
+    "folder": "sh062-moose-clipper",
+    "studio": "MOOSE-CLIPPER-STUDIO.json",
+    "magic": "MOOSVIZ1",
+    "faces": [3468, 192],
+    "scale": [1, 1],
+    "groups": 24,
+    "routes": 7,
+    "mass": 114359.0,
+    "clearance": [758, 961, 961, 1166, 1166, 1344, 1344],
+    "surface": {"detailed": 2791, "native": 6393},
+    "pins": {
+      "CONTACT-RESULT.json": "d93765b0aded64840c85d06b8ee5cf21619662a5e5e3bc217baf0107110b8ba8",
+      "CRITERIA.json": "45bacff53130ddd93a53b77bd8d2c1c1afc2d5805754b880b7646605c4a74852",
+      "FROZEN-SOURCES.json": "c89d75ae74e06f9127e09b2a411c837cc5ca52be3ac5fb341443c96d25d11ca0"
+    },
+    "counts": {"sourceJointNames": 6},
+    "native_difference": {"vertex": 1693, "metres": 6.372941996305414, "faces": [15], "strictLowerMillimetres": 6371}
+  },
+  "sh064": {
+    "folder": "sh064-arna-cutter",
+    "studio": "ARNA-CUTTER-STUDIO.json",
+    "magic": "ARNAVIZ1",
+    "faces": [3132, 184],
+    "scale": [1, 1],
+    "groups": 27,
+    "routes": 7,
+    "mass": 137251.0,
+    "clearance": [693, 693, 1008, 1008, 1094, 1094, 1229],
+    "surface": {"detailed": 1982, "native": 5908},
+    "pins": {
+      "CONTACT-RESULT.json": "5843bae78920ec3dd3d2b580c802343a6e5fbb0f687ed0ec09ad6761ff9719ee",
+      "CRITERIA.json": "93a8c4f19aa1aa360e2757284e9947fe7035f28317bb0909556ded9b8a6a3dfa",
+      "FROZEN-SOURCES.json": "757f884f6c4ac7ef62ba4dc8331271825862b6bc765f37d088d03a4f8b10e001"
+    },
+    "counts": {"sourceJointNames": 5},
+    "native_difference": {"vertex": 1522, "metres": 5.62, "faces": [128], "strictLowerMillimetres": 5619}
+  },
+  "sh065": {
+    "folder": "sh065-vulture-raider",
+    "studio": "VULTURE-RAIDER-STUDIO.json",
+    "magic": "VULRVIZ1",
+    "faces": [4120, 368],
+    "scale": [1, 1],
+    "groups": 27,
+    "routes": 7,
+    "mass": 57471.0,
+    "clearance": [703, 703, 776, 776, 780, 780, 849],
+    "surface": {"detailed": 3295, "native": 3800},
+    "pins": {
+      "CONTACT-RESULT.json": "56d7b3e709e39c2411264924478584e50967ca8ac5aa413014265f5b6f4d7ff6",
+      "CRITERIA.json": "dd59ac728bce208254f3831712d87991f1f8a3a27016b2312671d795ff14917d",
+      "FROZEN-SOURCES.json": "98eb79e87d1cad342344ebc689711df42c60bec3548af1d57d23494f206a7464"
+    },
+    "counts": {"sourceJointNames": 9},
+    "native_difference": {"vertex": 334, "metres": 2.3004788299777905, "faces": [118], "strictLowerMillimetres": 2299}
+  },
+  "sh067": {
+    "folder": "sh067-rhinoceros-trader",
+    "studio": "RHINOCEROS-TRADER-STUDIO.json",
+    "magic": "RHINVIZ1",
+    "faces": [700, 388],
+    "scale": [40000, 3263],
+    "groups": 13,
+    "routes": 7,
+    "mass": 61087.0,
+    "clearance": [1315, 1315, 1523, 1625, 1817, 1817, 2553],
+    "surface": {"detailed": 1529, "native": 1794},
+    "pins": {
+      "CONTACT-RESULT.json": "f0303ff5c1a110608af28c2bf06bde148b7a20cc8593b77da4bd25283ac93554",
+      "CRITERIA.json": "ddf5a938a3bf9e9ed5e742b91b8ec0ac4b40ac1f73691189640b6905325ae2d6",
+      "FROZEN-SOURCES.json": "fa7ec0f523d32605c479c9500dd608d6edb05061b995a0d5cd7900ad678921af"
+    },
+    "counts": {"sourceJointNames": 7},
+    "native_difference": {"vertex": 207, "metres": 0.12744479556810917, "faces": [217, 236], "strictLowerMillimetres": 126}
+  },
+  "sh068": {
+    "folder": "sh068-badger",
+    "studio": "BADGER-STUDIO.json",
+    "magic": "BADGVIZ1",
+    "faces": [5912, 284],
+    "scale": [1, 1],
+    "groups": 26,
+    "routes": 7,
+    "mass": 33622.0,
+    "clearance": [633, 633, 762, 762, 878, 878, 1044],
+    "surface": {"detailed": 2431, "native": 3757},
+    "pins": {
+      "CONTACT-RESULT.json": "97e534b1c25c1c21ddc8688b9492ffd5663009d1cde93919d6f670c332d7afae",
+      "CRITERIA.json": "1584e3b72f7c1e755c7eb24f0fe260d94d0be91cf05239d6db819fc2636c0631",
+      "FROZEN-SOURCES.json": "c9ff74e73d73699c78233ae0e9c2d0204ea8bbdf8ea17154829568bf7c225e01"
+    },
+    "counts": {"sourceJointNames": 4},
+    "native_difference": {"vertex": 2911, "metres": 2.3276295624093293, "faces": [14], "strictLowerMillimetres": 2326}
+  },
+  "sh069": {
+    "folder": "sh069-baza-fighter",
+    "studio": "BAZA-FIGHTER-STUDIO.json",
+    "magic": "BAZFVIZ1",
+    "faces": [2340, 152],
+    "scale": [1, 1],
+    "groups": 23,
+    "routes": 7,
+    "mass": 28011.0,
+    "clearance": [793, 793, 966, 966, 1069, 1191, 1191],
+    "surface": {"detailed": 1983, "native": 2810},
+    "pins": {
+      "CONTACT-RESULT.json": "0f3f4bd328517b94de0e13c3cd8d9d4ee31819f544ec9b3cd4493d44dedb8efe",
+      "CRITERIA.json": "66a40648503fc7130740c298b761d2c5e9bcda30a06346d6d93f661884c66e4d",
+      "FROZEN-SOURCES.json": "e5743769428d798d8e234f98ffacfe379d196bca66977d9e0172804e1a6ae53f"
+    },
+    "counts": {"sourceJointNames": 7},
+    "native_difference": {"vertex": 1106, "metres": 1.255705588583047, "faces": [144, 145], "strictLowerMillimetres": 1254}
+  },
+  "sh070": {
+    "folder": "sh070-baza-mk-ii",
+    "studio": "BAZA-MK-II-STUDIO.json",
+    "magic": "BAZ2VIZ1",
+    "faces": [2364, 176],
+    "scale": [1, 1],
+    "groups": 25,
+    "routes": 7,
+    "mass": 33139.0,
+    "clearance": [793, 793, 809, 809, 974, 974, 1069],
+    "surface": {"detailed": 1983, "native": 2817},
+    "pins": {
+      "CONTACT-RESULT.json": "83d5e2bc1bdbee3dae07918a7da050dd5a9853e2d62e6dc737f359a5ffaed170",
+      "CRITERIA.json": "4f613d65c0bbad248bfdb18e60656e4e03dc162b661a0ba6e6786f4c0e07591d",
+      "FROZEN-SOURCES.json": "021f832c1a26eeaf4cf4cced4b17123ff31ebe3fbedfbcde3d6fb6d5f784bc1a"
+    },
+    "counts": {"sourceJointNames": 7},
+    "native_difference": {"vertex": 110, "metres": 1.2628858589491148, "faces": [46], "strictLowerMillimetres": 1261}
+  },
+  "sh074": {
+    "folder": "sh074-dzo",
+    "studio": "DZO-STUDIO.json",
+    "magic": "DZO1VIZ1",
+    "faces": [9228, 416],
+    "scale": [1, 1],
+    "groups": 27,
+    "routes": 7,
+    "mass": 72768.0,
+    "clearance": [1148, 1148, 1193, 1193, 1244, 1244, 1418],
+    "surface": {"detailed": 4427, "native": 4986},
+    "pins": {
+      "CONTACT-RESULT.json": "af702c7560282d8d59677f6150a6dde12a373027e0e906da6133f0bb16546044",
+      "CRITERIA.json": "00be2d865a1851c63c89982d095082ebe0568d46dbe1e1096cf0e67725d5d83d",
+      "FROZEN-SOURCES.json": "f2e792545fb247eddda4d257e0f45b6d70fbb71026927d00e046b43936bad027"
+    },
+    "counts": {"sourceJointNames": 5},
+    "native_difference": {"vertex": 4570, "metres": 3.055912302406598, "faces": [355, 361], "strictLowerMillimetres": 3054}
+  },
+  "sh075": {
+    "folder": "sh075-dzo-mk-ii",
+    "studio": "DZO-MK-II-STUDIO.json",
+    "magic": "DZO2VIZ1",
+    "faces": [9612, 448],
+    "scale": [1, 1],
+    "groups": 28,
+    "routes": 7,
+    "mass": 88810.0,
+    "clearance": [1148, 1148, 1153, 1153, 1418, 1484, 1484],
+    "surface": {"detailed": 5060, "native": 5096},
+    "pins": {
+      "CONTACT-RESULT.json": "2b348478b8d2f59475c5164f715ca993ed90ee6ca33f258ff9b6cd38fc021c52",
+      "CRITERIA.json": "935d7f84272bc1cf3c7ddb9377f61a1dc121a612cae8921cd24c5f8cfe1808f9",
+      "FROZEN-SOURCES.json": "22a0b3b95747e1755fa5920b9805c67f15b04a7343dc2288d205462679d0e208"
+    },
+    "counts": {"sourceJointNames": 6},
+    "native_difference": {"vertex": 108, "metres": 2.191169473350176, "faces": [23], "strictLowerMillimetres": 2190}
+  },
+  "sh076": {
+    "folder": "sh076-hog",
+    "studio": "HOG-STUDIO.json",
+    "magic": "HOGMVIZ1",
+    "faces": [868, 448],
+    "scale": [55000, 1347],
+    "groups": 16,
+    "routes": 7,
+    "mass": 1011126.0,
+    "clearance": [1664, 1746, 2622, 2622, 3123, 4715, 11750],
+    "surface": {"detailed": 2598, "native": 3297},
+    "pins": {
+      "CONTACT-RESULT.json": "7c20bb14f38250ec206fc9ddfbb143e7318aedbabd0f3dfd2cc5e2846ab1a0a0",
+      "CRITERIA.json": "6b9d3418a56739d2196940b7cc04b722dea3e5f63e51ba6686157d7d37aaea9e",
+      "FROZEN-SOURCES.json": "f6fd9a1383fa5f96b2b7b9503dfc62c7c5598fc4eeb7a0a3f9e032dd0c2c679c"
+    },
+    "counts": {"sourceJointNames": 9},
+    "native_difference": {"vertex": 110, "metres": 0.7553823311061656, "faces": [93], "strictLowerMillimetres": 754}
+  },
+  "sh077": {
+    "folder": "sh077-tamaraw",
+    "studio": "TAMARAW-STUDIO.json",
+    "magic": "TAMRVIZ1",
+    "faces": [3864, 212],
+    "scale": [1, 1],
+    "groups": 26,
+    "routes": 7,
+    "mass": 85631.0,
+    "clearance": [1129, 1129, 1179, 1179, 1247, 1247, 1369],
+    "surface": {"detailed": 2567, "native": 4901},
+    "pins": {
+      "CONTACT-RESULT.json": "fb91f06d24db5047d34150403db07c4e706cd8e7c1edd309ee90740518fa3da2",
+      "CRITERIA.json": "27a5db8270d4b6fc730d16c9cbc2aa2242f9e8ecfd0c97eaa3f9a2a6da99c57f",
+      "FROZEN-SOURCES.json": "9e1b1a17d58ad469111af52b6aacf3484f90377a4b5a7bd2ea99164a0e6629f6"
+    },
+    "counts": {"sourceJointNames": 8},
+    "native_difference": {"vertex": 116, "metres": 1.504574649784005, "faces": [34], "strictLowerMillimetres": 1503}
+  },
+  "sh078": {
+    "folder": "sh078-oryx-voyager",
+    "studio": "ORYX-VOYAGER-STUDIO.json",
+    "magic": "ORYXVIZ1",
+    "faces": [4620, 200],
+    "scale": [1, 1],
+    "groups": 24,
+    "routes": 5,
+    "mass": 50196.0,
+    "clearance": [1229, 1343, 1343, 1407, 2608],
+    "surface": {"detailed": 5000, "native": 4997},
+    "pins": {
+      "CONTACT-RESULT.json": "77eef1cc8fdd9100bf134119467b56ee048187195be29b31dc231146fa275beb",
+      "CRITERIA.json": "5241e7a05344819034fc0deb6d7f4bfba3b241a471e406c1482b5ba00150a050",
+      "FROZEN-SOURCES.json": "f21c74567d45d87b612c5d06ddf46dccfeee2ca57b4f8b922b3ec8ccc845fe30"
+    },
+    "counts": {"sourceJointNames": 5},
+    "native_difference": {"vertex": 338, "metres": 1.9581858632777587, "faces": [40, 47], "strictLowerMillimetres": 1957}
+  },
+  "sh079": {
+    "folder": "sh079-carabao-freighter",
+    "studio": "CARABAO-FREIGHTER-STUDIO.json",
+    "magic": "CARAVIZ1",
+    "faces": [2448, 204],
+    "scale": [1, 1],
+    "groups": 32,
+    "routes": 7,
+    "mass": 178803.0,
+    "clearance": [1318, 1943, 1943, 1943, 1943, 1944, 1944],
+    "surface": {"detailed": 3136, "native": 5570},
+    "pins": {
+      "CONTACT-RESULT.json": "b20ee420b5e10d9b678316859b7d97af9f4ecade70a3c46ec09193acd4689c33",
+      "CRITERIA.json": "344de41e9c483c5803079a9162bad16e560553cc560fb3fea7af6c5bf4436d86",
+      "FROZEN-SOURCES.json": "72f435d151be7ce43a2d2dace864e0eccf2fe47d5b4f605eca700ed001ea9c1f"
+    },
+    "counts": {"sourceJointNames": 13},
+    "native_difference": {"vertex": 1238, "metres": 5.434588300874317, "faces": [26, 27, 30, 31, 33], "strictLowerMillimetres": 5433}
+  },
+  "sh080": {
+    "folder": "sh080-carabao-highliner",
+    "studio": "CARABAO-HIGHLINER-STUDIO.json",
+    "magic": "CARHVIZ1",
+    "faces": [2856, 236],
+    "scale": [1, 1],
+    "groups": 35,
+    "routes": 7,
+    "mass": 197841.0,
+    "clearance": [1318, 1943, 1943, 1943, 1943, 1944, 1944],
+    "surface": {"detailed": 3136, "native": 4390},
+    "pins": {
+      "CONTACT-RESULT.json": "5c25ae8a8e9418b54b8b027e40c534eb5d067e8d947c6b63920cd97f1584b385",
+      "CRITERIA.json": "bdb7448760e82d3cd7d19a407994c14def9646cddd55b9ae4a16ba55d9674e8d",
+      "FROZEN-SOURCES.json": "c7c24993268695a6b5a3d336dc7e09ed771cd02528ffb2280966b1995ec23787"
+    },
+    "counts": {"sourceJointNames": 14},
+    "native_difference": {"vertex": 895, "metres": 3.2738607683823244, "faces": [218, 221], "strictLowerMillimetres": 3272}
+  },
+  "sh081": {
+    "folder": "sh081-jaguar",
+    "studio": "JAGUAR-STUDIO.json",
+    "magic": "JAGUVIZ1",
+    "faces": [5820, 432],
+    "scale": [1, 1],
+    "groups": 34,
+    "routes": 7,
+    "mass": 187775.0,
+    "clearance": [1556, 1556, 1619, 3223, 3223, 3979, 3979],
+    "surface": {"detailed": 2991, "native": 4741},
+    "pins": {
+      "CONTACT-RESULT.json": "5b1f059504bf42dc7a8913904329f8caba9ea59e389af6f27e056d460656ac32",
+      "CRITERIA.json": "b2df8ca1e948648782f74e47ff209aa3dd11784e57e2c4be75f5ae6017289295",
+      "FROZEN-SOURCES.json": "ba2db9983ed1fcd8cecd60a1c05788c6640bd3dfe6da3153465f888fdf4af80d"
+    },
+    "counts": {"sourceJointNames": 14},
+    "native_difference": {"vertex": 2909, "metres": 4.144797944411766, "faces": [425, 426, 429, 430], "strictLowerMillimetres": 4143}
+  },
+  "sh083": {
+    "folder": "sh083-hare-explorer",
+    "studio": "HARE-EXPLORER-STUDIO.json",
+    "magic": "HAREVIZ1",
+    "faces": [3108, 184],
+    "scale": [1, 1],
+    "groups": 25,
+    "routes": 7,
+    "mass": 24721.0,
+    "clearance": [770, 1166, 1179, 1443, 1443, 2078, 2078],
+    "surface": {"detailed": 2092, "native": 2616},
+    "pins": {
+      "CONTACT-RESULT.json": "97a5d5904a25b378f59ca2d918ddf230b586822153da462ef74f84a19a43ba31",
+      "CRITERIA.json": "5bff096d108d9b64e146ece1f8b111715c6849cfc2dbae90e4808c0119d36e37",
+      "FROZEN-SOURCES.json": "d25a1089975296e6a6a8280afa23186fe8c10e9cc920beb72a72845b9f63c291"
+    },
+    "counts": {"sourceJointNames": 5},
+    "native_difference": {"vertex": 1515, "metres": 1.927504451248637, "faces": [14], "strictLowerMillimetres": 1926}
+  },
+  "sh084": {
+    "folder": "sh084-llama",
+    "studio": "LLAMA-STUDIO.json",
+    "magic": "LLAMVIZ1",
+    "faces": [3096, 172],
+    "scale": [1, 1],
+    "groups": 24,
+    "routes": 7,
+    "mass": 50305.0,
+    "clearance": [1218, 1608, 1608, 1630, 1630, 1708, 3640],
+    "surface": {"detailed": 2357, "native": 3474},
+    "pins": {
+      "CONTACT-RESULT.json": "c3d27a10d966aa53e293e9fecc3ec86428e93c6fb353ca318205a080839837b1",
+      "CRITERIA.json": "773d21a8994d68b7af033bc9f216def0f021d71ca1fe83dc05637f9a3e125642",
+      "FROZEN-SOURCES.json": "b437b1b4a445f556db9fb1bb92f9a7383872a96e7dbf753cf886cd6b6bbe952d"
+    },
+    "counts": {"sourceJointNames": 4},
+    "native_difference": {"vertex": 1502, "metres": 2.720459520007603, "faces": [38, 41], "strictLowerMillimetres": 2719}
+  },
+  "sh085": {
+    "folder": "sh085-laggar",
+    "studio": "LAGGAR-STUDIO.json",
+    "magic": "LAGGVIZ1",
+    "faces": [3108, 184],
+    "scale": [1, 1],
+    "groups": 25,
+    "routes": 7,
+    "mass": 24443.0,
+    "clearance": [1238, 1243, 1243, 1335, 1335, 2308, 4979],
+    "surface": {"detailed": 2381, "native": 3080},
+    "pins": {
+      "CONTACT-RESULT.json": "5646921aa1f1bd6fc3a32d0a9ec533e76fc20d7b2d29d4eb609101ff59449e6d",
+      "CRITERIA.json": "247407a32efb995d6cb7b883bb085450d17234658fe8dfeb208263b2062436bb",
+      "FROZEN-SOURCES.json": "5a01ce4376f3ef5ea79224349ad6129355afd7627f7b1488ef1640fef233ae73"
+    },
+    "counts": {"sourceJointNames": 7},
+    "native_difference": {"vertex": 1566, "metres": 2.3395940260130708, "faces": [5], "strictLowerMillimetres": 2338}
+  },
+  "sh086": {
+    "folder": "sh086-alpaca",
+    "studio": "ALPACA-STUDIO.json",
+    "magic": "ALPCVIZ1",
+    "faces": [2724, 908, 508],
+    "scale": [2000, 147],
+    "groups": 31,
+    "routes": 7,
+    "mass": 52355.0,
+    "clearance": [905, 905, 905, 905, 1683, 2203, 2203],
+    "surface": {"detailed": 2580, "archivedNative": 2772, "candidateNative": 2984},
+    "parts": [60, 14, 14],
+    "pins": {
+      "CONTACT-RESULT.json": "6f792e16a6f2296c216730ffaf375d221bfa31b3335a8a17c4ba39d0ca895559",
+      "CRITERIA.json": "74c2386cec02109e857385ed5bb84652dac73fc3aea1081db3388dfb183b4df1",
+      "FROZEN-SOURCES.json": "cada5ca5d11a6a9f9c526e4d0ba2d1096a0b89820463c960d5e4931291f9bed8"
+    },
+    "counts": {"originalOverlaps": 10}
+  },
+  "sh087": {
+    "folder": "sh087-elk",
+    "studio": "ELK-STUDIO.json",
+    "magic": "ELKKVIZ1",
+    "faces": [1584, 536, 464],
+    "scale": [20000, 1731],
+    "groups": 24,
+    "routes": 7,
+    "mass": 51639.0,
+    "clearance": [271, 1342, 1515, 1597, 1597, 1620, 1620],
+    "surface": {"detailed": 2448, "archivedNative": 2559, "candidateNative": 2861},
+    "parts": [60, 14, 14],
+    "pins": {
+      "CONTACT-RESULT.json": "3f02c4f09dc98a044144e377cecf010bf556c9dba140b57e4c38d22783d00fd3",
+      "CRITERIA.json": "ec68d7d88e03bac3ada0bf9709b50bdd67a4e0407071cbc6df410b28be45bd9a",
+      "FROZEN-SOURCES.json": "2e0516b6810ed689ac98f60dfa4ef3caf0653ced52c7b2a3f880eadce992826b"
+    },
+    "counts": {"originalOverlaps": 9}
+  },
+  "sh088": {
+    "folder": "sh088-springbok-starliner",
+    "studio": "SPRINGBOK-STARLINER-STUDIO.json",
+    "magic": "SPBKVIZ1",
+    "faces": [2672, 912, 504],
+    "scale": [64000000, 4107151],
+    "groups": 37,
+    "routes": 7,
+    "mass": 89404.0,
+    "clearance": [961, 1413, 1631, 1631, 1631, 1631, 3424],
+    "surface": {"detailed": 2595, "archivedNative": 2840, "candidateNative": 2988},
+    "parts": [62, 16, 16],
+    "pins": {
+      "CONTACT-RESULT.json": "35eff78351a2bd1d6c30a56299640447124d3b4e37928257baf676a5a83e80b8",
+      "CRITERIA.json": "a228eb932f30c51bb1653ba96985a2621403361a7480be6b21dd59234d3cc049",
+      "FROZEN-SOURCES.json": "fecc53347155844d07b5b10c619bd61b6921aad9c704c85f82a154fc789d5805"
+    },
+    "counts": {"originalOverlaps": 12}
+  },
+  "sh089": {
+    "folder": "sh089-antelope",
+    "studio": "ANTELOPE-STUDIO.json",
+    "magic": "ANTLVIZ1",
+    "faces": [2672, 912, 504],
+    "scale": [20000000, 1533783],
+    "groups": 37,
+    "routes": 7,
+    "mass": 50994.0,
+    "clearance": [190, 241, 241, 241, 241, 241, 2422],
+    "surface": {"detailed": 2560, "archivedNative": 2840, "candidateNative": 2950},
+    "parts": [62, 16, 16],
+    "pins": {
+      "CONTACT-RESULT.json": "4f8d906bd2a21bedb0bc07b902b977286fd6c43e964b431142ab1aaba6be6bb7",
+      "CRITERIA.json": "9451dedecc4ff3f07e77f034b104a3490caa0c3141fc10ae8713de80630b097a",
+      "FROZEN-SOURCES.json": "aee51bdfeea0739d850df7ec4f0bb82f92695534c3c4e49c228e0064133506bc"
+    },
+    "counts": {"originalOverlaps": 14}
+  },
+  "sh090": {
+    "folder": "sh090-elephant",
+    "studio": "ELEPHANT-STUDIO.json",
+    "magic": "ELEPVIZ1",
+    "faces": [4368, 1112, 512],
+    "scale": [10000, 887],
+    "groups": 68,
+    "routes": 7,
+    "mass": 91985.0,
+    "clearance": [711, 1283, 1287, 1576, 1801, 1813, 1813],
+    "surface": {"detailed": 3031, "archivedNative": 3110, "candidateNative": 2999},
+    "parts": [212, 28, 28],
+    "pins": {
+      "CONTACT-RESULT.json": "fe35a183cef4841f95038600514424b43dd7de1b0d77733638a1485cc73456ba",
+      "CRITERIA.json": "c907fa9220684b96835b400d40ab52347caef2d1ffff0ed959068b327b43ab55",
+      "FROZEN-SOURCES.json": "975982fb765ca9503c2ad780e2f40893ec9adcf6e8f0adcae71c67e2bfad078b"
+    },
+    "counts": {"originalOverlaps": 22},
+    "ceilings": {"archiveToCandidate": 1602, "candidateToArchive": 1458}
+  },
+  "sh091": {
+    "folder": "sh091-gopher",
+    "studio": "GOPHER-STUDIO.json",
+    "magic": "GOPHVIZ1",
+    "faces": [4696, 212],
+    "scale": [1, 1],
+    "groups": 31,
+    "routes": 7,
+    "mass": 20633.0,
+    "clearance": [312, 593, 593, 858, 1229, 1344, 1344],
+    "surface": {"detailed": 2952, "native": 2221},
+    "pins": {
+      "CONTACT-RESULT.json": "849e6745a178ff4df265fd9140b3b8f8aee1d5a41855001b2e3a5f3c7014ac83",
+      "CRITERIA.json": "5f64e4f2cfc147fbae2ecd090cb9417cbd6b4e306406446a42dd426966393089",
+      "FROZEN-SOURCES.json": "7a33dda5166310fd20d6a639fe76ee59f7cb40b78e8c583f52f3dd88ba48e74e"
+    },
+    "counts": {"originalOverlaps": 2},
+    "native_difference": {"vertex": 2356, "metres": 1.7783135738687434, "faces": [11], "strictLowerMillimetres": 1777}
+  },
+  "sh092": {
+    "folder": "sh092-aurochs",
+    "studio": "AUROCHS-STUDIO.json",
+    "magic": "AUROVIZ1",
+    "faces": [2504, 720, 444],
+    "scale": [40000, 4221],
+    "groups": 38,
+    "routes": 7,
+    "mass": 37180.0,
+    "clearance": [772, 779, 822, 1275, 1355, 1355, 1373],
+    "surface": {"detailed": 2524, "archivedNative": 2524, "candidateNative": 2882},
+    "parts": [110, 18, 18],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "991009ec459730182f7abb4eede0542683fcf57d7c55af0a49d578d7f4a9ec99",
+      "CRITERIA.json": "a83af449eac6bf8e60b5b4754039f072ce764c96167fee7211e1bdb60f28e4b6",
+      "FROZEN-SOURCES.json": "5df60fb35b05f39a3011f5213cc3a3ba3049c209e56ae28a55ce00cb87924217"
+    },
+    "counts": {"originalOverlaps": 12, "nativeCargoCapsuleVerticalSeparationMillimetres": 284}
+  },
+  "sh093": {
+    "folder": "sh093-giraffe-liner",
+    "studio": "GIRAFFE-LINER-STUDIO.json",
+    "magic": "GIRFVIZ1",
+    "faces": [3492, 216],
+    "scale": [1, 1],
+    "groups": 26,
+    "routes": 7,
+    "mass": 72102.0,
+    "clearance": [729, 1219, 1501, 1501, 1518, 2078, 2894],
+    "surface": {"detailed": 2381, "native": 3539},
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "2eb8020551fc04c3f6409148d1341a016f5fc242ebcf4358e40af3ef058eac95",
+      "CRITERIA.json": "9bc6227efa25d12f02ee6ac2c17f6f451e92acb2d150fae2b8832b0bfe11231f",
+      "FROZEN-SOURCES.json": "0d56999eccb5a58958f2c7b55ee68b55cd5e5c124e696ed7639ad367b135137b"
+    },
+    "counts": {},
+    "native_difference": {"vertex": 124, "metres": 2.627191077965672, "faces": [26], "strictLowerMillimetres": 2626}
+  },
+  "sh094": {
+    "folder": "sh094-shikra",
+    "studio": "SHIKRA-STUDIO.json",
+    "magic": "SHIKVIZ1",
+    "faces": [5396, 1404, 512],
+    "scale": [1250, 131],
+    "groups": 91,
+    "routes": 7,
+    "mass": 39320.0,
+    "clearance": [375, 375, 905, 2074, 2074, 2345, 2405],
+    "surface": {"detailed": 2557, "archivedNative": 2446, "candidateNative": 2904},
+    "parts": [271, 41, 41],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "85d8690c6e3699aa5e426bebde58f20d1d55432386e18855d926fd5d50dd0fe5",
+      "CRITERIA.json": "092367524dd04d8d45dc07fade054c8e22c85315c7cac85d4da9dd74bb6cc300",
+      "FROZEN-SOURCES.json": "ee971e8abb2e507ad8865306433a8826beaed48c05fe4952bc4e497e74e87b7b"
+    },
+    "counts": {"originalOverlaps": 18, "unchangedNativeParts": 11, "casingRecessLongitudinalGapMillimetres": 47}
+  },
+  "sh095": {
+    "folder": "sh095-shikra-interdictor",
+    "studio": "SHIKRA-INTERDICTOR-STUDIO.json",
+    "magic": "SIDTVIZ1",
+    "faces": [5396, 1404, 512],
+    "scale": [3000000, 324991],
+    "groups": 91,
+    "routes": 7,
+    "mass": 37940.0,
+    "clearance": [359, 359, 986, 2223, 2223, 2513, 2573],
+    "surface": {"detailed": 2474, "archivedNative": 2412, "candidateNative": 2908},
+    "parts": [271, 41, 41],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "1d830542295d18b607e40b8f63d52b0bb1cadc2021cb185996cf668fb380e4f3",
+      "CRITERIA.json": "5f25e45d4318177034281ee0f27cdd0f4ac74fbb48009c9d75d8e6d543ad0108",
+      "FROZEN-SOURCES.json": "eff8e4ba40f1aee32e3826d5fe78ba907aff1aa3274a0969d0ef41a0c350cb20"
+    },
+    "counts": {"originalOverlaps": 18, "unchangedNativeParts": 11, "casingRecessLongitudinalGapMillimetres": 46}
+  },
+  "sh096": {
+    "folder": "sh096-wisent",
+    "studio": "WISENT-STUDIO.json",
+    "magic": "WISNVIZ1",
+    "faces": [2600, 816, 488],
+    "scale": [152, 9],
+    "groups": 46,
+    "routes": 7,
+    "mass": 227786.0,
+    "clearance": [1523, 1905, 1915, 2093, 2180, 2180, 6734],
+    "surface": {"detailed": 2597, "archivedNative": 2597, "candidateNative": 3248},
+    "parts": [118, 26, 26],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "4698922f1d48c8a8d0f94d3b026d84fc1fd1a750aca8ff2987e16a47fbd27159",
+      "CRITERIA.json": "9b3e6124cb4c42be85e83b3a5622f22661b4152c547556d674a6f2f70e9cc941",
+      "FROZEN-SOURCES.json": "1e244bbf94cbe5cd17ad11600c5c2007f97c00f188a4ab3edbe6780cc4543c37"
+    },
+    "counts": {"originalOverlaps": 35, "unchangedNativeParts": 19, "cargoBayBodyLateralSeparationMillimetres": 7836},
+    "ceilings": {"archiveToCandidate": 1443, "candidateToArchive": 1380}
+  },
+  "sh097": {
+    "folder": "sh097-wisent-mk-ii",
+    "studio": "WISENT-MK-II-STUDIO.json",
+    "magic": "WMKIVIZ1",
+    "faces": [2600, 816, 488],
+    "scale": [30400, 1863],
+    "groups": 46,
+    "routes": 7,
+    "mass": 220975.0,
+    "clearance": [1469, 1901, 1991, 2362, 2362, 2569, 6994],
+    "surface": {"detailed": 2596, "archivedNative": 2592, "candidateNative": 3245},
+    "parts": [118, 26, 26],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "42b97ff7639425c9cb21d7c946a5987667044ea006da6180a3f53d0f501ae832",
+      "CRITERIA.json": "aae2e4d0328e5a808a529ce22dfb574664fea7a960062e46c74c6ddf522a20ca",
+      "FROZEN-SOURCES.json": "845490e0d156b1c42c8d1ff5aac2b900ec80639d61fc288c3ecda46d1cc60d13"
+    },
+    "counts": {"originalOverlaps": 35, "unchangedNativeParts": 19, "cargoBayBodyLateralSeparationMillimetres": 7760},
+    "ceilings": {"archiveToCandidate": 1430, "candidateToArchive": 1367}
+  },
+  "sh098": {
+    "folder": "sh098-anoa",
+    "studio": "ANOA-STUDIO.json",
+    "magic": "ANOAVIZ1",
+    "faces": [6720, 1928, 512],
+    "scale": [190, 9],
+    "groups": 88,
+    "routes": 7,
+    "mass": 442139.0,
+    "clearance": [1656, 1656, 1700, 1761, 2229, 2229, 3469],
+    "surface": {"detailed": 2591, "archivedNative": 2742, "candidateNative": 3984},
+    "parts": [218, 34, 34],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "99bbe44204b8c8795b116340330e44c5c9b1f333e7832be5f4cac14bbe741213",
+      "CRITERIA.json": "8367a21b90f849a98778088d9ebb399a01b074a5b0212b652d98d8f22328673d",
+      "FROZEN-SOURCES.json": "79acfd2415cda4d5245d90bc5740a95de7c547425fbd96fe35c1d36cb86055f1"
+    },
+    "counts": {"originalOverlaps": 40, "unchangedNativeParts": 7, "closedCollars": 2},
+    "ceilings": {"archiveToCandidate": 1887, "candidateToArchive": 1754}
+  },
+  "sh099": {
+    "folder": "sh099-ox",
+    "studio": "OX-STUDIO.json",
+    "magic": "OXENVIZ1",
+    "faces": [688, 376],
+    "scale": [27500, 997],
+    "groups": 12,
+    "routes": 7,
+    "mass": 524258.0,
+    "clearance": [2198, 2329, 2329, 2974, 3704, 3704, 4300],
+    "surface": {"detailed": 2392, "native": 3521},
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "c6dddb5baac4402e7fb3bc193cae9b5872305ee2ed7f00a582ffec5687e63b6d",
+      "CRITERIA.json": "84ca995e45c84f5579196b43add8a20c95a4391b10b626a0c335c1436fb6a14b",
+      "FROZEN-SOURCES.json": "82b19800136f393ab052ee172583b0949e288ccc374d88d402367a317a732c20"
+    },
+    "counts": {},
+    "native_difference": {"vertex": 203, "metres": 0.2867587792957729, "faces": [209, 226], "strictLowerMillimetres": 285}
+  },
+  "sh100": {
+    "folder": "sh100-ox-mk-ii",
+    "studio": "OX-MK-II-STUDIO.json",
+    "magic": "OMKIVIZ1",
+    "faces": [688, 376],
+    "scale": [2200000, 82469],
+    "groups": 12,
+    "routes": 7,
+    "mass": 515013.0,
+    "clearance": [2123, 2833, 2833, 3586, 3586, 3730, 4780],
+    "surface": {"detailed": 2384, "native": 3499},
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "60e75aa305296ef323cc6f8dff20a67a7377aacabde2a17ee240e98f6241bde2",
+      "CRITERIA.json": "4612f12328e2fb62d0545e1d76298770fde8880df2118a1966c0c58b097f5b8e",
+      "FROZEN-SOURCES.json": "1ab2fc1b8b5fc1bf2e3a8f6e0a321c049a6261942eca2321f84cee1393a58807"
+    },
+    "counts": {},
+    "native_difference": {"vertex": 199, "metres": 0.27733912423614565, "faces": [205, 224], "strictLowerMillimetres": 276}
+  },
+  "sh101": {
+    "folder": "sh101-cavy-racer",
+    "studio": "CAVY-RACER-STUDIO.json",
+    "magic": "CAVYVIZ1",
+    "faces": [3084, 160],
+    "scale": [1, 1],
+    "groups": 23,
+    "routes": 7,
+    "mass": 16567.0,
+    "clearance": [729, 863, 863, 938, 1019, 1132, 1132],
+    "surface": {"detailed": 1437, "native": 3095},
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "27ad45b89a095d757c8f59bf4814d11aeae3757c8b599e1656e6104c108d3df0",
+      "CRITERIA.json": "19901111b598d159501f5fcd4de1b50376ea02595df5e8b46a7b4a05fe82221b",
+      "FROZEN-SOURCES.json": "780ae79ed240433e9c91c075a089aab63cee821a37808cbd4a1397e8242ab3ea"
+    },
+    "counts": {"sharedOverlapCount": 8, "detailedOnlyOverlapCount": 31},
+    "native_difference": {"vertex": 1550, "metres": 1.6614559596974963, "faces": [5], "strictLowerMillimetres": 1660}
+  },
+  "sh104": {
+    "folder": "sh104-wildebeest",
+    "studio": "WILDEBEEST-STUDIO.json",
+    "magic": "WLDVIZ01",
+    "faces": [736, 424],
+    "scale": [10000, 667],
+    "groups": 16,
+    "routes": 7,
+    "mass": 98146.0,
+    "clearance": [1028, 1028, 1028, 1296, 1475, 1707, 1707],
+    "surface": {"detailed": 2313, "native": 3292},
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "d2594f78bcf068cd8605ffbaf2342b19d9ccb6a691c8007a9a2fdcc347af9c16",
+      "CRITERIA.json": "5075eede6fa81bcff5f2ee0bc2719c374aeeee08ad915a02437e001b0461e8d2",
+      "FROZEN-SOURCES.json": "3ac9e482c632726fb6a1ecc7b991a43aae8f406d62725bed6ac54fafc1e78183"
+    },
+    "counts": {"sharedOverlapCount": 24, "detailedOnlyOverlapCount": 0},
+    "native_difference": {"vertex": 247, "metres": 0.15586670462471575, "faces": [269, 279], "strictLowerMillimetres": 154}
+  },
+  "sh105": {
+    "folder": "sh105-tapir-shuttle",
+    "studio": "TAPIR-SHUTTLE-STUDIO.json",
+    "magic": "TAPRVIZ1",
+    "faces": [2724, 908, 512],
+    "scale": [1900, 61],
+    "groups": 47,
+    "routes": 7,
+    "mass": 209283.0,
+    "clearance": [894, 894, 2509, 2601, 2676, 2676, 3131],
+    "surface": {"detailed": 4748, "archivedNative": 4712, "candidateNative": 4749},
+    "parts": [60, 14, 14],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "e88b17db8e360909fa9f56434a80e282205b8708a0d09abce91de1d2f2714dde",
+      "CRITERIA.json": "0d22c750cc21ca2fe4c0fabd1e1ba50f0807c1e405ba54dde13e132683c3a024",
+      "FROZEN-SOURCES.json": "dd6d2203c818cb2861b0529260c3a55c29a4fb5d430c9c11cbea883e5840f79b"
+    },
+    "counts": {"originalOverlaps": 7, "unchangedNativeParts": 7, "closedLoopGenus": 1, "candidateLoopFaces": 192},
+    "ceilings": {"archiveToCandidate": 1299, "candidateToArchive": 1198}
+  },
+  "sh106": {
+    "folder": "sh106-tapir-mk-ii",
+    "studio": "TAPIR-MK-II-STUDIO.json",
+    "magic": "TAP2VIZ1",
+    "faces": [2724, 908, 512],
+    "scale": [7600000, 252127],
+    "groups": 47,
+    "routes": 7,
+    "mass": 199377.0,
+    "clearance": [841, 841, 3033, 3033, 3392, 3706, 3806],
+    "surface": {"detailed": 4735, "archivedNative": 4721, "candidateNative": 4993},
+    "parts": [60, 14, 14],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "33bd6b1e98562696462fc9a45bed8130cbc43242fa2dabfdf067c20a88c9367e",
+      "CRITERIA.json": "a8813308d31294932b805fdd86841a9324ec88e780c484562024c74843265a54",
+      "FROZEN-SOURCES.json": "8bb6e15ddcfb962644b720fd670aecc33eaef1c5f4606f0e5db3887122fd3838"
+    },
+    "counts": {"originalOverlaps": 7, "unchangedNativeParts": 7, "closedLoopGenus": 1, "candidateLoopFaces": 192},
+    "ceilings": {"archiveToCandidate": 1257, "candidateToArchive": 1157}
+  },
+  "sh107": {
+    "folder": "sh107-magpie",
+    "studio": "MAGPIE-STUDIO.json",
+    "magic": "MAGPVIZ1",
+    "faces": [3484, 964, 512],
+    "scale": [1875, 152],
+    "groups": 57,
+    "routes": 7,
+    "mass": 53082.0,
+    "clearance": [425, 1190, 1190, 1204, 1995, 1995, 3792],
+    "surface": {"detailed": 1997, "archivedNative": 2727, "candidateNative": 3300},
+    "parts": [165, 27, 27],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "98d57f490163ef0dd7c41f79a3b6573bc89e99883bb27f9fff5737a7123b1e15",
+      "CRITERIA.json": "f626f24341c322edfe14ab9c00dc324184c5cf73cd8af1a4470caccda151e498",
+      "FROZEN-SOURCES.json": "bece2f297cbce1567a9e1c8473a054b9d3f1bb27375cdd461f4005d8de712ac6"
+    },
+    "counts": {"originalOverlaps": 22, "unchangedNativeParts": 19, "archivedProposalGlazingGapMillimetres": 117},
+    "ceilings": {"archiveToCandidate": 1412, "candidateToArchive": 1293}
+  },
+  "sh109": {
+    "folder": "sh109-hippo",
+    "studio": "HIPPO-STUDIO.json",
+    "magic": "HIPPVIZ1",
+    "faces": [3072, 180],
+    "scale": [1, 1],
+    "groups": 22,
+    "routes": 7,
+    "mass": 50041.0,
+    "clearance": [578, 946, 946, 1019, 1199, 1349, 1349],
+    "surface": {"detailed": 2375, "native": 4483},
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "a575b34164ca9926d2b058a3bbed6c249f879e4fb1793a99d096cfbb61287d90",
+      "CRITERIA.json": "e849e64847a2b064242ec258e97ab833c1cf4fdc9ae2614e987fd1caa02c8da8",
+      "FROZEN-SOURCES.json": "dfb7b00e4387e2922f16c2e2373b6e5c6652ac86af2cf47cd33e000babda8cea"
+    },
+    "counts": {"sharedOverlapCount": 8, "detailedOnlyOverlapCount": 31},
+    "native_difference": {"vertex": 110, "metres": 2.190092449648546, "faces": [46], "strictLowerMillimetres": 2189}
+  },
+  "sh110": {
+    "folder": "sh110-leopard-fighter",
+    "studio": "LEOPARD-FIGHTER-STUDIO.json",
+    "magic": "LEOPVIZ1",
+    "faces": [2328, 108],
+    "scale": [1, 1],
+    "groups": 22,
+    "routes": 7,
+    "mass": 40293.0,
+    "clearance": [629, 648, 648, 1118, 1349, 1349, 1719],
+    "surface": {"detailed": 2321, "native": 3598},
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "87097fef5402e1a8e7a8d3515266ff097ad4c22ca7b5c6a5eb68742044661562",
+      "CRITERIA.json": "d5a41637df1c62b0d57331a96bb09c30b2b8bd4c4392dbf671281f191786d2ba",
+      "FROZEN-SOURCES.json": "0ad9a519cc67d9ac318a34f5c05ddebe9b641f44cce99a821bb6c78ab3aedc73"
+    },
+    "counts": {"sharedOverlapCount": 4, "detailedOnlyOverlapCount": 23, "boomToDriveSeparationMillimetres": 2000},
+    "native_difference": {"vertex": 1114, "metres": 2.6, "faces": [8], "strictLowerMillimetres": 2599}
+  },
+  "sh111": {
+    "folder": "sh111-puma",
+    "studio": "PUMA-STUDIO.json",
+    "magic": "PUMAVIZ1",
+    "faces": [3096, 172],
+    "scale": [1, 1],
+    "groups": 24,
+    "routes": 7,
+    "mass": 26516.0,
+    "clearance": [782, 782, 1139, 1306, 1306, 2722, 3857],
+    "surface": {"detailed": 2263, "native": 3480},
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "fa0784f49ad338fd838a21c93d3515f35160d0eceaa62de895a6ecc000ac4682",
+      "CRITERIA.json": "0963248e0ad5936425c3af7a971b08808bad5ba3a736f132f39f184443949113",
+      "FROZEN-SOURCES.json": "466e1d9ecdb705b635be86b56982821e681382fdb24526dd8dcc7687232d8ff4"
+    },
+    "counts": {"sharedOverlapCount": 6, "detailedOnlyOverlapCount": 35},
+    "native_difference": {"vertex": 1547, "metres": 1.4775108167372049, "faces": [15], "strictLowerMillimetres": 1476}
+  },
+  "sh126": {
+    "folder": "sh126-mangalica",
+    "studio": "MANGALICA-STUDIO.json",
+    "magic": "MGCLVIZ1",
+    "faces": [3072, 148],
+    "scale": [1, 1],
+    "groups": 22,
+    "routes": 7,
+    "mass": 50015.0,
+    "clearance": [579, 928, 928, 1118, 1118, 1295, 1295],
+    "surface": {"detailed": 2357, "native": 4496},
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "2ad1a61772704ef26896e95a155e21b41a6ba0983a1319a531c006a0c6b98f74",
+      "CRITERIA.json": "fa53c587b5e19bb62beb689e69c32d35f0544ae5d395cd386db897e5be217bd9",
+      "FROZEN-SOURCES.json": "025e39148a9c5bfb013c66cb949c72516a345540f4b4f9b3e95f5f4a6b145728"
+    },
+    "counts": {"sharedOverlapCount": 6, "detailedOnlyOverlapCount": 31, "nacelleToDriveSeparationMillimetres": 1000},
+    "native_difference": {"vertex": 1486, "metres": 3.0, "faces": [40], "strictLowerMillimetres": 2999}
+  },
+  "sh127": {
+    "folder": "sh127-gaur-trader",
+    "studio": "GAUR-TRADER-STUDIO.json",
+    "magic": "GAURVIZ1",
+    "faces": [9124, 2188, 512],
+    "scale": [625, 69],
+    "groups": 151,
+    "routes": 7,
+    "mass": 55112.0,
+    "clearance": [913, 913, 1201, 1223, 1440, 1446, 2132],
+    "surface": {"detailed": 2557, "archivedNative": 3221, "candidateNative": 3913},
+    "parts": [475, 61, 61],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "8ba2c9e4b97e006389041471e2965f779dde1ea4609641d97b1168c251c7b5af",
+      "CRITERIA.json": "6da2fbb1ade5bc50deca508543c08789bec23efe9cfd3381369d3167d1631a49",
+      "FROZEN-SOURCES.json": "5697b12e1968b6ceb08379c5d5d9d477853defe8a95deeca1241eba2e90dc162"
+    },
+    "counts": {"originalOverlaps": 34, "unchangedNativeParts": 11, "recessedNativeWells": 36},
+    "ceilings": {"archiveToCandidate": 1659, "candidateToArchive": 1603}
+  },
+  "sh128": {
+    "folder": "sh128-boar-transport",
+    "studio": "BOAR-TRANSPORT-STUDIO.json",
+    "magic": "BOARVIZ1",
+    "faces": [1776, 620, 512],
+    "scale": [19000, 697],
+    "groups": 74,
+    "routes": 7,
+    "mass": 318064.0,
+    "clearance": [716, 716, 720, 1687, 2212, 2212, 3031],
+    "surface": {"detailed": 2786, "archivedNative": 3799, "candidateNative": 4350},
+    "parts": [74, 19, 19],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "000603a4543a8a76eb5480985a1e40d8efe3630c49c2ffe3d952f125411df760",
+      "CRITERIA.json": "cb34bfbea0f66d442957f05afa4a54efdc88551f12b3698ad1da25fb2434bb56",
+      "FROZEN-SOURCES.json": "70639baa55e866ad462b51e56dc9318b6c6524c95883f09119d744bf3ba3c61e"
+    },
+    "counts": {"originalOverlaps": 22, "unchangedNativeParts": 13, "unchangedNativeWells": 7},
+    "ceilings": {"archiveToCandidate": 516, "candidateToArchive": 349}
+  },
+  "sh129": {
+    "folder": "sh129-warthog-escort",
+    "studio": "WARTHOG-ESCORT-STUDIO.json",
+    "magic": "WTHEVIZ1",
+    "faces": [3144, 196],
+    "scale": [1, 1],
+    "groups": 28,
+    "routes": 7,
+    "mass": 133323.0,
+    "clearance": [879, 1238, 1249, 1249, 1355, 1355, 1419],
+    "surface": {"detailed": 2394, "native": 4497},
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "d818d97cb8802b4d6363414bf22fe5797ed4b191785c7301cbb1b5bf407e0720",
+      "CRITERIA.json": "6e85bbbc6bee8fd829eecda4a657e35e2f7e7ee860b0ff84786ac05571f0d99d",
+      "FROZEN-SOURCES.json": "186bcefd860e55ae8828e3b897fbcc64e0df8794717c373d5ef2899854c6d01a"
+    },
+    "counts": {"sharedOverlapCount": 10, "detailedOnlyOverlapCount": 19},
+    "native_difference": {"vertex": 209, "metres": 2.345709936847231, "faces": [34], "strictLowerMillimetres": 2344}
+  },
+  "sh130": {
+    "folder": "sh130-marmot-prospector",
+    "studio": "MARMOT-PROSPECTOR-STUDIO.json",
+    "magic": "MRMTVIZ1",
+    "faces": [8484, 448],
+    "scale": [1, 1],
+    "groups": 52,
+    "routes": 7,
+    "mass": 92530.0,
+    "clearance": [879, 879, 1418, 1418, 1583, 1583, 1979],
+    "surface": {"detailed": 2446, "native": 3950},
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "b317bd82fabdb7f0bbbf9947382aa5cbd6c1c12d0e3ec33b632303e46ece54f7",
+      "CRITERIA.json": "a37c3c92434fb8e2979875264f7b0b809372e87f74d12431cdeb4c906685cda1",
+      "FROZEN-SOURCES.json": "5780b270b752ba93118622253aefadd1c6268c1add063096876c7a8c7508a489"
+    },
+    "counts": {"sharedOverlapCount": 10, "detailedOnlyOverlapCount": 20, "collarsPerLevel": 3},
+    "native_difference": {"vertex": 4246, "metres": 3.1407363786220577, "faces": [441, 442, 445, 446], "strictLowerMillimetres": 3139}
+  },
+  "sh131": {
+    "folder": "sh131-warthog-light",
+    "studio": "WARTHOG-LIGHT-STUDIO.json",
+    "magic": "WTHLVIZ1",
+    "faces": [3096, 148],
+    "scale": [1, 1],
+    "groups": 24,
+    "routes": 7,
+    "mass": 114238.0,
+    "clearance": [879, 1238, 1249, 1249, 1355, 1355, 1419],
+    "surface": {"detailed": 2394, "native": 4311},
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "6afd729520b9e00e3925bab27c6e64e6730c359976d13db99189b943e16ab4bb",
+      "CRITERIA.json": "e26195ca253b15c1b90c8fdfd7e91fb3af5ef1ff807bea9abcc674e38e4b0a95",
+      "FROZEN-SOURCES.json": "051c23205bf8a736cbbb5667d2b7477ca394c5218373101be3f0e251a735a4aa"
+    },
+    "counts": {"sharedOverlapCount": 6, "detailedOnlyOverlapCount": 19},
+    "native_difference": {"vertex": 209, "metres": 2.3068125502929893, "faces": [34], "strictLowerMillimetres": 2305}
+  },
+  "sh132": {
+    "folder": "sh132-warthog-freighter",
+    "studio": "WARTHOG-FREIGHTER-STUDIO.json",
+    "magic": "WTHFVIZ1",
+    "faces": [3108, 160],
+    "scale": [1, 1],
+    "groups": 25,
+    "routes": 7,
+    "mass": 127730.0,
+    "clearance": [928, 1238, 1249, 1249, 1355, 1355, 1419],
+    "surface": {"detailed": 2394, "native": 4486},
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "2f75f6652b60d89da5862b1f9660828b07abbbd96b55bd373133c6f0b144455a",
+      "CRITERIA.json": "30a8b7852e3ed35dc6c2e88f300539efbeecc9a6baf0f5fe197060082c63fa09",
+      "FROZEN-SOURCES.json": "6b645c5e88cb4a8d0dea8f6f32348d7b256dc744e2dc256947ac2d30a66e1356"
+    },
+    "counts": {"sharedOverlapCount": 6, "detailedOnlyOverlapCount": 23},
+    "native_difference": {"vertex": 209, "metres": 2.333751629823887, "faces": [34], "strictLowerMillimetres": 2332}
+  },
+  "sh133": {
+    "folder": "sh133-warthog-tanker",
+    "studio": "WARTHOG-TANKER-STUDIO.json",
+    "magic": "WTHTVIZ1",
+    "faces": [3108, 160],
+    "scale": [1, 1],
+    "groups": 25,
+    "routes": 7,
+    "mass": 143152.0,
+    "clearance": [1029, 1238, 1249, 1249, 1355, 1355, 1419],
+    "surface": {"detailed": 2394, "native": 4311},
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "3737324ff23a1e9dd884ea65871ec1fafb2f8db551135d8f8a6e031ff1a6e1c7",
+      "CRITERIA.json": "781b52aadefe495c2c97cac5442fdacf43ae9196ea65d45c869ab2c763b86f54",
+      "FROZEN-SOURCES.json": "4eef3ae4e75c3c362619ba23b49b52f521aa809b503205900960cc54b35d92e5"
+    },
+    "counts": {"sharedOverlapCount": 7, "detailedOnlyOverlapCount": 31},
+    "native_difference": {"vertex": 209, "metres": 2.356804322437836, "faces": [34], "strictLowerMillimetres": 2355}
+  },
+  "sh134": {
+    "folder": "sh134-warthog-heavy",
+    "studio": "WARTHOG-HEAVY-STUDIO.json",
+    "magic": "WTHHVIZ1",
+    "faces": [3108, 160],
+    "scale": [1, 1],
+    "groups": 25,
+    "routes": 7,
+    "mass": 151862.0,
+    "clearance": [1029, 1238, 1249, 1249, 1355, 1355, 1419],
+    "surface": {"detailed": 2394, "native": 4311},
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "354bbaa367a8ac65f63784a339ea8c9d5f42e1013538d50d2ead972296882a0d",
+      "CRITERIA.json": "306a05b670b5230fa5b31363316caba254dc741a1e48574fb014a46db52baaeb",
+      "FROZEN-SOURCES.json": "2f6c170490d92433fd8e0a700e515a8921c6732ec5fa6823fade5e1e4306a7c9"
+    },
+    "counts": {"sharedOverlapCount": 7, "detailedOnlyOverlapCount": 33},
+    "native_difference": {"vertex": 209, "metres": 2.3790518275170665, "faces": [34], "strictLowerMillimetres": 2378}
+  },
+  "sh135": {
+    "folder": "sh135-javelina",
+    "studio": "JAVELINA-STUDIO.json",
+    "magic": "JVLVIZ01",
+    "faces": [3456, 180],
+    "scale": [1, 1],
+    "groups": 23,
+    "routes": 7,
+    "mass": 54624.0,
+    "clearance": [449, 449, 479, 1259, 1399, 1399, 1619],
+    "surface": {"detailed": 2386, "native": 4341},
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "51f97f0c05e874aa08655646e095ae539ea11e697b1a147497a174f60cced273",
+      "CRITERIA.json": "5cc1c9a26580d40fd9399f411b6934bb0133582e16be8953431bc74044ffd8a3",
+      "FROZEN-SOURCES.json": "7f24fa20968d82c87a9169968778b5c1622af45bcfd3b76b376fe979870babcf"
+    },
+    "counts": {"sharedOverlapCount": 5, "detailedOnlyOverlapCount": 15},
+    "native_difference": {"vertex": 1741, "metres": 3.204860443265814, "faces": [90], "strictLowerMillimetres": 3203}
+  },
+  "sh136": {
+    "folder": "sh136-falcon-mk-i",
+    "studio": "FALCON-MK-I-STUDIO.json",
+    "magic": "FLC1VIZ1",
+    "faces": [1756, 636, 512],
+    "scale": [20000, 1881],
+    "groups": 73,
+    "routes": 7,
+    "mass": 41570.0,
+    "clearance": [673, 677, 1263, 1578, 2105, 2105, 3318],
+    "surface": {"detailed": 2574, "archivedNative": 2994, "candidateNative": 2994},
+    "parts": [73, 21, 21],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "289b0559a6bfba3b7547ea7cbce71e5824443f0a7941aba7b7da650626edec9b",
+      "CRITERIA.json": "97e68282cfe3109b6893bd4fc4a86e7d28265a7b636f0727e98367d8600d29f1",
+      "FROZEN-SOURCES.json": "622af851e690293933530ce77d25c49cc4a946e8aae3acdd67bff0e15b764ef2"
+    },
+    "counts": {"originalOverlaps": 10, "unchangedNativeParts": 15, "unchangedNativeWells": 6},
+    "ceilings": {"archiveToCandidate": 217, "candidateToArchive": 172}
+  },
+  "sh137": {
+    "folder": "sh137-falcon-mk-ii",
+    "studio": "FALCON-MK-II-STUDIO.json",
+    "magic": "FLC2VIZ1",
+    "faces": [1756, 636, 512],
+    "scale": [15000000, 1458761],
+    "groups": 73,
+    "routes": 7,
+    "mass": 40133.0,
+    "clearance": [721, 725, 1487, 1589, 2035, 2035, 3352],
+    "surface": {"detailed": 2681, "archivedNative": 2640, "candidateNative": 2640},
+    "parts": [73, 21, 21],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "eec57b1d49bab5a7312b0f6a1345aff4c31d9abca494e1425d69ff6e0912f899",
+      "CRITERIA.json": "395f1180c409304fa286029e010bc5cd99252e243b0b9c3eeebd4e07b6829362",
+      "FROZEN-SOURCES.json": "16581fbbece96580b3c7c44b752dfaf2c3c76008d3531283acf1257989096850"
+    },
+    "counts": {"originalOverlaps": 10, "unchangedNativeParts": 15, "unchangedNativeWells": 6},
+    "ceilings": {"archiveToCandidate": 210, "candidateToArchive": 150}
+  },
+  "sh138": {
+    "folder": "sh138-falcon-mk-iii",
+    "studio": "FALCON-MK-III-STUDIO.json",
+    "magic": "FLC3VIZ1",
+    "faces": [1756, 636, 512],
+    "scale": [2000000, 200903],
+    "groups": 73,
+    "routes": 7,
+    "mass": 38908.0,
+    "clearance": [766, 771, 1600, 1697, 1970, 1970, 3385],
+    "surface": {"detailed": 2630, "archivedNative": 2804, "candidateNative": 2804},
+    "parts": [73, 21, 21],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "008d3c97e2aa9c2dde9f6ceb65da9427328058f454010fcdffb697a9fff36b9a",
+      "CRITERIA.json": "df92420ff04bb0687c242b09dfec06f1a0703a4d4eea3196b7308796991b9a37",
+      "FROZEN-SOURCES.json": "311d67ea5a2a7b4c9d589469a5dfa1635b7e84640fa731fd242f7b3523463d42"
+    },
+    "counts": {"originalOverlaps": 10, "unchangedNativeParts": 15, "unchangedNativeWells": 6},
+    "ceilings": {"archiveToCandidate": 204, "candidateToArchive": 172}
+  },
+  "sh139": {
+    "folder": "sh139-falcon-mk-iv",
+    "studio": "FALCON-MK-IV-STUDIO.json",
+    "magic": "FLC4VIZ1",
+    "faces": [1756, 636, 512],
+    "scale": [30000000, 3109567],
+    "groups": 73,
+    "routes": 7,
+    "mass": 37662.0,
+    "clearance": [809, 814, 1610, 1894, 1908, 1908, 3415],
+    "surface": {"detailed": 2692, "archivedNative": 3094, "candidateNative": 4326},
+    "parts": [73, 21, 21],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "4260ecc473523d262302620d4c77797ea02a146789f60f15928dd2261f5193d0",
+      "CRITERIA.json": "bb82e8911695504d10103fa13268f8be99945277849c61e41fb0ee75fd94ca67",
+      "FROZEN-SOURCES.json": "cfdc81b05d3460dd6b91b37bbeea41f8323cbc6e25753d4993cc066cf836cef5"
+    },
+    "counts": {"originalOverlaps": 10, "unchangedNativeParts": 15, "unchangedNativeWells": 6},
+    "ceilings": {"archiveToCandidate": 199, "candidateToArchive": 162}
+  },
+  "sh140": {
+    "folder": "sh140-chimango",
+    "studio": "CHIMANGO-STUDIO.json",
+    "magic": "CHMVIZ01",
+    "faces": [3084, 192],
+    "scale": [1, 1],
+    "groups": 23,
+    "routes": 7,
+    "mass": 26022.0,
+    "clearance": [979, 1198, 1318, 1318, 1319, 1549, 1549],
+    "surface": {"detailed": 2031, "native": 4042},
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "b19f992e0ce2edf39a64eb19edbbedbe5b16c8c8db2fbfbfac12729e21de8f7d",
+      "CRITERIA.json": "f8acbfd11b5118f2fcd41aca0ed5e096bf537d381bba4c4cf53b7cf5d6c5afdf",
+      "FROZEN-SOURCES.json": "f6ed43e93fef79d477c0ff7495a665c4a212999c147cd39af76cd0450c8e3540"
+    },
+    "counts": {"sharedOverlapCount": 7, "detailedOnlyOverlapCount": 19},
+    "native_difference": {"vertex": 1550, "metres": 1.3446543549087828, "faces": [11], "strictLowerMillimetres": 1343}
+  },
+  "sh142": {
+    "folder": "sh142-buzzard-mk-ii",
+    "studio": "BUZZARD-MK-II-STUDIO.json",
+    "magic": "BZ2VIZ01",
+    "faces": [3924, 1340, 484],
+    "scale": [6000, 611],
+    "groups": 79,
+    "routes": 7,
+    "mass": 25757.0,
+    "clearance": [172, 172, 769, 1738, 1738, 1745, 1805],
+    "surface": {"detailed": 2759, "archivedNative": 3791, "candidateNative": 2604},
+    "parts": [65, 19, 19],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "fcef6f901bebf0d35214468d9b49b01c1b624020e52ed1a35a2c1ab51910615b",
+      "CRITERIA.json": "803cb230b393f749a1949f508293c5a25f02866a86107be8253051c9f47768b3",
+      "FROZEN-SOURCES.json": "2d22669b9c35ac738f991c08c6cd1d4aaf06c772ae02e3ffb90cad7ea787d6f5"
+    },
+    "counts": {"originalOverlaps": 12, "unchangedNativeParts": 11, "unchangedNativeWells": 4},
+    "ceilings": {"archiveToCandidate": 914, "candidateToArchive": 842}
+  },
+  "sh143": {
+    "folder": "sh143-aardvark-miner",
+    "studio": "AARDVARK-MINER-STUDIO.json",
+    "magic": "ADKVIZ01",
+    "faces": [12848, 1112, 512],
+    "scale": [4600, 481],
+    "groups": 180,
+    "routes": 7,
+    "mass": 50705.0,
+    "clearance": [841, 1726, 1876, 2077, 2077, 2579, 2579],
+    "surface": {"detailed": 2680, "archivedNative": 2824, "candidateNative": 3285},
+    "parts": [180, 34, 34],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "a658353fcfcc7dc814115f88cc0b0fdbebfba98e6689892c890442a43e872b94",
+      "CRITERIA.json": "4c9a35da36ed9ae22719f4bf0df63be005e8f6aa96814d68e4151d8f4c141f22",
+      "FROZEN-SOURCES.json": "c6db15c2d83ceb77abc577480427c74d639faf6703f5f104c86aa480a1899cec"
+    },
+    "counts": {"originalOverlaps": 31, "unchangedNativeParts": 13, "recessedNativeWells": 11},
+    "ceilings": {"archiveToCandidate": 1104, "candidateToArchive": 462}
+  },
+  "sh144": {
+    "folder": "sh144-razorback",
+    "studio": "RAZORBACK-STUDIO.json",
+    "magic": "RZBVIZ01",
+    "faces": [3096, 172],
+    "scale": [1, 1],
+    "groups": 24,
+    "routes": 7,
+    "mass": 39712.0,
+    "clearance": [684, 684, 979, 1538, 1616, 1616, 2119],
+    "surface": {"detailed": 2375, "native": 4385},
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "c14957ede299f39fd365cf2b839f3c8c09fb3da030b6e4b7e03e1813ba33544e",
+      "CRITERIA.json": "36df030480c7689b9a9c6f663b3727e0b8dd3e703afe78c94e971ef836370d54",
+      "FROZEN-SOURCES.json": "72d1ec38e6d82180cd95e01829e7787ed323bde27795c641548af5d342c61e07"
+    },
+    "counts": {"sharedOverlapCount": 8, "detailedOnlyOverlapCount": 19},
+    "native_difference": {"vertex": 1508, "metres": 2.38, "faces": [42], "strictLowerMillimetres": 2378}
+  },
+  "sh145": {
+    "folder": "sh145-kestrel",
+    "studio": "KESTREL-STUDIO.json",
+    "magic": "KSTVIZ01",
+    "faces": [2316, 128],
+    "scale": [1, 1],
+    "groups": 21,
+    "routes": 7,
+    "mass": 20783.0,
+    "clearance": [797, 878, 878, 1277, 1298, 1449, 1449],
+    "surface": {"detailed": 2263, "native": 3882},
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "ffa23c94d79d106c5a66b3ffc85fdf0096565b9a7a002c3425495dc489edd70f",
+      "CRITERIA.json": "0a2e91ae978545c0b6e421db3f4954a24eb1f88470c60efe1ac46307e370c199",
+      "FROZEN-SOURCES.json": "574b03285b15b48c2dcd1ddf05aac9caa92baa79d16d8b96eb06ae8f85f9c77e"
+    },
+    "counts": {"sharedOverlapCount": 3, "detailedOnlyOverlapCount": 31},
+    "native_difference": {"vertex": 1090, "metres": 1.098531075456915, "faces": [120, 121], "strictLowerMillimetres": 1097}
+  },
+  "sh146": {
+    "folder": "sh146-merlin",
+    "studio": "MERLIN-STUDIO.json",
+    "magic": "MLNVIZ01",
+    "faces": [3084, 160],
+    "scale": [1, 1],
+    "groups": 23,
+    "routes": 7,
+    "mass": 23622.0,
+    "clearance": [779, 779, 1497, 1519, 1753, 1753, 2918],
+    "surface": {"detailed": 2221, "native": 4311},
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "757ba7dec2a34203c2f18847e50b1e471485ba77494b91cf6486655c991e486d",
+      "CRITERIA.json": "12f1bdf2ba390fd9518f7b7b3ddc0d34ba35117ef9954caabf1166ccd695b934",
+      "FROZEN-SOURCES.json": "7c6b494879c642ba6dd54fc6058287713a15ec9d6d5ed6345324f96c3552d687"
+    },
+    "counts": {"sharedOverlapCount": 6, "detailedOnlyOverlapCount": 30},
+    "native_difference": {"vertex": 1495, "metres": 1.6588230620107034, "faces": [7, 14], "strictLowerMillimetres": 1657}
+  },
+  "sh147": {
+    "folder": "sh147-hawk",
+    "studio": "HAWK-STUDIO.json",
+    "magic": "HWKVIZ01",
+    "faces": [3852, 192],
+    "scale": [1, 1],
+    "groups": 29,
+    "routes": 7,
+    "mass": 24869.0,
+    "clearance": [309, 309, 726, 1356, 1383, 1383, 1396],
+    "surface": {"detailed": 2445, "native": 3232},
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "f39e2a7837c8498dd3d088ee6eea42dbafeafdd576a1215f5af3c1b0974fd367",
+      "CRITERIA.json": "ee6f2029c27d7639b0bada64d5e7b4a1db4a886644801d5e4e949709b7047096",
+      "FROZEN-SOURCES.json": "ef5967d4238f4a02377cfe6ceaeea95935d4274f80f3679f19368821f0651df3"
+    },
+    "counts": {"sharedOverlapCount": 6, "detailedOnlyOverlapCount": 33, "collarsPerLevel": 1},
+    "native_difference": {"vertex": 1858, "metres": 1.206045785211169, "faces": [184, 185], "strictLowerMillimetres": 1205}
+  },
+  "sh148": {
+    "folder": "sh148-morepork",
+    "studio": "MOREPORK-STUDIO.json",
+    "magic": "SH148VIS",
+    "faces": [2576, 792, 512],
+    "scale": [30000, 2521],
+    "groups": 116,
+    "routes": 7,
+    "mass": 52211.0,
+    "clearance": [163, 163, 699, 1614, 1614, 3535, 4243],
+    "surface": {"detailed": 2785, "archivedNative": 3307, "candidateNative": 4218},
+    "parts": [116, 24, 24],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "58e878d7683b3d435c20d36f69eea497f028b9bcb686c4a707b630d245874348",
+      "CRITERIA.json": "352dae4bf564cff67435fc4d4795da078e81615f96bb49f1555c864d9eac424c",
+      "FROZEN-SOURCES.json": "27aa2955cc9c7e0898e9173311c4774954b3b25267de71dcd4f1ac50068f956e"
+    },
+    "counts": {"originalOverlaps": 21, "unchangedNativeParts": 9, "recessedNativeWells": 8},
+    "ceilings": {"archiveToCandidate": 1021, "candidateToArchive": 406}
+  },
+  "sh149": {
+    "folder": "sh149-owlet-mk-ii",
+    "studio": "OWLET-MK-II-STUDIO.json",
+    "magic": "SH149VIS",
+    "faces": [3520, 1000, 512],
+    "scale": [12000, 1357],
+    "groups": 168,
+    "routes": 7,
+    "mass": 41374.0,
+    "clearance": [1214, 1214, 1563, 1566, 1596, 1682, 2672],
+    "surface": {"detailed": 2541, "archivedNative": 2855, "candidateNative": 3566},
+    "parts": [168, 30, 30],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "bf16066c9d5c935c6462aba5cba78c2f0cc6549b0c386f16cc28f10a3719cc34",
+      "CRITERIA.json": "bf0d6a1a707834d3f37b6894ccfbef463b011a68b96147545b200e919c474963",
+      "FROZEN-SOURCES.json": "a33ceacae0d40808bcc8b89c00da79478b2985ff92121ecb574c2ee78bd28b6f"
+    },
+    "counts": {"originalOverlaps": 31, "unchangedNativeParts": 10, "recessedNativeWells": 12},
+    "ceilings": {"archiveToCandidate": 863, "candidateToArchive": 319}
+  },
+  "sh150": {
+    "folder": "sh150-reindeer-freighter",
+    "studio": "REINDEER-FREIGHTER-STUDIO.json",
+    "magic": "SH150VIS",
+    "faces": [2532, 1052, 512],
+    "scale": [1375, 46],
+    "groups": 131,
+    "routes": 7,
+    "mass": 500446.0,
+    "clearance": [1555, 1555, 1621, 2434, 3521, 3521, 10605],
+    "surface": {"detailed": 2798, "archivedNative": 3712, "candidateNative": 4367},
+    "parts": [131, 49, 49],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "c05f46a542f981b722d91a7512b6908611b3cadad18eae997c077f2191734d87",
+      "CRITERIA.json": "26aa3b35e38026af179e19d8e4b84adb83605f0f0a291ca1456d06feea16b87e",
+      "FROZEN-SOURCES.json": "1096bf8730a33687aedb234cb01738b0369e7d6fa776a60a11cd77f0e764217a"
+    },
+    "counts": {"originalOverlaps": 72, "unchangedNativeParts": 12, "recessedNativeWells": 16},
+    "ceilings": {"archiveToCandidate": 3391, "candidateToArchive": 2496}
+  },
+  "sh151": {
+    "folder": "sh151-lynx-escort",
+    "studio": "LYNX-ESCORT-STUDIO.json",
+    "magic": "SH151VIS",
+    "faces": [3508, 988, 512],
+    "scale": [30000, 2521],
+    "groups": 167,
+    "routes": 7,
+    "mass": 50393.0,
+    "clearance": [799, 1593, 1614, 1614, 2990, 2990, 3535],
+    "surface": {"detailed": 2691, "archivedNative": 3046, "candidateNative": 3678},
+    "parts": [167, 29, 29],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "b941e8ed570ccc998cedc986e7bf5fb0d58baef14ab8cfdc241f46b30586b635",
+      "CRITERIA.json": "4668efddb8bb7658b836d9a40c0ef894c3f533a84253b518fc2065e9114a6e23",
+      "FROZEN-SOURCES.json": "67f8ecd9e3cf55472dcd68ee8d77e7074320afd362acbf3f8c2e2563601e3af7"
+    },
+    "counts": {"originalOverlaps": 22, "unchangedNativeParts": 9, "recessedNativeWells": 12},
+    "ceilings": {"archiveToCandidate": 957, "candidateToArchive": 405}
+  },
+  "sh152": {
+    "folder": "sh152-osprey-scout",
+    "studio": "OSPREY-SCOUT-STUDIO.json",
+    "magic": "SH152VIS",
+    "faces": [4688, 1384, 512],
+    "scale": [1875, 232],
+    "groups": 178,
+    "routes": 7,
+    "mass": 30263.0,
+    "clearance": [389, 1108, 1108, 1191, 1191, 2626, 4056],
+    "surface": {"detailed": 2788, "archivedNative": 3614, "candidateNative": 2646},
+    "parts": [168, 30, 30],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "9cae32ad1665ea0710c750bba776dac3d5e500d4cf5b63426af8b74dde7561d3",
+      "CRITERIA.json": "da6387b7af01cf8344263a0e8a029309eba27e1cee97590deb83243d93973738",
+      "FROZEN-SOURCES.json": "2924f285e7117794c523da5f33b389fca9830016e6195da75b2f80a1163ce261"
+    },
+    "counts": {"originalOverlaps": 26, "unchangedNativeParts": 8, "recessedNativeWells": 12, "retainedArcs": 2},
+    "ceilings": {"archiveToCandidate": 737, "candidateToArchive": 617}
+  },
+  "sh153": {
+    "folder": "sh153-osprey-strike",
+    "studio": "OSPREY-STRIKE-STUDIO.json",
+    "magic": "SH153VIS",
+    "faces": [4688, 1384, 512],
+    "scale": [750000, 95803],
+    "groups": 178,
+    "routes": 7,
+    "mass": 29110.0,
+    "clearance": [411, 1171, 1171, 1214, 1214, 2610, 3988],
+    "surface": {"detailed": 2789, "archivedNative": 3623, "candidateNative": 2607},
+    "parts": [168, 30, 30],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "044ba864ee3bdc52eaa7568623bb0d64ac044858a782eac13e8dc9b8116e1c4a",
+      "CRITERIA.json": "05ec76db2902c230758840d680ad2cbc1ce8eb52a634f34c28ebba50caeb590f",
+      "FROZEN-SOURCES.json": "884a17c598b1b22712b470c7cc59785265a546cc0548e736a9704533ab933d12"
+    },
+    "counts": {"originalOverlaps": 26, "unchangedNativeParts": 8, "recessedNativeWells": 12, "retainedArcs": 2},
+    "ceilings": {"archiveToCandidate": 775, "candidateToArchive": 605}
+  },
+  "sh154": {
+    "folder": "sh154-osprey-patrol",
+    "studio": "OSPREY-PATROL-STUDIO.json",
+    "magic": "SH154VIS",
+    "faces": [4688, 1384, 512],
+    "scale": [375000, 49403],
+    "groups": 178,
+    "routes": 7,
+    "mass": 28166.0,
+    "clearance": [431, 1230, 1230, 1231, 1231, 2585, 3919],
+    "surface": {"detailed": 2791, "archivedNative": 3632, "candidateNative": 2570},
+    "parts": [168, 30, 30],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "813d97287def2d340f762908937b07d2b56e035b8f69eb068b7aef8bdb85d2f8",
+      "CRITERIA.json": "dbe9b09159b8aa58f108ffbfa10accd0074b7dda23983ed93e7a11d837bd4cba",
+      "FROZEN-SOURCES.json": "e879aae23ae6456f394ab8e7f57d0eb06f376c8f502ac1fa25152d2582b555ab"
+    },
+    "counts": {"originalOverlaps": 26, "unchangedNativeParts": 8, "recessedNativeWells": 12, "retainedArcs": 2},
+    "ceilings": {"archiveToCandidate": 702, "candidateToArchive": 593}
+  },
+  "sh155": {
+    "folder": "sh155-osprey-support",
+    "studio": "OSPREY-SUPPORT-STUDIO.json",
+    "magic": "SH155VIS",
+    "faces": [4688, 1384, 512],
+    "scale": [750000, 101809],
+    "groups": 178,
+    "routes": 7,
+    "mass": 27661.0,
+    "clearance": [451, 1240, 1240, 1287, 1287, 2550, 3849],
+    "surface": {"detailed": 2798, "archivedNative": 3640, "candidateNative": 2535},
+    "parts": [168, 30, 30],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "3ad5d71ca47e39790bdabe1d81c7b554939d8edc7cbc7103dea0cb92cfdf14bd",
+      "CRITERIA.json": "9f1d80eacb7208dea63856faf045d177d66e76d1aceeeba304ca639702dfd068",
+      "FROZEN-SOURCES.json": "20799814617f88272949803472128d2c212347a531eaecd344f97550d9246705"
+    },
+    "counts": {"originalOverlaps": 26, "unchangedNativeParts": 8, "recessedNativeWells": 12, "retainedArcs": 2},
+    "ceilings": {"archiveToCandidate": 709, "candidateToArchive": 581}
+  },
+  "sh157": {
+    "folder": "sh157-wolf-scout",
+    "studio": "WOLF-SCOUT-STUDIO.json",
+    "magic": "SH157VIS",
+    "faces": [2028, 764, 512],
+    "scale": [1875, 214],
+    "groups": 93,
+    "routes": 7,
+    "mass": 36375.0,
+    "clearance": [935, 935, 1378, 1610, 1610, 2726, 3033],
+    "surface": {"detailed": 2466, "archivedNative": 2940, "candidateNative": 2940},
+    "parts": [93, 29, 29],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "ea227fd8386fbd33c7af23b42d09aac07f145a6e576fc1b701890b5f9e5161a7",
+      "CRITERIA.json": "dcb00f5efcdd27adbe37f2f1e08e4905dfb250a1b7cbb2dae79a9c8d1aa8a307",
+      "FROZEN-SOURCES.json": "0368cc4e2570fd26937e6d86055215b9af6eb7248e0d84444623b72a632353fd"
+    },
+    "counts": {"originalOverlaps": 21, "unchangedNativeParts": 13, "recessedNativeWells": 10},
+    "ceilings": {"archiveToCandidate": 1685, "candidateToArchive": 306}
+  },
+  "sh158": {
+    "folder": "sh158-wolf-mk-i",
+    "studio": "WOLF-MK-I-STUDIO.json",
+    "magic": "SH158VIS",
+    "faces": [2028, 764, 512],
+    "scale": [3000000, 353971],
+    "groups": 93,
+    "routes": 7,
+    "mass": 35092.0,
+    "clearance": [1087, 1087, 1461, 1630, 1630, 2642, 3018],
+    "surface": {"detailed": 2386, "archivedNative": 2848, "candidateNative": 2848},
+    "parts": [93, 29, 29],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "76d93abd8013eb74f577d69cad7fc62a5e105b4dd15712d4d486a35d160ec27d",
+      "CRITERIA.json": "a446e03a9e8973cfd799a0785c6df8b43a60b527761a74af5c959c3a31e0f5a2",
+      "FROZEN-SOURCES.json": "6c4293777b78747f240a6244fc0f0ebfb155180cbe65792754dba72e2aa5d3bc"
+    },
+    "counts": {"originalOverlaps": 21, "unchangedNativeParts": 13, "recessedNativeWells": 10},
+    "ceilings": {"archiveToCandidate": 1630, "candidateToArchive": 296}
+  },
+  "sh159": {
+    "folder": "sh159-wolf-mk-ii",
+    "studio": "WOLF-MK-II-STUDIO.json",
+    "magic": "SH159VIS",
+    "faces": [2028, 764, 512],
+    "scale": [1500000, 182771],
+    "groups": 93,
+    "routes": 7,
+    "mass": 34023.0,
+    "clearance": [1229, 1229, 1538, 1643, 1643, 2651, 3004],
+    "surface": {"detailed": 2762, "archivedNative": 2799, "candidateNative": 2765},
+    "parts": [93, 29, 29],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "a7adb3d56c2e98ba6f1f2434b2b2f8de84fce3a82d88b964034b9db4b33b7e8e",
+      "CRITERIA.json": "1b355b75c42a6807c931105c4fa72cf1c2e42f85e1cf9a96d1515a5539e0f7aa",
+      "FROZEN-SOURCES.json": "b5c19d3e1a1ca3c04c463db480021e10cee9ef06ca44f3fbc52cb8d4e3fa8faa"
+    },
+    "counts": {"originalOverlaps": 21, "unchangedNativeParts": 13, "recessedNativeWells": 10},
+    "ceilings": {"archiveToCandidate": 1579, "candidateToArchive": 288}
+  },
+  "sh160": {
+    "folder": "sh160-wolf-cutter",
+    "studio": "WOLF-CUTTER-STUDIO.json",
+    "magic": "SH160VIS",
+    "faces": [2028, 764, 512],
+    "scale": [3000000, 377113],
+    "groups": 93,
+    "routes": 7,
+    "mass": 33038.0,
+    "clearance": [1362, 1362, 1549, 1549, 1611, 2653, 2911],
+    "surface": {"detailed": 2681, "archivedNative": 2735, "candidateNative": 2735},
+    "parts": [93, 29, 29],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "6cc3300d9adb07a06d1e64dc2c3dd969176ee7ce76a59056fc547a147f494280",
+      "CRITERIA.json": "d8198c0bfa577538e0918029bdac7d0a59cc2fcee79bf590630866ff3c9431a0",
+      "FROZEN-SOURCES.json": "fd8ac9a0afcddb2271e5bd48b8702dfcc48fa46623c5a522531351c6b7b383ba"
+    },
+    "counts": {"originalOverlaps": 21, "unchangedNativeParts": 13, "recessedNativeWells": 10},
+    "ceilings": {"archiveToCandidate": 1530, "candidateToArchive": 279}
+  },
+  "sh163": {
+    "folder": "sh163-lammergeier",
+    "studio": "LAMMERGEIER-STUDIO.json",
+    "magic": "SH163VIS",
+    "faces": [1668, 620, 512],
+    "scale": [300, 43],
+    "groups": 67,
+    "routes": 7,
+    "mass": 17513.0,
+    "clearance": [578, 1585, 1602, 1612, 1612, 2544, 2544],
+    "surface": {"detailed": 2443, "archivedNative": 2443, "candidateNative": 4372},
+    "parts": [67, 21, 21],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "0ec43f0a7f577790402f0cf88bbb8e0c2484f3d4aab69303e8c344ac7bb47307",
+      "CRITERIA.json": "54841562f5068f28d99a6cfcd16d27c92b6ead98f87aaf5519a2923b286748a2",
+      "FROZEN-SOURCES.json": "b9cd52221f094c1ce15dbc65a450589c2125f6e893d423c79dff0621668e0481"
+    },
+    "counts": {"originalOverlaps": 20, "unchangedNativeParts": 11, "recessedNativeWells": 4},
+    "ceilings": {"archiveToCandidate": 556, "candidateToArchive": 249}
+  },
+  "sh165": {
+    "folder": "sh165-secretarybird",
+    "studio": "SECRETARYBIRD-STUDIO.json",
+    "magic": "SH165VIS",
+    "faces": [1668, 620, 512],
+    "scale": [375, 46],
+    "groups": 67,
+    "routes": 7,
+    "mass": 31288.0,
+    "clearance": [1359, 1359, 1558, 1558, 1620, 2464, 3535],
+    "surface": {"detailed": 2776, "archivedNative": 3576, "candidateNative": 3576},
+    "parts": [67, 21, 21],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "a11ec3cd5e6bf8fb1174992b5d456ea151d769ba4be9ffab87cd0440fc8a7a10",
+      "CRITERIA.json": "bb09f15f7a234336116ae0082b52428a36dde2736d9bd03685512bf136bb4544",
+      "FROZEN-SOURCES.json": "732ce3a3e96f19f0e0df4709717bf1bbaec18cf504999bb939f511183e12889f"
+    },
+    "counts": {"originalOverlaps": 20, "unchangedNativeParts": 13, "recessedNativeWells": 2},
+    "ceilings": {"archiveToCandidate": 618, "candidateToArchive": 286}
+  },
+  "sh166": {
+    "folder": "sh166-camel-rescue",
+    "studio": "CAMEL-RESCUE-STUDIO.json",
+    "magic": "SH166VIS",
+    "faces": [3508, 988, 512],
+    "scale": [9500, 341],
+    "groups": 167,
+    "routes": 7,
+    "mass": 264817.0,
+    "clearance": [410, 411, 1576, 1576, 1600, 1632, 1935],
+    "surface": {"detailed": 2799, "archivedNative": 3836, "candidateNative": 4355},
+    "parts": [167, 29, 29],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "888a97a5d0132c4bead3a965e6c512243321bd4274eeae1d41f991f4dda95745",
+      "CRITERIA.json": "ce306d212237c0ac71bd787ef7f271e2121721a6802a9d48a268ac44f457861a",
+      "FROZEN-SOURCES.json": "4b6810f8ef33781b0c2e6caaee24685d31cb6e68675a9e4d2ead9bbe3deb4b0c"
+    },
+    "counts": {"originalOverlaps": 25, "unchangedNativeParts": 9, "recessedNativeWells": 12},
+    "ceilings": {"archiveToCandidate": 2436, "candidateToArchive": 917}
+  },
+  "sh167": {
+    "folder": "sh167-secretarybird-survey",
+    "studio": "SECRETARYBIRD-SURVEY-STUDIO.json",
+    "magic": "SH167VIS",
+    "faces": [1668, 620, 512],
+    "scale": [12500, 1587],
+    "groups": 67,
+    "routes": 7,
+    "mass": 30401.0,
+    "clearance": [1431, 1431, 1587, 1587, 1647, 2547, 3524],
+    "surface": {"detailed": 2688, "archivedNative": 3564, "candidateNative": 3564},
+    "parts": [67, 21, 21],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "5fbb9c6c345c1087a4797a17fc6993a7cce70c39c11e2b8f467a3d8b871ee274",
+      "CRITERIA.json": "d7abd16521cd173bc36243d615a79f6277a3b484c2f8e6ab78ba47126e97938c",
+      "FROZEN-SOURCES.json": "d7cffef5fb70d3ca3042ae85d8566d8342864a4fa6799f6be960745a6a347c77"
+    },
+    "counts": {"originalOverlaps": 18, "unchangedNativeParts": 11, "recessedNativeWells": 4},
+    "ceilings": {"archiveToCandidate": 593, "candidateToArchive": 276}
+  },
+  "sh168": {
+    "folder": "sh168-armadillo-miner",
+    "studio": "ARMADILLO-MINER-STUDIO.json",
+    "magic": "SH168VIS",
+    "faces": [13284, 1452, 512],
+    "scale": [46000, 3083],
+    "groups": 151,
+    "routes": 7,
+    "mass": 78039.0,
+    "clearance": [841, 1034, 1034, 1045, 1045, 1792, 2832],
+    "surface": {"detailed": 2788, "archivedNative": 3761, "candidateNative": 4382},
+    "parts": [75, 21, 21],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "0de202da16c3a387ccc70aa3b650e7bbdb7080885ca43a851b1e2a08ea0e8322",
+      "CRITERIA.json": "873f6c0d29b0eec029967af8c832ddca8cfa3cfdd6a51ea6008f8ba0b2ec10f3",
+      "FROZEN-SOURCES.json": "a0295bc7364d12fafb1ce4951a702518614f36eca22747cdbdea1048eddd5125"
+    },
+    "counts": {"originalOverlaps": 17, "unchangedNativeParts": 5, "recessedNativeWells": 4, "retainedArcs": 4},
+    "ceilings": {"archiveToCandidate": 1391, "candidateToArchive": 818}
+  },
+  "sh169": {
+    "folder": "sh169-caracara-mk-i",
+    "studio": "CARACARA-MK-I-STUDIO.json",
+    "magic": "SH169VIS",
+    "faces": [3948, 1364, 512],
+    "scale": [7500, 697],
+    "groups": 81,
+    "routes": 7,
+    "mass": 40500.0,
+    "clearance": [813, 813, 1176, 1176, 1208, 1406, 1447],
+    "surface": {"detailed": 2780, "archivedNative": 3735, "candidateNative": 3921},
+    "parts": [67, 21, 21],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "b46fd46261a73aebdcd7d8287320cca71879b375cc3879be605754d4e0b4de9d",
+      "CRITERIA.json": "7104aaa47ba1541371043091b89642ff106c2440359390c8618f10a7c02e60bb",
+      "FROZEN-SOURCES.json": "e3f92971c1a09deb5e901b01719a01dcec91a8b088e70c0c77be25209cb399b4"
+    },
+    "counts": {"originalOverlaps": 22, "unchangedNativeParts": 9, "recessedNativeWells": 4, "retainedArcs": 2},
+    "ceilings": {"archiveToCandidate": 985, "candidateToArchive": 912}
+  },
+  "sh170": {
+    "folder": "sh170-caracara-mk-ii",
+    "studio": "CARACARA-MK-II-STUDIO.json",
+    "magic": "SH170VIS",
+    "faces": [3948, 1364, 512],
+    "scale": [600000, 57629],
+    "groups": 81,
+    "routes": 7,
+    "mass": 39242.0,
+    "clearance": [811, 811, 1148, 1148, 1312, 1414, 1455],
+    "surface": {"detailed": 2788, "archivedNative": 3797, "candidateNative": 3941},
+    "parts": [67, 21, 21],
+    "signed": true,
+    "pins": {
+      "CONTACT-RESULT.json": "14de77f0242a354d88b8debd5b8ea6c48e582159c31d3d4c94732cd4b8de9504",
+      "CRITERIA.json": "2c7d8949c1f48d0d5a8f7f878a07ff32f6d5b85235e9e27b75eccd7ce65d3f78",
+      "FROZEN-SOURCES.json": "aa3141077237e62f457771e57aee4df420745c01a52774fd0984696df9840e74"
+    },
+    "counts": {"originalOverlaps": 22, "unchangedNativeParts": 9, "recessedNativeWells": 4, "retainedArcs": 2},
+    "ceilings": {"archiveToCandidate": 799, "candidateToArchive": 731}
+  }
+}

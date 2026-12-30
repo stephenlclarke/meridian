@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "missile-journal-replay",
+  "undoBefore": [
+    "xyzzy-maximum-medusa"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/missile-journal-replay/PROTECTED-CORE-INVERSE.json",
+  "base": "918a4a38f2af5c2fde7d997e90e986f9596ac5af",
+  "sha256": "c1cb19cd57de82863e70dc26638e466c923836a251295c1f4aadfebc4f6eff70",
+  "label": "Missile journal replay"
+}

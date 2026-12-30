@@ -1,0 +1,85 @@
+{
+  "base": "3d295ad44eb20bac68c664a2ec678bb6b251ba2d",
+  "files": {
+    "flight/combat.rs": {
+      "beforeSHA256": "5cb4cd18d6a10a504c9392822afd7f4d1db1848d84694a63bc311cf4b029d004",
+      "afterSHA256": "e65045bceb76a3727a18391726147ba441124ffab6df2a596a4e04e492f6c2c7",
+      "hunks": [
+        {
+          "offset": 16178,
+          "before": "        let laser = self.flight_resources_snapshot()?;\n",
+          "after": "        let energy_hundredths = self.player_energy_hundredths()?;\n"
+        },
+        {
+          "offset": 16596,
+          "before": "                energy_hundredths: laser.energy_hundredths,\n                destroyed: laser.energy_hundredths == 0,\n",
+          "after": "                energy_hundredths,\n                destroyed: energy_hundredths == 0,\n"
+        }
+      ]
+    },
+    "flight/damage/tests.rs": {
+      "beforeSHA256": "8cd17b0a93e5733ad60d6304df29372794c9ca8f15065c6d697e9ae02ea61116",
+      "afterSHA256": "3f110da32bba29b976642c4692649be9eb997929981a259497002185adc5033b",
+      "hunks": [
+        {
+          "offset": 6949,
+          "before": "            .advance(FlightMode::Flight, next, recharge, capacity);\n",
+          "after": "            .advance(FlightMode::Flight, next, || recharge, capacity);\n"
+        }
+      ]
+    },
+    "flight/missiles.rs": {
+      "beforeSHA256": "404646595fad295a243aff686c614834129f343271b60817488c28d8ddc39bb4",
+      "afterSHA256": "77760d495e072ec5652994cd0beb10abeff31f3fb8c8bf9ec9792ad84a7a96bd",
+      "hunks": [
+        {
+          "offset": 23445,
+          "before": "            self.step_energy_recharge(self.energy_recharge_hundredths()),\n",
+          "after": "            || self.step_energy_recharge(self.energy_recharge_hundredths()),\n"
+        }
+      ]
+    },
+    "flight/weapons.rs": {
+      "beforeSHA256": "49e4d0b1fb23025e248f044dfdbdc8617bf39b97debe0077c2ec3bc9d645aa58",
+      "afterSHA256": "6e7ef0afcecbdc661ccabceb08037132e6b02430f2561b95ccea4b5286c55ee1",
+      "hunks": [
+        {
+          "offset": 6164,
+          "before": "        recharge: u16,\n",
+          "after": "        recharge: impl FnOnce() -> u16,\n"
+        },
+        {
+          "offset": 6565,
+          "before": "            self.energy = (self.energy + recharge).min(capacity);\n",
+          "after": "            // Resolving the fitted recharge rate replays the equipment ledger.\n            if self.energy != capacity {\n                self.energy = (self.energy + recharge()).min(capacity);\n            }\n"
+        },
+        {
+          "offset": 23536,
+          "before": "",
+          "after": "    pub(super) fn player_energy_hundredths(&self) -> Option<u16> {\n        self.commander_account.as_ref()?;\n        Some(self.pulse.energy)\n    }\n"
+        },
+        {
+          "offset": 23764,
+          "before": "        self.commander_account.as_ref()?;\n",
+          "after": "        let energy_hundredths = self.player_energy_hundredths()?;\n"
+        },
+        {
+          "offset": 24075,
+          "before": "            energy_hundredths: self.pulse.energy,\n",
+          "after": "            energy_hundredths,\n"
+        }
+      ]
+    },
+    "flight/weapons/tests.rs": {
+      "beforeSHA256": "e6922da149b80891bdcf3370b2794ef7dbd049d4512c6d9469fd90ae24f63940",
+      "afterSHA256": "fe655a265ed4ede2f4802a754b8da178acf34a3644ddc45e7a64b08c44ce6466",
+      "hunks": [
+        {
+          "offset": 12460,
+          "before": "",
+          "after": "\n#[test]\nfn full_energy_cools_without_resolving_the_fitted_recharge_rate() {\n    let capacity = ENERGY_CAPACITY_HUNDREDTHS;\n    let mut pulse = PulseResources {\n        energy: capacity,\n        heat: 3,\n        cooldown: 2,\n    };\n    let mut calls = 0;\n    let mut rate = || {\n        calls += 1;\n        7\n    };\n    pulse.advance(FlightMode::Flight, FlightMode::Flight, &mut rate, capacity);\n    assert_eq!((pulse.energy, pulse.heat, pulse.cooldown), (capacity, 2, 1));\n    pulse.damage_energy(10);\n    pulse.advance(FlightMode::Flight, FlightMode::Flight, &mut rate, capacity);\n    assert_eq!(\n        (pulse.energy, pulse.heat, pulse.cooldown),\n        (capacity - 3, 1, 0)\n    );\n    pulse.advance(FlightMode::Flight, FlightMode::Docked, rate, capacity);\n    assert_eq!((pulse.energy, pulse.heat, pulse.cooldown), (capacity, 0, 0));\n    assert_eq!(calls, 1);\n}\n"
+        }
+      ]
+    }
+  }
+}

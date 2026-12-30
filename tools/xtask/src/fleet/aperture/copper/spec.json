@@ -1,0 +1,84 @@
+{
+  "pins": {
+    "resource.toml": "0f803ffa0cd5621773476f35e99e89ed1e9f9e8513899e40fbfa8b0621182eea",
+    "native-export.json": "51ccec9fa500f39e5fe3c6ae1e8429bbddc13977cd1f7d15b47980ea400bedaf",
+    "contract.toml": "55d9bb7a617e090e120ae639b19a6eb1f8fa91d220928bf58a498193c425ffd6",
+    "engineering.json": "05e296d97b156545bb571b8271cf0fe5207da911cba66b8cea809cc7b1d44446",
+    "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766"
+  },
+  "digest": "41e9704f9c177717f42dabc4290bbe67b6792b9916a837dfaf9ef63d820191d4",
+  "archive": "replacement-hulls/SH038-design.toml",
+  "parts": {
+    "0": 0,
+    "1": 1,
+    "2": 2,
+    "3": 3,
+    "4": 4,
+    "29": 29,
+    "34": 78,
+    "35": 79,
+    "79": 252,
+    "104": 277,
+    "109": 326,
+    "110": 327,
+    "154": 500
+  },
+  "routes": [
+    {
+      "name": "Port inner side opening",
+      "start": [
+        -7.75,
+        2,
+        -9
+      ],
+      "end": [
+        -7.75,
+        2,
+        -4
+      ],
+      "radiusMetres": 0.1
+    },
+    {
+      "name": "Starboard inner side opening",
+      "start": [
+        7.75,
+        2,
+        -9
+      ],
+      "end": [
+        7.75,
+        2,
+        -4
+      ],
+      "radiusMetres": 0.1
+    },
+    {
+      "name": "Port collar shoulder",
+      "start": [
+        -8.75,
+        2,
+        8
+      ],
+      "end": [
+        -8.75,
+        2,
+        13
+      ],
+      "radiusMetres": 0.1
+    },
+    {
+      "name": "Starboard collar shoulder",
+      "start": [
+        8.75,
+        2,
+        8
+      ],
+      "end": [
+        8.75,
+        2,
+        13
+      ],
+      "radiusMetres": 0.1
+    }
+  ]
+}

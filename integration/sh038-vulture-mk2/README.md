@@ -25,11 +25,9 @@ Actual validator evidence accepts four open paths with lower independent gaps of
 ## Reproduction and limits
 
 ```sh
-python3 -B tools/prepare_vulture_mk2_source.py --check --validator /path/to/meridian-hull-tool
-python3 -B tools/prepare_vulture_mk2_candidate.py --check
-python3 -B tools/verify_vulture_mk2_candidate.py --validator /path/to/meridian-hull-tool
-python3 -B tools/measure_vulture_mk2_candidate.py
-python3 -B -m unittest discover -s tools -p 'test_vulture_mk2_candidate.py' -v
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- early sh038 --check --validator /path/to/meridian-hull-tool
+cargo run --locked --quiet --release -p meridian-geometry --bin hull-measure -- --air sh038 | cmp - integration/sh038-vulture-mk2/SURFACE-FIT.json
+cargo test --locked --manifest-path tools/xtask/Cargo.toml -- aperture::copper
 ```
 
-The approximation and fit computations use the existing pinned scientific requirements and must keep Python assertions enabled. The game/Showroom has not been changed to load either candidate; the original registration identifies the exact 3,016-face pending native and the derived proxy has no original approval. A future independently reviewed reduced-native admission would be a separate policy decision. Native platform and actual-game qualification remain unrun. No weapons, combat, acquisition, or player ownership behavior has been introduced.
+Rust verifies the original facet order against each source cloud and recomputes the bounds. The scientific library versions in the report identify the historical reference. The game/Showroom has not been changed to load either candidate; the original registration identifies the exact 3,016-face pending native and the derived proxy has no original approval. A future independently reviewed reduced-native admission would be a separate policy decision. Native platform and actual-game qualification remain unrun. No weapons, combat, acquisition, or player ownership behavior has been introduced.

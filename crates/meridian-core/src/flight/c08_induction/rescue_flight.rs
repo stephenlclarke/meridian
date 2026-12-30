@@ -79,6 +79,14 @@ impl Leg {
     }
 }
 impl Flight {
+    pub(super) fn progressed_after(&self, tick: u64) -> bool {
+        self.egress.moved_after(tick)
+            || self.passage.moved_after(tick)
+            || self.opening.is_some_and(|o| o.tick > tick)
+            || self.arrival.is_some_and(|a| a.tick > tick)
+            || self.course.moved_after(tick)
+            || self.sale.is_some_and(|p| p.tick > tick)
+    }
     pub(super) fn berth_tick(&self) -> Option<u64> {
         self.course.berth
     }
@@ -144,7 +152,9 @@ impl Flight {
                 || c.last < c.start
                 || c.last > w.combat.physical_tick()
                 || f.passage.departed().is_some()
-                || w.jump_journal.system_at_visit(c.visit, w.state.tick)? != leg.source)
+                || w.jump_journal
+                    .system_at_visit(c.visit, w.c08.losses.launch_end().unwrap_or(w.state.tick))?
+                    != leg.source)
         {
             return Err(INVALID);
         }
@@ -345,6 +355,9 @@ impl World {
         self.c08.rescue_flight.launch_pose(data, tick, None)
     }
     pub fn wayfarer_rescue_fuel_ly(&self) -> Option<f64> {
+        if self.wayfarer_launch_lost() {
+            return None;
+        }
         self.c08.crew_log?;
         let mut fuel = 13.;
         if self.c08.rescue_flight.departed().is_some() {
@@ -437,6 +450,9 @@ impl World {
         self.c08.rescue_flight.departed()
     }
     pub fn wayfarer_rescue_entrance(&self) -> Option<(RigidPose, f64, SystemId)> {
+        if self.wayfarer_launch_lost() {
+            return None;
+        }
         let leg = Leg::current(self)?;
         let f = self.rescue_leg();
         if self.navigation?.snapshot(0).system != leg.source
@@ -554,7 +570,7 @@ impl World {
         }
     }
     pub(in crate::flight) fn advance_rescue_flight(&mut self) {
-        if !cfg!(c08_original_crew_log_pack) || self.c08.rescue.is_none() {
+        if self.c08.rescue.is_none() {
             return;
         }
         self.try_rescue_relaunch();

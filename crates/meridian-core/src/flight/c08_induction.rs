@@ -1,4 +1,4 @@
-//! Senn's original private development commission at the Avenor main orbital.
+//! Senn's original commission at the Avenor main orbital.
 pub(super) mod ark;
 pub(super) mod ark_arrival;
 pub(super) mod ark_berth;
@@ -11,6 +11,8 @@ pub(super) mod ark_passage;
 pub(super) mod ark_relaunch;
 pub(super) mod clinic;
 pub(super) mod crew_log;
+mod exchange;
+pub(super) mod loss;
 pub(super) mod recorder;
 pub(super) mod rescue;
 pub(super) mod rescue_flight;
@@ -21,12 +23,16 @@ use crate::navigation::{DockContext, DockOrigin, SystemId};
 use crate::save::{Reader, SaveError, Writer};
 pub use ark::{ArkIdentity, ArkManifest, ArkStock};
 pub use crew_log::{CevilisActor, CevilisRole};
+pub use exchange::{CharterPolicy, ExchangeAction, Operator};
 pub use rescue::CevilisRescue;
 use std::sync::Arc;
 
 #[derive(Debug, Clone, Default)]
 pub(super) struct State {
+    pub(super) losses: loss::Losses,
     scope: Arc<()>,
+    pub(super) exchange: exchange::Exchange,
+    pub(super) maintenance: utility::Session,
     pub(super) utility: Option<utility::Authorization>,
     pub(super) commission: Option<Commission>,
     pub(super) sample: Option<clinic::Consignment>,
@@ -150,9 +156,11 @@ pub enum InductionAction {
     CollectCassette,
     BorrowVaultKey,
     RegisterArk,
+    ReplaceArk,
     EscortCrew,
     ReceiveCrew,
     AuthoriseUtility,
+    Exchange(ExchangeAction),
     ReceiveArk,
     RepairAndReturn,
     Accept,
@@ -235,9 +243,6 @@ impl World {
     }
 
     pub fn review_wayfarer_induction(&self) -> Result<InductionReview, &'static str> {
-        if !cfg!(c08_original_development_pack) {
-            return Err("The original Wayfarer development pack is required.");
-        }
         let dock = self
             .current_dock_context()
             .ok_or("Use the registered main orbital berth.")?;
@@ -251,6 +256,16 @@ impl World {
             .first_induction_trade_revision()
             .ok_or("Complete a freight job or sell a commodity first.")?;
         let action = match (self.c08.commission, self.c08.sample) {
+            _ if self.wayfarer_launch_lost() => {
+                return Err("The Cevilis crew were lost. The spare launch is empty.");
+            }
+            _ if self.wayfarer_ark_destroyed() => {
+                self.check_reserve_ark(dock)?;
+                InductionAction::ReplaceArk
+            }
+            _ if self.c08.utility.is_some() => {
+                InductionAction::Exchange(self.exchange_action(dock)?)
+            }
             (None, None) if dock.system() == SystemId::AVENOR => InductionAction::Accept,
             (Some(c), None)
                 if dock.system() == SystemId::RENAS
@@ -293,20 +308,16 @@ impl World {
                     && dock.system() == SystemId::ENLIRIN
                     && dock.origin() == DockOrigin::PhysicalEntry =>
             {
-                if !cfg!(c08_original_ark_pack) {
-                    return Err("Restore the original seed-ark service.");
-                }
                 if self.original_service_occupancy().0 >= super::flight_reception::MAX_RECORDS {
                     return Err("The mission record capacity is full.");
                 }
                 InductionAction::RegisterArk
             }
             (Some(_), Some(_))
-                if cfg!(c08_original_ark_pack)
-                    && self
-                        .c08
-                        .seed_key
-                        .is_some_and(|k| k.aboard() && k.pickup.dock.ship() == dock.ship())
+                if self
+                    .c08
+                    .seed_key
+                    .is_some_and(|k| k.aboard() && k.pickup.dock.ship() == dock.ship())
                     && dock.system() == SystemId::LARERIA
                     && dock.origin() == DockOrigin::PhysicalEntry
                     && self.ark_ready_at_lareria() =>
@@ -314,8 +325,7 @@ impl World {
                 InductionAction::ReceiveArk
             }
             (Some(_), Some(_))
-                if cfg!(c08_original_crew_log_pack)
-                    && dock.system() == SystemId::CEVILIS
+                if dock.system() == SystemId::CEVILIS
                     && dock.origin() == DockOrigin::PhysicalEntry
                     && self.c08.rescue.is_none()
                     && self
@@ -326,8 +336,7 @@ impl World {
                 InductionAction::EscortCrew
             }
             (Some(_), Some(_))
-                if cfg!(c08_original_crew_log_pack)
-                    && dock.system() == SystemId::ENMADAN
+                if dock.system() == SystemId::ENMADAN
                     && dock.origin() == DockOrigin::PhysicalEntry
                     && self.c08.crew_received.is_none()
                     && self.wayfarer_rescue_berth() == Some(SystemId::ENMADAN)
@@ -341,8 +350,7 @@ impl World {
                 InductionAction::ReceiveCrew
             }
             (Some(_), Some(_))
-                if cfg!(c08_original_utility_pack)
-                    && self.c08.crew_received.is_some()
+                if self.c08.crew_received.is_some()
                     && self.c08.utility.is_none()
                     && dock.system() == SystemId::ENRON
                     && dock.origin() == DockOrigin::PhysicalEntry =>
@@ -381,9 +389,11 @@ impl World {
             InductionAction::Receive
                 | InductionAction::RepairAndReturn
                 | InductionAction::RegisterArk
+                | InductionAction::ReplaceArk
                 | InductionAction::ReceiveArk
                 | InductionAction::EscortCrew
                 | InductionAction::ReceiveCrew
+                | InductionAction::Exchange(_)
                 | InductionAction::AuthoriseUtility
         ) {
             let space = self
@@ -421,7 +431,10 @@ impl World {
         review: &InductionReview,
         publish: impl FnOnce(&[u8]) -> Result<T, String>,
     ) -> Result<T, String> {
-        let now = self.review_wayfarer_induction()?;
+        let mut now = self.review_wayfarer_induction()?;
+        if let InductionAction::Exchange(ExchangeAction::Choose(Some(policy))) = review.action {
+            now.choose_policy(policy);
+        }
         if now.action != review.action
             || !Arc::ptr_eq(&now.scope, &review.scope)
             || (
@@ -438,11 +451,17 @@ impl World {
         {
             return Err("The commission review expired. Speak to Senn again.".into());
         }
+        if let InductionAction::Exchange(action) = now.action {
+            return self.confirm_exchange(now, action, publish);
+        }
         if now.action == InductionAction::AuthoriseUtility {
             return self.confirm_utility(&now, publish);
         }
         if now.action == InductionAction::EscortCrew {
             return self.confirm_rescue(&now, publish);
+        }
+        if now.action == InductionAction::ReplaceArk {
+            return self.confirm_reserve_ark(&now, publish);
         }
         if now.action == InductionAction::RegisterArk {
             return self.confirm_ark_registration(&now, publish);
@@ -495,7 +514,9 @@ impl World {
             | InductionAction::ReceiveCrew => 0,
             InductionAction::Accept
             | InductionAction::RegisterArk
+            | InductionAction::ReplaceArk
             | InductionAction::EscortCrew
+            | InductionAction::Exchange(_)
             | InductionAction::AuthoriseUtility => {
                 return Err("Use the commission intake".into());
             }
@@ -513,8 +534,10 @@ impl World {
                 InductionAction::BorrowVaultKey | InductionAction::ReceiveArk => &mut next.seed_key,
                 InductionAction::Accept
                 | InductionAction::RegisterArk
+                | InductionAction::ReplaceArk
                 | InductionAction::EscortCrew
                 | InductionAction::ReceiveCrew
+                | InductionAction::Exchange(_)
                 | InductionAction::AuthoriseUtility => {
                     return Err("Review the cargo desk".into());
                 }
@@ -566,7 +589,6 @@ mod tests {
                 .unwrap();
         }
         // Reconstruct an already-issued commission from the actual sale and berth.
-        // New admission remains gated by the private development pack.
         let commission = Commission {
             dock: world.current_dock_context().unwrap(),
             tick: world.snapshot().tick,

@@ -136,7 +136,7 @@ impl State {
         player: RigidPose,
         world_tick: u64,
         beam_clear: &dyn Fn(Vec3, Vec3, f64) -> bool,
-        player_target: Option<PlayerTarget>,
+        (player_target, response): (Option<PlayerTarget>, super::security::Response),
     ) -> Result<(), TrafficError> {
         let Some(si) = system_index(system) else {
             return Ok(());
@@ -147,7 +147,7 @@ impl State {
             }
             let Some(actor) = self.actors[index].filter(|a| {
                 a.id.system == system
-                    && a.id.serial == 2
+                    && (a.id.slot() == 2 || a.id.police())
                     && a.phase == NpcPhase::Hunting
                     && !a.resources.emp_disabled()
                     && a.resources.cooldown == 0
@@ -156,8 +156,29 @@ impl State {
             }) else {
                 continue;
             };
+            // Paced police salvos leave room for evasion and normal traffic.
+            if actor.id.police()
+                && (self
+                    .player_hits
+                    .iter()
+                    .rev()
+                    .find(|h| h.attacker == actor.id)
+                    .is_some_and(|h| world_tick.saturating_sub(h.world_tick) < 180)
+                    || self
+                        .shots
+                        .iter()
+                        .rev()
+                        .find(|h| h.source == BeamSource::Npc(actor.id))
+                        .is_some_and(|h| world_tick.saturating_sub(h.world_tick) < 180))
+            {
+                continue;
+            }
             if let Some(target) = player_target
-                && self.player_goal(actor, player.position, target).is_some()
+                && if actor.id.police() {
+                    response.player && actor.resources.energy >= 9500
+                } else {
+                    self.player_goal(actor, player.position, target).is_some()
+                }
             {
                 self.fire_at_player(
                     index,
@@ -172,12 +193,17 @@ impl State {
                 )?;
                 continue;
             }
+            if actor.id.police() && !response.pirate {
+                continue;
+            }
             let Some(target) = super::motion::target(actor, &self.actors) else {
                 continue;
             };
             let direction = actor.pose().orientation.z;
-            let Some(point) = data
-                .npc_geometry()
+            let Some(point) = target
+                .id
+                .geometry(data)
+                .ok_or(TrafficError::InvalidState)?
                 .player_planar_aimpoint(target.pose(), actor.position)
                 .map_err(|_| TrafficError::InvalidState)?
             else {

@@ -1,0 +1,146 @@
+{
+  "sh010": {
+    "folder": "sh010-goshawk-custom",
+    "manifest": "211b24b5c673607092be3d83c7868a6b423be2c463bb159c35b53c3422a460f7",
+    "magic": "MSH010V1",
+    "levels": [
+      [
+        2104,
+        3532,
+        169
+      ],
+      [
+        568,
+        1012,
+        31
+      ]
+    ],
+    "count": 73,
+    "targets": [
+      800,
+      1197
+    ],
+    "receipt": "d31912ecde1eeb2545f9fe3ad0aac5f6a2cc9d3e1100d74cca818ea5b60b04b3",
+    "topology": "2b223b0d46ca48cfea7a30ccd8ee5446f52ae242698d4a553ed3eeb97627d1da"
+  },
+  "sh015": {
+    "folder": "sh015-raven",
+    "manifest": "b66cba3e414994f0c11317948ad23b31125a7d27c6fe10cf98395ab1e5f7f8f3",
+    "magic": "MSH015V1",
+    "levels": [
+      [
+        2080,
+        3496,
+        166
+      ],
+      [
+        544,
+        976,
+        28
+      ]
+    ],
+    "count": 70,
+    "targets": [
+      900,
+      1500
+    ],
+    "receipt": "2fe417d15247951a02ec2777e4e22d9500fa8fa084b9a2ae523f8c497cd77a49",
+    "topology": "3467ac0f07ae5aedcfd53f86870541e918def71ad0cf6c2a0e2b84a6cef63ed2"
+  },
+  "sh017": {
+    "folder": "sh017-mole-prospector",
+    "manifest": "72ee0f8388143e63e8cec7d6ddaffae4cd4296240856cf891ecd2a3b115949c2",
+    "magic": "MSH017V1",
+    "levels": [
+      [
+        6760,
+        12836,
+        179
+      ],
+      [
+        616,
+        1100,
+        33
+      ]
+    ],
+    "count": 83,
+    "targets": [
+      1500,
+      2050
+    ],
+    "receipt": "9ad33433866326321f64a1ccef4c33c69495aefae39c9748264e1cd13c7a3508",
+    "topology": "ea36523c59743d367cc66858605d6cfb0aa47407c00d01e8e01bb89cc977781e"
+  },
+  "sh019": {
+    "folder": "sh019-gazelle",
+    "manifest": "23cc2f3e72c5ae4142046c0b64cc357ec46a4924dc7f5dd4899b71cad2fe67c5",
+    "magic": "MSH019V1",
+    "levels": [
+      [
+        3008,
+        5900,
+        30
+      ],
+      [
+        172,
+        304,
+        11
+      ]
+    ],
+    "count": 37,
+    "targets": [
+      700,
+      1400
+    ],
+    "receipt": "2e6bc808295497c515fdca03d80fb7b4673d5514aa0ffa102525e597f0b7e21c",
+    "topology": "bb105d42f403295501203884b3f0209258d067f638aa7a0c6fa4002c3e3382b4"
+  },
+  "sh021": {
+    "folder": "sh021-zebra",
+    "manifest": "4477d260f98b0e8eb8b584ae0d30698b795e21331a86a0898c5c9bcdc233b3d2",
+    "magic": "MSH021V1",
+    "levels": [
+      [
+        1488,
+        2528,
+        112
+      ],
+      [
+        412,
+        744,
+        20
+      ]
+    ],
+    "count": 48,
+    "targets": [
+      1000,
+      1600
+    ],
+    "receipt": "5aa4ece65ac9ff214dad08f8a868e09907575d28413aee31f9cb0b10c1eef8dd",
+    "topology": "b9ed553b7a79ea4937e1049bbe26f33105e3acc0cbc8c1693ee76eaff216b5c3"
+  },
+  "sh022": {
+    "folder": "sh022-peregrine-mk-i",
+    "manifest": "b7c4ed44b129ec709ca79001f5b425daf1c98ddee0c13859a3a38f47bb791f6e",
+    "magic": "MSH022V1",
+    "levels": [
+      [
+        2072,
+        3484,
+        165
+      ],
+      [
+        536,
+        964,
+        27
+      ]
+    ],
+    "count": 69,
+    "targets": [
+      900,
+      1740
+    ],
+    "receipt": "172efe3867ce39e77d0c4f39df997e2af27430673ffb3d88a75c427877df409c",
+    "topology": "836fea159a27634ec76a339c045b7190d8a3ab216966d2709b7db4407120343c"
+  }
+}

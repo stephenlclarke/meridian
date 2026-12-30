@@ -11,7 +11,10 @@ fn all_seven_populations_keep_real_source_gates_and_never_alias_unadmitted_hulls
     assert_eq!(POPULATIONS.len(), 7);
     assert_eq!(POPULATIONS[0].required_source, "SH025");
     assert_eq!(POPULATIONS[1].required_source, "SH025");
-    assert_eq!(POPULATIONS[2].gate, PopulationGate::RequiredHullUnavailable);
+    assert_eq!(
+        POPULATIONS[2].gate,
+        PopulationGate::ImplementedSourceUnqualified
+    );
     assert_eq!(POPULATIONS[2].required_source, "StationPoliceSource: SH031");
     assert!(
         POPULATIONS[3..]

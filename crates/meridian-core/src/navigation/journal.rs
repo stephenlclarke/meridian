@@ -260,7 +260,9 @@ impl JumpJournal {
             .iter()
             .filter(|leg| leg.physical_tick > clock && leg.physical_tick <= end_clock)
             .try_fold(0.0, |total, leg| {
-                let distance = catalogue.distance_ly(leg.source, leg.destination).ok()?;
+                let distance = catalogue
+                    .travel_distance(leg.source, leg.destination)
+                    .ok()?;
                 Some(total + distance.powi(2) * 3600.0)
             })
     }
@@ -437,12 +439,22 @@ impl JumpJournal {
     pub(crate) fn emp_arrival_clocks(&self) -> Vec<u64> {
         self.legs.iter().map(|leg| leg.physical_tick).collect()
     }
+    pub(crate) fn crossings(&self) -> impl Iterator<Item = (SystemId, u64, u64, u64)> + '_ {
+        self.legs
+            .iter()
+            .filter(|l| l.source.galaxy != l.destination.galaxy)
+            .map(|l| (l.source, l.source_visit, l.account_revision, l.arrival_tick))
+    }
     pub(crate) fn account_events(&self) -> Vec<crate::flight::AccountEvent> {
         self.legs
             .iter()
             .map(|leg| crate::flight::AccountEvent {
                 revision: leg.account_revision,
-                effect: crate::flight::AccountEffect::Jump(leg.debit),
+                effect: if leg.source.galaxy != leg.destination.galaxy {
+                    crate::flight::AccountEffect::Galactic
+                } else {
+                    crate::flight::AccountEffect::Jump(leg.debit)
+                },
             })
             .collect()
     }
@@ -618,7 +630,7 @@ impl JumpJournal {
             };
 
             let distance = catalogue
-                .distance_ly(leg.source, leg.destination)
+                .travel_distance(leg.source, leg.destination)
                 .map_err(|_| INVALID)?;
             let offset = leg
                 .arrival_tick
@@ -646,7 +658,7 @@ impl JumpJournal {
                 || leg.source == leg.destination
                 || leg.grade != grade
                 || leg.drive != drive
-                || distance <= 0.0
+                || (distance <= 0.0 && leg.source.galaxy == leg.destination.galaxy)
                 || distance > grade.reach_ly().min(f64::from(tank) / 10.0)
                 || stock_jump_fuel_cost(distance).map_err(|_| INVALID)? != leg.debit
                 || leg.source_visit < earliest_visit
@@ -704,7 +716,7 @@ impl JumpJournal {
                 || start.source == start.destination
                 || self.system_at_visit(start.visit, start.tick)? != start.source
                 || catalogue
-                    .distance_ly(start.source, start.destination)
+                    .travel_distance(start.source, start.destination)
                     .is_err()
                 || ![
                     DriveGrade::Basic,

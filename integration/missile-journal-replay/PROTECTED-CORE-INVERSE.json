@@ -1,0 +1,37 @@
+{
+  "base": "918a4a38f2af5c2fde7d997e90e986f9596ac5af",
+  "files": {
+    "flight/modular.rs": {
+      "beforeSHA256": "e168de1ca5c538ec674748a7100f29941c9f3de869c8ec2509566fa579e2e4fb",
+      "afterSHA256": "d824010b6d30d670d32b2e191a5d359a5965fa05c7b9c0c9983fe7fa47623a79",
+      "hunks": [
+        {
+          "offset": 25250,
+          "before": "",
+          "after": "    fn birth_laser(owner: u64) -> Result<OwnedModule, SaveError> {\n        Ok(OwnedModule {\n            id: owner.checked_add(7).ok_or(INVALID)?,\n            kind: ModuleKind::PulseLaser,\n            slot: Some(ModuleSlot::FrontLaser),\n            provenance: ModuleProvenance::StandardBirth,\n        })\n    }\n"
+        },
+        {
+          "offset": 25656,
+          "before": "                OwnedModule {\n                    id: owner.checked_add(7).ok_or(INVALID)?,\n                    kind: ModuleKind::PulseLaser,\n                    slot: Some(ModuleSlot::FrontLaser),\n                    provenance: ModuleProvenance::StandardBirth,\n                },\n",
+          "after": "                Self::birth_laser(owner)?,\n"
+        },
+        {
+          "offset": 128016,
+          "before": "",
+          "after": "        // With no refits or mount issue every emission uses the original front laser.\n        if facing == FlightView::Front && self.events.is_empty() && self.mount_issue.is_none() {\n            return Ledger::birth_laser(world.combat_identity()?.owner).ok();\n        }\n"
+        }
+      ]
+    },
+    "save.rs": {
+      "beforeSHA256": "0c90c3134d743b4ac95ad68ace6f8efa5356bdc02704f228b85d7c99ad9ffc7a",
+      "afterSHA256": "d6b7e5a51cd0044a1b48985b00f8804fc4432b0d49a744572f82c89c20e74f7e",
+      "hunks": [
+        {
+          "offset": 1790,
+          "before": "                self.bytes.extend(value.to_le_bytes());\n",
+          "after": "                self.bytes.extend_from_slice(&value.to_le_bytes());\n"
+        }
+      ]
+    }
+  }
+}

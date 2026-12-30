@@ -1,0 +1,405 @@
+{
+  "sh036": {
+    "revision": "0d8cc9ebe0018bf74b0d9fa10ef23b70339dd6b0",
+    "id": "SH036",
+    "name": "Zebu",
+    "folder": "sh036-zebu",
+    "paths": {
+      "resource.toml": "Sources/L337Core/Resources/Ships/SH036.toml",
+      "native-export.json": "Sources/L337Core/Resources/OriginalFleetShowroomModels/SH036.json",
+      "contract.toml": "docs/fleet-design-v2/ships/SH036.toml",
+      "engineering-budget.json": "Sources/L337Core/Resources/OriginalFleetPhysical/SH036.json",
+      "finite-dry-reference.json": "Sources/L337Core/Resources/ZebuPhysical/SH036-finite-dry-source.json",
+      "LICENSE": "LICENSE"
+    },
+    "pins": {
+      "resource.toml": "106f9390f2fe373f50a207303fd1aa4e33d1d6b237964d3241d6981ea8d3035f",
+      "native-export.json": "0d7eebae5806902b1fc8924a6dbb35f51c3e6bab27c6c6fcde5b18cdc8ea3225",
+      "contract.toml": "4fc25d2778c8e0ab927313a279ca31fcb68df46557223e2cb268a99e7e97dcc4",
+      "engineering-budget.json": "c32a65aaa57bf82dc3a47e3e54820fe6c0d6fe9fd3da7c772da889d5ecf372b1",
+      "finite-dry-reference.json": "da4db5c7ce1b55e15440f5a5dc5807eed39e3eb782ce719deeb0f0bc813b5f44",
+      "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766"
+    },
+    "native_path": "fleet-completion-20261019/batch-02-native-lod/SH036-design.toml",
+    "native_sha": "3dd03d7688ee39b0009b257bb5cb0b65f20f5c4ac4580549396b07a48fceb1de",
+    "texture_names": [
+      "l337-patrol-diffuse",
+      "l337-strike-diffuse",
+      "l337-service-details"
+    ],
+    "texture_pins": {
+      "l337-patrol-diffuse": "9699517d12b4fbbb28746e00bed9ee65c19a098d14402b1d5160280c6f6bfc54",
+      "l337-strike-diffuse": "e56f149228caf90237a652d720ae549768bde1056af3d903dc8a5c243ad26e97",
+      "l337-service-details": "35edd84f6ce527195dd8a9bcc039521a6efc5aa2333452bbbc30217b8372103d"
+    },
+    "counts": [
+      [
+        1790,
+        3468,
+        28
+      ],
+      [
+        114,
+        192,
+        9
+      ]
+    ],
+    "names": [
+      "lower-fuselage",
+      "hump-pressure-hull",
+      "port-reserve",
+      "port-strut",
+      "port-drive",
+      "starboard-reserve",
+      "starboard-strut",
+      "starboard-drive",
+      "glazing",
+      "canopy-crest",
+      "port-pipe",
+      "port-pipe-mount",
+      "port-clamp-0",
+      "port-clamp-1",
+      "port-clamp-2",
+      "port-clamp-3",
+      "port-clamp-4",
+      "starboard-pipe",
+      "starboard-pipe-mount",
+      "starboard-clamp-0",
+      "starboard-clamp-1",
+      "starboard-clamp-2",
+      "starboard-clamp-3",
+      "starboard-clamp-4"
+    ],
+    "parts": [
+      [
+        "lower-fuselage",
+        "hump-pressure-hull",
+        "port-reserve",
+        "port-strut",
+        "port-drive",
+        "port-drive",
+        "port-drive",
+        "starboard-reserve",
+        "starboard-strut",
+        "starboard-drive",
+        "starboard-drive",
+        "starboard-drive",
+        "glazing",
+        "canopy-crest",
+        "port-pipe",
+        "port-pipe-mount",
+        "port-clamp-0",
+        "port-clamp-1",
+        "port-clamp-2",
+        "port-clamp-3",
+        "port-clamp-4",
+        "starboard-pipe",
+        "starboard-pipe-mount",
+        "starboard-clamp-0",
+        "starboard-clamp-1",
+        "starboard-clamp-2",
+        "starboard-clamp-3",
+        "starboard-clamp-4"
+      ],
+      [
+        "lower-fuselage",
+        "hump-pressure-hull",
+        "port-reserve",
+        "port-strut",
+        "port-drive",
+        "starboard-reserve",
+        "starboard-strut",
+        "starboard-drive",
+        "glazing"
+      ]
+    ],
+    "opens": [
+      {
+        "name": "port-upper-reserve-channel",
+        "start": [
+          -7.1,
+          1.4,
+          6
+        ],
+        "end": [
+          -7.1,
+          1.4,
+          18
+        ],
+        "radiusMetres": 0.05
+      },
+      {
+        "name": "starboard-upper-reserve-channel",
+        "start": [
+          7.1,
+          1.4,
+          6
+        ],
+        "end": [
+          7.1,
+          1.4,
+          18
+        ],
+        "radiusMetres": 0.05
+      },
+      {
+        "name": "stern-between-drives",
+        "start": [
+          0,
+          0,
+          -25
+        ],
+        "end": [
+          0,
+          0,
+          -19.3
+        ],
+        "radiusMetres": 0.1
+      }
+    ],
+    "contacts": [
+      {
+        "name": "lower-fuselage-contact",
+        "start": [
+          0.45,
+          -9,
+          -10
+        ],
+        "end": [
+          0.45,
+          1,
+          -10
+        ],
+        "radiusMetres": 0.05
+      },
+      {
+        "name": "port-reserve-contact",
+        "start": [
+          -16,
+          -0.7,
+          8
+        ],
+        "end": [
+          -8,
+          -0.7,
+          8
+        ],
+        "radiusMetres": 0.05
+      },
+      {
+        "name": "starboard-reserve-contact",
+        "start": [
+          16,
+          -0.7,
+          8
+        ],
+        "end": [
+          8,
+          -0.7,
+          8
+        ],
+        "radiusMetres": 0.05
+      }
+    ]
+  },
+  "sh041": {
+    "revision": "0d8cc9ebe0018bf74b0d9fa10ef23b70339dd6b0",
+    "id": "SH041",
+    "name": "Serval Fighter",
+    "folder": "sh041-serval-fighter",
+    "paths": {
+      "resource.toml": "Sources/L337Core/Resources/Ships/SH041.toml",
+      "native-export.json": "Sources/L337Core/Resources/OriginalFleetShowroomModels/SH041.json",
+      "contract.toml": "docs/fleet-design-v2/ships/SH041.toml",
+      "engineering-budget.json": "Sources/L337Core/Resources/OriginalFleetPhysical/SH041.json",
+      "finite-dry-reference.json": "Sources/L337Core/Resources/ServalPhysical/SH041-finite-dry-source.json",
+      "LICENSE": "LICENSE"
+    },
+    "pins": {
+      "resource.toml": "d05b012c8860c93c87e1a9394b0caca0a50877b9008d2e62766cacdde8a43fe9",
+      "native-export.json": "f8f3348fe645ce6bf33c0cb1c8ff9165f1ab8e56a23d2f324cd060d64331033d",
+      "contract.toml": "7f7213ef84d6fc2e1895bf0097f9106c37df199b33d72bf6c78c975a9df197bb",
+      "engineering-budget.json": "fc24f453e5fa80317db52c61ffff755f1f7cd503196bd34b8a71f019edd14575",
+      "finite-dry-reference.json": "832462f19810838e4f3e721b4d7968c0bf254d15b4334f3d14c2ce014932a49e",
+      "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766"
+    },
+    "native_path": "fleet-completion-20261019/batch-02-native-lod/SH041-design.toml",
+    "native_sha": "5d3e7b5da7bee8f62a47aeac58f13064e185d6dc49c842863da82e2a97679fa6",
+    "texture_names": [
+      "l337-patrol-diffuse",
+      "l337-strike-diffuse",
+      "l337-service-details"
+    ],
+    "texture_pins": {
+      "l337-patrol-diffuse": "9699517d12b4fbbb28746e00bed9ee65c19a098d14402b1d5160280c6f6bfc54",
+      "l337-strike-diffuse": "e56f149228caf90237a652d720ae549768bde1056af3d903dc8a5c243ad26e97",
+      "l337-service-details": "35edd84f6ce527195dd8a9bcc039521a6efc5aa2333452bbbc30217b8372103d"
+    },
+    "counts": [
+      [
+        2172,
+        4236,
+        27
+      ],
+      [
+        128,
+        224,
+        8
+      ]
+    ],
+    "names": [
+      "fuselage",
+      "port-wing",
+      "port-strut",
+      "port-drive",
+      "starboard-wing",
+      "starboard-strut",
+      "starboard-drive",
+      "glazing",
+      "canopy-crest",
+      "port-pipe",
+      "port-pipe-mount",
+      "port-clamp-0",
+      "port-clamp-1",
+      "port-clamp-2",
+      "port-clamp-3",
+      "port-clamp-4",
+      "starboard-pipe",
+      "starboard-pipe-mount",
+      "starboard-clamp-0",
+      "starboard-clamp-1",
+      "starboard-clamp-2",
+      "starboard-clamp-3",
+      "starboard-clamp-4"
+    ],
+    "parts": [
+      [
+        "fuselage",
+        "port-wing",
+        "port-strut",
+        "port-drive",
+        "port-drive",
+        "port-drive",
+        "starboard-wing",
+        "starboard-strut",
+        "starboard-drive",
+        "starboard-drive",
+        "starboard-drive",
+        "glazing",
+        "canopy-crest",
+        "port-pipe",
+        "port-pipe-mount",
+        "port-clamp-0",
+        "port-clamp-1",
+        "port-clamp-2",
+        "port-clamp-3",
+        "port-clamp-4",
+        "starboard-pipe",
+        "starboard-pipe-mount",
+        "starboard-clamp-0",
+        "starboard-clamp-1",
+        "starboard-clamp-2",
+        "starboard-clamp-3",
+        "starboard-clamp-4"
+      ],
+      [
+        "fuselage",
+        "port-wing",
+        "port-strut",
+        "port-drive",
+        "starboard-wing",
+        "starboard-strut",
+        "starboard-drive",
+        "glazing"
+      ]
+    ],
+    "opens": [
+      {
+        "name": "port-upper-aft-channel",
+        "start": [
+          -4,
+          1.5,
+          -18
+        ],
+        "end": [
+          -4,
+          1.5,
+          -9
+        ],
+        "radiusMetres": 0.1
+      },
+      {
+        "name": "starboard-upper-aft-channel",
+        "start": [
+          4,
+          1.5,
+          -18
+        ],
+        "end": [
+          4,
+          1.5,
+          -9
+        ],
+        "radiusMetres": 0.1
+      },
+      {
+        "name": "stern-between-drives",
+        "start": [
+          0,
+          0,
+          -21
+        ],
+        "end": [
+          0,
+          0,
+          -12.8
+        ],
+        "radiusMetres": 0.1
+      }
+    ],
+    "contacts": [
+      {
+        "name": "lower-fuselage-contact",
+        "start": [
+          0.45,
+          -6,
+          -5
+        ],
+        "end": [
+          0.45,
+          1,
+          -5
+        ],
+        "radiusMetres": 0.1
+      },
+      {
+        "name": "starboard-wing-contact",
+        "start": [
+          15,
+          0.23,
+          -1.27
+        ],
+        "end": [
+          5,
+          0.23,
+          -1.27
+        ],
+        "radiusMetres": 0.1
+      },
+      {
+        "name": "port-wing-contact",
+        "start": [
+          -15,
+          0.23,
+          -1.27
+        ],
+        "end": [
+          -5,
+          0.23,
+          -1.27
+        ],
+        "radiusMetres": 0.1
+      }
+    ]
+  }
+}

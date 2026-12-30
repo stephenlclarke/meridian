@@ -53,7 +53,7 @@ with the Hull Studio Open command or start Studio with this definition
 from a checkout that includes Hull Studio.
 
 ```sh
-python3 tools/hull_studio/studio.py --definition integration/sh031-kite-interceptor/KITE-INTERCEPTOR-STUDIO.json
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- studio --definition integration/sh031-kite-interceptor/KITE-INTERCEPTOR-STUDIO.json
 ```
 
 The definition carries both original meshes, their shared groups, the
@@ -72,7 +72,7 @@ The resulting JSON matches the input except for its final line feed. The
 per-hull Rust contact tests and an ordinary stock Kite Interceptor Showroom qualification await
 their owned runs. Campaign placement and acquisition remain separate.
 
-Regenerate the definition with `python3 -B tools/prepare_kite_interceptor_studio.py`.
+Regenerate the definition with `cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- early sh031`.
 Add `--check` to check the committed definition.
 
 ## Ordinary stock Showroom

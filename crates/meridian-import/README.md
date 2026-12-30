@@ -1,8 +1,10 @@
 # Original reference import CLI
 
-`meridian-import` is offline Rust conversion tooling for the two selected original references, SH025 and SH028. Its production binary has no dependency on World, desktop, GPU, player profiles or mission state. A test-only dependency on the current core exercises its real public station loader. Source `51b9a9e` passed designated Mac, Linux and native Windows qualification after the reviewed redundant-closure correction. Each continuation passed strict Clippy, 32 importer cases, three observer cases, both release builds, actual CLI conversion and the release consumer. The 628 unchanged game cases and 99 Python/50 Markdown checks retain their explicit parent-source attribution; they are not fresh importer runs. Protected integration and final-main checks remain pending. This tool is not included in Preview 8.
+`meridian-import` rebuilds the SH025, SH028 and SH102 runtime assets offline. It does not need a player profile, renderer or running game.
 
 ## Commands
+
+Use `cargo run --locked -p meridian-import -- dhole --check assets/legacy` for the SH102 mesh, collision data and docking aperture. Add `--repository PATH` before `--check` to use the original Git objects. The default uses the identical registered resource. Use `--output NEW_DIR` to write the three verified binaries to a new directory.
 
 Run the qualified CLI from the repository:
 
@@ -14,7 +16,7 @@ cargo run --locked -p meridian-import -- all --ship-source /path/to/SH025.toml -
 
 Use `--help` for the complete syntax. `ship` produces `sh025.mesh`. `station` produces `sh028.mesh`, `sh028.physics`, `sh025.physics` and `sh028.port`. `all` produces all five. Repository mode reads only the two fixed `a11fe16924d87d06021816f9037952afcbac08db:path` specifications with Git text conversion and external diff disabled. HEAD and working files are not inputs. File mode requires the same exact source sizes and SHA256 values before parsing.
 
-`--check` reads an existing reference directory and verifies selected binary bytes, original Python provenance manifests and the original notice. It does not write, repair or replace files. `--output` requires a fresh directory whose parent already exists. Existing destinations refuse. All source validation and conversion finish before directory creation. A subsequent I/O failure returns failure and may leave a partial new directory for the operator to inspect; it does not replace an earlier asset directory. The Rust receipt is written through a flushed temporary after the binary outputs and notice, then renamed to its final name.
+`--check` reads an existing reference directory and verifies selected binary bytes, original provenance manifests and the original notice. It does not write, repair or replace files. `--output` requires a fresh directory whose parent already exists. Existing destinations refuse. All source validation and conversion finish before directory creation. A subsequent I/O failure returns failure and may leave a partial new directory for the operator to inspect; it does not replace an earlier asset directory. The Rust receipt is written through a flushed temporary after the binary outputs and notice, then renamed to its final name.
 
 ## Formats and parity contract
 
@@ -24,13 +26,13 @@ Use `--help` for the complete syntax. `ship` produces `sh025.mesh`. `station` pr
 | `sh025.physics`, `sh028.physics` | `MPHYS001`, two LEu32 counts, LE binary64 XYZ, LEu32 triangle indices |
 | `sh028.port` | `MPORT001`, ten LE binary64 center/outward/up/depth values, LEu32 aperture count and LE binary64 aperture XYZ |
 
-Source coordinates, signed zero, triangle order, selected display/native LODs and station aperture are retained. The sRGB8 conversion uses a frozen 256-entry binary32 table generated from the maintained Python formula. This avoids platform `pow` differences while retaining its exact final bytes. Its independent table digest and recipe identity are in `fixtures/reference.json`. Every converted artifact must also match the already committed size/SHA256 before it can be returned or written.
+Source coordinates, signed zero, triangle order, selected display/native LODs and station aperture are retained. The sRGB8 conversion uses a frozen 256-entry binary32 table generated from the original transfer function. This avoids platform `pow` differences while retaining its exact final bytes. Its independent table digest and recipe identity are in `fixtures/reference.json`. Every converted artifact must also match the already committed size/SHA256 before it can be returned or written.
 
 The library validates finite bounded positions, triangle/material indices, required material assignments, exact selected IDs/names/counts, design/appearance declarations and finite selected port axes/depth/aperture. It does not triangulate, simplify, weld, repair, normalize coordinates, invent a port or certify a complex hull. Triangle degeneracy, manifoldness, exposed-region reconstruction and hull/fidelity admission remain outside this crate and with the separate geometry owner.
 
 ## Honest producer and source provenance
 
-The original `assets/legacy/manifest.json` and `station-manifest.json` are immutable check fixtures for their Python recipes. They remain byte-exact in the repository. They are not emitted as a Rust producer record and their `importer` fields are not changed or aliased.
+The original `assets/legacy/manifest.json` and `station-manifest.json` are immutable check fixtures for their original recipes. They remain byte-exact in the repository. They are not emitted as a Rust producer record and their `importer` fields are not changed or aliased.
 
 New output directories instead contain `rust-import-manifest.json` with producer `meridian-import`, its actual package version, fixed source revision/paths/sizes/SHA256, historical recipe/manifest references, exact output hashes/formats and a scoped exclusion of new hull/mission/permission admission. There are no timestamps or caller path strings in this deterministic receipt. `SOURCE-NOTICE.txt` is the exact retained original notice, not a new grant.
 
@@ -47,5 +49,3 @@ Whole-source and correction-delta reviews are CLEAR. Actual designated qualifica
 The direct parser uses the workspace's already locked `toml_edit 0.25.13+spec-1.1.0` and Serde version. SHA256 and receipt serialization use exactly pinned `sha2 0.11.0` and `serde_json 1.0.154`. Official package metadata/checksums, source VCS identities, complete license texts and resolved dependency evidence are retained in `LICENSE-SOURCES.json` and `licenses/`; these are factual source/notice records, not a blanket distribution certificate.
 
 Primary API references are [toml_edit](https://docs.rs/crate/toml_edit/0.25.13%2Bspec-1.1.0), [SHA-2](https://docs.rs/sha2/0.11.0/sha2/) and [serde_json](https://docs.rs/serde_json/1.0.154/serde_json/). Keep the existing dependency versions intact during workspace integration. [Cargo documents `update --workspace`](https://doc.rust-lang.org/cargo/commands/cargo-update.html) as retaining other locked packages unless a new package is needed.
-
-This isolated branch proposes only the new crate plus its exact workspace member/lock delta. Root owns serial reconciliation with other authored crates. No core, App, maintained Python converter, runtime asset, fixture assertion, quality threshold or exclusion is replaced by this slice.

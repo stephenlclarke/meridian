@@ -1,5 +1,7 @@
 # C03 · The Hollow Manifest
 
+For current Rust controls and playable objectives, use [Expeditions](../../../../EXPEDITIONS.md). The source notes and acceptance gaps below describe the earlier L337 design and its original implementation.
+
 [Illustrated story](../../INTENDED-GAME-STORY-WALKTHROUGH.md#the-hollow-manifest) · [Mission walkthrough checklist](../README.md) · [Runtime and save joins](https://github.com/stephenlclarke/l337/blob/19a177e66093716928947f7246e0b664e4a6ad07/docs/meridian/missions/implementation/HOLLOW-MANIFEST-RUNTIME-JOIN.md)
 
 Design walkthrough complete against source at `19a177e66093716928947f7246e0b664e4a6ad07`. The main branch contains original commissioning, bounded field sources and later custody and terminal consumers. The positive ordered journey remains unqualified, with exact late-stage producer gaps.

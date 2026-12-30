@@ -62,7 +62,7 @@ fn original_corona_threshold_fraction_rate_nose_and_independent_thermal_policy()
     assert!(cool(0.9, 300) < 0.5);
 }
 
-fn aim_3d(world: &mut World, target: Vec3) {
+pub(in crate::flight) fn aim_3d(world: &mut World, target: Vec3) {
     stop(world);
     let local = |world: &World| {
         let state = world.snapshot();
@@ -868,12 +868,9 @@ fn actual_npc_scene_proves_only_the_bound_attempted_sweep_and_witness_codec() {
         .bodies
         .first()
         .unwrap_or_else(|| panic!("actual traffic scene"));
-    let radius = world
-        .station_data
-        .as_ref()
-        .unwrap()
-        .player_clearance_radius()
-        * 2.0
+    let data = world.station_data.as_ref().unwrap();
+    let radius = data.player_clearance_radius()
+        + actor.id.geometry(data).unwrap().player_clearance_radius()
         + 1.0;
     // This is an isolated geometry fixture using an actual retained scene, not a claimed
     // public collision journey. The attempted player pose is deliberately placed just outside.
@@ -1130,7 +1127,7 @@ fn bonded_freight_loss_forfeits_bond_and_preserves_original_ids() {
 }
 
 // Each pass leaves the hot corona before turning for another approach or spooling the drive.
-fn scoop_for_jump(world: &mut World, minimum: u16) {
+pub(in crate::flight) fn scoop_for_jump(world: &mut World, minimum: u16) {
     use crate::flight::missiles::tests::stop;
 
     solar_approach(world);
@@ -1176,6 +1173,27 @@ pub(in crate::flight) fn journey_to_orbital(
     station: SystemId,
     reserve_clinic_fuel: bool,
 ) {
+    *world = fly_to_orbital(world, station, reserve_clinic_fuel).resume();
+}
+
+struct OrbitalArrival {
+    save: Vec<u8>,
+    dock: crate::navigation::DockContext,
+}
+
+impl OrbitalArrival {
+    fn resume(&self) -> World {
+        let world = World::from_save_bytes(&self.save).unwrap();
+        assert_eq!(world.current_dock_context(), Some(self.dock));
+        world
+    }
+}
+
+fn fly_to_orbital(
+    world: &mut World,
+    station: SystemId,
+    reserve_clinic_fuel: bool,
+) -> OrbitalArrival {
     use crate::navigation::{CHART_DESTINATIONS, DockOrigin, OriginalNavigation};
     assert!(CHART_DESTINATIONS.contains(&station));
     let departure = world.current_dock_context().unwrap();
@@ -1228,15 +1246,30 @@ pub(in crate::flight) fn journey_to_orbital(
     assert_eq!(arrival.station_class(), "main-orbital");
     assert_eq!(arrival.system(), station);
     assert!(arrival.visit() > departure.visit());
-    *world = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
-    assert_eq!(world.current_dock_context(), Some(arrival));
+    OrbitalArrival {
+        save: world.save_bytes().unwrap(),
+        dock: arrival,
+    }
 }
 
 pub(in crate::flight) fn earned_cedamar(seed: u64) -> World {
-    earn_clinic_arrival(seed, true)
+    // Fly each repeated route once per test process. Every case still does the
+    // original final Continue, from the same pre-Continue bytes and dock epoch.
+    use std::sync::OnceLock;
+    static ARRIVALS: [OnceLock<OrbitalArrival>; 4] = [const { OnceLock::new() }; 4];
+    let slot = match seed {
+        19407 => 0,
+        19408 => 1,
+        19409 => 2,
+        19416 => 3,
+        _ => return earn_clinic_arrival(seed, true).resume(),
+    };
+    ARRIVALS[slot]
+        .get_or_init(|| earn_clinic_arrival(seed, true))
+        .resume()
 }
 
-fn earn_clinic_arrival(seed: u64, reserve_clinic_fuel: bool) -> World {
+fn earn_clinic_arrival(seed: u64, reserve_clinic_fuel: bool) -> OrbitalArrival {
     let mut world = earned_world(seed);
     module(
         &mut world,
@@ -1246,10 +1279,10 @@ fn earn_clinic_arrival(seed: u64, reserve_clinic_fuel: bool) -> World {
 }
 
 pub(in crate::flight) fn earned_cedamar_from(world: World) -> World {
-    earned_cedamar_with_fuel(world, true)
+    earned_cedamar_with_fuel(world, true).resume()
 }
 
-fn earned_cedamar_with_fuel(mut world: World, reserve_clinic_fuel: bool) -> World {
+fn earned_cedamar_with_fuel(mut world: World, reserve_clinic_fuel: bool) -> OrbitalArrival {
     module(&mut world, ModuleKind::FuelScoops);
     module(&mut world, ModuleKind::FuelStorage);
     module(&mut world, ModuleKind::FuelStorage);
@@ -1260,14 +1293,12 @@ fn earned_cedamar_with_fuel(mut world: World, reserve_clinic_fuel: bool) -> Worl
         .unwrap()
         .fewest_jumps(origin, SystemId::CEDAMAR, reach, reach)
         .unwrap();
-    for station in path.into_iter().skip(1) {
-        journey_to_orbital(
-            &mut world,
-            station,
-            reserve_clinic_fuel && station == SystemId::CEDAMAR,
-        );
+    let (destination, corridor) = path.split_last().unwrap();
+    assert_eq!(*destination, SystemId::CEDAMAR);
+    for &station in corridor.iter().skip(1) {
+        journey_to_orbital(&mut world, station, false);
     }
-    world
+    fly_to_orbital(&mut world, *destination, reserve_clinic_fuel)
 }
 
 #[test]
@@ -1305,7 +1336,7 @@ fn destroying_the_loaded_clinic_carrier_ends_original_custody_without_reception(
 
 #[test]
 fn clinic_refuses_an_offer_until_the_actual_onward_leg_is_fuelled() {
-    let world = earn_clinic_arrival(19413, false);
+    let world = earn_clinic_arrival(19413, false).resume();
     assert_eq!(
         world.current_dock_context().unwrap().system(),
         SystemId::CEDAMAR
@@ -1809,7 +1840,7 @@ fn senn_permit_binds_paid_fit_and_reserves_one_tonne_across_continue() {
     assert!(w.prepare_recorder(receive).is_err());
 }
 
-fn approach_recorder_waypoint(w: &mut World, target: Vec3) {
+pub(in crate::flight) fn approach_recorder_waypoint(w: &mut World, target: Vec3) {
     aim_3d(w, target);
     for _ in 0..15000 {
         let p = w.snapshot().position.map(f64::from);
@@ -1825,7 +1856,13 @@ fn approach_recorder_waypoint(w: &mut World, target: Vec3) {
             aim_3d(w, target);
         }
         cruise(w, ((dist / 50.).clamp(0.2, 30.)) as f32);
-        assert_eq!(w.snapshot().motion_refusal, None);
+        assert_eq!(
+            w.snapshot().motion_refusal,
+            None,
+            "approach {:?} {:?}",
+            target,
+            w.snapshot().position
+        );
     }
     panic!("SENN waypoint not reached {:?}", w.snapshot().position);
 }
@@ -2070,7 +2107,6 @@ fn aelavia_naval_purchase_recharges_in_flight_and_scoops_fuel_for_return() {
 #[path = "custody_rescue_tests.rs"]
 mod custody_rescue;
 
-#[cfg(c08_original_development_pack)]
 fn c08_commissioned_avenor_visit() -> World {
     use crate::flight::InductionAction;
     let mut world = earned_world(19408);
@@ -2088,14 +2124,12 @@ fn c08_commissioned_avenor_visit() -> World {
     world
 }
 
-#[cfg(c08_original_development_pack)]
 fn c08_commissioned_renas_visit() -> World {
     let mut world = c08_commissioned_avenor_visit();
     journey_by_clinic_corridor(&mut world, SystemId::RENAS);
     world
 }
 
-#[cfg(c08_original_development_pack)]
 #[test]
 fn c08_induction_original_renas_sample_reaches_navidor_once_through_physical_ports() {
     use crate::flight::InductionAction;
@@ -2151,7 +2185,6 @@ fn c08_induction_original_renas_sample_reaches_navidor_once_through_physical_por
     assert!(world.review_wayfarer_induction().is_err());
 }
 
-#[cfg(c08_original_development_pack)]
 #[test]
 fn c08_clinic_and_w01_retain_independent_stock_and_account_custody_until_carrier_loss() {
     let mut world = c08_commissioned_renas_visit();
@@ -2199,7 +2232,6 @@ fn c08_clinic_and_w01_retain_independent_stock_and_account_custody_until_carrier
     );
 }
 
-#[cfg(c08_original_development_pack)]
 #[test]
 fn c08_clinic_cooling_remains_fixed_over_pause_continue_and_expires_on_the_last_flight_tick() {
     let mut world = c08_commissioned_renas_visit();
@@ -2233,7 +2265,6 @@ fn c08_clinic_cooling_remains_fixed_over_pause_continue_and_expires_on_the_last_
     assert!(!cold.clinic_family_completed());
 }
 
-#[cfg(c08_original_development_pack)]
 #[test]
 fn c08_sample_respects_the_three_occupied_original_service_slots() {
     let mut world = c08_commissioned_avenor_visit();
@@ -2262,7 +2293,6 @@ fn c08_sample_respects_the_three_occupied_original_service_slots() {
     );
 }
 
-#[cfg(c08_original_development_pack)]
 #[test]
 fn c08_workshop_original_failed_cassette_is_serviced_and_returned_to_enmadan_at_renas() {
     use crate::flight::InductionAction;
@@ -2311,7 +2341,6 @@ fn c08_workshop_original_failed_cassette_is_serviced_and_returned_to_enmadan_at_
     assert!(!world.clinic_family_completed());
 }
 
-#[cfg(c08_original_development_pack)]
 fn c08_earned_enlirin_key() -> World {
     use crate::flight::InductionAction::*;
     let mut world = c08_commissioned_renas_visit();
@@ -2353,7 +2382,6 @@ fn c08_earned_enlirin_key() -> World {
     assert_eq!(world.service_snapshot().unwrap().used_tonnes, hold + 1);
     world
 }
-#[cfg(c08_original_development_pack)]
 #[test]
 fn c08_seed_custodian_loans_one_key_after_repair_and_keeps_it_open_at_lareria() {
     let mut world = c08_earned_enlirin_key();
@@ -2371,7 +2399,6 @@ fn c08_seed_custodian_loans_one_key_after_repair_and_keeps_it_open_at_lareria() 
     assert!(world.review_wayfarer_induction().is_err());
 }
 
-#[cfg(c08_original_ark_pack)]
 #[test]
 fn c08_ark_registers_one_separate_crew_seed_stock_and_escrow_at_enlirin() {
     use crate::{ArkStock, InductionAction};
@@ -2430,7 +2457,6 @@ fn c08_ark_registers_one_separate_crew_seed_stock_and_escrow_at_enlirin() {
     assert_eq!(w.wayfarer_registered_ark(), Some(manifest));
 }
 
-#[cfg(c08_original_ark_pack)]
 #[test]
 fn c08_ark_enters_enlirin_station_frame_only_after_physical_launch_then_survives_continue() {
     let mut world = c08_earned_enlirin_key();
@@ -2478,7 +2504,6 @@ fn c08_ark_enters_enlirin_station_frame_only_after_physical_launch_then_survives
     ));
 }
 
-#[cfg(c08_original_ark_pack)]
 #[test]
 fn c08_original_ark_drive_charges_for_a_full_physical_window_and_preserves_its_fuel() {
     let mut world = c08_earned_enlirin_key();
@@ -2529,12 +2554,11 @@ fn c08_original_ark_drive_charges_for_a_full_physical_window_and_preserves_its_f
     assert_eq!(cold.wayfarer_ark_drive_charge(), Some((target, 0)));
 }
 
-#[cfg(c08_original_ark_pack)]
-#[test]
-fn c08_same_physical_ark_accelerates_and_crosses_its_own_disk_before_fuel_debit() {
-    let mut w = c08_earned_enlirin_key();
-    let review = w.review_wayfarer_induction().unwrap();
-    w.confirm_wayfarer_induction(&review, |_| Ok(())).unwrap();
+fn ark_to_resaria(mut w: World) -> (World, f64) {
+    if w.wayfarer_registered_ark().is_none() {
+        let review = w.review_wayfarer_induction().unwrap();
+        w.confirm_wayfarer_induction(&review, |_| Ok(())).unwrap();
+    }
     let registered = w.wayfarer_registered_ark().unwrap();
     let echo = fuel(&w);
     w.request_launch(w.snapshot().tick).unwrap();
@@ -2615,7 +2639,16 @@ fn c08_same_physical_ark_accelerates_and_crosses_its_own_disk_before_fuel_debit(
     let resumed = World::from_save_bytes(&retained.save_bytes().unwrap()).unwrap();
     assert_eq!(resumed.wayfarer_ark_pose(), Some(arrived));
     assert_eq!(resumed.wayfarer_ark_fuel_ly(), Some(13.0 - distance));
-    let mut resumed = resumed;
+    (resumed, distance)
+}
+
+#[test]
+fn c08_same_physical_ark_accelerates_and_crosses_its_own_disk_before_fuel_debit() {
+    let (resumed, distance) = ark_to_resaria(c08_earned_enlirin_key());
+    receive_at_lareria(resumed, distance);
+}
+fn receive_at_lareria(mut resumed: World, distance: f64) -> World {
+    let registered = resumed.wayfarer_registered_ark().unwrap();
     let pilot = resumed.snapshot().position;
     aim_3d(
         &mut resumed,
@@ -2796,10 +2829,10 @@ fn c08_same_physical_ark_accelerates_and_crosses_its_own_disk_before_fuel_debit(
         (paid.credits_tenths(), fuel(&paid)),
         (player_credits, player_fuel)
     );
+    received
 }
 
-#[cfg(c08_original_crew_log_pack)]
-fn approach_cevilis_waypoint(world: &mut World, target: Vec3) {
+pub(in crate::flight) fn approach_cevilis_waypoint(world: &mut World, target: Vec3) {
     aim_3d(world, target);
     let mut fine = false;
     for _ in 0..18_000 {
@@ -2824,10 +2857,9 @@ fn approach_cevilis_waypoint(world: &mut World, target: Vec3) {
 }
 
 #[test]
-#[cfg(c08_original_crew_log_pack)]
-#[ignore = "requires a real waypoint exported by the C08 private ark journey"]
+#[ignore = "requires a real waypoint exported by the C08 ark journey"]
 fn c08_cevilis_admits_distinct_original_empty_tender_two_person_launch_and_recorder() {
-    use crate::{CevilisRole, InductionAction};
+    use crate::InductionAction;
     let bytes =
         std::fs::read(std::env::var_os("MERIDIAN_C08_LARERIA_CHECKPOINT").unwrap()).unwrap();
     let mut w = World::from_save_bytes(&bytes).unwrap();
@@ -2835,6 +2867,10 @@ fn c08_cevilis_admits_distinct_original_empty_tender_two_person_launch_and_recor
     let reviewed = w.review_wayfarer_induction().unwrap();
     assert_eq!(reviewed.action(), InductionAction::ReceiveArk);
     w.confirm_wayfarer_induction(&reviewed, |_| Ok(())).unwrap();
+    collect_cevilis_recorder(w);
+}
+fn collect_cevilis_recorder(mut w: World) -> World {
+    use crate::{CevilisRole, InductionAction};
     w.request_refuel(w.snapshot().tick).unwrap();
     launch(&mut w);
     w.request_jump(SystemId::CEVILIS, w.snapshot().tick)
@@ -2868,10 +2904,9 @@ fn c08_cevilis_admits_distinct_original_empty_tender_two_person_launch_and_recor
     let cold = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();
     assert_eq!(cold.wayfarer_cevilis_actors().unwrap(), actors);
     assert_eq!(cold.original_service_occupancy(), first);
-    let pack = std::env::var_os("MERIDIAN_C08_DEVELOPMENT_CREW_LOG_PACK").unwrap();
-    let original: serde_json::Value = serde_json::from_slice(
-        &std::fs::read(std::path::Path::new(&pack).join("models/burro.json")).unwrap(),
-    )
+    let original: serde_json::Value = serde_json::from_slice(include_bytes!(
+        "../../../../meridian-mission-content/packs/l337-induction-crew-log/models/burro.json"
+    ))
     .unwrap();
     let archive: serde_json::Value = serde_json::from_slice(include_bytes!(
         "../../../../../assets/fleet/sh029/native-export.json"
@@ -2940,6 +2975,13 @@ fn c08_cevilis_admits_distinct_original_empty_tender_two_person_launch_and_recor
     assert!(!remaining[2].present);
     assert!(remaining[0].present && remaining[1].present);
     assert_eq!(remaining[1].crew, 2);
+    let mut lost = World::from_save_bytes(&published).unwrap();
+    destroy_escort(&mut lost, true);
+    assert!(!lost.wayfarer_cevilis_actors().unwrap()[1].present);
+    assert_eq!(lost.wayfarer_cevilis_actors().unwrap()[1].crew, 0);
+    assert!(lost.wayfarer_cevilis_rescue().is_none());
+    assert_eq!(lost.service_snapshot().unwrap().used_tonnes, hold + 1);
+    assert_eq!(lost.publish_wayfarer_recorder(|_| Ok(())).unwrap(), None);
     assert_eq!(
         restored.publish_wayfarer_recorder(|_| Ok(())).unwrap(),
         None
@@ -2952,34 +2994,7 @@ fn c08_cevilis_admits_distinct_original_empty_tender_two_person_launch_and_recor
     assert!(restored.review_wayfarer_induction().is_err());
     approach_cevilis_waypoint(&mut restored, Vec3::new(60_000., 20_000., 30_000.));
     approach_cevilis_waypoint(&mut restored, Vec3::new(0., 0., 20_000.));
-    aim_3d(&mut restored, Vec3::new(0., 0., 0.));
-    // The cross-system approach leaves a bank angle. Match the actual port's up vector.
-    let station = restored.station_data.as_ref().unwrap();
-    let up = station
-        .station_pose()
-        .entrance_frame(station.port())
-        .unwrap()
-        .up();
-    for _ in 0..360 {
-        let s = restored.snapshot();
-        let local = crate::station::flight_pose(s.position, s.orientation)
-            .unwrap()
-            .orientation
-            .inverse_coordinates(up);
-        let bank = -local.x.atan2(local.y);
-        if bank.abs() < 0.001 {
-            break;
-        }
-        restored
-            .step(FlightInput {
-                roll: (bank
-                    / f64::from(super::super::ROLL_RATE * super::super::FIXED_DELTA_SECONDS))
-                .clamp(-1.0, 1.0) as f32,
-                ..FlightInput::default()
-            })
-            .unwrap();
-    }
-    crate::flight::missiles::tests::dock(&mut restored);
+    align_and_dock(&mut restored);
     let review = restored.review_wayfarer_induction().unwrap();
     assert_eq!(review.action(), InductionAction::EscortCrew);
     let before = restored.save_bytes().unwrap();
@@ -3020,15 +3035,17 @@ fn c08_cevilis_admits_distinct_original_empty_tender_two_person_launch_and_recor
         f.write_all(&bytes).unwrap();
         f.sync_all().unwrap();
     }
+    accepted
 }
 
 #[test]
-#[cfg(c08_original_crew_log_pack)]
 #[ignore = "requires earned Cevilis escort consent from the physical recorder run"]
 fn c08_original_rescue_launch_leaves_the_tender_and_enters_its_quoted_verasel_exit() {
     let bytes =
         std::fs::read(std::env::var_os("MERIDIAN_C08_CEVILIS_CHECKPOINT").unwrap()).unwrap();
-    let mut pilot = World::from_save_bytes(&bytes).unwrap();
+    receive_at_enmadan(World::from_save_bytes(&bytes).unwrap());
+}
+fn receive_at_enmadan(mut pilot: World) -> World {
     assert_eq!(
         pilot
             .wayfarer_cevilis_rescue()
@@ -3226,10 +3243,10 @@ fn c08_original_rescue_launch_leaves_the_tender_and_enters_its_quoted_verasel_ex
         0
     );
     assert!(restored.review_wayfarer_induction().is_err());
+    restored
 }
 
 #[test]
-#[cfg(c08_original_utility_pack)]
 #[ignore = "requires the independently earned Enmadan survivor-receiving berth"]
 fn c08_enron_crew_authorises_a_single_set_of_local_kits_after_original_receiving() {
     use crate::InductionAction;
@@ -3242,6 +3259,10 @@ fn c08_enron_crew_authorises_a_single_set_of_local_kits_after_original_receiving
         .confirm_wayfarer_induction(&receive, |_| Ok(()))
         .unwrap();
     assert!(pilot.review_wayfarer_induction().is_err());
+    certify_exchange(pilot);
+}
+fn certify_exchange(mut pilot: World) {
+    use crate::InductionAction;
     journey_by_clinic_corridor(&mut pilot, SystemId::ENRON);
     let offer = pilot.review_wayfarer_induction().unwrap();
     assert_eq!(offer.action(), InductionAction::AuthoriseUtility);
@@ -3270,4 +3291,343 @@ fn c08_enron_crew_authorises_a_single_set_of_local_kits_after_original_receiving
         Some(9978)
     );
     assert!(restored.review_wayfarer_induction().is_err());
+
+    finish_enron(restored);
+}
+
+fn finish_enron(mut restored: World) {
+    use crate::flight::missiles::tests::fly_axis;
+    launch(&mut restored);
+    fly_axis(&mut restored, 2, 30_000., 20.);
+    let modules = restored.enron_modules().unwrap();
+    for (index, pose) in modules.into_iter().enumerate() {
+        let p = pose.position;
+        approach_cevilis_waypoint(&mut restored, Vec3::new(p.x, p.y, p.z + 103.));
+        aim_3d(&mut restored, p);
+        eprintln!("module {index} {:?}", restored.enron_guidance());
+        if index == 0 {
+            exchange_checkpoint("inlet", &restored);
+        }
+        restored.operate_enron_module().unwrap();
+        restored.operate_enron_module().unwrap();
+        restored
+            .request_flight_view(crate::FlightView::Rear, restored.snapshot().tick)
+            .unwrap();
+        assert!(restored.operate_enron_module().is_err());
+        restored
+            .request_flight_view(crate::FlightView::Front, restored.snapshot().tick)
+            .unwrap();
+        assert!(restored.enron_sample().is_none());
+        restored.operate_enron_module().unwrap();
+        for _ in 0..4 {
+            restored.step(FlightInput::default()).unwrap();
+        }
+        restored.operate_enron_module().unwrap();
+        for _ in 0..600 {
+            restored.step(FlightInput::default()).unwrap();
+        }
+        assert!(restored.enron_guidance().unwrap().contains("10.0/20"));
+        let bytes = restored.save_bytes().unwrap();
+        restored = World::from_save_bytes(&bytes).unwrap();
+        for _ in 0..6 {
+            restored.step(FlightInput::default()).unwrap();
+        }
+        assert!(restored.enron_guidance().unwrap().contains("ENTER REVIEW"));
+        restored.operate_enron_module().unwrap();
+        restored.operate_enron_module().unwrap();
+        for _ in 0..599 {
+            restored.step(FlightInput::default()).unwrap();
+        }
+        assert!(restored.enron_sample().is_some());
+        assert!(restored.enron_guidance().unwrap().contains("19.9/20"));
+        restored.step(FlightInput::default()).unwrap();
+        assert!(restored.enron_sample().is_none());
+        assert!(restored.operate_enron_module().is_err());
+    }
+    assert!(restored.enron_guidance().unwrap().contains("3/3"));
+    approach_cevilis_waypoint(&mut restored, Vec3::new(60_000., 20_000., 30_000.));
+    approach_cevilis_waypoint(&mut restored, Vec3::new(0., 0., 20_000.));
+    align_and_dock(&mut restored);
+
+    use crate::{CharterPolicy, ExchangeAction};
+    confirm_case(&mut restored, ExchangeAction::Receive);
+    for station in [SystemId::NAVIDOR, SystemId::AVENOR] {
+        journey_by_clinic_corridor(&mut restored, station);
+    }
+    exchange_checkpoint("choice", &restored);
+    let undecided = restored.review_wayfarer_induction().unwrap();
+    assert!(
+        restored
+            .confirm_wayfarer_induction(&undecided, |_| Ok(()))
+            .is_err()
+    );
+    let save = restored.save_bytes().unwrap();
+    for policy in [CharterPolicy::Pool, CharterPolicy::Protect] {
+        finish_charter(World::from_save_bytes(&save).unwrap(), policy);
+    }
+}
+
+fn confirm_case(w: &mut World, action: crate::ExchangeAction) {
+    let mut review = w.review_wayfarer_induction().unwrap();
+    if let crate::ExchangeAction::Choose(Some(policy)) = action {
+        review.choose_policy(policy);
+    }
+    assert_eq!(review.action(), crate::InductionAction::Exchange(action));
+    let before = w.save_bytes().unwrap();
+    assert!(
+        w.confirm_wayfarer_induction(&review, |_| Err::<(), _>("full disk".into()))
+            .is_err()
+    );
+    assert_eq!(w.save_bytes().unwrap(), before);
+    let saved = w
+        .confirm_wayfarer_induction(&review, |bytes| Ok(bytes.to_vec()))
+        .unwrap();
+    assert!(w.confirm_wayfarer_induction(&review, |_| Ok(())).is_err());
+    *w = World::from_save_bytes(&saved).unwrap();
+    eprintln!("C08 {action:?} cold verified");
+}
+
+fn finish_charter(mut w: World, policy: crate::CharterPolicy) {
+    use crate::{CharterPolicy, ExchangeAction as Action, InductionAction, Operator};
+    confirm_case(&mut w, Action::Choose(Some(policy)));
+    for (station, op) in [
+        (SystemId::RENAS, Operator::Clinic),
+        (SystemId::ENMADAN, Operator::Workshop),
+        (SystemId::ENLIRIN, Operator::Seed),
+    ] {
+        if station == SystemId::ENLIRIN {
+            journey_by_clinic_corridor(&mut w, SystemId::NAVIDOR);
+        }
+        journey_by_clinic_corridor(&mut w, station);
+        confirm_case(&mut w, Action::Sign(op, policy));
+    }
+    for station in [SystemId::NAVIDOR, SystemId::AVENOR] {
+        journey_by_clinic_corridor(&mut w, station);
+    }
+    if fuel(&w) < 34 {
+        w.request_refuel(w.snapshot().tick).unwrap();
+    }
+    let before = w.credits_tenths().unwrap();
+    let quote = w
+        .commodity_quote(crate::station_services::CommodityId::Food)
+        .unwrap();
+    let InductionAction::Exchange(
+        action @ Action::Audit {
+            window, stock, ask, ..
+        },
+    ) = w.review_wayfarer_induction().unwrap().action()
+    else {
+        panic!("expected audit")
+    };
+    assert_eq!(window, if policy == CharterPolicy::Pool { 3 } else { 6 });
+    assert_eq!((stock, ask), (quote.stock, quote.ask_tenths));
+    confirm_case(&mut w, action);
+    assert_eq!(
+        w.commodity_quote(crate::station_services::CommodityId::Food),
+        Some(quote)
+    );
+    confirm_case(&mut w, Action::Certify(policy));
+    assert_eq!(w.credits_tenths(), Some(before));
+    assert_eq!(w.wayfarer_accreditation(), None);
+    if policy == CharterPolicy::Pool {
+        exchange_checkpoint("certified", &w);
+    }
+    confirm_case(&mut w, Action::Close(policy));
+    assert_eq!(w.credits_tenths(), Some(before + 76_000));
+    assert_eq!(w.wayfarer_accreditation(), Some(policy));
+    eprintln!(
+        "C08 {policy:?} credits {} -> {}",
+        before,
+        w.credits_tenths().unwrap()
+    );
+    w.request_station_service(crate::station_services::Command::BuyFood, w.snapshot().tick)
+        .unwrap();
+    w = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();
+    assert_eq!(w.wayfarer_accreditation(), Some(policy));
+    assert_eq!(
+        w.unwritten_route_clue_progress()
+            .unwrap()
+            .earned
+            .iter()
+            .filter(|c| c.clue_id == "exchange-unbooked-window")
+            .count(),
+        1
+    );
+    assert!(w.review_wayfarer_induction().is_err());
+}
+
+pub(in crate::flight) fn align_and_dock(restored: &mut World) {
+    aim_3d(restored, Vec3::new(0., 0., 0.));
+    // The cross-system approach leaves a bank angle. Match the actual port's up vector.
+    let station = restored.station_data.as_ref().unwrap();
+    let up = station
+        .station_pose()
+        .entrance_frame(station.port())
+        .unwrap()
+        .up();
+    for _ in 0..360 {
+        let s = restored.snapshot();
+        let local = crate::station::flight_pose(s.position, s.orientation)
+            .unwrap()
+            .orientation
+            .inverse_coordinates(up);
+        let bank = -local.x.atan2(local.y);
+        if bank.abs() < 0.001 {
+            break;
+        }
+        restored
+            .step(FlightInput {
+                roll: (bank
+                    / f64::from(super::super::ROLL_RATE * super::super::FIXED_DELTA_SECONDS))
+                .clamp(-1.0, 1.0) as f32,
+                ..FlightInput::default()
+            })
+            .unwrap();
+    }
+    crate::flight::missiles::tests::dock(restored);
+}
+fn exchange_checkpoint(name: &str, w: &World) {
+    if let Some(folder) = std::env::var_os("MERIDIAN_C08_EXCHANGE_EXPORT") {
+        use std::io::Write;
+        let path = std::path::PathBuf::from(folder).join(name);
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(path)
+            .unwrap();
+        file.write_all(&w.save_bytes().unwrap()).unwrap();
+    }
+}
+
+fn destroy_escort(w: &mut World, launch: bool) {
+    let mut shots = 0;
+    // Pitch back while braking so the incoming Saiga does not block the turn.
+    if !launch {
+        for _ in 0..145 {
+            w.step(FlightInput {
+                pitch: 1.,
+                brake: true,
+                ..FlightInput::default()
+            })
+            .unwrap();
+        }
+    }
+    for _ in 0..800 {
+        let target = if launch {
+            w.wayfarer_cevilis_actors().unwrap()[1].pose
+        } else {
+            w.wayfarer_ark_pose().unwrap()
+        };
+        if launch {
+            aim_3d(w, target.position);
+        } else {
+            let s = w.snapshot();
+            let pose = crate::station::flight_pose(s.position, s.orientation).unwrap();
+            let d = pose.orientation.inverse_coordinates(Vec3::new(
+                0.,
+                target.position.y - pose.position.y,
+                target.position.z - pose.position.z,
+            ));
+            w.step(FlightInput {
+                pitch: (d.y.atan2(d.z) as f32
+                    / (super::super::PITCH_RATE * super::super::FIXED_DELTA_SECONDS))
+                    .clamp(-1., 1.),
+                ..FlightInput::default()
+            })
+            .unwrap();
+            if d.y.abs() > 3. || d.z < 0. {
+                continue;
+            }
+        }
+        match w.request_fire_front_laser(w.snapshot().tick) {
+            Ok(shot) if matches!(shot.contact, crate::PulseContact::Clear) => {}
+            Ok(shot) => {
+                assert!(
+                    matches!(shot.contact,crate::PulseContact::InductionHull{launch:l,..} if l==launch),
+                    "{shot:?} target {target:?}"
+                );
+                shots += 1;
+                if shots == 1 || w.wayfarer_ark_destroyed() || w.wayfarer_launch_lost() {
+                    *w = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();
+                }
+                if w.wayfarer_ark_destroyed() || w.wayfarer_launch_lost() {
+                    w.check_induction_hit_integrity();
+                    return;
+                }
+            }
+            Err(
+                crate::FireError::CoolingDown
+                | crate::FireError::Overheated
+                | crate::FireError::InsufficientEnergy,
+            ) => {}
+            other => panic!(
+                "escort shot {shots} {other:?} at {:?} target {target:?}",
+                w.snapshot().position
+            ),
+        }
+        w.step(FlightInput::default()).unwrap();
+    }
+    panic!("escort survived {shots} shots");
+}
+
+#[test]
+fn c08_lost_ark_requires_new_berth_and_one_separate_reserve() {
+    let (mut w, _) = ark_to_resaria(c08_earned_enlirin_key());
+    let original = w.wayfarer_registered_ark().unwrap();
+    destroy_escort(&mut w, false);
+    assert!(w.wayfarer_ark_pose().is_none());
+    assert!(w.wayfarer_registered_ark().is_none());
+    align_and_dock(&mut w);
+    assert!(w.review_wayfarer_induction().is_err());
+    journey_by_clinic_corridor(&mut w, SystemId::ENLIRIN);
+    let review = w.review_wayfarer_induction().unwrap();
+    assert_eq!(review.action(), crate::InductionAction::ReplaceArk);
+    let before = w.save_bytes().unwrap();
+    assert!(
+        w.confirm_wayfarer_induction(&review, |_| Err::<(), _>("disk full".into()))
+            .is_err()
+    );
+    assert_eq!(before, w.save_bytes().unwrap());
+    if let Some(root) = std::env::var_os("MERIDIAN_C08_RECOVERY_EXPORT") {
+        let file = std::path::Path::new(&root).join("reserve");
+        use std::io::Write;
+        std::fs::File::create_new(file)
+            .unwrap()
+            .write_all(&before)
+            .unwrap();
+    }
+    let funds = w.credits_tenths();
+    let bytes = w
+        .confirm_wayfarer_induction(&review, |b| Ok(b.to_vec()))
+        .unwrap();
+    let mut reserve = World::from_save_bytes(&bytes).unwrap();
+    let archive = reserve.c08.losses.retired.clone();
+    reserve.c08.losses.retired[0] ^= 1;
+    let corrupt = reserve.save_bytes().unwrap();
+    assert!(World::from_save_bytes(&corrupt).is_err());
+    reserve.c08.losses.retired = archive;
+    assert_eq!(reserve.credits_tenths(), funds);
+    assert_eq!(reserve.wayfarer_lost_ark_refund_tenths(), 10_000);
+    let second = reserve.wayfarer_registered_ark().unwrap();
+    assert!(second.ark.reserve);
+    assert_eq!(second.custodian_escrow_tenths, 10_000);
+    assert_eq!(second.stock().count(), 46);
+    assert!(
+        second
+            .stock()
+            .all(|unit| !original.stock().any(|old| old == unit))
+    );
+    assert!(reserve.review_wayfarer_induction().is_err());
+    let (active, distance) = ark_to_resaria(reserve);
+    let mut last = World::from_save_bytes(&active.save_bytes().unwrap()).unwrap();
+    destroy_escort(&mut last, false);
+    align_and_dock(&mut last);
+    assert!(
+        last.review_wayfarer_induction()
+            .unwrap_err()
+            .contains("Both seed arks")
+    );
+    let delivered = receive_at_lareria(active, distance);
+    assert!(delivered.wayfarer_registered_ark().unwrap().ark.reserve);
+    certify_exchange(receive_at_enmadan(collect_cevilis_recorder(delivered)));
 }

@@ -1,5 +1,7 @@
 # C04 · The Borrowed Voice
 
+For current Rust controls and playable objectives, use [Expeditions](../../../../EXPEDITIONS.md). The source notes and acceptance gaps below describe the earlier L337 design and its original implementation.
+
 [Illustrated story](../../INTENDED-GAME-STORY-WALKTHROUGH.md#the-borrowed-voice) · [Mission walkthrough checklist](../README.md)
 
 Design walkthrough complete against source at `19a177e66093716928947f7246e0b664e4a6ad07`. Commissioning and current-save tests passed at the earlier exact source `d6fa8e7e3ca9c52b298cde347dd34ec8ccd37e1b`, session 88700. The nine later stages and the ordinary complete journey remain open. [Commissioning evidence](https://github.com/stephenlclarke/l337/blob/19a177e66093716928947f7246e0b664e4a6ad07/docs/COMPLETION-LEDGER.md#L8127)

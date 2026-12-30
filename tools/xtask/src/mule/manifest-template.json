@@ -1,0 +1,28 @@
+{
+  "id": "SH001",
+  "name": "Mule",
+  "authorityArchiveSHA256": "4392dd6eb5a289145c88e5cef3ec3f83552d7920d9dc3bbb3331b8539c11ec9a",
+  "sourceRevision": "a11fe16924d87d06021816f9037952afcbac08db",
+  "selectedResource": "OriginalFleetRelativePendingSourceRegistrations resource1c8cce7; later than the backlog resource pin",
+  "scaleNumerator": 40000,
+  "scaleDenominator": 3411,
+  "coordinateEncoding": "Unscaled original local XYZ f64 values; detailed then native; source origin/winding/fields unchanged",
+  "vertices": {
+    "detailed": 4360,
+    "native": 984
+  },
+  "faces": {
+    "detailed": 7236,
+    "native": 1772
+  },
+  "sourceComponents": {
+    "detailed": 371,
+    "native": 49
+  },
+  "files": {},
+  "transform": "Verbatim source files and source-order XYZ encoding only; no envelope/hull/contact/containment/union algorithm executed",
+  "gameplayEnvelope": "Thirty-four separate source-convex-support pieces with a2cm spherical offset; distinct conservative approximation, not exact source union or native512-face qualification",
+  "pieceGrouping": "Primary body; twelve detailed and four native body well assemblies; two longitudinal service struts; six supports; six panniers; cockpit; two engines. Each whole creator component stays in one piece.",
+  "exactGeometryQualification": "UNRESOLVED; original source and all prior exact-geometry caps/results retained",
+  "admission": "UNQUALIFIED; source binding grants no actor, shield, crew, equipment, blueprint, purchase or salvage authority"
+}

@@ -95,10 +95,7 @@ impl World {
         self.ark_fuel_terms()
     }
     pub(in crate::flight) fn try_ark_fuel_purchase(&mut self) {
-        if !cfg!(c08_original_ark_pack)
-            || self.c08.ark_purchase.is_some()
-            || self.c08.first_leg.course.berth.is_none()
-        {
+        if self.c08.ark_purchase.is_some() || self.c08.first_leg.course.berth.is_none() {
             return;
         }
         let Some(quote) = self.ark_fuel_terms() else {

@@ -317,6 +317,13 @@ impl CommanderAccount {
         self.data.fit.as_ref().map(|fit| StarterItems(&fit.items))
     }
 
+    pub(crate) fn restore_galactic_tank(&mut self) {
+        self.data.fuel_tenths = self.fuel_capacity();
+    }
+    pub(crate) fn pay_drive(&mut self, price: u32) -> Option<()> {
+        self.data.credits = self.data.credits.checked_sub(price)?;
+        Some(())
+    }
     pub(crate) fn prepare_service_cargo_delta(
         &self,
         before: u16,

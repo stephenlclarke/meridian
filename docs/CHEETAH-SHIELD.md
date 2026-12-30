@@ -10,14 +10,14 @@ The reduced visual still differs from the original. The full-surface upper bound
 
 ## Reproduce
 
-Use Python 3.11 or later, the pinned geometry requirements and the workspace Hull Tool.
+Use the locked Rust workspace. Each report is regenerated from the original meshes.
 
 ```sh
-python3 tools/prepare_cheetah_shield.py --check
-python3 -m unittest discover -s tools -p 'test_cheetah_shield.py' -v
-python3 tools/measure_cheetah_contacts.py contacts
-python3 tools/measure_cheetah_contacts.py fidelity
-python3 tools/measure_cheetah_shield.py
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- art sh082 --check
+cargo test --locked --manifest-path tools/xtask/Cargo.toml -- cheetah::
+for measurement in contacts fidelity rounded; do
+  cargo run --locked --manifest-path tools/xtask/Cargo.toml -- art sh082 "$measurement"
+done
 ```
 
 [Original assets and MIT notice](../assets/fleet/sh082) · [Studio input and measured reports](../integration/sh082-cheetah)

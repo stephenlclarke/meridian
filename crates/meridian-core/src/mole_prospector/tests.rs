@@ -6,7 +6,7 @@ const TRIANGLES: &[u8] = include_bytes!("../../../../assets/fleet/sh017/source-t
 
 // These independent IEEE-754 words are derived from the immutable original physical
 // JSON and the direct rational scaling of detailed vertex 1776, not from PROSPECTOR_ENGINEERING.
-// The Python source tests bind every word back to those inputs.
+// The Rust source tests bind every word back to those inputs.
 const ORIGINAL_MASS_KG: u32 = 116421;
 const ORIGINAL_COM_BITS: [u64; 3] = [
     0xbf1f_5b40_fade_4261,

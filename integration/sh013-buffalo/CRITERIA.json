@@ -44,22 +44,41 @@
   "stockMass": "UNASSIGNED",
   "independentReplay": {
     "airArchiveSha256": "92d2e10560a28f0379ae568cfd2003affea44fd6735f3268c92e13ad37ce826e",
-    "airSharedHelperSha256": "d8f71fbe05c0c1bffdb8cdb8effe064aec27cfe64aba2ff7efe2ed942a4901a0",
+    "airSharedHelperSha256": "7157426292359f73b21f4368e45271d6bea8212695fa4de59f09297a6e45ecbf",
     "committedTools": {
-      "tools/measure_buffalo_air.py": "a1ef9621a2317db69f94e7df6e6d9eba29dac75a2a107b71c0ed5a12119fda16",
-      "tools/buffalo_fit_replay.py": "9dc9fd0c0c04683c1aaf1e0dd6e236ceb0e765e3bda2b8a5651419e96fc411e2",
-      "tools/buffalo_source_geometry.py": "27064c40ec35f31a69178d9bf1e29cc01c347c735af4c91deb57a6f96e300282",
-      "tools/hull_fit_replay.py": "e576794c9af083c264d15e64d04aec3b44a59e93647fbeee973ab2f11c8e8dcc",
-      "tools/hull_contact_geometry.py": "07606202e6a298ad375a7504991fe6fb93da6a07f9b5cc4a22167bd570b07839",
-      "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6",
-      "tools/compare_buffalo_originals.py": "95dc908a01336add830aa0231e2717ea56dd12994ac235b6884bff936fd2c9c3",
-      "tools/measure_goshawk_surface_fit.py": "5407ef1e5fad41810aa95444ca1338fe33a91e5c9857dcb752b4e4cf2fca6d0b"
+      "crates/meridian-geometry/src/bin/hull-measure/main.rs": "5acd259950b5aa0e955aa8e84c653b98c56679939bd1b1ba028a1f407edcb527",
+      "crates/meridian-geometry/src/bin/hull-measure/original.rs": "db9676182c075e6a8ea433307b2aead1c687d1b2c9df7f71e9ab7076f8ab823a",
+      "crates/meridian-geometry/src/bin/hull-measure/original/air.rs": "856c97ee3376a392c6b0f72ced526fca119fb077607b4f1a3a2dd843179d5973",
+      "crates/meridian-geometry/src/bin/hull-measure/inputs.rs": "6eda9ff9bfeeb1accea650685cca3181333ff7b84520a30064002dc4dd20dac7",
+      "crates/meridian-geometry/src/bin/hull-measure/mesh.rs": "02a573a4c0600d687cab67dbcd48dae25192bcd38d02f7db0b56a7f1b753ea72",
+      "crates/meridian-geometry/src/bin/hull-measure/surface.rs": "e894f0a01ba0fe9c3a2b9c32359870886ac53f0c0dc48a1b51f0b4a203398a33",
+      "crates/meridian-geometry/src/bin/hull-measure/onager/mod.rs": "2b3e5d3a2d3bf7ac3640f7c735f9693a133fd00c136cbbb227392377c5a76d64",
+      "crates/meridian-geometry/src/bin/hull-measure/onager/upper.rs": "55da0a25e830c9661258006e70ed22b20ad4b7d098c25f0d4bfe729510fab3f5",
+      "crates/meridian-geometry/src/bin/hull-measure/onager/search.rs": "d2e783fae4a00d93be63fdc9be1091881153f647db12739b51d9ce4d8fe76328",
+      "crates/meridian-geometry/src/bin/hull-measure/onager/audit.rs": "6439c7d74a94e323880475e810f22e7ddc70bc9878ce9efdd440c5fe37f246c2",
+      "crates/meridian-geometry/src/bin/hull-measure/onager/audit/input.rs": "92553292f9fd081b3ecc3b377fd9bb3ca1390a6e87a3003a3a314325e650d7d4",
+      "crates/meridian-geometry/src/bin/hull-measure/onager/audit/samples.rs": "9ff83da0e71bea6325159fd7fae6b0a30d2e2b177bb495dcfc681d8d75b07e48",
+      "crates/meridian-geometry/src/bin/hull-measure/onager/audit/air.rs": "21e934f0d969b380d6569b87490c7894df03a551b2e714e46fd3048f7d5d7c16",
+      "crates/meridian-geometry/src/bin/hull-measure/onager/audit/air/measure.rs": "7157426292359f73b21f4368e45271d6bea8212695fa4de59f09297a6e45ecbf",
+      "crates/meridian-geometry/src/bin/hull-measure/onager/audit/air/report.rs": "30d8b4b6d218e609fc786bf4d60578a19e0279e9badd17ee35e54ff2db5a2f7b",
+      "crates/meridian-geometry/src/bin/hull-measure/onager/audit/air/certified.rs": "e5c6f7600058e2b737496879b889414e104892bab4e00bf1d154e709fcca351f",
+      "crates/meridian-geometry/src/bin/hull-measure/onager/air/profiles.json": "08432d191c64e587d279a2b2676d981fe488a2232e36518fe07db2504879db4c",
+      "crates/meridian-geometry/src/bin/hull-measure/onager/air/sh013.json": "c23665fcd337ae52e4b4190eee6a6c71ce3a405618672020685f41bd5eaaca60",
+      "tools/xtask/src/fleet/aperture/buffalo.rs": "fe3d58b31401cda307ba5da1b2b997646278f4f8bdacfd56c322ffc531181f57",
+      "tools/xtask/src/fleet/aperture/buffalo/pins.json": "cdc0f6a0e43da5a62711f729ad089ccf1eeda8a94e3e90bfbc3b68aa30802982",
+      "tools/xtask/src/fleet/aperture/buffalo/plinth.rs": "91a70ce8d37e60097e9d5ec84fceedc27eae2a8f6f3b657c5db4cb8a3ee56048",
+      "tools/xtask/src/fleet/aperture.rs": "889e63c7e9d38e2d0ae4fc31d5d12bf41102b347f8571ee265e3257584962841",
+      "tools/xtask/src/fleet/prepare/early.rs": "f7467cff34d8652a573f46c74bc562188f80618c896063e71c66d67759f5d275",
+      "tools/xtask/src/fleet.rs": "150baccda3971d427a18d2770299c1036cab65e8e36f433a1e01762113bd1507",
+      "crates/meridian-geometry/src/bin/hull-measure/contact.rs": "a87b3ad43338eb220e3bd4da41c5260d9079496290d916fed6965994cf91d197"
     },
-    "helperDelta": "The committed helper moves the Python assertions-enabled guard from main to import. Geometry routines are byte-identical.",
+    "helperDelta": "The Rust replay recomputes the original metre surfaces and exact lower bounds.",
     "reproduce": [
-      "python tools/measure_buffalo_air.py | cmp - integration/sh013-buffalo/SURFACE-FIT.json",
-      "python tools/compare_buffalo_originals.py | cmp - integration/sh013-buffalo/ORIGINAL-DIFFERENCE.json"
+      "cargo run --quiet --locked --release -p meridian-geometry --bin hull-measure -- --air sh013 | cmp - integration/sh013-buffalo/SURFACE-FIT.json",
+      "cargo run --quiet --locked --release -p meridian-geometry --bin hull-measure -- --air sh013 --difference | cmp - integration/sh013-buffalo/ORIGINAL-DIFFERENCE.json",
+      "cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- early sh013 --check",
+      "cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- aperture sh013 | cmp - integration/sh013-buffalo/CONTACT-RESULT.json"
     ],
-    "dependencies": "NumPy, SciPy, trimesh and rtree with Python assertions enabled."
+    "dependencies": "Locked Rust workspace and tools/xtask"
   }
 }

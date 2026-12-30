@@ -32,8 +32,8 @@ Both forest-and-ivory `IBEXVIZ1` streams preserve original face order, normals d
 SteveMBA verified the source geometry, fit, contact and original-to-original difference on 19 November 2026. The pinned drivers replayed all three reports byte-for-byte.
 
 ```bash
-python3 -B tools/prepare_ibex_geometry.py --check
-python3 -B tools/verify_ibex_geometry.py
+cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- early sh027 --check
+cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- early sh027 --contact
 cargo test --locked -p meridian-core ibex::tests:: -- --nocapture
 ```
 

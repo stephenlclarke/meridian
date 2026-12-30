@@ -103,8 +103,7 @@ impl World {
     }
     pub(in crate::flight) fn advance_ark_egress(&mut self) {
         let tick = self.state.tick;
-        if !cfg!(c08_original_ark_pack)
-            || self.c08.ark_relaunch.is_none_or(|r| tick <= r.tick)
+        if self.c08.ark_relaunch.is_none_or(|r| tick <= r.tick)
             || self.c08.final_leg.opening.is_some()
             || self.state.mode != FlightMode::Flight
             || !self.pulse.alive()
@@ -137,8 +136,7 @@ impl World {
         }
     }
     pub(in crate::flight) fn try_ark_relaunch(&mut self) {
-        if !cfg!(c08_original_ark_pack)
-            || self.c08.ark_relaunch.is_some()
+        if self.c08.ark_relaunch.is_some()
             || self.state.mode != FlightMode::Flight
             || !self.pulse.alive()
             || self

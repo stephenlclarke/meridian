@@ -80,7 +80,11 @@ impl World {
                     )
                 }),
             self.earned_charter_clue(crate::CharterSource::GlassMeridian)
-                .and_then(|r| BaseClue::from_receipt("l337.glass-meridian", "meridian-offset", r)),
+                .and_then(|r| BaseClue::from_receipt("l337.glass-meridian", "meridian-offset", r))
+                .or_else(|| {
+                    self.glass_archive()
+                        .map(|_| BaseClue::new("l337.glass-meridian", "meridian-offset"))
+                }),
             (self.mutual_contribution_count() > 0).then_some(BaseClue::new(
                 "l337.contract/mutual-contribution",
                 "mutual-contribution-family-trace",
@@ -111,6 +115,8 @@ impl World {
                     "defensive-flight-family-trace",
                 )
             }),
+            self.wayfarer_accreditation()
+                .map(|_| BaseClue::new("l337.wayfarer-exchange", "exchange-unbooked-window")),
             self.isolation_clue().then_some(BaseClue::new(
                 "l337.contract/isolation-work",
                 "isolation-work-family-trace",
@@ -192,7 +198,7 @@ impl World {
         // Only the owning reducers can mark a source pair as earned.
         let (mut earned, mut missing): (Vec<_>, Vec<_>) = BASE_CLUES
             .into_iter()
-            .partition(|clue| receipts.contains(&Some(*clue)));
+            .partition(|clue| receipts.contains(&Some(*clue)) || self.campaign_clue(clue.clue_id));
         earned.sort_by_key(|clue| clue.clue_id);
         missing.sort_by_key(|clue| clue.clue_id);
         Some(ClueProgress { earned, missing })

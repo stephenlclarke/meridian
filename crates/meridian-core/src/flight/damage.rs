@@ -949,6 +949,11 @@ impl LaserReceipts<'_> {
 
     fn mission_emissions(&self) -> Result<BTreeSet<u64>, SaveError> {
         let mut mission_emissions = BTreeSet::new();
+        for hit in self.world.glass_hits.iter() {
+            if self.spend(hit.emission)?.clock != hit.physical() {
+                return Err(INVALID);
+            }
+        }
         let practice_hits = self
             .world
             .practice
@@ -961,6 +966,14 @@ impl LaserReceipts<'_> {
             .outlook_laser_receipts()
             .chain(self.world.survey_laser_receipts())
             .chain(self.world.rescue_laser_receipts())
+            .chain(self.world.induction_laser_receipts())
+            .chain(self.world.glass_case.laser_receipts())
+            .chain(
+                self.world
+                    .glass_hits
+                    .iter()
+                    .map(|h| (h.tick(), h.facing, h.emission, h.weapon)),
+            )
             .map(|(tick, facing, emission, weapon)| (tick, facing, emission, Some(weapon)));
         for (tick, facing, emission, expected_weapon) in practice_hits.chain(mission_hits) {
             let shot = self.spend(emission)?;

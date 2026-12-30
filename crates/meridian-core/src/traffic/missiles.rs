@@ -28,7 +28,8 @@ pub(crate) struct MissileScene {
 impl MissileScene {
     pub(crate) fn player_motion_clear(&self, before: Vec3, after: Vec3, clearance: f64) -> bool {
         self.bodies.iter().all(|body| {
-            super::segment_distance(before, after, body.pose.position) > clearance + 1.0
+            super::segment_distance(before, after, body.pose.position)
+                > clearance + body.id.extra_radius() + 1.0
         })
     }
     pub(crate) fn target(&self, id: NpcId) -> Option<NpcBody> {
@@ -47,7 +48,7 @@ impl MissileScene {
         self.bodies
             .iter()
             .filter_map(|b| {
-                data.npc_geometry()
+                b.id.geometry(data)?
                     .player_beam_distance(b.pose, origin, direction, range)
                     .ok()
                     .flatten()
@@ -252,22 +253,33 @@ impl State {
                 let resources = self.resources_at(*a, resource_clock, s.world_tick, s.stage)?;
                 let yaw = b.pose.orientation.z.x.atan2(b.pose.orientation.z.z);
                 let planar = pose(b.pose.position, yaw);
-                let birth_position = if a.id.serial == 1 {
+                let data = a.id.geometry(data).ok_or(INVALID)?;
+                let birth_position = if a.id.slot() != 2 {
                     let launch = data.launch_start().map_err(|_| INVALID)?;
-                    crate::station::flight_pose(launch.position, launch.orientation)
-                        .ok_or(INVALID)?
-                        .position
+                    a.id.exterior_start(
+                        crate::station::flight_pose(launch.position, launch.orientation)
+                            .ok_or(INVALID)?
+                            .position,
+                    )
                 } else {
                     Vec3::new(2400.0, 0.0, 10500.0)
                 };
+                let mut travelled = length(sub(b.pose.position, birth_position));
+                if a.id.police() {
+                    let from_bay = length(sub(b.pose.position, NpcId::bay_start(data)));
+                    travelled = if b.phase == NpcPhase::Departing {
+                        from_bay
+                    } else {
+                        travelled.min(from_bay)
+                    };
+                }
                 if s.local_tick < a.birth_clock
                     || s.local_tick - a.birth_clock > s.world_tick - a.born_world_tick
                     || b.pose.position.y != 0.0
                     || length(sub(b.pose.orientation.x, planar.orientation.x)) > 1e-12
                     || length(sub(b.pose.orientation.y, planar.orientation.y)) > 1e-12
                     || length(sub(b.pose.orientation.z, planar.orientation.z)) > 1e-12
-                    || length(sub(b.pose.position, birth_position))
-                        > ((s.local_tick - a.birth_clock + 1) as f64) * 10.29 + 1e-7
+                    || travelled > ((s.local_tick - a.birth_clock + 1) as f64) * 10.29 + 1e-7
                     || !finite(b.pose.position)
                     || !b.pose.orientation.is_valid_rotation()
                     || matches!(b.phase, NpcPhase::Complete)

@@ -1,0 +1,301 @@
+{
+  "commodities": {
+    "authoring": [
+      "Sources/L337Core/Resources/OriginalWorlds/authoring.toml",
+      "47d83caae5a9b22a4a932f19c55f79c5cb5435b962826a0969ece096b11f80eb"
+    ],
+    "manifest": [
+      "Sources/L337Core/Resources/OriginalMarkets/manifest.json",
+      "fcc9180da8b415bb2ac0666acae197dc30f5862dac79d613fb6c6e6dfdb8e5c3"
+    ],
+    "markets": [
+      "Sources/L337Core/Resources/OriginalMarkets/markets.json",
+      "4f7e7c9235f13f8151f2d53051828078f6c7d701ffd119c15031dd9137176c5d"
+    ],
+    "identities": [
+      "Sources/L337Core/GameplayContracts.swift",
+      "365ba38c3ed2dc3312eae0dfee677a3c8dec676fa0b9f925a53f1764a3e5496a"
+    ],
+    "cargo": [
+      "Sources/L337Core/CommanderCargoValidation.swift",
+      "05c5c1a872560370159c4db0f1701996c65f7a1142a9f8dcfd53e731b2397f32"
+    ],
+    "sellable": [
+      "Sources/L337Core/BlackjackMission.swift",
+      "b741355ac86300a8e791dde90ca6a318ae749009d76b0042cc0e768951be88d1"
+    ],
+    "display": [
+      "Sources/L337Core/MarketDisplayOrder.swift",
+      "3133b011340a50faca60df11869e9e0fb46d6157b6ffea23e5294e26503a9f54"
+    ],
+    "game": [
+      "Sources/L337Core/Game.swift",
+      "e5b4e30c835d460aa7ca6f77364db0aaeaf877bb9d73bacc162e9111b26e2e17"
+    ],
+    "universe": [
+      "Sources/L337Core/Universe.swift",
+      "bc3cdb9d0c15d2f809c61de4bb3337735ebf7f087cc08c2eb079595e9cd6b849"
+    ],
+    "reservations": [
+      "Sources/L337Core/ScriptNavigationTradeState.swift",
+      "52043ac3d4208fa2b5cf8b914cd0beddc9a43bdbd0387b9a46fa4f536070f5f2"
+    ]
+  },
+  "equipment": {
+    "authoring": [
+      "Sources/L337Core/Resources/OriginalWorlds/authoring.toml",
+      "47d83caae5a9b22a4a932f19c55f79c5cb5435b962826a0969ece096b11f80eb"
+    ],
+    "worlds": [
+      "Sources/L337Core/Resources/OriginalWorlds/catalogue.json",
+      "120543eedc02a705cce0e37d026125bf926ec22651cff9337ca5d943f2ffd99d"
+    ],
+    "ship": [
+      "Sources/L337Core/Resources/Ships/SH025.toml",
+      "aa8fd7b22b8881d6c4bb1017d981fe8a29907ee8243e4bfe0dfd9215a5c80883"
+    ],
+    "r3": [
+      "docs/fleet-design-v2/ships/SH025.toml",
+      "a305641b7be704a2af0129e146d4ef1d72d165a1cbc7b935458c4c35aea14cc0"
+    ],
+    "game": [
+      "Sources/L337Core/Game.swift",
+      "e5b4e30c835d460aa7ca6f77364db0aaeaf877bb9d73bacc162e9111b26e2e17"
+    ],
+    "plugh": [
+      "Sources/L337Core/Plugh.swift",
+      "2c43ae0738fa93375eb51a4859e11bc33e7bf9e7496ff432f140e813baa6b8eb"
+    ],
+    "runtime": [
+      "Sources/L337Core/EquipmentRuntimeCatalog.swift",
+      "ccf1ee2a940175f0d1a26a65aaa7b62ca7cf61d0eb33906f8b8feb6664210e27"
+    ],
+    "purchases": [
+      "Sources/L337Core/EquipmentTransactions.swift",
+      "21a44066185ea17c8e3b262988c193cdef98bf88f80294d7a216767d93ad4f36"
+    ],
+    "progression": [
+      "Sources/L337Core/EquipmentPurchaseProgression.swift",
+      "770618fcbb38330f568dbb862fc471762552cc17b55edfd407a1eb7462b0460c"
+    ],
+    "commander": [
+      "Sources/L337Core/CommanderEquipment.swift",
+      "d5c9334210269abec7c3c4f2d16258a837b9dceb00dcec7184ffd92ae0ecec0c"
+    ],
+    "mutations": [
+      "Sources/L337Core/EquipmentMutations.swift",
+      "a1d0bece73e7d6370f4cab8fc952d2e25a3d20dfceb89ce8fab189c4b65941d5"
+    ],
+    "inventory": [
+      "Sources/L337Core/OwnedEquipmentInventory.swift",
+      "83009fdd488c170fff421cff398858acc77836d6668308ae69a743e8a1a7544f"
+    ],
+    "interaction": [
+      "Sources/L337Core/InventoryInteraction.swift",
+      "7d6e3e89b256577c4516365863071159f96fafc70588bbd9c307ca9e4d72a6cc"
+    ],
+    "performance": [
+      "Sources/L337Core/ShipPerformance.swift",
+      "b4647854a09f33a3c75f4e9218fdcade5f45eaa55c8b1014714fbfd183bd3d58"
+    ],
+    "fleet": [
+      "Sources/L337Core/OriginalFleetR3Data.swift",
+      "ceba81e0702526ed3ff0e6e7f28868bae4ab508ae9ac6bfa9f18d63d78d7946a"
+    ],
+    "fitting": [
+      "Sources/L337Core/OriginalFleetR3Fitting.swift",
+      "5a50e94cb510d7ce51da194cc3570159a28f1b7bd126e140a948192412d913ee"
+    ],
+    "stations": [
+      "Sources/L337Core/NativeStationServices.swift",
+      "e74815c9dca25f05da4a8d9f5664c3492760b365c8f8b51cb6408a77acbe3559"
+    ],
+    "projection": [
+      "Sources/L337Core/ScriptEquipmentProjection.swift",
+      "a1c3ffad9881c7d02f5a6cd31e6a51015b5c7735f43781f54850197e9313dac1"
+    ],
+    "foundation": [
+      "Sources/L337Core/EquipmentIssueTransactions.swift",
+      "42653749b42fdb20af4577d41edc8527aff8c3990ac62ea331c44374850e88fa"
+    ],
+    "accommodation": [
+      "Sources/L337Core/ShipAccommodation.swift",
+      "3866b7df7464409a1e12128605dc768c190190c0a821ee5f57f7c3694aaf3166"
+    ],
+    "passengers": [
+      "Sources/L337Core/PassengerCustody.swift",
+      "9bb1f6239ce2b77c2bd6c7ce11f75a18d639c86ed5e74ad112be659cf6f88db1"
+    ],
+    "drive": [
+      "Sources/L337Core/HyperspaceDriveDefinition.swift",
+      "931e8c50576e69dbaa41819b25e5a61c9ccdecefae9a581cb432ba76a89a91d3"
+    ],
+    "shield": [
+      "Sources/L337Core/ShieldBooster.swift",
+      "a7a91bc9d94a4f8e805192752a0ee69e2e9f5fb4117b48941dc68ad4bc2ec528"
+    ]
+  },
+  "witnesses": {
+    "game": [
+      "public var requiredTechnologyLevel: Int { technology + 1 }",
+      "guard (checkedCargoTonnes.map { $0 <= capacity } ?? false) else { return false }"
+    ],
+    "runtime": [
+      "(\"Large Cargo Bay\", .cargoExpansion)",
+      ".init(\"utility-\" + utility.rawValue)",
+      "case .utility(let utility): slot = \"utility.\" + utility.rawValue",
+      "if utility == .cargoExpansion && performance.cargoExpansion == 0 { return nil }",
+      "limits[node.id.family] = 1"
+    ],
+    "purchases": [
+      "boundHull: quote.location?.slot == .utility(.cargoExpansion) ? inventory.activeHull : nil",
+      "history.paid.contains(where: { $0.node == node })",
+      "inventory.items.contains(where: { $0.node == node })",
+      "items.append(item.moved(to: quote.location))",
+      "if !candidate.unlimitedCash { candidate.credits -= application.requiredDebit }"
+    ],
+    "progression": [
+      "guard snapshot.funds >= offer.price else {",
+      "throw EquipmentPurchaseError.replayedTransaction",
+      "policy: index == 0 && standard ? .standardFoundation : .shop,",
+      "(\"Navigation: Basic\", \"Basic Navigation Computer\"),",
+      "(\"Basic Energy System\", \"Basic Energy System\"),",
+      "(\"Basic Shield\", \"Basic Shield\"),"
+    ],
+    "commander": [
+      "try OriginalFleetR3Fitting.validateUtilities(",
+      "standard: laser == .pulse && mount == .front)",
+      "for pylon in 0..<missiles { try append(\"Missile\", at: .missilePylon(pylon)) }"
+    ],
+    "mutations": [
+      "guard candidate.isValid() else { throw EquipmentRuntimeError.incompatibleFit }",
+      "try inventory.store(expected: item, expectedRevision: expectedRevision, context: context)",
+      "guard docked, ownedEquipmentEventCapacityAvailable else {"
+    ],
+    "inventory": [
+      "boundHull: boundHull, preferredSlot: preferredSlot, retainedLegacyState: retainedLegacyState,",
+      "guard item.boundHull.map({ $0 == activeHull }) ?? true,",
+      "items[index] = item.moved(to: nil)",
+      "guard let index = items.firstIndex(where: { $0.id == expected.id }), items[index] == expected"
+    ],
+    "interaction": [
+      "![ComponentFittingSlot.shield, .energy, .navigation, .drive].contains {"
+    ],
+    "performance": [
+      "performance.cargo + (equipment.contains(\"Large Cargo Bay\") ? performance.cargoExpansion : 0)"
+    ],
+    "fitting": [
+      "case .utility, .fuelStorage: return true",
+      "guard ordinaryMountCount <= fitting.utilityMounts else {",
+      "default: return fitting.equipmentUnits"
+    ],
+    "stations": [
+      "docked && dockedAtMainStation && commander.nativeStationStateValid",
+      "&& commander.nativeStations?.ledger.currentDock == nil",
+      "var stationAllowsEquipmentServices: Bool { stationAllowsMarketServices }"
+    ],
+    "plugh": [
+      "item.requiredTechnologyLevel <= currentSystem.technology",
+      "return atPlugh ? Plugh.discount(price) : item.price"
+    ],
+    "projection": [
+      "if node.family == EquipmentRuntimeCatalog.laserFamily",
+      "|| node.family == EquipmentRuntimeCatalog.ammunitionFamily",
+      "EquipmentIssueTransactions.isIntrinsicFoundation(item) || isLegacyDockingItem(item)",
+      "return ShieldBooster.from(node.key) == nil ? 1 : 2"
+    ],
+    "foundation": [
+      "guard item.provenance == .standard,",
+      "$0.id == item.node && $0.policy == .standardFoundation",
+      "case (EquipmentPurchaseCatalog.shields, .shield),",
+      "(EquipmentPurchaseCatalog.energy, .energy),",
+      "(EquipmentPurchaseCatalog.navigation, .navigation),",
+      "(HyperspaceDriveDefinition.purchaseFamily, .drive):"
+    ],
+    "accommodation": [
+      "profile.equipmentUnits - otherFittedEquipmentUnits - cabins.count"
+    ],
+    "passengers": [
+      "return allowsXYZzyMaximumOutfit || passengerFit?.allowed == true"
+    ],
+    "drive": [
+      "case .basic: \"Basic Hyperspace Drive\"",
+      "policy: tier == .basic ? .standardFoundation : .shop,"
+    ],
+    "shield": [
+      "public var equipmentName: String { label + \" Shield Booster\" }",
+      "static func from(_ name: String) -> Self? { allCases.first { $0.equipmentName == name } }"
+    ]
+  },
+  "equipmentSpec": {
+    "format": "MEQP0001 + LEu32 priceTenthsCR, u8 requiredTL, LEu16 base/extraHoldTonnes, u8 utilityMounts, LEu16 equipmentBudgetUnits, u8 itemUtilityMountCost/itemEquipmentUnitCost; five u8-length-prefixed UTF8 id/name/family/slot/hull; u8 siteCount then LEu16 system/u8 technology at galaxy0; no trailing bytes",
+    "starterAdmission": {
+      "source": "Current edaa starter fit matched to original source standard/provenance/slot rules",
+      "items": [
+        "Basic Shield",
+        "Navigation: Basic",
+        "Basic Energy System",
+        "Basic Hyperspace Drive",
+        "Front Pulse Laser",
+        "Missile pylon0",
+        "Missile pylon1",
+        "Missile pylon2"
+      ],
+      "before": {
+        "equipmentUnits": 0,
+        "utilityMounts": 0
+      },
+      "withPaidFittedCargoBay": {
+        "equipmentUnits": 1,
+        "utilityMounts": 1
+      },
+      "limits": null,
+      "authority": "Reference calculation only; owner must inspect actual retained starter items and paid bay, not trust this projection"
+    },
+    "semantics": {
+      "purchase": "Actual ordinary main-station service and minimum TL4, authoritative28000 debit, unique paid item auto-fitted to active hull; refuse duplicate even when stored",
+      "fit": "Exact actual paid hull-bound item at utility.cargoExpansion; storage retains item/provenance/boundHull; no repeated payment, refund or new device",
+      "capacity": "92t without fitted bay;127t with fitted bay; unfit refuses if actual occupied hold exceeds92t, including identified mission property",
+      "station": "Source purchase requires actual main station; source fit/store requires docked; this joined slice supports the original Avenor, Renas and Lareria main orbitals",
+      "nonAuthority": "No role-kit grant, geometry change, crew, people consent, hull acquisition, free stock, migration or playable acceptance"
+    },
+    "origin": {
+      "equipmentBudgetsAudit": "assets/legacy/original-economy-origin.json",
+      "equipmentBudgetsAuditSHA256": "a3a829192e7147ce5840924b1d0d8dbee419d8411f41057937ac26bdd1e557a8",
+      "hull": "Pinned original project SH025 R3 and active runtime TOML agree on capacities; no geometry/material/font/bitmap copied or changed",
+      "preservedR3DecisionStatus": null,
+      "scope": "Original project-authored data and source-derived mechanics; historical generic labels retained; no third-party Elite/Oolite assets"
+    },
+    "scope": "One immutable equipment content component; no runtime/save/desktop implementation or acceptance"
+  },
+  "tradeWitnesses": {
+    "identities": "public var tonnes: Int { commodity.unit == \"t\" ? quantity : 0 }",
+    "cargo": "for (amount, commodity) in zip(cargo, Commodity.all) where commodity.unit == \"t\"",
+    "sellable": "cargo[index] - (index == 10 ? markedFirearms : 0) - (index == 3 ? nativeCaptiveCount : 0)",
+    "display": "Universe.originalWorlds.authoring.commodities.map(\\.index)",
+    "reservations": "func reservedNavigationTradeCargo(_ commodity: Int) -> Int"
+  },
+  "commoditiesSpec": {
+    "catalogueFormat": "MCOM0001 + LEu16 count17; rows u8 ID/unitTag/departureLegalWeight/nameBytes, UTF8name, u8 sectorBytes, UTF8sector, LEf64 basePriceCR, LEu64 targetStock, LEu16 technology, LEf64 volatility; final17u8 display-order IDs",
+    "marketFormat": "MMKT0002 + LEu16 marketCount3/commodityCount17; each LEu16 system then17rows u8 ID, LEu32 ask/bid credit tenths, LEu64 stock/targetStock/epoch",
+    "semantics": {
+      "ordinaryCommodityTonnes": "quantity for unit t; zero for kg/g, not fractional SI hold conversion",
+      "quantityBound": null,
+      "sellableCargo": "max(0,cargo[index]-markedFirearms(if10)-nativeCaptiveCount(if3)-reservedNavigationTradeCargo(index))",
+      "departureLegality": "legal |= cargo[3] + 2*cargo[6] + cargo[10]; no automatic purchase/sale fine",
+      "transaction": "one native unit per action; actual ask/bid, stock, funds, hold and sellable custody; sale caps credits at4294967295",
+      "authority": "definitions/quotes do not grant stock refill, cargo, custody, people consent, private approval, paid fitting or payment"
+    },
+    "originalAuthoring": {
+      "auditReceipt": "assets/legacy/original-economy-origin.json",
+      "auditReceiptSHA256": "a3a829192e7147ce5840924b1d0d8dbee419d8411f41057937ac26bdd1e557a8",
+      "worldEconomyGenerator": "original-world-economy/generate.py",
+      "generatorSHA256": "05f54ff56d624f3090252a70306f145f092d22c881cd4d6faea227cb945250ed",
+      "runtimeMarketCompiler": "Tools/prepare-original-markets.py",
+      "compilerSHA256": "2e4e450ec53cc85c6a082dd2bcd63149597d3c347d1f72b0cc0486dac3ea23a3",
+      "adoptedOriginalCommit": "8a3021b75fabf01b4743538aba0ffe7ca0bfb161",
+      "scope": "Original L337-authored budgets/supply-demand; independent original-output reproduction recorded by MC1; no Elite/Oolite coordinate/price tables as generator inputs"
+    },
+    "scope": "Exact17definitions and51initialquotes only; live stock/transactions/save/legality application remain World-owned; not playable or commercial clearance"
+  }
+}

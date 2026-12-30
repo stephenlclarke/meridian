@@ -249,6 +249,13 @@ pub struct Docked {
     local_cue: Option<ui::NavigationBodyId>,
 }
 impl Docked {
+    /// Geometry qualification must cover designs that no current mission can issue.
+    #[cfg(test)]
+    pub(crate) fn model_qualification(world: &World) -> Result<Self, String> {
+        let mut menu = Self::new(world)?;
+        menu.catalogue.qualify_all_models();
+        Ok(menu)
+    }
     pub fn new(world: &World) -> Result<Self, String> {
         Self::with_authored(world, Arc::default())
     }
@@ -265,6 +272,7 @@ impl Docked {
         for record in authored.records() {
             catalogue.add_authored(record.clone())?;
         }
+        catalogue.set_fleet(world.fleet_access());
         Ok(Self {
             stored_fit: None,
             catalogue,
@@ -475,6 +483,7 @@ impl Docked {
         viewport: ui::Viewport,
         seconds: f64,
     ) -> Result<ui::Frame, String> {
+        self.catalogue.set_fleet(world.fleet_access());
         self.prepare_stored_fit(world);
         self.serial = self
             .serial
@@ -529,6 +538,7 @@ impl Docked {
         result
     }
     fn input_inner(&mut self, profile: &mut Profile, input: ui::Input) -> Result<(), String> {
+        self.catalogue.set_fleet(profile.world.fleet_access());
         if self.queue_stored_fit(&profile.world, &input) {
             return Ok(());
         }
@@ -3188,6 +3198,16 @@ mod tests {
     #[test]
     fn sealed_dispatch_third_offer_selects_the_receiving_officer_after_collection() {
         let (_directory, mut profile, mut menu) = start();
+        assert_eq!(menu.catalogue.ship_count(), 9);
+        assert_eq!(menu.catalogue.search_showroom("").len(), 9);
+        for id in [
+            "SH025", "SH029", "SH031", "SH051", "SH054", "SH066", "SH091", "SH096", "SH105",
+        ] {
+            assert!(menu.catalogue.object(id).is_some());
+        }
+        for query in ["SH001", "Mule", "SH171", "Medusa", "SH028"] {
+            assert!(menu.catalogue.search_showroom(query).is_empty());
+        }
         ok(menu.open(&profile.world, ui::Screen::Equipment));
         ok(menu.request(
             &mut profile,
@@ -3197,6 +3217,7 @@ mod tests {
             present(&mut menu, &profile);
             ok(menu.input(&mut profile, ui::Input::Key(key)));
         }
+        assert_eq!(menu.catalogue.ship_count(), 9);
         let pending = menu
             .pending
             .as_ref()
@@ -3218,6 +3239,12 @@ mod tests {
         present(&mut menu, &profile);
         ok(menu.input(&mut profile, ui::Input::Key(ui::Key::Confirm)));
         present(&mut menu, &profile);
+        assert_eq!(menu.catalogue.ship_count(), 11);
+        let restored = ok(World::from_save_bytes(&ok(profile.world.save_bytes())));
+        let yard = ok(Docked::new(&restored));
+        for id in ["SH001", "SH052"] {
+            assert_eq!(yard.catalogue.search_showroom(id).len(), 1);
+        }
         let labels = &menu
             .painted
             .as_ref()

@@ -146,8 +146,7 @@ impl World {
         else {
             return;
         };
-        if !cfg!(c08_original_crew_log_pack)
-            || self.c08.recorder.is_some()
+        if self.c08.recorder.is_some()
             || self
                 .c08
                 .crew_admission

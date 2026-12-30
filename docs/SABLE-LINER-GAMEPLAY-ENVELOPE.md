@@ -50,8 +50,8 @@ exact contact and original-to-original witnesses from 07:22:52 to 07:22:54.
 The immutable results are under `integration/sh012-sable-liner`.
 
 ```bash
-python3 -B tools/prepare_sable_liner_geometry.py --check
-python3 -B tools/verify_sable_liner_geometry.py
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- early sh012 --check
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- aperture sh012
 cargo test --locked -p meridian-core sable_liner::tests:: -- --nocapture
 ```
 
@@ -67,8 +67,8 @@ record binds both adapters and their original evidence archive.
 
 ```bash
 audit_dir=$(mktemp -d)
-python3 -B tools/measure_sable_liner_air.py > "$audit_dir/SURFACE-FIT.json"
-python3 -B tools/compare_sable_originals.py > "$audit_dir/ORIGINAL-DIFFERENCE.json"
+cargo run --quiet --locked --release -p meridian-geometry --bin hull-measure -- --air sh012 > "$audit_dir/SURFACE-FIT.json"
+cargo run --quiet --release --locked -p meridian-geometry --bin hull-measure -- --air sh012 --difference > "$audit_dir/ORIGINAL-DIFFERENCE.json"
 cmp "$audit_dir/SURFACE-FIT.json" integration/sh012-sable-liner/SURFACE-FIT.json
 cmp "$audit_dir/ORIGINAL-DIFFERENCE.json" integration/sh012-sable-liner/ORIGINAL-DIFFERENCE.json
 ```
@@ -122,7 +122,7 @@ MERIDIAN_SH012_SH019_CACHE_DIR=/absolute/fresh/raw-cache \
   cargo test --locked -p meridian-desktop metal_sable_gazelle_cache_orders -- --ignored
 MERIDIAN_SH012_SH019_STYLED_CACHE_DIR=/absolute/fresh/material-cache \
   cargo test --locked -p meridian-desktop metal_sable_gazelle_styled_cache_orders -- --ignored
-python3 -B tools/verify_joined_material_faces.py --evidence /absolute/fresh/material-raw
-python3 -B tools/verify_styled_material_faces.py --evidence /absolute/fresh/material-display \
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- materials raw --evidence /absolute/fresh/material-raw
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- materials styled --evidence /absolute/fresh/material-display \
   --cache-evidence /absolute/fresh/material-cache
 ```

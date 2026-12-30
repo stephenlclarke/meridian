@@ -225,6 +225,17 @@ impl Profile {
         publication_message(
             published,
             match action {
+                meridian_core::InductionAction::Exchange(action) => {
+                    use meridian_core::ExchangeAction::*;
+                    match action {
+                        Receive => "Enron route open. Visit Avenor to choose your charter.",
+                        Choose(_) => "Charter selected. Press W at Renas, Enmadan and Enlirin for signatures.",
+                        Sign(..) => "Signature recorded. Get all three, then press W at Avenor for the audit.",
+                        Audit { .. } => "Read-only audit complete. Press W for Veil's certification.",
+                        Certify(_) => "Veil certified the network. Press W for final receiving with Senn.",
+                        Close(_) => "Wayfarer accredited. Senn paid 7,600 CR. Shift+J shows your new clue.",
+                    }
+                }
                 meridian_core::InductionAction::AuthoriseUtility => "Enron authorised external maintenance. Its crew retains all three service kits.",
                 meridian_core::InductionAction::ReceiveCrew => "Enmadan received both crew and the recorder. The unused fuel escrow returned to Cevilis.",
                 meridian_core::InductionAction::EscortCrew => {
@@ -233,7 +244,8 @@ impl Profile {
                 meridian_core::InductionAction::ReceiveArk => {
                     "Lareria received the ark consignment. Original vault key returned."
                 }
-                meridian_core::InductionAction::RegisterArk => {
+                meridian_core::InductionAction::ReplaceArk=>"Last reserve SH061 registered. Escort it from Enlirin.",
+meridian_core::InductionAction::RegisterArk => {
                     "Original SH061 seed ark registered at Enlirin."
                 }
                 meridian_core::InductionAction::BorrowVaultKey => {
@@ -699,6 +711,98 @@ impl Profile {
             }
         };
         publication_message(publication, message.into())
+    }
+
+    pub(crate) fn save_glass_progress(&mut self) -> Result<Option<String>, String> {
+        let store = self.store.as_ref().ok_or("Commander storage unavailable")?;
+        let Some((text, published)) = self.world.publish_glass_progress(|bytes| {
+            store
+                .save(bytes, MAX_SAVE_FILE_BYTES)
+                .map_err(|e| e.to_string())
+        })?
+        else {
+            return Ok(None);
+        };
+        self.has_save = true;
+        self.session.invalidate();
+        publication_message(published, text.into()).map(Some)
+    }
+    pub(crate) fn operate_glass(&mut self) -> Result<String, String> {
+        let store = self.store.as_ref().ok_or("Commander storage unavailable")?;
+        let mut result = None;
+        let msg = self.world.operate_glass(|bytes| {
+            result = Some(
+                store
+                    .save(bytes, MAX_SAVE_FILE_BYTES)
+                    .map_err(|e| e.to_string())?,
+            );
+            Ok(())
+        })?;
+        if let Some(published) = result {
+            self.has_save = true;
+            self.session.invalidate();
+            publication_message(published, msg.into())
+        } else {
+            Ok(msg.into())
+        }
+    }
+    pub(crate) fn accept_expedition(
+        &mut self,
+        review: &meridian_core::CampaignReview,
+        choice: Option<bool>,
+    ) -> Result<String, String> {
+        let store = self.store.as_ref().ok_or("Commander storage unavailable")?;
+        let before = self.world.credits_tenths().unwrap_or_default();
+        let published = self.world.confirm_expedition(review, choice, |bytes| {
+            store
+                .save(bytes, MAX_SAVE_FILE_BYTES)
+                .map_err(|e| e.to_string())
+        })?;
+        self.has_save = true;
+        self.session.invalidate();
+        let earned = self
+            .world
+            .credits_tenths()
+            .unwrap_or_default()
+            .saturating_sub(before);
+        let msg = if earned > 0 {
+            format!("{} complete | {} CR received", review.title, earned / 10)
+        } else {
+            format!("{} saved | F6 next objective", review.title)
+        };
+        publication_message(published, msg)
+    }
+    pub(crate) fn receive_glass(
+        &mut self,
+        review: meridian_core::GlassReview,
+    ) -> Result<String, String> {
+        let store = self.store.as_ref().ok_or("Commander storage unavailable")?;
+        let published = self.world.confirm_glass_desk(review, |bytes| {
+            store
+                .save(bytes, MAX_SAVE_FILE_BYTES)
+                .map_err(|e| e.to_string())
+        })?;
+        self.has_save = true;
+        self.session.invalidate();
+        publication_message(
+            published,
+            self.world
+                .glass_next_step()
+                .unwrap_or("Case updated")
+                .into(),
+        )
+    }
+
+    pub(crate) fn save_glass_clock_reading(&mut self) -> Result<String, String> {
+        let store = self.store.as_ref().ok_or("Commander storage unavailable")?;
+        let (clock, published) = self.world.publish_glass_clock_reading(|bytes| {
+            store
+                .save(bytes, MAX_SAVE_FILE_BYTES)
+                .map_err(|e| e.to_string())
+        })?;
+        self.has_save = true;
+        self.session.invalidate();
+        publication_message(published, format!("{} clock reading saved", clock.label()))
     }
 
     pub(crate) fn settle_survey(
@@ -1676,7 +1780,7 @@ pub(crate) mod tests {
             )
             .labels
             .iter()
-            .any(|label| label.text == "Narargan | Galaxy 2 unavailable")
+            .any(|label| label.text == "Narargan | Galaxy 2 | F6 Expeditions")
         };
         let trade = |side| {
             Action::CommodityTrade(CommodityTrade {

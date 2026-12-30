@@ -1,0 +1,122 @@
+{
+  "pins": {
+    "resource.toml": "1988405e8771bf509d9a22811cf36dea4433d4a1dca451e3bf64fd55b9e385b5",
+    "native-export.json": "c55369c81023703ca030f39b6934c69e844e21a4a7c2b400ff95cc0d7c90d405",
+    "contract.toml": "f2e0376401c62989cac6f1faad27d484e53627008818dabe0e49ae2e3f194c76",
+    "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766"
+  },
+  "detail": [
+    "keel",
+    "cabin",
+    "left-arch",
+    "left-sled",
+    "left-cross-brace",
+    "left-drive",
+    "left-drive",
+    "left-drive",
+    "right-arch",
+    "right-sled",
+    "right-cross-brace",
+    "right-drive",
+    "right-drive",
+    "right-drive",
+    "glazing",
+    "glazing-crest",
+    "scout-survey-spine",
+    "left-scout-sail",
+    "right-scout-sail",
+    "left-pipe",
+    "left-pipe-mount",
+    "left-pipe-clamp-0",
+    "left-pipe-clamp-1",
+    "left-pipe-clamp-2",
+    "left-pipe-clamp-3",
+    "left-pipe-clamp-4",
+    "right-pipe",
+    "right-pipe-mount",
+    "right-pipe-clamp-0",
+    "right-pipe-clamp-1",
+    "right-pipe-clamp-2",
+    "right-pipe-clamp-3",
+    "right-pipe-clamp-4"
+  ],
+  "native": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    8,
+    9,
+    10,
+    11,
+    14,
+    16,
+    17,
+    18
+  ],
+  "textures": {
+    "l337-patrol-diffuse": "9699517d12b4fbbb28746e00bed9ee65c19a098d14402b1d5160280c6f6bfc54",
+    "l337-strike-diffuse": "e56f149228caf90237a652d720ae549768bde1056af3d903dc8a5c243ad26e97",
+    "l337-service-details": "35edd84f6ce527195dd8a9bcc039521a6efc5aa2333452bbbc30217b8372103d"
+  },
+  "clearances": [
+    {
+      "name": "Port arch opening",
+      "start": [
+        -5.7,
+        0.5,
+        -8
+      ],
+      "end": [
+        -5.7,
+        0.5,
+        7
+      ],
+      "radiusMetres": 0.1
+    },
+    {
+      "name": "Starboard arch opening",
+      "start": [
+        5.7,
+        0.5,
+        -8
+      ],
+      "end": [
+        5.7,
+        0.5,
+        7
+      ],
+      "radiusMetres": 0.1
+    },
+    {
+      "name": "Port Scout upper opening",
+      "start": [
+        -3.8,
+        6,
+        -10
+      ],
+      "end": [
+        -3.8,
+        6,
+        -2
+      ],
+      "radiusMetres": 0.1
+    },
+    {
+      "name": "Starboard Scout upper opening",
+      "start": [
+        3.8,
+        6,
+        -10
+      ],
+      "end": [
+        3.8,
+        6,
+        -2
+      ],
+      "radiusMetres": 0.1
+    }
+  ]
+}

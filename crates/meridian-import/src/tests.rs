@@ -255,7 +255,7 @@ fn binary_layout_preserves_little_endian_values_counts_and_signed_zero() -> Resu
 }
 
 #[test]
-fn palette_is_the_frozen_256_entry_python_formula_not_platform_pow() {
+fn palette_matches_the_original_256_entry_transfer_function() {
     let bytes: Vec<_> = LINEAR_BITS
         .iter()
         .flat_map(|bits| bits.to_le_bytes())
@@ -374,5 +374,117 @@ fn rust_receipt_is_deterministic_and_distinct_from_legacy_producer_records() -> 
             .get("tools/import_ship.py")
             .is_some()
     );
+    Ok(())
+}
+
+#[test]
+fn retained_palette_winding_and_little_endian_triangle() -> Result<()> {
+    let mut source = mesh();
+    source.faces[0] = [2, 0, 1];
+    source.materials[0].colour = 142671871;
+    let raw = encode::display(&source)?;
+    for (v, i) in raw.as_chunks::<24>().0.iter().zip([2, 0, 1]) {
+        assert_eq!(
+            &v[..12],
+            source.vertices[i]
+                .map(|x| (x as f32).to_le_bytes())
+                .as_flattened()
+        );
+        for (actual, expected) in
+            v[12..]
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .zip([0.002428215868, 0.215860500114, 1.0])
+        {
+            let value = f32::from_le_bytes(*actual);
+            assert!((f64::from(value) - expected).abs() < 5e-8);
+        }
+    }
+    assert_eq!(
+        &encode::physical(&source)?[88..],
+        [2u32, 0, 1].map(u32::to_le_bytes).as_flattened()
+    );
+    Ok(())
+}
+#[test]
+fn check_original_manifests_and_installed_port_contract() -> Result<()> {
+    let batch = import_all(SHIP, STATION)?;
+    let json = |raw: &[u8]| {
+        serde_json::from_slice::<serde_json::Value>(raw)
+            .map_err(|e| ImportError::Decode(e.to_string()))
+    };
+    let ship = json(include_bytes!("../../../assets/legacy/manifest.json"))?;
+    let station = json(include_bytes!(
+        "../../../assets/legacy/station-manifest.json"
+    ))?;
+    assert_eq!(station["sourceRevision"], source::REVISION);
+    for (i, model) in [Model::Sh025, Model::Sh028].into_iter().enumerate() {
+        let r = model.reference();
+        assert_eq!(station["sourceFiles"][i]["sha256"], r.sha256);
+        assert_eq!(station["sourceFiles"][i]["id"], r.id);
+    }
+    for item in batch.artifacts() {
+        let raw = item.bytes();
+        let name = item.name();
+        if name == "sh025.mesh" {
+            assert_eq!(sha256(raw), ship["outputSHA256"]);
+            assert_eq!(raw.len(), 3484 * 72);
+            assert_eq!(ship["outputBytes"], raw.len());
+            assert_eq!(
+                &raw[..12],
+                [
+                    -20.458895841545136f64,
+                    -5.3505493693338595,
+                    -59.45309420575484
+                ]
+                .map(|v| (v as f32).to_le_bytes())
+                .as_flattened()
+            );
+            continue;
+        }
+        let expected = &station["outputs"][name];
+        assert_eq!(expected["bytes"], raw.len());
+        assert_eq!(expected["sha256"], sha256(raw));
+        match name {
+            "sh028.mesh" => assert_eq!(raw.len(), 10056 * 72),
+            "sh028.port" => {
+                assert_eq!(raw.len(), 188);
+                assert_eq!(&raw[..8], b"MPORT001");
+                assert_eq!(
+                    &raw[8..88],
+                    [0., 0., 136.32, 0., 0., 1., 0., 1., 0., 53.52]
+                        .map(f64::to_le_bytes)
+                        .as_flattened()
+                );
+                assert_eq!(&raw[88..92], &4u32.to_le_bytes());
+                assert_eq!(
+                    &raw[92..],
+                    [
+                        -62.32, -50.8, 0., 62.32, -50.8, 0., 62.32, 50.8, 0., -62.32, 50.8, 0.
+                    ]
+                    .map(f64::to_le_bytes)
+                    .as_flattened()
+                );
+            }
+            "sh025.physics" | "sh028.physics" => {
+                let [n, t] = if name == "sh025.physics" {
+                    [536, 964]
+                } else {
+                    [272, 488]
+                };
+                assert_eq!(&raw[..8], b"MPHYS001");
+                assert_eq!(&raw[8..16], [n, t].map(u32::to_le_bytes).as_flattened());
+                assert_eq!(raw.len(), 16 + 24 * n as usize + 12 * t as usize);
+                for chunk in raw[16 + 24 * n as usize..].as_chunks::<4>().0.iter() {
+                    assert!(u32::from_le_bytes(*chunk) < n)
+                }
+            }
+            _ => return Err(ImportError::Identity("unexpected output")),
+        }
+    }
+    for m in [ship, station] {
+        assert_eq!(m["notice"], "assets/legacy/Elite-L337-MIT.txt");
+    }
     Ok(())
 }

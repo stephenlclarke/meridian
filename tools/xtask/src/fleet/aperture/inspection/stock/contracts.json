@@ -1,0 +1,34 @@
+{
+  "SH038": {
+    "path": "integration/sh038-vulture-mk-ii/ORIGINAL-INSPECTION.json",
+    "pin": {
+      "meridianRevision": "92cdee004accf6f8f1d6b27671391e3aa8391502",
+      "path": "integration/sh038-vulture-mk2/ORIGINAL-ARCHIVE-CANDIDATE.json",
+      "sha256": "830146297942971a87cef9c9d8527f15c48ccd1ecdd87d16b5c2b39ae1fcf208"
+    },
+    "files": {
+      "resource": "Sources/L337Core/Resources/Ships/SH038.toml",
+      "native": "Sources/L337Core/Resources/OriginalFleetShowroomModels/SH038.json",
+      "ownership": "docs/milestones/fleet-physical/distinct-creator-ownership-records/SH038.json",
+      "engineering": "Sources/L337Core/Resources/OriginalFleetPhysical/SH038.json",
+      "contract": "docs/fleet-design-v2/ships/SH038.toml",
+      "license": "LICENSE"
+    }
+  },
+  "SH039": {
+    "path": "integration/sh039-vulture-mk-iii/ORIGINAL-INSPECTION.json",
+    "pin": {
+      "meridianRevision": "3059eb7b9a4bb938ec999c4e6fd5df0b0a8b97db",
+      "path": "integration/sh039-vulture-mk3/VULTURE-MK3-ORIGINAL-STUDIO.json",
+      "sha256": "10f3bdab6409ab73c7603966b506893d7534b2fe1917f4428f283c334b879fc8"
+    },
+    "files": {
+      "resource": "Sources/L337Core/Resources/Ships/SH039.toml",
+      "native": "Sources/L337Core/Resources/OriginalFleetShowroomModels/SH039.json",
+      "ownership": "docs/milestones/fleet-physical/distinct-creator-ownership-records/SH039.json",
+      "engineering": "Sources/L337Core/Resources/OriginalFleetPhysical/SH039.json",
+      "contract": "docs/fleet-design-v2/ships/SH039.toml",
+      "license": "LICENSE"
+    }
+  }
+}

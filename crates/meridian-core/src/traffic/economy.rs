@@ -1,7 +1,7 @@
 use super::{
-    Actor, CAPITAL, CommodityId, NpcId, NpcPhase, Resources, State, StationMarkets, SystemId,
-    TickContext, TrafficError, Vec3, length, manifest, pirate_present, pose, segment_distance,
-    site, sub, system_index,
+    Actor, CAPITAL, CommodityId, NpcId, NpcPhase, Resources, State, StationMarkets, TickContext,
+    TrafficError, Vec3, length, manifest, pirate_present, pose, segment_distance, site, sub,
+    system_index,
 };
 /// Only the actor owner derives this from actual paid births and actual completed docking.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -19,7 +19,7 @@ impl State {
             .actors
             .iter()
             .flatten()
-            .filter(|a| a.id.serial == 1 && a.born_world_tick <= tick)
+            .filter(|a| a.id.slot() == 1 && a.born_world_tick <= tick)
         {
             if let Some(i) = system_index(a.id.system) {
                 flows.bought[i][a.manifest.index()] += u64::from(a.units);
@@ -34,37 +34,31 @@ impl State {
         &mut self,
         context: &TickContext<'_>,
         markets: &mut StationMarkets,
+        access: &dyn Fn() -> crate::FleetAccess,
     ) -> Result<(), TrafficError> {
         let system = context.system;
         let data = context.data;
-        let player_before = context.player_before.position;
-        let player_after = context.player_after.position;
         let world_tick = context.world_tick;
         let celestial_clear = context.celestial_clear;
-        let Some(i) = system_index(system) else {
+        let Some(i) = system_index(system).filter(|i| *i < 2) else {
             return Ok(());
         };
         let clock = self.clocks[i];
-        let player_radius = data.player_clearance_radius();
-        let data = data.npc_geometry();
-        let radius = data.player_clearance_radius();
         if clock >= 480
             && self.actors[i * 2].is_none()
             && !super::admission::player_approaching(context)
         {
+            let id =
+                NpcId::pick(self.seed, system, 1, &access()).ok_or(TrafficError::InvalidState)?;
+            let data = id.geometry(data).ok_or(TrafficError::InvalidState)?;
+            let radius = data.player_clearance_radius();
             let launch = data
                 .launch_start()
                 .map_err(|_| TrafficError::InvalidState)?;
             let start = crate::station::flight_pose(launch.position, launch.orientation)
                 .ok_or(TrafficError::InvalidState)?;
-            if self.spawn_clear(
-                system,
-                start.position,
-                player_before,
-                player_after,
-                radius,
-                player_radius,
-            ) && celestial_clear(start.position, start.position, radius)
+            if self.spawn_clear(context, start.position, radius)
+                && celestial_clear(start.position, start.position, radius)
             {
                 let (commodity, units) = manifest(self.seed, system);
                 let site = site(system).ok_or(TrafficError::InvalidState)?;
@@ -78,11 +72,7 @@ impl State {
                         markets.prepare_traffic_stock(site, commodity, u64::from(units), true)
                 {
                     self.actors[i * 2] = Some(Actor {
-                        id: NpcId {
-                            profile: self.seed,
-                            system,
-                            serial: 1,
-                        },
+                        id,
                         phase: NpcPhase::Departing,
                         position: start.position,
                         yaw: 0.0,
@@ -104,24 +94,18 @@ impl State {
             }
         }
         if clock >= 900 && pirate_present(self.seed, system) && self.actors[i * 2 + 1].is_none() {
+            let id =
+                NpcId::pick(self.seed, system, 2, &access()).ok_or(TrafficError::InvalidState)?;
+            let data = id.geometry(data).ok_or(TrafficError::InvalidState)?;
+            let radius = data.player_clearance_radius();
             let position = Vec3::new(2400.0, 0.0, 10500.0);
             let native = pose(position, core::f64::consts::PI);
-            if self.spawn_clear(
-                system,
-                position,
-                player_before,
-                player_after,
-                radius,
-                player_radius,
-            ) && data.motion_clear(native, native, 0.0)
+            if self.spawn_clear(context, position, radius)
+                && data.motion_clear(native, native, 0.0)
                 && celestial_clear(position, position, radius)
             {
                 self.actors[i * 2 + 1] = Some(Actor {
-                    id: NpcId {
-                        profile: self.seed,
-                        system,
-                        serial: 2,
-                    },
+                    id,
                     phase: NpcPhase::Hunting,
                     position,
                     yaw: core::f64::consts::PI,
@@ -142,29 +126,32 @@ impl State {
         }
         Ok(())
     }
-    fn spawn_clear(
+    pub(super) fn spawn_clear(
         &self,
-        system: SystemId,
+        context: &TickContext<'_>,
         position: Vec3,
-        player_before: Vec3,
-        player_after: Vec3,
         radius: f64,
-        player_radius: f64,
     ) -> bool {
-        segment_distance(player_before, player_after, position) > radius + player_radius + 64.0
+        segment_distance(
+            context.player_before.position,
+            context.player_after.position,
+            position,
+        ) > radius + context.data.player_clearance_radius() + 64.0
             && self
                 .actors
                 .iter()
                 .flatten()
-                .filter(|a| a.id.system == system && a.solid())
-                .all(|a| length(sub(a.position, position)) > radius * 2.0 + 64.0)
+                .filter(|a| a.id.system == context.system && a.solid())
+                .all(|a| {
+                    length(sub(a.position, position)) > radius + a.id.radius(context.data) + 64.0
+                })
     }
     pub(super) fn finish_trade(
         a: &mut Actor,
         markets: &mut StationMarkets,
         world_tick: u64,
     ) -> Result<(), TrafficError> {
-        if a.id.serial != 1 || a.sold || a.berth.is_none() || a.phase != NpcPhase::Inbound {
+        if a.id.slot() != 1 || a.sold || a.berth.is_none() || a.phase != NpcPhase::Inbound {
             return Err(TrafficError::InvalidState);
         }
         let site = site(a.id.system).ok_or(TrafficError::InvalidState)?;

@@ -25,7 +25,7 @@ impl ModuleSlot {
     }
 }
 
-pub(super) fn tag(facing: FlightView) -> u8 {
+pub(in crate::flight) fn tag(facing: FlightView) -> u8 {
     match facing {
         FlightView::Front => 0,
         FlightView::Left => 1,
@@ -34,7 +34,7 @@ pub(super) fn tag(facing: FlightView) -> u8 {
     }
 }
 
-pub(super) fn facing(tag: u8) -> Result<FlightView, SaveError> {
+pub(in crate::flight) fn facing(tag: u8) -> Result<FlightView, SaveError> {
     match tag {
         0 => Ok(FlightView::Front),
         1 => Ok(FlightView::Left),

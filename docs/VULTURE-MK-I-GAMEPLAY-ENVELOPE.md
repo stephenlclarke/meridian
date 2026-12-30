@@ -86,7 +86,7 @@ to inspect the original detailed appearance, engineering, 512-face native
 proxy and six 100 mm sphere probes using the adopted scale.
 
 ```sh
-python3 tools/hull_studio/studio.py --definition integration/sh037-vulture-mk-i/VULTURE-MK-I-STUDIO.json
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- studio --definition integration/sh037-vulture-mk-i/VULTURE-MK-I-STUDIO.json
 ```
 
 The installed signed Studio exported the exact definition with all eight
@@ -96,5 +96,5 @@ tool, replacing just the native slot with the untouched 3,016-face mesh
 exited 1 with the 512-face-limit diagnostic and created no export. The
 packet contains both process receipts and inputs. The stock Showroom now resolves SH037 through the same signed export. The runtime uses the eight-piece envelope against the original SH028 station. This inspection package grants no purchase, flight or docking rights.
 
-Regenerate with `python3 -B tools/prepare_vulture_mk_i_studio.py`.
+Regenerate with `cargo run --locked --manifest-path tools/xtask/Cargo.toml -- early sh037`.
 Add `--check` to compare the committed definition byte for byte. To export or check a scratch copy, pass `--output` with a JSON file in the system temporary directory.

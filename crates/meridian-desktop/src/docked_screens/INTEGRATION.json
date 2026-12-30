@@ -76,6 +76,7 @@
     "unsupported_exchange_cannot_be_inferred_from_catalogue_flyable_status",
     "modular_equipment_displays_authoritative_offer_owned_fit_readout_and_feedback",
     "modular_buy_fit_store_are_equivalent_review_intents_not_ui_owned_transactions",
+    "equipment_enter_and_the_visible_primary_button_review_the_selected_fit",
     "module_options_preserve_instance_and_slot_identity",
     "incompatible_unowned_and_paused_equipment_actions_refuse",
     "slot_click_and_next_slot_request_real_projection_without_moving_equipment",
@@ -100,7 +101,9 @@
     "galaxy_fact_pages_reach_route_availability_with_mining_facts_present",
     "system_fact_pages_do_not_skip_rows_at_minimum_playable_size",
     "exhausted_contract_rock_keeps_its_address_but_refuses_a_cue_after_continue",
-    "cold_continue_preserves_all_mining_selection_addresses_and_actual_positions"
+    "cold_continue_preserves_all_mining_selection_addresses_and_actual_positions",
+    "historical_trade_card_uses_initial_bids_and_keeps_route_controls_inactive",
+    "historical_trade_card_scrolls_wrapped_lines_at_minimum_viewport"
   ],
   "testExecution": "G1 cargo test -p meridian-desktop docked_ passed 41: all29 module +8 renderer +4 existing name-matched tests, against module918717; latest bounded lint correction not yet revalidated. Author launched no compiler/native work.",
   "nativeCriteria": "README.md validation and acceptance section; exact joined source, real keyboard+mouse, all five rendered screens, full module effects/refusals/durable failure/cold continuation",

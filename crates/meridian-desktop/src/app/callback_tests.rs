@@ -3422,3 +3422,57 @@ fn survey_commander_reviews_and_publishes_the_earned_avenor_save() {
         );
     }
 }
+
+#[test]
+fn expedition_desk_navigates_reviews_and_reopens_the_paid_drive() {
+    use KeyCode::*;
+    let directory = TestDirectory::new();
+    let mut app = app(&directory);
+    ok(app.game.xyzzy(meridian_core::XyzzyAction::Enter));
+    launched(&mut app);
+    app.paused = false;
+    app.commander_open = false;
+    let press = |a: &mut App, k| {
+        assert_eq!(key(a, k, ElementState::Pressed, false, None), None);
+    };
+    press(&mut app, F6);
+    assert!(
+        app.expedition.as_ref().is_some_and(|d| d
+            .panel()
+            .lines
+            .iter()
+            .any(|l| l.contains("Navidor")))
+    );
+    press(&mut app, ArrowDown);
+    press(&mut app, Enter);
+    let w = &mut app.game.world;
+    assert!(w.snapshot().navigation.is_some_and(|n| n.travel.is_some()));
+    for _ in 0..12000 {
+        let s = w.snapshot();
+        if s.mode == FlightMode::Docked {
+            break;
+        }
+        let goal = if s.position[2] > 2500. { 34.3 } else { 4. };
+        ok(w.step(FlightInput {
+            throttle: ((goal - s.speed) / (9.1 / 60.)).clamp(-1., 1.),
+            ..FlightInput::default()
+        }));
+    }
+    assert!(app.has_berth());
+    app.show_station_commander();
+    let before = ok(app.game.world.save_bytes());
+    press(&mut app, F6);
+    press(&mut app, Enter);
+    press(&mut app, Escape);
+    assert_eq!(before, ok(app.game.world.save_bytes()));
+    press(&mut app, F6);
+    press(&mut app, Enter);
+    press(&mut app, Enter);
+    assert!(app.game.world.galactic_drive_ready());
+    let cash = app.game.world.credits_tenths();
+    drop(app);
+    let mut restored = open(&directory.0);
+    ok(restored.continue_saved());
+    assert!(restored.world.galactic_drive_ready());
+    assert_eq!(restored.world.credits_tenths(), cash);
+}

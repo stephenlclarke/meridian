@@ -33,7 +33,7 @@ qualification status. The geometry is staged for a future SH009-specific
 envelope, renderer and runtime review.
 
 ```bash
-python3 -B tools/prepare_goshawk_mk2_geometry.py --check
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- goshawk sh009 --check
 ```
 
 ## Rounded shield and station fixtures
@@ -65,7 +65,7 @@ The exact fixture and fit results are retained with the SH009 evidence.
 Run the source check and targeted Rust tests as follows.
 
 ```bash
-python3 -B tools/verify_goshawk_mk2_fixture_source.py
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- goshawk sh009 station
 cargo test --locked -p meridian-core goshawk_mk2::tests:: -- --nocapture
 ```
 
@@ -75,7 +75,7 @@ repository root using a fresh output directory.
 
 ```bash
 audit_dir=$(mktemp -d)
-python3 -B tools/measure_sh009_air.py > "$audit_dir/SH009-SURFACE-FIT.json"
+cargo run --quiet --locked --release -p meridian-geometry --bin hull-measure -- --air sh009 > "$audit_dir/SH009-SURFACE-FIT.json"
 cmp "$audit_dir/SH009-SURFACE-FIT.json" integration/sh009-goshawk-mk2/SH009-SURFACE-FIT.json
 ```
 
@@ -104,8 +104,7 @@ The original three-map texture table is retained without reordering or copying t
 The existing Showroom visual loader can decode the MK2 geometry key `assets/fleet/sh009/visual.bin`. The SH008 pass continues to use its own original asset. The candidate registers SH009 in the station catalogue for Compare and solo views. Native rendering and the shield shimmer await validation. Exchange and ordinary flight placement remain unavailable.
 
 ```bash
-python3 -B tools/encode_goshawk_mk2_visual.py --check
-python3 -B -m unittest discover -s tools -p 'test_encode_goshawk*visual.py' -v
+cargo test --locked --manifest-path tools/xtask/Cargo.toml -- goshawk::
 ```
 
 The focused Python parity and mutation tests inspect all ordered records against the original TOML and check that source, winding, texture, geometry and packed-output mutations are refused. The earlier Mac qualification at `342b666` exercised the Mk II and Custom in both pane orders, duplicate panes and the return to solo. The source checks above cover the encoded records. The current integration also needs its own compiler and renderer checks.
@@ -114,6 +113,6 @@ The focused Python parity and mutation tests inspect all ordered records against
 
 After the SH010 integration, the shared Showroom recognizes three exact ship ID and visual key pairs: SH008 Explorer, SH009 Mk II and SH010 Mk II Custom. Each immutable renderer pass uses only its own authenticated visual and source-local supports, even when SH009 and SH010 have equal face and support counts. The cache retains at most two passes per hull and only draws the successfully prepared current panes. The source encoder shares the face-record writer while retaining the distinct hull and resource identity checks; the SH010 calibrated-model caller retains its existing inputs.
 
-SH009's resource and geometry identity wrapper lives in `encode_goshawk_mk2_visual.py`. The shared `encode_goshawk_visual.py` record writer retains its exact historical SHA-256 (`9e524e9a32a237d71d212c8b5c34ecf12cde5a8e08885b1d03991b95c278f61c`), as required by the previously integrated hull receipts. The SH009 regression verifies this shared hash and reproduces its own committed visual bytes. No earlier criteria or source hash was changed.
+The Rust encoder rebuilds both Goshawk variants. It checks the source geometry, every visual record and the original texture hashes. The provenance receipts retain their original encoder names and digests.
 
 The overlapping code requires delta review and owned execution: model registration and search selection, pass construction and shader layout, per-hull cache reuse including SH009/SH010 ordering, and the shared Metal pose and minimum-frame helpers. Both SH009 and SH010 retain their separate same-pose, minimum-window and mixed-cache qualification cases. Their minimum and mixed RGB checks share the unchanged `minimum_rgb.rs` verifier. The SH010 controlled World and engineering tests are unchanged; SH009's scoped station-motion method and source tests are retained. The join does not qualify native rendering, ordinary ownership or flight.

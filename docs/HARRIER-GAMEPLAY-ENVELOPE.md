@@ -34,8 +34,8 @@ The orange-and-black detailed and native `HARRVIZ1` streams preserve original fa
 SteveMBA verified input topology, both visual encodings, fit, source difference and contact on 19 November 2026. The pinned drivers replayed all three reports byte-for-byte.
 
 ```bash
-python3 -B tools/prepare_harrier_geometry.py --check
-python3 -B tools/verify_harrier_geometry.py
+cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- early sh026 --check
+cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- early sh026 --contact
 cargo test --locked -p meridian-core harrier::tests:: -- --nocapture
 ```
 

@@ -1,0 +1,82 @@
+{
+  "pins": {
+    "resource.toml": "7f58accbbe2b13deaeed84c6ad913801ac947d2ccf3e1a1189d9cde18222d63e",
+    "native-export.json": "92280e976a8410894368ae0ca749640194932f1c8304a92450a6c0cb11118ec1",
+    "contract.toml": "93ec89428324d31d6639ad069107c767d7c0129d1683d26f27475fc89a56cc38",
+    "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766"
+  },
+  "labels": [
+    "central-chassis",
+    "opaque-cockpit-body",
+    "left-aft-pod",
+    "left-forward-pod",
+    "left-underframe-rail",
+    "left-drive",
+    "left-drive",
+    "left-drive",
+    "right-aft-pod",
+    "right-forward-pod",
+    "right-underframe-rail",
+    "right-drive",
+    "right-drive",
+    "right-drive",
+    "glazing",
+    "canopy-crest",
+    "left-pipe",
+    "left-pipe-mount",
+    "left-pipe-clamp-0",
+    "left-pipe-clamp-1",
+    "left-pipe-clamp-2",
+    "left-pipe-clamp-3",
+    "left-pipe-clamp-4",
+    "right-pipe",
+    "right-pipe-mount",
+    "right-pipe-clamp-0",
+    "right-pipe-clamp-1",
+    "right-pipe-clamp-2",
+    "right-pipe-clamp-3",
+    "right-pipe-clamp-4"
+  ],
+  "native": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    8,
+    9,
+    10,
+    11,
+    14
+  ],
+  "levels": {
+    "detailed": [
+      1992,
+      3864,
+      30
+    ],
+    "native": [
+      140,
+      236,
+      11
+    ]
+  },
+  "groups": 26,
+  "archive": "fleet-completion-20261019/batch-02-native-lod/SH018-design.toml",
+  "digest": "40e2a5fdd0f7945141cb55701deab76a64f974a38133f86333bb4fd8d199fbf6",
+  "visual": "ONAGVIZ1",
+  "palette": "ochre-steel",
+  "ratio": 1,
+  "length": 31.09,
+  "detail": [
+    1992,
+    3864,
+    30
+  ],
+  "low": [
+    140,
+    236,
+    11
+  ]
+}

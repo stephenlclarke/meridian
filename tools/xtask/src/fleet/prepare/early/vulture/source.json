@@ -1,0 +1,18 @@
+{
+  "paths": {
+    "resource.toml": "Sources/L337Core/Resources/Ships/SH039.toml",
+    "native-export.json": "Sources/L337Core/Resources/OriginalFleetShowroomModels/SH039.json",
+    "contract.toml": "docs/fleet-design-v2/ships/SH039.toml",
+    "engineering-budget.json": "Sources/L337Core/Resources/OriginalFleetPhysical/SH039.json",
+    "creator-ownership.json": "docs/milestones/fleet-physical/distinct-creator-ownership-records/SH039.json",
+    "LICENSE": "LICENSE"
+  },
+  "pins": {
+    "resource.toml": "b3c12cbaabfc4163507969fb9bb8c5610303c8637a1b6e1143a0d672152acd6f",
+    "native-export.json": "0328e3cca704c0027e66a644a55c7c737b837cd479ca950ecebe08a643fc3c20",
+    "contract.toml": "a64233f42e9882bba36eaba7cb1d997bee73881dff3eb06e72cffc70d3ebba9e",
+    "engineering-budget.json": "0e1f5f491676ac779cb7999d111bcf8e049d23358497a29baa588e7c36c26483",
+    "creator-ownership.json": "35cb8f5f854620a8716ed47cc6ee0d2f386425e9c3475971816c91cd1b0811a0",
+    "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766"
+  }
+}

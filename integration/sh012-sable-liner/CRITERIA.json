@@ -70,15 +70,41 @@
     ],
     "minimumRgbReceipt": "MERIDIAN_SH012_MINIMUM_DIR/rgb-qualification.tsv; exact full-target RGB union, black outside panes and two logical pixels minimum clearance",
     "joinedMaterialPolicy": {
-      "parents": ["7e68b7a74b6354de261064e5c61643ac69a8cd2f", "dab6eb6836a1047e8ba841a0cf01f2ee199322e3"],
+      "parents": [
+        "7e68b7a74b6354de261064e5c61643ac69a8cd2f",
+        "dab6eb6836a1047e8ba841a0cf01f2ee199322e3"
+      ],
       "shaderSha256": "16ac374a449adf428a7cd37ea89d8aac452039708141f4613f5d4d1b986aa97a",
       "verifierSha256": "f114008abf4d1799129d6bf926548c394612889f1a8192c192570fd0066b8208",
-      "formats": {"SBLRVIZ1": 4294967295, "SH019VZ1": 3},
-      "rawMaterialRgb": {"glazing": [116, 191, 204], "emitter": [185, 235, 217]},
-      "rawMaterialFaceCounts": {"SH012": [984, 256], "SH019": [960, 256]},
+      "formats": {
+        "SBLRVIZ1": 4294967295,
+        "SH019VZ1": 3
+      },
+      "rawMaterialRgb": {
+        "glazing": [
+          116,
+          191,
+          204
+        ],
+        "emitter": [
+          185,
+          235,
+          217
+        ]
+      },
+      "rawMaterialFaceCounts": {
+        "SH012": [
+          984,
+          256
+        ],
+        "SH019": [
+          960,
+          256
+        ]
+      },
       "materialDirectoryVariable": "MERIDIAN_SH012_SH019_MATERIAL_DIR",
       "cacheDirectoryVariable": "MERIDIAN_SH012_SH019_CACHE_DIR",
-      "independentVerifier": "python3 -B tools/verify_joined_material_faces.py --evidence <material-directory>",
+      "independentVerifier": "cargo run --locked --manifest-path tools/xtask/Cargo.toml -- materials raw --evidence <material-directory>",
       "scope": "All original material-only faces, each independent raw pixel and both pinned station cache orders; raw source renderer only. Earlier Air and separate parent native receipts remain historical.",
       "laterStyledQualification": "PR76 f30c6a3 GPU upload finish remains separate; current proposed styled RGB [100,175,188] and [100,150,132] must be checked against the final approved paint policy, with raw source bytes and explicitly raw qualification retained."
     },
@@ -109,8 +135,31 @@
   "independentReplay": {
     "airPacketSha256": "1badc72e88ba261dce618a1dc9f0d8fad7638517a6e0f6a1e15b0f4cb9f78e73",
     "adapters": {
-      "tools/measure_sable_liner_air.py": "9c696b58e59e12407ddeb59c5ec4eee798ca068eeef1a214fa499c050685f4a6",
-      "tools/compare_sable_originals.py": "781fb0904e2cb1b8e58ae925500f61eda9499e2f7eb01ee2c4705a272befdb42"
+      "crates/meridian-geometry/src/bin/hull-measure/main.rs": "5acd259950b5aa0e955aa8e84c653b98c56679939bd1b1ba028a1f407edcb527",
+      "crates/meridian-geometry/src/bin/hull-measure/original.rs": "db9676182c075e6a8ea433307b2aead1c687d1b2c9df7f71e9ab7076f8ab823a",
+      "crates/meridian-geometry/src/bin/hull-measure/original/air.rs": "856c97ee3376a392c6b0f72ced526fca119fb077607b4f1a3a2dd843179d5973",
+      "crates/meridian-geometry/src/bin/hull-measure/inputs.rs": "6eda9ff9bfeeb1accea650685cca3181333ff7b84520a30064002dc4dd20dac7",
+      "crates/meridian-geometry/src/bin/hull-measure/mesh.rs": "02a573a4c0600d687cab67dbcd48dae25192bcd38d02f7db0b56a7f1b753ea72",
+      "crates/meridian-geometry/src/bin/hull-measure/surface.rs": "e894f0a01ba0fe9c3a2b9c32359870886ac53f0c0dc48a1b51f0b4a203398a33",
+      "crates/meridian-geometry/src/bin/hull-measure/onager/mod.rs": "2b3e5d3a2d3bf7ac3640f7c735f9693a133fd00c136cbbb227392377c5a76d64",
+      "crates/meridian-geometry/src/bin/hull-measure/onager/upper.rs": "55da0a25e830c9661258006e70ed22b20ad4b7d098c25f0d4bfe729510fab3f5",
+      "crates/meridian-geometry/src/bin/hull-measure/onager/search.rs": "d2e783fae4a00d93be63fdc9be1091881153f647db12739b51d9ce4d8fe76328",
+      "crates/meridian-geometry/src/bin/hull-measure/onager/audit.rs": "6439c7d74a94e323880475e810f22e7ddc70bc9878ce9efdd440c5fe37f246c2",
+      "crates/meridian-geometry/src/bin/hull-measure/onager/audit/input.rs": "92553292f9fd081b3ecc3b377fd9bb3ca1390a6e87a3003a3a314325e650d7d4",
+      "crates/meridian-geometry/src/bin/hull-measure/onager/audit/samples.rs": "9ff83da0e71bea6325159fd7fae6b0a30d2e2b177bb495dcfc681d8d75b07e48",
+      "crates/meridian-geometry/src/bin/hull-measure/onager/audit/air.rs": "21e934f0d969b380d6569b87490c7894df03a551b2e714e46fd3048f7d5d7c16",
+      "crates/meridian-geometry/src/bin/hull-measure/onager/audit/air/measure.rs": "7157426292359f73b21f4368e45271d6bea8212695fa4de59f09297a6e45ecbf",
+      "crates/meridian-geometry/src/bin/hull-measure/onager/audit/air/report.rs": "30d8b4b6d218e609fc786bf4d60578a19e0279e9badd17ee35e54ff2db5a2f7b",
+      "crates/meridian-geometry/src/bin/hull-measure/onager/audit/air/certified.rs": "e5c6f7600058e2b737496879b889414e104892bab4e00bf1d154e709fcca351f",
+      "crates/meridian-geometry/src/bin/hull-measure/onager/air/profiles.json": "08432d191c64e587d279a2b2676d981fe488a2232e36518fe07db2504879db4c",
+      "crates/meridian-geometry/src/bin/hull-measure/onager/air/sh012.json": "e217a9f046fa62114eacbe3f4130c441b078b10eadd8880c84ddc0fa8482d4d0",
+      "tools/xtask/src/fleet/aperture/sable.rs": "6f7e3ac71a58accfed4ce9ca3188c9ae17b70aa97c4b31fd28cd3ede6b3faa32",
+      "tools/xtask/src/fleet/aperture/sable/contact_proof.rs": "ea5db2d0f74863073741143184ec985dca6f4d88a6eee92b7357c1c7125fded3",
+      "tools/xtask/src/fleet/aperture/sable/pins.json": "33d5912b7b24a4453117f0dc9b5237d5fdc31b1ac86fb353bf0ee02e314c07a9",
+      "tools/xtask/src/fleet/aperture.rs": "889e63c7e9d38e2d0ae4fc31d5d12bf41102b347f8571ee265e3257584962841",
+      "tools/xtask/src/fleet/prepare/early.rs": "f7467cff34d8652a573f46c74bc562188f80618c896063e71c66d67759f5d275",
+      "tools/xtask/src/fleet.rs": "150baccda3971d427a18d2770299c1036cab65e8e36f433a1e01762113bd1507",
+      "crates/meridian-geometry/src/bin/hull-measure/contact.rs": "a87b3ad43338eb220e3bd4da41c5260d9079496290d916fed6965994cf91d197"
     }
   }
 }

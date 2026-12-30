@@ -13,8 +13,19 @@ fn settle(world: &mut World, action: SurveyAction) {
 }
 
 fn fly_to_marker(world: &mut World, ordinal: usize) {
+    fly_to_selected_orbital(
+        world,
+        marker_pose(ordinal).position,
+        |target| matches!(target,TargetIdentity::Survey(id) if usize::from(id.ordinal)==ordinal),
+    );
+}
+
+pub(in crate::flight) fn fly_to_selected_orbital(
+    world: &mut World,
+    target: crate::docking::Vec3,
+    wanted: impl Fn(TargetIdentity) -> bool,
+) {
     world.cancel_targeting();
-    let target = marker_pose(ordinal).position;
     for _ in 0..18_000 {
         let state = world.snapshot();
         let pose = Sample::capture(world).ray().unwrap();
@@ -30,8 +41,7 @@ fn fly_to_marker(world: &mut World, ordinal: usize) {
         if distance < 1200.0 && state.speed == 0.0 && x.hypot(y) < 0.1 && z > 0.0 {
             for _ in 0..32 {
                 world.cycle_scanner_target(state.tick, [1280, 720]).unwrap();
-                if matches!(world.selected_orbital_target(), Some(TargetIdentity::Survey(id)) if usize::from(id.ordinal)==ordinal)
-                {
+                if world.selected_orbital_target().is_some_and(&wanted) {
                     return;
                 }
             }
@@ -54,7 +64,7 @@ fn fly_to_marker(world: &mut World, ordinal: usize) {
         assert_eq!(world.snapshot().motion_refusal, None);
     }
     panic!(
-        "Failed to fly to survey marker {ordinal}: {:?}",
+        "Failed to reach selected orbital at {target:?}. Position {:?}",
         world.snapshot().position
     );
 }

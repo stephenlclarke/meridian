@@ -7,7 +7,7 @@ Each local rounded support has a separating plane on one side of the original 64
 ## Reproduce
 
 ```sh
-python3 tools/prepare_salamander_station.py --check
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- inspection sh141 --check
 ```
 
 The source manifest records the immutable L337 revision and individual input hashes. The imported MIT notice is in the source folder. [Original inputs](../assets/fleet/sh141) · [Inspection package](../integration/sh141-salamander-station/SALAMANDER-STUDIO.json)

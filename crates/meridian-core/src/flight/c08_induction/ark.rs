@@ -18,6 +18,7 @@ pub(in crate::flight) struct Registration {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ArkIdentity {
+    pub reserve: bool,
     pub commander: u64,
     pub key_issue_revision: u64,
 }
@@ -142,6 +143,9 @@ impl Registration {
 }
 impl World {
     pub(in crate::flight) fn ark_ready_at_lareria(&self) -> bool {
+        if self.wayfarer_ark_destroyed() {
+            return false;
+        }
         self.c08
             .ark
             .as_ref()
@@ -162,9 +166,13 @@ impl World {
         Some(self.wayfarer_ark_fuel_purchase()?.escrow_after)
     }
     pub fn wayfarer_registered_ark(&self) -> Option<ArkManifest> {
+        if self.wayfarer_ark_destroyed() {
+            return None;
+        }
         let registration = self.c08.ark.as_ref()?;
         Some(ArkManifest {
             ark: ArkIdentity {
+                reserve: self.c08.losses.reserve(),
                 commander: registration.authorization.dock.owner().seed(),
                 key_issue_revision: self.c08.seed_key?.revision,
             },
@@ -193,18 +201,14 @@ impl World {
     }
 }
 
-#[cfg(all(test, c08_original_ark_pack))]
+#[cfg(test)]
 mod tests {
     #[test]
     fn c08_original_haflinger_and_registered_saiga_share_the_entire_native_design()
     -> Result<(), Box<dyn std::error::Error>> {
-        use std::{fs, path::Path};
-
-        // The packs stay external. This test reads the same historical input as build.rs.
-        let provider = std::env::var("MERIDIAN_C08_DEVELOPMENT_ARK_PACK")?;
-        let original: serde_json::Value = serde_json::from_slice(&fs::read(
-            Path::new(&provider).join("models/haflinger.json"),
-        )?)?;
+        let original: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../../meridian-mission-content/packs/l337-wayfarer-seed-ark/models/haflinger.json"
+        ))?;
         let registered: serde_json::Value = serde_json::from_slice(include_bytes!(
             "../../../../../assets/fleet/sh061/native-export.json"
         ))?;

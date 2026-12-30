@@ -81,8 +81,10 @@ impl Scene {
             if Some(body.id) == except {
                 continue;
             }
-            if let Some(distance) = data
-                .npc_geometry()
+            if let Some(distance) = body
+                .id
+                .geometry(data)
+                .ok_or(EmpError::InvalidContact)?
                 .player_beam_distance(body.pose, origin, direction, range)
                 .map_err(|_| EmpError::InvalidContact)?
             {

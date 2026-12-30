@@ -38,8 +38,8 @@ The joined portable fixtures check ordinary selection, both real crossed payload
 SteveMBA verified the metrics, fit and contact reports on 19 November 2026 and replayed all three reports byte-for-byte. Both tilted engine brackets use an exact binary64 supporting-facet enumeration after the floating fan guard refused the first one. The fit driver requires paired outward edges in each closed fan.
 
 ```bash
-python3 -B tools/prepare_peregrine_mk3_geometry.py --check
-python3 -B tools/verify_peregrine_mk3_geometry.py
+cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- early sh023 --check
+cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- aperture sh023
 cargo test --locked -p meridian-core peregrine_mk3::tests:: -- --nocapture
 ```
 

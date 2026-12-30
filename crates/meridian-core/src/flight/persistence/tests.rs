@@ -975,3 +975,21 @@ fn every_noncurrent_version_refuses_before_live_replacement() {
         assert_eq!(world.save_bytes().unwrap(), current);
     }
 }
+
+#[test]
+fn mixed_history_requires_both_receipts() {
+    for solar in [false, true] {
+        for escort in [false, true] {
+            let base = if escort {
+                super::escort_content_fingerprint(solar)
+            } else {
+                super::solar_content_fingerprint(solar)
+            };
+            let marker =
+                super::occupied_cut_fingerprint(super::ecm_content_fingerprint(base, true));
+            let decoded = super::decode_content_markers(marker).unwrap_or_else(|e| panic!("{e:?}"));
+            assert_eq!(decoded.solar_expected, Some(solar));
+            assert_eq!(decoded.escort_expected, escort);
+        }
+    }
+}

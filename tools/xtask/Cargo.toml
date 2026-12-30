@@ -1,0 +1,48 @@
+[workspace]
+
+[package]
+name = "xtask"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+
+[dependencies]
+plist = {version="=1.10.3",default-features=false}
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = { version = "=1.0.154", features = ["preserve_order", "float_roundtrip"] }
+toml = { version = "=1.2.1", features = ["preserve_order"] }
+tempfile = "=3.27.0"
+httparse = "=1.10.1"
+sha2 = "=0.11.0"
+xml-rs = "=0.8.29"
+flate2 = "=1.1.11"
+crc32fast = "=1.5.6"
+unicode-normalization = "=0.1.26"
+num-bigint = "=0.4.8"
+num-rational = "=0.4.2"
+num-traits = "=0.2.19"
+regex = "=1.13.2"
+
+[target.'cfg(unix)'.dependencies]
+base64 = "=0.22.1"
+signal-hook = "=0.3.18"
+wait-timeout = "=0.2.1"
+rustix = { version = "=1.1.6", features = ["fs"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+
+[profile.dev]
+opt-level = 1
+
+[dev-dependencies]
+sha1 = "=0.11.0"
+
+[features]
+# Run the asset producer CLIs as well as the in-process contract tests.
+fleet-replay = []

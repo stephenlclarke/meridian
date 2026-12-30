@@ -1,5 +1,7 @@
 # C05 · The Shattered Wake
 
+For current Rust controls and playable objectives, use [Expeditions](../../../../EXPEDITIONS.md). The source notes and acceptance gaps below describe the earlier L337 design and its original implementation.
+
 [Illustrated story](../../INTENDED-GAME-STORY-WALKTHROUGH.md#the-shattered-wake) · [Mission walkthrough checklist](../README.md)
 
 Design walkthrough complete against `19a177e66093716928947f7246e0b664e4a6ad07`. The original opening is frozen separately at `a28901f74cad3edaf1d38af764903b5847d8d469`. Its shared joins and positive native commissioning remain open. The exact main has no executable original C05 pack. [Opening handoff](https://github.com/stephenlclarke/l337/blob/19a177e66093716928947f7246e0b664e4a6ad07/docs/COMPLETION-LEDGER.md#L7014)

@@ -54,10 +54,10 @@
     }
   },
   "sourceOnly": {
-    "rebuild": "python3 -B tools/prepare_zebra.py --check",
+    "rebuild": "cargo run --locked --manifest-path tools/xtask/Cargo.toml -- creator sh021 --check",
     "fit": "python3 -B tools/verify_zebra_fit.py",
-    "surface": "python3 -B -m unittest discover -s tools -p 'test_audit_zebra_surface.py' -v",
-    "negatives": "python3 -B -m unittest discover -s tools -p 'test_zebra.py' -v",
+    "surface": "cargo test --locked --release -p meridian-geometry --bin hull-measure onager::audit::tests::sh021",
+    "negatives": "cargo test --locked --manifest-path tools/xtask/Cargo.toml creator::tests::",
     "scope": "Pinned source and actual fixed Git blob command with strictly resolved repository cwd; spaced path/missing input regression; immutable source, engineering bits, visual and shape replay."
   },
   "ownedTests": {
@@ -81,7 +81,7 @@
       {
         "directoryVariable": "MERIDIAN_SH021_EVIDENCE_DIR",
         "test": "mule_render::showroom::metal_qualification::metal_zebra_same_pose_shimmer",
-        "verifier": "python3 -B tools/verify_goshawk_showroom_evidence.py <evidence-directory>"
+        "verifier": "cargo run --locked --manifest-path tools/xtask/Cargo.toml -- materials shimmer <evidence-directory>"
       },
       {
         "directoryVariable": "MERIDIAN_SH021_MINIMUM_DIR",

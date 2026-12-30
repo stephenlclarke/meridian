@@ -63,14 +63,14 @@ The original authored resource provides 43.6 m/s speed, 20 t cargo, six missile 
 ## Replay
 
 ```sh
-python3 -B tools/prepare_serval_studio.py --check
-python3 -B tools/verify_serval_station.py | cmp - integration/sh041-serval-fighter/STATION-RESULT.json
-python3 -B tools/measure_serval_surface_fit.py | cmp - integration/sh041-serval-fighter/SURFACE-FIT.json
-python3 -B tools/measure_serval_surface_fit.py --difference | cmp - integration/sh041-serval-fighter/ORIGINAL-DIFFERENCE.json
-python3 -B -m unittest discover -s tools -p 'test*serval*.py' -v
+cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- early sh041 --check
+cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- early sh041 --station | cmp - integration/sh041-serval-fighter/STATION-RESULT.json
+cargo run --quiet --locked --release -p meridian-geometry --bin hull-measure -- --air sh041 | cmp - integration/sh041-serval-fighter/SURFACE-FIT.json
+cargo run --quiet --locked --release -p meridian-geometry --bin hull-measure -- --air sh041 --difference | cmp - integration/sh041-serval-fighter/ORIGINAL-DIFFERENCE.json
+cargo test --locked --manifest-path tools/xtask/Cargo.toml aperture::pair
 ```
 
-The measured reports replayed on SteveMBA with the pinned scientific dependencies and Python 3.14.3. Report stdout uses canonical UTF-8/LF; raw assets and report paths use `-text` and seven pinned tools use narrow `text eol=lf` protection. The installed Studio command can be reproduced with `tools/verify_serval_studio.py --studio <installed-executable> --validator <bundled-validator> --output <new-evidence-directory>`.
+The Rust tools reproduce the original reports in UTF-8 with LF line endings. The installed Studio command can be reproduced with `cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- early sh041 --studio <installed-executable> --validator <bundled-validator> --output <new-evidence-directory>`.
 
 ## Stock Showroom and runtime collision
 
@@ -79,6 +79,6 @@ The stock station Showroom opens the signed Studio export under SH041. It uses t
 The two original floating-point reports above are author records from the MacBook Air. Both Linux and native Windows selected different floating-point witnesses on the original PR. The portable fit check uses frozen source facets, exact integer triangle distances and the authored exposed witnesses. It recertifies the 278–348 mm detailed and 1,317–1,323 mm native bounds. The portable LOD check records all equally near faces. Both use the original 23 pieces.
 
 ```sh
-python3 -B tools/measure_serval_fighter.py | cmp - integration/sh041-serval-fighter/CERTIFIED-FIT.json
-python3 -B tools/measure_serval_fighter.py --difference | cmp - integration/sh041-serval-fighter/CERTIFIED-DIFFERENCE.json
+cargo run --quiet --locked --release -p meridian-geometry --bin hull-measure -- --air sh041 --certified-fit | cmp - integration/sh041-serval-fighter/CERTIFIED-FIT.json
+cargo run --quiet --locked --release -p meridian-geometry --bin hull-measure -- --air sh041 --certified-difference | cmp - integration/sh041-serval-fighter/CERTIFIED-DIFFERENCE.json
 ```

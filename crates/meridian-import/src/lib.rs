@@ -1,5 +1,8 @@
 //! Offline, source-pinned SH025/SH028 conversion. No World or renderer dependency.
 
+mod dhole;
+mod local;
+pub use dhole::import_dhole;
 mod encode;
 mod error;
 mod output;

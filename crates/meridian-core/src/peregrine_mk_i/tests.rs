@@ -6,7 +6,7 @@ const TRIANGLES: &[u8] = include_bytes!("../../../../assets/fleet/sh022/source-t
 
 // These independent IEEE-754 words are derived from the immutable original physical
 // JSON and the direct rational scaling of detailed vertex 96, not from PEREGRINE_I_ENGINEERING.
-// The Python source tests bind every word back to those inputs.
+// The Rust source tests bind every word back to those inputs.
 const ORIGINAL_MASS_KG: u32 = 103972;
 const ORIGINAL_COM_BITS: [u64; 3] = [
     0xbfc1_92f5_d623_439e,

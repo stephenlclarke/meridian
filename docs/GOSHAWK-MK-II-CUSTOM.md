@@ -44,7 +44,7 @@ The measured maximum samples exceed the 20 mm nominal spherical padding because 
 Repeat the surface audit with the pinned dependencies in `tools/requirements-goshawk-surface-fit.txt`:
 
 ```bash
-python3 -B tools/audit_goshawk_custom_surface.py
+cargo run --quiet --locked --release -p meridian-geometry --bin hull-measure -- --audit sh010
 ```
 
 ## Acceptance
@@ -70,7 +70,7 @@ MERIDIAN_SH010_EVIDENCE_DIR=/absolute/new/sh010-shimmer \
   cargo test --locked -p meridian-desktop \
   mule_render::showroom::metal_qualification::metal_goshawk_custom_same_pose_shimmer \
   -- --ignored --exact --nocapture
-python3 -B tools/verify_goshawk_showroom_evidence.py /absolute/new/sh010-shimmer
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- materials shimmer /absolute/new/sh010-shimmer
 MERIDIAN_SH010_MINIMUM_DIR=/absolute/new/sh010-minimum \
   cargo test --locked -p meridian-desktop \
   mule_render::showroom::metal_qualification::custom_qualification::metal_goshawk_custom_minimum_showroom_model_pass \
@@ -86,8 +86,8 @@ GPU timing, native window resize and compositor output stay outside this offscre
 To verify the source artifacts and the independent numeric witness without launching the application:
 
 ```bash
-python3 -B tools/prepare_goshawk_custom.py --check
-python3 -B tools/verify_goshawk_custom_fit.py
-python3 -B -m unittest discover -s tools -p 'test_goshawk_custom.py' -v
-python3 -B -m unittest discover -s tools -p 'test_audit_goshawk_custom_surface.py' -v
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- creator sh010 --check
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- station-fit SH010
+cargo test --locked --manifest-path tools/xtask/Cargo.toml creator::tests::
+cargo test --locked --release -p meridian-geometry --bin hull-measure onager::audit::tests::sh010
 ```

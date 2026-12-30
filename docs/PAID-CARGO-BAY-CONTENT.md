@@ -50,7 +50,7 @@ The equipment price and TL are in the original project authoring TOML whose comp
 Use Python 3.11 or later and an immutable reference object database:
 
 ```sh
-python3 -B tools/import_equipment.py /path/to/reference/repository --check
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- world equipment /path/to/reference/repository --check
 make assets-check
 ```
 

@@ -98,10 +98,7 @@ impl World {
         Some((nav.visit, target))
     }
     pub(in crate::flight) fn advance_ark_drive(&mut self) {
-        if !cfg!(c08_original_ark_pack)
-            || self.c08.ark_body.is_none()
-            || self.c08.leg().motion.departed().is_some()
-        {
+        if self.c08.ark_body.is_none() || self.c08.leg().motion.departed().is_some() {
             return;
         }
         let tick = self.combat.physical_tick();

@@ -1,5 +1,7 @@
 # C06 · The Tithe of Worlds
 
+For current Rust controls and playable objectives, use [Expeditions](../../../../EXPEDITIONS.md). The source notes and acceptance gaps below describe the earlier L337 design and its original implementation.
+
 [Illustrated story](../../INTENDED-GAME-STORY-WALKTHROUGH.md#the-tithe-of-worlds) · [Mission walkthrough checklist](../README.md)
 
 Design walkthrough complete against `19a177e66093716928947f7246e0b664e4a6ad07`. The current native commission and retained state are present but the Rakenor desk has no issued producer. The exact source returns no live contact and rejects historical issuance. A valid dock, visit history and two sales cannot accept the mission on their own. [Current and retained source](https://github.com/stephenlclarke/l337/blob/19a177e66093716928947f7246e0b664e4a6ad07/Sources/L337Core/NativeTitheCommissionSource.swift#L16)

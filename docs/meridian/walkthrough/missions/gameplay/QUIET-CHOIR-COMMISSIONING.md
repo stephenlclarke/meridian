@@ -1,5 +1,7 @@
 # C02 · A Choir Beneath the Static
 
+For current Rust controls and playable objectives, use [Expeditions](../../../../EXPEDITIONS.md). The source notes and acceptance gaps below describe the earlier L337 design and its original implementation.
+
 [Illustrated story](../../INTENDED-GAME-STORY-WALKTHROUGH.md#a-choir-beneath-the-static) · [Mission walkthrough checklist](../README.md)
 
 Design walkthrough complete against source at `19a177e66093716928947f7246e0b664e4a6ad07`. Only the commissioning path is in current source. Genuine positive commissioning and all eight field and terminal stages remain open.

@@ -126,9 +126,9 @@ struct SightBody {
 }
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Sample {
-    flight: Snapshot,
-    visit: u64,
-    physical_tick: u64,
+    pub(super) flight: Snapshot,
+    pub(super) visit: u64,
+    pub(super) physical_tick: u64,
     bodies: [Option<SightBody>; 9],
 }
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -246,6 +246,8 @@ impl World {
         }
         if view != FlightView::Front {
             self.interrupt_charter_observation("Trial interrupted by a change of view.");
+            self.cancel_enron_work();
+            self.cancel_glass_work();
             self.clear_isolation_arm();
         }
         if self.flight_reception.view != view {
@@ -312,6 +314,7 @@ impl World {
                 + usize::from(self.c08.cassette.is_some())
                 + usize::from(self.c08.seed_key.is_some())
                 + usize::from(self.c08.ark.is_some())
+                + usize::from(self.c08.losses.reserve())
                 + usize::from(self.c08.crew_log.is_some())
                 + self.warrant.occupancy().0
                 + usize::from(self.c08.utility.is_some())

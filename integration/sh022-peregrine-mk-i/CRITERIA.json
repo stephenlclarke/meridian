@@ -71,10 +71,10 @@
     }
   },
   "sourceOnly": {
-    "rebuild": "python3 -B tools/prepare_peregrine_mk_i.py --check",
+    "rebuild": "cargo run --locked --manifest-path tools/xtask/Cargo.toml -- creator sh022 --check",
     "fit": "python3 -B tools/verify_peregrine_mk_i_fit.py",
-    "surface": "python3 -B -m unittest discover -s tools -p 'test_audit_peregrine_mk_i_surface.py' -v",
-    "negatives": "python3 -B -m unittest discover -s tools -p 'test_peregrine_mk_i.py' -v",
+    "surface": "cargo test --locked --release -p meridian-geometry --bin hull-measure onager::audit::tests::sh022",
+    "negatives": "cargo test --locked --manifest-path tools/xtask/Cargo.toml creator::tests::",
     "scope": "Pinned original sources and narrow candidate receipt rebuilt from both pinned shared parent blobs; fixed Git blob argv/strict cwd; actual spaced repository and missing input controls."
   },
   "ownedTests": {
@@ -99,7 +99,7 @@
       {
         "directoryVariable": "MERIDIAN_SH022_EVIDENCE_DIR",
         "test": "mule_render::showroom::metal_qualification::metal_peregrine_mk_i_same_pose_shimmer",
-        "verifier": "python3 -B tools/verify_goshawk_showroom_evidence.py <evidence-directory>"
+        "verifier": "cargo run --locked --manifest-path tools/xtask/Cargo.toml -- materials shimmer <evidence-directory>"
       },
       {
         "directoryVariable": "MERIDIAN_SH022_MINIMUM_DIR",

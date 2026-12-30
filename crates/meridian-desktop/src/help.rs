@@ -152,114 +152,170 @@ impl Panel {
         )
     }
 
+    fn exchange_panel(action: meridian_core::ExchangeAction) -> Self {
+        use meridian_core::{CharterPolicy, ExchangeAction::*};
+        let mut panel = Self::new(WAYFARER_INDUCTION, &[]);
+        panel.lines = match action {
+            Receive => vec![
+                "Enron crew receiving".into(),
+                "Inlet, buffer and return restored. Three crew kits used.".into(),
+                "Confirm receiving, then visit Avenor to choose the charter.".into(),
+            ],
+            Choose(policy) => vec![
+                "Select a charter. Each operator has six windows and keeps at least two.".into(),
+                "Left   Pool unused windows 3 to 6.".into(),
+                "Right  Protect local reservations. Share only released window 6.".into(),
+                policy.map_or_else(
+                    || "Choose with Left or Right before confirming.".into(),
+                    |p| format!("Selected  {}", p.name()),
+                ),
+            ],
+            Sign(op, p) => vec![
+                format!("{} signature", op.name()),
+                p.name().into(),
+                match p {
+                    CharterPolicy::Pool => "Windows 1 and 2 stay local. Offer 3 to 6 to the pool.",
+                    CharterPolicy::Protect => "Keep windows 1 to 5 local. Release only window 6.",
+                }
+                .into(),
+                "Confirm this signature. All three operators must sign the same policy.".into(),
+            ],
+            Audit {
+                policy,
+                window,
+                stock,
+                ask,
+                fuel,
+            } => vec![
+                "Avenor to Renas  |  Read-only capacity audit".into(),
+                policy.name().into(),
+                format!(
+                    "Clinic window {window} of 6   |   Fuel {:.1} LY",
+                    f64::from(fuel) / 10.
+                ),
+                format!(
+                    "Food 1 t   |   {:.1} CR   |   {stock} in stock",
+                    f64::from(ask) / 10.
+                ),
+                "No purchase, reservation or reward. Confirm to record the audit.".into(),
+            ],
+            Certify(p) => vec![
+                "Tomas Veil  |  Network certification".into(),
+                p.name().into(),
+                "Clinic, workshop, seed ark and survivors received.".into(),
+                "Three Enron handoffs, three signatures and the route audit verified.".into(),
+                "Confirm certification. Payment requires a separate visit to Senn's desk.".into(),
+            ],
+            Close(p) => vec![
+                "Evi Senn  |  Final receiving".into(),
+                p.name().into(),
+                "Confirm accreditation, 7,600 CR and the unbooked window clue.".into(),
+            ],
+        };
+        panel.footer = "Enter Confirm   |   Escape Cancel";
+        panel
+    }
+
+    fn wayfarer_text(lines: &[&str]) -> Self {
+        let mut panel = Self::new(WAYFARER_INDUCTION, &[]);
+        for line in lines {
+            panel.push_wrapped(line);
+        }
+        panel
+    }
+
     pub fn wayfarer_commission(
         action: Option<meridian_core::InductionAction>,
         status: Option<&str>,
     ) -> Self {
         use meridian_core::InductionAction;
         match action {
+            Some(InductionAction::Exchange(action)) => return Self::exchange_panel(action),
             Some(InductionAction::AuthoriseUtility) => {
-                return Self::new(
-                    WAYFARER_INDUCTION,
-                    &[
-                        "Enron utility crew requests maintenance at the inlet, buffer and return.",
-                        "Each module has one crew-owned repair kit. Enter authorises the work. Escape cancels.",
-                    ],
-                );
+                return Self::wayfarer_text(&[
+                    "Enron utility crew requests maintenance at the inlet, buffer and return.",
+                    "Each module has one crew-owned repair kit. Enter authorises the work. Escape cancels.",
+                    "Launch. Follow right, up and forward offsets in metres. Use Front view.",
+                    "Hold 50-150 m, within 2 degrees, at 1 m/s or less.",
+                    "Enter reviews, Enter arms. Hold for 20 seconds each. Q cancels.",
+                ]);
             }
             Some(InductionAction::ReceiveCrew) => {
-                return Self::new(
-                    WAYFARER_INDUCTION,
-                    &[
-                        "Enmadan receiving has the marked launch and both original crew.",
-                        "Enter hands over the recorder and returns the unused fuel funds to the Cevilis custodian.",
-                        "Escape keeps the recorder aboard.",
-                    ],
-                );
+                return Self::wayfarer_text(&[
+                    "Enmadan receiving has the marked launch and both original crew.",
+                    "Enter hands over the recorder and returns the unused fuel funds to the Cevilis custodian.",
+                    "Escape keeps the recorder aboard.",
+                ]);
             }
             Some(InductionAction::EscortCrew) => {
-                return Self::new(
-                    WAYFARER_INDUCTION,
-                    &[
-                        "Cevilis rescue escort to Enmadan",
-                        "Two crew aboard the original Okapi. Its tank holds 13 LY and its custodian has 1,000 CR for fuel.",
-                        "Enter authorises the route. Escape leaves the launch at Cevilis.",
-                    ],
-                );
+                return Self::wayfarer_text(&[
+                    "Cevilis rescue escort to Enmadan",
+                    "Two crew aboard the original Okapi. Its tank holds 13 LY and its custodian has 1,000 CR for fuel.",
+                    "Enter authorises the route. Escape leaves the launch at Cevilis.",
+                ]);
             }
             Some(InductionAction::ReceiveArk) => {
-                return Self::new(
-                    WAYFARER_INDUCTION,
-                    &[
-                        "Lareria holds the registered ark, forty seed tonnes and its six crew.",
-                        "Enter confirms receiving and returns the loaned vault key and unused custodian funds.",
-                        "Escape leaves the key aboard.",
-                    ],
-                );
+                return Self::wayfarer_text(&[
+                    "Lareria holds the registered ark, forty seed tonnes and its six crew.",
+                    "Enter confirms receiving and returns the loaned vault key and unused custodian funds.",
+                    "Escape leaves the key aboard.",
+                ]);
+            }
+            Some(InductionAction::ReplaceArk) => {
+                return Self::wayfarer_text(&[
+                    "The first ark was lost. Its remaining fuel funds return to the custodian.",
+                    "The last reserve has 40 seed tonnes, six new crew and its own 1,000 CR.",
+                    "Enter registers the reserve with the same key. Escape leaves it at Enlirin.",
+                ]);
             }
             Some(InductionAction::RegisterArk) => {
-                return Self::new(
-                    WAYFARER_INDUCTION,
-                    &[
-                        "Register the custodian's original Saiga for the Lareria route.",
-                        "The ark carries 40 seed tonnes and six crew. Its fuel escrow holds 1,000 CR.",
-                        "Enter reserves this ark. Escape leaves its stock with the custodian.",
-                    ],
-                );
+                return Self::wayfarer_text(&[
+                    "Register the custodian's original Saiga for the Lareria route.",
+                    "The ark carries 40 seed tonnes and six crew. Its fuel escrow holds 1,000 CR.",
+                    "Enter reserves this ark. Escape leaves its stock with the custodian.",
+                ]);
             }
             Some(InductionAction::BorrowVaultKey) => {
-                return Self::new(
-                    WAYFARER_INDUCTION,
-                    &[
-                        "The workshop return is recorded. The custodian offers one original vault key.",
-                        "The key occupies 1 t and remains on loan for the Lareria ark reception.",
-                        "The ark carries its own seed stores and crew.",
-                        "Enter accepts the loan. Escape leaves the key with its custodian.",
-                    ],
-                );
+                return Self::wayfarer_text(&[
+                    "The workshop return is recorded. The custodian offers one original vault key.",
+                    "The key occupies 1 t and remains on loan for the Lareria ark reception.",
+                    "The ark carries its own seed stores and crew.",
+                    "Enter accepts the loan. Escape leaves the key with its custodian.",
+                ]);
             }
             Some(InductionAction::CollectCassette) => {
-                return Self::new(
-                    WAYFARER_INDUCTION,
-                    &[
-                        "Enmadan workshop: original 1 t cassette. Diagnosis: FAILED, open relay.",
-                        "Carry this owner's cassette to the Renas repair desk. It carries no fee.",
-                        "Enter takes the failed unit. Escape leaves it at Enmadan.",
-                    ],
-                );
+                return Self::wayfarer_text(&[
+                    "Enmadan workshop: original 1 t cassette. Diagnosis: FAILED, open relay.",
+                    "Carry this owner's cassette to the Renas repair desk. It carries no fee.",
+                    "Enter takes the failed unit. Escape leaves it at Enmadan.",
+                ]);
             }
             Some(InductionAction::RepairAndReturn) => {
-                return Self::new(
-                    WAYFARER_INDUCTION,
-                    &[
-                        "Renas repair desk: the Enmadan cassette has an open relay.",
-                        "Enter services the original unit and records its return to its owner.",
-                        "Escape leaves it aboard in its current condition.",
-                    ],
-                );
+                return Self::wayfarer_text(&[
+                    "Renas repair desk: the Enmadan cassette has an open relay.",
+                    "Enter services the original unit and records its return to its owner.",
+                    "Escape leaves it aboard in its current condition.",
+                ]);
             }
             Some(InductionAction::Collect) => {
-                return Self::new(
-                    WAYFARER_INDUCTION,
-                    &[
-                        "Renas clinic offers its original sealed 1 t sample and cooling unit.",
-                        "Receiver: Navidor main orbital clinic. No fee is due at delivery.",
-                        "The 1,800-second cooling allowance starts at confirmed pickup.",
-                        "Only armed flight spends the allowance. At zero the sample is spoiled.",
-                        "Enter takes the sample. Escape leaves it with the clinic.",
-                    ],
-                );
+                return Self::wayfarer_text(&[
+                    "Renas clinic offers its original sealed 1 t sample and cooling unit.",
+                    "Receiver: Navidor main orbital clinic. No fee is due at delivery.",
+                    "The 1,800-second cooling allowance starts at confirmed pickup.",
+                    "Only armed flight spends the allowance. At zero the sample is spoiled.",
+                    "Enter takes the sample. Escape leaves it with the clinic.",
+                ]);
             }
             Some(InductionAction::Receive) => {
-                return Self::new(
-                    WAYFARER_INDUCTION,
-                    &[
-                        "Navidor clinic has identified the original sample and its working cooler.",
-                        "Enter hands the sample to the clinic. Escape retains it aboard.",
-                    ],
-                );
+                return Self::wayfarer_text(&[
+                    "Navidor clinic has identified the original sample and its working cooler.",
+                    "Enter hands the sample to the clinic. Escape retains it aboard.",
+                ]);
             }
             _ => {}
+        }
+        if let Some(status) = status {
+            return Self::wayfarer_text(&[status]);
         }
         let lines = [
             "Senn offers the Wayfarer network induction.",
@@ -267,16 +323,16 @@ impl Panel {
             "The cooling unit allows 30 minutes of armed flight after pickup.",
             "Preparation is untimed. Pausing preserves the remaining allowance.",
             "Induction pays 7,600 CR only at final accreditation.",
-            status.unwrap_or("Enter accepts the commission. Escape leaves the offer open."),
+            "Enter accepts the commission. Escape leaves the offer open.",
         ];
-        Self::new(WAYFARER_INDUCTION, &lines)
+        Self::wayfarer_text(&lines)
     }
 
     pub fn commander(has_berth: bool, wayfarer_offer: Option<&str>) -> Self {
         let mut panel = Self::new(
             "Commander details",
             &[
-                "Shift+J Clue Journal",
+                "Shift+J Clue Journal | F6 Expeditions",
                 "Ctrl+S Save | Ctrl+R Reload | Ctrl+Enter Fullscreen | Escape Quit menu",
             ],
         );
@@ -295,11 +351,14 @@ impl Panel {
                 1,
                 "1 Galaxy | 2 System | 3 Showroom | 4 Market | 5 Equipment".into(),
             );
+            panel
+                .lines
+                .push("V Glass Meridian | Venn at Avenor or Sorel at Enmadan".into());
         } else {
             panel.lines.insert(0, "Enter Resume flight".into());
         }
         if let Some(offer) = wayfarer_offer {
-            panel.lines.push(offer.into());
+            panel.push_wrapped(offer);
             panel
                 .lines
                 .push("W Review Senn’s Wayfarer commission".into());
@@ -362,7 +421,7 @@ impl Panel {
                 "N Start or cancel auto-docking | 0 Front | 1 Rear | 2 Left | 3 Right view",
                 "T Lock, arm, then safe and advance | = Launch | - Safe and clear",
                 "K ECM (22) | Hold E 10 seconds for EMP | Release to cancel",
-                "R Routes | J Jump to system or 3 km ahead | Y Energy | P Pause",
+                "R Routes | J Jump system or 3 km | F6 Expeditions | Y Energy | P Pause",
                 "Shift+J Clue Journal | Shift+4 Reception | Shift+5 Close",
                 "Shift+1 Flight lesson | Shift+2 Cancel | C Lesson details | Shift+8 T03 course",
                 "Tab Next target, then clear | F Full assist, face only, or manual",
@@ -538,6 +597,15 @@ impl Panel {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn c08_confirmation_keeps_the_full_receipt_on_screen() {
+        let receipt = "Accredited. Pooled windows with two local windows protected per operator. Senn paid 7,600 CR.";
+        let panel = Panel::wayfarer_commission(None, Some(receipt));
+        assert_eq!(panel.lines.join(" "), receipt);
+        assert!(panel.lines.iter().all(|line| line.len() <= MAX_COLUMNS));
+        assert!(panel.lines.len() + 2 <= MAX_LINES);
+    }
+
     #[test]
     fn c08_vault_key_review_preserves_the_enter_confirmation_panel() {
         let panel =

@@ -11,8 +11,10 @@ pub use ecm::{
 };
 mod celestial;
 mod custody_rescue;
+mod fleet;
 mod local_jump;
 pub use custody_rescue::RescueBody;
+pub use fleet::FleetAccess;
 mod medusa_preview;
 use medusa_preview::FlightDynamics;
 pub use medusa_preview::{MedusaPreviewFit, PlayerHullKind};
@@ -121,6 +123,8 @@ pub use mutual_contribution::ContributionReview;
 mod cold_chain;
 mod field_relief;
 mod glass_meridian;
+mod outer;
+pub use outer::{CampaignReview, ExpeditionPort};
 pub mod record_recovery;
 mod remote_utility;
 pub use field_relief::{ReliefAction, ReliefReview};
@@ -129,6 +133,8 @@ pub use cold_chain::{ClinicAction, ClinicReview, PreparedClinic};
 pub use repair_loop::{RepairAction, RepairReview};
 mod mission;
 pub use glass_meridian::GlassMeridianReview;
+pub use glass_meridian::case::{GlassDesk, GlassReview, LedgerRelease, scene::GlassBody};
+pub use glass_meridian::clocks::{ClockBeacon, ClockId, ClockLineage};
 mod persistence;
 mod practice;
 pub use practice::{
@@ -143,7 +149,8 @@ mod profit_scan;
 mod services;
 pub use c08_induction::{
     ArkFuelPurchase, ArkIdentity, ArkManifest, ArkStock, CevilisActor, CevilisRescue, CevilisRole,
-    CustodianFuelPurchase, InductionAction, InductionReview,
+    CharterPolicy, CustodianFuelPurchase, ExchangeAction, InductionAction, InductionReview,
+    Operator,
 };
 pub use profit_scan::{ProfitDestination, ProfitDetail};
 mod alien_weapons;
@@ -260,6 +267,10 @@ pub struct World {
     traffic: crate::traffic::State,
     targeting: targeting::State,
     discovery: targeting::discovery::State,
+    outer: Box<outer::Log>,
+    glass_case: Box<glass_meridian::case::Case>,
+    glass_hits: glass_meridian::clocks::impacts::Hits,
+    glass_readings: Box<glass_meridian::clocks::readings::Readings>,
     glass_meridian: Option<glass_meridian::Permission>,
     auto_docking: Option<auto_docking::Phase>,
     goshawk_validation: Option<goshawk_validation::Approach>,
@@ -339,6 +350,10 @@ impl World {
             warrant: Default::default(),
             discovery: Default::default(),
             glass_meridian: None,
+            outer: Default::default(),
+            glass_case: Default::default(),
+            glass_hits: Default::default(),
+            glass_readings: Default::default(),
             auto_docking: None,
             goshawk_validation: None,
             mule_validation: None,
@@ -434,7 +449,7 @@ impl World {
         world.traffic = crate::traffic::State::fresh(seed);
         world.mining = crate::mining::State::default();
         world.damage = damage::State::fresh();
-        world.navigation_catalogue = Some(OriginalNavigation::bundled()?);
+        world.navigation_catalogue = Some(OriginalNavigation::world()?);
         world.commander_account = Some(account);
         world.navigation = Some(navigation);
         world.freight_session = navigation.dock().map(mission::FreightSession::fresh);
@@ -546,6 +561,14 @@ impl World {
         let drive = ledger.drive().ok_or(NavigationError::WrongMode)?;
         let reach = ledger.jump_reach_ly();
         let origin = navigation.snapshot(0).system;
+        if target.galaxy != origin.galaxy
+            && (!self.galactic_drive_ready() || target != origin.next_galaxy())
+        {
+            return Err(NavigationError::UnknownSystem);
+        }
+        if target.galaxy != origin.galaxy && self.navigation_trade.carries_lesson() {
+            return Err(NavigationError::TradeLessonAboard);
+        }
         navigation.begin_jump(
             catalogue,
             target,
@@ -760,12 +783,15 @@ impl World {
             return result;
         }
         let defensive_before = self.defensive_before_step();
+        let utility_start = self.enron_sample();
         let isolation_start = self.isolation_sample();
         let previous_targeting = self.targeting.clone();
         let previous_docking = self.auto_docking;
         let occupied_motion = self.occupied_motion_opening();
         let outlook = self.outlook_opening();
         let survey = self.survey_opening();
+        let clock = self.glass_clock_opening();
+        let face = self.glass_open();
         let input = self.flight_computer_input(input);
         let input = if self.emp.electrical_disabled() {
             FlightInput::default()
@@ -779,6 +805,7 @@ impl World {
             self.auto_docking = previous_docking;
         } else {
             self.advance_feeders(isolation_start);
+            self.advance_enron(utility_start);
             self.occupied_salvage.before_motion = occupied_motion;
             if self.state.mode != FlightMode::Flight || self.state.motion_refusal.is_some() {
                 self.cancel_targeting();
@@ -793,6 +820,9 @@ impl World {
             self.advance_defensive(defensive_before);
             self.advance_outlook(outlook);
             self.advance_survey(survey);
+            self.advance_glass_clock(clock);
+            self.advance_glass(face, input);
+            self.advance_escort();
         }
         result
     }
@@ -897,16 +927,18 @@ impl World {
             };
             return Some((MotionRefusal::NpcContact, kind));
         }
-        if self.navigation.is_some_and(|nav| {
-            self.induction_actor_blocks_motion(
-                nav.snapshot(0).system,
-                tick,
-                data,
-                before,
-                after,
-                angular_travel,
-            )
-        }) {
+        if self.glass_blocks_motion(None, data, before, after, angular_travel)
+            || self.navigation.is_some_and(|nav| {
+                self.induction_actor_blocks_motion(
+                    nav.snapshot(0).system,
+                    tick,
+                    data,
+                    before,
+                    after,
+                    angular_travel,
+                )
+            })
+        {
             return Some((MotionRefusal::NpcContact, StopKind::Ark));
         }
         if !self.mining_motion_clear(before, after, angular_travel) {
@@ -1401,18 +1433,22 @@ impl World {
         self.observe_recorder_loss();
         self.observe_recorder(recorder_start, motion);
         self.observe_c08_clinic();
-        self.observe_enlirin_ark();
-        self.advance_ark_drive();
-        self.advance_ark_opening();
-        self.advance_ark_motion();
-        self.try_ark_arrival();
-        self.advance_ark_berth();
-        self.try_ark_fuel_purchase();
-        self.try_ark_relaunch();
-        self.advance_ark_egress();
+        if !self.wayfarer_ark_destroyed() {
+            self.observe_enlirin_ark();
+            self.advance_ark_drive();
+            self.advance_ark_opening();
+            self.advance_ark_motion();
+            self.try_ark_arrival();
+            self.advance_ark_berth();
+            self.try_ark_fuel_purchase();
+            self.try_ark_relaunch();
+            self.advance_ark_egress();
+        }
         self.observe_cevilis_custodian();
-        self.sample_cevilis_recorder(motion);
-        self.advance_rescue_flight();
+        if !self.wayfarer_launch_lost() {
+            self.sample_cevilis_recorder(motion);
+            self.advance_rescue_flight();
+        }
         self.observe_flight_reception(flight_reception_start);
         self.observe_extraction_hull_loss(next.tick);
         self.observe_pell_hull_loss();
@@ -1441,6 +1477,21 @@ impl World {
         // The receipt and the existing navigation, dock and wallet changes publish together.
         if let Some(leg) = completed_leg {
             self.jump_journal.append(leg);
+            if self
+                .jump_journal
+                .crossings()
+                .last()
+                .is_some_and(|(_, _, revision, _)| {
+                    self.commander_account
+                        .as_ref()
+                        .is_some_and(|a| a.revision() == revision)
+                })
+            {
+                self.commander_account
+                    .as_mut()
+                    .ok_or(StepError::NonFiniteState)?
+                    .restore_galactic_tank();
+            }
         }
         Ok(())
     }

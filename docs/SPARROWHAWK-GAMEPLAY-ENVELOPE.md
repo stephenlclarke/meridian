@@ -53,7 +53,7 @@ from Hull Studio using its Open command or the following terminal command
 from a checkout that includes Hull Studio.
 
 ```sh
-python3 tools/hull_studio/studio.py --definition integration/sh030-sparrowhawk/SPARROWHAWK-STUDIO.json
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- studio --definition integration/sh030-sparrowhawk/SPARROWHAWK-STUDIO.json
 ```
 
 The definition embeds both original meshes, shared group numbers,
@@ -72,8 +72,8 @@ SHA-256 is recorded in the evidence. The per-hull Rust contact regressions
 and stock Sparrowhawk Showroom qualification await the owned run. Campaign encounters,
 blueprint fabrication and installed preview acceptance remain separate.
 
-Regenerate with `python3 -B tools/prepare_sparrowhawk_studio.py`.
-Run the byte check with `python3 -B tools/prepare_sparrowhawk_studio.py --check`.
+Regenerate with `cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- early sh030`.
+Run the byte check with `cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- early sh030 --check`.
 
 ## Ordinary stock Showroom
 

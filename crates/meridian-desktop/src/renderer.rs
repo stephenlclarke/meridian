@@ -53,6 +53,8 @@ pub struct SceneEffects<'a> {
     pub missiles: &'a [meridian_core::ProjectileSnapshot],
     pub charter: [Option<meridian_core::CharterApparatus>; 2],
     pub recovery: &'a [meridian_core::PellActor],
+    pub glass: &'a [(meridian_core::GlassBody, RigidPose)],
+    pub enron: Option<[RigidPose; 3]>,
     pub feeders: &'a [meridian_core::FeederActor],
     pub practice: Option<&'a [PracticeBeaconSnapshot; 3]>,
     pub outlook: &'a [meridian_core::docking::RigidPose],
@@ -276,9 +278,8 @@ impl FlightModelFrame<'_> {
 
     fn prepare_recovery(
         &self,
-        slots: &mut [Option<FlightModelPass>; 5],
-        recovery: &[meridian_core::PellActor],
-        feeders: &[meridian_core::FeederActor],
+        slots: &mut [Option<FlightModelPass>; 31],
+        effects: &SceneEffects<'_>,
         station: Option<mesh::StationRender<'_>>,
         snapshot: &Snapshot,
         internal_observer: Option<RigidPose>,
@@ -286,8 +287,13 @@ impl FlightModelFrame<'_> {
         for pass in slots.iter_mut().flatten() {
             pass.hide();
         }
+        let recovery = effects.recovery;
+        let feeders = effects.feeders;
         if let Some(station) = station
-            && (!recovery.is_empty() || !feeders.is_empty())
+            && (!recovery.is_empty()
+                || !feeders.is_empty()
+                || effects.enron.is_some()
+                || !effects.glass.is_empty())
         {
             let camera = internal_observer.unwrap_or(mesh::scene_camera_pose(snapshot, station)?);
             let pell = recovery.iter().map(|a| {
@@ -305,7 +311,23 @@ impl FlightModelFrame<'_> {
                     meridian_core::station::recovery::RecoveryModel::RenasFeeder,
                 )
             });
-            for (index, pose, model) in pell.chain(feeders) {
+            let modules = effects
+                .enron
+                .into_iter()
+                .flatten()
+                .enumerate()
+                .map(|(i, pose)| {
+                    (
+                        5 + i,
+                        pose,
+                        meridian_core::station::recovery::RecoveryModel::EnronModule,
+                    )
+                });
+            let glass = effects
+                .glass
+                .iter()
+                .map(|(id, p)| (8 + *id as usize, *p, id.model()));
+            for (index, pose, model) in pell.chain(feeders).chain(modules).chain(glass) {
                 let slot = &mut slots[index];
                 if slot.is_none() {
                     *slot = Some(FlightModelPass::recovery(
@@ -395,7 +417,7 @@ pub struct Renderer {
     flight_view: FlightView,
     player_hull: meridian_core::PlayerHullKind,
     medusa_preview: bool,
-    recovery: [Option<crate::mule_render::showroom::FlightModelPass>; 5],
+    recovery: [Option<crate::mule_render::showroom::FlightModelPass>; 31],
     player_medusa: Option<crate::mule_render::showroom::FlightModelPass>,
     cevilis: [Option<crate::mule_render::showroom::FlightModelPass>; 3],
     seed_ark: Option<crate::mule_render::showroom::FlightModelPass>,
@@ -625,7 +647,7 @@ impl Renderer {
             flight_view: FlightView::Front,
             player_hull: meridian_core::PlayerHullKind::Peregrine,
             medusa_preview: false,
-            recovery: [None, None, None, None, None],
+            recovery: std::array::from_fn(|_| None),
             player_medusa: None,
             seed_ark: None,
             cevilis: [None, None, None],
@@ -764,7 +786,11 @@ impl Renderer {
                     .as_ref()
                     .ok_or("Missing Mule geometry")?
             }
-            _ => return Ok(false),
+            _ => {
+                return Ok(meridian_core::ship_visibility::traffic_visible(
+                    actor.id, camera, actor.pose, size,
+                ));
+            }
         };
         Ok(targeting::visible(mesh, camera, actor.pose, projection))
     }
@@ -1060,8 +1086,7 @@ impl Renderer {
         )?;
         models.prepare_recovery(
             &mut self.recovery,
-            effects.recovery,
-            effects.feeders,
+            &effects,
             station,
             snapshot,
             internal_observer,

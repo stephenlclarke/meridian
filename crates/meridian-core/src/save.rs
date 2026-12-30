@@ -6,8 +6,11 @@ pub const SAVE_VERSION: u16 = 17;
 pub const MAX_SAVE_BYTES: usize = 65_536;
 /// Solar history is decoded in fixed-size chunks, separate from the ordinary base budget.
 pub const MAX_SOLAR_HISTORY_BYTES: usize = 8 * 1024 * 1024;
-/// Whole atomic host file, including the unchanged ordinary base budget.
-pub const MAX_SAVE_FILE_BYTES: usize = MAX_SAVE_BYTES + MAX_SOLAR_HISTORY_BYTES;
+/// Six escorts, each with 120 fixed-size anchors, length bytes, tag and offset.
+pub const MAX_ESCORT_HISTORY_BYTES: usize = 6 * (120 * 59 + 1) + 8 + 4;
+/// The three budgets are independent. Unused history cannot enlarge the base.
+pub const MAX_SAVE_FILE_BYTES: usize =
+    MAX_SAVE_BYTES + MAX_SOLAR_HISTORY_BYTES + MAX_ESCORT_HISTORY_BYTES;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
@@ -52,7 +55,7 @@ macro_rules! number {
     ($write:ident, $read:ident, $ty:ty, $size:expr) => {
         impl Writer {
             pub(crate) fn $write(&mut self, value: $ty) {
-                self.bytes.extend(value.to_le_bytes());
+                self.bytes.extend_from_slice(&value.to_le_bytes());
             }
         }
         impl Reader<'_> {
@@ -138,6 +141,9 @@ impl<'a> Reader<'a> {
             values.push(read(self)?);
         }
         values.try_into().map_err(|_| SaveError::InvalidEncoding)
+    }
+    pub(crate) fn starts(&self, tag: &[u8]) -> bool {
+        self.bytes[self.offset..].starts_with(tag)
     }
     pub(crate) fn finished(&self) -> bool {
         self.offset == self.bytes.len()

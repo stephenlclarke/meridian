@@ -41,40 +41,18 @@ jobs:
             echo 'Release branch updates must be fast-forward promotions.' >&2
             exit 1
           fi
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.13'
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.99.0 --profile minimal
       - name: Verify the promoted commit passed main CI and Sonar
         env:
           GH_TOKEN: ${{ github.token }}
-          PYTHONPATH: tools
-        shell: bash
-        run: |
-          python -B - "$(git rev-parse HEAD)" <<'PYTHON'
-          import sys
-          from preview_release import verify_checks
-
-          verify_checks(sys.argv[1])
-          PYTHON
+        run: cargo run --locked --manifest-path tools/xtask/Cargo.toml -- release verify-main "$GITHUB_SHA"
       - name: Find verified native evidence for the exact commit
         id: reuse
         env:
           GH_TOKEN: ${{ github.token }}
-          PYTHONPATH: tools
           CHANNEL: ${{ github.ref_name }}
-        shell: bash
-        run: |
-          python -B - "$GITHUB_SHA" "$CHANNEL" <<'PYTHON'
-          import os
-          import sys
-          from preview_release import reusable_release_evidence
-
-          evidence = reusable_release_evidence(*sys.argv[1:])
-          if evidence is not None:
-              run, artifact = evidence
-              with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-                  output.write(f"run={run}\nartifact={artifact}\n")
-          PYTHON
+        run: cargo run --locked --manifest-path tools/xtask/Cargo.toml -- release find-reuse "$GITHUB_SHA" "$CHANNEL"
 
   windows_rust:
     needs: source
@@ -95,10 +73,10 @@ jobs:
       - run: cargo test --workspace --locked
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
-  windows_python:
+  windows_tooling:
     needs: source
     if: needs.source.outputs.evidence_artifact == ''
-    name: Windows Python
+    name: Windows tooling
     runs-on: windows-latest
     outputs:
       windows_studio_artifact: ${{ steps.windows_studio.outputs.artifact-id }}
@@ -106,38 +84,32 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - name: Install the release tooling
+        run: rustup toolchain install 1.99.0 --profile minimal --component llvm-tools-preview --component clippy
+      - uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2
         with:
-          python-version: '3.11'
-      - name: Install coverage for the minimum supported Python version
-        run: |
-          python -m pip install --require-hashes --only-binary :all: -r .github/requirements-windows-studio-coverage.txt
-      - name: Test and measure native Windows Studio exports on Python 3.11
+          tool: cargo-llvm-cov@0.9.1
+      - name: Replay the fleet and measure the tooling and native Studio exports
         shell: bash
-        env:
-          COVERAGE_FILE: coverage/windows-studio.data
         run: |
           mkdir -p coverage
-          python -B -m coverage run -m unittest tools.test_hull_studio -v
-          python -B -m coverage xml --include='*/hull_studio/studio.py,*/windows_export.py' -o coverage/windows-studio.xml
+          cargo build --locked -p meridian-hull-tool
+          cargo build --locked --release -p meridian-geometry --bin hull-measure
+          cargo build --locked --manifest-path tools/xtask/Cargo.toml
+          MERIDIAN_CONTACTS_EXE="$(cygpath -m "$PWD/target/release/hull-measure.exe")"
+          MERIDIAN_STUDIO_VALIDATOR="$(cygpath -m "$PWD/target/debug/meridian-hull-tool.exe")"
+          MERIDIAN_GEOMETRY_XTASK="$(cygpath -m "$PWD/tools/xtask/target/debug/xtask.exe")"
+          export MERIDIAN_GEOMETRY_XTASK MERIDIAN_CONTACTS_EXE MERIDIAN_STUDIO_VALIDATOR
+          "$MERIDIAN_GEOMETRY_XTASK" geometry-restore --fetch-history
+          "$MERIDIAN_GEOMETRY_XTASK" hull-replay
+          cargo llvm-cov --locked --manifest-path tools/xtask/Cargo.toml --features fleet-replay --lcov --output-path coverage/windows-studio.lcov
+          "$MERIDIAN_GEOMETRY_XTASK" studio-coverage coverage/windows-studio.lcov
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: windows_studio
         with:
           name: windows-studio-coverage-${{ github.run_attempt }}
-          path: |
-            coverage/windows-studio.data
-            coverage/windows-studio.xml
+          path: coverage/windows-studio.lcov
           if-no-files-found: error
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.13'
-      - name: Install pinned Windows replay dependencies
-        run: |
-          python -m pip install --require-hashes --only-binary :all: -r .github/requirements-coverage-ci.txt
-      - name: Fetch the pinned historical geometry source
-        run: python -B crates/meridian-geometry/tools/verify_section_source.py --fetch-history
-      - name: Test native Python portability
-        run: python -B .github/scripts/python_ci_suite.py platform windows
 
   linux:
     needs: source
@@ -147,7 +119,7 @@ jobs:
 
   coverage:
     name: Release platform coverage
-    needs: [source, linux, windows_rust, windows_python]
+    needs: [source, linux, windows_rust, windows_tooling]
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -159,51 +131,22 @@ jobs:
           path: coverage/
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          artifact-ids: ${{ needs.windows_python.outputs.windows_studio_artifact }}
+          artifact-ids: ${{ needs.windows_tooling.outputs.windows_studio_artifact }}
           path: coverage/
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.13'
-      - name: Install the pinned Python coverage reader
-        run: |
-          python -m pip install --require-hashes --only-binary :all: -r .github/requirements-python-coverage.txt
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install 1.99.0 --profile minimal
       - name: Require native release coverage evidence
         shell: bash
         run: |
-          for report in lcov.info clippy.json branding-sonar.xml python-coverage.data windows-studio.data; do
+          for report in lcov.info clippy.json branding-sonar.xml studio.lcov windows-studio.lcov; do
             if [[ ! -s "coverage/$report" ]]; then
               echo "Missing release coverage report: $report" >&2
               exit 1
             fi
           done
       - name: Check the Linux and Windows contributions
-        env:
-          COVERAGE_FILE: coverage/python-combined.data
         run: |
-          python -B -m coverage combine --keep coverage/python-coverage.data coverage/windows-studio.data
-          python -B - <<'PYTHON'
-          import os
-          from pathlib import PureWindowsPath
-          from coverage import CoverageData
-
-          combined = CoverageData(os.environ['COVERAGE_FILE'])
-          combined.read()
-          studio = 'tools/hull_studio/studio.py'
-          required = {
-              'coverage/python-coverage.data': (studio,),
-              'coverage/windows-studio.data': (studio, 'tools/hull_studio/windows_export.py'),
-          }
-          for report, sources in required.items():
-              data = CoverageData(report)
-              data.read()
-              by_source = {PureWindowsPath(path).as_posix(): path for path in data.measured_files()}
-              for source in sources:
-                  original = set(data.lines(by_source[source]) or []) if source in by_source else set()
-                  if not original or not original.issubset(combined.lines(source) or []):
-                      raise SystemExit(f'{report} did not contribute its native coverage for {source}')
-          PYTHON
-          python -B -m coverage xml -o coverage/python-combined.xml
-          python -B tools/coverage_paths.py --root . --input coverage/python-combined.xml --output coverage/python-sonar.xml
+          cargo run --locked --manifest-path tools/xtask/Cargo.toml -- release-coverage coverage
           printf '%s\n' "$GITHUB_SHA" > coverage/release-source
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -232,22 +175,15 @@ jobs:
           EVIDENCE_ARTIFACT: ${{ needs.source.outputs.evidence_artifact }}
         run: |
           cmp -s coverage/release-source <(printf '%s\n' "$GITHUB_SHA")
-          for report in lcov.info clippy.json branding-sonar.xml python-coverage.data windows-studio.data python-combined.xml; do
+          for report in lcov.info clippy.json branding-sonar.xml studio.lcov windows-studio.lcov release-tools.lcov; do
             if [[ ! -s "coverage/$report" ]]; then
               echo "Missing reused release coverage report: $report" >&2
               exit 1
             fi
           done
           printf 'Reused native coverage from workflow run %s for %s.\n' "$EVIDENCE_RUN" "$GITHUB_SHA"
-          python3 -B - <<'PYTHON'
-          import json
-          import os
-          from pathlib import Path
-
-          receipt = {"revision": os.environ["GITHUB_SHA"], "run": int(os.environ["EVIDENCE_RUN"]),
-                     "artifact": int(os.environ["EVIDENCE_ARTIFACT"])}
-          Path("native-reuse.json").write_text(json.dumps(receipt) + "\n", encoding="utf-8")
-          PYTHON
+          [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ && "$EVIDENCE_RUN" =~ ^[1-9][0-9]*$ && "$EVIDENCE_ARTIFACT" =~ ^[1-9][0-9]*$ ]]
+          printf '{"revision":"%s","run":%s,"artifact":%s}\n' "$GITHUB_SHA" "$EVIDENCE_RUN" "$EVIDENCE_ARTIFACT" > native-reuse.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-native-reuse-${{ github.run_attempt }}

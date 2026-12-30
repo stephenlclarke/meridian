@@ -71,14 +71,14 @@ The original authored source specifies maximum speed 52.5 m/s, 24 t cargo, seven
 ## Reproduction
 
 ```sh
-python3 -B tools/prepare_vulture_mk3_studio.py --check
-python3 -B tools/verify_vulture_mk3_station.py | cmp - integration/sh039-vulture-mk3/STATION-RESULT.json
-python3 -B tools/measure_vulture_mk3_fit.py | cmp - integration/sh039-vulture-mk3/DIRECTED-FIT.json
-python3 -B tools/measure_vulture_mk3_fit.py --union candidate | cmp - integration/sh039-vulture-mk3/CANDIDATE-ENVELOPE-FIT.json
-python3 -B tools/measure_vulture_mk3_fit.py --union original | cmp - integration/sh039-vulture-mk3/ORIGINAL-ENVELOPE-FIT.json
-python3 -B tools/measure_vulture_mk3_fit.py --coverage-gap | cmp - integration/sh039-vulture-mk3/COVERAGE-GAP.json
-python3 -B tools/verify_vulture_mk3_shield_blocker.py | cmp - integration/sh039-vulture-mk3/SHIELD-BLOCKER.json
-python3 -B -m unittest discover -s tools -p 'test*vulture_mk3*.py' -v
+cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- early sh039 --check
+cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- early sh039 --station | cmp - integration/sh039-vulture-mk3/STATION-RESULT.json
+cargo run --quiet --locked --release -p meridian-geometry --bin hull-measure -- --audit sh039 | cmp - integration/sh039-vulture-mk3/DIRECTED-FIT.json
+cargo run --quiet --locked --release -p meridian-geometry --bin hull-measure -- --audit sh039 --union candidate | cmp - integration/sh039-vulture-mk3/CANDIDATE-ENVELOPE-FIT.json
+cargo run --quiet --locked --release -p meridian-geometry --bin hull-measure -- --audit sh039 --union original | cmp - integration/sh039-vulture-mk3/ORIGINAL-ENVELOPE-FIT.json
+cargo run --quiet --locked --release -p meridian-geometry --bin hull-measure -- --audit sh039 --coverage-gap | cmp - integration/sh039-vulture-mk3/COVERAGE-GAP.json
+cargo run --quiet --locked --release -p meridian-geometry --bin hull-measure -- --audit sh039 --shield | cmp - integration/sh039-vulture-mk3/SHIELD-BLOCKER.json
+cargo test --locked --manifest-path tools/xtask/Cargo.toml -- fleet::prepare::early::vulture
 ```
 
-The surface results use the pinned scientific dependencies and Python 3.14.3 with assertions enabled on SteveMBA. The station and fit commands emit canonical UTF-8/LF report bytes under redirected stdout. Raw source and reports use explicit `-text` attributes, and the seven pinned tooling files use narrow `text eol=lf` rules. The complete [criteria](../integration/sh039-vulture-mk3/CRITERIA.json) records raw identity, prior refusal, and candidate execution evidence. No additional Mac compiler or game graphics run was started.
+Rust replays the five original fit and shield reports byte for byte, including field order and LF endings. The support fan files contain indices. The solver rechecks the surface partition and the nominated nearest-face ties before certifying bounds. The [criteria](../integration/sh039-vulture-mk3/CRITERIA.json) record the input and report hashes.

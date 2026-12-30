@@ -237,7 +237,7 @@ struct MarketData {
 pub(crate) fn fuels_without_market(system: SystemId) -> bool {
     matches!(
         (system.galaxy, system.system),
-        (0, 164) | (1, 27 | 34 | 113 | 120 | 182)
+        (0, 128 | 164 | 167) | (1..=7, 0..=255)
     )
 }
 

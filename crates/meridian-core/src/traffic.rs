@@ -1,7 +1,9 @@
 //! Finite, deterministic local traffic. Only World owns this mutable actor/economy state.
-//! SH025 is the actual admitted hull; unadmitted populations receive no substitute body.
+//! Each admitted hull is fixed at birth and retained by every scene receipt.
 mod admission;
+mod fleet;
 pub(crate) mod mule_validation;
+mod security;
 pub use mule_validation::{MuleActorSnapshot, MuleValidationRefusal};
 mod emp;
 pub(crate) use emp::{EmpResourceAction, EmpResourceEvent};
@@ -25,7 +27,7 @@ use crate::station::OriginalStationData;
 use crate::station_services::{CommodityId, MarketSite, StationMarkets};
 use std::sync::Arc;
 
-pub const MAX_TRAFFIC_ACTORS: usize = 4;
+pub const MAX_TRAFFIC_ACTORS: usize = 13;
 pub const MAX_TRAFFIC_SHOTS: usize = 128;
 const CAPITAL: u32 = 120_000;
 const PIRATE_RETREAT_ENERGY: u16 = 9500;
@@ -67,7 +69,7 @@ pub const POPULATIONS: [PopulationScope; 7] = [
     },
     PopulationScope {
         population: Population::Police,
-        gate: PopulationGate::RequiredHullUnavailable,
+        gate: PopulationGate::ImplementedSourceUnqualified,
         required_source: "StationPoliceSource: SH031",
     },
     PopulationScope {
@@ -114,7 +116,7 @@ impl NpcId {
         self.system
     }
     pub fn serial(self) -> u8 {
-        self.serial
+        self.slot()
     }
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -187,7 +189,7 @@ pub struct NpcPlayerHit {
     pub player_pose: RigidPose,
     pub point: Vec3,
     pub front: bool,
-    peers: [Option<(NpcId, RigidPose)>; MAX_TRAFFIC_ACTORS],
+    peers: Box<[Option<(NpcId, RigidPose)>; MAX_TRAFFIC_ACTORS]>,
     pub(crate) missiles: Arc<Vec<(crate::ProjectileId, RigidPose)>>,
 }
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -277,11 +279,7 @@ struct Actor {
 }
 impl Actor {
     fn population(self) -> Population {
-        if self.id.serial == 1 {
-            Population::Trader
-        } else {
-            Population::Pirate
-        }
+        self.id.population()
     }
     fn solid(self) -> bool {
         self.phase != NpcPhase::Complete
@@ -296,7 +294,7 @@ impl Actor {
         NpcSnapshot {
             id: self.id,
             population: self.population(),
-            hull_id: SH025_ID,
+            hull_id: self.id.hull(),
             pose: self.pose(),
             speed_units: self.speed,
             phase: self.phase,
@@ -313,7 +311,7 @@ impl Actor {
             cash_tenths: self.wallet,
             cargo: matches!(self.manifest_custody(), wreck::ManifestCustody::Aboard)
                 .then_some((self.manifest, self.units)),
-            wanted: if self.id.serial == 2 { 16 } else { 0 },
+            wanted: if self.id.slot() == 2 { 16 } else { 0 },
         }
     }
 }
@@ -351,8 +349,8 @@ pub(crate) struct PlayerBeamInput {
 pub(crate) struct State {
     enabled: bool,
     seed: u64,
-    clocks: [u64; 2],
-    actors: [Option<Actor>; MAX_TRAFFIC_ACTORS],
+    clocks: [u64; 3],
+    actors: Box<[Option<Actor>; MAX_TRAFFIC_ACTORS]>,
     shots: Arc<Vec<TrafficBeam>>,
     player_hits: Arc<Vec<NpcPlayerHit>>,
     missile_hits: Arc<Vec<NpcMissileHit>>,
@@ -363,8 +361,8 @@ impl Default for State {
         Self {
             enabled: false,
             seed: 0,
-            clocks: [0; 2],
-            actors: [None; MAX_TRAFFIC_ACTORS],
+            clocks: [0; 3],
+            actors: Box::new([None; MAX_TRAFFIC_ACTORS]),
             shots: Arc::new(Vec::new()),
             player_hits: Arc::new(Vec::new()),
             missile_hits: Arc::new(Vec::new()),
@@ -405,22 +403,29 @@ impl State {
                 .last()
                 .cloned()
                 .filter(|h| h.attacker.system == system),
-            verified_crimes: (self.shots.iter().filter(|s| s.victim.serial == 1).count()
+            verified_crimes: (self.shots.iter().filter(|s| s.victim.slot() == 1).count()
                 + self
                     .missile_hits
                     .iter()
-                    .filter(|h| h.victim.serial == 1)
+                    .filter(|h| h.victim.slot() == 1)
                     .count()) as u16,
             police_required_hull: self
-                .shots
+                .actors
                 .iter()
-                .any(|s| s.victim.serial == 1 && s.victim.system == system)
+                .flatten()
+                .any(|a| a.id.system == system && a.id.police())
                 .then_some("SH031")
                 .or_else(|| {
-                    self.missile_hits
+                    self.shots
                         .iter()
-                        .any(|h| h.victim.serial == 1 && h.victim.system == system)
+                        .any(|s| s.victim.slot() == 1 && s.victim.system == system)
                         .then_some("SH031")
+                        .or_else(|| {
+                            self.missile_hits
+                                .iter()
+                                .any(|h| h.victim.slot() == 1 && h.victim.system == system)
+                                .then_some("SH031")
+                        })
                 }),
             populations: POPULATIONS,
         })
@@ -459,7 +464,7 @@ impl State {
             .flatten()
             .filter(|a| a.id.system == system && a.solid() && Some(a.id) != except)
             .filter_map(|a| {
-                data.npc_geometry()
+                a.id.geometry(data)?
                     .player_beam_distance(a.pose(), origin, direction, range)
                     .ok()
                     .flatten()
@@ -486,7 +491,9 @@ impl State {
             .iter()
             .flatten()
             .filter(|a| a.id.system == system && a.solid())
-            .all(|a| segment_distance(before, after, a.position) > clearance + 1.0)
+            .all(|a| {
+                segment_distance(before, after, a.position) > clearance + a.id.extra_radius() + 1.0
+            })
     }
     pub(crate) fn drive_mass_locked(&self, system: SystemId, centre: Vec3, distance: f64) -> bool {
         self.actors.iter().flatten().any(|actor| {
@@ -505,6 +512,7 @@ fn system_index(system: SystemId) -> Option<usize> {
     match system {
         SystemId::AVENOR => Some(0),
         SystemId::RENAS => Some(1),
+        SystemId::LARERIA => Some(2),
         _ => None,
     }
 }

@@ -108,8 +108,9 @@ fn proof_budget_counts_distinct_missile_hits_without_raising_or_truncating_128()
     );
     // A corrupt over-budget collection is refused by the decoder before any candidate publication.
     let mut w = Writer::new();
-    w.bool(true);
+    w.u8(2);
     w.u64(12001);
+    w.u64(0);
     w.u64(0);
     w.u64(0);
     for _ in 0..MAX_TRAFFIC_ACTORS {

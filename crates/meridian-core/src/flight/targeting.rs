@@ -17,6 +17,8 @@ pub enum TargetIdentity {
     Work(WorkTargetId),
     Outlook(super::OutlookMarkerId),
     Survey(super::SurveyMarkerId),
+    Glass(crate::GlassBody),
+    GlassClock(crate::ClockId),
     Rescue(CombatIdentity, super::RescueBody),
 }
 
@@ -35,6 +37,8 @@ impl TargetIdentity {
             Self::Work(WorkTargetId::Wreck(id)) => format!("Wreck #{}", id.serial()),
             Self::Outlook(id) => id.label().into(),
             Self::Survey(id) => id.label().into(),
+            Self::Glass(id) => id.label().into(),
+            Self::GlassClock(id) => id.lineage.label().into(),
             Self::Rescue(_, body) => body.name().into(),
         }
     }
@@ -51,6 +55,8 @@ impl TargetIdentity {
             Self::Work(WorkTargetId::Wreck(id)) => (4, id.serial(), 0),
             Self::Outlook(id) => (5, id.ordinal(), 0),
             Self::Survey(id) => (6, id.ordinal, 0),
+            Self::Glass(id) => (9, id as u8, 0),
+            Self::GlassClock(id) => (8, id.lineage as u8, id.generation),
             Self::Rescue(_, body) => (7, body as u8, 0),
         }
     }
@@ -146,6 +152,8 @@ enum Candidate {
     Work(WorkTarget),
     Outlook(super::OutlookMarker),
     Survey(super::SurveyMarker),
+    Glass(crate::GlassBody, RigidPose),
+    GlassClock(crate::ClockBeacon),
     Rescue(CombatIdentity, super::RescueActor),
 }
 
@@ -158,6 +166,8 @@ impl Candidate {
             Self::Work(work) => TargetIdentity::Work(work.id),
             Self::Outlook(marker) => TargetIdentity::Outlook(marker.id),
             Self::Survey(marker) => TargetIdentity::Survey(marker.id),
+            Self::Glass(id, _) => TargetIdentity::Glass(id),
+            Self::GlassClock(marker) => TargetIdentity::GlassClock(marker.id),
             Self::Rescue(identity, actor) => TargetIdentity::Rescue(identity, actor.body),
         }
     }
@@ -170,6 +180,8 @@ impl Candidate {
             Self::Work(work) => work.position,
             Self::Outlook(marker) => marker.pose.position,
             Self::Survey(marker) => marker.pose.position,
+            Self::Glass(_, p) => p.position,
+            Self::GlassClock(marker) => marker.pose.position,
             Self::Rescue(_, actor) => actor.pose.position,
         }
     }
@@ -257,7 +269,11 @@ fn grouped(candidate: Candidate, visible: &[NpcId], work_visible: &[WorkTargetId
         Candidate::Station(..) => 2,
         Candidate::Work(work) if work_visible.contains(&work.id) => 0,
         Candidate::Work(_) => 1,
-        Candidate::Outlook(_) | Candidate::Survey(_) | Candidate::Rescue(..) => 1,
+        Candidate::Glass(..)
+        | Candidate::GlassClock(_)
+        | Candidate::Outlook(_)
+        | Candidate::Survey(_)
+        | Candidate::Rescue(..) => 1,
     }
 }
 
@@ -309,7 +325,17 @@ impl World {
             })
             .map(Candidate::Ship)
             .collect();
+        candidates.extend(
+            self.glass_bodies()
+                .into_iter()
+                .map(|(id, p)| Candidate::Glass(id, p)),
+        );
         candidates.extend(self.outlook_markers().into_iter().map(Candidate::Outlook));
+        candidates.extend(
+            self.glass_meridian_clocks()
+                .into_iter()
+                .map(Candidate::GlassClock),
+        );
         candidates.extend(self.survey_markers().into_iter().map(Candidate::Survey));
         if include_station && let Some(station) = self.state.station {
             candidates.push(Candidate::Station(
@@ -581,6 +607,8 @@ impl World {
             Candidate::Ship(ship) => ship.electrical_disabled,
             Candidate::Station(..)
             | Candidate::Recorder(..)
+            | Candidate::Glass(..)
+            | Candidate::GlassClock(_)
             | Candidate::Outlook(_)
             | Candidate::Survey(_)
             | Candidate::Rescue(..) => false,
@@ -830,6 +858,14 @@ impl World {
                 .map(|a| (fitted, Candidate::Rescue(origin, a)));
         }
         if self.targeting.scanner {
+            // Recheck the live feeder and its full issue and visit identity without
+            // rebuilding unrelated ship and wreck contacts on every flight tick.
+            if let TargetIdentity::Work(id @ WorkTargetId::Feeder(_)) = selected {
+                return self
+                    .feeder_work_contacts()
+                    .find(|work| work.id == id)
+                    .map(|work| (fitted, Candidate::Work(work)));
+            }
             if let TargetIdentity::Work(WorkTargetId::Asteroid(id)) = selected {
                 // Only a previously acquired automated mining job can follow ore after
                 // its parent disappears. A fresh scanner pass lists the fragment itself.
@@ -869,7 +905,10 @@ impl World {
     }
     pub(super) fn selected_orbital_target(&self) -> Option<TargetIdentity> {
         match self.targeting.selected? {
-            TargetIdentity::Outlook(_) | TargetIdentity::Survey(_) => {
+            TargetIdentity::Glass(_)
+            | TargetIdentity::GlassClock(_)
+            | TargetIdentity::Outlook(_)
+            | TargetIdentity::Survey(_) => {
                 self.current_target().map(|(_, target)| target.identity())
             }
             _ => None,
@@ -904,12 +943,12 @@ impl World {
         if self.targeting.scanner
             && let Candidate::Work(work) = candidate
         {
-            let fit = self.work_targeting_fit();
-            if !match work.id {
+            let supported = match work.id {
                 WorkTargetId::Feeder(_) => false,
-                WorkTargetId::Pell(_) | WorkTargetId::Wreck(_) => fit.salvage,
-                _ => fit.mining,
-            } {
+                WorkTargetId::Pell(_) | WorkTargetId::Wreck(_) => self.work_targeting_fit().salvage,
+                _ => self.work_targeting_fit().mining,
+            };
+            if !supported {
                 return None;
             }
         }
@@ -964,15 +1003,12 @@ impl World {
     }
 
     pub fn selected_disabled_salvage_target(&self) -> Option<NpcId> {
-        let candidate = self.current_target()?.1;
-        let id = match candidate {
-            Candidate::Ship(actor) => actor.id,
-            Candidate::Work(WorkTarget {
-                id: WorkTargetId::Wreck(id),
-                ..
-            }) => id,
+        let id = match self.targeting.selected? {
+            TargetIdentity::Ship(id) | TargetIdentity::Work(WorkTargetId::Wreck(id)) => id,
             _ => return None,
         };
+        // A stored ID alone does not establish that the selection is still live.
+        self.current_target()?;
         self.traffic_snapshot()?
             .actors
             .into_iter()
@@ -1211,6 +1247,33 @@ impl World {
             _ => None,
         };
         let (mode, guidance, pose, model, status, fields) = match candidate {
+            Candidate::Glass(id, pose) => (
+                TargetMode::Outlook,
+                id.label(),
+                pose,
+                Some(id.label()),
+                Some(if self.expedition_body().is_some() {
+                    "Expedition"
+                } else {
+                    "The Glass Meridian"
+                }),
+                vec![],
+            ),
+            Candidate::GlassClock(clock) => (
+                TargetMode::Outlook,
+                "Certified Glass Meridian clock",
+                clock.pose,
+                Some(clock.id.lineage.label()),
+                Some("Venn commission"),
+                if self.glass_clock_read(clock.id.lineage) {
+                    vec![("Reading", "Saved".into())]
+                } else {
+                    vec![(
+                        "Hold aim",
+                        format!("{:.1}/12 s", self.glass_clock_elapsed_ticks() as f64 / 60.0),
+                    )]
+                },
+            ),
             Candidate::Survey(marker) => {
                 let readings = self.survey_readings();
                 let mut fields = vec![("Readings", format!("{readings}/3"))];
@@ -1312,13 +1375,15 @@ impl World {
         let model = identified.then_some(match actor.hull_id {
             "SH025" => "Peregrine Mk V",
             "SH001" => "Mule",
-            _ => "Unidentified craft",
+            _ => actor.id.model_name().unwrap_or("Unidentified craft"),
         });
         let status = if actor.electrical_disabled {
             Some("EMP disabled")
         } else if identified {
             Some(if actor.population == Population::Pirate {
                 "Hostile"
+            } else if actor.population == Population::Police {
+                "Station police"
             } else {
                 "Neutral"
             })
@@ -1478,13 +1543,13 @@ fn ship_fields(
                 .map(|item| format!("{} {} {}", item.name, quantity, item.unit.symbol()))
         });
         let cargo = cargo.unwrap_or_else(|| {
-            if actor.hull_id == "SH025" && actor.population == Population::Pirate {
+            if actor.population == Population::Pirate {
                 "Empty".into()
             } else {
                 "Unknown".into()
             }
         });
-        let route = if actor.hull_id == "SH025" && actor.population == Population::Trader {
+        let route = if actor.population == Population::Trader {
             local_system.map(|name| format!("{name} (local/inferred)"))
         } else {
             None
@@ -1542,7 +1607,10 @@ mod tests {
     }
 
     fn fitted(tier: TargetingTier) -> World {
-        let mut world = World::new_commander(12005).unwrap();
+        fitted_seed(tier, 12005)
+    }
+    fn fitted_seed(tier: TargetingTier, seed: u64) -> World {
+        let mut world = World::new_commander(seed).unwrap();
         let review = world.review_xyzzy(XyzzyAction::Enter, 0).unwrap();
         world.prepare_xyzzy(review, 0).unwrap().commit();
         if tier != TargetingTier::Military {
@@ -1588,6 +1656,33 @@ mod tests {
             world.step(FlightInput::default()).unwrap();
         }
         panic!("real local trader did not appear");
+    }
+
+    #[test]
+    fn fleet_identification_replays_catalogue_traffic_without_the_mule() {
+        let mut world = fitted_seed(TargetingTier::Identification, 12004);
+        let actor = actual_ship(&mut world);
+        assert_ne!(actor.hull_id, "SH025");
+        assert!(actor.traffic_triangles().is_some());
+        assert!(
+            world
+                .cycle_targeting(world.snapshot().tick, viewport(vec![actor.id]))
+                .unwrap()
+        );
+        for _ in 0..900 {
+            if let Some(record) = world
+                .prepare_visible_ship(actor.id, world.snapshot().tick)
+                .unwrap()
+            {
+                let bytes = record.publish_with(|b| Ok::<_, ()>(b.to_vec())).unwrap();
+                let resumed = World::from_save_bytes(&bytes).unwrap();
+                assert_eq!(resumed.identified_ship_count(), 1);
+                assert_eq!(resumed.credits_tenths(), world.credits_tenths());
+                return;
+            }
+            world.step(FlightInput::default()).unwrap();
+        }
+        panic!("Unable to observe {}", actor.hull_id);
     }
 
     #[test]
@@ -2062,6 +2157,30 @@ mod tests {
             .unwrap();
         assert!(world.automatic_work_status().is_none());
         assert!(world.selected_work_target().is_none());
+    }
+
+    #[test]
+    fn selected_feeders_match_live_scanner_contacts_and_cannot_authorise_salvage() {
+        let mut world = World::from_save_bytes(include_bytes!(
+            "../../../../integration/g11-external-isolation/renas-primary-approach.meridian"
+        ))
+        .unwrap();
+        let mut roles = Vec::new();
+        for (id, position) in world.scanner_targets() {
+            let tick = world.snapshot().tick;
+            assert!(world.cycle_scanner_target(tick, [1280, 720]).unwrap());
+            if let TargetIdentity::Work(WorkTargetId::Feeder(feeder)) = id {
+                let selected = world.selected_work_target().unwrap();
+                assert_eq!(selected.id, WorkTargetId::Feeder(feeder));
+                assert_eq!(selected.position, position);
+                assert_eq!(selected.role, WorkTargetRole::IsolationContact);
+                assert_eq!(world.selected_disabled_salvage_target(), None);
+                roles.push(feeder.role);
+            }
+        }
+        assert_eq!(roles.len(), 2);
+        assert!(roles.contains(&crate::Feeder::Primary));
+        assert!(roles.contains(&crate::Feeder::Reserve));
     }
 
     #[test]

@@ -1,0 +1,1772 @@
+{
+  "base": "df0f3b25dcf9bf0ee1f180bae12e2d7cacff9e5d",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "70579fe940824fc8a699a74c5c1c0d699da070abd08253456225f9bf8dd3307c",
+      "afterSHA256": "101d3c1829e493327a7db720dff8d83a329431b1b888ad95214d657899ff3b27",
+      "hunks": [
+        {
+          "offset": 427,
+          "before": "",
+          "after": "mod fleet;\n"
+        },
+        {
+          "offset": 490,
+          "before": "",
+          "after": "pub use fleet::FleetAccess;\n"
+        },
+        {
+          "offset": 5173,
+          "before": "",
+          "after": "mod outer;\npub use outer::{CampaignReview, ExpeditionPort};\n"
+        },
+        {
+          "offset": 5522,
+          "before": "",
+          "after": "pub use glass_meridian::case::{GlassDesk, GlassReview, LedgerRelease, scene::GlassBody};\npub use glass_meridian::clocks::{ClockBeacon, ClockId, ClockLineage};\n"
+        },
+        {
+          "offset": 6304,
+          "before": "    CustodianFuelPurchase, InductionAction, InductionReview,\n",
+          "after": "    CharterPolicy, CustodianFuelPurchase, ExchangeAction, InductionAction, InductionReview,\n    Operator,\n"
+        },
+        {
+          "offset": 10519,
+          "before": "",
+          "after": "    outer: Box<outer::Log>,\n    glass_case: Box<glass_meridian::case::Case>,\n    glass_hits: glass_meridian::clocks::impacts::Hits,\n    glass_readings: Box<glass_meridian::clocks::readings::Readings>,\n"
+        },
+        {
+          "offset": 13752,
+          "before": "",
+          "after": "            outer: Default::default(),\n            glass_case: Default::default(),\n            glass_hits: Default::default(),\n            glass_readings: Default::default(),\n"
+        },
+        {
+          "offset": 18034,
+          "before": "        world.navigation_catalogue = Some(OriginalNavigation::bundled()?);\n",
+          "after": "        world.navigation_catalogue = Some(OriginalNavigation::world()?);\n"
+        },
+        {
+          "offset": 22284,
+          "before": "",
+          "after": "        if target.galaxy != origin.galaxy\n            && (!self.galactic_drive_ready() || target != origin.next_galaxy())\n        {\n            return Err(NavigationError::UnknownSystem);\n        }\n        if target.galaxy != origin.galaxy && self.navigation_trade.carries_lesson() {\n            return Err(NavigationError::TradeLessonAboard);\n        }\n"
+        },
+        {
+          "offset": 31574,
+          "before": "",
+          "after": "        let utility_start = self.enron_sample();\n"
+        },
+        {
+          "offset": 31937,
+          "before": "",
+          "after": "        let clock = self.glass_clock_opening();\n        let face = self.glass_open();\n"
+        },
+        {
+          "offset": 32522,
+          "before": "",
+          "after": "            self.advance_enron(utility_start);\n"
+        },
+        {
+          "offset": 33320,
+          "before": "",
+          "after": "            self.advance_glass_clock(clock);\n            self.advance_glass(face, input);\n            self.advance_escort();\n"
+        },
+        {
+          "offset": 37684,
+          "before": "        if self.navigation.is_some_and(|nav| {\n            self.induction_actor_blocks_motion(\n                nav.snapshot(0).system,\n                tick,\n                data,\n                before,\n                after,\n                angular_travel,\n            )\n        }) {\n",
+          "after": "        if self.glass_blocks_motion(None, data, before, after, angular_travel)\n            || self.navigation.is_some_and(|nav| {\n                self.induction_actor_blocks_motion(\n                    nav.snapshot(0).system,\n                    tick,\n                    data,\n                    before,\n                    after,\n                    angular_travel,\n                )\n            })\n        {\n"
+        },
+        {
+          "offset": 56297,
+          "before": "        self.observe_enlirin_ark();\n        self.advance_ark_drive();\n        self.advance_ark_opening();\n        self.advance_ark_motion();\n        self.try_ark_arrival();\n        self.advance_ark_berth();\n        self.try_ark_fuel_purchase();\n        self.try_ark_relaunch();\n        self.advance_ark_egress();\n",
+          "after": "        if !self.wayfarer_ark_destroyed() {\n            self.observe_enlirin_ark();\n            self.advance_ark_drive();\n            self.advance_ark_opening();\n            self.advance_ark_motion();\n            self.try_ark_arrival();\n            self.advance_ark_berth();\n            self.try_ark_fuel_purchase();\n            self.try_ark_relaunch();\n            self.advance_ark_egress();\n        }\n"
+        },
+        {
+          "offset": 56742,
+          "before": "        self.sample_cevilis_recorder(motion);\n        self.advance_rescue_flight();\n",
+          "after": "        if !self.wayfarer_launch_lost() {\n            self.sample_cevilis_recorder(motion);\n            self.advance_rescue_flight();\n        }\n"
+        },
+        {
+          "offset": 58051,
+          "before": "",
+          "after": "            if self\n                .jump_journal\n                .crossings()\n                .last()\n                .is_some_and(|(_, _, revision, _)| {\n                    self.commander_account\n                        .as_ref()\n                        .is_some_and(|a| a.revision() == revision)\n                })\n            {\n                self.commander_account\n                    .as_mut()\n                    .ok_or(StepError::NonFiniteState)?\n                    .restore_galactic_tank();\n            }\n"
+        }
+      ]
+    },
+    "flight/combat.rs": {
+      "beforeSHA256": "e65045bceb76a3727a18391726147ba441124ffab6df2a596a4e04e492f6c2c7",
+      "afterSHA256": "712943479daf931203962543f93db7730dc2c083b074927eaf15e015d216bbbf",
+      "hunks": [
+        {
+          "offset": 28186,
+          "before": "",
+          "after": "impl State {\n    pub(super) fn station_attacked(&self, system: SystemId) -> bool {\n        station_index(system).is_some_and(|i| self.windows[i].is_some())\n    }\n}\n"
+        }
+      ]
+    },
+    "flight/combat/tests.rs": {
+      "beforeSHA256": "6b3fd2a23e797d6b2a8f8afb06e009e95bef2235db6e4e961c31d71ce097d2df",
+      "afterSHA256": "56b3f494ec6b63ff3971a51be27d4bac9fb332b2f7e123e7e4916ed25e1e8cd4",
+      "hunks": [
+        {
+          "offset": 1554,
+          "before": "",
+          "after": "}\n#[test]\nfn station_police_launch_on_damage_and_return_fire_after_continue() {\n    let mut world = new_flight(1401);\n    assert!(\n        world\n            .traffic_snapshot()\n            .unwrap()\n            .actors\n            .iter()\n            .all(|a| a.hull_id != \"SH031\")\n    );\n    assert!(matches!(\n        shoot(&mut world).contact,\n        PulseContact::StationBlocked { .. }\n    ));\n    let mut world = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();\n    for _ in 0..1800 {\n        step(&mut world, 1);\n        let scene = world.traffic_snapshot().unwrap();\n        if let Some(ref hit) = scene.last_player_hit {\n            let kite = scene.actors.iter().find(|a| a.id == hit.attacker).unwrap();\n            assert_eq!(kite.hull_id, \"SH031\");\n            assert_eq!(kite.population, crate::traffic::Population::Police);\n            let cold = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();\n            assert_eq!(cold.traffic_snapshot(), Some(scene));\n            return;\n        }\n    }\n    panic!(\n        \"No response at {:?}, {:?}\",\n        world.snapshot().position,\n        world.traffic_snapshot().unwrap().actors\n    );\n}\n#[test]\nfn station_police_accelerate_through_the_bay_before_turning_and_closing() {\n    use crate::traffic::NpcPhase;\n    let mut w = new_flight(1401);\n    let port = w.station_port().unwrap().center();\n    let ship_z = f64::from(w.snapshot().position[2]);\n    assert!(matches!(\n        shoot(&mut w).contact,\n        PulseContact::StationBlocked { .. }\n    ));\n    let mut prior = None;\n    let mut cleared = false;\n    for tick in 1..=420 {\n        step(&mut w, 1);\n        let scene = w.traffic_snapshot().unwrap();\n        let fighter = scene.actors.iter().find(|a| a.hull_id == \"SH031\").unwrap();\n        let pos = fighter.pose.position;\n        if tick == 1 {\n            assert!(pos.z < port.z && (0.0..0.16).contains(&fighter.speed_units));\n            w = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();\n            assert_eq!(w.traffic_snapshot().as_ref(), Some(&scene));\n        }\n        if fighter.phase == NpcPhase::Departing {\n            assert!(!cleared && scene.last_player_hit.is_none());\n            assert_eq!((pos.x, pos.y), (port.x, port.y));\n            if let Some((z, speed)) = prior {\n                assert!(pos.z > z && fighter.speed_units > speed);\n            }\n            prior = Some((pos.z, fighter.speed_units));\n        } else if !cleared {\n            assert_eq!(fighter.phase, NpcPhase::Hunting);\n            assert!(pos.z > port.z + 100.0 && fighter.speed_units > 10.0);\n            cleared = true;\n        } else if (pos.z - ship_z).hypot(pos.x) < 450.0 && scene.last_player_hit.is_some() {\n            return;\n        }\n    }\n    panic!(\"Patrol failed to close on the attacker after leaving the bay\");\n}\n\n#[test]\nfn defensive_acceptance_adds_one_reinforcement_and_the_pair_survives_reload() {\n    let mut w = World::new_commander(1401).unwrap();\n    let tick = w.snapshot().tick;\n    let review = w\n        .review_defensive(crate::DefensiveAction::Accept, tick)\n        .unwrap();\n    assert!(!w.fleet_access().contains(\"SH041\"));\n    w.prepare_defensive(review, tick).unwrap().commit();\n    assert!(w.fleet_access().contains(\"SH041\") && w.fleet_access().contains(\"SH030\"));\n    launch(&mut w);\n    aim_station(&mut w);\n    assert!(matches!(\n        shoot(&mut w).contact,\n        PulseContact::StationBlocked { .. }\n    ));\n    step(&mut w, 20);\n    assert_eq!(\n        w.traffic_snapshot()\n            .unwrap()\n            .actors\n            .iter()\n            .filter(|a| a.population == crate::traffic::Population::Police)\n            .count(),\n        1\n    );\n    step(&mut w, 70);\n    let scene = w.traffic_snapshot().unwrap();\n    let patrol: Vec<_> = scene\n        .actors\n        .iter()\n        .filter(|a| a.population == crate::traffic::Population::Police)\n        .collect();\n    assert_eq!(patrol.len(), 2);\n    assert_eq!(patrol[0].hull_id, \"SH031\");\n    assert!(matches!(patrol[1].hull_id, \"SH030\" | \"SH041\"));\n    assert_ne!(patrol[0].pose, patrol[1].pose);\n    let cold = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();\n    assert_eq!(cold.traffic_snapshot(), Some(scene));\n"
+        }
+      ]
+    },
+    "flight/damage.rs": {
+      "beforeSHA256": "a2a4556bf818d7e731671e945d93800b5c9a3c1a170a62f1ce63bebd5d659d15",
+      "afterSHA256": "8290e9a03c806d0aabdc2b2a36eb11f431e864069010d35d0a028b0720c51e2b",
+      "hunks": [
+        {
+          "offset": 37084,
+          "before": "",
+          "after": "        for hit in self.world.glass_hits.iter() {\n            if self.spend(hit.emission)?.clock != hit.physical() {\n                return Err(INVALID);\n            }\n        }\n"
+        },
+        {
+          "offset": 37726,
+          "before": "",
+          "after": "            .chain(self.world.induction_laser_receipts())\n            .chain(self.world.glass_case.laser_receipts())\n            .chain(\n                self.world\n                    .glass_hits\n                    .iter()\n                    .map(|h| (h.tick(), h.facing, h.emission, h.weapon)),\n            )\n"
+        }
+      ]
+    },
+    "flight/damage/capacity.rs": {
+      "beforeSHA256": "7ec1a2af2e176fd69686f28b9d8e08c2c514aa9e5a0b5fca5e9fc2cac872bf0c",
+      "afterSHA256": "6f5385f4b53a772f44ae2f04ab206b38f311fc4015c9a485914e83f0c49c99c3",
+      "hunks": [
+        {
+          "offset": 2012,
+          "before": "                n.checked_add(self.pending_arrival_reserve_for(\n",
+          "after": "                n.checked_add(self.arrival_budget(\n"
+        },
+        {
+          "offset": 2195,
+          "before": "",
+          "after": "                    traffic,\n                    combat,\n"
+        },
+        {
+          "offset": 6424,
+          "before": "                n.checked_add(self.pending_arrival_reserve_for(\n",
+          "after": "                n.checked_add(self.arrival_budget(\n"
+        },
+        {
+          "offset": 6600,
+          "before": "",
+          "after": "                    traffic,\n                    &prepared.combat,\n"
+        }
+      ]
+    },
+    "flight/emp/scene.rs": {
+      "beforeSHA256": "0a2b0eb5a97cbbc99bdc7085e19e5956a30ae917742f1a4afdc18b0bf0e99cbe",
+      "afterSHA256": "a861b8290475d31f1a24fec72d6607c5cfe2b36870b0b9aabab7b8f41aec8371",
+      "hunks": [
+        {
+          "offset": 2646,
+          "before": "            if let Some(distance) = data\n                .npc_geometry()\n",
+          "after": "            if let Some(distance) = body\n                .id\n                .geometry(data)\n                .ok_or(EmpError::InvalidContact)?\n"
+        }
+      ]
+    },
+    "flight/emp/tests.rs": {
+      "beforeSHA256": "a56efca27093ba62c52a1f61ede86b429e39a65ada6aefbdad4c225bc4a1c022",
+      "afterSHA256": "bffe7bdcd00e9fe6739704dd6e899d5c6be2c4657c33ac7861d277a8986eef61",
+      "hunks": [
+        {
+          "offset": 24194,
+          "before": "",
+          "after": "        glass_readings: w.glass_readings.clone(),\n        outer: w.outer.clone(),\n        glass_case: w.glass_case.clone(),\n        glass_hits: w.glass_hits.clone(),\n"
+        }
+      ]
+    },
+    "flight/flight_reception.rs": {
+      "beforeSHA256": "b8e2d597fee1bfccf4a490cc292ec94f7537d534be15d362226bded2bc49954b",
+      "afterSHA256": "eed3d4ef156b6d1281af86adb11e6f7dbc778a49f63c6ad5b523da1ab3b44e2e",
+      "hunks": [
+        {
+          "offset": 3498,
+          "before": "    flight: Snapshot,\n    visit: u64,\n    physical_tick: u64,\n",
+          "after": "    pub(super) flight: Snapshot,\n    pub(super) visit: u64,\n    pub(super) physical_tick: u64,\n"
+        },
+        {
+          "offset": 7428,
+          "before": "",
+          "after": "            self.cancel_enron_work();\n            self.cancel_glass_work();\n"
+        },
+        {
+          "offset": 10256,
+          "before": "",
+          "after": "                + usize::from(self.c08.losses.reserve())\n"
+        }
+      ]
+    },
+    "flight/flight_reception/persistence.rs": {
+      "beforeSHA256": "ddfe7388812a09e298642b0f6eb25306225d925e7562d6d8aea33db7caab375e",
+      "afterSHA256": "00e7466c8a437e151fe5a6934cb5e1655ecc2096d7774012aa821df469fd18b2",
+      "hunks": [
+        {
+          "offset": 10763,
+          "before": "    fn encode(self, w: &mut Writer, version: u16) {\n",
+          "after": "    pub(in crate::flight) fn encode(self, w: &mut Writer, version: u16) {\n"
+        },
+        {
+          "offset": 11332,
+          "before": "    fn decode(r: &mut Reader<'_>, version: u16) -> Result<Self, SaveError> {\n",
+          "after": "    pub(in crate::flight) fn decode(r: &mut Reader<'_>, version: u16) -> Result<Self, SaveError> {\n"
+        }
+      ]
+    },
+    "flight/flight_reception/sight.rs": {
+      "beforeSHA256": "228048c1762842735644b713e5029f3e7b176fd1f9790612361e7c62ed09f3a2",
+      "afterSHA256": "2ee0f9b1ce64ed42e0d14d5257d65c89aab3226e5c9034b6b84aaa54c53a4a5b",
+      "hunks": [
+        {
+          "offset": 257,
+          "before": "    pub(super) fn flight_reception_sample(&self, visit: u64) -> Option<Sample> {\n",
+          "after": "    pub(in crate::flight) fn flight_reception_sample(&self, visit: u64) -> Option<Sample> {\n"
+        },
+        {
+          "offset": 2096,
+          "before": "",
+          "after": "        self.sample_missiles_clear(sample, ray, limit)\n            && !lessons(self.practice, &self.practice_history).any(|lesson| {\n                lesson.flight_sight_blocked(\n                    sample.flight.tick,\n                    sample.visit,\n                    ray,\n                    sample.range(),\n                    station,\n                )\n            })\n    }\n    pub(in crate::flight) fn sample_missiles_clear(\n        &self,\n        sample: Sample,\n        ray: RigidPose,\n        limit: f64,\n    ) -> bool {\n"
+        },
+        {
+          "offset": 2919,
+          "before": "        !lessons(self.practice, &self.practice_history).any(|lesson| {\n            lesson.flight_sight_blocked(\n                sample.flight.tick,\n                sample.visit,\n                ray,\n                sample.range(),\n                station,\n            )\n        })\n",
+          "after": "        true\n"
+        },
+        {
+          "offset": 2938,
+          "before": "    pub(super) fn flight_sample_bodies_valid(&self, sample: Sample, end_boundary: bool) -> bool {\n",
+          "after": "    pub(in crate::flight) fn flight_sample_bodies_valid(\n        &self,\n        sample: Sample,\n        end_boundary: bool,\n    ) -> bool {\n"
+        }
+      ]
+    },
+    "flight/missiles/npc.rs": {
+      "beforeSHA256": "f946d288bbbf0464d9691b67b10a97ec2aaf58261a8b750479b556d48ca9f39f",
+      "afterSHA256": "e59624d73cd859ef11dedffa32442bf95d4649c9e7d65a3564265117a0587c69",
+      "hunks": [
+        {
+          "offset": 2873,
+          "before": "        self.station_data\n            .as_ref()\n            .ok_or(StepError::NonFiniteState)?\n            .npc_geometry()\n            .player_missile_aimpoint(body.pose, origin)\n            .map(Some)\n            .map_err(|_| StepError::NonFiniteState)\n",
+          "after": "        id.geometry(\n            self.station_data\n                .as_ref()\n                .ok_or(StepError::NonFiniteState)?,\n        )\n        .ok_or(StepError::NonFiniteState)?\n        .player_missile_aimpoint(body.pose, origin)\n        .map(Some)\n        .map_err(|_| StepError::NonFiniteState)\n"
+        },
+        {
+          "offset": 14698,
+          "before": "        let aimpoint = data\n            .npc_geometry()\n",
+          "after": "        let aimpoint = id\n            .geometry(data)\n            .ok_or(INVALID)?\n"
+        }
+      ]
+    },
+    "flight/modular.rs": {
+      "beforeSHA256": "d824010b6d30d670d32b2e191a5d359a5965fa05c7b9c0c9983fe7fa47623a79",
+      "afterSHA256": "2b1c6d4481353be8f70a8fd238cef46da5843f062624043c2cd8047d1dd483a8",
+      "hunks": [
+        {
+          "offset": 801,
+          "before": "mod laser_slots;\n",
+          "after": "pub(super) mod laser_slots;\n"
+        },
+        {
+          "offset": 53650,
+          "before": "",
+          "after": "    pub(super) fn fleet_records(&self) -> std::collections::BTreeSet<&'static str> {\n        self.events\n            .iter()\n            .filter_map(|e| match e.action {\n                ModuleAction::Dispatch(DispatchAction::Collect(_)) => Some(\"G01\"),\n                ModuleAction::Bonded(BondedAction::Accept(_)) => Some(\"G03\"),\n                ModuleAction::Passenger(PassengerAction::Board) => Some(\"G04\"),\n                ModuleAction::OrbitalOutlook(PassengerAction::Board) => Some(\"G05\"),\n                ModuleAction::Rescue(RescueAction::Accept) => Some(\"G08\"),\n                ModuleAction::OrbitalEvacuation(PassengerAction::Board) => Some(\"G14\"),\n                _ => None,\n            })\n            .collect()\n    }\n\n"
+        },
+        {
+          "offset": 80308,
+          "before": "",
+          "after": "    }\n    pub(super) fn outer_scanner(&self, owner: u64, tick: u64, visit: u64) -> Option<OwnedModule> {\n        self.ledger_at(owner, tick, visit)?\n            .fitted(ModuleSlot::Targeting)\n"
+        }
+      ]
+    },
+    "flight/navigation_trade.rs": {
+      "beforeSHA256": "d8d7127efe86279d5a8024af83e6e3b9ae8745bd4a28624f9d95fbbec3aa1106",
+      "afterSHA256": "8d02dee5bc315b028c4406152e9357f621d5e4cd4e2a3c5bb7736b1acd811df8",
+      "hunks": [
+        {
+          "offset": 414,
+          "before": "",
+          "after": "pub(super) use persistence::stock_at;\n"
+        },
+        {
+          "offset": 9940,
+          "before": "",
+          "after": "    pub(super) fn carries_lesson(&self) -> bool {\n        self.active().is_some_and(|a| a.buy.is_some())\n    }\n"
+        }
+      ]
+    },
+    "flight/navigation_trade/persistence.rs": {
+      "beforeSHA256": "f92d07fb3f53a0f37aa67e0f0705e5f24243653eab1b345fb877f4bd84f30570",
+      "afterSHA256": "79472678681b5eb6aa8ddb8a80b07d2c8beab23e7d49e8471bcb298227b368bb",
+      "hunks": [
+        {
+          "offset": 23841,
+          "before": "fn stock_at(\n",
+          "after": "pub(in crate::flight) fn stock_at(\n"
+        }
+      ]
+    },
+    "flight/persistence.rs": {
+      "beforeSHA256": "a02ccd78e11b29b38efecadc6cb224d2bd184c4a7433a0f0dc53fa2da780f46f",
+      "afterSHA256": "537ce0f37d4ab72513ae65ff654db0a5f0deac2996a5953200970aa436cc5eeb",
+      "hunks": [
+        {
+          "offset": 478,
+          "before": "    MAX_SAVE_BYTES, MAX_SAVE_FILE_BYTES, MAX_SOLAR_HISTORY_BYTES, Reader, SAVE_VERSION, SaveError,\n    Writer, checksum,\n",
+          "after": "    MAX_ESCORT_HISTORY_BYTES, MAX_SAVE_BYTES, MAX_SAVE_FILE_BYTES, MAX_SOLAR_HISTORY_BYTES, Reader,\n    SAVE_VERSION, SaveError, Writer, checksum,\n"
+        },
+        {
+          "offset": 697,
+          "before": "",
+          "after": "const INDUCTION_EXCHANGE: &[u8; 8] = b\"MERIND21\";\n"
+        },
+        {
+          "offset": 1706,
+          "before": "",
+          "after": "const INDUCTION_DAMAGE: &[u8; 8] = b\"MERIND22\";\n"
+        },
+        {
+          "offset": 2226,
+          "before": "",
+          "after": "    Exchange,\n    Damage,\n"
+        },
+        {
+          "offset": 2402,
+          "before": "",
+          "after": "        INDUCTION_DAMAGE => InductionStage::Damage,\n"
+        },
+        {
+          "offset": 3447,
+          "before": "",
+          "after": "        INDUCTION_EXCHANGE => InductionStage::Exchange,\n"
+        },
+        {
+          "offset": 4148,
+          "before": "",
+          "after": "const CASE_EXTENSION: &[u8; 8] = b\"MC01ARC1\";\nconst CLOCK_EXTENSION: &[u8; 8] = b\"MC01CLK2\";\n"
+        },
+        {
+          "offset": 4934,
+          "before": "",
+          "after": "const ESCORT_EXTENSION: &[u8; 8] = b\"MERWAY01\";\n"
+        },
+        {
+          "offset": 7869,
+          "before": "",
+          "after": "    checksum(&bytes)\n}\nfn escort_content_fingerprint(has_solar: bool) -> u64 {\n    let mut bytes = solar_content_fingerprint(has_solar).to_le_bytes().to_vec();\n    bytes.extend(ESCORT_EXTENSION);\n"
+        },
+        {
+          "offset": 11778,
+          "before": "    has_glass: bool,\n",
+          "after": "    glass_tag: Option<[u8; 8]>,\n"
+        },
+        {
+          "offset": 11962,
+          "before": "",
+          "after": "    escort_expected: bool,\n"
+        },
+        {
+          "offset": 12141,
+          "before": "",
+          "after": "    escort_expected: bool,\n"
+        },
+        {
+          "offset": 12429,
+          "before": "",
+          "after": "        escort_content_fingerprint(false),\n        escort_content_fingerprint(true),\n"
+        },
+        {
+          "offset": 12994,
+          "before": "",
+          "after": "        escort_content_fingerprint(false),\n        escort_content_fingerprint(true),\n"
+        },
+        {
+          "offset": 13461,
+          "before": "    let solar_expected = if fingerprint == solar_content_fingerprint(true) {\n",
+          "after": "    let escort_expected = [\n        escort_content_fingerprint(false),\n        escort_content_fingerprint(true),\n    ]\n    .contains(&fingerprint);\n    let solar_expected = if escort_expected {\n        Some(fingerprint == escort_content_fingerprint(true))\n    } else if fingerprint == solar_content_fingerprint(true) {\n"
+        },
+        {
+          "offset": 14146,
+          "before": "",
+          "after": "        escort_expected,\n"
+        },
+        {
+          "offset": 16079,
+          "before": "    let has_glass = fingerprint.to_le_bytes() == *GLASS_EXTENSION;\n",
+          "after": "    let tag = fingerprint.to_le_bytes();\n    let has_glass = tag == *GLASS_EXTENSION || tag == *CLOCK_EXTENSION || tag == *CASE_EXTENSION;\n    let glass_tag = has_glass.then_some(tag);\n"
+        },
+        {
+          "offset": 16728,
+          "before": "",
+          "after": "        escort_expected,\n"
+        },
+        {
+          "offset": 16799,
+          "before": "    let (base_end, solar_end) = if solar_expected == Some(true) {\n",
+          "after": "    let (base_end, solar_end) = if escort_expected || solar_expected == Some(true) {\n"
+        },
+        {
+          "offset": 17113,
+          "before": "            || solar_end - base_end + 4 > MAX_SOLAR_HISTORY_BYTES\n",
+          "after": "            || solar_end - base_end + 4\n                > MAX_SOLAR_HISTORY_BYTES * usize::from(solar_expected == Some(true))\n                    + MAX_ESCORT_HISTORY_BYTES * usize::from(escort_expected)\n"
+        },
+        {
+          "offset": 17790,
+          "before": "        has_glass,\n",
+          "after": "        glass_tag,\n"
+        },
+        {
+          "offset": 17952,
+          "before": "",
+          "after": "        escort_expected,\n"
+        },
+        {
+          "offset": 20452,
+          "before": "",
+          "after": "    fn glass_save_tag(&self) -> &'static [u8; 8] {\n        if self.glass_case.has_evidence() {\n            CASE_EXTENSION\n        } else if self.glass_hits.is_empty() && self.glass_readings.is_empty() {\n            GLASS_EXTENSION\n        } else {\n            CLOCK_EXTENSION\n        }\n    }\n"
+        },
+        {
+          "offset": 22070,
+          "before": "",
+          "after": "        self.arrival_budget(\n            navigation,\n            ecm,\n            mining,\n            missiles,\n            &self.traffic,\n            &self.combat,\n        )\n    }\n\n    pub(super) fn arrival_budget(\n        &self,\n        navigation: Option<NavigationState>,\n        ecm: &super::ecm::State,\n        mining: &crate::mining::State,\n        missiles: &super::missiles::State,\n        projected: &crate::traffic::State,\n        combat: &combat::State,\n    ) -> usize {\n"
+        },
+        {
+          "offset": 22651,
+          "before": "        let Some(travel) = nav.travel else { return 0 };\n",
+          "after": "        // Keep the space after arrival until activity expands the codec.\n        let local = if nav.system == crate::navigation::SystemId::LARERIA {\n            projected\n                .lareria_growth(self.traffic_offence(combat, crate::navigation::SystemId::LARERIA))\n        } else {\n            0\n        };\n        let Some(travel) = nav.travel else {\n            return local;\n        };\n        let traffic = if travel.destination == crate::navigation::SystemId::LARERIA {\n            projected\n                .lareria_growth(self.traffic_offence(combat, crate::navigation::SystemId::LARERIA))\n        } else {\n            0\n        };\n"
+        },
+        {
+          "offset": 23924,
+          "before": "",
+          "after": "            + traffic\n"
+        },
+        {
+          "offset": 24034,
+          "before": "        receipts.saturating_sub(\n            NavigationState::PENDING_PAYLOAD_BYTES + missiles.locked_payload_bytes(),\n        )\n",
+          "after": "        local\n            + receipts.saturating_sub(\n                NavigationState::PENDING_PAYLOAD_BYTES + missiles.locked_payload_bytes(),\n            )\n"
+        },
+        {
+          "offset": 31847,
+          "before": "",
+          "after": "    // Bound every automatic escort sample independently of older ordinary\n    // saves and the pre-existing solar history limit.\n    pub(super) fn escort_budget(&self) -> usize {\n        let extra = self.outer.track_bytes() + self.outer.escort_reserve();\n        if extra == 0 {\n            0\n        } else {\n            extra + ESCORT_EXTENSION.len() + 6 + 4\n        }\n    }\n"
+        },
+        {
+          "offset": 32319,
+          "before": "        if self.solar.encoded_len() > limit {\n",
+          "after": "        if self.solar.encoded_len() > limit || self.escort_budget() > MAX_ESCORT_HISTORY_BYTES {\n"
+        },
+        {
+          "offset": 32471,
+          "before": "        if !self.solar.is_empty() {\n",
+          "after": "        if !self.solar.is_empty() || self.outer.track_bytes() != 0 {\n"
+        },
+        {
+          "offset": 32631,
+          "before": "            w.bytes.extend(SOLAR_EXTENSION);\n            self.solar.encode(w)?;\n",
+          "after": "            if self.outer.track_bytes() != 0 {\n                w.bytes.extend(ESCORT_EXTENSION);\n                self.outer.encode_tracks(w);\n            }\n            if !self.solar.is_empty() {\n                w.bytes.extend(SOLAR_EXTENSION);\n                self.solar.encode(w)?;\n            }\n"
+        },
+        {
+          "offset": 34873,
+          "before": "",
+          "after": "        self.outer.encode(&mut w);\n"
+        },
+        {
+          "offset": 34959,
+          "before": "        self.encode_charter_extensions(&mut w, paired);\n",
+          "after": "        self.encode_charter_extensions(&mut w, paired)?;\n"
+        },
+        {
+          "offset": 35337,
+          "before": "    fn encode_saved_header(&self, w: &mut Writer, paired: bool) {\n        let induction_stage = [\n",
+          "after": "    fn induction_tag(&self) -> &'static [u8; 8] {\n        [\n            (self.c08.exchange.started(), INDUCTION_EXCHANGE),\n"
+        },
+        {
+          "offset": 36868,
+          "before": "        .unwrap_or(MAGIC);\n",
+          "after": "        .unwrap_or(MAGIC)\n    }\n    fn encode_saved_header(&self, w: &mut Writer, paired: bool) {\n        let induction_stage = if self.c08.losses.started() {\n            INDUCTION_DAMAGE\n        } else {\n            self.induction_tag()\n        };\n"
+        },
+        {
+          "offset": 37867,
+          "before": "            w.bytes.extend(GLASS_EXTENSION);\n",
+          "after": "            w.bytes.extend(self.glass_save_tag());\n"
+        },
+        {
+          "offset": 38027,
+          "before": "        let base_fingerprint = if self.solar.legacy_header() {\n",
+          "after": "        let base_fingerprint = if self.outer.track_bytes() != 0 {\n            escort_content_fingerprint(!self.solar.is_empty())\n        } else if self.solar.legacy_header() {\n"
+        },
+        {
+          "offset": 39309,
+          "before": "    fn encode_charter_extensions(&self, w: &mut Writer, paired: bool) {\n",
+          "after": "    fn encode_charter_extensions(&self, w: &mut Writer, paired: bool) -> Result<(), SaveError> {\n"
+        },
+        {
+          "offset": 39922,
+          "before": "            w.bytes.extend(GLASS_EXTENSION);\n",
+          "after": "            w.bytes.extend(self.glass_save_tag());\n"
+        },
+        {
+          "offset": 40007,
+          "before": "",
+          "after": "            if self.glass_save_tag() != GLASS_EXTENSION {\n                self.glass_hits.encode(w);\n                self.glass_readings.encode(w);\n                if self.glass_case.has_evidence() {\n                    self.glass_case.encode(w)?;\n                }\n            }\n"
+        },
+        {
+          "offset": 40756,
+          "before": "",
+          "after": "        Ok(())\n"
+        },
+        {
+          "offset": 42856,
+          "before": "",
+          "after": "        if self.c08.losses.started() {\n            w.bytes.extend(self.induction_tag());\n            self.c08.losses.encode(w)?;\n        }\n"
+        },
+        {
+          "offset": 43291,
+          "before": "",
+          "after": "        self.encode_ark_history(w)\n    }\n    pub(super) fn archive_ark(&self) -> Result<Vec<u8>, SaveError> {\n        let mut w = Writer::new();\n        w.bytes.extend(self.induction_tag());\n        self.encode_ark_history(&mut w)?;\n        Ok(w.bytes)\n    }\n    fn encode_ark_history(&self, w: &mut Writer) -> Result<(), SaveError> {\n"
+        },
+        {
+          "offset": 45902,
+          "before": "",
+          "after": "                if self.c08.exchange.started() {\n                    self.c08.exchange.encode(w);\n                }\n"
+        },
+        {
+          "offset": 49737,
+          "before": "        if layout.solar_expected == Some(true) {\n",
+          "after": "        if layout.escort_expected || layout.solar_expected == Some(true) {\n"
+        },
+        {
+          "offset": 49902,
+          "before": "            if solar.fixed::<8>()? != *SOLAR_EXTENSION {\n                return Err(SaveError::InvalidEncoding);\n",
+          "after": "            if layout.escort_expected {\n                if solar.fixed::<8>()? != *ESCORT_EXTENSION {\n                    return Err(SaveError::InvalidEncoding);\n                }\n                candidate.outer.decode_tracks(&mut solar)?;\n                if candidate.outer.track_bytes() == 0 {\n                    return Err(SaveError::InvalidEncoding);\n                }\n"
+        },
+        {
+          "offset": 50290,
+          "before": "            candidate.solar = super::solar::State::decode(&mut solar, layout.legacy_stop)?;\n",
+          "after": "            if layout.solar_expected == Some(true) {\n                if layout.solar_end - layout.base_end - solar.consumed() + 4\n                    > MAX_SOLAR_HISTORY_BYTES\n                    || solar.fixed::<8>()? != *SOLAR_EXTENSION\n                {\n                    return Err(SaveError::InvalidEncoding);\n                }\n                candidate.solar = super::solar::State::decode(&mut solar, layout.legacy_stop)?;\n            }\n"
+        },
+        {
+          "offset": 51049,
+          "before": "",
+          "after": "        }\n        // Historical fuel at the charter audit includes the restored solar receipts.\n        if candidate.c08.exchange.started() {\n            candidate.c08.exchange.validate(&candidate)?;\n"
+        },
+        {
+          "offset": 54206,
+          "before": "                OriginalNavigation::bundled().map_err(|_| SaveError::ContentMismatch)?,\n",
+          "after": "                OriginalNavigation::world().map_err(|_| SaveError::ContentMismatch)?,\n"
+        },
+        {
+          "offset": 54457,
+          "before": "",
+          "after": "            outer: Default::default(),\n            glass_case: Default::default(),\n            glass_hits: Default::default(),\n            glass_readings: Default::default(),\n"
+        },
+        {
+          "offset": 57213,
+          "before": "",
+          "after": "        candidate.outer = Box::new(super::outer::Log::decode(r)?);\n"
+        },
+        {
+          "offset": 59239,
+          "before": "        if layout.has_glass {\n            if tag != Some(*GLASS_EXTENSION) {\n",
+          "after": "        if let Some(glass_tag) = layout.glass_tag {\n            if tag != Some(glass_tag) {\n"
+        },
+        {
+          "offset": 59488,
+          "before": "",
+          "after": "            if glass_tag != *GLASS_EXTENSION {\n                self.glass_hits = super::glass_meridian::clocks::impacts::Hits::decode(r)?;\n                *self.glass_readings =\n                    super::glass_meridian::clocks::readings::Readings::decode(r)?;\n                if glass_tag == *CASE_EXTENSION {\n                    *self.glass_case = super::glass_meridian::case::Case::decode(r, self)?;\n                }\n                if *self.glass_save_tag() != glass_tag {\n                    return Err(SaveError::InvalidEncoding);\n                }\n            }\n"
+        },
+        {
+          "offset": 64500,
+          "before": "",
+          "after": "        let stage = if stage == InductionStage::Damage {\n            let actual = induction_stage(&r.fixed::<8>()?)\n                .filter(|s| *s >= InductionStage::Ark && *s < InductionStage::Damage)\n                .ok_or(SaveError::InvalidState(\"C08 damage stage\"))?;\n            self.c08.losses = c08::loss::Losses::decode(r)?;\n            actual\n        } else {\n            stage\n        };\n"
+        },
+        {
+          "offset": 65357,
+          "before": "",
+          "after": "        if self.c08.losses.reserve() {\n            let invalid = SaveError::InvalidState(\"C08 retired ark\");\n            let mut active = std::mem::take(&mut self.c08);\n            let mut old = Reader::new(&active.losses.retired);\n            let previous = induction_stage(&old.fixed::<8>()?)\n                .filter(|s| *s >= InductionStage::ArkBody && *s <= InductionStage::Onward)\n                .ok_or(invalid)?;\n            self.c08.seed_key = active.seed_key;\n            self.c08.losses = active.losses.original();\n            self.decode_ark_history(&mut old, previous)?;\n            if !old.finished() || !self.wayfarer_ark_destroyed() {\n                return Err(invalid);\n            }\n            let ark = self.c08.ark.as_ref().ok_or(invalid)?;\n            ark.validate(active.seed_key.ok_or(invalid)?, self)?;\n            self.c08.ark_body.ok_or(invalid)?.validate(ark, self)?;\n            self.validate_active_ark_leg()?;\n            self.validate_induction_hits(true)?;\n            active.losses.refund = self\n                .wayfarer_ark_fuel_purchase()\n                .map_or(10_000, |p| p.escrow_after);\n            self.c08 = active;\n        }\n        self.decode_ark_history(r, stage)\n    }\n    fn decode_ark_history(\n        &mut self,\n        r: &mut Reader<'_>,\n        stage: InductionStage,\n    ) -> Result<(), SaveError> {\n        use super::c08_induction as c08;\n"
+        },
+        {
+          "offset": 69638,
+          "before": "",
+          "after": "            if stage >= InductionStage::Exchange {\n                self.decode_exchange(r)?;\n            }\n"
+        },
+        {
+          "offset": 71377,
+          "before": "        if self.solar.encoded_len() > self.solar.file_limit() {\n",
+          "after": "        if self.solar.encoded_len() > self.solar.file_limit()\n            || self.escort_budget() > MAX_ESCORT_HISTORY_BYTES\n        {\n"
+        },
+        {
+          "offset": 71983,
+          "before": "",
+          "after": "        self.glass_hits.validate(self)?;\n        self.glass_readings.validate(self)?;\n        self.glass_case.validate(self)?;\n        self.outer.validate(self)?;\n"
+        },
+        {
+          "offset": 76765,
+          "before": "                + self.c08.active_tonnes(),\n",
+          "after": "                + self.c08.active_tonnes()\n                + self.outer.tonnes()\n                + self.glass_case.tonnes(),\n"
+        },
+        {
+          "offset": 78882,
+          "before": "                    .checked_add(ammunition.paid)\n",
+          "after": "                    .checked_add(ammunition.paid + self.outer.spent())\n"
+        },
+        {
+          "offset": 81008,
+          "before": "                        revisions.checked_add(self.c08.mass_events().count() as u64)\n",
+          "after": "                        revisions.checked_add(\n                            self.c08.account_events().count() as u64\n                                + self.outer.events().count() as u64\n                                + self.glass_case.account_events().count() as u64,\n                        )\n"
+        },
+        {
+          "offset": 81505,
+          "before": "                        self.cold_chain.income()\n",
+          "after": "                        self.c08.exchange.reward()\n                            + self.outer.reward()\n                            + self.glass_case.reward()\n                            + self.cold_chain.income()\n"
+        },
+        {
+          "offset": 89508,
+          "before": "",
+          "after": "        if self.c08.losses.reserve() {\n            self.validate_replacement()?;\n        }\n        self.validate_induction_hits(false)?;\n"
+        }
+      ]
+    },
+    "flight/persistence/tests.rs": {
+      "beforeSHA256": "1a9fab13b88dd05146c296ec534a0bcc3675584c2c99d9c5ceded6108f34bbd1",
+      "afterSHA256": "7b0059bdbe2443a62c50df01a5f470e1875e20c875acfff2a3cc31e9aee9ccdf",
+      "hunks": [
+        {
+          "offset": 36737,
+          "before": "",
+          "after": "\n#[test]\nfn mixed_history_requires_both_receipts() {\n    for solar in [false, true] {\n        for escort in [false, true] {\n            let base = if escort {\n                super::escort_content_fingerprint(solar)\n            } else {\n                super::solar_content_fingerprint(solar)\n            };\n            let marker =\n                super::occupied_cut_fingerprint(super::ecm_content_fingerprint(base, true));\n            let decoded = super::decode_content_markers(marker).unwrap_or_else(|e| panic!(\"{e:?}\"));\n            assert_eq!(decoded.solar_expected, Some(solar));\n            assert_eq!(decoded.escort_expected, escort);\n        }\n    }\n}\n"
+        }
+      ]
+    },
+    "flight/services.rs": {
+      "beforeSHA256": "581b1e49d277150cce047b530b98f2bbb20a7f43f52832499fbce321b8d183c3",
+      "afterSHA256": "197f92e07f0d4b3e01613ce231eae4a81c92eec0cab6b1a3a72f482c4f69bb5b",
+      "hunks": [
+        {
+          "offset": 921,
+          "before": "    /// Show Senn\u2019s commission prerequisites at the actual Avenor berth in an\n    /// authenticated development build. This read neither reserves cargo nor records acceptance.\n",
+          "after": "    /// Show Senn\u2019s commission prerequisites at the actual Avenor berth. This read neither reserves cargo nor records acceptance.\n"
+        },
+        {
+          "offset": 1122,
+          "before": "        if !cfg!(c08_original_development_pack) {\n            return None;\n",
+          "after": "        let station = self.current_dock_context()?.system();\n        if self.wayfarer_launch_lost() {\n            return Some(\"Cevilis crew lost. The empty spare cannot replace them.\");\n"
+        },
+        {
+          "offset": 1318,
+          "before": "        let station = self.current_dock_context()?.system();\n",
+          "after": "        if self.wayfarer_ark_destroyed() {\n            return Some(\n                self.check_reserve_ark(self.current_dock_context()?)\n                    .err()\n                    .unwrap_or(\"Review the custodian's last reserve ark at Enlirin.\"),\n            );\n        }\n        if self.c08.utility.is_some() {\n            return Some(self.exchange_hint(station));\n        }\n"
+        },
+        {
+          "offset": 2653,
+          "before": "        if station == SystemId::ENRON\n            && cfg!(c08_original_utility_pack)\n            && self.c08.crew_received.is_some()\n        {\n",
+          "after": "        if station == SystemId::ENRON && self.c08.crew_received.is_some() {\n"
+        },
+        {
+          "offset": 3357,
+          "before": "        if station == SystemId::CEVILIS\n            && cfg!(c08_original_crew_log_pack)\n            && self.c08.recorder.is_some_and(|r| r.lost.is_none())\n        {\n",
+          "after": "        if station == SystemId::CEVILIS && self.c08.recorder.is_some_and(|r| r.lost.is_none()) {\n"
+        },
+        {
+          "offset": 17184,
+          "before": "        let pending = cfg!(c08_original_development_pack)\n            .then_some(\"Wayfarer induction: complete a freight job or sell a commodity.\");\n        let eligible = cfg!(c08_original_development_pack)\n            .then_some(\"Wayfarer induction: eligible for Senn\u2019s Renas to Navidor commission.\");\n",
+          "after": "        let pending = Some(\"Wayfarer induction: complete a freight job or sell a commodity.\");\n        let eligible = Some(\"Wayfarer induction: eligible for Senn\u2019s Renas to Navidor commission.\");\n"
+        },
+        {
+          "offset": 18185,
+          "before": "        if !cfg!(c08_original_development_pack) {\n            assert!(world.review_wayfarer_induction().is_err());\n            return;\n        }\n",
+          "after": ""
+        }
+      ]
+    },
+    "flight/traffic.rs": {
+      "beforeSHA256": "ffdeb70eb5b454377867023ccb7ac2140b58664d1487c503709b52b484d6eaf5",
+      "afterSHA256": "56e21245f43462d180bcf21229a62954b91eb16c3b8caf4f31f89020de4eb340",
+      "hunks": [
+        {
+          "offset": 372,
+          "before": "",
+          "after": "    pub(super) fn traffic_offence(\n        &self,\n        combat: &super::combat::State,\n        system: crate::navigation::SystemId,\n    ) -> bool {\n        combat.station_attacked(system) || self.occupied_salvage.crime_in(system)\n    }\n"
+        },
+        {
+          "offset": 794,
+          "before": "",
+          "after": "        if !self.traffic.fleet_valid(&self.fleet_access(), |system| {\n            self.traffic_offence(&self.combat, system)\n        }) {\n            return Err(invalid);\n        }\n"
+        },
+        {
+          "offset": 5343,
+          "before": "        if self.occupied_salvage.crime_in(system) {\n",
+          "after": "        if self.occupied_salvage.crime_in(system) || self.combat.station_attacked(system) {\n"
+        },
+        {
+          "offset": 9955,
+          "before": "            .prepare_step(\n",
+          "after": "            .prepare_local_step(\n"
+        },
+        {
+          "offset": 11218,
+          "before": "",
+          "after": "                &|| self.fleet_access(),\n                self.traffic_offence(&prepared.combat, current.system),\n"
+        }
+      ]
+    },
+    "flight/traffic/tests.rs": {
+      "beforeSHA256": "ce0d1b84b45bcde0c89c4d860f0e96e0c81cfd18484ff846a4c7eb79bed77978",
+      "afterSHA256": "d515033e4b5ae9e5ef92ff08760c68442e3a8105b7e9e154f6fef1f4454938cf",
+      "hunks": [
+        {
+          "offset": 1973,
+          "before": "",
+          "after": "}\n#[test]\nfn fleet_trader_uses_actual_new_design_and_keeps_paid_manifest_across_continue() {\n    let mut w = clear_lane(18604);\n    steps(&mut w, 600);\n    let scene = some(w.traffic_snapshot());\n    let trader = some(\n        scene\n            .actors\n            .iter()\n            .find(|a| a.population == Population::Trader),\n    );\n    assert!(matches!(trader.hull_id, \"SH029\" | \"SH096\" | \"SH105\"));\n    assert!(trader.cargo.is_some() && trader.cash_tenths < 120000);\n    assert!(trader.admitted_traffic() && !some(trader.traffic_triangles()).is_empty());\n    let loaded = cold(&w);\n    assert_eq!(loaded.traffic_snapshot(), Some(scene));\n}\n#[test]\nfn jackal_raid_draws_real_local_police_without_flagging_the_observer() {\n    let mut w = clear_lane(12002);\n    for _ in 0..4000 {\n        ok(w.step(FlightInput::default()));\n        let scene = some(w.traffic_snapshot());\n        if scene\n            .actors\n            .iter()\n            .any(|a| a.population == Population::Police)\n        {\n            let pirate = some(\n                scene\n                    .actors\n                    .iter()\n                    .find(|a| a.population == Population::Pirate),\n            );\n            assert_eq!(pirate.hull_id, \"SH051\");\n            assert!(scene.verified_crimes > 0);\n            assert_eq!(w.legal_value(), Some(0));\n            assert_eq!(cold(&w).traffic_snapshot(), Some(scene));\n            return;\n        }\n    }\n    panic!(\"no response to the raid\");\n"
+        },
+        {
+          "offset": 5915,
+          "before": "            .all(|a| a.population != Population::Police)\n",
+          "after": "            .any(|a| a.population == Population::Police && a.hull_id == \"SH031\")\n"
+        },
+        {
+          "offset": 12492,
+          "before": "fn genuine_pirate_contact_damages_actual_trader_and_queues_only_unavailable_police_source() {\n",
+          "after": "fn genuine_pirate_contact_damages_actual_trader_and_launches_kite_which_engages_the_attacker() {\n"
+        },
+        {
+          "offset": 13763,
+          "before": "    let _continued = cold(&w);\n",
+          "after": "    let mut patrol = cold(&w);\n    for _ in 0..3600 {\n        ok(patrol.step(FlightInput::default()));\n        let scene = some(patrol.traffic_snapshot());\n        if let Some(shot) = scene.last_beam\n            && matches!(shot.source,BeamSource::Npc(id) if id.serial()==3)\n        {\n            assert_eq!(shot.victim.serial(), 2);\n            assert_eq!(\n                scene\n                    .actors\n                    .iter()\n                    .filter(|a| a.population == Population::Police && a.hull_id == \"SH031\")\n                    .count(),\n                1\n            );\n            assert!(scene.last_player_hit.is_none());\n            assert_eq!(some(cold(&patrol).traffic_snapshot()), scene);\n            return;\n        }\n    }\n    panic!(\n        \"Kite failed to intercept {:?}\",\n        some(patrol.traffic_snapshot()).actors\n    );\n"
+        }
+      ]
+    },
+    "flight/weapons.rs": {
+      "beforeSHA256": "6e7ef0afcecbdc661ccabceb08037132e6b02430f2561b95ccea4b5286c55ee1",
+      "afterSHA256": "219028831ad9f779e137b835cc9edd5d2cbe7df9d83c67651d228342fa5b4f93",
+      "hunks": [
+        {
+          "offset": 2320,
+          "before": "",
+          "after": "    Glass {\n        id: crate::GlassBody,\n        distance: f64,\n    },\n    GlassClock {\n        id: super::ClockId,\n        distance: f64,\n    },\n"
+        },
+        {
+          "offset": 2521,
+          "before": "",
+          "after": "        distance: f64,\n    },\n    InductionHull {\n        launch: bool,\n"
+        },
+        {
+          "offset": 18906,
+          "before": "",
+          "after": "        let induction = self\n            .nearest_induction_hull(pose, cap)?\n            .filter(|(_, d)| *d < cap && solid.is_none_or(|wall| *d < wall));\n        let cap = induction.map_or(cap, |(_, d)| d);\n        let glass = self\n            .glass_bodies()\n            .into_iter()\n            .filter_map(|(id, p)| Some((id, id.model().mesh()?.ray_distance(p, pose, cap)?)))\n            .filter(|(_, d)| *d < cap && solid.is_none_or(|wall| *d < wall))\n            .min_by(|a, b| a.1.total_cmp(&b.1));\n        let cap = glass.map_or(cap, |(_, d)| d);\n"
+        },
+        {
+          "offset": 20092,
+          "before": "",
+          "after": "        if let Some((id, distance)) = glass {\n            return Ok((practice, PulseContact::Glass { id, distance }, distance));\n        }\n        if let Some((launch, distance)) = induction {\n            if !self.orbital_surface_unobstructed(pose, distance) {\n                return Err(FireError::InvalidGeometry);\n            }\n            return Ok((\n                practice,\n                PulseContact::InductionHull { launch, distance },\n                distance,\n            ));\n        }\n"
+        },
+        {
+          "offset": 21277,
+          "before": "",
+          "after": "                crate::TargetIdentity::GlassClock(id) => PulseContact::GlassClock { id, distance },\n"
+        },
+        {
+          "offset": 32544,
+          "before": "",
+          "after": "        let clock_hit = if let PulseContact::GlassClock { id, .. } = contact {\n            Some(self.prepare_glass_clock_hit(id, weapon, facing, impact.emission(), remaining)?)\n        } else {\n            None\n        };\n"
+        },
+        {
+          "offset": 34025,
+          "before": "",
+          "after": "            PulseContact::Glass { .. } => remaining >= 96,\n            PulseContact::InductionHull { .. } => self.induction_hit_has_room(remaining),\n"
+        },
+        {
+          "offset": 35118,
+          "before": "",
+          "after": "        if let PulseContact::Glass { id, .. } = contact {\n            self.strike_glass_body(id, emission, facing, weapon);\n        }\n        if let Some(hit) = clock_hit {\n            self.record_glass_clock_hit(hit);\n        }\n"
+        },
+        {
+          "offset": 35484,
+          "before": "",
+          "after": "        }\n        if let PulseContact::InductionHull { launch, .. } = contact {\n            self.record_induction_hit(launch, weapon, facing, emission);\n"
+        }
+      ]
+    },
+    "flight/xyzzy.rs": {
+      "beforeSHA256": "71a3e7578720673999d2f0fe24778e73065f476090112c5d59a28def87b7ebbc",
+      "afterSHA256": "abc5843c5f4b08a379ad8ee0b48b6a045dd80fb73777ce2aa397feb86e19744b",
+      "hunks": [
+        {
+          "offset": 12118,
+          "before": "",
+          "after": "        let mut last_crossing = None;\n"
+        },
+        {
+          "offset": 12486,
+          "before": "                jumps = jumps.checked_add(1).ok_or(INVALID)?;\n",
+          "after": "            } else if matches!(event.effect, AccountEffect::Galactic) {\n                last_crossing = Some((event.revision, journal_spent));\n            } else {\n                return Err(INVALID);\n"
+        },
+        {
+          "offset": 12701,
+          "before": "",
+          "after": "            jumps = jumps.checked_add(1).ok_or(INVALID)?;\n"
+        },
+        {
+          "offset": 12908,
+          "before": "",
+          "after": "        // A crossing replaces the tank contents. Count all paid refills for the\n        // historical receipt but apply only net transfers after that reset.\n        let (refilled, total) = self.fuel_supplies(world, markets, tick, revision, spent)?;\n        let (opening, before, debit) = if let Some((rev, debit)) = last_crossing {\n            let owner = world.combat_identity().ok_or(INVALID)?.owner;\n            let capacity = world.modular.fuel_capacity_at_revision(owner, rev)?;\n            (\n                capacity,\n                self.fuel_supplies(world, markets, tick, rev, debit)?.1,\n                debit,\n            )\n        } else {\n            (crate::navigation::FUEL_CAPACITY, 0, 0)\n        };\n        let fuel = u64::from(opening)\n            .checked_add(total.checked_sub(before).ok_or(INVALID)?)\n            .and_then(|n| n.checked_sub(spent.checked_sub(debit)?))\n            .ok_or(INVALID)?;\n        Ok((refilled, u16::try_from(fuel).map_err(|_| INVALID)?))\n    }\n    fn fuel_supplies(\n        &self,\n        world: &World,\n        markets: &crate::station_services::StationMarkets,\n        tick: u64,\n        revision: u64,\n        spent: u64,\n    ) -> Result<(u64, u64), SaveError> {\n"
+        },
+        {
+          "offset": 15667,
+          "before": "        let fuel = u64::from(crate::navigation::FUEL_CAPACITY)\n            .checked_add(refilled)\n            .and_then(|value| value.checked_add(supplied))\n",
+          "after": "        let total = refilled\n            .checked_add(supplied)\n"
+        },
+        {
+          "offset": 16117,
+          "before": "            .and_then(|value| value.checked_sub(spent))\n",
+          "after": ""
+        },
+        {
+          "offset": 16147,
+          "before": "        Ok((refilled, u16::try_from(fuel).map_err(|_| INVALID)?))\n",
+          "after": "        Ok((refilled, total))\n"
+        },
+        {
+          "offset": 22591,
+          "before": "        self.validate_account_prefix(world, account, commerce)?;\n",
+          "after": "        terms.fuel_supplied += self.validate_account_prefix(world, account, commerce)?;\n"
+        },
+        {
+          "offset": 25550,
+          "before": "",
+          "after": "            && self.outer.tonnes() == 0\n            && self.glass_case.tonnes() == 0\n"
+        }
+      ]
+    },
+    "flight/xyzzy/history.rs": {
+      "beforeSHA256": "f8a83c15c5d4d29f8fcfdfca05d0f7ae37ec2f20227a6b511c168cd008744e1e",
+      "afterSHA256": "dd819964a15d5ec5a7ef7730741ba185cd20254ee56f3b9181f06fd0d726faa6",
+      "hunks": [
+        {
+          "offset": 707,
+          "before": "",
+          "after": "    Galactic,\n"
+        },
+        {
+          "offset": 2105,
+          "before": "    ) -> Result<(), SaveError> {\n",
+          "after": "    ) -> Result<u128, SaveError> {\n        let mut supplied = 0;\n"
+        },
+        {
+          "offset": 4447,
+          "before": "",
+          "after": "        events.extend(world.glass_case.account_events());\n        events.extend(world.outer.events());\n"
+        },
+        {
+          "offset": 6335,
+          "before": "",
+          "after": "            if matches!(event.effect, AccountEffect::Galactic) {\n                supplied += u128::from(prefix.capacity - prefix.fuel);\n            }\n"
+        },
+        {
+          "offset": 6564,
+          "before": "",
+          "after": "            if !world\n                .c08\n                .exchange\n                .accepts_balance(event.revision, prefix.cash)\n            {\n                return Err(INVALID);\n            }\n"
+        },
+        {
+          "offset": 7308,
+          "before": "        Ok(())\n",
+          "after": "        Ok(supplied)\n"
+        },
+        {
+          "offset": 9949,
+          "before": "",
+          "after": "            AccountEffect::Galactic => fuel = capacity,\n"
+        }
+      ]
+    },
+    "freight/g02.rs": {
+      "beforeSHA256": "c58d9a35865e6394bb790e87e288978664f675ac1294800f69001f077ca718ab",
+      "afterSHA256": "c4d59ac15da977f693c6aaa13889376a1911fbfdc7c07277037fd3ef27ba6ff7",
+      "hunks": [
+        {
+          "offset": 9422,
+          "before": "",
+          "after": "    pub(crate) fn restore_galactic_tank(&mut self) {\n        self.data.fuel_tenths = self.fuel_capacity();\n    }\n    pub(crate) fn pay_drive(&mut self, price: u32) -> Option<()> {\n        self.data.credits = self.data.credits.checked_sub(price)?;\n        Some(())\n    }\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "1b54fa598ddfa7b7c7b33385e6ed191065d4280922e919838c033e7b653671d4",
+      "afterSHA256": "683bcfd96013efd7a714775dc461bef8a55287aaad911e1d7da92303c4e640df",
+      "hunks": [
+        {
+          "offset": 3019,
+          "before": "",
+          "after": "pub use flight::{CampaignReview, ExpeditionPort, FleetAccess};\n"
+        },
+        {
+          "offset": 4092,
+          "before": "    CustodianFuelPurchase, InductionAction, InductionReview,\n",
+          "after": "    CharterPolicy, CustodianFuelPurchase, ExchangeAction, InductionAction, InductionReview,\n    Operator,\n"
+        },
+        {
+          "offset": 6182,
+          "before": "pub use flight::GlassMeridianReview;\n",
+          "after": "pub use flight::{\n    ClockBeacon, ClockId, ClockLineage, GlassBody, GlassDesk, GlassMeridianReview, GlassReview,\n    LedgerRelease,\n};\n"
+        }
+      ]
+    },
+    "navigation.rs": {
+      "beforeSHA256": "7733347e0147adc8e20b00334f969bd1b4de5a0882b236064e37dcd446d795cb",
+      "afterSHA256": "aea5d6fe53835857da6bb7cec238044367a7b6bbc5c5a17417eda0bd849bca72",
+      "hunks": [
+        {
+          "offset": 4012,
+          "before": "",
+          "after": "    pub fn next_galaxy(self) -> Self {\n        Self {\n            galaxy: self.galaxy.wrapping_add(1) % 8,\n            ..self\n        }\n    }\n"
+        },
+        {
+          "offset": 6558,
+          "before": "",
+          "after": "    TradeLessonAboard,\n"
+        },
+        {
+          "offset": 7242,
+          "before": "",
+          "after": "            Self::TradeLessonAboard => {\n                \"complete or cancel the trade lesson before changing galaxies\"\n            }\n"
+        },
+        {
+          "offset": 8643,
+          "before": "",
+          "after": "    world: bool,\n"
+        },
+        {
+          "offset": 10956,
+          "before": "        Ok(Self { galaxy, systems })\n",
+          "after": "        Ok(Self {\n            galaxy,\n            systems,\n            world: false,\n        })\n    }\n    pub(crate) fn world() -> Result<Self, NavigationError> {\n        let mut catalog = Self::bundled()?;\n        catalog.world = true;\n        Ok(catalog)\n    }\n    pub(crate) fn travel_distance(\n        &self,\n        from: SystemId,\n        to: SystemId,\n    ) -> Result<f64, NavigationError> {\n        if self.world && from.next_galaxy() == to && from.galaxy < 8 && from.system < 256 {\n            return Ok(0.);\n        }\n        self.distance_ly(from, to)\n"
+        },
+        {
+          "offset": 11647,
+          "before": "",
+          "after": "            if self.world && id.galaxy < 8 {\n                static OTHER: [std::sync::OnceLock<Result<OriginalNavigation, NavigationError>>;\n                    8] = [const { std::sync::OnceLock::new() }; 8];\n                return OTHER[id.galaxy as usize]\n                    .get_or_init(|| Self::for_galaxy(id.galaxy))\n                    .as_ref()\n                    .map_err(|_| NavigationError::InvalidCatalogue)?\n                    .system(id);\n            }\n"
+        },
+        {
+          "offset": 12519,
+          "before": "",
+          "after": "        if from.galaxy != to.galaxy {\n            return Err(NavigationError::UnknownSystem);\n        }\n"
+        },
+        {
+          "offset": 14896,
+          "before": "",
+          "after": "        }\n        Err(NavigationError::NoRoute)\n    }\n\n    /// Search in hop order. A later path to a dry port is useful only if it\n    /// leaves more fuel. Each path keeps its own predecessor for that reason.\n    pub(crate) fn route_via(\n        &self,\n        from: SystemId,\n        to: SystemId,\n        reach: f64,\n        (fuel, capacity): (u16, u16),\n        refuel: impl Fn(SystemId) -> bool,\n        unlimited: bool,\n    ) -> Result<Vec<SystemId>, NavigationError> {\n        self.system(from)?;\n        self.system(to)?;\n        if !reach.is_finite() || reach <= 0. || fuel > capacity {\n            return Err(NavigationError::InvalidReach);\n        }\n        let mut best = [None; 256];\n        best[usize::from(from.system)] = Some(capacity);\n        let mut paths = vec![(from, fuel, None::<usize>)];\n        let mut cursor = 0;\n        while let Some(&(here, left, _)) = paths.get(cursor) {\n            if here == to {\n                let mut route = Vec::new();\n                loop {\n                    route.push(paths[cursor].0);\n                    let Some(parent) = paths[cursor].2 else { break };\n                    cursor = parent;\n                }\n                route.reverse();\n                return Ok(route);\n            }\n            for next in self.systems.iter().map(|s| s.id) {\n                let previous = &mut best[usize::from(next.system)];\n                if *previous == Some(capacity) {\n                    continue;\n                }\n                let distance = self.distance_ly(here, next)?;\n                if distance > reach || distance > f64::from(left) / 10. {\n                    continue;\n                }\n                let Some(remaining) = left.checked_sub(stock_jump_fuel_cost(distance)?) else {\n                    continue;\n                };\n                let available = if refuel(next) {\n                    capacity\n                } else if unlimited {\n                    left\n                } else {\n                    remaining\n                };\n                if previous.is_none_or(|prior| available > prior) {\n                    *previous = Some(available);\n                    paths.push((next, available, Some(cursor)));\n                }\n            }\n            cursor += 1;\n"
+        },
+        {
+          "offset": 25783,
+          "before": "        let distance = catalogue.distance_ly(self.system, target)?;\n",
+          "after": "        let distance = catalogue.travel_distance(self.system, target)?;\n"
+        }
+      ]
+    },
+    "navigation/journal.rs": {
+      "beforeSHA256": "ddd9de79b8a3f9eb2891e9e28e9a6e85c2d62953f5b24fd7222445018b4bebae",
+      "afterSHA256": "e0324a2b1bc7cfe55300e0d06c32848d5b72c8f9c8588027dd249b50823b1a35",
+      "hunks": [
+        {
+          "offset": 8525,
+          "before": "                let distance = catalogue.distance_ly(leg.source, leg.destination).ok()?;\n",
+          "after": "                let distance = catalogue\n                    .travel_distance(leg.source, leg.destination)\n                    .ok()?;\n"
+        },
+        {
+          "offset": 14751,
+          "before": "",
+          "after": "    pub(crate) fn crossings(&self) -> impl Iterator<Item = (SystemId, u64, u64, u64)> + '_ {\n        self.legs\n            .iter()\n            .filter(|l| l.source.galaxy != l.destination.galaxy)\n            .map(|l| (l.source, l.source_visit, l.account_revision, l.arrival_tick))\n    }\n"
+        },
+        {
+          "offset": 15255,
+          "before": "                effect: crate::flight::AccountEffect::Jump(leg.debit),\n",
+          "after": "                effect: if leg.source.galaxy != leg.destination.galaxy {\n                    crate::flight::AccountEffect::Galactic\n                } else {\n                    crate::flight::AccountEffect::Jump(leg.debit)\n                },\n"
+        },
+        {
+          "offset": 21909,
+          "before": "                .distance_ly(leg.source, leg.destination)\n",
+          "after": "                .travel_distance(leg.source, leg.destination)\n"
+        },
+        {
+          "offset": 23269,
+          "before": "                || distance <= 0.0\n",
+          "after": "                || (distance <= 0.0 && leg.source.galaxy == leg.destination.galaxy)\n"
+        },
+        {
+          "offset": 25725,
+          "before": "                    .distance_ly(start.source, start.destination)\n",
+          "after": "                    .travel_distance(start.source, start.destination)\n"
+        }
+      ]
+    },
+    "navigation/persistence.rs": {
+      "beforeSHA256": "9970da1bf7b549b375ae738473ae0d8741d40c182151502a6c7716bc4a3c34a8",
+      "afterSHA256": "bd1c46ed5888587185b18fd85d34c640ca249a3c8886765697d94ad26ab4356d",
+      "hunks": [
+        {
+          "offset": 4846,
+          "before": "                    .distance_ly(pending.source, pending.destination)\n",
+          "after": "                    .travel_distance(pending.source, pending.destination)\n"
+        },
+        {
+          "offset": 6511,
+          "before": "            || self.completed_jumps > 0 && self.fuel_spent < self.completed_jumps\n",
+          "after": "\n"
+        },
+        {
+          "offset": 8057,
+          "before": "                .distance_ly(p.source, p.destination)\n",
+          "after": "                .travel_distance(p.source, p.destination)\n"
+        },
+        {
+          "offset": 8479,
+          "before": "                || distance <= 0.0\n",
+          "after": "                || (distance <= 0.0 && p.source.galaxy == p.destination.galaxy)\n"
+        }
+      ]
+    },
+    "save.rs": {
+      "beforeSHA256": "d6b7e5a51cd0044a1b48985b00f8804fc4432b0d49a744572f82c89c20e74f7e",
+      "afterSHA256": "9446d8052b6b379a3d0c0f3f2d13fbd5b6b788c3f230f756cb64b7066cc9e39b",
+      "hunks": [
+        {
+          "offset": 398,
+          "before": "/// Whole atomic host file, including the unchanged ordinary base budget.\npub const MAX_SAVE_FILE_BYTES: usize = MAX_SAVE_BYTES + MAX_SOLAR_HISTORY_BYTES;\n",
+          "after": "/// Six escorts, each with 120 fixed-size anchors, length bytes, tag and offset.\npub const MAX_ESCORT_HISTORY_BYTES: usize = 6 * (120 * 59 + 1) + 8 + 4;\n/// The three budgets are independent. Unused history cannot enlarge the base.\npub const MAX_SAVE_FILE_BYTES: usize =\n    MAX_SAVE_BYTES + MAX_SOLAR_HISTORY_BYTES + MAX_ESCORT_HISTORY_BYTES;\n"
+        },
+        {
+          "offset": 4690,
+          "before": "",
+          "after": "    pub(crate) fn starts(&self, tag: &[u8]) -> bool {\n        self.bytes[self.offset..].starts_with(tag)\n    }\n"
+        }
+      ]
+    },
+    "station.rs": {
+      "beforeSHA256": "94f48789945933b051d454fad0a7424a2714af36bc1115cebab2324fcafb56c6",
+      "afterSHA256": "3f3199af4d1beab14b43fb99b57a5618b638768bfd96ebcaae280d4c3d198033",
+      "hunks": [
+        {
+          "offset": 430,
+          "before": "",
+          "after": "pub mod traffic_model;\n"
+        },
+        {
+          "offset": 5768,
+          "before": "",
+          "after": "        Self::from_triangles(vertices, faces)\n    }\n    fn from_triangles(vertices: Vec<Vec3>, faces: Vec<Vec<usize>>) -> Result<Self, StationError> {\n"
+        }
+      ]
+    },
+    "station_services.rs": {
+      "beforeSHA256": "16fbfd242a855ce35ebeb151f8e76f48b1a6cad6c8682755a7332a6fdbce2327",
+      "afterSHA256": "57010ddc3165ef011a7cd6fe2f704b28122f2e4a2c0c0743def0e29dc5af6923",
+      "hunks": [
+        {
+          "offset": 7166,
+          "before": "        (0, 164) | (1, 27 | 34 | 113 | 120 | 182)\n",
+          "after": "        (0, 128 | 164 | 167) | (1..=7, 0..=255)\n"
+        }
+      ]
+    },
+    "station_services/history.rs": {
+      "beforeSHA256": "22bf6c05ab93f098c4b9797a30fa0d5c8964bfe9dc222f6bb019ba92e715e9e1",
+      "afterSHA256": "4bcffdec448e56a749b054029cf3fa7cfbdbf0c07df6bde61dc5bc46bd580667",
+      "hunks": [
+        {
+          "offset": 716,
+          "before": "",
+          "after": "    pub(crate) fn transactions_through(&self, revision: u64) -> u64 {\n        self.receipts.partition_point(|r| r.revision <= revision) as u64\n    }\n\n    pub(crate) fn sales_through(&self, rev: u64) -> usize {\n        self.receipts\n            .iter()\n            .filter(|r| {\n                r.revision <= rev\n                    && matches!(\n                        r.event,\n                        Event::SoldFood { .. } | Event::SoldCommodity { .. }\n                    )\n            })\n            .count()\n    }\n"
+        }
+      ]
+    },
+    "traffic.rs": {
+      "beforeSHA256": "a783545a7fa26b1e5fb0cdb2a872b771ed9566c42a1b05b56911fad9068f8efb",
+      "afterSHA256": "849da9585ee798421ea8b549ca6d5e9ac2a8dcffcd9cd028e51897645665d008",
+      "hunks": [
+        {
+          "offset": 91,
+          "before": "//! SH025 is the actual admitted hull; unadmitted populations receive no substitute body.\n",
+          "after": "//! Each admitted hull is fixed at birth and retained by every scene receipt.\n"
+        },
+        {
+          "offset": 184,
+          "before": "",
+          "after": "mod fleet;\n"
+        },
+        {
+          "offset": 227,
+          "before": "",
+          "after": "mod security;\n"
+        },
+        {
+          "offset": 932,
+          "before": "pub const MAX_TRAFFIC_ACTORS: usize = 4;\n",
+          "after": "pub const MAX_TRAFFIC_ACTORS: usize = 13;\n"
+        },
+        {
+          "offset": 3004,
+          "before": "        gate: PopulationGate::RequiredHullUnavailable,\n",
+          "after": "        gate: PopulationGate::ImplementedSourceUnqualified,\n"
+        },
+        {
+          "offset": 4533,
+          "before": "        self.serial\n",
+          "after": "        self.slot()\n"
+        },
+        {
+          "offset": 6339,
+          "before": "    peers: [Option<(NpcId, RigidPose)>; MAX_TRAFFIC_ACTORS],\n",
+          "after": "    peers: Box<[Option<(NpcId, RigidPose)>; MAX_TRAFFIC_ACTORS]>,\n"
+        },
+        {
+          "offset": 8518,
+          "before": "        if self.id.serial == 1 {\n            Population::Trader\n        } else {\n            Population::Pirate\n        }\n",
+          "after": "        self.id.population()\n"
+        },
+        {
+          "offset": 8945,
+          "before": "            hull_id: SH025_ID,\n",
+          "after": "            hull_id: self.id.hull(),\n"
+        },
+        {
+          "offset": 9856,
+          "before": "            wanted: if self.id.serial == 2 { 16 } else { 0 },\n",
+          "after": "            wanted: if self.id.slot() == 2 { 16 } else { 0 },\n"
+        },
+        {
+          "offset": 11023,
+          "before": "    clocks: [u64; 2],\n    actors: [Option<Actor>; MAX_TRAFFIC_ACTORS],\n",
+          "after": "    clocks: [u64; 3],\n    actors: Box<[Option<Actor>; MAX_TRAFFIC_ACTORS]>,\n"
+        },
+        {
+          "offset": 11379,
+          "before": "            clocks: [0; 2],\n            actors: [None; MAX_TRAFFIC_ACTORS],\n",
+          "after": "            clocks: [0; 3],\n            actors: Box::new([None; MAX_TRAFFIC_ACTORS]),\n"
+        },
+        {
+          "offset": 12619,
+          "before": "            verified_crimes: (self.shots.iter().filter(|s| s.victim.serial == 1).count()\n",
+          "after": "            verified_crimes: (self.shots.iter().filter(|s| s.victim.slot() == 1).count()\n"
+        },
+        {
+          "offset": 12793,
+          "before": "                    .filter(|h| h.victim.serial == 1)\n",
+          "after": "                    .filter(|h| h.victim.slot() == 1)\n"
+        },
+        {
+          "offset": 12924,
+          "before": "                .shots\n",
+          "after": "                .actors\n"
+        },
+        {
+          "offset": 12972,
+          "before": "                .any(|s| s.victim.serial == 1 && s.victim.system == system)\n",
+          "after": "                .flatten()\n                .any(|a| a.id.system == system && a.id.police())\n"
+        },
+        {
+          "offset": 13130,
+          "before": "                    self.missile_hits\n",
+          "after": "                    self.shots\n"
+        },
+        {
+          "offset": 13193,
+          "before": "                        .any(|h| h.victim.serial == 1 && h.victim.system == system)\n",
+          "after": "                        .any(|s| s.victim.slot() == 1 && s.victim.system == system)\n"
+        },
+        {
+          "offset": 13321,
+          "before": "",
+          "after": "                        .or_else(|| {\n                            self.missile_hits\n                                .iter()\n                                .any(|h| h.victim.slot() == 1 && h.victim.system == system)\n                                .then_some(\"SH031\")\n                        })\n"
+        },
+        {
+          "offset": 14738,
+          "before": "                data.npc_geometry()\n",
+          "after": "                a.id.geometry(data)?\n"
+        },
+        {
+          "offset": 15613,
+          "before": "            .all(|a| segment_distance(before, after, a.position) > clearance + 1.0)\n",
+          "after": "            .all(|a| {\n                segment_distance(before, after, a.position) > clearance + a.id.extra_radius() + 1.0\n            })\n"
+        },
+        {
+          "offset": 16381,
+          "before": "",
+          "after": "        SystemId::LARERIA => Some(2),\n"
+        }
+      ]
+    },
+    "traffic/combat.rs": {
+      "beforeSHA256": "3cfc39f1053ba467ed2fc2522bdd7e2b432d8464f34fa6ae54d474552cbbead0",
+      "afterSHA256": "32007005801b6a1f87a3e242a772e9c309b5735774a228970ba0cfdd864d1aeb",
+      "hunks": [
+        {
+          "offset": 5286,
+          "before": "        player_target: Option<PlayerTarget>,\n",
+          "after": "        (player_target, response): (Option<PlayerTarget>, super::security::Response),\n"
+        },
+        {
+          "offset": 5738,
+          "before": "                    && a.id.serial == 2\n",
+          "after": "                    && (a.id.slot() == 2 || a.id.police())\n"
+        },
+        {
+          "offset": 6108,
+          "before": "",
+          "after": "            // Paced police salvos leave room for evasion and normal traffic.\n            if actor.id.police()\n                && (self\n                    .player_hits\n                    .iter()\n                    .rev()\n                    .find(|h| h.attacker == actor.id)\n                    .is_some_and(|h| world_tick.saturating_sub(h.world_tick) < 180)\n                    || self\n                        .shots\n                        .iter()\n                        .rev()\n                        .find(|h| h.source == BeamSource::Npc(actor.id))\n                        .is_some_and(|h| world_tick.saturating_sub(h.world_tick) < 180))\n            {\n                continue;\n            }\n"
+        },
+        {
+          "offset": 6856,
+          "before": "                && self.player_goal(actor, player.position, target).is_some()\n",
+          "after": "                && if actor.id.police() {\n                    response.player && actor.resources.energy >= 9500\n                } else {\n                    self.player_goal(actor, player.position, target).is_some()\n                }\n"
+        },
+        {
+          "offset": 7501,
+          "before": "",
+          "after": "            if actor.id.police() && !response.pirate {\n                continue;\n            }\n"
+        },
+        {
+          "offset": 7774,
+          "before": "            let Some(point) = data\n                .npc_geometry()\n",
+          "after": "            let Some(point) = target\n                .id\n                .geometry(data)\n                .ok_or(TrafficError::InvalidState)?\n"
+        }
+      ]
+    },
+    "traffic/economy.rs": {
+      "beforeSHA256": "867c4114955fcd2ab2f83aac0e7a71688ef43260288dac3e4d27dfd91ff182d8",
+      "afterSHA256": "284d85e68cdfd4714bc3576b271e17100b6ca356f876a4c43eeb950a00b9a3b5",
+      "hunks": [
+        {
+          "offset": 13,
+          "before": "    Actor, CAPITAL, CommodityId, NpcId, NpcPhase, Resources, State, StationMarkets, SystemId,\n    TickContext, TrafficError, Vec3, length, manifest, pirate_present, pose, segment_distance,\n    site, sub, system_index,\n",
+          "after": "    Actor, CAPITAL, CommodityId, NpcId, NpcPhase, Resources, State, StationMarkets, TickContext,\n    TrafficError, Vec3, length, manifest, pirate_present, pose, segment_distance, site, sub,\n    system_index,\n"
+        },
+        {
+          "offset": 750,
+          "before": "            .filter(|a| a.id.serial == 1 && a.born_world_tick <= tick)\n",
+          "after": "            .filter(|a| a.id.slot() == 1 && a.born_world_tick <= tick)\n"
+        },
+        {
+          "offset": 1291,
+          "before": "",
+          "after": "        access: &dyn Fn() -> crate::FleetAccess,\n"
+        },
+        {
+          "offset": 1446,
+          "before": "        let player_before = context.player_before.position;\n        let player_after = context.player_after.position;\n",
+          "after": ""
+        },
+        {
+          "offset": 1546,
+          "before": "        let Some(i) = system_index(system) else {\n",
+          "after": "        let Some(i) = system_index(system).filter(|i| *i < 2) else {\n"
+        },
+        {
+          "offset": 1689,
+          "before": "        let player_radius = data.player_clearance_radius();\n        let data = data.npc_geometry();\n        let radius = data.player_clearance_radius();\n",
+          "after": ""
+        },
+        {
+          "offset": 1829,
+          "before": "",
+          "after": "            let id =\n                NpcId::pick(self.seed, system, 1, &access()).ok_or(TrafficError::InvalidState)?;\n            let data = id.geometry(data).ok_or(TrafficError::InvalidState)?;\n            let radius = data.player_clearance_radius();\n"
+        },
+        {
+          "offset": 2344,
+          "before": "            if self.spawn_clear(\n                system,\n                start.position,\n                player_before,\n                player_after,\n                radius,\n                player_radius,\n            ) && celestial_clear(start.position, start.position, radius)\n",
+          "after": "            if self.spawn_clear(context, start.position, radius)\n                && celestial_clear(start.position, start.position, radius)\n"
+        },
+        {
+          "offset": 3127,
+          "before": "                        id: NpcId {\n                            profile: self.seed,\n                            system,\n                            serial: 1,\n                        },\n",
+          "after": "                        id,\n"
+        },
+        {
+          "offset": 4038,
+          "before": "",
+          "after": "            let id =\n                NpcId::pick(self.seed, system, 2, &access()).ok_or(TrafficError::InvalidState)?;\n            let data = id.geometry(data).ok_or(TrafficError::InvalidState)?;\n            let radius = data.player_clearance_radius();\n"
+        },
+        {
+          "offset": 4414,
+          "before": "            if self.spawn_clear(\n                system,\n                position,\n                player_before,\n                player_after,\n                radius,\n                player_radius,\n            ) && data.motion_clear(native, native, 0.0)\n",
+          "after": "            if self.spawn_clear(context, position, radius)\n                && data.motion_clear(native, native, 0.0)\n"
+        },
+        {
+          "offset": 4662,
+          "before": "                    id: NpcId {\n                        profile: self.seed,\n                        system,\n                        serial: 2,\n                    },\n",
+          "after": "                    id,\n"
+        },
+        {
+          "offset": 5354,
+          "before": "    fn spawn_clear(\n",
+          "after": "    pub(super) fn spawn_clear(\n"
+        },
+        {
+          "offset": 5400,
+          "before": "        system: SystemId,\n",
+          "after": "        context: &TickContext<'_>,\n"
+        },
+        {
+          "offset": 5459,
+          "before": "        player_before: Vec3,\n        player_after: Vec3,\n",
+          "after": ""
+        },
+        {
+          "offset": 5480,
+          "before": "        player_radius: f64,\n",
+          "after": ""
+        },
+        {
+          "offset": 5496,
+          "before": "        segment_distance(player_before, player_after, position) > radius + player_radius + 64.0\n",
+          "after": "        segment_distance(\n            context.player_before.position,\n            context.player_after.position,\n            position,\n        ) > radius + context.data.player_clearance_radius() + 64.0\n"
+        },
+        {
+          "offset": 5793,
+          "before": "                .filter(|a| a.id.system == system && a.solid())\n                .all(|a| length(sub(a.position, position)) > radius * 2.0 + 64.0)\n",
+          "after": "                .filter(|a| a.id.system == context.system && a.solid())\n                .all(|a| {\n                    length(sub(a.position, position)) > radius + a.id.radius(context.data) + 64.0\n                })\n"
+        },
+        {
+          "offset": 6169,
+          "before": "        if a.id.serial != 1 || a.sold || a.berth.is_none() || a.phase != NpcPhase::Inbound {\n",
+          "after": "        if a.id.slot() != 1 || a.sold || a.berth.is_none() || a.phase != NpcPhase::Inbound {\n"
+        }
+      ]
+    },
+    "traffic/missiles.rs": {
+      "beforeSHA256": "0bb6af008187389e9b4287e81ed91a4358ca63604d7b38f968e210f04ebf69d8",
+      "afterSHA256": "e0b3a8c3287488ffa1660257bf31231eef5fac0dfec488903f213222e83e91ee",
+      "hunks": [
+        {
+          "offset": 1116,
+          "before": "            super::segment_distance(before, after, body.pose.position) > clearance + 1.0\n",
+          "after": "            super::segment_distance(before, after, body.pose.position)\n                > clearance + body.id.extra_radius() + 1.0\n"
+        },
+        {
+          "offset": 1742,
+          "before": "                data.npc_geometry()\n",
+          "after": "                b.id.geometry(data)?\n"
+        },
+        {
+          "offset": 8684,
+          "before": "                let birth_position = if a.id.serial == 1 {\n",
+          "after": "                let data = a.id.geometry(data).ok_or(INVALID)?;\n                let birth_position = if a.id.slot() != 2 {\n"
+        },
+        {
+          "offset": 8883,
+          "before": "                    crate::station::flight_pose(launch.position, launch.orientation)\n                        .ok_or(INVALID)?\n                        .position\n",
+          "after": "                    a.id.exterior_start(\n                        crate::station::flight_pose(launch.position, launch.orientation)\n                            .ok_or(INVALID)?\n                            .position,\n                    )\n"
+        },
+        {
+          "offset": 9215,
+          "before": "",
+          "after": "                let mut travelled = length(sub(b.pose.position, birth_position));\n                if a.id.police() {\n                    let from_bay = length(sub(b.pose.position, NpcId::bay_start(data)));\n                    travelled = if b.phase == NpcPhase::Departing {\n                        from_bay\n                    } else {\n                        travelled.min(from_bay)\n                    };\n                }\n"
+        },
+        {
+          "offset": 10084,
+          "before": "                    || length(sub(b.pose.position, birth_position))\n                        > ((s.local_tick - a.birth_clock + 1) as f64) * 10.29 + 1e-7\n",
+          "after": "                    || travelled > ((s.local_tick - a.birth_clock + 1) as f64) * 10.29 + 1e-7\n"
+        }
+      ]
+    },
+    "traffic/missiles/tests.rs": {
+      "beforeSHA256": "2f26e72803eaf6d3132b242c4063b65f09b520d0d933960b943b341780f18a65",
+      "afterSHA256": "043f696da9c098ef85514871c7e69644bc44055ce9fcca2b9dbf737f322c9f45",
+      "hunks": [
+        {
+          "offset": 4297,
+          "before": "    w.bool(true);\n",
+          "after": "    w.u8(2);\n"
+        },
+        {
+          "offset": 4328,
+          "before": "",
+          "after": "    w.u64(0);\n"
+        }
+      ]
+    },
+    "traffic/motion.rs": {
+      "beforeSHA256": "accab50553c4934e48507b922eb894c769248cdda08d7f3e22a5f332141154dd",
+      "afterSHA256": "3971142aa83db685233f063a8a5373b6f6ca0366786f2e5715b37dcb5e32c477",
+      "hunks": [
+        {
+          "offset": 440,
+          "before": "",
+          "after": "    #[cfg(test)]\n"
+        },
+        {
+          "offset": 572,
+          "before": "",
+          "after": "    ) -> Result<(Self, StationMarkets), TrafficError> {\n        self.prepare_local_step(context, markets, &crate::FleetAccess::starting, false)\n    }\n    pub(crate) fn prepare_local_step(\n        &self,\n        context: TickContext<'_>,\n        markets: &StationMarkets,\n        access: &dyn Fn() -> crate::FleetAccess,\n        external_offence: bool,\n"
+        },
+        {
+          "offset": 1367,
+          "before": "        if protected {\n",
+          "after": "        if protected\n            || (i == 2 && !external_offence && self.clocks[i] == 0 && !self.seed.is_multiple_of(2))\n        {\n"
+        },
+        {
+          "offset": 1669,
+          "before": "        next.birth(&context, &mut market)?;\n        let opening = next.actors;\n",
+          "after": "        let response = next.dispatch(&context, i, access, external_offence)?;\n        next.birth(&context, &mut market, access)?;\n        let opening = *next.actors;\n"
+        },
+        {
+          "offset": 2207,
+          "before": "                next.missile_hits.iter().any(|h| h.victim == actor.id),\n",
+          "after": "                if actor.id.police() {\n                    response.player\n                } else {\n                    next.missile_hits.iter().any(|h| h.victim == actor.id)\n                },\n                response.pirate,\n"
+        },
+        {
+          "offset": 2506,
+          "before": "        resolve_peer_paths(\n            &opening,\n            &mut next.actors,\n            system,\n            data.npc_geometry().player_clearance_radius(),\n        );\n",
+          "after": "        resolve_peer_paths(&opening, &mut next.actors, system, data);\n"
+        },
+        {
+          "offset": 2996,
+          "before": "            context.player_target,\n",
+          "after": "            (context.player_target, response),\n"
+        },
+        {
+          "offset": 3287,
+          "before": "",
+          "after": "    pirate_offence: bool,\n"
+        },
+        {
+          "offset": 3640,
+          "before": "        && actor.id.serial == 1\n",
+          "after": "        && actor.id.slot() == 1\n"
+        },
+        {
+          "offset": 4305,
+          "before": "",
+          "after": "    let mut destinations = *opening;\n    if actor.id.police() && !pirate_offence {\n        for peer in &mut destinations {\n            if peer.is_some_and(|a| a.id.slot() == 2) {\n                *peer = None;\n            }\n        }\n    }\n"
+        },
+        {
+          "offset": 4602,
+          "before": "        opening,\n",
+          "after": "        &destinations,\n"
+        },
+        {
+          "offset": 4799,
+          "before": "    let error = (desired - actor.yaw)\n        .sin()\n        .atan2((desired - actor.yaw).cos());\n",
+          "after": "    let error = wrapped_yaw(desired - actor.yaw);\n"
+        },
+        {
+          "offset": 4915,
+          "before": "    if !actor.resources.emp_disabled() && actor.id.serial == 1 && actor.phase != NpcPhase::Inbound {\n",
+          "after": "    if !actor.resources.emp_disabled() && actor.id.slot() == 1 && actor.phase != NpcPhase::Inbound {\n"
+        },
+        {
+          "offset": 5248,
+          "before": "    let yaw = yaw.sin().atan2(yaw.cos());\n",
+          "after": "    let yaw = wrapped_yaw(yaw);\n"
+        },
+        {
+          "offset": 5740,
+          "before": "    let npc = data.npc_geometry();\n",
+          "after": "    let npc = actor.id.geometry(data).ok_or(TrafficError::InvalidState)?;\n"
+        },
+        {
+          "offset": 6022,
+          "before": "            segment_distance(before.position, after.position, b.position) > radius * 2.0 + 1.0\n",
+          "after": "            segment_distance(before.position, after.position, b.position)\n                > radius + b.id.radius(data) + 1.0\n"
+        },
+        {
+          "offset": 6397,
+          "before": "    let entry = actor.id.serial == 1\n",
+          "after": "    let entry = actor.id.slot() == 1\n"
+        },
+        {
+          "offset": 6934,
+          "before": "        && super::admission::lane_clear(before.position, after.position, context)\n",
+          "after": "        && ((actor.id.police()\n            && missile_aggression\n            && player_after.position.z >= player_before.position.z)\n            || super::admission::lane_clear(before.position, after.position, context))\n"
+        },
+        {
+          "offset": 7606,
+          "before": "",
+          "after": "        // A patrol held at the lane boundary can still turn in place.\n        if actor.id.police() && npc.motion_clear(before, pose(before.position, yaw), turn.abs()) {\n            actor.yaw = yaw;\n        }\n"
+        },
+        {
+          "offset": 7889,
+          "before": "        advance_route(&mut actor);\n",
+          "after": "        let depth = data.depth(actor.pose());\n        advance_route(&mut actor, depth);\n"
+        },
+        {
+          "offset": 8317,
+          "before": "",
+          "after": "    if actor.id.police() && actor.phase == NpcPhase::Departing && !actor.resources.emp_disabled() {\n        let mut exit = data.port().center();\n        exit.z += super::security::BAY_CLEAR;\n        return Ok((exit, 16.0));\n    }\n"
+        },
+        {
+          "offset": 9315,
+          "before": "    let yielding = if actor.resources.emp_disabled() {\n",
+          "after": "    let yielding = if actor.resources.emp_disabled() || (actor.id.police() && missile_aggression) {\n"
+        },
+        {
+          "offset": 9567,
+          "before": "",
+          "after": "        if actor.id.police() {\n            speed = 24.0;\n        }\n"
+        },
+        {
+          "offset": 9764,
+          "before": "        && actor.id.serial == 2\n",
+          "after": "        && (actor.id.slot() == 2 || actor.id.police())\n"
+        },
+        {
+          "offset": 9976,
+          "before": "            target(actor, opening).map(|actor| (actor.pose(), data.npc_geometry()))\n",
+          "after": "            target(actor, opening).and_then(|actor| Some((actor.pose(), actor.id.geometry(data)?)))\n"
+        },
+        {
+          "offset": 10359,
+          "before": "",
+          "after": "    if actor.id.police()\n        && !actor.resources.emp_disabled()\n        && yielding.is_none()\n        && actor.resources.energy >= super::PIRATE_RETREAT_ENERGY\n        && (player_goal.is_some() || target(actor, opening).is_some())\n    {\n        // Break off the axis only after clearing the port. Separate the two\n        // attack lines so neither fighter sits behind the other or the trader.\n        let depth = data.depth(actor.pose());\n        let lead = actor.id.slot() == 3;\n        let range = length(sub(goal, actor.position));\n        if (super::security::BAY_CLEAR..340.0).contains(&depth)\n            && range > 600.0\n            && goal.z > actor.position.z\n        {\n            goal.x = if lead { -320.0 } else { 320.0 };\n            goal.z = data.port().center().z + 480.0;\n            speed = 16.0;\n        } else {\n            let wreck_nearby = opening.iter().flatten().any(|peer| {\n                peer.id.system == actor.id.system\n                    && peer.phase == NpcPhase::Destroyed\n                    && length(sub(peer.position, goal)) < 1500.0\n            });\n            // Leave a clear work area around a wreck. When covering a civilian,\n            // stay outside defensive EMP splash while following the raider.\n            let spacing = match (player_goal.is_some(), lead) {\n                (true, _) if wreck_nearby => 1500.0,\n                (true, true) => 320.0,\n                (true, false) => 500.0,\n                (false, true) => 3000.0,\n                (false, false) => 3500.0,\n            };\n            // Brake within the remaining gap, easing off over the final 1.5 seconds.\n            let gap = (range - spacing).max(0.0);\n            speed = (2.0 * 9.1 * gap / 18.0)\n                .sqrt()\n                .min(gap / (1.5 * 18.0))\n                .min(34.3);\n        }\n    }\n"
+        },
+        {
+          "offset": 12368,
+          "before": "    radius: f64,\n",
+          "after": "    data: &super::OriginalStationData,\n"
+        },
+        {
+          "offset": 13107,
+          "before": "                ) <= radius * 2.0 + 1.0\n",
+          "after": "                ) <= oa.id.radius(data) + ob.id.radius(data) + 1.0\n"
+        },
+        {
+          "offset": 13895,
+          "before": "    if a.id.serial == 1 {\n",
+          "after": "    if a.id.slot() == 1 {\n"
+        },
+        {
+          "offset": 16516,
+          "before": "fn advance_route(a: &mut Actor) {\n    if a.id.serial == 2 {\n",
+          "after": "fn advance_route(a: &mut Actor, depth: f64) {\n    if a.id.police() && a.phase == NpcPhase::Departing && depth < super::security::BAY_CLEAR {\n        return;\n    }\n    if a.id.slot() != 1 {\n"
+        },
+        {
+          "offset": 17827,
+          "before": "                && b.id.serial == 1\n",
+          "after": "                && ((a.id.slot() == 2 && b.id.slot() == 1 && !b.sold && b.units > 0)\n                    || (a.id.police() && b.id.slot() == 2))\n"
+        },
+        {
+          "offset": 18051,
+          "before": "                && !b.sold\n                && b.units > 0\n",
+          "after": ""
+        },
+        {
+          "offset": 18202,
+          "before": "",
+          "after": "\n// Keep sine separate from cosine. On macOS an optimised sincos call can\n// shift the NPC heading by a few bits and change a later saved missile ray.\n#[inline(never)]\nfn scalar_sine(angle: f64) -> f64 {\n    angle.sin()\n}\nfn wrapped_yaw(angle: f64) -> f64 {\n    scalar_sine(angle).atan2(angle.cos())\n}\n"
+        }
+      ]
+    },
+    "traffic/persistence.rs": {
+      "beforeSHA256": "56a8f98e5a1f4a57b65f7fc62e9784ef695f9b84f858e833eef6c2801af64dce",
+      "afterSHA256": "f2e44dea03d9df823cf85e3ef1e513821eabf77ecf8af2157ef3b1a23514de07",
+      "hunks": [
+        {
+          "offset": 2905,
+          "before": "                && self.clocks == [0; 2]\n                && self.actors == [None; MAX_TRAFFIC_ACTORS]\n",
+          "after": "                && self.clocks == [0; 3]\n                && *self.actors == [None; MAX_TRAFFIC_ACTORS]\n"
+        },
+        {
+          "offset": 3356,
+          "before": "            || u128::from(self.clocks[0]) + u128::from(self.clocks[1]) > u128::from(world_tick)\n",
+          "after": "            || self.clocks.iter().copied().map(u128::from).sum::<u128>() > u128::from(world_tick)\n"
+        },
+        {
+          "offset": 4473,
+          "before": "        let si = index / 2;\n        let serial = (index % 2 + 1) as u8;\n        let system = if si == 0 {\n            SystemId::AVENOR\n        } else {\n            SystemId::RENAS\n",
+          "after": "        let si = system_index(a.id.system).ok_or(INVALID)?;\n        let serial = a.id.slot();\n        let expected = match serial {\n            1 | 2 if si < 2 => si * 2 + usize::from(serial - 1),\n            3 => 4 + si,\n            4 => 7 + si,\n            5..=7 => 10 + si,\n            _ => return Err(INVALID),\n"
+        },
+        {
+          "offset": 4799,
+          "before": "        if a.id\n            != (NpcId {\n                profile: seed,\n                system,\n                serial,\n            })\n",
+          "after": "        let data = a.id.geometry(data).ok_or(INVALID)?;\n        if !a.id.valid()\n            || a.id.profile != seed\n            || index != expected\n"
+        },
+        {
+          "offset": 5080,
+          "before": "            || a.birth_clock < if serial == 1 { 480 } else { 900 }\n",
+          "after": "            || a.birth_clock\n                < match serial {\n                    1 => 480,\n                    2 => 900,\n                    5..=7 => 2700,\n                    _ => 1,\n                }\n"
+        },
+        {
+          "offset": 5722,
+          "before": "",
+          "after": "        }\n        if a.id.police() && a.phase == NpcPhase::Departing {\n            let start = NpcId::bay_start(data);\n            if a.position.x != start.x\n                || a.position.y != start.y\n                || a.position.z < start.z\n                || a.yaw != 0.0\n                || data.depth(a.pose()) >= super::security::BAY_CLEAR\n            {\n                return Err(INVALID);\n            }\n"
+        },
+        {
+          "offset": 7468,
+          "before": "        let serial = a.id.serial;\n",
+          "after": "        let serial = a.id.slot();\n"
+        },
+        {
+          "offset": 8597,
+          "before": "        } else if !pirate_present(seed, system)\n",
+          "after": "        } else if (serial == 2 && !pirate_present(seed, system))\n"
+        },
+        {
+          "offset": 8835,
+          "before": "            || !matches!(\n                a.phase,\n                NpcPhase::Hunting | NpcPhase::Retreating | NpcPhase::Destroyed\n            )\n",
+          "after": "            || !(a.id.police() && a.phase == NpcPhase::Departing)\n                && !matches!(\n                    a.phase,\n                    NpcPhase::Hunting | NpcPhase::Retreating | NpcPhase::Destroyed\n                )\n"
+        },
+        {
+          "offset": 12726,
+          "before": "                        <= data.player_clearance_radius() * 2.0 + 1.0\n",
+          "after": "                        <= a.id.radius(data) + b.id.radius(data) + 1.0\n"
+        },
+        {
+          "offset": 14233,
+          "before": "            let distance = data\n",
+          "after": "            let distance = shot\n                .victim\n                .geometry(data)\n                .ok_or(INVALID)?\n"
+        },
+        {
+          "offset": 15646,
+          "before": "                    if id.serial != 2\n                        || shot.victim.serial != 1\n",
+          "after": "                    if !matches!((id.slot(), shot.victim.slot()), (2, 1) | (3 | 4, 2))\n"
+        },
+        {
+          "offset": 16904,
+          "before": "",
+          "after": "    pub(crate) fn lareria_growth(&self, external_offence: bool) -> usize {\n        if self.enabled\n            && (self.seed.is_multiple_of(2) || external_offence)\n            && !self.extended_encoding()\n        {\n            // Third u64 clock, extra actor option tags and the matching\n            // peer slots in each existing player-hit receipt.\n            8 + (MAX_TRAFFIC_ACTORS - 4) * (1 + self.player_hits.len())\n        } else {\n            0\n        }\n    }\n    pub(super) fn extended_encoding(&self) -> bool {\n        self.enabled\n            && (self.clocks[2] != 0\n                || self.actors[4..].iter().any(Option::is_some)\n                || self.actors.iter().flatten().any(|a| a.id.entry_is_new()))\n    }\n"
+        },
+        {
+          "offset": 17682,
+          "before": "        w.bool(self.enabled);\n",
+          "after": "        let extended = self.extended_encoding();\n        let slots = if extended { MAX_TRAFFIC_ACTORS } else { 4 };\n        w.u8(if extended { 2 } else { u8::from(self.enabled) });\n"
+        },
+        {
+          "offset": 17889,
+          "before": "        for clock in self.clocks {\n",
+          "after": "        for clock in self.clocks.into_iter().take(if extended { 3 } else { 2 }) {\n"
+        },
+        {
+          "offset": 18007,
+          "before": "        for a in &self.actors {\n",
+          "after": "        for a in &self.actors[..slots] {\n"
+        },
+        {
+          "offset": 18315,
+          "before": "            hit.encode(w);\n",
+          "after": "            hit.encode(w, slots);\n"
+        },
+        {
+          "offset": 18877,
+          "before": "        let enabled = r.bool()?;\n",
+          "after": "        let tag = r.u8()?;\n        if tag > 2 {\n            return Err(INVALID);\n        }\n        let enabled = tag != 0;\n        let slots = if tag == 2 { MAX_TRAFFIC_ACTORS } else { 4 };\n"
+        },
+        {
+          "offset": 19096,
+          "before": "        let clocks = [r.u64()?, r.u64()?];\n        let actors = r.array(|r| r.option(Actor::decode))?;\n",
+          "after": "        let clocks = [r.u64()?, r.u64()?, if tag == 2 { r.u64()? } else { 0 }];\n        let mut actors = Box::new([None; MAX_TRAFFIC_ACTORS]);\n        for a in &mut actors[..slots] {\n            *a = r.option(Actor::decode)?;\n        }\n        if tag != 2 && actors.iter().flatten().any(|a| a.id.entry_is_new()) {\n            return Err(INVALID);\n        }\n"
+        },
+        {
+          "offset": 19939,
+          "before": "            player_hits.push(NpcPlayerHit::decode(r)?);\n",
+          "after": "            player_hits.push(NpcPlayerHit::decode(r, slots)?);\n"
+        },
+        {
+          "offset": 28490,
+          "before": "    fn encode(&self, w: &mut Writer) {\n",
+          "after": "    fn encode(&self, w: &mut Writer, slots: usize) {\n"
+        },
+        {
+          "offset": 28913,
+          "before": "        for peer in &self.peers {\n",
+          "after": "        for peer in &self.peers[..slots] {\n"
+        },
+        {
+          "offset": 29262,
+          "before": "    fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {\n",
+          "after": "    fn decode(r: &mut Reader<'_>, slots: usize) -> Result<Self, SaveError> {\n"
+        },
+        {
+          "offset": 29725,
+          "before": "            peers: r.array(|r| r.option(|r| Ok((NpcId::decode(r)?, read_rigid(r)?))))?,\n",
+          "after": "            peers: Box::new([None; MAX_TRAFFIC_ACTORS]),\n"
+        },
+        {
+          "offset": 29837,
+          "before": "",
+          "after": "        for peer in &mut hit.peers[..slots] {\n            *peer = r.option(|r| Ok((NpcId::decode(r)?, read_rigid(r)?)))?;\n        }\n"
+        }
+      ]
+    },
+    "traffic/player_hits.rs": {
+      "beforeSHA256": "0eae283f48b6ff167422bb8eb7ca4e136fd22fc7af1c4ffea30f88a566444e16",
+      "afterSHA256": "c7aeba8ff064a9f0d0b72c6867b11f0cdfd20f6c1cdd81955b388b0e726e5bf8",
+      "hunks": [
+        {
+          "offset": 1762,
+          "before": "        self.receipt_count() > old.receipt_count()\n",
+          "after": "        (self.extended_encoding() && !old.extended_encoding())\n            || self.receipt_count() > old.receipt_count()\n"
+        },
+        {
+          "offset": 2866,
+          "before": "        if actor.id.serial != 2\n",
+          "after": "        if (actor.id.slot() != 2 && !actor.id.police())\n"
+        },
+        {
+          "offset": 3157,
+          "before": "",
+          "after": "        }\n        if actor.id.police() {\n            return missile_aggression.then_some(player);\n"
+        },
+        {
+          "offset": 5883,
+          "before": "            peers: self.actors.map(|a| {\n",
+          "after": "            peers: Box::new(self.actors.map(|a| {\n"
+        },
+        {
+          "offset": 6074,
+          "before": "            }),\n",
+          "after": "            })),\n"
+        },
+        {
+          "offset": 6912,
+          "before": "            if hit.attacker.serial != 2\n",
+          "after": "            if (hit.attacker.slot() != 2 && !hit.attacker.police())\n"
+        },
+        {
+          "offset": 9658,
+          "before": "                        || scene\n                            .npc_geometry()\n",
+          "after": "                        || id\n                            .geometry(scene)\n                            .ok_or(INVALID)?\n"
+        },
+        {
+          "offset": 10601,
+          "before": "",
+          "after": "\n#[test]\nfn first_lareria_clock_requires_new_save_budget() {\n    let old = State::fresh(2);\n    let mut next = old.clone();\n    next.clocks[2] = 1;\n    assert!(next.proof_grows_from(&old));\n    let size = |s: &State| {\n        let mut w = crate::save::Writer::new();\n        s.encode(&mut w);\n        w.bytes.len()\n    };\n    assert_eq!(old.lareria_growth(false), size(&next) - size(&old));\n    assert_eq!(next.lareria_growth(false), 0);\n    assert_eq!(State::fresh(3).lareria_growth(false), 0);\n    assert_eq!(\n        State::fresh(3).lareria_growth(true),\n        size(&next) - size(&old)\n    );\n    assert!(!next.proof_grows_from(&next));\n}\n"
+        }
+      ]
+    },
+    "traffic/player_hits_tests.rs": {
+      "beforeSHA256": "10157ff2ad1304a2b63a12e6d50fc6c6025e44e96ee97f3c6b2b6b25b1e9f9e3",
+      "afterSHA256": "7ad8ca711780502e8da52292e1c2fdc8199bf4443eaf05906c3eb00f78fdb18d",
+      "hunks": [
+        {
+          "offset": 2376,
+          "before": "        Some(target),\n",
+          "after": "        (Some(target), Default::default()),\n"
+        }
+      ]
+    },
+    "traffic/tests.rs": {
+      "beforeSHA256": "2138797e7bf5715f4e8594c33d5e396ec3c4e5cccc96361008e88690581307cf",
+      "afterSHA256": "76a8a711a0d711fd4d8f577ca7201662667b9e4e3b1dab0513698f630024e704",
+      "hunks": [
+        {
+          "offset": 529,
+          "before": "    assert_eq!(POPULATIONS[2].gate, PopulationGate::RequiredHullUnavailable);\n",
+          "after": "    assert_eq!(\n        POPULATIONS[2].gate,\n        PopulationGate::ImplementedSourceUnqualified\n    );\n"
+        }
+      ]
+    },
+    "traffic/wreck.rs": {
+      "beforeSHA256": "ca4eccbdec74c7c4e2a530c661229b6138af2adc440b4675f8f8119b473139ec",
+      "afterSHA256": "48b015fbc28195583e9bea8c522ec90c80475f3f3175a4d75691a1b856ab4ba3",
+      "hunks": [
+        {
+          "offset": 2088,
+          "before": "        if self.id.serial != 1 || self.units == 0 {\n",
+          "after": "        if self.id.slot() != 1 || self.units == 0 {\n"
+        },
+        {
+          "offset": 3429,
+          "before": "            hull_id: super::SH025_ID,\n",
+          "after": "            hull_id: actor.id.hull(),\n"
+        }
+      ]
+    }
+  }
+}

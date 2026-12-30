@@ -1,5 +1,6 @@
 mod audio;
 mod emp;
+mod expedition;
 mod flight_routes;
 mod manual_work;
 pub(crate) use manual_work::FlightTrigger;
@@ -299,12 +300,14 @@ struct App {
     charter_reception: Option<meridian_core::CharterDeskReview>,
     charter_review: Option<meridian_core::CharterInquiryReview>,
     occupied_cut: Option<meridian_core::OccupiedCutReview>,
+    expedition: Option<expedition::Desk>,
     flight_routes: Option<flight_routes::Planner>,
     xyzzy: Option<crate::xyzzy::Menu>,
     focused: bool,
     docked: Option<Docked>,
     commander_open: bool,
     contribution_review: Option<meridian_core::ContributionReview>,
+    glass_review: Option<meridian_core::GlassReview>,
     venn_review: Option<meridian_core::GlassMeridianReview>,
     isolation_review: Option<meridian_core::IsolationReview>,
     pell_review: Option<meridian_core::PellReview>,
@@ -430,12 +433,14 @@ impl App {
             charter_review: None,
             charter_reception: None,
             occupied_cut: None,
+            expedition: None,
             flight_routes: None,
             xyzzy: None,
             focused: true,
             docked: None,
             contribution_review: None,
             commander_open: false,
+            glass_review: None,
             venn_review: None,
             pell_review: None,
             isolation_review: None,
@@ -518,6 +523,7 @@ impl App {
             || self.help.is_some()
             || self.xyzzy.is_some()
             || self.occupied_cut.is_some()
+            || self.expedition.is_some()
             || self.flight_routes.is_some()
     }
 
@@ -768,6 +774,27 @@ impl App {
             return false;
         };
         if !repeat
+            && panel.title == crate::help::WAYFARER_INDUCTION
+            && matches!(code, KeyCode::ArrowLeft | KeyCode::ArrowRight)
+            && let Some(review) = self.game.session.c08_review.as_mut()
+            && matches!(
+                review.action(),
+                meridian_core::InductionAction::Exchange(meridian_core::ExchangeAction::Choose(_))
+            )
+        {
+            review.choose_policy(if code == KeyCode::ArrowLeft {
+                meridian_core::CharterPolicy::Pool
+            } else {
+                meridian_core::CharterPolicy::Protect
+            });
+            self.help = Some(crate::help::Panel::wayfarer_commission(
+                Some(review.action()),
+                None,
+            ));
+            self.request_redraw();
+            return true;
+        }
+        if !repeat
             && code == KeyCode::Enter
             && panel.title == crate::help::WAYFARER_INDUCTION
             && self.game.session.c08_review.is_some()
@@ -890,9 +917,11 @@ impl App {
         self.pell_review = None;
         self.extraction_review = None;
         self.contribution_review = None;
+        self.glass_review = None;
         self.venn_review = None;
         if !self.focused || self.occluded {
             self.flight_routes = None;
+            self.expedition = None;
         }
         if (!self.focused || self.occluded)
             && self.cancel_occupied_cut("Occupied contact cancelled on focus loss")
@@ -1077,6 +1106,8 @@ impl App {
             menu.feedback("Confirm or cancel the current review first".into());
             return;
         }
+        self.game.world.cancel_enron_work();
+        self.game.world.cancel_glass_work();
         self.game.world.clear_isolation_arm();
         self.commander_open = true;
         self.notice = Notice::default();
@@ -1085,6 +1116,7 @@ impl App {
 
     fn leave_commander(&mut self) {
         self.contribution_review = None;
+        self.glass_review = None;
         self.venn_review = None;
         self.commander_open = false;
         self.isolation_review = None;
@@ -1107,6 +1139,27 @@ impl App {
         {
             self.contribution_review = Some(review);
             self.notice = Notice::default();
+            return true;
+        }
+        if code == KeyCode::KeyV
+            && !self.modifiers.shift_key()
+            && self.game.playing()
+            && self.game.world.glass_meridian_accepted()
+            && self.game.world.current_dock_context().is_some_and(|dock| {
+                matches!(
+                    dock.system(),
+                    meridian_core::navigation::SystemId::AVENOR
+                        | meridian_core::navigation::SystemId::ENMADAN
+                )
+            })
+        {
+            match self.game.world.review_glass_desk() {
+                Ok(review) => {
+                    self.glass_review = Some(review);
+                    self.notice = Notice::default();
+                }
+                Err(reason) => self.notice.set(reason.into()),
+            }
             return true;
         }
         if code == KeyCode::KeyV
@@ -1272,9 +1325,29 @@ impl App {
             }
             return true;
         }
+        if let Some(review) = &mut self.glass_review {
+            match code {
+                KeyCode::Escape | KeyCode::KeyB => {
+                    self.glass_review = None;
+                    self.notice = Notice::default();
+                }
+                KeyCode::ArrowLeft => review.choose(meridian_core::LedgerRelease::Public),
+                KeyCode::ArrowRight => review.choose(meridian_core::LedgerRelease::Arbitration),
+                KeyCode::Enter => match self.game.receive_glass(*review) {
+                    Ok(message) => {
+                        self.glass_review = None;
+                        self.notice.set(message);
+                    }
+                    Err(message) => self.notice.warn(message),
+                },
+                _ => {}
+            }
+            return true;
+        }
         if let Some(review) = &self.venn_review {
             match code {
                 KeyCode::Escape | KeyCode::KeyB => {
+                    self.glass_review = None;
                     self.venn_review = None;
                     self.notice = Notice::default();
                 }
@@ -1283,6 +1356,7 @@ impl App {
                         .game
                         .accept_venn(review)
                         .unwrap_or_else(|reason| reason);
+                    self.glass_review = None;
                     self.venn_review = None;
                     self.notice.set(message);
                 }
@@ -1418,6 +1492,7 @@ impl App {
     }
 
     fn load_profile(&mut self) {
+        self.glass_review = None;
         self.venn_review = None;
         match self.game.continue_saved() {
             Ok(()) => {
@@ -1668,7 +1743,28 @@ impl App {
                     }
                     return;
                 }
-                KeyCode::KeyQ | KeyCode::Escape => self.game.world.clear_isolation_arm(),
+                KeyCode::Enter
+                    if self.game.world.glass_guidance().is_some()
+                        && self.game.world.enron_guidance().is_none() =>
+                {
+                    match self.game.operate_glass() {
+                        Ok(message) => self.notice.set(message),
+                        Err(message) => self.notice.warn(message),
+                    }
+                    return;
+                }
+                KeyCode::Enter if self.game.world.enron_guidance().is_some() => {
+                    match self.game.world.operate_enron_module() {
+                        Ok(message) => self.notice.set(message.into()),
+                        Err(message) => self.notice.warn(message.into()),
+                    }
+                    return;
+                }
+                KeyCode::KeyQ | KeyCode::Escape => {
+                    self.game.world.cancel_enron_work();
+                    self.game.world.cancel_glass_work();
+                    self.game.world.clear_isolation_arm();
+                }
                 KeyCode::KeyY if self.modifiers.is_empty() => return self.show_energy_status(),
                 KeyCode::KeyR
                     if self.modifiers.is_empty() || self.modifiers == ModifiersState::SHIFT =>
@@ -1867,6 +1963,19 @@ impl App {
         };
         if active && result.is_ok() && !self.modal_open() {
             self.observe_selected_ship();
+            if self.game.world.glass_meridian_accepted() {
+                match self.game.save_glass_progress() {
+                    Ok(Some(message)) => self.notice.set(message),
+                    Err(error) => self.notice.warn(error),
+                    Ok(None) => {}
+                }
+            }
+            if self.game.world.glass_clock_reading_pending() {
+                match self.game.save_glass_clock_reading() {
+                    Ok(message) => self.notice.set(message),
+                    Err(error) => self.notice.warn(error),
+                }
+            }
         }
         self.frame_feedback(result)
     }
@@ -2089,6 +2198,7 @@ impl App {
             return None;
         }
         if self.route_occupied_cut(code, repeat)
+            || self.expedition_key(code, repeat)
             || self.flight_route_key(code, repeat)
             || self.route_audio_toggle(code, repeat)
             || self.route_help(code, repeat, text)
@@ -2396,7 +2506,9 @@ impl App {
                         &self.game,
                         viewport,
                         self.notice.text.as_deref(),
-                        if self.venn_review.is_some() {
+                        if let Some(review) = self.glass_review {
+                            ui::CommanderDesk::Glass(review.action())
+                        } else if self.venn_review.is_some() {
                             ui::CommanderDesk::Venn
                         } else if self.contribution_review.is_some() {
                             ui::CommanderDesk::Contribution
@@ -2541,7 +2653,16 @@ impl App {
                 .map(|shot| match shot.contact {
                     meridian_core::PulseContact::Feeder { id, .. } => id.role.name(),
                     meridian_core::PulseContact::Pell { id, .. } => id.body.label(),
+                    PulseContact::Glass { .. } => "Glass Meridian contact struck",
+                    PulseContact::GlassClock { .. } => "Certified Renas clock struck",
                     PulseContact::SurveyMarker { .. } => "Survey marker struck",
+                    PulseContact::InductionHull { launch, .. } => {
+                        if launch {
+                            "Cevilis launch"
+                        } else {
+                            "Seed ark"
+                        }
+                    }
                     PulseContact::RescueBody { body, .. } => body.name(),
                     PulseContact::OutlookMarker { .. } => "Orbital Outlook marker struck",
                     PulseContact::AsteroidBlocked { .. } => "Laser blocked by rock",
@@ -2756,7 +2877,8 @@ impl App {
         let route_panel = self
             .flight_routes
             .as_ref()
-            .map(flight_routes::Planner::panel);
+            .map(flight_routes::Planner::panel)
+            .or_else(|| self.expedition.as_ref().map(expedition::Desk::panel));
         let quit_panel = self
             .quit_confirmation
             .then(|| crate::help::Panel::quit_confirmation(player_destroyed(&self.game.world)));
@@ -2799,6 +2921,13 @@ impl App {
                 .into_iter()
                 .map(|m| m.pose)
                 .chain(self.game.world.survey_markers().into_iter().map(|m| m.pose))
+                .chain(
+                    self.game
+                        .world
+                        .glass_meridian_clocks()
+                        .into_iter()
+                        .map(|clock| clock.pose),
+                )
                 .collect();
             let rescue = self.game.world.rescue_actors();
             let targeting = Self::target_readout(&self.game.world);
@@ -2827,6 +2956,8 @@ impl App {
                 station,
                 SceneEffects {
                     recovery: &self.game.world.pell_actors(),
+                    glass: &self.game.world.glass_bodies(),
+                    enron: self.game.world.enron_modules(),
                     feeders: &self.game.world.feeder_actors(),
                     cevilis_actors: self.game.world.wayfarer_cevilis_actors(),
                     ark_pose: self.game.world.wayfarer_ark_pose(),

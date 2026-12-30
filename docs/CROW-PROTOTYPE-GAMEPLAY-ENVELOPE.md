@@ -32,8 +32,8 @@ The navy-and-copper detailed and native `CROWVIZ1` streams contain 10,416 and 2,
 SteveMBA verified topology, metric encodings and the fit, source-difference and contact reports on 19 November 2026. The pinned replay drivers reproduced all three reports byte-for-byte.
 
 ```bash
-python3 -B tools/prepare_crow_prototype_geometry.py --check
-python3 -B tools/verify_crow_prototype_geometry.py
+cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- early sh020 --check
+cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- aperture sh020
 cargo test --locked -p meridian-core crow_prototype::tests:: -- --nocapture
 ```
 

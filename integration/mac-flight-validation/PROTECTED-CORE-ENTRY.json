@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "mac-flight-validation",
+  "undoBefore": [
+    "xyzzy-maximum-medusa"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/mac-flight-validation/PROTECTED-CORE-INVERSE.json",
+  "base": "a77658e2c1510b084816927a3dfe6d5a9d0fe29b",
+  "sha256": "f0a19e8b8471339964578f3d3908357757a350a7bbcf0a7d2b3ab18c2404c24b",
+  "label": "Mac flight validation"
+}

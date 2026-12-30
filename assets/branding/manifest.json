@@ -25,7 +25,7 @@
     "bytes": 9437184,
     "sha256": "c7395d41828bb74b31b64a74467f82c85df38e961ee003dcbb876c833f9dbcdb"
   },
-  "recipe": "assets/branding/render.py",
+  "recipe": "tools/xtask/src/brand.rs",
   "outputs": {
     "meridian.png": {
       "path": "crates/meridian-desktop/assets/branding/meridian.png",

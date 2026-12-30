@@ -47,7 +47,7 @@ New Rust code follows the workspace license; frozen originals and third-party te
 
 ## Reproduction and execution binding
 
-Run `tools/import_frozen.py --source-repo /path/to/the/immutable/a11fe169/checkout`, then `rustfmt --edition 2024 src/generated.rs`. The importer reads immutable Git blobs and refuses the human `~/github/elite` checkout. It regenerates only this crate's frozen packs, typed generated registry and source receipt. It must never be pointed at a live player profile or used to rewrite source scripts. The per-file source receipt remains byte-stable after formatting generated Rust metadata.
+Run `cargo run --locked --manifest-path tools/xtask/Cargo.toml -- mission freeze /path/to/the/immutable/a11fe169/checkout` from the workspace root. Append `--check` to compare all files without writing. The importer reads immutable Git blobs and refuses the human `~/github/elite` checkout. It regenerates only this crate's frozen packs, typed generated registry and source receipt. It must never be pointed at a live player profile or used to rewrite source scripts. The per-file source receipt remains byte-stable after formatting generated Rust metadata.
 
 Root's exact integration delta is one workspace member, `crates/meridian-mission-content`; the crate manifest supplies its one pinned direct dependency. Root owns the corresponding Cargo.lock resolution and MC1's path dependency. This branch deliberately changes neither shared file. After that serial join and independent review, the platform owners run the normal locked workspace check/tests/strict Clippy and documentation/formatting gates. They must bind results to the actual joined SHA/tree and preserve raw failures. Native T01 acceptance remains separate from content and loader tests.
 

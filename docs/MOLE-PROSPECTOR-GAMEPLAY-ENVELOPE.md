@@ -127,13 +127,12 @@ direct render, the exact isolated union and both solo returns. Separate
 parent executions do not qualify the joined head. The shared procedure and
 commands are in the [Miner Showroom qualification](MOLE-MINER-GAMEPLAY-ENVELOPE.md#station-showroom).
 
-Run the importer and fit replay with assertions enabled and the existing
-`tools/requirements-goshawk-surface-fit.txt` scientific dependencies:
+Run the Rust importer and the independent checks from the repository root.
 
 ```bash
-python3 -B tools/prepare_mole_prospector.py --check
-python3 -B tools/verify_mole_prospector_fit.py
-python3 -B -m unittest discover -s tools -p 'test_audit_mole_prospector_surface.py' -v
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- creator sh017 --check
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- station-fit SH017
+cargo test --locked --release -p meridian-geometry --bin hull-measure onager::audit::tests::sh017
 ```
 
 The exact source, Rust and Metal acceptance commands are in

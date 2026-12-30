@@ -14,13 +14,13 @@ From Avenor, fly to Renas and then Navidor. Return through Enmadan to Renas. Rea
 
 Check the fuel for each leg. The itinerary assumes a 9 LY drive with adequate fuel. Fitted Fuel Scoops can supply a later leg through shallow passes near the sun. Leave the corona and let the cabin cool before starting a jump.
 
-The original mission specifies separate receivers, cargo custody, utility work, charter signatures and accreditation. This change adds the pilot destinations to the development chart. [Original C08 route and receiving contract](https://github.com/stephenlclarke/l337/blob/a11fe16924d87d06021816f9037952afcbac08db/docs/meridian/missions/gameplay/C08-WAYFARER-EXCHANGE.md)
+The original mission specifies separate receivers, cargo custody, utility work, charter signatures and accreditation. [Original C08 route and receiving contract](https://github.com/stephenlclarke/l337/blob/a11fe16924d87d06021816f9037952afcbac08db/docs/meridian/missions/gameplay/C08-WAYFARER-EXCHANGE.md)
 
 ## Reviewing Senn’s admission criteria
 
-In a private build with the original induction pack, open Commander at Avenor and press **W** to review Senn’s commission. Senn requires a completed ordinary freight delivery or an actual commodity sale and one free tonne. Buying goods and visiting Renas do not satisfy the trade requirement. Press **Enter** to accept after reading the terms. **Escape** leaves the commission open. The desk saves the commissioning berth and qualifying trade. A failed save leaves the offer open. Returning to the desk or continuing the commander preserves a single commission.
+Open Commander at Avenor and press **W** to review Senn’s commission. Senn requires a completed ordinary freight delivery or an actual commodity sale and one free tonne. Buying goods and visiting Renas do not satisfy the trade requirement. Press **Enter** to accept after reading the terms. **Escape** leaves the commission open. The desk saves the commissioning berth and qualifying trade. A failed save leaves the offer open. Returning to the desk or continuing the commander preserves a single commission.
 
-For internal source qualification, use the original development pack from commit `a11fe16924d87d06021816f9037952afcbac08db`. Set `MERIDIAN_C08_DEVELOPMENT_PACK` to the absolute directory `Sources/L337Core/Resources/ScriptPacks/l337-wayfarer-induction` in that checkout. Build with `--features meridian-core/private-c08-development`. The build verifies the manifest and Lua module against their original SHA-256 values. The normal build omits this development offer. Commercial access to The Wayfarer Union requires separate publisher ownership evidence.
+Every build verifies the four original packs in the repository. No additional installation is necessary. Run `bash tools/c08_journey.sh` to check both charters with scratch commanders. Add `--release` to test the optimised build.
 
 ## Carrying the original clinic sample
 
@@ -38,11 +38,9 @@ Fly to the Renas main orbital. The repair desk can restore continuity on that ca
 
 After the repair at Renas, travel through Navidor and dock at Enlirin. Open Commander, press **W** and review the custodian’s loan. **Enter** takes the original one-tonne key. **Escape** leaves it at the desk. The custodian retains ownership. Continue preserves the loan and carrier loss records the original key as lost.
 
-The intended receiver is the Lareria seed ark desk. The ark must deliver its own seed vault and crew before reception. The current build carries the key through a Lareria visit and keeps the loan open.
+The intended receiver is the Lareria seed ark desk. The ark must deliver its own seed vault and crew before reception. Docking alone leaves the loan open. Confirm the return at the desk once the ark has berthed.
 
 ## Registering the original seed ark
-
-For a development build with the verified induction pack, set `MERIDIAN_C08_DEVELOPMENT_ARK_PACK` to the absolute path of the separate frozen `l337-wayfarer-seed-ark` directory. The build checks the original manifest, Lua module and Haflinger model. The clinic and loan stages work with the induction pack alone.
 
 With the key aboard, return to **W** at Enlirin. **Enter** reserves the custodian’s SH061 for the actual least-hop route to Lareria. The fit limits the route by both drives and the escort tank. The ark has 13 LY of fuel and a 9 LY drive. Its forty identified seed tonnes, six identified crew and 1,000 CR fuel escrow belong to the custodian. The commander keeps the key. Registration records the reservation and route before the flight.
 
@@ -58,7 +56,7 @@ On 30 October the native production matcher accepted the Haflinger service on L3
 
 The 3 November fleet revision `4e5352d0f161dc10d5ec7374e601fd3b2bb11d22` changed the expected profile to Saiga. Both revisions have the same service tree `50e7331bd87a41936cb9c3e1720f893836139a09`. The historical pack specifies 612 m/s, 270 energy and 3.2 recharge. The registered SH061 fit specifies 588.6 m/s, 310 energy and 3.6 recharge. Both specify a 12-second drive activation, 9 LY reach and 13 LY of fuel.
 
-Meridian’s private development build authenticates the original manifest, script and model and independently authenticates the SH061 contract and native export. This binding applies to the Enlirin ark. The source test compares the complete historical model with the registered native design, including geometry and appearance.
+Meridian authenticates the original manifest, script and model and independently authenticates the SH061 contract and native export. This binding applies to the Enlirin ark. The source test compares the complete historical model with the registered native design, including geometry and appearance.
 
 Once admitted at Enlirin, the ark can charge its fitted drive for its first quoted leg. It needs 12 uninterrupted seconds of armed flight clear of the pilot, station, other traffic and celestial mass locks. Pause freezes the charge and Continue restores it. Entering a mass lock clears the accumulated charge. Charging leaves the fuel, custodian escrow, crew and seed units aboard.
 
@@ -68,6 +66,8 @@ Keep clear while the ark crosses its own opening. Follow it to Resaria using you
 
 Follow the second passage to Lareria and clear the arrival point. Let the ark enter the port, then dock the ship carrying the original vault key at the same orbital. Open **W** to review the seed consignment. **Enter** transfers all forty seed tonnes and six crew to the receiving station, returns the one-tonne key and closes the custodian's fuel account. The remaining 993.4 CR returns to the custodian. The commander earns the receiving record here. Recorder recovery and accreditation are later stages.
 
+If laser fire destroys the ark, return to the Enlirin main orbital in the ship carrying the original vault key. Press **W** to review the last reserve. **Esc** leaves the reserve at Enlirin. **Enter** returns the unused fuel funds to the custodian and registers a separate Saiga with 40 new seed tonnes, six new crew and 1,000 CR of its own. Launch again and repeat both legs through Resaria. If the reserve is lost, no third ark is available.
+
 The original ark service keeps the supplier's fuel allocation and the custodian's funds separate. Its receiving board verifies the two physical contacts, the same carrier and the original cargo and crew before acknowledging the return. [Original supplier](https://github.com/stephenlclarke/l337/blob/a11fe16924d87d06021816f9037952afcbac08db/Sources/L337Core/NativeWayfarerInductionArkSupplier.swift) · [Original receiving board](https://github.com/stephenlclarke/l337/blob/a11fe16924d87d06021816f9037952afcbac08db/Sources/L337Core/NativeWayfarerInductionArkReceivingBoard.swift) · [Original reception and escrow closure](https://github.com/stephenlclarke/l337/blob/a11fe16924d87d06021816f9037952afcbac08db/Sources/L337Core/NativeWayfarerInductionArkReception.swift)
 
 ### Recovering the Cevilis crew log
@@ -76,7 +76,9 @@ After Lareria records the return, fly to Cevilis with Fuel Scoops fitted and one
 
 Approach the recorder slowly. Bring it below the nose, centred 45 m below and 55 m ahead of your ship. Keep the relative speed at or below 15 m/s, including movement of the scoop mouth as you turn. The fitted scoop collects the original unit and saves it in the hold. The two crew remain aboard their launch at this stage. [Original pickup](https://github.com/stephenlclarke/l337/blob/a11fe16924d87d06021816f9037952afcbac08db/Sources/L337Core/NativeWayfarerInductionCrewLogPickup.swift)
 
-Return to the Cevilis main orbital with the recorder. Open **W** to review the escort and **Enter** to authorise its route to Enmadan. The custodian assigns the original launch 1,000 CR for fuel. Its two crew travel aboard the launch, which has a 10 LY drive and a 13 LY tank. The two legs run through Verasel (G01-S069). The route respects your own fitted jump reach. Consent records the route and leaves both fuel accounts intact. [Original escort desk](https://github.com/stephenlclarke/l337/blob/a11fe16924d87d06021816f9037952afcbac08db/Sources/L337Core/NativeWayfarerInductionRescueFlightBoard.swift)
+Protect the two-person launch. If laser fire destroys it, both crew are lost and the rescue ends. The empty spare cannot replace them. If you already recovered the recorder, it remains in your hold and cannot be collected again.
+
+Return to the Cevilis main orbital with the recorder. Open **W** to review the escort and **Enter** to authorise its route to Enmadan. The custodian assigns the original launch 1,000 CR for fuel. Its drive reaches 10 LY. The route uses the shorter of the launch and escort ranges. Its two crew travel aboard the launch, which has a 10 LY drive and a 13 LY tank. The two legs run through Verasel (G01-S069). The route respects your own fitted jump reach. Consent records the route and leaves both fuel accounts intact. [Original escort desk](https://github.com/stephenlclarke/l337/blob/a11fe16924d87d06021816f9037952afcbac08db/Sources/L337Core/NativeWayfarerInductionRescueFlightBoard.swift)
 
 Follow the marked launch to Verasel. Keep clear of its drive and give it room to enter the port. The custodian pays 2.2 CR for the 1.1 LY of fuel needed to reach Enmadan. The launch then departs through its own opening. Each jump uses the launch's fuel. Carry the recorder on your own ship and keep enough fuel for both legs.
 
@@ -85,3 +87,28 @@ Clear the arrival point at Enmadan so the launch can enter. Wait for it to berth
 ### Enron utility crew
 
 After Enmadan receives the survivors, fly to Enron (G01-S190) and dock at its main orbital. Press **W** to review the maintenance work. **Enter** authorises work on the inlet valve, the buffer relay and the return valve. Each module has one sealed repair kit owned by the local crew. Authorisation leaves all three faults open and all three kits at the station. [Original Enron crew desk](https://github.com/stephenlclarke/l337/blob/a11fe16924d87d06021816f9037952afcbac08db/Sources/L337Core/NativeWayfarerInductionUtilityBoard.swift)
+
+Launch and select **Front**. The three modules are 300 m apart. The inlet is at (60,000, 20,000, 0) metres in the station frame. The buffer and return lie along the positive X axis. The cockpit shows the nearest unfinished module. **R**, **U** and **F** give the distance in metres to the right, up and forward relative to your ship. Negative values mean left, down or behind.
+
+1. Centre the module. Stop about 100 m from its face. Keep a clear line of sight, aim within 2° and hold speed at or below 1 m/s.
+2. Press **Enter** to review, then **Enter** again to arm. Stay 50–150 m from the surface for 20 seconds of work. **Q** stops work. Changing view or losing contact also disarms the tool. Progress survives a save. Review and arm again after Continue.
+3. Repeat for each remaining module. When the cockpit shows **3/3**, dock at Enron. Open Commander with **0**, then press **W** and **Enter** to confirm the three handovers.
+
+### Choose and sign the charter
+
+Fly through Navidor to Avenor. Open **W** in Commander. Each operator has six windows and keeps the first two for local use. There is no default choice.
+
+| Key | Policy | Capacity available to share |
+| --- | --- | --- |
+| Left arrow | Pool unused windows | Windows 3–6 above each local minimum |
+| Right arrow | Protect reservations | Only window 6, released when each operator signs |
+
+**Esc** cancels the review. **Enter** commits the selected policy. Visit the Renas clinic, the Enmadan workshop and the Enlirin seed custodian in any order. At each main orbital use **W** and **Enter** to record that operator’s signature. Reach Enlirin through Navidor.
+
+### Certify the network and close the case
+
+Return to Avenor. Leave one tonne free and keep enough credits for one tonne of Food. Check that your ship has the range and fuel to reach Renas. Open **W** and confirm with **Enter** separately for each step.
+
+1. Audit the current Food quote and a permitted route window. The audit buys nothing and uses no fuel.
+2. Ask Tomas Veil to certify the four receiving chains, the utility work and the signed charter. Certification pays nothing.
+3. Confirm final receiving with Evi Senn. This saves the accreditation, your charter, **7,600 CR** and one **exchange-unbooked-window** clue together. Press **Shift+J** to check the clue. Continue retains the award and cannot pay it again.

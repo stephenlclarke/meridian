@@ -9,6 +9,7 @@ mod actions;
 mod market;
 mod persistence;
 pub use market::PreparedCommodityTrade;
+pub(super) use persistence::stock_at;
 
 const MAX_RECORDS: usize = 128;
 const MAX_ACTIVE: usize = 3;
@@ -351,6 +352,9 @@ impl State {
         JOURNEY_BYTES * usize::from(self.active().is_some_and(|attempt| attempt.buy.is_some()))
     }
 
+    pub(super) fn carries_lesson(&self) -> bool {
+        self.active().is_some_and(|a| a.buy.is_some())
+    }
     pub(super) fn has_jump_receipt_room(&self) -> bool {
         self.active()
             .is_none_or(|attempt| attempt.buy.is_none() || attempt.journeys.len() < MAX_RECEIPTS)

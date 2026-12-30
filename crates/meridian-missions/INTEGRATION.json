@@ -17,7 +17,7 @@
     ],
     "removeChildWorkspaceTable": "The project uses the single root workspace. Both original vendored workspace tables are retained.",
     "hostDependency": "meridian-desktop uses meridian-missions. meridian-core remains independent of the host and Lua.",
-    "verifyMembership": "Run locked Cargo metadata and verify all seven names, root-relative manifests and default members with tools/verify_sources.py.",
+    "verifyMembership": "Run locked Cargo metadata and verify all seven names, root-relative manifests and default members with cargo run --locked --manifest-path tools/xtask/Cargo.toml -- mission verify.",
     "setWorkspaceMemberPatterns": [
       "crates/*"
     ],
@@ -62,7 +62,7 @@
     "compatibility": "New explicit envelope; no old save fallback, migration or profile reset; existing v10 preview separate",
     "ordinaryAndProspectiveSave": "serialize_flight_publication(actualNativeBytes, &retainedInstance); host publishes full returned envelope before its owned native commit",
     "laterT01": "prepare_flight_transition(actualWorld,retainedInstance,opaqueReview,tick), then publish; no Lua lifecycle callback or binding reset",
-    "storeBound": "MAX_FLIGHT_PUBLICATION_BYTES is 42008656. Native save-file bound 8454144 and script frame bound 33554464 apply independently.",
+    "storeBound": "MAX_FLIGHT_PUBLICATION_BYTES is 42051154. Native save-file bound 8496642 and script frame bound 33554464 apply independently.",
     "preAcceptance": "Profiles use the native save format until the first accepted review prepares and writes both native and script state."
   },
   "requiredExecution": "Bind compiler, runtime, coverage and hosted checks to the actual candidate. Verify the native save/restart journey in the owned desktop lane.",

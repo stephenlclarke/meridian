@@ -101,8 +101,7 @@ impl Admission {
 
 impl World {
     pub(in crate::flight) fn observe_enlirin_ark(&mut self) {
-        if !cfg!(c08_original_ark_pack)
-            || self.c08.ark_body.is_some()
+        if self.c08.ark_body.is_some()
             || self.state.mode != FlightMode::Flight
             || !self.pulse.alive()
         {
@@ -155,7 +154,7 @@ impl World {
     }
     pub fn wayfarer_ark_pose(&self) -> Option<RigidPose> {
         let nav = self.navigation?.snapshot(0);
-        if self.state.mode == FlightMode::Docked {
+        if self.wayfarer_ark_destroyed() || self.state.mode == FlightMode::Docked {
             return None;
         }
         self.admitted_ark_pose_at(nav.system, self.station_data.as_ref()?, self.state.tick)
@@ -167,7 +166,7 @@ impl World {
         tick: u64,
     ) -> Option<RigidPose> {
         let body = self.c08.ark_body?;
-        (tick >= body.tick)
+        (tick >= body.tick && !self.ark_lost_before(tick))
             .then(|| self.local_ark_pose_at(system, data, tick))
             .flatten()
     }
@@ -212,6 +211,9 @@ impl World {
         after: RigidPose,
         angle: f64,
     ) -> bool {
+        if self.ark_lost_before(tick) {
+            return false;
+        }
         // The player's sweep precedes the ark update at this tick.
         let Some(pose) = tick
             .checked_sub(1)

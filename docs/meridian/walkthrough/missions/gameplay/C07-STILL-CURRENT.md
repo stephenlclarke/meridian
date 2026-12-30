@@ -1,5 +1,7 @@
 # C07 · The Still Current
 
+For current Rust controls and playable objectives, use [Expeditions](../../../../EXPEDITIONS.md). The source notes and acceptance gaps below describe the earlier L337 design and its original implementation.
+
 [Illustrated story](../../INTENDED-GAME-STORY-WALKTHROUGH.md#the-still-current) · [Mission walkthrough checklist](../README.md)
 
 Design walkthrough complete against `19a177e66093716928947f7246e0b664e4a6ad07`. The reviewed opening source and corrected shared composition are retained outside executable main. The published branch has no original C07 pack, issued lattice or terminal. [Opening and reviewed composition](https://github.com/stephenlclarke/l337/blob/19a177e66093716928947f7246e0b664e4a6ad07/docs/COMPLETION-LEDGER.md#L6976)

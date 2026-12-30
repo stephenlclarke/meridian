@@ -1,0 +1,31 @@
+{
+  "pins": {
+    "contract.toml": "1205c491e12819aaed94eff59ab4c8e22bc52cea61abbdbdb77834fa03301099",
+    "engineering.json": "0043c48d88c2c86063ad8aaaf99870dba03fbef733d5ed553f0db3066db50345",
+    "native-export.json": "e56098421799168e67178fe5fee7c8b5d829142af921a24e425d7f508d556ca6",
+    "resource.toml": "4719491723bbaffa5901691987a7b980053d5d0b63c8afc10f3882c31139de78",
+    "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766"
+  },
+  "labels": [
+    "pressure-hull",
+    "cockpit",
+    "positive-shoulder",
+    "positive-drive",
+    "positive-sensor",
+    "negative-shoulder",
+    "negative-drive",
+    "negative-sensor"
+  ],
+  "detail": [
+    5132,
+    8272,
+    501
+  ],
+  "native": [
+    1812,
+    3016,
+    155
+  ],
+  "archive": "replacement-hulls/SH037-design.toml",
+  "digest": "c00f8163a07a5c90c2867334d03e275311afb3060ea5434841b6ab6005553f23"
+}

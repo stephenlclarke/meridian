@@ -10,6 +10,7 @@ mod medusa;
 mod mule;
 pub mod recovery;
 pub mod remote_utility;
+pub mod traffic_model;
 
 const STATION_BYTES: &[u8] = include_bytes!("../../../assets/legacy/sh028.physics");
 const HULL_BYTES: &[u8] = include_bytes!("../../../assets/legacy/sh025.physics");
@@ -171,6 +172,9 @@ impl CollisionMesh {
             }
             faces.push(face);
         }
+        Self::from_triangles(vertices, faces)
+    }
+    fn from_triangles(vertices: Vec<Vec3>, faces: Vec<Vec<usize>>) -> Result<Self, StationError> {
         let minimum = Vec3::new(
             vertices.iter().map(|v| v.x).fold(f64::INFINITY, f64::min),
             vertices.iter().map(|v| v.y).fold(f64::INFINITY, f64::min),
@@ -530,6 +534,17 @@ impl OriginalStationData {
         let padding = self.numeric_margin(start, end)
             + rounding
             + self.hull.radius * basis_stretch * (angular_travel + angular_roundoff).min(2.0);
+        // The loader includes every rounded support in the origin radius.
+        // Reject only strict separation over the entire padded path.
+        let reach = self.hull.radius * basis_stretch + padding;
+        let outside =
+            |a: f64, b: f64, lo: f64, hi: f64| a.min(b) - reach > hi || a.max(b) + reach < lo;
+        if outside(start.position.x, end.position.x, bounds.0.x, bounds.1.x)
+            || outside(start.position.y, end.position.y, bounds.0.y, bounds.1.y)
+            || outside(start.position.z, end.position.z, bounds.0.z, bounds.1.z)
+        {
+            return true;
+        }
         let mut low = Vec3::new(f64::INFINITY, f64::INFINITY, f64::INFINITY);
         let mut high = Vec3::new(f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
         let support_points = self
@@ -745,6 +760,39 @@ mod tests {
             position: [x, 0.0, 260.0],
             orientation: [0.0, 1.0, 0.0, 0.0],
             speed,
+        }
+    }
+
+    #[test]
+    fn swept_radius_matches_full_station_sweep() {
+        for data in [
+            OriginalStationData::bundled().unwrap(),
+            OriginalStationData::medusa_bundled().unwrap(),
+        ] {
+            for (a, b) in [
+                ([2000., 0., 0.], [500., 0., 0.]),
+                ([0., -700., 0.], [0., -500., 0.]),
+                ([0., 0., -500.], [0., 0., -600.]),
+                ([0., 0., 500.], [0., 0., -500.]),
+                ([30., 0., 140.], [30., 0., 130.]),
+                ([0., 0., 180.], [0., 0., 140.]),
+            ] {
+                let start = flight_pose(a, [0., 0., 0., 1.]).unwrap();
+                let end = flight_pose(b, [0., 0.1, 0., 0.9949874]).unwrap();
+                let limit = Vec3::new(1e6, 1e6, 1e6);
+                let full = data.motion_clear_geometry(
+                    start,
+                    end,
+                    0.21,
+                    (scale(limit, -1.), limit),
+                    data.station
+                        .faces
+                        .iter()
+                        .map(|face| std::array::from_fn(|i| data.station.vertices[face[i]])),
+                );
+                assert_eq!(data.motion_clear(start, end, 0.21), full);
+                assert!(!data.motion_clear(start, end, 0.0));
+            }
         }
     }
 

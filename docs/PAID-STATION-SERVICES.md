@@ -6,7 +6,7 @@ Status: the paid-service kernel is now joined to the actual World/account at fro
 
 ## Original rules and provenance
 
-All source reads use exact Git blobs at `a11fe16924d87d06021816f9037952afcbac08db`, tree `68fec574df12ddf74acb14747e0dd6839f478642`. The source repository's working files and live saves are never read. `tools/import_station_services.py` authenticates the original market manifest SHA `fcc9180da8b415bb2ac0666acae197dc30f5862dac79d613fb6c6e6dfdb8e5c3` and payload SHA `4f7e7c9235f13f8151f2d53051828078f6c7d701ffd119c15031dd9137176c5d`, then selects only commodity0 Food, one-tonne units, at the two actual first-journey stations. Fixed allowlisted blob arguments, external-helper disabling, directory validation and exact source hashes retain the hardened import pattern.
+All source reads use exact Git blobs at `a11fe16924d87d06021816f9037952afcbac08db`, tree `68fec574df12ddf74acb14747e0dd6839f478642`. The source repository's working files and live saves are never read. `cargo run --locked --manifest-path tools/xtask/Cargo.toml -- world food REPOSITORY --check` authenticates the original market manifest SHA `fcc9180da8b415bb2ac0666acae197dc30f5862dac79d613fb6c6e6dfdb8e5c3` and payload SHA `4f7e7c9235f13f8151f2d53051828078f6c7d701ffd119c15031dd9137176c5d`, then selects only commodity0 Food, one-tonne units, at the three selected stations. Fixed allowlisted blob arguments, external-helper disabling, directory validation and exact source hashes retain the hardened import pattern.
 
 | Source at that revision | Retained rule |
 | --- | --- |
