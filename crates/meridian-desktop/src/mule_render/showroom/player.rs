@@ -198,6 +198,40 @@ mod tests {
     };
 
     #[test]
+    fn cevilis_flight_models_retain_untextured_faces() -> Result<(), &'static str> {
+        for (model, count) in [
+            (FlightModel::Okapi, 120 * 3),
+            (FlightModel::CustodyRecorder, 244 * 3),
+        ] {
+            let vertices = model.visual()?;
+            assert_eq!(vertices.len(), count);
+            assert_eq!(
+                vertices.iter().filter(|v| v.texture == u32::MAX).count(),
+                48
+            );
+            assert!(vertices.iter().any(|v| v.texture < 3));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn cevilis_visuals_reject_unknown_texture_layers() {
+        for magic in [b"OKAPVIZ1", b"MUSKVIZ1"] {
+            let mut record = [0_u8; 16 + 56];
+            record[..8].copy_from_slice(magic);
+            record[8..12].copy_from_slice(&1_u32.to_le_bytes());
+            record[12..16].copy_from_slice(&56_u32.to_le_bytes());
+            for layer in [0, 1, 2, u32::MAX, 3, 4, u32::MAX - 1] {
+                record[64..68].copy_from_slice(&layer.to_le_bytes());
+                assert_eq!(
+                    crate::mule_render::decode_visual(&record, magic, 1).is_ok(),
+                    matches!(layer, 0..=2 | u32::MAX)
+                );
+            }
+        }
+    }
+
+    #[test]
     fn identified_salvage_draws_all_original_corners_and_face_materials() {
         use meridian_core::station::recovery::RecoveryModel;
         for model in [

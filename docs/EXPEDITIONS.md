@@ -16,6 +16,8 @@ The desk lists the next action for each campaign in this galaxy. Fly to the name
 
 For field work, follow the right, up and forward offsets on the HUD. Use **Tab** to select the contact. Use the front view with manual flight controls. Centre a visible surface within two degrees. Readings require 250 to 1,500 metres. To recover an object or work on it, slow to 1 m/s or less at 50 to 150 metres from the surface. Open **F6** to review and confirm.
 
+For the Union convoy in C06, select the Bison with **Tab**. With a fitted targeting computer, full assistance and facing mode aim at the central hull. In manual mode, aim just above the gap at the ship’s centre. Wait for the sight to settle before opening **F6**.
+
 Escort positions use a separate 42,498-byte allowance in the save. The ordinary and solar history limits stay the same. Continue also reads older saves with inline positions.
 
 For an escort, follow within 1,500 metres. The ship waits if you fall behind. Each of 120 approach points needs a second of flight and a nearby escort. Select the ship at the last point and confirm the approach. Dock and confirm the separate reception. Open **Shift+J** to check the clue after the final settlement.

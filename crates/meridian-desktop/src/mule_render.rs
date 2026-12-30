@@ -100,15 +100,15 @@ pub(crate) fn targeting_vertices() -> Result<Vec<crate::mesh::Vertex>, &'static 
         })
         .collect())
 }
-const SABLE_NO_MAP_LAYER: u32 = u32::MAX;
+const NO_MAP_LAYER: u32 = u32::MAX;
 const GAZELLE_NO_MAP_LAYER: u32 = 3;
 fn decode_visual(
     bytes: &[u8],
     magic: &[u8; 8],
     count: usize,
 ) -> Result<Vec<VisualVertex>, &'static str> {
-    let policy = if magic == b"MEDUVIZ1" {
-        VisualTexturePolicy::Medusa
+    let policy = if VisualTexturePolicy::OptionalMap.matches_format(magic) {
+        VisualTexturePolicy::OptionalMap
     } else {
         VisualTexturePolicy::TexturedOnly
     };
@@ -118,7 +118,7 @@ fn decode_visual(
 #[derive(Clone, Copy)]
 enum VisualTexturePolicy {
     TexturedOnly,
-    Medusa,
+    OptionalMap,
     SableLiner,
     Gazelle,
 }
@@ -126,8 +126,11 @@ enum VisualTexturePolicy {
 impl VisualTexturePolicy {
     fn matches_format(self, magic: &[u8; 8]) -> bool {
         match self {
-            Self::TexturedOnly => !matches!(magic, b"SBLRVIZ1" | b"SH019VZ1" | b"MEDUVIZ1"),
-            Self::Medusa => magic == b"MEDUVIZ1",
+            Self::TexturedOnly => {
+                !Self::OptionalMap.matches_format(magic)
+                    && !matches!(magic, b"SBLRVIZ1" | b"SH019VZ1")
+            }
+            Self::OptionalMap => matches!(magic, b"MEDUVIZ1" | b"OKAPVIZ1" | b"MUSKVIZ1"),
             Self::SableLiner => magic == b"SBLRVIZ1",
             Self::Gazelle => magic == b"SH019VZ1",
         }
@@ -137,7 +140,7 @@ impl VisualTexturePolicy {
         layer < 3
             || match self {
                 Self::TexturedOnly => false,
-                Self::SableLiner | Self::Medusa => layer == SABLE_NO_MAP_LAYER,
+                Self::SableLiner | Self::OptionalMap => layer == NO_MAP_LAYER,
                 Self::Gazelle => layer == GAZELLE_NO_MAP_LAYER,
             }
     }

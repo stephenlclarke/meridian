@@ -142,12 +142,24 @@ fn aim(w: &mut World, s: Step) {
     if dist < 500. {
         approach(w, ray.position.add(ray.orientation.z.scale(contact - dist)));
     }
-    aim_3d(w, p);
+    let assisted = id == GlassBody::UnionBison && s.action != Kind::Escort;
+    aim_3d(w, if assisted { pose.position } else { p });
     w.cancel_targeting();
     for _ in 0..16 {
         w.cycle_scanner_target(w.snapshot().tick, [1280, 720])
             .unwrap();
         if w.selected_orbital_target() == Some(TargetIdentity::Glass(id)) {
+            if assisted {
+                // The broadside ray through the origin misses. Give the scanner
+                // a full second to acquire the hull before opening the review.
+                let mesh = id.model().mesh().unwrap();
+                let ray = w.expedition_anchor().unwrap().pose().unwrap();
+                assert!(mesh.ray_distance(pose, ray, 1500.).is_none());
+                assert!(!w.manual_scanner_target());
+                tick(w, 60);
+                let ray = w.expedition_anchor().unwrap().pose().unwrap();
+                assert!(mesh.ray_distance(pose, ray, 1500.).is_some());
+            }
             return;
         }
     }

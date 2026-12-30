@@ -172,6 +172,17 @@ impl Candidate {
         }
     }
 
+    fn aim_point(self) -> Vec3 {
+        match self {
+            // SH005's origin lies in a gap. Steer towards the central hull
+            // in model space without moving the scanner or collision pose.
+            Self::Glass(crate::GlassBody::UnionBison, pose) => {
+                pose.position.add(pose.orientation.y.scale(8.0))
+            }
+            _ => self.position(),
+        }
+    }
+
     fn position(self) -> Vec3 {
         match self {
             Self::Recorder(_, pose) => pose.position,
@@ -1170,7 +1181,7 @@ impl World {
         let Some(player) = super::flight_pose(self.state.position, self.state.orientation) else {
             return input;
         };
-        let mut aim = work.map_or_else(|| target.position(), |work| work.position);
+        let mut aim = work.map_or_else(|| target.aim_point(), |work| work.position);
         let collecting =
             work.is_some_and(|w| matches!(w.id, WorkTargetId::Ore(_) | WorkTargetId::Pell(_)));
         if !collecting && let Some(standoff) = work.and_then(|w| self.work_standoff(w)) {
