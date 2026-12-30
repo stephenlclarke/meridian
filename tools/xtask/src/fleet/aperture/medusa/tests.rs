@@ -86,3 +86,11 @@ fn wrong_owner_and_service_grants_refused() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+fn shield_supports_match_the_certified_medusa_mesh() -> Result<()> {
+    inspection::build(true)?;
+    let actual = inspection::shield()?;
+    assert!(actual == fs::read(root().join(PROOF).join("SHIELD-FIT.json"))?);
+    Ok(())
+}

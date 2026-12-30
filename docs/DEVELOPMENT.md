@@ -45,6 +45,8 @@ cargo run --quiet --locked --release -p meridian-geometry --bin hull-measure -- 
 cargo run --quiet --locked --release -p meridian-geometry --bin hull-measure -- --original sh044 | cmp - integration/sh044-harpy-assault/SURFACE-FIT.json
 ```
 
+Run `cargo test --locked -p meridian-geometry --test measurement_cli` to check the workspace measurement executable. The tests compare contact, shield, surface and collision reports byte for byte and reject invalid requests. They run under workspace coverage. The full fleet replay still checks the optimised executable separately.
+
 The Rust replay suite checks the measurement commands in each fleet criteria file against the [replay inventory](../tools/xtask/src/quality/replay/cases.json). Keep the full command list and the program and receipt hashes in sync. A missing operation or report fails validation.
 
 The SH105 and SH106 collision rebuilds use each hull's pinned `REPLAY-TIES.json`. These files record score ties observed when the original rebuild ran on macOS from the named reference revision. A vertex entry records the source part, its current vertex indices, the score criterion and the winning vertex. A growth entry records the current face count and the winning part. The rebuild checks that each recorded choice still ties in every score criterion up to the recorded criterion. It then compares the complete rebuilt collision and retained overlap files byte for byte. Run `cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- prepare sh105 --rebuild` and repeat with `sh106`.

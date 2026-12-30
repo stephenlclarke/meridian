@@ -2,8 +2,19 @@
 use super::*;
 use crate::fleet::prepare::replace;
 use plist::Value as Plist;
-use std::io::Cursor;
+use std::io::{Cursor, Write};
 const ICON: &str = "meridian.icns";
+
+#[cfg(unix)]
+fn icon_mode(plist_mode: u32, same_owner: bool, same_group: bool) -> Result<u32> {
+    let readers = plist_mode & 0o044;
+    // A group change can either grant or deny access when the two
+    // read bits differ. Never publish a resource to a different owner.
+    if !same_owner || (!same_group && matches!(readers, 0o040 | 0o004)) {
+        return Err("cannot preserve bundle readers".into());
+    }
+    Ok(0o600 | readers)
+}
 
 pub(crate) fn install(app: &Path) -> Result<()> {
     stage(app, replace)
@@ -58,13 +69,30 @@ fn stage(app: &Path, write: impl Fn(&Path, &[u8]) -> Result<()>) -> Result<()> {
     let pin = &manifest["outputs"][ICON];
     let payload = fs::read(root().join(string(&pin["path"])?))?;
     verify(&payload, pin, ICON)?;
-    fs::create_dir_all(resources)?;
-    write(&icon, &payload)?;
+    fs::create_dir_all(&resources)?;
+    if resources.canonicalize()? != resources || (icon.try_exists()? && !icon.is_file()) {
+        return Err("invalid app icon destination".into());
+    }
+    // Stage both resources in Contents. A Resources directory can have a
+    // different group, even when its permission bits match those of Contents.
+    let mut staged = tempfile::NamedTempFile::new_in(&dir)?;
+    staged.write_all(&payload)?;
     #[cfg(unix)]
     {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(icon, fs::Permissions::from_mode(0o644))?;
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        let metadata = fs::metadata(&plist)?;
+        let new = staged.as_file().metadata()?;
+        let mode = icon_mode(
+            metadata.mode(),
+            new.uid() == metadata.uid(),
+            new.gid() == metadata.gid(),
+        )?;
+        staged
+            .as_file()
+            .set_permissions(fs::Permissions::from_mode(mode))?;
     }
+    staged.as_file().sync_all()?;
+    staged.persist(icon)?;
     write(&plist, &data)
 }
 
@@ -113,6 +141,35 @@ mod tests {
         }
         Ok(())
     }
+    #[cfg(unix)]
+    #[test]
+    fn changed_group_cannot_invert_the_reader_policy() -> Result<()> {
+        for mode in [0o640, 0o604] {
+            assert!(icon_mode(mode, true, false).is_err());
+            assert_eq!(icon_mode(mode, true, true)?, mode);
+        }
+        assert!(icon_mode(0o600, false, true).is_err());
+        assert_eq!(icon_mode(0o600, true, false)?, 0o600);
+        assert_eq!(icon_mode(0o7777, true, false)?, 0o644);
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn icon_limits_access_to_bundle_readers_even_on_replacement() -> Result<()> {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        let (_tmp, app, dir, _) = bundle("meridian-desktop", false)?;
+        let path = dir.join("Resources").join(ICON);
+        for mode in [0o640, 0o604, 0o600] {
+            fs::set_permissions(dir.join("Info.plist"), fs::Permissions::from_mode(mode))?;
+            install(&app)?;
+            let icon = fs::metadata(&path)?;
+            assert_eq!(icon.mode() & 0o7777, mode);
+            assert_eq!(icon.gid(), fs::metadata(dir.join("Info.plist"))?.gid());
+        }
+        Ok(())
+    }
+
     #[test]
     fn refused_or_interrupted_bundle_preserves_plist() -> Result<()> {
         let (_tmp, app, dir, _) = bundle("meridian-desktop", false)?;
@@ -141,6 +198,12 @@ mod tests {
             .is_err()
         );
         assert_eq!(before, fs::read(&path)?);
+        let icon = dir.join("Resources").join(ICON);
+        fs::remove_file(&icon)?;
+        fs::create_dir(&icon)?;
+        assert!(install(&app).is_err());
+        assert_eq!(before, fs::read(&path)?);
+        fs::remove_dir(icon)?;
         install(&app)?;
         fs::remove_file(dir.join("MacOS/meridian-desktop"))?;
         assert!(install(&app).is_err());

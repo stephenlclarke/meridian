@@ -3,7 +3,6 @@
 use crate::{Result, array, fleet, index, num, root, string};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use sha1::{Digest, Sha1};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
@@ -88,6 +87,32 @@ impl Ship {
         let geometry = json_file(&self.assets.join("SOURCE-GEOMETRY.json"))?;
         let pins = manifest["paths"].as_object().ok_or("missing provenance")?;
         assert!(!pins.is_empty());
+        // Frozen IDs are Git identifiers from the original repository.
+        // Keep its object format independent of the checkout. SHA-256
+        // authenticates the raw files before we compare those identifiers.
+        let archive = tempfile::tempdir()?;
+        let legacy_git = || {
+            let mut cmd = std::process::Command::new("git");
+            cmd.env("GIT_DIR", archive.path())
+                .env_remove("GIT_WORK_TREE")
+                .env_remove("GIT_COMMON_DIR")
+                .env_remove("GIT_OBJECT_DIRECTORY");
+            cmd
+        };
+        let init = legacy_git()
+            .args([
+                "init",
+                "--quiet",
+                "--bare",
+                "--template=",
+                "--object-format=sha1",
+            ])
+            .output()?;
+        if !init.status.success() {
+            return Err(String::from_utf8_lossy(&init.stderr).into_owned().into());
+        }
+        let mut git = legacy_git();
+        git.args(["hash-object", "--no-filters", "--"]);
         for (name, record) in pins {
             let dir = if name.ends_with(".rgba") {
                 root().join("assets/fleet/sh001")
@@ -96,19 +121,25 @@ impl Ship {
             } else {
                 self.assets.clone()
             };
-            let raw = read(&dir.join(name))?;
+            let path = dir.join(name);
+            let raw = read(&path)?;
+            git.arg(path);
             assert_eq!(record["bytes"], raw.len(), "{name}");
             assert_eq!(record["sha256"], fleet::sha(&raw), "{name}");
-            let blob = Sha1::new()
-                .chain_update(format!("blob {}\0", raw.len()))
-                .chain_update(&raw)
-                .finalize();
+        }
+        let output = git.output()?;
+        if !output.status.success() {
+            return Err(String::from_utf8_lossy(&output.stderr).into_owned().into());
+        }
+        let mut ids = std::str::from_utf8(&output.stdout)?.lines();
+        for (name, record) in pins {
             assert_eq!(
                 record["blob"],
-                blob.iter().map(|b| format!("{b:02x}")).collect::<String>(),
+                ids.next().ok_or("missing Git object ID")?,
                 "{name}"
             );
         }
+        assert!(ids.next().is_none());
         let source = self.source()?;
         let native = &source["nativeDesign"];
         assert_eq!(

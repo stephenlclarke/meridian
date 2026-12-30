@@ -329,3 +329,22 @@ fn reject_unbound_wombat_and_saiga_fans() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn candidate_fidelity_preserves_lanner_wombat_and_rabbit_reports() -> Result<()> {
+    let profiles = profiles()?;
+    for (key, report) in [
+        ("sh048", "candidate-fidelity.json"),
+        ("sh060", "candidate-fidelity.json"),
+        ("sh066", "CANDIDATE-FIDELITY.json"),
+    ] {
+        let pack = Pack::new(key, &profiles[key])?;
+        let mut bytes = serde_json::to_vec_pretty(&fidelity::report(&pack)?)?;
+        bytes.push(b'\n');
+        assert!(
+            bytes == fs::read(pack.dir.join(report))?,
+            "{key} fidelity changed"
+        );
+    }
+    Ok(())
+}
