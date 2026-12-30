@@ -87,11 +87,32 @@ impl Ship {
         let geometry = json_file(&self.assets.join("SOURCE-GEOMETRY.json"))?;
         let pins = manifest["paths"].as_object().ok_or("missing provenance")?;
         assert!(!pins.is_empty());
-        // Authenticate the bytes independently. Git owns the repository-specific
-        // object format, including the header and the historical object ID.
-        let mut git = std::process::Command::new("git");
-        git.current_dir(root())
-            .args(["hash-object", "--no-filters", "--"]);
+        // Frozen IDs are Git identifiers from the original repository.
+        // Keep its object format independent of the checkout. SHA-256
+        // authenticates the raw files before we compare those identifiers.
+        let archive = tempfile::tempdir()?;
+        let legacy_git = || {
+            let mut cmd = std::process::Command::new("git");
+            cmd.env("GIT_DIR", archive.path())
+                .env_remove("GIT_WORK_TREE")
+                .env_remove("GIT_COMMON_DIR")
+                .env_remove("GIT_OBJECT_DIRECTORY");
+            cmd
+        };
+        let init = legacy_git()
+            .args([
+                "init",
+                "--quiet",
+                "--bare",
+                "--template=",
+                "--object-format=sha1",
+            ])
+            .output()?;
+        if !init.status.success() {
+            return Err(String::from_utf8_lossy(&init.stderr).into_owned().into());
+        }
+        let mut git = legacy_git();
+        git.args(["hash-object", "--no-filters", "--"]);
         for (name, record) in pins {
             let dir = if name.ends_with(".rgba") {
                 root().join("assets/fleet/sh001")

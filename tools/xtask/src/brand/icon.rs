@@ -62,14 +62,19 @@ fn stage(app: &Path, write: impl Fn(&Path, &[u8]) -> Result<()>) -> Result<()> {
     if resources.canonicalize()? != resources || (icon.try_exists()? && !icon.is_file()) {
         return Err("invalid app icon destination".into());
     }
-    // Set access on the private file before publishing the icon. Only
-    // readers of the bundle metadata also need access to this resource.
-    let mut staged = tempfile::NamedTempFile::new_in(&resources)?;
+    // Stage both resources in Contents. A Resources directory can have a
+    // different group, even when its permission bits match those of Contents.
+    let mut staged = tempfile::NamedTempFile::new_in(&dir)?;
     staged.write_all(&payload)?;
     #[cfg(unix)]
     {
-        use std::os::unix::fs::PermissionsExt;
-        let readers = fs::metadata(&plist)?.permissions().mode() & 0o044;
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        let metadata = fs::metadata(&plist)?;
+        let readers = metadata.mode() & 0o044;
+        let new = staged.as_file().metadata()?;
+        if readers & 0o040 != 0 && readers & 0o004 == 0 && new.gid() != metadata.gid() {
+            return Err("cannot preserve the bundle reader group".into());
+        }
         staged
             .as_file()
             .set_permissions(fs::Permissions::from_mode(0o600 | readers))?;
@@ -127,13 +132,15 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn icon_limits_access_to_bundle_readers_even_on_replacement() -> Result<()> {
-        use std::os::unix::fs::PermissionsExt;
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
         let (_tmp, app, dir, _) = bundle("meridian-desktop", false)?;
         let path = dir.join("Resources").join(ICON);
         for mode in [0o640, 0o600] {
             fs::set_permissions(dir.join("Info.plist"), fs::Permissions::from_mode(mode))?;
             install(&app)?;
-            assert_eq!(fs::metadata(&path)?.permissions().mode() & 0o7777, mode);
+            let icon = fs::metadata(&path)?;
+            assert_eq!(icon.mode() & 0o7777, mode);
+            assert_eq!(icon.gid(), fs::metadata(dir.join("Info.plist"))?.gid());
         }
         Ok(())
     }
