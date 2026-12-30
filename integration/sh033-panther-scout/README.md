@@ -13,11 +13,13 @@ The original Panther Scout data is bound to immutable L337 revision `a11fe16924d
 ## Reproduction
 
 ```sh
-python3 -B tools/prepare_panther_scout_studio.py --check
-python3 -B -m unittest discover -s tools -p 'test_panther_scout_studio.py' -v
-python3 -B tools/prepare_panther_scout_studio.py --check --validator /absolute/path/to/meridian-hull-tool
-python3 -B tools/verify_panther_scout_station.py
-python3 -B tools/measure_panther_scout_fit.py
+cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- scout --check
+cargo test --locked --manifest-path tools/xtask/Cargo.toml aperture::scout
+cargo test --locked --manifest-path tools/xtask/Cargo.toml --features fleet-replay air::sh033
+cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- scout --check --validator /absolute/path/to/meridian-hull-tool
+cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- scout --station
+cargo run --quiet --locked --release -p meridian-geometry --bin hull-measure -- --air sh033
+cargo run --quiet --locked --release -p meridian-geometry --bin hull-measure -- --air sh033 --certified-fit
 ```
 
 The default write and `--check` modes use the committed definition and clearance fixtures. For scratch copies, pass `--output` or `--fixtures` with a JSON path under the system temporary directory outside the checkout. Use separate filenames that can be distinguished on case-insensitive filesystems. Both directories must already exist.

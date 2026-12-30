@@ -218,7 +218,7 @@ fn compare_fixed_resource_ticks(
         };
         fixed
             .pulse
-            .advance(FlightMode::Flight, next, recharge, capacity);
+            .advance(FlightMode::Flight, next, || recharge, capacity);
         if docking {
             fixed.shields.fill();
         } else {

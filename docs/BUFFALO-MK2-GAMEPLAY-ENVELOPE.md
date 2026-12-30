@@ -24,8 +24,7 @@ The packed detailed and native visuals contain 10,380 and 1,500 original corners
 SteveMBA checked the source topology at 07:58:18 UTC, reproduced the encodings and measured fit at 08:01:01 to 08:01:05 UTC, and verified the contact and source-difference proofs at 08:01:21 to 08:01:22 UTC, all on 19 November 2026.
 
 ```bash
-python3 -B tools/prepare_buffalo_mk2_geometry.py --check
-python3 -B tools/verify_buffalo_mk2_geometry.py
+cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- early sh014 --check
 cargo test --locked -p meridian-core buffalo_mk2::tests:: -- --nocapture
 ```
 

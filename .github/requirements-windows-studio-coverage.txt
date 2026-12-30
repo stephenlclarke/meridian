@@ -1,2 +1,0 @@
-# CPython 3.11 Windows x64 wheel.
-coverage==7.17.3 --hash=sha256:35137f71927b7da9292d391409104391b73c5e80d26b6a0d216d871964092351

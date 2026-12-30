@@ -24,13 +24,22 @@ impl World {
             .is_some()
     }
 
-    /// Show Senn’s commission prerequisites at the actual Avenor berth in an
-    /// authenticated development build. This read neither reserves cargo nor records acceptance.
+    /// Show Senn’s commission prerequisites at the actual Avenor berth. This read neither reserves cargo nor records acceptance.
     pub fn wayfarer_induction_offer(&self) -> Option<&'static str> {
-        if !cfg!(c08_original_development_pack) {
-            return None;
-        }
         let station = self.current_dock_context()?.system();
+        if self.wayfarer_launch_lost() {
+            return Some("Cevilis crew lost. The empty spare cannot replace them.");
+        }
+        if self.wayfarer_ark_destroyed() {
+            return Some(
+                self.check_reserve_ark(self.current_dock_context()?)
+                    .err()
+                    .unwrap_or("Review the custodian's last reserve ark at Enlirin."),
+            );
+        }
+        if self.c08.utility.is_some() {
+            return Some(self.exchange_hint(station));
+        }
         if self.c08.commission.is_some() {
             return self
                 .wayfarer_escort_offer(station)
@@ -56,10 +65,7 @@ impl World {
     }
 
     fn wayfarer_escort_offer(&self, station: SystemId) -> Option<&'static str> {
-        if station == SystemId::ENRON
-            && cfg!(c08_original_utility_pack)
-            && self.c08.crew_received.is_some()
-        {
+        if station == SystemId::ENRON && self.c08.crew_received.is_some() {
             return Some(if self.c08.utility.is_some() {
                 "The Enron crew has assigned its three service kits."
             } else {
@@ -73,10 +79,7 @@ impl World {
                 "Enmadan receiving: review the two crew and their original recorder."
             });
         }
-        if station == SystemId::CEVILIS
-            && cfg!(c08_original_crew_log_pack)
-            && self.c08.recorder.is_some_and(|r| r.lost.is_none())
-        {
+        if station == SystemId::CEVILIS && self.c08.recorder.is_some_and(|r| r.lost.is_none()) {
             return Some(if self.c08.rescue.is_some() {
                 "Rescue escort registered for Enmadan."
             } else {
@@ -435,10 +438,8 @@ mod tests {
     #[test]
     fn c08_original_pack_avenor_offer_uses_real_trade_history_and_survives_continue() {
         let mut world = World::new_commander(936).unwrap();
-        let pending = cfg!(c08_original_development_pack)
-            .then_some("Wayfarer induction: complete a freight job or sell a commodity.");
-        let eligible = cfg!(c08_original_development_pack)
-            .then_some("Wayfarer induction: eligible for Senn’s Renas to Navidor commission.");
+        let pending = Some("Wayfarer induction: complete a freight job or sell a commodity.");
+        let eligible = Some("Wayfarer induction: eligible for Senn’s Renas to Navidor commission.");
         assert_eq!(world.wayfarer_induction_offer(), pending);
         action(&mut world, Command::BuyFood).unwrap();
         assert_eq!(world.wayfarer_induction_offer(), pending);
@@ -455,10 +456,6 @@ mod tests {
         assert!(world.review_wayfarer_induction().is_err());
         action(&mut world, Command::BuyFood).unwrap();
         action(&mut world, Command::SellFood).unwrap();
-        if !cfg!(c08_original_development_pack) {
-            assert!(world.review_wayfarer_induction().is_err());
-            return;
-        }
         let review = world.review_wayfarer_induction().unwrap();
         let before = world.save_bytes().unwrap();
         assert!(

@@ -436,15 +436,15 @@ impl World {
         })
     }
     pub fn combat_snapshot(&self) -> Option<CombatSnapshot> {
-        let laser = self.flight_resources_snapshot()?;
+        let energy_hundredths = self.player_energy_hundredths()?;
         Some(CombatSnapshot {
             player: PlayerCondition {
                 front_shield_hundredths: self.combat.shields.amounts()[0],
                 rear_shield_hundredths: self.combat.shields.amounts()[1],
                 shield_capacity_hundredths: self.combat.shields.capacity(),
                 shield_grade: self.combat.shields.grade(),
-                energy_hundredths: laser.energy_hundredths,
-                destroyed: laser.energy_hundredths == 0,
+                energy_hundredths,
+                destroyed: energy_hundredths == 0,
             },
             last_ordinary_impact: self.combat.last,
         })
@@ -754,6 +754,11 @@ impl OrdinaryImpact {
             return Err(invalid);
         }
         Ok(())
+    }
+}
+impl State {
+    pub(super) fn station_attacked(&self, system: SystemId) -> bool {
+        station_index(system).is_some_and(|i| self.windows[i].is_some())
     }
 }
 fn station_index(system: SystemId) -> Option<usize> {

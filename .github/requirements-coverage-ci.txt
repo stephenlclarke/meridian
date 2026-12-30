@@ -1,2 +1,0 @@
--r requirements-geometry-ci.txt
--r requirements-python-coverage.txt

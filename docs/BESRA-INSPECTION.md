@@ -9,7 +9,7 @@ The MBA rebuilt the package from four pinned inputs. Its Studio export matches t
 ## Reproduce
 
 ```sh
-python3 tools/prepare_besra.py --check
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- inspection sh108 --check
 cargo run --locked -p meridian-hull-tool -- validate \
   integration/sh108-besra/BESRA-STUDIO.json --report /tmp/besra-report.json
 ```

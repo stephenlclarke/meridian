@@ -1,0 +1,186 @@
+{
+  "sh044": {"folder":"sh044-harpy-assault","levels":[[1822,3516],[146,248]],"routes":7,"joints":5},
+  "sh045": {"folder":"sh045-erne-corvette","levels":[[1224,2340],[76,120]],"routes":7,"joints":5},
+  "sh046": {"folder":"sh046-harpy-dropship","levels":[[1628,3132],[144,240]],"routes":7,"joints":7},
+  "sh047": {"folder":"sh047-harpy-gunship","levels":[[2584,5040],[148,244]],"routes":7,"joints":8},
+  "sh054": {"folder":"sh054-hobby-fighter","levels":[[2374,4620],[114,192]],"routes":7,"joints":3},
+  "sh055": {"folder":"sh055-condor","levels":[[2308,4504],[144,244]],"routes":7,"joints":8},
+  "sh056": {"folder":"sh056-aplomado-interceptor","levels":[[1224,2340],[76,120]],"routes":7,"joints":5},
+  "sh057": {"folder":"sh057-falconet","levels":[[1612,3108],[112,184]],"routes":7,"joints":7},
+  "sh058": {"folder":"sh058-muskox","levels":[[2170,4224],[142,244]],"routes":7,"joints":6},
+  "sh059": {"folder":"sh059-barbary","levels":[[1976,3852],[108,192]],"routes":7,"joints":8},
+  "sh062": {"folder":"sh062-moose-clipper","levels":[[1790,3468],[114,192]],"routes":7,"joints":6},
+  "sh064": {"folder":"sh064-arna-cutter","levels":[[1628,3132],[112,184]],"routes":7,"joints":5},
+  "sh065": {"folder":"sh065-vulture-raider","levels":[[2120,4120],[208,368]],"routes":7,"joints":9},
+  "sh069": {"folder":"sh069-baza-fighter","levels":[[1224,2340],[92,152]],"routes":7,"joints":7},
+  "sh077": {"folder":"sh077-tamaraw","levels":[[1992,3864],[124,212]],"routes":7,"joints":8},
+  "sh079": {"folder":"sh079-carabao-freighter","levels":[[1296,2448],[132,204]],"routes":7,"joints":13},
+  "sh080": {"folder":"sh080-carabao-highliner","levels":[[1506,2856],[150,236]],"routes":7,"joints":14},
+  "sh101": {"folder":"sh101-cavy-racer","levels":[[1596,3084],[96,160]],"components":[27,8],"native":[0,1,2,3,6,7,8,11],"names":["dorsal","ventral","between-aft-nozzles","port-outboard","starboard-outboard","over-port-outrigger","over-starboard-outrigger"],"routes":7,"expected":[null,[[0,2],[0,5],[0,7],[1,2],[1,3],[2,5],[4,5],[4,6]]]},
+  "sh104": {"folder":"sh104-wildebeest","levels":[[400,736],[244,424]],"components":[16,16],"native":null,"names":["dorsal","ventral","centre-cargo-throat","port-outboard","starboard-outboard","port-cargo-throat","starboard-cargo-throat"],"routes":7,"expected":[[[0,2],[0,3],[0,4],[0,6],[0,7],[0,10],[0,11],[0,13],[0,14],[1,10],[1,13],[2,4],[2,5],[2,6],[3,4],[3,5],[3,7],[4,6],[4,7],[5,6],[5,7],[8,9],[10,11],[13,14]],[[0,2],[0,3],[0,4],[0,6],[0,7],[0,10],[0,11],[0,13],[0,14],[1,10],[1,13],[2,4],[2,5],[2,6],[3,4],[3,5],[3,7],[4,6],[4,7],[5,6],[5,7],[8,9],[10,11],[13,14]]]},
+  "sh109": {"folder":"sh109-hippo","levels":[[1588,3072],[104,180]],"components":[26,7],"native":[0,1,2,3,6,7,10],"names":["dorsal","ventral","between-aft-drives","port-outboard","starboard-outboard","over-port-drive","over-starboard-drive"],"routes":7,"expected":[[[0,1],[0,2],[0,6],[0,10],[0,12],[0,13],[0,14],[0,15],[0,16],[0,17],[0,18],[0,19],[0,20],[0,21],[0,22],[0,23],[0,24],[0,25],[1,2],[1,6],[2,3],[3,4],[4,5],[6,7],[7,8],[8,9],[10,11],[12,13],[12,14],[12,15],[12,16],[12,17],[12,18],[19,20],[19,21],[19,22],[19,23],[19,24],[19,25]],[[0,1],[0,2],[0,4],[0,6],[1,2],[1,4],[2,3],[4,5]]]},
+  "sh110": {"folder":"sh110-leopard-fighter","levels":[[1216,2328],[68,108]],"components":[26,7],"native":[0,1,2,3,6,7,10],"names":["dorsal","ventral","between-aft-drives","port-outboard","starboard-outboard","inboard-of-port-boom","inboard-of-starboard-boom"],"routes":7,"expected":[[[0,1],[0,2],[0,6],[1,10],[1,12],[1,16],[1,17],[1,18],[1,19],[1,23],[1,24],[1,25],[3,4],[4,5],[7,8],[8,9],[10,11],[12,13],[12,14],[12,15],[12,16],[12,17],[19,20],[19,21],[19,22],[19,23],[19,24]],[[0,1],[0,2],[0,4],[1,6]]],"drive":"boom"},
+  "sh111": {"folder":"sh111-puma","levels":[[1604,3096],[104,172]],"components":[28,9],"native":[0,1,2,3,6,7,8,11,12],"names":["dorsal","ventral","between-aft-drives","port-outboard","starboard-outboard","over-port-pylon","over-starboard-pylon"],"routes":7,"expected":[[[0,1],[0,6],[0,11],[0,12],[0,15],[0,16],[0,17],[0,18],[0,19],[0,20],[0,22],[0,23],[0,24],[0,25],[0,26],[0,27],[1,2],[2,3],[3,4],[4,5],[6,7],[7,8],[8,9],[9,10],[11,14],[11,15],[11,21],[11,22],[12,13],[14,15],[14,16],[14,17],[14,18],[14,19],[14,20],[21,22],[21,23],[21,24],[21,25],[21,26],[21,27]],[[0,7],[0,8],[1,2],[2,3],[4,5],[5,6]]]},
+  "sh126": {"folder":"sh126-mangalica","levels":[[1588,3072],[88,148]],"components":[26,7],"native":[0,1,2,3,6,7,10],"names":["dorsal","ventral","between-aft-drives","port-outboard","starboard-outboard","over-port-drive","over-starboard-drive"],"routes":7,"expected":[[[0,1],[0,2],[0,6],[0,10],[0,12],[0,14],[0,15],[0,16],[0,17],[0,18],[0,19],[0,21],[0,22],[0,23],[0,24],[0,25],[1,2],[1,3],[1,6],[1,7],[3,4],[4,5],[7,8],[8,9],[10,11],[12,13],[12,14],[12,15],[12,16],[12,17],[12,18],[19,20],[19,21],[19,22],[19,23],[19,24],[19,25]],[[0,1],[0,6],[1,2],[1,3],[1,4],[1,5]]],"drive":"nacelle"},
+  "sh129": {"folder":"sh129-warthog-escort","levels":[[1636,3144],[120,196]],"components":[32,11],"native":[0,1,3,6,8,11,12,13,14,15,16],"names":["dorsal","ventral","above-aft-pressure-body","port-outboard","starboard-outboard","over-port-drive","over-starboard-drive"],"routes":7,"expected":[[[0,1],[0,3],[0,6],[0,8],[0,11],[1,2],[3,4],[4,5],[6,7],[8,9],[9,10],[11,13],[11,15],[11,16],[12,13],[14,15],[16,17],[18,19],[18,20],[18,21],[18,22],[18,23],[18,24],[25,26],[25,27],[25,28],[25,29],[25,30],[25,31]],[[0,1],[0,2],[0,3],[0,4],[0,5],[5,7],[5,9],[5,10],[6,7],[8,9]]]},
+  "sh131": {"folder":"sh131-warthog-light","levels":[[1604,3096],[88,148]],"components":[28,7],"native":[0,1,3,6,8,11,12],"names":["dorsal","ventral","above-aft-pressure-body","port-outboard","starboard-outboard","over-port-drive","over-starboard-drive"],"routes":7,"expected":[[[0,1],[0,3],[0,6],[0,8],[0,11],[1,2],[3,4],[4,5],[6,7],[8,9],[9,10],[11,12],[12,13],[14,15],[14,16],[14,17],[14,18],[14,19],[14,20],[21,22],[21,23],[21,24],[21,25],[21,26],[21,27]],[[0,1],[0,2],[0,3],[0,4],[0,5],[5,6]]]},
+  "sh132": {"folder":"sh132-warthog-freighter","levels":[[1612,3108],[96,160]],"components":[29,8],"native":[0,1,3,6,8,11,12,13],"names":["dorsal","ventral","above-aft-cargo-deck","port-outboard","starboard-outboard","over-port-drive","over-starboard-drive"],"routes":7,"expected":[[[0,1],[0,3],[0,6],[0,8],[0,11],[1,2],[3,4],[4,5],[6,7],[8,9],[9,10],[11,13],[12,15],[12,16],[12,22],[12,23],[13,14],[15,16],[15,17],[15,18],[15,19],[15,20],[15,21],[22,23],[22,24],[22,25],[22,26],[22,27],[22,28]],[[0,1],[0,2],[0,3],[0,4],[0,5],[5,7]]]},
+  "sh133": {"folder":"sh133-warthog-tanker","levels":[[1612,3108],[96,160]],"components":[29,8],"native":[0,1,3,6,8,11,12,13],"names":["dorsal","ventral","above-aft-tank","port-outboard","starboard-outboard","over-port-drive","over-starboard-drive"],"routes":7,"expected":[[[0,1],[0,3],[0,6],[0,8],[0,11],[0,12],[1,2],[3,4],[4,5],[6,7],[8,9],[9,10],[11,13],[12,15],[12,16],[12,17],[12,18],[12,19],[12,20],[12,22],[12,23],[12,24],[12,25],[12,26],[12,27],[13,14],[15,16],[15,17],[15,18],[15,19],[15,20],[15,21],[22,23],[22,24],[22,25],[22,26],[22,27],[22,28]],[[0,1],[0,2],[0,3],[0,4],[0,5],[0,6],[5,7]]]},
+  "sh134": {"folder":"sh134-warthog-heavy","levels":[[1612,3108],[96,160]],"components":[29,8],"native":[0,1,3,6,8,11,12,13],"names":["dorsal","ventral","above-aft-upper-module","port-outboard","starboard-outboard","over-port-drive","over-starboard-drive"],"routes":7,"expected":[[[0,1],[0,3],[0,6],[0,8],[0,11],[0,12],[1,2],[3,4],[4,5],[6,7],[8,9],[9,10],[11,13],[12,15],[12,16],[12,17],[12,18],[12,19],[12,20],[12,21],[12,22],[12,23],[12,24],[12,25],[12,26],[12,27],[12,28],[13,14],[15,16],[15,17],[15,18],[15,19],[15,20],[15,21],[22,23],[22,24],[22,25],[22,26],[22,27],[22,28]],[[0,1],[0,2],[0,3],[0,4],[0,5],[0,6],[5,7]]]},
+  "sh135": {"folder":"sh135-javelina","levels":[[1782,3456],[106,180]],"components":[27,8],"native":[0,1,2,3,4,5,8,11],"names":["dorsal","ventral","between-aft-drives","port-outboard","starboard-outboard","port-cargo-channel","starboard-cargo-channel"],"routes":7,"expected":[[[0,1],[0,2],[0,3],[2,4],[4,11],[5,6],[6,7],[8,9],[9,10],[11,12],[13,14],[13,15],[13,16],[13,17],[13,18],[20,21],[20,22],[20,23],[20,24],[20,25]],[[0,1],[0,2],[0,3],[2,4],[4,7]]]},
+  "sh140": {"folder":"sh140-chimango","levels":[[1596,3084],[112,192]],"components":[27,8],"native":[0,1,2,3,6,7,8,11],"names":["dorsal","ventral","between-aft-drives","port-outboard","starboard-outboard","between-port-nacelle-and-body","between-starboard-nacelle-and-body"],"routes":7,"expected":[[[0,1],[0,6],[0,11],[0,14],[0,21],[1,2],[2,3],[3,4],[4,5],[6,7],[7,8],[8,9],[9,10],[11,12],[13,14],[13,15],[13,16],[13,17],[13,18],[13,19],[20,21],[20,22],[20,23],[20,24],[20,25],[20,26]],[[0,1],[0,4],[0,7],[1,2],[2,3],[4,5],[5,6]]]},
+  "sh144": {"folder":"sh144-razorback","levels":[[1604,3096],[104,172]],"components":[28,9],"native":[0,1,2,3,4,7,8,9,12],"names":["dorsal","ventral","between-aft-drives","port-outboard","starboard-outboard","above-port-nacelle","above-starboard-nacelle"],"routes":7,"expected":[[[0,1],[0,2],[0,3],[0,7],[0,8],[1,12],[2,3],[2,4],[4,5],[5,6],[7,8],[7,9],[9,10],[10,11],[12,13],[14,15],[14,16],[14,17],[14,18],[14,19],[14,20],[21,22],[21,23],[21,24],[21,25],[21,26],[21,27]],[[0,1],[0,3],[0,6],[1,8],[2,3],[2,4],[5,6],[5,7]]]},
+  "sh145": {"folder":"sh145-kestrel","levels":[[1208,2316],[76,128]],"components":[25,6],"native":[0,1,2,5,6,9],"names":["dorsal","ventral","between-aft-drives","port-outboard","starboard-outboard","above-port-wing","above-starboard-wing"],"routes":7,"expected":[[[0,1],[0,2],[0,5],[0,6],[0,9],[0,11],[0,12],[0,13],[0,14],[0,15],[0,16],[0,17],[0,18],[0,19],[0,20],[0,21],[0,22],[0,23],[0,24],[2,3],[3,4],[6,7],[7,8],[9,10],[11,12],[11,13],[11,14],[11,15],[11,16],[18,19],[18,20],[18,21],[18,22],[18,23]],[[0,1],[0,3],[0,5]]]},
+  "sh146": {"folder":"sh146-merlin","levels":[[1596,3084],[96,160]],"components":[27,8],"native":[0,1,2,3,6,7,8,11],"names":["dorsal","ventral","between-aft-drives","port-outboard","starboard-outboard","above-port-nacelle","above-starboard-nacelle"],"routes":7,"expected":[[[0,1],[0,2],[0,7],[0,11],[0,13],[0,14],[0,15],[0,16],[0,17],[0,18],[0,19],[0,20],[0,21],[0,22],[0,23],[0,24],[0,25],[0,26],[1,3],[2,7],[3,4],[4,5],[6,8],[8,9],[9,10],[11,12],[13,14],[13,15],[13,16],[13,17],[13,18],[20,21],[20,22],[20,23],[20,24],[20,25]],[[0,2],[0,5],[0,7],[1,3],[2,5],[4,6]]]},
+  "sh070": {
+    "folder": "sh070-baza-mk-ii",
+    "levels": [
+      [
+        1240,
+        2364
+      ],
+      [
+        108,
+        176
+      ]
+    ],
+    "routes": 7,
+    "joints": 7
+  },
+  "sh081": {
+    "folder": "sh081-jaguar",
+    "levels": [
+      [
+        2994,
+        5820
+      ],
+      [
+        254,
+        432
+      ]
+    ],
+    "routes": 7,
+    "joints": 14,
+    "required": [
+      "port-lower-arm-to-hull",
+      "port-lower-pod-to-arm",
+      "port-upper-arm-to-hull",
+      "port-upper-pod-to-arm",
+      "port-forward-connector-to-hull",
+      "port-forward-connector-to-outrigger",
+      "starboard-lower-arm-to-hull",
+      "starboard-lower-pod-to-arm",
+      "starboard-upper-arm-to-hull",
+      "starboard-upper-pod-to-arm",
+      "starboard-forward-connector-to-hull",
+      "starboard-forward-connector-to-outrigger",
+      "deckhouse-to-central-hull",
+      "canopy-to-deckhouse"
+    ]
+  },
+  "sh083": {
+    "folder": "sh083-hare-explorer",
+    "levels": [
+      [
+        1612,
+        3108
+      ],
+      [
+        112,
+        184
+      ]
+    ],
+    "routes": 7,
+    "joints": 5,
+    "required": [
+      "canopy-to-hull",
+      "port-wing-mount-to-hull",
+      "port-wing-mount-to-wing",
+      "starboard-wing-mount-to-hull",
+      "starboard-wing-mount-to-wing"
+    ]
+  },
+  "sh084": {
+    "folder": "sh084-llama",
+    "levels": [
+      [
+        1604,
+        3096
+      ],
+      [
+        104,
+        172
+      ]
+    ],
+    "routes": 7,
+    "joints": 4,
+    "required": [
+      "canopy-to-cabin",
+      "crossbeam-to-cabin",
+      "port-deck-rail-to-hull",
+      "starboard-deck-rail-to-hull"
+    ]
+  },
+  "sh085": {
+    "folder": "sh085-laggar",
+    "levels": [
+      [
+        1612,
+        3108
+      ],
+      [
+        112,
+        184
+      ]
+    ],
+    "routes": 7,
+    "joints": 7,
+    "required": [
+      "canopy-to-hull",
+      "port-arm-to-hull",
+      "port-arm-to-pod",
+      "port-nozzle-to-pod",
+      "starboard-arm-to-hull",
+      "starboard-arm-to-pod",
+      "starboard-nozzle-to-pod"
+    ]
+  },
+  "sh093": {
+    "folder": "sh093-giraffe-liner",
+    "levels": [
+      [
+        1806,
+        3492
+      ],
+      [
+        130,
+        216
+      ]
+    ],
+    "routes": 7,
+    "components": [
+      30,
+      11
+    ],
+    "names": [
+      "dorsal",
+      "ventral",
+      "between-aft-drives",
+      "between-observation-galleries",
+      "port-outboard",
+      "starboard-outboard",
+      "forward-above-bow"
+    ]
+  },
+  "sh067": {"folder":"sh067-rhinoceros-trader","levels":[[376,700],[220,388]],"routes":7,"joints":7},
+  "sh076": {"folder":"sh076-hog","levels":[[484,868],[256,448]],"routes":7,"joints":9},
+  "sh099": {"folder":"sh099-ox","levels":[[368,688],[212,376]],"routes":7,"components":[12,12],"names":["dorsal","ventral","port-outboard","starboard-outboard","centre-service-gap","port-forward-service-gap","starboard-forward-service-gap"]},
+  "sh100": {"folder":"sh100-ox-mk-ii","levels":[[368,688],[212,376]],"routes":7,"components":[12,12],"names":["dorsal","ventral","port-outboard","starboard-outboard","centre-service-gap","port-forward-service-gap","starboard-forward-service-gap"]},
+  "sh091": {"folder":"sh091-gopher","levels":[[2402,4696],[122,212]],"routes":7,"names":["dorsal","above-hull-inside-frame","below-hull-inside-frame","port-inside-frame","port-outboard","starboard-inside-frame","starboard-outboard"],"order":[["pressure-hull-to-bore-shaft","bore-shaft-to-bore-head","pressure-hull-to-canopy","port-frame-stay-to-pressure-hull","starboard-frame-stay-to-pressure-hull","port-frame-stay-to-roll-frame","starboard-frame-stay-to-roll-frame","pressure-hull-to-port-nozzle","pressure-hull-to-starboard-nozzle","canopy-to-canopy-ridge"],["pressure-hull-to-bore-shaft","bore-shaft-to-bore-head","pressure-hull-to-canopy","port-frame-stay-to-pressure-hull","starboard-frame-stay-to-pressure-hull","port-frame-stay-to-roll-frame","starboard-frame-stay-to-roll-frame","pressure-hull-to-port-nozzle","pressure-hull-to-starboard-nozzle"]]},
+  "sh130": {"folder":"sh130-marmot-prospector","levels":[[4306,8484],[250,448]],"routes":7,"names":["dorsal","ventral","port-outboard","starboard-outboard","between-aft-drives","between-port-and-central-collars","between-central-and-starboard-collars"],"components":[35,16],"native":[0,1,2,3,4,5,6,7,8,9,10,11,12,15,16,19],"expected":[[[0,1],[0,2],[0,5],[0,8],[0,11],[0,15],[1,19],[2,3],[3,4],[5,6],[6,7],[8,9],[9,10],[12,13],[13,14],[16,17],[17,18],[19,20],[21,22],[21,23],[21,24],[21,25],[21,26],[21,27],[28,29],[28,30],[28,31],[28,32],[28,33],[28,34]],[[0,1],[0,2],[0,5],[0,8],[0,11],[0,13],[1,15],[2,3],[5,6],[8,9]]]},
+  "sh147": {"folder":"sh147-hawk","levels":[[1976,3852],[108,192]],"routes":7,"names":["dorsal","ventral","port-outboard","starboard-outboard","through-hoop-under-body","port-through-hoop","starboard-through-hoop"],"components":[26,7],"native":[0,1,2,3,6,7,10],"expected":[[[0,2],[0,3],[0,6],[0,7],[0,10],[0,12],[0,13],[0,14],[0,15],[0,16],[0,17],[0,18],[0,19],[0,20],[0,21],[0,22],[0,23],[0,24],[0,25],[1,2],[1,6],[2,6],[3,4],[4,5],[7,8],[8,9],[10,11],[12,13],[12,14],[12,15],[12,16],[12,17],[12,18],[19,20],[19,21],[19,22],[19,23],[19,24],[19,25]],[[0,2],[0,4],[0,6],[1,2],[1,4],[2,4]]]},
+  "sh068": {"folder":"sh068-badger","levels":[[3012,5912],[160,284]],"routes":7,"names":["central-between-forward-pods","port-outside-forward-collar","port-above-cross-wing","port-outside-engine","starboard-outside-forward-collar","starboard-above-cross-wing","starboard-outside-engine"],"joints":4,"required":["cross-wing-to-central-hull","dorsal-canopy-to-central-hull","port-pylon-to-forward-pod","starboard-pylon-to-forward-pod"]},
+  "sh074": {"folder":"sh074-dzo","levels":[[4668,9228],[224,416]],"routes":7,"names":["central-between-floats","dorsal-exterior","ventral-exterior","port-outside-collars","port-above-cross-bridges","starboard-outside-collars","starboard-above-cross-bridges"],"joints":5,"required":["canopy-to-dorsal-hull","port-aft-bridge-to-collar","port-forward-bridge-to-collar","starboard-aft-bridge-to-collar","starboard-forward-bridge-to-collar"]},
+  "sh075": {"folder":"sh075-dzo-mk-ii","levels":[[4862,9612],[242,448]],"routes":7,"names":["central-between-floats","dorsal-exterior","ventral-exterior","port-outside-collars","port-above-cross-bridges","starboard-outside-collars","starboard-above-cross-bridges"],"joints":6,"required":["canopy-to-dorsal-hull","port-aft-bridge-to-collar","port-forward-bridge-to-collar","starboard-aft-bridge-to-collar","starboard-forward-bridge-to-collar","dorsal-hull-to-aft-section"]},
+  "sh078": {"folder":"sh078-oryx-voyager","levels":[[2364,4620],[112,200]],"routes":5,"names":["central-dorsal","central-ventral","above-forward-ring","port-outboard","starboard-outboard"],"joints":5,"required":["canopy-to-central-hull","port-nacelle-to-ring","port-engine-to-nacelle","starboard-nacelle-to-ring","starboard-engine-to-nacelle"]}
+}

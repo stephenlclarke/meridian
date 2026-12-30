@@ -30,7 +30,7 @@ Rhinoceros Trader uses its own entry with `undoBefore` set to `["sh066-rabbit-ex
 Generate the inverse from a clean worktree with the proposed feature applied, using the exact immutable base commit for the bytes you want to restore.
 
 ```sh
-python3 -B tools/generate_flight_computer_inverse.py "$feature_base" > "$feature_dir/PROTECTED-CORE-INVERSE.json"
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- mule inverse "$feature_base" > "$feature_dir/PROTECTED-CORE-INVERSE.json"
 ```
 
 Place the manifest in the feature's directory. Use `kind` set to `inverse`, `manifest` set to the repository-relative path, and specify the 40-digit `base`, the 64-digit `sha256` of the manifest and a short `label`. Include the same `schema`, `id`, `undoBefore` and `undoAfter` fields as for a declaration. Review the entry, manifest and source delta together. For every touched file, replay checks the complete input hash, exact hunk offsets and bytes, and complete output hash. The approved final hashes still come from the frozen 115-file baseline.
@@ -42,7 +42,6 @@ An `undoBefore` edge runs this entry before the other entry. An `undoAfter` edge
 Run the source verifier and its focused tests before submitting a feature.
 
 ```sh
-python3 -B tools/verify_mule_envelope_source.py
-python3 -B -m unittest discover -s tools -p 'test*protected_core*.py'
-python3 -B -m unittest discover -s tools -p 'test_verify_mule_envelope_source.py'
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- mule verify
+cargo test --locked --manifest-path tools/xtask/Cargo.toml mule::
 ```

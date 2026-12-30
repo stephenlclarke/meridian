@@ -62,7 +62,7 @@ pub(super) enum ManifestCustody {
 }
 impl Actor {
     pub(super) fn manifest_custody(self) -> ManifestCustody {
-        if self.id.serial != 1 || self.units == 0 {
+        if self.id.slot() != 1 || self.units == 0 {
             ManifestCustody::None
         } else if self.sold || self.phase == NpcPhase::Complete {
             ManifestCustody::Sold
@@ -102,7 +102,7 @@ impl State {
             .ok_or(WreckManifestError::MissingTerminalContact)?;
         Ok(WreckManifest {
             source,
-            hull_id: super::SH025_ID,
+            hull_id: actor.id.hull(),
             commodity: actor.manifest,
             quantity: actor.units,
             paid_at_tick: actor.born_world_tick,

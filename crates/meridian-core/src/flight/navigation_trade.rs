@@ -9,6 +9,7 @@ mod actions;
 mod market;
 mod persistence;
 pub use market::PreparedCommodityTrade;
+pub(super) use persistence::stock_at;
 
 const MAX_RECORDS: usize = 128;
 const MAX_ACTIVE: usize = 3;

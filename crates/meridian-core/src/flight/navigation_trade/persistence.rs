@@ -663,7 +663,7 @@ impl Plan {
         })
     }
 }
-fn stock_at(
+pub(in crate::flight) fn stock_at(
     markets: &StationMarkets,
     traffic: &crate::traffic::State,
     tick: u64,

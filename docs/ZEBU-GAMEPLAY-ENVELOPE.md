@@ -59,12 +59,12 @@ The frozen resource carries the original 33 m/s maximum speed, 72 t cargo, 230 s
 ## Reproduce and execute
 
 ```sh
-python3 -B tools/prepare_zebu_studio.py --check
-python3 -B -m unittest discover -s tools -p test_prepare_zebu_studio.py -v
-python3 -B tools/verify_zebu_station.py | cmp - integration/sh036-zebu/STATION-RESULT.json
-python3 -B tools/measure_zebu_surface_fit.py | cmp - integration/sh036-zebu/SURFACE-FIT.json
-python3 -B tools/measure_zebu_surface_fit.py --difference | cmp - integration/sh036-zebu/ORIGINAL-DIFFERENCE.json
-python3 -B tools/verify_zebu_studio_export.py \
+cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- early sh036 --check
+cargo test --locked --manifest-path tools/xtask/Cargo.toml aperture::pair
+cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- early sh036 --station | cmp - integration/sh036-zebu/STATION-RESULT.json
+cargo run --quiet --locked --release -p meridian-geometry --bin hull-measure -- --air sh036 | cmp - integration/sh036-zebu/SURFACE-FIT.json
+cargo run --quiet --locked --release -p meridian-geometry --bin hull-measure -- --air sh036 --difference | cmp - integration/sh036-zebu/ORIGINAL-DIFFERENCE.json
+cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- early sh036 \
   --studio "$HOME/Applications/Meridian Hull Studio.app/Contents/MacOS/Meridian Hull Studio" \
   --validator "$HOME/Applications/Meridian Hull Studio.app/Contents/Frameworks/meridian-hull-tool" \
   --output /tmp/zebu-evidence-new

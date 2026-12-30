@@ -620,12 +620,20 @@ fn metal_goshawk_mk2_custom_cache_orders() {
             }
             _ => panic!("unexpected source in Mk II/Custom comparison"),
         };
-        capture.comparison_by_pane(name, &mixed, references);
+        // The reference checks deliberately hide each pane in turn, which releases
+        // its pass. Measure the immediate swap before those isolated draws.
+        let swapped = capture.frame(&format!("{name}-immediate"), &mixed);
         let live = capture.docked.original_view_buffers();
+        let (_, combined) = capture.comparison_by_pane(name, &mixed, references);
+        ok(minimum_rgb::exact_original(
+            &swapped,
+            &combined,
+            capture.size(),
+        ));
         assert!(live.iter().all(Option::is_some));
         assert_ne!(live[0], live[1], "each pane needs its own view buffer");
         match name {
-            "mk2-custom" => first_order = Some(live),
+            "mk2-custom" => first_order = Some(capture.docked.original_view_buffers()),
             "custom-mk2" => {
                 let Some([mk2, custom]) = first_order.take() else {
                     panic!("missing first mixed order");

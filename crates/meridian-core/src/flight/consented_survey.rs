@@ -460,6 +460,25 @@ pub struct SurveyMarker {
 }
 
 impl World {
+    pub(in crate::flight) fn survey_stock_at(
+        &self,
+        tick: u64,
+        visit: u64,
+        emission: u64,
+    ) -> Option<(u64, [u16; 3])> {
+        let survey = self.survey.as_ref()?;
+        (survey.permission.tick <= tick
+            && visit > survey.permission.dock.visit()
+            && survey
+                .terminal
+                .is_none_or(|t| t.tick >= tick || t.dock.visit() >= visit))
+        .then(|| {
+            (
+                survey.permission.account_revision,
+                std::array::from_fn(|ordinal| survey.hits.energy_at(ordinal, emission)),
+            )
+        })
+    }
     pub fn survey_markers(&self) -> Vec<SurveyMarker> {
         let Some(s) = self.survey.as_ref().filter(|s| s.active()) else {
             return Vec::new();
@@ -492,6 +511,7 @@ impl World {
     }
     pub(super) fn interrupt_orbital_reading(&mut self) {
         self.interrupt_outlook_reading();
+        self.glass_readings.interrupt();
         if let Some(survey) = self.survey.as_mut() {
             survey.clock = ObservationClock::default();
             survey.first = None;
@@ -525,9 +545,21 @@ impl World {
                     marker.id.ordinal,
                 )
             });
+        let clock = self
+            .nearest_glass_clock(ray, limit)
+            .map(|(clock, distance)| {
+                (
+                    crate::TargetIdentity::GlassClock(clock.id),
+                    clock.pose,
+                    distance,
+                    self.glass_meridian.map_or(0, |p| p.revision()),
+                    clock.id.lineage as u8,
+                )
+            });
         outlook
             .into_iter()
             .chain(survey)
+            .chain(clock)
             .min_by(|a, b| {
                 a.2.total_cmp(&b.2)
                     .then_with(|| (a.3, a.4).cmp(&(b.3, b.4)))
@@ -659,4 +691,4 @@ impl World {
 }
 
 #[cfg(test)]
-mod tests;
+pub(in crate::flight) mod tests;

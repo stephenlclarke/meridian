@@ -27,7 +27,7 @@ pub(super) fn station_frames_for(name: &str) -> Vec<Frames> {
     let mut profile = open(&directory.0);
     assert!(ok(profile.new_commander(97009)));
     let before = ok(profile.world.save_bytes());
-    let mut menu = ok(Docked::new(&profile.world));
+    let mut menu = ok(Docked::model_qualification(&profile.world));
     ok(menu.open(&profile.world, Screen::Showroom));
     let [width, height] = MIN_WINDOW_LOGICAL;
     let viewport = Viewport::new(width, height).unwrap_or_else(|| panic!("invalid window minimum"));
@@ -81,7 +81,7 @@ pub(super) fn peregrine_sibling_compare_frames() -> [Frame; 4] {
     let mut profile = open(&directory.0);
     assert!(ok(profile.new_commander(97022)));
     let before = ok(profile.world.save_bytes());
-    let mut menu = ok(Docked::new(&profile.world));
+    let mut menu = ok(Docked::model_qualification(&profile.world));
     ok(menu.open(&profile.world, Screen::Showroom));
     let [width, height] = MIN_WINDOW_LOGICAL;
     let viewport = Viewport::new(width, height).unwrap_or_else(|| panic!("invalid window minimum"));
@@ -150,7 +150,7 @@ pub(super) fn stock_pair_compare_frames(first: (&str, &str), second: (&str, &str
     let mut profile = open(&directory.0);
     assert!(ok(profile.new_commander(97031)));
     let before = ok(profile.world.save_bytes());
-    let mut menu = ok(Docked::new(&profile.world));
+    let mut menu = ok(Docked::model_qualification(&profile.world));
     ok(menu.open(&profile.world, Screen::Showroom));
     let [width, height] = MIN_WINDOW_LOGICAL;
     let viewport = Viewport::new(width, height).unwrap_or_else(|| panic!("viewport"));
@@ -452,7 +452,7 @@ pub(super) fn mole_sibling_compare_frames() -> [Frame; 4] {
     let mut profile = open(&directory.0);
     assert!(ok(profile.new_commander(97016)));
     let before = ok(profile.world.save_bytes());
-    let mut menu = ok(Docked::new(&profile.world));
+    let mut menu = ok(Docked::model_qualification(&profile.world));
     ok(menu.open(&profile.world, Screen::Showroom));
     let [width, height] = MIN_WINDOW_LOGICAL;
     let viewport = Viewport::new(width, height).unwrap_or_else(|| panic!("invalid window minimum"));
@@ -567,7 +567,7 @@ pub(super) fn material_sibling_frames() -> [Frame; 2] {
     let mut profile = open(&directory.0);
     assert!(ok(profile.new_commander(97019)));
     let before = ok(profile.world.save_bytes());
-    let mut menu = ok(Docked::new(&profile.world));
+    let mut menu = ok(Docked::model_qualification(&profile.world));
     ok(menu.open(&profile.world, Screen::Showroom));
     let [width, height] = MIN_WINDOW_LOGICAL;
     let viewport = Viewport::new(width, height).unwrap_or_else(|| panic!("invalid window minimum"));

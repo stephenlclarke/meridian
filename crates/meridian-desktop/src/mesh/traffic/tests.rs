@@ -473,7 +473,7 @@ fn capacity_is_bounded_by_real_hull_size_and_refuses_excess_descriptive_bodies()
     let ship = ok(load_ship());
     assert_eq!(
         vertex_capacity(ship.len()),
-        Some(MAX_TRAFFIC_ACTORS * ship.len() + 12)
+        Some(MAX_TRAFFIC_ACTORS * ship.len().max(3016 * 3) + super::INCOMING_VERTICES)
     );
     assert_eq!(vertex_capacity(usize::MAX), None);
     let (snapshot, scene) = admitted();
@@ -557,6 +557,37 @@ fn actual_incoming() -> &'static (Snapshot, TrafficSnapshot) {
 }
 
 #[test]
+fn launched_kite_renders_its_own_native_triangles_and_paint() {
+    let (snapshot, scene) = actual_incoming();
+    let mut scene = scene.clone();
+    scene.last_player_hit = None;
+    scene.last_beam = None;
+    scene.actors.retain(|a| a.population == Population::Police);
+    assert_eq!(scene.actors.len(), 1);
+    let actor = &scene.actors[0];
+    assert_eq!(actor.hull_id, "SH031");
+    let triangles = actor
+        .traffic_triangles()
+        .unwrap_or_else(|| panic!("Kite model"));
+    let world = ports();
+    let station = station(
+        snapshot,
+        world.station_port().unwrap_or_else(|| panic!("port")),
+    );
+    let mut output = Vec::new();
+    ok(append(snapshot, station, &[], &scene, Front, &mut output));
+    assert_eq!(output.len(), triangles.len() * 3);
+    assert!(!output.is_empty());
+    for (face, vertices) in triangles.iter().zip(output.as_chunks::<3>().0) {
+        assert!(
+            vertices
+                .iter()
+                .all(|v| v.color == crate::mesh::paint::linear(face.rgb))
+        );
+    }
+}
+
+#[test]
 fn actual_incoming_player_hit_uses_retained_segment_and_expires_without_inventing_npc_victim() {
     let (snapshot, original) = actual_incoming();
     let hit = original
@@ -579,7 +610,7 @@ fn actual_incoming_player_hit_uses_retained_segment_and_expires_without_inventin
     let ship = ok(load_ship());
     let mut output = Vec::new();
     ok(append(snapshot, station, &ship, &scene, Front, &mut output));
-    assert_eq!(output.len(), crate::mesh::PULSE_VERTEX_COUNT);
+    assert_eq!(output.len(), super::INCOMING_VERTICES);
     for (indices, endpoint) in [([0, 1], hit.source_pose.position), ([2, 5], hit.point)] {
         let expected = camera.pose.orientation.inverse_coordinates(Vec3::new(
             endpoint.x - camera.pose.position.x,
@@ -601,7 +632,11 @@ fn actual_incoming_player_hit_uses_retained_segment_and_expires_without_inventin
     ok(append(snapshot, station, &ship, &scene, Front, &mut moved));
     same(&output, &moved);
     let mut later = *snapshot;
-    later.tick = hit.world_tick + 5;
+    later.tick = hit.world_tick + super::HIT_TICKS - 1;
+    let mut retained = Vec::new();
+    ok(append(&later, station, &ship, &scene, Front, &mut retained));
+    same(&output, &retained);
+    later.tick += 1;
     let mut expired = Vec::new();
     ok(append(&later, station, &ship, &scene, Front, &mut expired));
     assert!(expired.is_empty());
@@ -657,6 +692,69 @@ fn incoming_segment_tie_keeps_separate_player_pulse_and_retains_one_traffic_segm
     assert!(!contains_pulse(&scene, snapshot.tick, &pulse));
     scene.last_player_hit = None;
     assert!(contains_pulse(&scene, snapshot.tick, &pulse));
+}
+
+#[test]
+fn incoming_laser_has_width_in_the_flight_plane_and_an_end_on_flare() {
+    let camera = crate::mesh::Camera {
+        pose: RigidPose {
+            position: Vec3::new(0., 0., 0.),
+            orientation: Basis3::IDENTITY,
+        },
+        draw_ship: false,
+    };
+    for (view, forward, right) in [
+        (Front, Vec3::new(0., 0., 1.), Vec3::new(1., 0., 0.)),
+        (
+            FlightView::Rear,
+            Vec3::new(0., 0., -1.),
+            Vec3::new(-1., 0., 0.),
+        ),
+        (
+            FlightView::Left,
+            Vec3::new(-1., 0., 0.),
+            Vec3::new(0., 0., 1.),
+        ),
+        (
+            FlightView::Right,
+            Vec3::new(1., 0., 0.),
+            Vec3::new(0., 0., -1.),
+        ),
+    ] {
+        for offset in [0., 200.] {
+            let mut vertices = Vec::new();
+            let origin = Vec3::new(
+                1600. * forward.x + offset * right.x,
+                0.,
+                1600. * forward.z + offset * right.z,
+            );
+            let end = Vec3::new(12. * forward.x, 0., 12. * forward.z);
+            ok(super::append_incoming(
+                &camera,
+                origin,
+                end,
+                view,
+                &mut vertices,
+            ));
+            apply_flight_view(view, &mut vertices);
+            let area = |tri: &[Vertex]| {
+                let [a, b, c] = [0, 1, 2].map(|i| {
+                    let [x, y, z] = tri[i].position;
+                    [x / z, y / z]
+                });
+                ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])).abs()
+            };
+            if offset > 0. {
+                assert!(area(&vertices[..3]) > 0.0001);
+            }
+            assert!(area(&vertices[18..]) > 0.0001);
+            assert!(
+                vertices
+                    .iter()
+                    .all(|v| (12.0..=1600.0).contains(&v.position[2]))
+            );
+        }
+    }
 }
 
 #[test]

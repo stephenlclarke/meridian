@@ -32,9 +32,8 @@ Both slate-and-orange `OKAPVIZ1` streams preserve original face order, normals d
 SteveMBA verified the source geometry, fit, contact and original-to-original difference on 19 November 2026. The pinned drivers replayed all three reports byte-for-byte.
 
 ```bash
-python3 -B tools/prepare_okapi_geometry.py --check
-python3 -B tools/prepare_okapi_studio.py --check
-python3 -B tools/verify_okapi_geometry.py
+cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- early sh029 --check
+cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- early sh029 --contact
 cargo test --locked -p meridian-core okapi::tests:: -- --nocapture
 ```
 

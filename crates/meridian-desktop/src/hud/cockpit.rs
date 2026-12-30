@@ -21,8 +21,14 @@ const CYAN: [f32; 3] = [0.0, 1.0, 1.0];
 // plus the station and three practice bodies. NPCs have their own disjoint suffix.
 const NPC_CONTACT_START: usize = 4 + crate::mesh::MAX_MISSILE_PROJECTILES;
 pub const MAX_CONTACTS: usize = NPC_CONTACT_START + MAX_TRAFFIC_ACTORS;
-// Station, finite ordinary actors, one mission Mule, belt rocks and pending physical ore.
-pub const MAX_SCANNER_TARGETS: usize = 5
+// Station, Mule, crew recorder, two orbital surveys, and the largest C01
+// scene (three relays, cradle and two registered tenders), alongside the belt.
+pub const MAX_SCANNER_TARGETS: usize = 1
+    + 1
+    + 1
+    + 3
+    + 3
+    + 6
     + MAX_TRAFFIC_ACTORS
     + meridian_core::mining::BELT_BODY_COUNT
     + meridian_core::mining::MAX_PENDING_ORE;
@@ -50,6 +56,7 @@ pub struct Cockpit {
     sight: Option<reticle::Sight>,
     pub(crate) notice_placement: Option<notice::Placement>,
     pub view: FlightView,
+    enron: Option<String>,
     feeder: Option<(meridian_core::Feeder, meridian_core::FeederMeter)>,
     pub shield: [Option<f32>; 2],
     pub energy: Option<f32>,
@@ -124,6 +131,7 @@ impl Cockpit {
             notice_placement: (flight.mode != FlightMode::Docked)
                 .then_some(notice::Placement::default()),
             view: world.flight_view(),
+            enron: world.enron_guidance().or_else(|| world.glass_guidance()),
             feeder: world.selected_work_target().and_then(|work| match work.id {
                 WorkTargetId::Feeder(id) => Some((id.role, world.feeder_meter(id.role)?)),
                 _ => None,
@@ -254,7 +262,9 @@ fn capture_scanner_targets(
                     WorkTargetId::Feeder(_) | WorkTargetId::Pell(_) | WorkTargetId::Ore(_),
                 ) => CYAN,
                 TargetIdentity::Work(WorkTargetId::Wreck(_)) => BLUE,
-                TargetIdentity::Outlook(_)
+                TargetIdentity::Glass(_)
+                | TargetIdentity::GlassClock(_)
+                | TargetIdentity::Outlook(_)
                 | TargetIdentity::Survey(_)
                 | TargetIdentity::Rescue(..) => CYAN,
                 TargetIdentity::Ship(id) => {
@@ -268,6 +278,8 @@ fn capture_scanner_targets(
                         .ok_or("Selectable scanner ship has no current actor")?;
                     if actor.electrical_disabled || actor.phase == NpcPhase::Destroyed {
                         BLUE
+                    } else if actor.population == Population::Police {
+                        CYAN
                     } else if actor.wanted > 0 {
                         RED
                     } else {
@@ -299,10 +311,7 @@ fn fill_traffic_contacts(
         .system;
     let mut captured = [None; MAX_TRAFFIC_ACTORS];
     for (index, actor) in traffic.actors.iter().enumerate() {
-        if actor.id.system() != system
-            || actor.hull_id != "SH025"
-            || !matches!(actor.population, Population::Trader | Population::Pirate)
-        {
+        if actor.id.system() != system || !actor.admitted_traffic() {
             return Err("Scanner traffic has no admitted hull in this frame".into());
         }
         if actor.phase == NpcPhase::Complete {
@@ -543,6 +552,9 @@ pub fn append(c: &Cockpit, width: u32, height: u32, out: &mut Vec<Vertex>) {
         flight_layout(width, height)
     };
     quad(out, [0.0, l.top, size[0], size[1]], [0.0, 0.0, 0.0], size);
+    if let Some(text) = &c.enron {
+        label(out, text, 12., l.top - 44., l.scale.min(1.), CYAN, size);
+    }
     if let Some((role, m)) = c.feeder {
         let status = if m.verified {
             "VERIFIED"

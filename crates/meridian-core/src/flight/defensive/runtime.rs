@@ -92,7 +92,10 @@ impl World {
                 .actors
                 .iter()
                 .filter(|a| a.energy_hundredths > 0 && a.phase != NpcPhase::Complete)
-                .any(|a| !region.mesh_clear(data.practice_npc_vertices(a.pose)))
+                .any(|a| {
+                    a.id.geometry(data)
+                        .is_none_or(|h| !region.mesh_clear(h.practice_npc_vertices(a.pose)))
+                })
         {
             return false;
         }

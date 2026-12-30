@@ -20,12 +20,12 @@
     ]
   },
   "sourceOnly": {
-    "command": "python3 -B tools/prepare_mole_prospector.py --check",
+    "command": "cargo run --locked --manifest-path tools/xtask/Cargo.toml -- creator sh017 --check",
     "independent": "python3 -B tools/verify_mole_prospector_fit.py",
-    "surfaceAudit": "python3 -B tools/audit_mole_prospector_surface.py",
-    "negativeControls": "python3 -B -m unittest discover -s tools -p 'test_mole_prospector.py' -v",
+    "surfaceAudit": "cargo run --quiet --locked --release -p meridian-geometry --bin hull-measure -- --audit sh017",
+    "negativeControls": "cargo test --locked --manifest-path tools/xtask/Cargo.toml creator::tests::",
     "checks": "Run all source pins, fixture projection certificates and negative mutations.",
-    "surfaceReplay": "python3 -B -m unittest discover -s tools -p 'test_audit_mole_prospector_surface.py' -v"
+    "surfaceReplay": "cargo test --locked --release -p meridian-geometry --bin hull-measure onager::audit::tests::sh017"
   },
   "ownedTests": {
     "core": "cargo test --locked -p meridian-core mole_prospector::tests -- --nocapture",
@@ -46,7 +46,7 @@
   "reviewEvidence": {
     "originalContractSpeedUnits": 29,
     "compiledEngineering": "cargo test --locked -p meridian-core sh017_compiled_engineering_and_calibrated_source_match_independent_bits",
-    "sourceContractAndEngineeringWords": "python3 -B -m unittest discover -s tools -p 'test_mole_prospector.py' -v",
+    "sourceContractAndEngineeringWords": "cargo test --locked --manifest-path tools/xtask/Cargo.toml creator::tests::",
     "retainedSurfaceBoundsMillimetres": {
       "detailed": [
         1273,
@@ -71,7 +71,7 @@
       {
         "directoryVariable": "MERIDIAN_SH017_EVIDENCE_DIR",
         "test": "mule_render::showroom::metal_qualification::metal_mole_prospector_same_pose_shimmer",
-        "verifier": "python3 -B tools/verify_goshawk_showroom_evidence.py <evidence-directory>"
+        "verifier": "cargo run --locked --manifest-path tools/xtask/Cargo.toml -- materials shimmer <evidence-directory>"
       },
       {
         "directoryVariable": "MERIDIAN_SH017_MINIMUM_DIR",

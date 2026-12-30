@@ -12,6 +12,15 @@ pub enum RecoveryModel {
     SalamanderCradle,
     MuskoxPackage,
     RenasFeeder,
+    EnronModule,
+    GlassHarrier,
+    GlassRecorder,
+    GlassStandard,
+    GlassSide,
+    GlassBack,
+    GlassArm,
+    GlassRelay,
+    GlassCradle,
 }
 
 pub struct RecoveryMesh {
@@ -28,11 +37,38 @@ impl RecoveryModel {
     pub fn mesh(self) -> Option<&'static RecoveryMesh> {
         static CRADLE: OnceLock<Option<RecoveryMesh>> = OnceLock::new();
         static PACKAGE: OnceLock<Option<RecoveryMesh>> = OnceLock::new();
+        static ENRON: OnceLock<Option<RecoveryMesh>> = OnceLock::new();
         static FEEDER: OnceLock<Option<RecoveryMesh>> = OnceLock::new();
+        static GLASS_HARRIER: OnceLock<Option<RecoveryMesh>> = OnceLock::new();
+        static GLASS_RECORDER: OnceLock<Option<RecoveryMesh>> = OnceLock::new();
+        static GLASS_STANDARD: OnceLock<Option<RecoveryMesh>> = OnceLock::new();
+        static GLASS_SIDE: OnceLock<Option<RecoveryMesh>> = OnceLock::new();
+        static GLASS_BACK: OnceLock<Option<RecoveryMesh>> = OnceLock::new();
+        static GLASS_ARM: OnceLock<Option<RecoveryMesh>> = OnceLock::new();
+        static GLASS_RELAY: OnceLock<Option<RecoveryMesh>> = OnceLock::new();
+        static GLASS_CRADLE: OnceLock<Option<RecoveryMesh>> = OnceLock::new();
         match self {
+            Self::GlassHarrier => GLASS_HARRIER.get_or_init(load_harrier),
+            Self::GlassRecorder => GLASS_RECORDER.get_or_init(|| box_mesh(0.8, 0.5, 0.3)),
+            Self::GlassStandard => GLASS_STANDARD.get_or_init(|| prop("timing-standard")),
+            Self::GlassSide => GLASS_SIDE.get_or_init(|| box_mesh(1., 8., 12.)),
+            Self::GlassBack => GLASS_BACK.get_or_init(|| box_mesh(12., 8., 1.)),
+            Self::GlassArm => GLASS_ARM.get_or_init(|| box_mesh(120., 2., 2.)),
+            Self::GlassRelay => GLASS_RELAY.get_or_init(|| prop("relay-node")),
+            Self::GlassCradle => GLASS_CRADLE.get_or_init(|| prop("maintenance-cradle")),
+
             Self::SalamanderCradle => CRADLE.get_or_init(load_cradle),
             Self::MuskoxPackage => PACKAGE.get_or_init(load_package),
-            Self::RenasFeeder => FEEDER.get_or_init(load_feeder),
+            Self::RenasFeeder => FEEDER.get_or_init(|| {
+                load_enclosure(include_bytes!(
+                    "../../../../integration/g11-external-isolation/enclosure.json"
+                ))
+            }),
+            Self::EnronModule => ENRON.get_or_init(|| {
+                load_enclosure(include_bytes!(
+                    "../../../meridian-mission-content/packs/l337-induction-utility/models/enclosure.json"
+                ))
+            }),
         }
         .as_ref()
     }
@@ -40,16 +76,13 @@ impl RecoveryModel {
 
 // ScriptEncounters defaults an unspecified hull to Cobra. ScriptNPCRendering
 // uses its cyan, non-emissive ink when the original model has no materials.
-fn load_feeder() -> Option<RecoveryMesh> {
+fn load_enclosure(bytes: &[u8]) -> Option<RecoveryMesh> {
     #[derive(Deserialize)]
     struct Enclosure {
         vertices: Vec<[f64; 3]>,
         faces: [[usize; 4]; 6],
     }
-    let source: Enclosure = serde_json::from_slice(include_bytes!(
-        "../../../../integration/g11-external-isolation/enclosure.json"
-    ))
-    .ok()?;
+    let source: Enclosure = serde_json::from_slice(bytes).ok()?;
     let faces = source
         .faces
         .into_iter()
@@ -134,6 +167,85 @@ fn load_package() -> Option<RecoveryMesh> {
     if design.faces.len() != 244 {
         return None;
     }
+    from_design(design, 0.2)
+}
+
+fn load_harrier() -> Option<RecoveryMesh> {
+    let h = HullPackage::from_json(include_bytes!(
+        "../../../../integration/sh026-harrier/HARRIER-STUDIO.json"
+    ))
+    .ok()?;
+    RecoveryMesh::new(
+        h.detail.vertices,
+        h.detail.triangles,
+        h.metres_per_unit,
+        h.materials,
+        h.face_materials,
+        h.face_textures?,
+    )
+}
+fn prop(name: &str) -> Option<RecoveryMesh> {
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Prop {
+        design: Design,
+        metres_per_source_unit: f64,
+    }
+    let bytes: &[u8] = match name {
+        "timing-standard" => include_bytes!(
+            "../../../meridian-mission-content/packs/l337-glass-meridian/native-props/timing-standard.json"
+        ),
+        "relay-node" => include_bytes!(
+            "../../../meridian-mission-content/packs/l337-glass-meridian/native-props/relay-node.json"
+        ),
+        "maintenance-cradle" => include_bytes!(
+            "../../../meridian-mission-content/packs/l337-glass-meridian/native-props/maintenance-cradle.json"
+        ),
+        _ => return None,
+    };
+    let prop: Prop = serde_json::from_slice(bytes).ok()?;
+    from_design(prop.design, prop.metres_per_source_unit)
+}
+fn box_mesh(x: f64, y: f64, z: f64) -> Option<RecoveryMesh> {
+    let points = (0..8)
+        .map(|i| {
+            std::array::from_fn(|axis| {
+                [x, y, z][axis] * if i & (1 << axis) == 0 { -0.5 } else { 0.5 }
+            })
+        })
+        .collect();
+    let faces = [
+        [0, 2, 3, 1],
+        [4, 5, 7, 6],
+        [0, 1, 5, 4],
+        [2, 6, 7, 3],
+        [0, 4, 6, 2],
+        [1, 3, 7, 5],
+    ]
+    .into_iter()
+    .flat_map(|[a, b, c, d]| [[a, b, c], [a, c, d]])
+    .collect();
+    RecoveryMesh::new(
+        points,
+        faces,
+        1.,
+        vec![Material {
+            name: "Recorder and cradle".into(),
+            rgb: [255, 164, 24],
+            alpha: 255,
+            emissive: true,
+        }],
+        vec![0; 12],
+        vec![
+            FaceTexture {
+                texture: None,
+                uv: [[0.; 2]; 3]
+            };
+            12
+        ],
+    )
+}
+fn from_design(design: Design, unit: f64) -> Option<RecoveryMesh> {
     let palette = design
         .materials
         .into_iter()
@@ -164,7 +276,7 @@ fn load_package() -> Option<RecoveryMesh> {
     RecoveryMesh::new(
         design.vertices,
         design.faces,
-        0.2,
+        unit,
         palette,
         design.face_materials,
         textures,

@@ -124,6 +124,7 @@ impl State {
         events.extend(world.field_relief.account_events());
         events.extend(world.record_recovery.account_events());
         events.extend(world.c08.account_events());
+        events.extend(world.glass_case.account_events());
         events.extend(world.solar.receipts().map(|receipt| AccountEvent {
             revision: receipt.revision,
             effect: AccountEffect::Solar {
@@ -173,6 +174,13 @@ impl State {
                 return Err(INVALID);
             }
             prefix = self.replay_account_effect(event.effect, world, prefix)?;
+            if !world
+                .c08
+                .exchange
+                .accepts_balance(event.revision, prefix.cash)
+            {
+                return Err(INVALID);
+            }
             previous = event.revision;
         }
         for (revision, opening) in solar_anchors {

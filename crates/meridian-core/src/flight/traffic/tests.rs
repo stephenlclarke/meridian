@@ -53,6 +53,49 @@ fn clear_lane(seed: u64) -> World {
     crate::flight::missiles::tests::fly_axis(&mut w, 0, -600.0, 10.0);
     w
 }
+#[test]
+fn fleet_trader_uses_actual_new_design_and_keeps_paid_manifest_across_continue() {
+    let mut w = clear_lane(18604);
+    steps(&mut w, 600);
+    let scene = some(w.traffic_snapshot());
+    let trader = some(
+        scene
+            .actors
+            .iter()
+            .find(|a| a.population == Population::Trader),
+    );
+    assert!(matches!(trader.hull_id, "SH029" | "SH096" | "SH105"));
+    assert!(trader.cargo.is_some() && trader.cash_tenths < 120000);
+    assert!(trader.admitted_traffic() && !some(trader.traffic_triangles()).is_empty());
+    let loaded = cold(&w);
+    assert_eq!(loaded.traffic_snapshot(), Some(scene));
+}
+#[test]
+fn jackal_raid_draws_real_local_police_without_flagging_the_observer() {
+    let mut w = clear_lane(12002);
+    for _ in 0..4000 {
+        ok(w.step(FlightInput::default()));
+        let scene = some(w.traffic_snapshot());
+        if scene
+            .actors
+            .iter()
+            .any(|a| a.population == Population::Police)
+        {
+            let pirate = some(
+                scene
+                    .actors
+                    .iter()
+                    .find(|a| a.population == Population::Pirate),
+            );
+            assert_eq!(pirate.hull_id, "SH051");
+            assert!(scene.verified_crimes > 0);
+            assert_eq!(w.legal_value(), Some(0));
+            assert_eq!(cold(&w).traffic_snapshot(), Some(scene));
+            return;
+        }
+    }
+    panic!("no response to the raid");
+}
 fn cold(w: &World) -> World {
     let bytes = ok(w.save_bytes());
     let loaded = ok(World::from_save_bytes(&bytes));
@@ -119,7 +162,7 @@ fn actual_cargo_pilot_receives_native_npc_damage_without_player_incident_or_inve
         some(w.traffic_snapshot())
             .actors
             .iter()
-            .all(|a| a.population != Population::Police)
+            .any(|a| a.population == Population::Police && a.hull_id == "SH031")
     );
     let mut loaded = cold(&w);
     steps(&mut w, 36);
@@ -306,7 +349,7 @@ fn trader_completes_real_native_entry_then_sells_once_and_never_respawns_after_c
     );
 }
 #[test]
-fn genuine_pirate_contact_damages_actual_trader_and_queues_only_unavailable_police_source() {
+fn genuine_pirate_contact_damages_actual_trader_and_launches_kite_which_engages_the_attacker() {
     let mut w = clear_lane(12001);
     let mut contacted = false;
     for _ in 0..12000 {
@@ -338,7 +381,31 @@ fn genuine_pirate_contact_damages_actual_trader_and_queues_only_unavailable_poli
         Population::Trader | Population::Pirate
     ) && a.hull_id == "SH025"));
     assert_eq!(w.credits_tenths(), Some(7200));
-    let _continued = cold(&w);
+    let mut patrol = cold(&w);
+    for _ in 0..3600 {
+        ok(patrol.step(FlightInput::default()));
+        let scene = some(patrol.traffic_snapshot());
+        if let Some(shot) = scene.last_beam
+            && matches!(shot.source,BeamSource::Npc(id) if id.serial()==3)
+        {
+            assert_eq!(shot.victim.serial(), 2);
+            assert_eq!(
+                scene
+                    .actors
+                    .iter()
+                    .filter(|a| a.population == Population::Police && a.hull_id == "SH031")
+                    .count(),
+                1
+            );
+            assert!(scene.last_player_hit.is_none());
+            assert_eq!(some(cold(&patrol).traffic_snapshot()), scene);
+            return;
+        }
+    }
+    panic!(
+        "Kite failed to intercept {:?}",
+        some(patrol.traffic_snapshot()).actors
+    );
 }
 #[test]
 fn actual_player_pulse_uses_first_npc_mesh_and_bound_weapon_resources_and_retains_hit_cold() {

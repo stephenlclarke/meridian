@@ -7,7 +7,7 @@ export. Inspection groups follow connected source vertices with 2 cm rounding.
 
 Each source receipt identifies the installed resource, original design, showroom
 archive and the scale used for inspection. Reproduce any row by running
-`python3 tools/prepare_registered_inspection.py integration/<ship-folder>/SOURCE.json --check`
+`cargo run --locked --manifest-path tools/xtask/Cargo.toml -- inspection integration/<ship-folder>/SOURCE.json --check`
 from the repository root. The producer accepts the registered receipt paths in
 the table below.
 

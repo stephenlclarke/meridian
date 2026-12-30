@@ -58,8 +58,7 @@ enumerated the exact supporting facets of the near-coplanar right
 thruster bracket. The retained source evidence covers both bound types.
 
 ```bash
-python3 -B tools/prepare_buffalo_geometry.py --check
-python3 -B tools/verify_buffalo_geometry.py
+cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- early sh013 --check
 cargo test --locked -p meridian-core buffalo::tests:: -- --nocapture
 ```
 

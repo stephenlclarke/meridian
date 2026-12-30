@@ -1,0 +1,158 @@
+{
+  "sh016": {
+    "name": "Mole Miner",
+    "scale": "11500/687",
+    "ratio": 16.739446870451236,
+    "pins": {
+      "resource.toml": "b23f6d0c214e199e19e6eaf71647cdbe45cc2a1c6b25935d30c1299335c5a2aa",
+      "native-export.json": "9efa31451cebc03f9e00ef976d3c2ecd81e9bab8fdb7699f8b0b6aea00db60eb",
+      "engineering.json": "9e8d0af0f1eca9b6de1307c33324ac96b0fb4f4652a2477b66fbf1d95a43421d",
+      "contract.toml": "d1bf21e0ad41a1fab71976310b850c67c28de10666f331b9b09e99363967d366",
+      "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766"
+    },
+    "detail": [
+      6760,
+      12836,
+      179
+    ],
+    "native": [
+      616,
+      1100,
+      33
+    ],
+    "count": 203,
+    "paired": {
+      "0": 0,
+      "5": 51,
+      "6": 52,
+      "7": 53,
+      "8": 54,
+      "9": 55,
+      "10": 56,
+      "11": 57,
+      "16": 108,
+      "21": 159,
+      "22": 160,
+      "23": 165,
+      "24": 166,
+      "25": 171,
+      "26": 172,
+      "27": 173,
+      "28": 174,
+      "29": 175,
+      "30": 176,
+      "31": 177,
+      "32": 178
+    },
+    "steps": [
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3
+    ],
+    "visual": "MOLEVIS1",
+    "palette": "slate-orange",
+    "length": 46.0
+  },
+  "sh020": {
+    "name": "Crow Prototype",
+    "scale": "20000/2533",
+    "ratio": 7.895775759968417,
+    "pins": {
+      "resource.toml": "be4983ac1ac1d194e77cb67c8f83d51f9bfbbaa125e844733ec355455d6dec69",
+      "native-export.json": "c260bc59bef8e46dddf81056070a5b58712ad07255a57ed3f2f51ce3b4d29e9b",
+      "engineering.json": "f2c3b08d17db3f1fba450c93f699e6c81bdc32acd12e78d870b5fcd01c6f2711",
+      "contract.toml": "a4578fb4a6fc9bddd3bbda55fe802ed80e153c0389610e21bf98c5e5521062c5",
+      "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766"
+    },
+    "detail": [
+      2064,
+      3472,
+      164
+    ],
+    "native": [
+      528,
+      952,
+      26
+    ],
+    "count": 68,
+    "paired": {
+      "0": 0,
+      "5": 51,
+      "10": 102,
+      "11": 103,
+      "12": 104,
+      "13": 105,
+      "18": 156,
+      "19": 157,
+      "20": 158,
+      "21": 159,
+      "22": 160,
+      "23": 161,
+      "24": 162,
+      "25": 163
+    },
+    "steps": [],
+    "visual": "CROWVIZ1",
+    "palette": "navy-copper",
+    "length": 30.0
+  },
+  "sh023": {
+    "name": "Peregrine Mk III",
+    "scale": "250000/19057",
+    "ratio": 13.118539119483655,
+    "pins": {
+      "resource.toml": "02c305ee07a18212f3f72261bd3e511f9d9f57e61f97ab3e1028a5bfe750760d",
+      "native-export.json": "4b98f4397dd006608962d8cfce1dd5a879a63096da4af32acb2a6ff97e9c55cc",
+      "engineering.json": "faed5a093132a6c6477937468a5ee21ca52f2b76f968c6f5921d8246d2da0698",
+      "contract.toml": "a9a7493a346f06aa594ce764e64bcb6635b8284c78293c3a2724c4607472887e",
+      "native-successor.json": "5997060c2e36909aff5de387bd6d6a5676a13679ddeeedc66e2fafecd4d01b40",
+      "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766"
+    },
+    "detail": [
+      2072,
+      3484,
+      165
+    ],
+    "native": [
+      310,
+      512,
+      27
+    ],
+    "count": 69,
+    "paired": {
+      "0": 0,
+      "5": 51,
+      "10": 102,
+      "11": 103,
+      "12": 104,
+      "13": 105,
+      "18": 156,
+      "19": 157,
+      "20": 158,
+      "21": 159,
+      "22": 160,
+      "23": 161,
+      "24": 162,
+      "25": 163,
+      "26": 164
+    },
+    "steps": [],
+    "visual": "PRG3VIZ1",
+    "palette": "cobalt-cream",
+    "length": 40.0,
+    "successor": "docs/fleet-design-v2/successors/SH023-station-ring-512.json"
+  }
+}

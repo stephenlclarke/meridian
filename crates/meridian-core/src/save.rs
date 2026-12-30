@@ -52,7 +52,7 @@ macro_rules! number {
     ($write:ident, $read:ident, $ty:ty, $size:expr) => {
         impl Writer {
             pub(crate) fn $write(&mut self, value: $ty) {
-                self.bytes.extend(value.to_le_bytes());
+                self.bytes.extend_from_slice(&value.to_le_bytes());
             }
         }
         impl Reader<'_> {

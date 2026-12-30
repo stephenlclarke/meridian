@@ -4,7 +4,7 @@ use crate::docking::{RigidPose, Vec3};
 use crate::flight::practice::lifecycle::lessons;
 
 impl World {
-    pub(super) fn flight_reception_sample(&self, visit: u64) -> Option<Sample> {
+    pub(in crate::flight) fn flight_reception_sample(&self, visit: u64) -> Option<Sample> {
         let data = self.station_data.as_ref()?;
         if self.state.station != Some(data.station_pose()) {
             return None;
@@ -60,6 +60,23 @@ impl World {
                 ..pose.orientation
             },
         };
+        self.sample_missiles_clear(sample, ray, limit)
+            && !lessons(self.practice, &self.practice_history).any(|lesson| {
+                lesson.flight_sight_blocked(
+                    sample.flight.tick,
+                    sample.visit,
+                    ray,
+                    sample.range(),
+                    station,
+                )
+            })
+    }
+    pub(in crate::flight) fn sample_missiles_clear(
+        &self,
+        sample: Sample,
+        ray: RigidPose,
+        limit: f64,
+    ) -> bool {
         for body in sample.bodies.into_iter().flatten() {
             if self
                 .retained_flight_body_distance(usize::from(body.ordinal), body.position, ray, limit)
@@ -68,17 +85,13 @@ impl World {
                 return false;
             }
         }
-        !lessons(self.practice, &self.practice_history).any(|lesson| {
-            lesson.flight_sight_blocked(
-                sample.flight.tick,
-                sample.visit,
-                ray,
-                sample.range(),
-                station,
-            )
-        })
+        true
     }
-    pub(super) fn flight_sample_bodies_valid(&self, sample: Sample, end_boundary: bool) -> bool {
+    pub(in crate::flight) fn flight_sample_bodies_valid(
+        &self,
+        sample: Sample,
+        end_boundary: bool,
+    ) -> bool {
         for p in self.missile_projectiles() {
             let required = p.origin.owner.visit == sample.visit
                 && (p.origin.launched_tick < sample.flight.tick

@@ -60,7 +60,10 @@ impl Definition {
     }
 }
 pub fn definition() -> Result<Definition, Error> {
-    decode(CONTENT).map_err(|_| Error::InvalidContent)
+    // Only the embedded stock definition is shared. Each player gets a copy.
+    static STOCK: std::sync::LazyLock<Result<Definition, Error>> =
+        std::sync::LazyLock::new(|| decode(CONTENT).map_err(|_| Error::InvalidContent));
+    *STOCK
 }
 fn text(r: &mut Reader<'_>, expected: &str) -> Result<(), crate::save::SaveError> {
     let invalid = crate::save::SaveError::ContentMismatch;
@@ -165,6 +168,8 @@ mod tests {
     #[test]
     fn exact_original_cargo_utility_and_station_technology_contract_rejects_changed_content() {
         let actual = definition().unwrap_or_else(|error| panic!("{error}"));
+        assert_ne!(actual.for_player(true), actual);
+        assert_eq!(definition(), Ok(actual.for_player(false)));
         assert_eq!(
             (
                 actual.price_tenths,

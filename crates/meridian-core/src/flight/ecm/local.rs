@@ -845,7 +845,9 @@ mod tests {
             .iter_mut()
             .find(|body| body.id.serial() == 1)
             .unwrap();
-        let limit = data.player_clearance_radius() * 2.0 + 1.0;
+        let limit = data.player_clearance_radius()
+            + actor.id.geometry(data).unwrap().player_clearance_radius()
+            + 1.0;
         actor.pose.position =
             crate::docking::Vec3::new(0.0, 0.0, f64::from(start.position[2]) + limit + 1.0);
         let opening = Snapshot {

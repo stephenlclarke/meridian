@@ -54,6 +54,9 @@ pub(super) fn swept_entry(
     (a.x + (b.x - a.x) * t).hypot(a.y + (b.y - a.y) * t) + radius < aperture
 }
 impl Motion {
+    pub(super) fn moved_after(&self, tick: u64) -> bool {
+        self.runs.last().is_some_and(|r| r.last > tick)
+    }
     pub(in crate::flight) fn empty(&self) -> bool {
         self.runs.is_empty()
     }
@@ -227,7 +230,7 @@ impl World {
             })
     }
     pub(in crate::flight) fn advance_ark_motion(&mut self) {
-        if !cfg!(c08_original_ark_pack) || self.c08.leg().motion.departure.is_some() {
+        if self.c08.leg().motion.departure.is_some() {
             return;
         }
         let Some(opening) = self.c08.leg().opening else {
@@ -271,6 +274,9 @@ impl World {
     }
     /// Original actor reservoir in light-years. Billing later uses the custodian's account.
     pub fn wayfarer_ark_fuel_ly(&self) -> Option<f64> {
+        if self.wayfarer_ark_destroyed() {
+            return None;
+        }
         let registration = self.c08.ark.as_ref()?;
         let mut fuel = 13.0;
         let cat = self.navigation_catalogue.as_ref()?;

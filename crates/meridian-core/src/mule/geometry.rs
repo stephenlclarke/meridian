@@ -214,17 +214,23 @@ impl SmoothPiece {
         result
     }
     fn placed_source_bounds(&self, start: RigidPose) -> (Vec3, Vec3) {
-        let mut low = Vec3::new(f64::INFINITY, f64::INFINITY, f64::INFINITY);
-        let mut high = Vec3::new(f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
-        for x in [self.low.x, self.high.x] {
-            for y in [self.low.y, self.high.y] {
-                for z in [self.low.z, self.high.z] {
-                    let q = add(start.position, start.orientation.apply(Vec3::new(x, y, z)));
-                    low = Vec3::new(low.x.min(q.x), low.y.min(q.y), low.z.min(q.z));
-                    high = Vec3::new(high.x.max(q.x), high.y.max(q.y), high.z.max(q.z));
-                }
-            }
-        }
+        // Each row is linear. Its two extreme corners follow the signs
+        // of its coefficients. Preserve the operation order of Basis3::apply.
+        let basis = start.orientation;
+        let project = |x: f64, y: f64, z: f64| {
+            let (a, b) = (x * self.low.x, x * self.high.x);
+            let (c, d) = (y * self.low.y, y * self.high.y);
+            let (e, f) = (z * self.low.z, z * self.high.z);
+            (
+                a.min(b) + c.min(d) + e.min(f),
+                a.max(b) + c.max(d) + e.max(f),
+            )
+        };
+        let x = project(basis.x.x, basis.y.x, basis.z.x);
+        let y = project(basis.x.y, basis.y.y, basis.z.y);
+        let z = project(basis.x.z, basis.y.z, basis.z.z);
+        let low = add(start.position, Vec3::new(x.0, y.0, z.0));
+        let high = add(start.position, Vec3::new(x.1, y.1, z.1));
         (low, high)
     }
 

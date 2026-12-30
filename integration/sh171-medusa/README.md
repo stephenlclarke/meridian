@@ -4,9 +4,9 @@ SH171 uses the original detailed artwork in the station Showroom. The source pac
 
 The inspection uses the archive's adopted scale of 5/41 metres per source unit. The 729 local shield supports use both original point streams and 20 mm of rounding. The original continuous crown is covered by 16 overlapping sectors. The proof covers every original face in both meshes. It gives a 1,394 mm upper bound from the rounded supports to their corresponding detailed parts, including internal caps. Each crown sector clears its own axial reference line by at least 5,806 mm. This is a check of the crown sectors. It grants no flight route through the complete ship.
 
-Run `python -B tools/prepare_medusa_inspection.py --check` to compare the packed artwork and source points with the frozen inputs. Run `python -B tools/verify_medusa_shield.py` to check the fan geometry and recompute the fit. The fan is pinned from the original authoring host. Check mode uses its recorded triangles so a different convex hull implementation cannot silently change the evidence.
+Run `cargo run --locked --manifest-path tools/xtask/Cargo.toml -- early sh171 --check` to compare the packed artwork and source points with the frozen inputs. Run `cargo run --locked --manifest-path tools/xtask/Cargo.toml -- early sh171 --shield` to check the fan geometry and recompute the fit. The fan is pinned from the original authoring host. Check mode uses its recorded triangles so a different convex hull implementation cannot silently change the evidence.
 
-Run `python -B tools/prepare_medusa_inspection.py --studio-definition /path/to/new-medusa.json` to write the archived inspection definition for the companion Hull Studio change. The definition retains the source position, winding and material of every triangle, including native material indices. Boundary points shared by supports are repeated at the same position for Studio's one-group-per-vertex format. The archive carries no flight clearance or engineering claims in Studio.
+Run `cargo run --locked --manifest-path tools/xtask/Cargo.toml -- early sh171 --studio-definition /path/to/new-medusa.json` to write the archived inspection definition for the companion Hull Studio change. The definition retains the source position, winding and material of every triangle, including native material indices. Boundary points shared by supports are repeated at the same position for Studio's one-group-per-vertex format. The archive carries no flight clearance or engineering claims in Studio.
 
 ## Empty stock reference
 
@@ -14,16 +14,9 @@ The station Showroom lists the empty stock dry mass of 40,712 kg. The finite-equ
 
 The frozen configuration record separates catalogue stock, the limited mission instance, the paid PLUGH stock purchase and the legal maximum player fit. The 32-unit expansion and higher target statistics remain proposals. The current inspection does not issue a quote, change the player's hull or grant equipment.
 
-Run `python -B tools/prepare_medusa_stock.py --check` to verify the Rust reference. To replay the original geometry and independent finite proof on the MacBook Air with the pinned scientific Python, stage a new directory first.
+Run `cargo run --locked --manifest-path tools/xtask/Cargo.toml -- early sh171 --stock --check` to verify the Rust reference. The check authenticates the original inputs and recomputes containment and mass properties using independent quadrature. Use `--stage-inputs DIR` to extract the five engineering inputs and their manifest and plan to a new directory. Use `--author-shield FILE` to write a separate candidate without altering the archived fan.
 
-```sh
-python -B tools/prepare_medusa_stock.py --stage-legacy /tmp/medusa-stock-replay
-cd /tmp/medusa-stock-replay
-python -B build-medusa-finite-source.py . finite-stock.json
-python -B test-medusa-finite-source.py
-```
-
-The original builder and tests retain the 30 CPU-second and 512 MiB limits. The checked source is from archive commit `a11fe16924d87d06021816f9037952afcbac08db` under `docs/milestones/fleet-physical/medusa-finite-proposal`. The replayed `FINITE-STOCK.json` records the exact inputs, plan and builder identities.
+The checked source is from archive commit `a11fe16924d87d06021816f9037952afcbac08db` under `docs/milestones/fleet-physical/medusa-finite-proposal`. The replayed `FINITE-STOCK.json` records the exact inputs, plan and builder identities.
 
 ### Native preview criteria
 

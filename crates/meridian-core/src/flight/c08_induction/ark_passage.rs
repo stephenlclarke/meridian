@@ -96,7 +96,9 @@ impl Opening {
             .ok_or(INVALID)?
             .max(arrival.unwrap_or(0))
             .max(start);
-        if (elapsed > LIFETIME_SECONDS && world.c08.leg().motion.departed().is_none())
+        if (elapsed > LIFETIME_SECONDS
+            && !world.wayfarer_ark_destroyed()
+            && world.c08.leg().motion.departed().is_none())
             || self
                 .clock
                 .checked_sub(origin)
@@ -131,9 +133,6 @@ impl World {
             }
             return;
         }
-        if !cfg!(c08_original_ark_pack) {
-            return;
-        }
         if let Some(Charge { visit, start, last }) = self.c08.leg().charge
             && last.checked_sub(start).is_some_and(|t| t >= ACTIVATION)
             && hull_radius().is_some()
@@ -147,6 +146,9 @@ impl World {
     }
     /// Oriented entrance, aperture radius and destination for the active Enlirin opening.
     pub fn wayfarer_ark_entrance(&self) -> Option<(RigidPose, f64, SystemId)> {
+        if self.wayfarer_ark_destroyed() {
+            return None;
+        }
         let opening = self.c08.leg().opening?;
         let nav = self.navigation?.snapshot(0);
         if nav.system != self.c08.leg_route()?.0

@@ -1,6 +1,6 @@
 # The Glass Meridian
 
-Captain Elara Venn investigates three near-collisions on a clinic freight lane. This is the original nine-stage commission, `l337.glass-meridian`. The source inventory below specifies the Rust port. End-to-end Rust acceptance remains open.
+Captain Elara Venn investigates three near-collisions on a clinic freight lane. This is the original nine-stage commission, `l337.glass-meridian`. The commission starts at Avenor and has two endings. Either ending pays 4,800 CR once.
 
 | Stage | Player action | Evidence carried into the next stage |
 | --- | --- | --- |
@@ -16,14 +16,31 @@ Captain Elara Venn investigates three near-collisions on a clinic freight lane. 
 
 The original records a main station when its living body loads into the physical scene. Its admission check counts distinct systems in that history. It does not require three station transactions. The identification producer checks a selected, visible, eligible catalogue actor, fitted Identification targeting or better, the native perception range and nearest-hit sight. Traffic encounters and Showroom inspections alone cannot qualify.
 
-In the Rust candidate, the mission log displays distinct main-orbital visits and ship types identified. The first three distinct visits can be earned by flying from Avenor to Renas and on to Navidor. A new commander starts with Avenor recorded. Completed jumps load each destination station. Planning a route or starting a countdown leaves the count unchanged.
+The mission log displays distinct main-orbital visits and ship types identified. The first three distinct visits can be earned by flying from Avenor to Renas and on to Navidor. A new commander starts with Avenor recorded. Completed jumps load each destination station. Planning a route or starting a countdown leaves the count unchanged.
 
 For identification, fit Identification targeting or better, select the ship and bring its hull into the front viewport. Stay within 6,000 units with a clear sight line. Ordinary SH025 traffic and the registered Renas SH001 Mule have separate catalogue identities. The Mule appears on the first departure after completing the original Renas freight job. A successful observation saves automatically and remains in the mission log when the ship leaves. New observations store the front viewport dimensions. Earlier saves retain their original observation and unknown window width. Continue checks the detailed hull against the front depth and vertical limits, the paid fit, range and unobstructed sight line.
 
 At Avenor main orbital, open Commander Details and press **V** to review Venn’s commission. **B** closes the terms. **Enter** accepts them and records the case in the commander save. The two customers each pay 500 units into the contractor’s books. The commander’s credits stay unchanged. The commission uses one of the 128 retained mission records. All three active service slots remain available.
 
-**Existing careers.** Fit Identification targeting before the first post-freight departure from Renas to record the Mule. For a commander who has already passed that encounter without identifying it, a second repeatable scanner-eligible hull has yet to be verified. The original G06 Verified Warrant supplies a candidate. After withdrawal, a later valid Voss offer creates a distinct SH023 Peregrine Mk III at Renas. Veteran access remains open until G06 supplies its physical actor on main and a commander records it through fitted Identification targeting alongside an observed SH025. Existing flight logs retain only the observations the commander made. [Frozen G06 contract](https://github.com/stephenlclarke/l337/blob/a11fe16924d87d06021816f9037952afcbac08db/docs/meridian/missions/gameplay/G06-VERIFIED-WARRANT.md)
+**Existing careers.** If you missed the Mule, identify two different ship types in ordinary traffic. Use **Tab** to select each ship. Two ships of the same type only count once. Your earlier observations still count.
+
+## Flying the route
+
+Fit Fuel Scoops before leaving for Navidor and keep two tonnes free. Each protected item reserves a whole tonne until handed over or installed. Refuel at stations or scoop fuel between legs.
+
+1. At Renas, select each clock with **Tab**. Hold it in the front sight until its reading is saved. You can take the readings in either order.
+2. Fly to Navidor. Approach the recorder from the side, clear of the disabled ship. The cockpit shows the target in metres right, up and forward. Aim for **R0 U−45 F55** at 15 m/s or less. Keep the ship steady so the scoop passes below the nose.
+3. Dock at Enmadan. In Commander Details, press **V** to review Sorel’s audit and **Enter** to confirm. Return via Navidor to Enlirin. Approach through the open side of the cradle and scoop the standard. Keep clear of its supports.
+4. Return via Navidor to Lareria. Approach each relay from the positive Z side. Stop about 100 m from its marked face. Select it with **Tab**, press **Enter** to review and **Enter** again to arm the repair. Hold your aim for 20 seconds. If you lose contact, select and arm the face again. Completed work is saved. Back away before flying to the next relay.
+5. Select the clinic cradle within 1,500 m. Press **Enter** to review the pilot’s consent and again to launch. Stay close and keep the port clear. If the tender holds, close the distance. Wait for the tender to dock before you leave. Iria Neth and Daven Roh each have one registered ship.
+6. Return via Renas to Avenor. Open Commander Details and press **V**. Choose **Left** for the public report or **Right** for crew arbitration. Press **Enter** to confirm. Press **V** again and **Enter** to hand over the recorder and receive payment.
+
+Avoid firing at the mission equipment. Destruction of the original recorder or standard prevents completion. Reloading a save made after the loss does not replace the item.
+
+## Verification
+
+Run `bash tools/c01_journey.sh` on the Mac. Add `--release` to test the optimised build. The simulator starts with an eligible pre-commission save and earns the audit and return checkpoints through flight. It tests both decisions from the same return, failed writes, recorder loss, interrupted work, both clinic pilots, loss of both ships, payment and cold Continue. The desktop test opens the earned station saves and checks the menus separately.
 
 The historical catalogue assigns the story to **Truth for Sale**. The frozen native commission has no product-entitlement check. The separately owned free continuity inquiry can produce the same clue and has its own intake and terminal. Acceptance for the story must follow the nine stages on the same career and verify each disposition on a separate career.
 
-The frozen implementation is `a11fe16924d87d06021816f9037952afcbac08db`. The historical authored definition is at `c70110b292077588a0855fb48127adfb1b611c9d`. The inventory records their Git object identities and SHA-256 hashes. [Original source inventory](GLASS-MERIDIAN-SOURCES.json)
+The frozen implementation is `a11fe16924d87d06021816f9037952afcbac08db`. The continuation also uses original revision `19a177e66093716928947f7246e0b664e4a6ad07`. The historical authored definition is at `c70110b292077588a0855fb48127adfb1b611c9d`. The inventory records their Git object identities and SHA-256 hashes. [Original source inventory](GLASS-MERIDIAN-SOURCES.json)

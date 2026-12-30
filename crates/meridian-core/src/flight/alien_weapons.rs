@@ -26,12 +26,13 @@ impl World {
             .flat_map(|traffic| traffic.actors)
             .filter(|ship| self.traffic.directed_fire_target(ship.id))
             .filter_map(|ship| {
+                let hull = ship.id.geometry(data)?;
                 if ship.pose.position.subtract(mount.position).length()
-                    > super::PULSE_RANGE + data.npc_geometry().player_clearance_radius()
+                    > super::PULSE_RANGE + hull.player_clearance_radius()
                 {
                     return None;
                 }
-                data.npc_aim_points(ship.pose).find_map(|point| {
+                hull.npc_aim_points(ship.pose).find_map(|point| {
                     let ray =
                         super::missiles::sight_ray(mount.position, point.subtract(mount.position))?;
                     if !within_sight(mount.orientation.z, ray.orientation.z) {

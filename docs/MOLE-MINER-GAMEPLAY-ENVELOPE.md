@@ -38,8 +38,8 @@ The original 203 source-local rounded supports (8,912 membership slots, includin
 SteveMBA verified the source topology, generated both metric encodings and measured fit and contact controls on 19 November 2026. The replay manifest pins the drivers, shared numerical helper, exact inputs and reports. The older general exact importer stopped on the SH016 storage budget before returning a candidate. The rounded supports use a separate controlled geometry path.
 
 ```bash
-python3 -B tools/prepare_mole_miner_geometry.py --check
-python3 -B tools/verify_mole_miner_geometry.py
+cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- early sh016 --check
+cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- aperture sh016
 cargo test --locked -p meridian-core mole_miner::tests:: -- --nocapture
 ```
 
@@ -51,7 +51,7 @@ cargo test --locked -p meridian-desktop own_pane_and_full_union_reject_black_gut
 MERIDIAN_SH016_EVIDENCE_DIR=/absolute/fresh/sh016-shimmer cargo test --locked -p meridian-desktop metal_mole_miner_same_pose_shimmer -- --ignored --nocapture
 MERIDIAN_SH016_MINIMUM_DIR=/absolute/fresh/sh016-minimum cargo test --locked -p meridian-desktop metal_mole_miner_minimum_showroom_model_pass -- --ignored --nocapture
 MERIDIAN_SH016_CACHE_DIR=/absolute/fresh/sh016-cache cargo test --locked -p meridian-desktop metal_mole_miner_cache_switching -- --ignored --nocapture
-python3 -B tools/verify_goshawk_showroom_evidence.py /absolute/fresh/sh016-shimmer
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- materials shimmer /absolute/fresh/sh016-shimmer
 ```
 
 Minimum and cache tests save actual station pane metadata, nonblack counts, minimum gutter measurements, isolated and independent direct PPMs. They check exact full-target RGB union and refuse clipping, black models or a wrong independent hull. The Miner/Custom mixed and duplicate poses are renderer-only cache fixtures, not an additional admitted player hull. Stock mass and native face-budget compliance remain open, and no ordinary flight or fabrication entitlement is added.

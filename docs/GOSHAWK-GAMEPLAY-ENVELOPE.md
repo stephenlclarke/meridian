@@ -4,7 +4,7 @@ Goshawk Explorer is the next unresolved original ship in catalogue order after M
 
 The staged forest-silver display resource keeps its original 3,484 triangles, winding, materials, texture identities and UVs. Its positions use the authorized 30 m detailed length calibration of 10000000/1028273 metres per source unit. The original 964-triangle native candidate uses the same coordinate convention and exact rational calibration. It remains unqualified. The staged resource publishes only a detailed model. Preserve that distinction and the original 512-face exact qualification limit.
 
-Run the importer with Python assertions enabled. Both generation and verification refuse optimized Python before opening any assets. The source-import regression rebuilds all nine outputs in a temporary directory and compares them byte for byte with the shipped files. It also checks that each altered original is refused, and that verification detects a damaged triangle file without writing over it.
+Run `make assets-check` to verify the imported assets. The source-import regression rebuilds all nine outputs in a temporary directory and compares them byte for byte with the shipped files. It also checks that each altered original is refused, and that verification detects a damaged triangle file without writing over it.
 
 The candidate encloses both submitted point sets with 69 local convex supports plus a 2 cm spherical offset. The partition keeps the wishbone rails, drive arms, crossbraces, pressure body, cockpit and engine assemblies distinct. Each pressure well has its own piece, with its local recess struts where present. The broader structures represented in both inputs can share a piece. Each original index-connected component stays in one piece, and each original triangle is enclosed by convexity. This is an approximate gameplay envelope. Native exact geometry and combined surface fit require separate evidence.
 
@@ -112,10 +112,9 @@ on each of the same routes. Both original triangle sets and the forest-silver
 Showroom asset are preserved.
 
 The source-only audit can be repeated without a simulator or asset import.
-Use NumPy 2.5.5, SciPy 1.18.1, trimesh 5.2.1, and rtree 1.4.1.
 
 ```bash
-python3 -B tools/measure_goshawk_surface_fit.py
+cargo run --locked --release -p meridian-geometry --bin hull-measure -- --air sh008
 ```
 
 The audit independently checks the encoded triangle assignments. Exact

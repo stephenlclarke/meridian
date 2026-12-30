@@ -1,0 +1,575 @@
+{
+  "sh026": {
+    "folder": "sh026-harrier",
+    "studio": "HARRIER-STUDIO.json",
+    "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+    "native": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      163,
+      164,
+      165,
+      166,
+      327,
+      328,
+      329,
+      330,
+      331,
+      492,
+      637,
+      638,
+      639,
+      640,
+      641,
+      642,
+      643,
+      644
+    ],
+    "labels": [
+      "central-body",
+      "hammerhead",
+      "opaque-canopy-housing",
+      "right-outer-glass",
+      "right-inner-glass",
+      "left-inner-glass",
+      "left-outer-glass",
+      "left-engine-pod",
+      "left-aft-pod-bridge",
+      "left-forward-pod-bridge",
+      "left-engine-recess",
+      "left-front-pod-detail",
+      "right-engine-pod",
+      "right-aft-pod-bridge",
+      "right-forward-pod-bridge",
+      "right-engine-recess",
+      "right-front-pod-detail",
+      "left-pylon",
+      "left-rail-bed",
+      "left-outer-rail",
+      "left-inner-rail",
+      "right-pylon",
+      "right-rail-bed",
+      "right-inner-rail",
+      "right-outer-rail"
+    ],
+    "palette": "Orange / black accents",
+    "name": "Harrier",
+    "levels": {
+      "detailed": [
+        5764,
+        8884,
+        661
+      ],
+      "native": [
+        306,
+        512,
+        25
+      ]
+    },
+    "groups": 180,
+    "hashes": {
+      "resource.toml": "c76bbee83e1c58ec423a11988b9681794ef2e899c897a09ca1bbe66bb48aefc3",
+      "pre-bare-native-export.json": "f74febcad4a0a8003acc9e0b44a78b8dfbb9ebd2928bb1618e187cfbe87b2a6d",
+      "contract.toml": "f23d79dc0c1a0caf93d36a118fc33db7bc7289eac393f49d0c64795d6aa0972e",
+      "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766"
+    },
+    "archive": "replacement-hulls/SH026-design.toml",
+    "digest": "d0b3155b579a53d027741e93cae48295749c315447e0891319946f569421dd58",
+    "visual": "HARRVIZ1",
+    "panels": [
+      [
+        "hammerhead-panel",
+        7,
+        163,
+        4,
+        [
+          2,
+          3
+        ]
+      ],
+      [
+        "left-pod-panel",
+        167,
+        327,
+        5,
+        [
+          0,
+          3
+        ]
+      ],
+      [
+        "right-pod-panel",
+        332,
+        492,
+        5,
+        [
+          0,
+          3
+        ]
+      ],
+      [
+        "central-body-panel",
+        493,
+        637,
+        4,
+        [
+          2,
+          3
+        ]
+      ]
+    ]
+  },
+  "sh027": {
+    "folder": "sh027-ibex",
+    "studio": "IBEX-STUDIO.json",
+    "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+    "native": [
+      0,
+      1,
+      2,
+      3,
+      6,
+      7,
+      8,
+      9,
+      12,
+      13
+    ],
+    "labels": [
+      "left-cargo-keel",
+      "left-upper-keel-frame",
+      "left-cross-bridge",
+      "left-drive",
+      "left-drive",
+      "left-drive",
+      "right-cargo-keel",
+      "right-upper-keel-frame",
+      "right-cross-bridge",
+      "right-drive",
+      "right-drive",
+      "right-drive",
+      "opaque-cabin",
+      "glazing",
+      "canopy-crest",
+      "left-pipe",
+      "left-pipe-mount",
+      "left-pipe-clamp-0",
+      "left-pipe-clamp-1",
+      "left-pipe-clamp-2",
+      "left-pipe-clamp-3",
+      "left-pipe-clamp-4",
+      "right-pipe",
+      "right-pipe-mount",
+      "right-pipe-clamp-0",
+      "right-pipe-clamp-1",
+      "right-pipe-clamp-2",
+      "right-pipe-clamp-3",
+      "right-pipe-clamp-4"
+    ],
+    "palette": "forest-ivory",
+    "name": "Ibex",
+    "levels": {
+      "detailed": [
+        1612,
+        3108,
+        29
+      ],
+      "native": [
+        112,
+        184,
+        10
+      ]
+    },
+    "groups": 25,
+    "hashes": {
+      "resource.toml": "6c206e271dbdb23c620c12808092f1e64439180e1fedfc4e7bec6bd81f646771",
+      "native-export.json": "f6c2b5bd866c6d37619c745d4a7bb4cca5e56417934c7f3d4a91210de57e6151",
+      "contract.toml": "7b038e5e6675b715d56d0ffbecf5ebaed4dd0216109c63aaf5c7dd990efa1aa8",
+      "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766"
+    },
+    "archive": "fleet-completion-20261019/batch-02-native-lod/SH027-design.toml",
+    "digest": "db3494ecc09b427242eed021bae074124aad87c38fe03b654161d49269952484",
+    "visual": "IBEXVIZ1"
+  },
+  "sh029": {
+    "folder": "sh029-okapi",
+    "studio": "OKAPI-STUDIO.json",
+    "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+    "native": [
+      0,
+      1,
+      2,
+      4,
+      6,
+      8,
+      11,
+      14
+    ],
+    "labels": [
+      "cargo-deck",
+      "opaque-cabin",
+      "left-pallet",
+      "left-pallet-top-rail",
+      "centre-pallet",
+      "centre-pallet-top-rail",
+      "right-pallet",
+      "right-pallet-top-rail",
+      "left-drive",
+      "left-drive",
+      "left-drive",
+      "right-drive",
+      "right-drive",
+      "right-drive",
+      "glazing",
+      "canopy-crest",
+      "left-pipe",
+      "left-pipe-mount",
+      "left-pipe-clamp-0",
+      "left-pipe-clamp-1",
+      "left-pipe-clamp-2",
+      "left-pipe-clamp-3",
+      "left-pipe-clamp-4",
+      "right-pipe",
+      "right-pipe-mount",
+      "right-pipe-clamp-0",
+      "right-pipe-clamp-1",
+      "right-pipe-clamp-2",
+      "right-pipe-clamp-3",
+      "right-pipe-clamp-4"
+    ],
+    "palette": "slate-orange",
+    "name": "Okapi",
+    "levels": {
+      "detailed": [
+        1248,
+        2376,
+        30
+      ],
+      "native": [
+        76,
+        120,
+        8
+      ]
+    },
+    "groups": 26,
+    "hashes": {
+      "resource.toml": "ecf10abbdaed31818297c0658daa7ffa542214411ab285b2c9e429e3b1ea5ade",
+      "native-export.json": "57ce315d0c17fcc402f3bda4f94573fcc1f9fdee460ddadd12eccb42bb572473",
+      "contract.toml": "229d27ea2c5213bd0993c99b9545997e065673e578b7120829e5c6bd06dafc59",
+      "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766"
+    },
+    "archive": "fleet-completion-20261019/batch-02-native-lod/SH029-design.toml",
+    "digest": "585cb9a7f47fb13f6249c09f2ccc262eb852c98ad10721a95730b68fc4eb7b5c",
+    "visual": "OKAPVIZ1",
+    "physical": {
+      "revision": "d03f1b4ecfd7588bb6b27763e31c230ebe1fbf5a",
+      "sha256": {
+        "engineering-budget.json": "f64a24c2863cf047f852d99313ca7ee131ebcda40c3e140f43572d6fbf3aa827",
+        "finite-empty-reference.json": "ad07ebd5e5ed80be9f5bc62b2da23c6d46892112bb74f0a7ec407016b93b405f"
+      }
+    }
+  },
+  "sh030": {
+    "folder": "sh030-sparrowhawk",
+    "studio": "SPARROWHAWK-STUDIO.json",
+    "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+    "native": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      7,
+      8,
+      9,
+      10,
+      13
+    ],
+    "labels": [
+      "central-fuselage",
+      "left-slab",
+      "left-boom",
+      "left-dorsal-fin",
+      "left-drive",
+      "left-drive",
+      "left-drive",
+      "right-slab",
+      "right-boom",
+      "right-dorsal-fin",
+      "right-drive",
+      "right-drive",
+      "right-drive",
+      "glazing",
+      "canopy-crest",
+      "left-pipe",
+      "left-pipe-mount",
+      "left-pipe-clamp-0",
+      "left-pipe-clamp-1",
+      "left-pipe-clamp-2",
+      "left-pipe-clamp-3",
+      "left-pipe-clamp-4",
+      "right-pipe",
+      "right-pipe-mount",
+      "right-pipe-clamp-0",
+      "right-pipe-clamp-1",
+      "right-pipe-clamp-2",
+      "right-pipe-clamp-3",
+      "right-pipe-clamp-4"
+    ],
+    "palette": "ice-cobalt",
+    "name": "Sparrowhawk",
+    "levels": {
+      "detailed": [
+        1612,
+        3108,
+        29
+      ],
+      "native": [
+        128,
+        216,
+        10
+      ]
+    },
+    "groups": 25,
+    "hashes": {
+      "resource.toml": "1eacb3cd5655ea96e02e38252543e98b060c97d83df11fd44ade3afb5c980ea3",
+      "native-export.json": "ad483e5c94c5b5042b1dfc13b633907d1c1743ca7e88e8e34ff1ac18e3e5714b",
+      "contract.toml": "774d49d514d03dba198d09762d04d30e74d3ea07dad7f1c34167f0978defb36d",
+      "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766"
+    },
+    "archive": "fleet-completion-20261019/batch-02-native-lod/SH030-design.toml",
+    "digest": "92a8ba49e684eca12580df930e999bd6f21186821b92b87f8c381b0a3e017e66",
+    "visual": "SPRHVIZ1"
+  },
+  "sh031": {
+    "folder": "sh031-kite-interceptor",
+    "studio": "KITE-INTERCEPTOR-STUDIO.json",
+    "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+    "native": [
+      0,
+      1,
+      2,
+      4,
+      7,
+      8,
+      10,
+      13
+    ],
+    "labels": [
+      "central-fuselage",
+      "left-blade",
+      "left-nacelle",
+      "left-cross-brace",
+      "left-drive",
+      "left-drive",
+      "left-drive",
+      "right-blade",
+      "right-nacelle",
+      "right-cross-brace",
+      "right-drive",
+      "right-drive",
+      "right-drive",
+      "glazing",
+      "canopy-crest",
+      "left-pipe",
+      "left-pipe-mount",
+      "left-pipe-clamp-0",
+      "left-pipe-clamp-1",
+      "left-pipe-clamp-2",
+      "left-pipe-clamp-3",
+      "left-pipe-clamp-4",
+      "right-pipe",
+      "right-pipe-mount",
+      "right-pipe-clamp-0",
+      "right-pipe-clamp-1",
+      "right-pipe-clamp-2",
+      "right-pipe-clamp-3",
+      "right-pipe-clamp-4"
+    ],
+    "palette": "navy-copper",
+    "name": "Kite Interceptor",
+    "levels": {
+      "detailed": [
+        1612,
+        3108,
+        29
+      ],
+      "native": [
+        96,
+        160,
+        8
+      ]
+    },
+    "groups": 25,
+    "hashes": {
+      "resource.toml": "13e4d6b94a801c84dd89b9f4af9c8ba21151a33782b7e9a98c03ef503302772f",
+      "native-export.json": "861c137f8b8881a5569ce518175de5e11397fcfefaf7d59e25cfab295693deff",
+      "contract.toml": "cedbde09b76675e9fb3f6022d9c78330524be816ec3d3878f600c0b5244fc8b0",
+      "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766"
+    },
+    "archive": "fleet-completion-20261019/batch-02-native-lod/SH031-design.toml",
+    "digest": "099246e4cea539c64042a0749ba1873e3fdbe2dfba92c53bc7370c03719dea56",
+    "visual": "KITEVIZ1"
+  },
+  "sh032": {
+    "folder": "sh032-panther-explorer",
+    "studio": "PANTHER-EXPLORER-STUDIO.json",
+    "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+    "native": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      8,
+      9,
+      10,
+      11,
+      14,
+      16,
+      17,
+      18,
+      19
+    ],
+    "labels": [
+      "equipment-keel",
+      "pressure-cabin",
+      "left-curved-support",
+      "left-sled",
+      "left-cross-brace",
+      "left-drive",
+      "left-drive",
+      "left-drive",
+      "right-curved-support",
+      "right-sled",
+      "right-cross-brace",
+      "right-drive",
+      "right-drive",
+      "right-drive",
+      "panoramic-glazing",
+      "canopy-crest",
+      "left-opaque-sponson",
+      "left-side-window",
+      "right-opaque-sponson",
+      "right-side-window",
+      "left-pipe",
+      "left-pipe-mount",
+      "left-pipe-clamp-0",
+      "left-pipe-clamp-1",
+      "left-pipe-clamp-2",
+      "left-pipe-clamp-3",
+      "left-pipe-clamp-4",
+      "right-pipe",
+      "right-pipe-mount",
+      "right-pipe-clamp-0",
+      "right-pipe-clamp-1",
+      "right-pipe-clamp-2",
+      "right-pipe-clamp-3",
+      "right-pipe-clamp-4"
+    ],
+    "palette": "forest-ivory",
+    "name": "Panther Explorer",
+    "levels": {
+      "detailed": [
+        2866,
+        5596,
+        34
+      ],
+      "native": [
+        206,
+        352,
+        15
+      ]
+    },
+    "groups": 36,
+    "hashes": {
+      "resource.toml": "0023556a6c7a00481cdc10461eaf5b3ef4b9477e0c4f1919442e108fe0a94d9f",
+      "native-export.json": "135ed9ca8b424fc27f4c5a65e043254b78ca8d48108fafe2099ae51060573a4f",
+      "contract.toml": "9bbbecb8af20c7c20d0d95e0a1d82aeb27950d4a6243329af3a0e6848ecd3a6f",
+      "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766"
+    },
+    "archive": "fleet-completion-20261019/batch-01-native-lod/SH032-design.toml",
+    "digest": "d87094362d608526b5e257173478f305b0b2f786d573abdb51f7ef613a4bb131",
+    "visual": "PNTXVIZ1"
+  },
+  "sh035": {
+    "folder": "sh035-stag-liner",
+    "studio": "STAG-LINER-STUDIO.json",
+    "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+    "native": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      8,
+      9,
+      10,
+      11,
+      14
+    ],
+    "labels": [
+      "main-hull",
+      "upper-gallery",
+      "left-tower",
+      "left-tower-window",
+      "left-diagonal-bridge",
+      "left-drive",
+      "left-drive",
+      "left-drive",
+      "right-tower",
+      "right-tower-window",
+      "right-diagonal-bridge",
+      "right-drive",
+      "right-drive",
+      "right-drive",
+      "pilot-glazing",
+      "canopy-crest",
+      "left-pipe",
+      "left-pipe-mount",
+      "left-pipe-clamp-0",
+      "left-pipe-clamp-1",
+      "left-pipe-clamp-2",
+      "left-pipe-clamp-3",
+      "left-pipe-clamp-4",
+      "right-pipe",
+      "right-pipe-mount",
+      "right-pipe-clamp-0",
+      "right-pipe-clamp-1",
+      "right-pipe-clamp-2",
+      "right-pipe-clamp-3",
+      "right-pipe-clamp-4"
+    ],
+    "palette": "pearl-teal",
+    "name": "Stag Liner",
+    "levels": {
+      "detailed": [
+        1806,
+        3492,
+        30
+      ],
+      "native": [
+        130,
+        216,
+        11
+      ]
+    },
+    "groups": 26,
+    "hashes": {
+      "resource.toml": "53dc4125b7fa2b1d2789796ccfc24b0ccd20ab5ad0cda73f0a4f8f42c7d44af6",
+      "native-export.json": "0a90f04ef9b3c9e9a8498d20c33e613c025a91328d4d88fc72871f49140d9425",
+      "contract.toml": "dff26cfb4027b272cb7e82c1fd967ec5aa8e27e4a74d2cdfd28a5a01a5836dae",
+      "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766"
+    },
+    "archive": "fleet-completion-20261019/batch-02-native-lod/SH035-design.toml",
+    "digest": "78f0f2a3940b7c50c9dafc17323320da23173b25af19c16a0be427167949334a",
+    "visual": "STAGVIZ1"
+  }
+}

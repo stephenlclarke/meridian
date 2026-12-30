@@ -61,8 +61,20 @@ pub enum PulseContact {
         id: crate::PellActorId,
         distance: f64,
     },
+    Glass {
+        id: crate::GlassBody,
+        distance: f64,
+    },
+    GlassClock {
+        id: super::ClockId,
+        distance: f64,
+    },
     SurveyMarker {
         id: super::SurveyMarkerId,
+        distance: f64,
+    },
+    InductionHull {
+        launch: bool,
         distance: f64,
     },
     RescueBody {
@@ -194,7 +206,7 @@ impl PulseResources {
         &mut self,
         opening: FlightMode,
         next: FlightMode,
-        recharge: u16,
+        recharge: impl FnOnce() -> u16,
         capacity: u16,
     ) {
         if opening == FlightMode::Docked {
@@ -206,7 +218,10 @@ impl PulseResources {
             self.energy = capacity;
             self.heat = 0;
         } else {
-            self.energy = (self.energy + recharge).min(capacity);
+            // Resolving the fitted recharge rate replays the equipment ledger.
+            if self.energy != capacity {
+                self.energy = (self.energy + recharge()).min(capacity);
+            }
             self.heat = self.heat.saturating_sub(1);
         }
     }
@@ -484,6 +499,17 @@ impl World {
             .nearest_rescue_body(pose, cap)
             .filter(|(_, d)| *d < cap && solid.is_none_or(|wall| *d < wall));
         let cap = rescue.map_or(cap, |(_, d)| d);
+        let induction = self
+            .nearest_induction_hull(pose, cap)?
+            .filter(|(_, d)| *d < cap && solid.is_none_or(|wall| *d < wall));
+        let cap = induction.map_or(cap, |(_, d)| d);
+        let glass = self
+            .glass_bodies()
+            .into_iter()
+            .filter_map(|(id, p)| Some((id, id.model().mesh()?.ray_distance(p, pose, cap)?)))
+            .filter(|(_, d)| *d < cap && solid.is_none_or(|wall| *d < wall))
+            .min_by(|a, b| a.1.total_cmp(&b.1));
+        let cap = glass.map_or(cap, |(_, d)| d);
         let mut practice = self.practice;
         let hit = practice.as_mut().and_then(|p| {
             p.contact_limited(
@@ -506,6 +532,19 @@ impl World {
                 distance,
             ));
         }
+        if let Some((id, distance)) = glass {
+            return Ok((practice, PulseContact::Glass { id, distance }, distance));
+        }
+        if let Some((launch, distance)) = induction {
+            if !self.orbital_surface_unobstructed(pose, distance) {
+                return Err(FireError::InvalidGeometry);
+            }
+            return Ok((
+                practice,
+                PulseContact::InductionHull { launch, distance },
+                distance,
+            ));
+        }
         if let Some((body, distance)) = rescue {
             if !self.orbital_surface_unobstructed(pose, distance) {
                 return Err(FireError::InvalidGeometry);
@@ -522,6 +561,7 @@ impl World {
             }
             let contact = match identity {
                 crate::TargetIdentity::Survey(id) => PulseContact::SurveyMarker { id, distance },
+                crate::TargetIdentity::GlassClock(id) => PulseContact::GlassClock { id, distance },
                 crate::TargetIdentity::Outlook(id) => PulseContact::OutlookMarker { id, distance },
                 _ => return Err(FireError::InvalidGeometry),
             };
@@ -623,13 +663,17 @@ impl World {
             ENERGY_CAPACITY_HUNDREDTHS
         }
     }
-    pub fn flight_resources_snapshot(&self) -> Option<FlightResourcesSnapshot> {
+    pub(super) fn player_energy_hundredths(&self) -> Option<u16> {
         self.commander_account.as_ref()?;
+        Some(self.pulse.energy)
+    }
+    pub fn flight_resources_snapshot(&self) -> Option<FlightResourcesSnapshot> {
+        let energy_hundredths = self.player_energy_hundredths()?;
         let nominal = self.energy_recharge_hundredths();
         Some(FlightResourcesSnapshot {
             energy_capacity_hundredths: self.energy_capacity(),
             energy_recharge_hundredths_per_tick: self.step_energy_recharge(nominal),
-            energy_hundredths: self.pulse.energy,
+            energy_hundredths,
             heat_fifths: self.pulse.heat,
             cooldown_ticks: self.pulse.cooldown,
         })
@@ -804,6 +848,11 @@ impl World {
         let remaining = self
             .check_fire_combat_capacity(&traffic, damage, &combat, &pulse, &missiles, practice)
             .map_err(|_| FireError::SequenceExhausted)?;
+        let clock_hit = if let PulseContact::GlassClock { id, .. } = contact {
+            Some(self.prepare_glass_clock_hit(id, weapon, facing, impact.emission(), remaining)?)
+        } else {
+            None
+        };
         let ore = if let PulseContact::Ore(contact) = contact {
             Some(self.prepare_native_ore_strike(
                 contact,
@@ -836,6 +885,8 @@ impl World {
         let receipt_fits = match contact {
             PulseContact::OutlookMarker { .. } => self.outlook_hit_has_room(remaining),
             PulseContact::SurveyMarker { .. } => self.survey_hit_has_room(remaining),
+            PulseContact::Glass { .. } => remaining >= 96,
+            PulseContact::InductionHull { .. } => self.induction_hit_has_room(remaining),
             PulseContact::RescueBody { .. } => self.rescue_hit_has_room(remaining),
             _ => true,
         };
@@ -862,8 +913,17 @@ impl World {
         self.traffic = traffic;
         self.missiles = missiles;
         self.practice = practice;
+        if let PulseContact::Glass { id, .. } = contact {
+            self.strike_glass_body(id, emission, facing, weapon);
+        }
+        if let Some(hit) = clock_hit {
+            self.record_glass_clock_hit(hit);
+        }
         if let PulseContact::SurveyMarker { id, .. } = contact {
             self.record_survey_laser_hit(id, weapon, facing, emission);
+        }
+        if let PulseContact::InductionHull { launch, .. } = contact {
+            self.record_induction_hit(launch, weapon, facing, emission);
         }
         if let PulseContact::RescueBody { body, .. } = contact {
             self.record_rescue_hit(body, weapon, facing, emission);

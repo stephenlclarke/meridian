@@ -1,0 +1,37 @@
+{
+  "base": "a77658e2c1510b084816927a3dfe6d5a9d0fe29b",
+  "files": {
+    "equipment/content.rs": {
+      "beforeSHA256": "11e9f2b10315160f32af3d967c4adeba6bf8a7a1aeddc6201851621542e4d8c8",
+      "afterSHA256": "e3f340dcd4090f988beed779d1d05ab11e92cf873a552536db6534433fc789ef",
+      "hunks": [
+        {
+          "offset": 2042,
+          "before": "    decode(CONTENT).map_err(|_| Error::InvalidContent)\n",
+          "after": "    // Only the embedded stock definition is shared. Each player gets a copy.\n    static STOCK: std::sync::LazyLock<Result<Definition, Error>> =\n        std::sync::LazyLock::new(|| decode(CONTENT).map_err(|_| Error::InvalidContent));\n    *STOCK\n"
+        },
+        {
+          "offset": 5359,
+          "before": "",
+          "after": "        assert_ne!(actual.for_player(true), actual);\n        assert_eq!(definition(), Ok(actual.for_player(false)));\n"
+        }
+      ]
+    },
+    "station.rs": {
+      "beforeSHA256": "65ee81c74480f6596734ae5eb5f0a93ee5eeb26d3c94adeeaaecc18de7afaafd",
+      "afterSHA256": "94f48789945933b051d454fad0a7424a2714af36bc1115cebab2324fcafb56c6",
+      "hunks": [
+        {
+          "offset": 19094,
+          "before": "",
+          "after": "        // The loader includes every rounded support in the origin radius.\n        // Reject only strict separation over the entire padded path.\n        let reach = self.hull.radius * basis_stretch + padding;\n        let outside =\n            |a: f64, b: f64, lo: f64, hi: f64| a.min(b) - reach > hi || a.max(b) + reach < lo;\n        if outside(start.position.x, end.position.x, bounds.0.x, bounds.1.x)\n            || outside(start.position.y, end.position.y, bounds.0.y, bounds.1.y)\n            || outside(start.position.z, end.position.z, bounds.0.z, bounds.1.z)\n        {\n            return true;\n        }\n"
+        },
+        {
+          "offset": 27351,
+          "before": "",
+          "after": "        }\n    }\n\n    #[test]\n    fn swept_radius_matches_full_station_sweep() {\n        for data in [\n            OriginalStationData::bundled().unwrap(),\n            OriginalStationData::medusa_bundled().unwrap(),\n        ] {\n            for (a, b) in [\n                ([2000., 0., 0.], [500., 0., 0.]),\n                ([0., -700., 0.], [0., -500., 0.]),\n                ([0., 0., -500.], [0., 0., -600.]),\n                ([0., 0., 500.], [0., 0., -500.]),\n                ([30., 0., 140.], [30., 0., 130.]),\n                ([0., 0., 180.], [0., 0., 140.]),\n            ] {\n                let start = flight_pose(a, [0., 0., 0., 1.]).unwrap();\n                let end = flight_pose(b, [0., 0.1, 0., 0.9949874]).unwrap();\n                let limit = Vec3::new(1e6, 1e6, 1e6);\n                let full = data.motion_clear_geometry(\n                    start,\n                    end,\n                    0.21,\n                    (scale(limit, -1.), limit),\n                    data.station\n                        .faces\n                        .iter()\n                        .map(|face| std::array::from_fn(|i| data.station.vertices[face[i]])),\n                );\n                assert_eq!(data.motion_clear(start, end, 0.21), full);\n                assert!(!data.motion_clear(start, end, 0.0));\n            }\n"
+        }
+      ]
+    }
+  }
+}

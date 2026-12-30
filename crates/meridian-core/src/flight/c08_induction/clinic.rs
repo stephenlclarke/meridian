@@ -1,5 +1,5 @@
 //! Serial custody of the original clinic sample and failed workshop cassette.
-//! Stock index zero is the only original unit issued by the development pack.
+//! Stock index zero is the only original unit issued by the original pack.
 use super::{Commission, State};
 use crate::flight::cold_chain::Contact;
 use crate::flight::{AccountEffect, AccountEvent, World};
@@ -201,10 +201,15 @@ impl State {
             .chain(self.crew_received.map(|received| (received.revision, -1)))
     }
     pub(in crate::flight) fn account_events(&self) -> impl Iterator<Item = AccountEvent> {
-        self.mass_events().map(|(revision, _)| AccountEvent {
-            revision,
-            effect: AccountEffect::Reward(0),
-        })
+        self.mass_events()
+            .map(|(revision, _)| AccountEvent {
+                revision,
+                effect: AccountEffect::Reward(0),
+            })
+            .chain(self.exchange.payment().map(|revision| AccountEvent {
+                revision,
+                effect: AccountEffect::Reward(self.exchange.reward()),
+            }))
     }
 }
 impl World {

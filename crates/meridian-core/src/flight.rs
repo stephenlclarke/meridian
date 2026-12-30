@@ -11,8 +11,10 @@ pub use ecm::{
 };
 mod celestial;
 mod custody_rescue;
+mod fleet;
 mod local_jump;
 pub use custody_rescue::RescueBody;
+pub use fleet::FleetAccess;
 mod medusa_preview;
 use medusa_preview::FlightDynamics;
 pub use medusa_preview::{MedusaPreviewFit, PlayerHullKind};
@@ -129,6 +131,8 @@ pub use cold_chain::{ClinicAction, ClinicReview, PreparedClinic};
 pub use repair_loop::{RepairAction, RepairReview};
 mod mission;
 pub use glass_meridian::GlassMeridianReview;
+pub use glass_meridian::case::{GlassDesk, GlassReview, LedgerRelease, scene::GlassBody};
+pub use glass_meridian::clocks::{ClockBeacon, ClockId, ClockLineage};
 mod persistence;
 mod practice;
 pub use practice::{
@@ -143,7 +147,8 @@ mod profit_scan;
 mod services;
 pub use c08_induction::{
     ArkFuelPurchase, ArkIdentity, ArkManifest, ArkStock, CevilisActor, CevilisRescue, CevilisRole,
-    CustodianFuelPurchase, InductionAction, InductionReview,
+    CharterPolicy, CustodianFuelPurchase, ExchangeAction, InductionAction, InductionReview,
+    Operator,
 };
 pub use profit_scan::{ProfitDestination, ProfitDetail};
 mod alien_weapons;
@@ -260,6 +265,9 @@ pub struct World {
     traffic: crate::traffic::State,
     targeting: targeting::State,
     discovery: targeting::discovery::State,
+    glass_case: Box<glass_meridian::case::Case>,
+    glass_hits: glass_meridian::clocks::impacts::Hits,
+    glass_readings: Box<glass_meridian::clocks::readings::Readings>,
     glass_meridian: Option<glass_meridian::Permission>,
     auto_docking: Option<auto_docking::Phase>,
     goshawk_validation: Option<goshawk_validation::Approach>,
@@ -339,6 +347,9 @@ impl World {
             warrant: Default::default(),
             discovery: Default::default(),
             glass_meridian: None,
+            glass_case: Default::default(),
+            glass_hits: Default::default(),
+            glass_readings: Default::default(),
             auto_docking: None,
             goshawk_validation: None,
             mule_validation: None,
@@ -760,12 +771,15 @@ impl World {
             return result;
         }
         let defensive_before = self.defensive_before_step();
+        let utility_start = self.enron_sample();
         let isolation_start = self.isolation_sample();
         let previous_targeting = self.targeting.clone();
         let previous_docking = self.auto_docking;
         let occupied_motion = self.occupied_motion_opening();
         let outlook = self.outlook_opening();
         let survey = self.survey_opening();
+        let clock = self.glass_clock_opening();
+        let face = self.glass_open();
         let input = self.flight_computer_input(input);
         let input = if self.emp.electrical_disabled() {
             FlightInput::default()
@@ -779,6 +793,7 @@ impl World {
             self.auto_docking = previous_docking;
         } else {
             self.advance_feeders(isolation_start);
+            self.advance_enron(utility_start);
             self.occupied_salvage.before_motion = occupied_motion;
             if self.state.mode != FlightMode::Flight || self.state.motion_refusal.is_some() {
                 self.cancel_targeting();
@@ -793,6 +808,8 @@ impl World {
             self.advance_defensive(defensive_before);
             self.advance_outlook(outlook);
             self.advance_survey(survey);
+            self.advance_glass_clock(clock);
+            self.advance_glass(face, input);
         }
         result
     }
@@ -1401,18 +1418,22 @@ impl World {
         self.observe_recorder_loss();
         self.observe_recorder(recorder_start, motion);
         self.observe_c08_clinic();
-        self.observe_enlirin_ark();
-        self.advance_ark_drive();
-        self.advance_ark_opening();
-        self.advance_ark_motion();
-        self.try_ark_arrival();
-        self.advance_ark_berth();
-        self.try_ark_fuel_purchase();
-        self.try_ark_relaunch();
-        self.advance_ark_egress();
+        if !self.wayfarer_ark_destroyed() {
+            self.observe_enlirin_ark();
+            self.advance_ark_drive();
+            self.advance_ark_opening();
+            self.advance_ark_motion();
+            self.try_ark_arrival();
+            self.advance_ark_berth();
+            self.try_ark_fuel_purchase();
+            self.try_ark_relaunch();
+            self.advance_ark_egress();
+        }
         self.observe_cevilis_custodian();
-        self.sample_cevilis_recorder(motion);
-        self.advance_rescue_flight();
+        if !self.wayfarer_launch_lost() {
+            self.sample_cevilis_recorder(motion);
+            self.advance_rescue_flight();
+        }
         self.observe_flight_reception(flight_reception_start);
         self.observe_extraction_hull_loss(next.tick);
         self.observe_pell_hull_loss();

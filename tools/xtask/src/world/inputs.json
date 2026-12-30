@@ -1,0 +1,14 @@
+{
+  "worlds": [
+    "Sources/L337Core/Resources/OriginalWorlds/catalogue.json",
+    "120543eedc02a705cce0e37d026125bf926ec22651cff9337ca5d943f2ffd99d"
+  ],
+  "manifest": [
+    "Sources/L337Core/Resources/OriginalMarkets/manifest.json",
+    "fcc9180da8b415bb2ac0666acae197dc30f5862dac79d613fb6c6e6dfdb8e5c3"
+  ],
+  "markets": [
+    "Sources/L337Core/Resources/OriginalMarkets/markets.json",
+    "4f7e7c9235f13f8151f2d53051828078f6c7d701ffd119c15031dd9137176c5d"
+  ]
+}

@@ -311,6 +311,7 @@ impl World {
             .chain(self.pell.iter().flat_map(|s| s.mass_events()))
             .chain(self.isolation.iter().flat_map(|s| s.mass_events()))
             .chain(self.c08.mass_events())
+            .chain(self.glass_case.mass_events())
     }
 }
 

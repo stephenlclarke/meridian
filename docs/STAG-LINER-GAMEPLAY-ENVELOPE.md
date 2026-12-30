@@ -63,7 +63,7 @@ Schema 1 carries detailed face appearance. The preserved native stream
 retains the selected native appearance.
 
 ```sh
-python3 tools/hull_studio/studio.py --definition integration/sh035-stag-liner/STAG-LINER-STUDIO.json
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- studio --definition integration/sh035-stag-liner/STAG-LINER-STUDIO.json
 ```
 
 The pinned Studio Python loader and JSON round trip passed on the MBA.
@@ -73,5 +73,5 @@ diagnostics. The output equals the input except for its final line feed.
 The per-hull Rust contact tests and a Stag Liner Showroom launch await
 their owned runs.
 
-Regenerate with `python3 -B tools/prepare_stag_liner_studio.py`.
+Regenerate with `cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- early sh035`.
 Use `--check` to verify the current definition byte for byte without writing. An explicit `--output` may select the canonical definition or a regular JSON file in an existing system temporary directory. The generator refuses paths to other repository files and symbolic-link redirects before reading or writing the output. Generation replaces the destination atomically rather than changing the contents of any hard-linked file.

@@ -1,0 +1,14 @@
+{
+  "sh013": {
+    "resource.toml": "44fd4d58e0368443bf82e6f4701e63e11132feb4a8687da38cb72df8081603d7",
+    "pre-correction-native-export.json": "8928c74d6e117ce65b1bdccc31ed075a3c3777a86706f4e6296faf25975a071a",
+    "contract.toml": "84abd93c7ee81072ef52d70a95e7054bf30d778e988fd05452cb6bf959a37271",
+    "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766"
+  },
+  "sh014": {
+    "resource.toml": "0d5b91041b4e8afc4d9ca851ffc2575f4eda41b5458fec03099930aeb119b7c5",
+    "pre-correction-native-export.json": "8b7a13e0914b53fddfe92a0ba333976d6ed6b15d0851e23380e2be8521adf995",
+    "contract.toml": "17f2bcd6a0b854eb3c3f05714e6eca1fe2abb6935d79137dd4e222b78ec103e7",
+    "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766"
+  }
+}

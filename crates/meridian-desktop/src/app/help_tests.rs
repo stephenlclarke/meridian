@@ -890,7 +890,7 @@ fn earned_receiving_app(directory: &TestDirectory, checkpoint: &str) -> App {
 }
 
 #[test]
-#[ignore = "uses the private C08 core journey's earned Lareria checkpoint"]
+#[ignore = "uses the C08 core journey's earned Lareria checkpoint"]
 fn c08_earned_lareria_commander_cancels_then_saves_same_ark_and_vault_key_return() {
     exercise_receiving(
         "MERIDIAN_C08_LARERIA_CHECKPOINT",
@@ -902,7 +902,7 @@ fn c08_earned_lareria_commander_cancels_then_saves_same_ark_and_vault_key_return
 }
 
 #[test]
-#[ignore = "uses the private C08 journey's earned Enmadan recorder-carrier berth"]
+#[ignore = "uses the C08 journey's earned Enmadan recorder-carrier berth"]
 fn c08_earned_enmadan_commander_cancels_then_returns_the_original_recorder() {
     exercise_receiving(
         "MERIDIAN_C08_ENMADAN_CHECKPOINT",
@@ -913,6 +913,43 @@ fn c08_earned_enmadan_commander_cancels_then_returns_the_original_recorder() {
     );
 }
 
+#[test]
+#[ignore = "requires the earned physical return to Enlirin after ark loss"]
+fn c08_earned_reserve_review_cancel_register_and_reopen() {
+    let dir = TestDirectory::new();
+    let mut app = earned_receiving_app(&dir, "MERIDIAN_C08_RESERVE_CHECKPOINT");
+    let slot = dir.0.join("commander.meridian");
+    let before = ok(std::fs::read(&slot));
+    let credits = app.game.world.credits_tenths();
+    assert!(app.game.world.wayfarer_ark_destroyed());
+    for key in [KeyCode::Escape, KeyCode::Enter] {
+        assert_eq!(press(&mut app, KeyCode::KeyW, Some("w")), None);
+        assert!(
+            app.help
+                .as_ref()
+                .is_some_and(|p| p.lines.iter().any(|l| l.contains("last reserve")))
+        );
+        assert_eq!(press(&mut app, key, None), None);
+        if key == KeyCode::Escape {
+            assert_eq!(ok(std::fs::read(&slot)), before);
+        }
+    }
+    drop(app);
+    let mut cold = open(&dir.0);
+    ok(cold.continue_saved());
+    assert!(
+        cold.world
+            .wayfarer_registered_ark()
+            .is_some_and(|a| a.ark.reserve && a.stock().count() == 46)
+    );
+    assert_eq!(cold.world.credits_tenths(), credits);
+    assert!(cold.world.review_wayfarer_induction().is_err());
+}
+#[test]
+#[ignore = "requires the earned recovery checkpoint in an ordinary build"]
+fn c08_standard_build_can_register_reserve() {
+    standard_receiving_review("MERIDIAN_C08_RESERVE_CHECKPOINT");
+}
 fn exercise_receiving(
     checkpoint: &str,
     review: &str,
@@ -976,22 +1013,196 @@ fn exercise_receiving(
 }
 
 #[test]
-#[ignore = "uses the earned private C08 checkpoint in an ordinary build"]
-fn c08_ordinary_build_cannot_accept_private_lareria_reception() {
-    ordinary_receiving_refusal("MERIDIAN_C08_LARERIA_CHECKPOINT");
+#[ignore = "uses the earned C08 checkpoint in an ordinary build"]
+fn c08_standard_build_can_accept_lareria_reception() {
+    standard_receiving_review("MERIDIAN_C08_LARERIA_CHECKPOINT");
 }
 #[test]
-#[ignore = "uses the earned private Enmadan recorder-carrier checkpoint in an ordinary build"]
-fn c08_ordinary_build_cannot_accept_private_enmadan_reception() {
-    ordinary_receiving_refusal("MERIDIAN_C08_ENMADAN_CHECKPOINT");
+#[ignore = "uses the earned Enmadan recorder-carrier checkpoint in an ordinary build"]
+fn c08_standard_build_can_accept_enmadan_reception() {
+    standard_receiving_review("MERIDIAN_C08_ENMADAN_CHECKPOINT");
 }
-fn ordinary_receiving_refusal(checkpoint: &str) {
+
+#[test]
+#[ignore = "uses the certified Wayfarer checkpoint in an ordinary build"]
+fn c08_standard_build_can_award_accreditation() {
+    standard_receiving_review("MERIDIAN_C08_CERTIFIED_CHECKPOINT");
+}
+
+fn standard_receiving_review(checkpoint: &str) {
     let dir = TestDirectory::new();
     let mut app = earned_receiving_app(&dir, checkpoint);
     let before = ok(app.game.world.save_bytes());
-    assert!(app.game.world.wayfarer_induction_offer().is_none());
-    assert!(app.game.world.review_wayfarer_induction().is_err());
+    assert!(app.game.world.wayfarer_induction_offer().is_some());
+    assert!(app.game.world.review_wayfarer_induction().is_ok());
     press(&mut app, KeyCode::KeyW, Some("w"));
+    assert!(app.game.session.c08_review.is_some());
+    press(&mut app, KeyCode::Escape, None);
     assert!(app.game.session.c08_review.is_none());
+
     assert_eq!(ok(app.game.world.save_bytes()), before);
+}
+
+#[test]
+#[ignore = "uses the earned C08 inlet, Avenor charter and certified checkpoints"]
+fn c08_exchange_keys_preserve_consent_and_pay_once() {
+    use meridian_core::{CharterPolicy, ExchangeAction, InductionAction};
+    let flight = TestDirectory::new();
+    let mut pilot = earned_receiving_app(&flight, "MERIDIAN_C08_INLET_CHECKPOINT");
+    pilot.leave_commander();
+    pilot.game_key(KeyCode::Enter);
+    assert!(
+        pilot
+            .game
+            .world
+            .enron_guidance()
+            .is_some_and(|s| s.contains("ENTER ARM"))
+    );
+    pilot.game_key(KeyCode::Enter);
+    assert!(
+        pilot
+            .game
+            .world
+            .enron_guidance()
+            .is_some_and(|s| s.contains("ARMED"))
+    );
+    pilot.game_key(KeyCode::KeyQ);
+    assert!(
+        pilot
+            .game
+            .world
+            .enron_guidance()
+            .is_some_and(|s| s.contains("ENTER REVIEW"))
+    );
+    for (key, policy) in [
+        (KeyCode::ArrowLeft, CharterPolicy::Pool),
+        (KeyCode::ArrowRight, CharterPolicy::Protect),
+    ] {
+        let dir = TestDirectory::new();
+        let mut app = earned_receiving_app(&dir, "MERIDIAN_C08_CHOICE_CHECKPOINT");
+        let slot = dir.0.join("commander.meridian");
+        let before = ok(std::fs::read(&slot));
+        for confirm in [false, true] {
+            assert_eq!(press(&mut app, KeyCode::KeyW, Some("w")), None);
+            assert_eq!(press(&mut app, key, None), None);
+            assert_eq!(
+                app.game.session.c08_review.as_ref().map(|r| r.action()),
+                Some(InductionAction::Exchange(ExchangeAction::Choose(Some(
+                    policy
+                ))))
+            );
+            assert_eq!(
+                press(
+                    &mut app,
+                    if confirm {
+                        KeyCode::Enter
+                    } else {
+                        KeyCode::Escape
+                    },
+                    None
+                ),
+                None
+            );
+            if !confirm {
+                assert_eq!(ok(std::fs::read(&slot)), before);
+            }
+        }
+        drop(app);
+        let mut cold = open(&dir.0);
+        ok(cold.continue_saved());
+        assert!(cold.world.review_wayfarer_induction().is_err());
+        assert_eq!(cold.world.wayfarer_accreditation(), None);
+    }
+    let dir = TestDirectory::new();
+    let mut app = earned_receiving_app(&dir, "MERIDIAN_C08_CERTIFIED_CHECKPOINT");
+    let balance = app.game.world.credits_tenths().unwrap_or_default();
+    for confirm in [false, true] {
+        assert_eq!(press(&mut app, KeyCode::KeyW, Some("w")), None);
+        assert!(
+            app.help
+                .as_ref()
+                .is_some_and(|p| p.lines.iter().any(|s| s.contains("7,600 CR")))
+        );
+        assert_eq!(
+            press(
+                &mut app,
+                if confirm {
+                    KeyCode::Enter
+                } else {
+                    KeyCode::Escape
+                },
+                None
+            ),
+            None
+        );
+        assert_eq!(
+            app.game.world.credits_tenths(),
+            Some(balance + if confirm { 76_000 } else { 0 })
+        );
+    }
+    drop(app);
+    let mut cold = open(&dir.0);
+    ok(cold.continue_saved());
+    assert_eq!(
+        cold.world.wayfarer_accreditation(),
+        Some(CharterPolicy::Pool)
+    );
+    assert_eq!(cold.world.credits_tenths(), Some(balance + 76_000));
+    assert!(cold.world.review_wayfarer_induction().is_err());
+}
+
+#[test]
+#[ignore = "runs with Sorel and Venn saves earned by tools/c01_journey.sh"]
+fn glass_meridian_earned_audit_and_both_archive_choices() {
+    use meridian_core::{GlassDesk, LedgerRelease};
+    let directory = TestDirectory::new();
+    let mut app = earned_receiving_app(&directory, "MERIDIAN_SOREL_SAVE");
+    assert!(app.commander_key(KeyCode::KeyV));
+    assert_eq!(app.glass_review.map(|r| r.action()), Some(GlassDesk::Audit));
+    assert!(app.commander_key(KeyCode::Enter));
+    drop(app);
+    let mut profile = open(&directory.0);
+    ok(profile.continue_saved());
+    assert!(
+        profile
+            .world
+            .glass_next_step()
+            .is_some_and(|s| s.contains("Enlirin"))
+    );
+    for (key, policy) in [
+        (KeyCode::ArrowLeft, LedgerRelease::Public),
+        (KeyCode::ArrowRight, LedgerRelease::Arbitration),
+    ] {
+        let directory = TestDirectory::new();
+        let mut app = earned_receiving_app(&directory, "MERIDIAN_VENN_SAVE");
+        let slot = directory.0.join("commander.meridian");
+        let before = ok(std::fs::read(&slot));
+        let balance = app.game.world.credits_tenths().unwrap_or_default();
+        for code in [KeyCode::KeyV, KeyCode::Enter, key, KeyCode::KeyB] {
+            assert!(app.commander_key(code));
+        }
+        assert_eq!(ok(std::fs::read(&slot)), before);
+        for code in [KeyCode::KeyV, key, KeyCode::Enter] {
+            assert!(app.commander_key(code));
+        }
+        drop(app);
+        let mut profile = open(&directory.0);
+        ok(profile.continue_saved());
+        assert_eq!(profile.world.credits_tenths(), Some(balance));
+        assert_eq!(profile.world.glass_protected_kg(), 8);
+        let mut app = App::with_profile(profile);
+        app.show_station_commander();
+        assert!(app.commander_key(KeyCode::KeyV));
+        assert_eq!(
+            app.glass_review.map(|r| r.action()),
+            Some(GlassDesk::Archive(policy))
+        );
+        assert!(app.commander_key(KeyCode::Enter));
+        drop(app);
+        let mut paid = open(&directory.0);
+        ok(paid.continue_saved());
+        assert_eq!(paid.world.glass_archive(), Some(policy));
+        assert_eq!(paid.world.credits_tenths(), Some(balance + 48000));
+        assert!(paid.world.review_glass_desk().is_err());
+    }
 }

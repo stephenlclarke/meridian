@@ -121,13 +121,12 @@ remain pending, as do ordinary actor placement, acquisition, paid
 fittings and actual window resizing/compositor or GPU timing. No
 published preview changes.
 
-Run the source importer and independent checks with assertions and
-the existing pinned scientific dependencies:
+Run the Rust importer and the independent checks from the repository root.
 
 ```bash
-python3 -B tools/prepare_peregrine_mk_i.py --check
-python3 -B tools/verify_peregrine_mk_i_fit.py
-python3 -B -m unittest discover -s tools -p 'test_audit_peregrine_mk_i_surface.py' -v
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- creator sh022 --check
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- station-fit SH022
+cargo test --locked --release -p meridian-geometry --bin hull-measure onager::audit::tests::sh022
 ```
 
 [Source, owned Rust and Metal criteria](../integration/sh022-peregrine-mk-i/CRITERIA.json)

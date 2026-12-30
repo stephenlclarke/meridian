@@ -53,7 +53,7 @@ fn showroom_models_for(name: &str, expected: Hull) -> [ModelPreview; 3] {
     let mut profile = open(&directory.0);
     assert!(ok(profile.new_commander(97008)));
     let before = ok(profile.world.save_bytes());
-    let mut menu = ok(Docked::new(&profile.world));
+    let mut menu = ok(Docked::model_qualification(&profile.world));
     ok(menu.open(&profile.world, Screen::Showroom));
     let viewport = Viewport::new(LOGICAL[0], LOGICAL[1])
         .unwrap_or_else(|| panic!("invalid qualification viewport"));

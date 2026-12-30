@@ -1,0 +1,739 @@
+{
+  "sh049": {
+    "folder": "sh049-hyena",
+    "studio": "HYENA-STUDIO.json",
+    "candidate": "SH049-candidate.json",
+    "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+    "tree": "68fec574df12ddf74acb14747e0dd6839f478642",
+    "hashes": {
+      "resource.toml": "cd6f340288d45b7091b6b1e0e266c7110c2f9939e48f98f939c47481097fe93e",
+      "native-export.json": "614c41f41a1b97688b1a7d01d122c761db7b6441faa9f1ad716b3e35275af192",
+      "contract.toml": "5259887cd03e65b86d4430361cbedfa2c6a1f6876d3e212540fa2c2c79c3f04a",
+      "engineering.json": "3c11ae2ed743252d9a3d50146327ee2ddae50e3044b164bdff6db9dcb135a799",
+      "finite-dry-source.json": "92cc6aa0cd416a5a2ef225afde56fe1abf048ef028317bde77032649832a3489",
+      "LEGACY-FINITE-DRY.swift.txt": "0aaa9284d092c7450429c7f3e2f96c847f664637ca72b3e485018f985dc37804",
+      "LEGACY-PHYSICAL-CONTRACT.swift.txt": "2c68d8d51acdd469faa25124bcc19027aec1a8f747eb267da2e84e5a98e3c027",
+      "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766",
+      "l337-patrol-diffuse.rgba": "9699517d12b4fbbb28746e00bed9ee65c19a098d14402b1d5160280c6f6bfc54",
+      "l337-strike-diffuse.rgba": "e56f149228caf90237a652d720ae549768bde1056af3d903dc8a5c243ad26e97",
+      "l337-service-details.rgba": "35edd84f6ce527195dd8a9bcc039521a6efc5aa2333452bbbc30217b8372103d"
+    },
+    "binding": {
+      "FROZEN-SOURCES.json": "2092eefe91af129112a863780487f31fc38d56f8fa41b02dc7d966911b581188",
+      "ORIGINAL-OWNERSHIP.json": "4e4154a33d18b1ab955e82a51fe64c3203f7f14fc0f892a310e80181afb15f02",
+      "ARCHIVE-SUPPORT-PREFLIGHT.json": "5ae8aecb2be63ba0915f7fc8d077bf93ed11bb22a7091370eb15b1a44220e6df",
+      "candidate-support.json": "5efa0b0c2148045c72da3b6ce97c76f6155e1feece2c2ee3f449aae2c6dc24ae",
+      "REFERENCE-FANS.json": "52f3159b174aa373dd610c975026ef3ea1ae085604757d698bac63f7c57875a9"
+    },
+    "ratio": [
+      20000,
+      1737
+    ],
+    "groups": 164,
+    "vertices": [
+      2064,
+      304
+    ],
+    "faces": [
+      3472,
+      952,
+      504
+    ],
+    "partCount": 26,
+    "changed": [
+      0,
+      5,
+      13,
+      18,
+      21,
+      22,
+      24,
+      25
+    ],
+    "diagnostic": "5beb2813bb9cbfbeefe85055345ef9f193a24edb380dd09ea8dae4a153cef4b6",
+    "routes": [
+      834,
+      834,
+      1563,
+      1563,
+      1659,
+      1659,
+      2771
+    ],
+    "bounds": [
+      1442,
+      1113,
+      18,
+      18
+    ]
+  },
+  "sh050": {
+    "folder": "sh050-yak",
+    "studio": "YAK-STUDIO.json",
+    "candidate": "SH050-candidate.json",
+    "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+    "tree": "68fec574df12ddf74acb14747e0dd6839f478642",
+    "hashes": {
+      "resource.toml": "5b6e9eb756970bb36e2974d574e6dccea0a5d50b9a2a2c1481c5146aec8471c4",
+      "native-export.json": "169976c61b33abcafc7660b37a00aa9ed14cfba0d19baba36b461a4e9d30d782",
+      "contract.toml": "bbe9e3acc93bd75e24ee42500c8b836d1a4d7eecf765c9f34bd879a6c38eaa0a",
+      "engineering.json": "349091c7e330603cf3b1acefdd242406f93c49956ad709d1e50638b0e66f074a",
+      "finite-dry-source.json": "c9056cedb0c23998dcd0928603e09e9b5bf0d18bdcd4d9c3d7509bb0ea37b272",
+      "LEGACY-FINITE-DRY.swift.txt": "f701e68b9f4daa4c0df614a4459240bf4983cd991efd9f974aba77e8da23c05c",
+      "LEGACY-PHYSICAL-CONTRACT.swift.txt": "2c68d8d51acdd469faa25124bcc19027aec1a8f747eb267da2e84e5a98e3c027",
+      "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766",
+      "l337-patrol-diffuse.rgba": "9699517d12b4fbbb28746e00bed9ee65c19a098d14402b1d5160280c6f6bfc54",
+      "l337-strike-diffuse.rgba": "e56f149228caf90237a652d720ae549768bde1056af3d903dc8a5c243ad26e97",
+      "l337-service-details.rgba": "35edd84f6ce527195dd8a9bcc039521a6efc5aa2333452bbbc30217b8372103d"
+    },
+    "binding": {
+      "FROZEN-SOURCES.json": "fede30d78a1f5d9994cc530b10ef90f81adfcae7d5c96502103eadf92de4fecc",
+      "ORIGINAL-OWNERSHIP.json": "d6f912f4ea39a32c2f99ae817eaaa2c592ad49910c6be7f91fffa87a1ee10c97",
+      "ARCHIVE-SUPPORT-PREFLIGHT.json": "0ba2a19eb7ba1167bc13e808b54e84926b64c7ada389b188185d6555e7b49cae",
+      "candidate-support.json": "f0155cb504007896aae3fad4b494f1411ab48a9f70119e30e3612eaf3d66a128",
+      "REFERENCE-FANS.json": "57aa9f8a45b240ecbcadb01db794092043492f3dd0184ebae19c19f2d4dffbcf"
+    },
+    "ratio": [
+      400,
+      41
+    ],
+    "groups": 162,
+    "vertices": [
+      2048,
+      288
+    ],
+    "faces": [
+      3448,
+      928,
+      480
+    ],
+    "partCount": 24,
+    "changed": [
+      0,
+      5,
+      10,
+      16,
+      19,
+      20,
+      22,
+      23
+    ],
+    "diagnostic": "e39b396239652c27bd33e61666cea1c9c6b797fbc4f9bee909c11c05db05fe39",
+    "routes": [
+      508,
+      508,
+      508,
+      508,
+      1388,
+      2007,
+      2008
+    ],
+    "bounds": [
+      1169,
+      846,
+      16,
+      16
+    ]
+  },
+  "sh051": {
+    "folder": "sh051-jackal",
+    "studio": "JACKAL-STUDIO.json",
+    "candidate": "SH051-candidate.json",
+    "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+    "tree": "68fec574df12ddf74acb14747e0dd6839f478642",
+    "hashes": {
+      "resource.toml": "ac99eb09dbdd87e3597bc82d892272cbc2e94a024c54b2611dcacb322b087f92",
+      "native-export.json": "0bd75e5d19b748c7c8b65390d1024a6fc3d1cedacdc6ef3f814ab2ef63572a7e",
+      "contract.toml": "218b167b067e238569c619e73bd5f4ba08f941b115aaeec7a2466d2569061da6",
+      "engineering.json": "61d620a7ee6ef7f1c53371088b402a0215ce331b0e0980aea8df6bb72521dbf4",
+      "finite-dry-source.json": "51c227deb05643aac322bcc7133d2d4a5adbb296c4665f2e65f514c73f2c81b4",
+      "LEGACY-FINITE-DRY.swift.txt": "7e476d9a27a5826d1a5ce083153cfab3974531b9337f3c10e066d1c633e3019f",
+      "LEGACY-PHYSICAL-CONTRACT.swift.txt": "2c68d8d51acdd469faa25124bcc19027aec1a8f747eb267da2e84e5a98e3c027",
+      "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766",
+      "l337-patrol-diffuse.rgba": "9699517d12b4fbbb28746e00bed9ee65c19a098d14402b1d5160280c6f6bfc54",
+      "l337-strike-diffuse.rgba": "e56f149228caf90237a652d720ae549768bde1056af3d903dc8a5c243ad26e97",
+      "l337-service-details.rgba": "35edd84f6ce527195dd8a9bcc039521a6efc5aa2333452bbbc30217b8372103d"
+    },
+    "binding": {
+      "FROZEN-SOURCES.json": "5ac9034369c13d8dcad9b425edef14de8b815a114188539f278ed32d01ea6123",
+      "ORIGINAL-OWNERSHIP.json": "5dadc7d15472fda415e3d262a75037c84d279a86855a27270bdbffedce61146c",
+      "ARCHIVE-SUPPORT-PREFLIGHT.json": "416158b3db541b39c12deeecfedfc95a3febbb4e69c507fd97601384ae65eabe",
+      "candidate-support.json": "b4767ebd3cd34082618bffb35ce50fc436eee63b8632d9c389b6307e0ad13324",
+      "REFERENCE-FANS.json": "88019ec37230184f4c4d664d574fd23a0f1357b342e5dd604af39a3d24f3b551"
+    },
+    "ratio": [
+      10000,
+      959
+    ],
+    "groups": 163,
+    "vertices": [
+      2056,
+      296
+    ],
+    "faces": [
+      3460,
+      940,
+      492
+    ],
+    "partCount": 25,
+    "changed": [
+      0,
+      7,
+      12,
+      17,
+      20,
+      21,
+      23,
+      24
+    ],
+    "diagnostic": "d697cc3765f841127cdd46e75263d5b465c5b7e60b6d4384285be89fcfc94ab5",
+    "routes": [
+      626,
+      705,
+      706,
+      952,
+      953,
+      1240,
+      1243
+    ],
+    "bounds": [
+      1078,
+      925,
+      17,
+      17
+    ]
+  },
+  "sh052": {
+    "folder": "sh052-banteng",
+    "studio": "BANTENG-STUDIO.json",
+    "candidate": "SH052-project-candidate.json",
+    "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+    "tree": "68fec574df12ddf74acb14747e0dd6839f478642",
+    "hashes": {
+      "resource.toml": "a82799c42bfc9a9f8f52f9c5bae3305946a2bb92a8b4f710bd36cac41c172187",
+      "native-export.json": "40711805c6a6596bd3f180c5db32aeeddcb93af8c137c302e45f617e0073a34b",
+      "contract.toml": "d68c0e8af3ba7c75ba30a23441b2adb2b380ccaf755c974c46c822a657c70cce",
+      "engineering.json": "8afa4ff048b125121baecbac01edde17bff3cab5d2cdc4c6fb898a8d8ee605d5",
+      "finite-dry-source.json": "2338cd9fb3246199757cbf12ec349bcc6b3923caf38475dc039e0dbad82f6cc4",
+      "LEGACY-FINITE-DRY.swift.txt": "478d2eb90796a584dfdb3ef256fc57c6f7e0eaca517f5442000dcb384ed580b1",
+      "LEGACY-PHYSICAL-CONTRACT.swift.txt": "2c68d8d51acdd469faa25124bcc19027aec1a8f747eb267da2e84e5a98e3c027",
+      "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766",
+      "l337-patrol-diffuse.rgba": "9699517d12b4fbbb28746e00bed9ee65c19a098d14402b1d5160280c6f6bfc54",
+      "l337-strike-diffuse.rgba": "e56f149228caf90237a652d720ae549768bde1056af3d903dc8a5c243ad26e97",
+      "l337-service-details.rgba": "35edd84f6ce527195dd8a9bcc039521a6efc5aa2333452bbbc30217b8372103d"
+    },
+    "binding": {
+      "FROZEN-SOURCES.json": "5c192296723fe63d8571baf524ae36e531a3c8c4b87526875bee5a1c297e30da",
+      "ORIGINAL-OWNERSHIP.json": "2345b4e5f585a564e6dab623a10226208b3797135705229f9757a0646e27ed7a",
+      "ARCHIVE-SUPPORT-PREFLIGHT.json": "b1e53de95c40329ba49a38c014d0aa0a36c2bfbd1b8a212b7184bbd2918059bd",
+      "candidate-support.json": "0fe078cf5dedeb115072a0046148271e1c257f5f88f1bd1b7da50b78bcdd605d",
+      "REFERENCE-FANS.json": "7c6f7a1c939a55aae2afa6d0b45afed830265f9bf0e757d9cfab0801180c97f5"
+    },
+    "ratio": [
+      20000,
+      1661
+    ],
+    "groups": 85,
+    "vertices": [
+      3192,
+      288
+    ],
+    "faces": [
+      5324,
+      1332,
+      484
+    ],
+    "partCount": 35,
+    "diagnostic": "39b4ae6ee60347289f5556c39a7359a01ab34de4ff3b341e3f0b09a1e4867b84",
+    "routes": [
+      472,
+      475,
+      858,
+      1474,
+      1474,
+      1905,
+      1905
+    ],
+    "bounds": [
+      1587,
+      1481
+    ]
+  },
+  "sh053": {
+    "folder": "sh053-caracal-scout",
+    "studio": "CARACAL-SCOUT-STUDIO.json",
+    "candidate": "SH053-project-candidate.json",
+    "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+    "tree": "68fec574df12ddf74acb14747e0dd6839f478642",
+    "hashes": {
+      "resource.toml": "ad45273f7deed268127d8cea7d7b79835cbe19e04aeee12dcc36882d820e96b9",
+      "native-export.json": "5d22d1367b52d402b965d1177a3ff93909be5f31760f36c2a0d05c005d66bcf5",
+      "contract.toml": "d460619fc51986f13b5c54d08654755341da670df9ece4b755ff2cb35753aba0",
+      "engineering.json": "65c91cb82e45783f557ddaf344df8f76f9af94102edbb7e94c4d30cc240b716c",
+      "finite-dry-source.json": "94683a1c819ee71f45d19dcbbc62452f9055cbb5dc5ce939432c3bb9fb5fcab1",
+      "LEGACY-FINITE-DRY.swift.txt": "c2808690344231a9aedd89d1fa100cf11b904de8c9cda17d629379799540f514",
+      "LEGACY-PHYSICAL-CONTRACT.swift.txt": "2c68d8d51acdd469faa25124bcc19027aec1a8f747eb267da2e84e5a98e3c027",
+      "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766",
+      "l337-patrol-diffuse.rgba": "9699517d12b4fbbb28746e00bed9ee65c19a098d14402b1d5160280c6f6bfc54",
+      "l337-strike-diffuse.rgba": "e56f149228caf90237a652d720ae549768bde1056af3d903dc8a5c243ad26e97",
+      "l337-service-details.rgba": "35edd84f6ce527195dd8a9bcc039521a6efc5aa2333452bbbc30217b8372103d"
+    },
+    "binding": {
+      "FROZEN-SOURCES.json": "7c4c258f52ae61c138d2f3fb5115329a588167ae0bc70f261b3bd89355e9c181",
+      "ORIGINAL-OWNERSHIP.json": "0d497c935c76f3e62da05c4d20160e8149feee5cfbee784dae217d15c9808739",
+      "ARCHIVE-SUPPORT-PREFLIGHT.json": "c100b0dcf85cbe230d7b304ffdc70a04065e1759de16e34ac37a1d9b71adc9f3",
+      "candidate-support.json": "6a110c34e05d1ab284caa6a095b466de312c3834e3405a918f35bb366f5c5844",
+      "REFERENCE-FANS.json": "57d334ca12d86a668931951936c113f6c22c7006ddcc1487b7b4fca633d2b2d6"
+    },
+    "ratio": [
+      1500000,
+      171707
+    ],
+    "groups": 89,
+    "vertices": [
+      3224,
+      296
+    ],
+    "faces": [
+      5372,
+      1380,
+      492
+    ],
+    "partCount": 39,
+    "diagnostic": "cea0652cd77665eb472e89d35f59bfbbf8d9271b1fc2c3e6bd2254065af76539",
+    "routes": [
+      317,
+      319,
+      358,
+      358,
+      597,
+      1376,
+      1376
+    ],
+    "bounds": [
+      1761,
+      1233
+    ]
+  },
+  "sh063": {
+    "folder": "sh063-seriema-courier",
+    "studio": "SERIEMA-COURIER-STUDIO.json",
+    "candidate": "CREATOR-CANDIDATE.json",
+    "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+    "tree": "68fec574df12ddf74acb14747e0dd6839f478642",
+    "hashes": {
+      "resource.toml": "296b86cff9f25fbe83e60f6efaddb2b3f59474d7d9ff53df83eb054bc1ea0efa",
+      "native-export.json": "5965142a4526b4db6eaff87acdb62ecc83082e9f6eea34be99a5745bae546a12",
+      "contract.toml": "234fb257ba59abe14540cb18f87c9fbf62332f0d6172b91487b67bc355a81faa",
+      "engineering.json": "eba997ff8fcb3cca2040d7237778fe29e19553383aee330c0155e2f5e44806dd",
+      "finite-dry-source.json": "c08ed9285d464511cb580ee4032c66ed4294a304e3f76b9a23913d076535f059",
+      "LEGACY-FINITE-DRY.swift.txt": "0e1e8ebe0a04dc3e37ae83a22c1fcabed1df705972b6ec6e2843bbb459012d12",
+      "LEGACY-PHYSICAL-CONTRACT.swift.txt": "2c68d8d51acdd469faa25124bcc19027aec1a8f747eb267da2e84e5a98e3c027",
+      "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766",
+      "l337-patrol-diffuse.rgba": "9699517d12b4fbbb28746e00bed9ee65c19a098d14402b1d5160280c6f6bfc54",
+      "l337-strike-diffuse.rgba": "e56f149228caf90237a652d720ae549768bde1056af3d903dc8a5c243ad26e97",
+      "l337-service-details.rgba": "35edd84f6ce527195dd8a9bcc039521a6efc5aa2333452bbbc30217b8372103d"
+    },
+    "binding": {
+      "REFERENCE-FANS.json": "2d65eac7621dd2f27162c66b64458d530a9fafdbe933ac2df59af826f6adcea6",
+      "FROZEN-SOURCES.json": "1f62f5962f0411e812079112837b9b73edc7e3144452a84e37cd00f921ed04c9",
+      "ORIGINAL-OWNERSHIP.json": "c97ff5f6027e5df2d70d450da5c2aafc2b1b7b0ad7935231ec65eba81598dfee",
+      "CREATOR-PINS.json": "271010ee6f0e0ebdd4d71c6193a5653dacc4f2f769a697e6d78bba6b17b917c1",
+      "CREATOR-BLUEPRINT.json": "461ff3ad5a14b8bcf0d4219aa90bb90467ad35b929d264715ce1a03683b154ed",
+      "CREATOR-REPLAY.json": "56c9cecedb50a33eb547a6aab17ebd29b6d22cdbb9ee63be92355af327cb23e4",
+      "CREATOR-ARCHIVE-COMPARISON.json": "05fe9ca633867de632fe810ac4baa15ca3b678246971ff3198beb311a6bf4e2e",
+      "ARCHIVE-SUPPORT-PREFLIGHT.json": "b3a71cce6a881f6dc00627396b3594c5915795e7d2489edc011e6ee4ac3f6fbe",
+      "candidate-support.json": "fd528ae7eee1a89df84e21cfa1c53cee9ef709981b0bc9d92b058d93d201ec16"
+    },
+    "ratio": [
+      75,
+      11
+    ],
+    "groups": 30,
+    "vertices": [
+      960,
+      296
+    ],
+    "visibleVertices": 344,
+    "faces": [
+      1656,
+      608,
+      512
+    ],
+    "diagnostic": "af17ad60f9e05a2b060cd1f8a6f57dd1a9be75ff354c1d1a4949be23179d3d5d",
+    "magic": "SERIVIZ1"
+  },
+  "sh071": {
+    "folder": "sh071-griffon",
+    "studio": "GRIFFON-STUDIO.json",
+    "candidate": "ARCHIVED-COLLISION.json",
+    "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+    "tree": "68fec574df12ddf74acb14747e0dd6839f478642",
+    "hashes": {
+      "resource.toml": "911a47c6e0044e0fc103951432f11b34bf3e2dcba83509f28c620d25e097e5c6",
+      "native-export.json": "d098411e4ded08d59a6ba55ef86c958e2f6d66a7ea2f03f383fb71aaa4654e7f",
+      "contract.toml": "aae0fbafceeb0adf78d050c184bdca3eb4b0a1f11240c83430aaa27e1a5c3519",
+      "engineering.json": "4cf43c8db53f2e00177709bbd2761ef7360be2520a3576cb78a158bead2f31f7",
+      "finite-dry-source.json": "7ce9ee10f8aba26dc4aa7de7cfa3da3d657343f133aad4fcad6a7b9b18be2afe",
+      "LEGACY-FINITE-DRY.swift.txt": "d86db50fbdebb2374d8e0eba2c423e2a185e0d8e451700ccac65fd6a8719302e",
+      "LEGACY-PHYSICAL-CONTRACT.swift.txt": "2c68d8d51acdd469faa25124bcc19027aec1a8f747eb267da2e84e5a98e3c027",
+      "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766",
+      "l337-patrol-diffuse.rgba": "9699517d12b4fbbb28746e00bed9ee65c19a098d14402b1d5160280c6f6bfc54",
+      "l337-strike-diffuse.rgba": "e56f149228caf90237a652d720ae549768bde1056af3d903dc8a5c243ad26e97",
+      "l337-service-details.rgba": "35edd84f6ce527195dd8a9bcc039521a6efc5aa2333452bbbc30217b8372103d",
+      "ARCHIVED-COLLISION.json": "58422ae55aed68fad39c2a510afecae5b3d0a6c5568941a4639ec648a5109fb4",
+      "ORIGINAL-OWNERSHIP.json": "c8feae884db573e8219147d3f638d1fde73b928dc16c52e5d9a8492d5d9ebe99",
+      "CREATOR-BLUEPRINT.json": "29ddf1d0c59dc236c059b3ce0c8053e8cdced78b7fff4b6248eae511575353ff",
+      "LEGACY-CANDIDATE-RECIPE.py.txt": "d3794b192555dffe491e224a4502c16fc34aa5c565f04cacdb30a542177b2d66",
+      "LEGACY-CANDIDATE-TESTS.py.txt": "36d65ff4a88e5153ba43a969e6abf6d621b4609b6ea9a01f19c510d06edf6a7b",
+      "LEGACY-FACET-FREEZE.py.txt": "32e564bf1952bd28375febb5d68721646ddd42b2dd920e4f0ed620f9fad67e67",
+      "LEGACY-PROFILE-FREEZE.py.txt": "3917ad5219c80bb360d96a155a4684eb8991bf31abd8ff2992d60b32a37620b7"
+    },
+    "binding": {
+      "FROZEN-SOURCES.json": "f7444aaea65f13d4f506f447bccbf0ce4a05b1fd8c8f00c7555fb40922be97bd",
+      "ORIGINAL-JOINTS.json": "7e559e96053cccee9b5229f109fe6bfea9b81c2282034dc239bf6365f6a590dd",
+      "ARCHIVE-SUPPORT-PREFLIGHT.json": "975793c19f576eb479c7d670f802f58d3b516d5c0ef13981737f7f5c78634cd3",
+      "candidate-support.json": "8e0b4dff1196c43a92ecf061bcf197f48fefc3b24d84dd8dacad05b72d988f1f",
+      "CREATOR-REPLAY.json": "eaf0c27e49810d744335e8f4c26eb6fea9a77f88cb321f093b49fbc11e1b2402",
+      "ARCHIVE-FIT-SUPPORT-FANS.json": "d1c6cef2db3beb16405e2e55dbd2ef19ea76d0326a959916863b196def8466c0",
+      "CANDIDATE-FIT-SUPPORT-FANS.json": "61fe3361419e652de170f24ca2d3125ebb65982703e2e3f1e52b09c6562e0b26",
+      "ORIGINAL-OWNERSHIP.json": "c8feae884db573e8219147d3f638d1fde73b928dc16c52e5d9a8492d5d9ebe99"
+    },
+    "ratio": [
+      60000,
+      6221
+    ],
+    "groups": 29,
+    "vertices": [
+      952,
+      294
+    ],
+    "visibleVertices": 336,
+    "faces": [
+      1644,
+      596,
+      512
+    ],
+    "magic": "GRIFVIZ1"
+  },
+  "sh072": {
+    "folder": "sh072-griffon-mk-ii",
+    "studio": "GRIFFON-MK-II-STUDIO.json",
+    "candidate": "GENERATED-COLLISION.json",
+    "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+    "tree": "68fec574df12ddf74acb14747e0dd6839f478642",
+    "hashes": {
+      "resource.toml": "376f8ee997f911c34ebd068636d9d37b9ee2c55131c38f3b3ae48fa308578ba0",
+      "native-export.json": "484dc62f693a95584220a8f6b55a48052d657e9e4bce6784acf801fae2012e9e",
+      "contract.toml": "4be1bb6109ec00b2bb05dbba194562054f10d27ee8ff4a105a310b7aa3370498",
+      "engineering.json": "276171fa798535cc68af1bbce174f3defda19659c4a386113159557f73b91273",
+      "finite-dry-source.json": "6b24e36f71e3dbf7214131db1eb0373aa9311c981cfec665cb33364252c559d1",
+      "LEGACY-FINITE-DRY.swift.txt": "aa18ead5d124ada86be42047175494b243a6d76a4a7d0d6606dde532aa6c8ea9",
+      "LEGACY-PHYSICAL-CONTRACT.swift.txt": "2c68d8d51acdd469faa25124bcc19027aec1a8f747eb267da2e84e5a98e3c027",
+      "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766",
+      "l337-patrol-diffuse.rgba": "9699517d12b4fbbb28746e00bed9ee65c19a098d14402b1d5160280c6f6bfc54",
+      "l337-strike-diffuse.rgba": "e56f149228caf90237a652d720ae549768bde1056af3d903dc8a5c243ad26e97",
+      "l337-service-details.rgba": "35edd84f6ce527195dd8a9bcc039521a6efc5aa2333452bbbc30217b8372103d",
+      "ORIGINAL-OWNERSHIP.json": "51564de83af450d111ee06564cb199929c3caa5de0b58c6efeb934f8d7f7fb55"
+    },
+    "binding": {
+      "FROZEN-SOURCES.json": "a57fa96888c39b26eae29a16ebb12d160f47638b7b9febeade3117f22397596d",
+      "ORIGINAL-JOINTS.json": "3c0e27cef74c5ea0fd99f1c51a4a883c4e5a9395ac7e63c185fb7dabd852bbcb",
+      "ARCHIVE-SUPPORT-PREFLIGHT.json": "bf8449ed752dfda934b19f908457f8b05dc5d31638232877b413615125086fc9",
+      "candidate-support.json": "65796afc1e08e37dd8e37e2397fc738a8a18801a31d293a71f98efbc56829f91",
+      "CREATOR-REPLAY.json": "00277f7e59b4b5ce31254b4a15a4d15ed34d5913f1f749de1797db6ca340d0b0",
+      "CANDIDATE-FIT-SUPPORT-FANS.json": "f4e700203cec01c0da9c060fe67a7c26abe4e423dd11ea2fa0f5c8cbc4ffbdec",
+      "ARCHIVE-FIT-SUPPORT-FANS.json": "c0bfdd85746c8711a914fbc0ac5441e2eb38d0acc0a9fb844817ad6719e77527",
+      "ORIGINAL-OWNERSHIP.json": "51564de83af450d111ee06564cb199929c3caa5de0b58c6efeb934f8d7f7fb55"
+    },
+    "ratio": [
+      30000000,
+      3215237
+    ],
+    "groups": 29,
+    "vertices": [
+      952,
+      228
+    ],
+    "visibleVertices": 336,
+    "faces": [
+      1644,
+      596,
+      380
+    ],
+    "magic": "GRI2VIZ1"
+  },
+  "sh073": {
+    "folder": "sh073-griffon-spectre",
+    "studio": "GRIFFON-SPECTRE-STUDIO.json",
+    "candidate": "GENERATED-COLLISION.json",
+    "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+    "tree": "68fec574df12ddf74acb14747e0dd6839f478642",
+    "hashes": {
+      "resource.toml": "d386ff366bf2ea46931b4f6ed503f46b80d2457718dff64729465df9bac4b62f",
+      "native-export.json": "0ceb33774f174b5cdd0b59a8b55c8f6e5c30edf94edca46937a3427bcd715a15",
+      "contract.toml": "0b64d1c988e9863bf08810fd36047b50626182795da99f0e2df8f5b48ad85230",
+      "engineering.json": "023d8539a45e25169613eb7899d98d8d34264c81c3b75d9ae6c6fce5037acdbb",
+      "finite-dry-source.json": "02741837fc1fd18307bafabac5c85c8527d65ad1df7c58b41db4581e9064af8f",
+      "LEGACY-FINITE-DRY.swift.txt": "8641038732fbdab625ca02b841c0d2f46505a3b269d232b4d70cd6c71a850bfe",
+      "LEGACY-PHYSICAL-CONTRACT.swift.txt": "2c68d8d51acdd469faa25124bcc19027aec1a8f747eb267da2e84e5a98e3c027",
+      "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766",
+      "l337-patrol-diffuse.rgba": "9699517d12b4fbbb28746e00bed9ee65c19a098d14402b1d5160280c6f6bfc54",
+      "l337-strike-diffuse.rgba": "e56f149228caf90237a652d720ae549768bde1056af3d903dc8a5c243ad26e97",
+      "l337-service-details.rgba": "35edd84f6ce527195dd8a9bcc039521a6efc5aa2333452bbbc30217b8372103d",
+      "ORIGINAL-OWNERSHIP.json": "6bbd09e0121001ced743103120abbacba71cfb144b4277ba523551056fbe7328"
+    },
+    "binding": {
+      "FROZEN-SOURCES.json": "48e332a0f6708602583818898647428af3291c2ddbf0cb856c46b5f94ffd735b",
+      "ORIGINAL-JOINTS.json": "1ea77f05a851c11e7ede08ecb59a1b42885f1b65ba9b4e8032d927af63d8309a",
+      "ARCHIVE-SUPPORT-PREFLIGHT.json": "149140c90478721b08fc065fee8c59a06e19582116bd0d34c163dd9d2ce434ab",
+      "candidate-support.json": "19ae356da0a9978a1f64498f4918547847c414ca0e2f25801de069995bf5b0f2",
+      "CREATOR-REPLAY.json": "55188ebd09024847d1578318a5f8a5082f527a2beb6d0fc03bedd98193db06b9",
+      "CANDIDATE-FIT-SUPPORT-FANS.json": "23b0f9e14dc6cac14378113f6ea2da7aebce9980060766fde4553d56cb4b2669",
+      "ARCHIVE-FIT-SUPPORT-FANS.json": "7eefcf36e135d8309b0599084f72a58160827f4faa19fb3a5bbcc1ca7c696c72",
+      "ORIGINAL-OWNERSHIP.json": "6bbd09e0121001ced743103120abbacba71cfb144b4277ba523551056fbe7328"
+    },
+    "ratio": [
+      1200000,
+      132799
+    ],
+    "groups": 29,
+    "vertices": [
+      952,
+      228
+    ],
+    "visibleVertices": 336,
+    "faces": [
+      1644,
+      596,
+      380
+    ],
+    "magic": "GRISVIZ1"
+  },
+  "sh066": {
+    "folder": "sh066-rabbit-explorer",
+    "studio": "RABBIT-EXPLORER-STUDIO.json",
+    "candidate": "SH066-candidate.json",
+    "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+    "tree": "68fec574df12ddf74acb14747e0dd6839f478642",
+    "hashes": {
+      "resource.toml": "c5f34e04e9b37b254834729e64e28b3d44fbebbecb83cff1cc53ebb089911cae",
+      "native-export.json": "aec2ecff949e534443adba0ff36277be29d8fb16a4dc66014e6b77a49e94c157",
+      "contract.toml": "10fe257691fbe5ee08953837dd65002ec547c02362a1f09436ab97d78e515676",
+      "engineering.json": "66ebbb21a1f65f3e56dd9a6886e4676e789dee18ab110f875b35128eb88fc840",
+      "finite-dry-source.json": "b3833a16101938cc660659f0f5c854c4691821ac6725d91e7c2ab0f1e91e2461",
+      "LEGACY-FINITE-DRY.swift.txt": "b329fc3d7b1bb347133db32402f3a9721f34067ba5fc8447a9ab4101062d088f",
+      "LEGACY-PHYSICAL-CONTRACT.swift.txt": "2c68d8d51acdd469faa25124bcc19027aec1a8f747eb267da2e84e5a98e3c027",
+      "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766",
+      "l337-patrol-diffuse.rgba": "9699517d12b4fbbb28746e00bed9ee65c19a098d14402b1d5160280c6f6bfc54",
+      "l337-strike-diffuse.rgba": "e56f149228caf90237a652d720ae549768bde1056af3d903dc8a5c243ad26e97",
+      "l337-service-details.rgba": "35edd84f6ce527195dd8a9bcc039521a6efc5aa2333452bbbc30217b8372103d"
+    },
+    "binding": {
+      "ORIGINAL-OWNERSHIP.json": "cd19199e65b8cebca7003694865deeb378e9146a76cfcf4f6bed1615930654d7",
+      "FROZEN-SOURCES.json": "0155f92d216c301069587a2954c76d9ccfd4f79523495ce433b64fb0a3b8b4c9",
+      "ARCHIVE-ROUTES.json": "045061d0101441d7cf6294cb4e870be178a9bfb02881f3ecb0c87b473991f855",
+      "CANDIDATE-ROUTES.json": "13a30b9778d8859fbbde9935137b28fd1db72832d74ee1c9667c1a20b8b3ce00",
+      "REFERENCE-FANS.json": "e8ac60c477f5b2dcd010cdaa3a39894748e3b3ae15c93a5b4e98f8ad4f3c6d94"
+    },
+    "ratio": [
+      30000000,
+      2547773
+    ],
+    "groups": 24,
+    "vertices": [
+      1444,
+      268
+    ],
+    "faces": [
+      2648,
+      888,
+      480
+    ],
+    "magic": "RABBVIZ1",
+    "diagnostic": "944f04b8eb701b9b012861606afa980d86cdf64bcd0b17bff84fe155f3e37ecf"
+  },
+  "sh048": {
+    "folder": "sh048-lanner",
+    "studio": "LANNER-STUDIO.json",
+    "candidate": "SH048-candidate.json",
+    "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+    "tree": "68fec574df12ddf74acb14747e0dd6839f478642",
+    "hashes": {
+      "resource.toml": "614a29ae15792706a524deaee382c66318f6f05567a743ee4c2ffb28247215bf",
+      "native-export.json": "e9204ee8e06aefaf52ec0c1d203fec40ea3dd3f9ed9ab505e3186c4fc3ead8ae",
+      "contract.toml": "f8ed0cb8dcbc123a34d9c6718041de1913b6c63c4958adfbe455f1500dcacaaf",
+      "engineering.json": "cc12450d3978c0168bbdf7f0973457d2d2f1c59f3868309d642a991b37f0e64d",
+      "finite-dry-source.json": "12e44a2bac7bf73a44ceda11d4ff4ad07cb0c249bbdcbbfa0b1c98e264ac5e10",
+      "LEGACY-FINITE-DRY.swift.txt": "e90d8bfe7c3c46306c618e043be387a194473196d599f8d1e9680d9f9cde6204",
+      "LEGACY-PHYSICAL-CONTRACT.swift.txt": "2c68d8d51acdd469faa25124bcc19027aec1a8f747eb267da2e84e5a98e3c027",
+      "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766",
+      "l337-patrol-diffuse.rgba": "9699517d12b4fbbb28746e00bed9ee65c19a098d14402b1d5160280c6f6bfc54",
+      "l337-strike-diffuse.rgba": "e56f149228caf90237a652d720ae549768bde1056af3d903dc8a5c243ad26e97",
+      "l337-service-details.rgba": "35edd84f6ce527195dd8a9bcc039521a6efc5aa2333452bbbc30217b8372103d"
+    },
+    "binding": {
+      "FROZEN-SOURCES.json": "aa1da4eaf7f58816bf4f5b5dbf431f5dffa86072405d717df4d129b1e1653a09",
+      "ORIGINAL-OWNERSHIP.json": "ffadcbf087c16b54f922fe3fb1ed8b568cec2034194c56e2f3233f5134dd7f29",
+      "ARCHIVE-SUPPORT-PREFLIGHT.json": "9bfeabfeec3da0d95f79994f94101513e4994cb1227a0a52ee0393325fe9d7a3",
+      "candidate-support.json": "c4531642192b5d589fa3e56d4a441eb1f1990092bddbc296e01cfeb71c10ecc7",
+      "REFERENCE-FANS.json": "a5d99c432b6dd1f9efdced1935dd501478199878177da440a0a776256b25f5d7"
+    },
+    "ratio": [
+      5000000,
+      597893
+    ],
+    "groups": 75,
+    "vertices": [
+      1608,
+      308
+    ],
+    "faces": [
+      2696,
+      936,
+      456
+    ],
+    "partCount": 18,
+    "changed": [
+      0,
+      1,
+      6,
+      9,
+      10,
+      12,
+      13
+    ],
+    "diagnostic": "489a52a30b1c20cb647f6fac4954b395f2b51f4a6567731ba383537b0c32191c",
+    "routes": [
+      571,
+      571,
+      917,
+      917,
+      1015,
+      1015,
+      1028
+    ],
+    "bounds": [
+      682,
+      631,
+      11,
+      11
+    ]
+  },
+  "sh060": {
+    "folder": "sh060-wombat",
+    "studio": "WOMBAT-STUDIO.json",
+    "candidate": "SH060-project-candidate.json",
+    "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+    "tree": "68fec574df12ddf74acb14747e0dd6839f478642",
+    "hashes": {
+      "resource.toml": "f39ef39dab80770695df8108304b0508d547275239b4a40d333d12a083bf2a85",
+      "native-export.json": "f87cdebe2d2dcd819bc47a861bc3ff667a3a6b83009f4da8629b3ce720c8f712",
+      "contract.toml": "7741929f5e69b590c7a0324963e1e45d3b298eb63b4ea4419c1f186fb1684677",
+      "engineering.json": "d6742c676ab342235449d9d8ab423d9a2618767eaafcd1c4f802575aab33ad6e",
+      "finite-dry-source.json": "97cc78030ab1242604e6b18a3b705725e87cfeb20ad1ae3dd4a28a099b54321f",
+      "LEGACY-FINITE-DRY.swift.txt": "08d8e877fe3d1e18f34e65a263052c6879277904ae155a4094c18606c95072f4",
+      "LEGACY-PHYSICAL-CONTRACT.swift.txt": "2c68d8d51acdd469faa25124bcc19027aec1a8f747eb267da2e84e5a98e3c027",
+      "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766",
+      "l337-patrol-diffuse.rgba": "9699517d12b4fbbb28746e00bed9ee65c19a098d14402b1d5160280c6f6bfc54",
+      "l337-strike-diffuse.rgba": "e56f149228caf90237a652d720ae549768bde1056af3d903dc8a5c243ad26e97",
+      "l337-service-details.rgba": "35edd84f6ce527195dd8a9bcc039521a6efc5aa2333452bbbc30217b8372103d"
+    },
+    "binding": {
+      "FROZEN-SOURCES.json": "aacafaccc2d7b9259811fa152ef514df39457bc058bbb348e137752ca2a82fd2",
+      "ORIGINAL-OWNERSHIP.json": "e224806e20761e2eeb17a5c5c30c5ce8397cb5ad98e54f4a4256c8c51040260d",
+      "ARCHIVE-SUPPORT-PREFLIGHT.json": "d332ac97da363acb79f3ff220b754b19684182f9f2ff3a113c90f255c26c6972",
+      "candidate-support.json": "9f0f8f6b7982fae29f7d10f6ec8742f13fa80d63c2a2b8f9978d438828cedd65",
+      "REFERENCE-FANS.json": "121ec763dc8227253c859a607645b3745947ee1ab0aeb75e6f09b753cb36fc61"
+    },
+    "ratio": [
+      23000,
+      1211
+    ],
+    "groups": 62,
+    "vertices": [
+      2112,
+      304
+    ],
+    "faces": [
+      3544,
+      1024,
+      496
+    ],
+    "partCount": 32,
+    "diagnostic": "88060109ac37f96f2cf92ceefea68841d1c56d456e82049fe58b28906940ec8a",
+    "routes": [
+      459,
+      459,
+      513,
+      858,
+      858,
+      2188,
+      2188
+    ],
+    "bounds": [
+      2564,
+      2483,
+      20,
+      20
+    ]
+  },
+  "sh061": {
+    "folder": "sh061-saiga",
+    "studio": "SAIGA-STUDIO.json",
+    "candidate": "SH061-project-candidate.json",
+    "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+    "tree": "68fec574df12ddf74acb14747e0dd6839f478642",
+    "hashes": {
+      "resource.toml": "f3177e424313874098556204aa0be6f62096ee0412bcac9175bcc6a76db9f71d",
+      "native-export.json": "ac825d17ed17bfdec737597211647411b2e96ecd0bbf9788e8b449e0aaf2d312",
+      "contract.toml": "a5b9e65f897bebac9f94ab7ba88c5f38908bf13da7c85c5c3eff5b74ed96a4a4",
+      "engineering.json": "7e94b9a638bcc373da033d68c322706ed0261abf2f10b7544e3bf601c8683ff0",
+      "decimal80-record.json": "7e94b9a638bcc373da033d68c322706ed0261abf2f10b7544e3bf601c8683ff0",
+      "ORIGINAL-OWNERSHIP.json": "00205460ab315a511c3040f992bacbfb5f4b81bec3b97b0279dcb2902c81011d",
+      "SOURCE-COMPONENTS-MAP.json": "14597def726535eaba7de1dfe1d34ac922da23f907b582b945cfa45f59fcd61c",
+      "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766",
+      "l337-patrol-diffuse.rgba": "9699517d12b4fbbb28746e00bed9ee65c19a098d14402b1d5160280c6f6bfc54",
+      "l337-strike-diffuse.rgba": "e56f149228caf90237a652d720ae549768bde1056af3d903dc8a5c243ad26e97",
+      "l337-service-details.rgba": "35edd84f6ce527195dd8a9bcc039521a6efc5aa2333452bbbc30217b8372103d"
+    },
+    "binding": {
+      "REFERENCE-FANS.json": "fb601692968be7a17beff20d315f8cc4d9ad8de05484a24c38c9c4ae7c7c70a7",
+      "FROZEN-SOURCES.json": "7e8b6584654250087aa0e29e2276998fc88be8761a6e4b4213f75ee75cc0b5bd",
+      "ORIGINAL-OWNERSHIP.json": "00205460ab315a511c3040f992bacbfb5f4b81bec3b97b0279dcb2902c81011d",
+      "archive-sector-support.json": "3e68d05695d9d84136766f952c9ce5e1ce1c7e6c057adc89a41e00da5df50505",
+      "candidate-sector-support.json": "2ca57a7d23ecce0edd78fe2d91e5a3da6bc31f0bf7c276817c463451f8a0f56b"
+    },
+    "ratio": [
+      20,
+      1
+    ],
+    "groups": 58,
+    "vertices": [
+      3216,
+      296
+    ],
+    "faces": [
+      5776,
+      1720,
+      512
+    ],
+    "partCount": 28,
+    "diagnostic": "e13756e5b349b4595b1a4852f854998b641e7689febdff2d830739be8f57f546",
+    "routes": [
+      511,
+      515,
+      1499,
+      2245,
+      2245,
+      2256,
+      3129
+    ],
+    "bounds": [
+      4259,
+      2750,
+      12,
+      12
+    ]
+  }
+}

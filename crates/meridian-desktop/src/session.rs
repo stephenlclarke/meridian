@@ -705,7 +705,19 @@ impl Session {
                 ));
             }
             if world.glass_meridian_accepted() {
-                lines.push("VENN COMMISSION | Read both certified clocks at Renas.".into());
+                let clocks = [
+                    meridian_core::ClockLineage::Clinic,
+                    meridian_core::ClockLineage::Freight,
+                ];
+                let count = clocks
+                    .iter()
+                    .filter(|&&clock| world.glass_clock_read(clock))
+                    .count();
+                if let Some(step) = world.glass_next_step() {
+                    lines.push(format!("VENN COMMISSION | {step}"));
+                } else {
+                    lines.push(format!("VENN COMMISSION | {count}/2 Renas clocks read. Hold each selected clock in front for 12 seconds at 250–1,500 m."));
+                }
             }
             if let Some(ledger) = world.practice_ledger_snapshot() {
                 let count = |outcome| {

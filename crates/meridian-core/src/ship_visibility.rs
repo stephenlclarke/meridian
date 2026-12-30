@@ -1,4 +1,4 @@
-//! Front-view clipping for the detailed SH001 and SH025 meshes used in flight.
+//! Front-view clipping for the catalogue and traffic meshes used in flight.
 use crate::docking::{RigidPose, Vec3};
 use std::sync::LazyLock;
 type Triangle = [[f32; 3]; 3];
@@ -37,6 +37,35 @@ pub(crate) fn ship_visible(
     actor: RigidPose,
     viewport: Option<[u32; 2]>,
 ) -> bool {
+    let mesh = if mule { &*SH001 } else { &*SH025 };
+    visible(mesh.iter().copied(), camera, actor, viewport)
+}
+pub fn traffic_visible(
+    id: crate::traffic::NpcId,
+    camera: RigidPose,
+    actor: RigidPose,
+    viewport: [u32; 2],
+) -> bool {
+    let Some(mesh) = id.fleet_triangles() else {
+        return false;
+    };
+    visible(
+        mesh.iter().map(|triangle| {
+            triangle
+                .vertices
+                .map(|p| [p.x as f32, p.y as f32, p.z as f32])
+        }),
+        camera,
+        actor,
+        Some(viewport),
+    )
+}
+fn visible(
+    mut mesh: impl Iterator<Item = Triangle>,
+    camera: RigidPose,
+    actor: RigidPose,
+    viewport: Option<[u32; 2]>,
+) -> bool {
     // Old receipts identify a visible ship but do not store the window aspect.
     // The depth and vertical planes are common to every original front projection.
     let (aspect, planes) = match viewport {
@@ -45,8 +74,7 @@ pub(crate) fn ship_visible(
         None => (1.0, LEGACY_FRONT_PLANES),
     };
     let projection = [aspect, 1.6, 1.0, 20_000.0];
-    let mesh = if mule { &*SH001 } else { &*SH025 };
-    mesh.iter().any(|tri| {
+    mesh.any(|tri| {
         clip_triangle(
             tri.map(|v| {
                 let point =

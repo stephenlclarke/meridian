@@ -328,18 +328,18 @@ impl World {
         ) * f64::from(crate::station::DISTANCE_PER_SPEED_UNIT)
             / 60.0;
         let clear = |p: Vec3, r: f64| segment_distance(origin, end, p) > r + 3.0 + per_step;
-        let npc_radius =
-            data.npc_geometry().player_clearance_radius() + (1.0 + f64::from(elapsed)) * 10.29;
-        if scene
-            .bodies
-            .iter()
-            .any(|b| !clear(b.pose.position, npc_radius))
-        {
+        let travel = (1.0 + f64::from(elapsed)) * 10.29;
+        if scene.bodies.iter().any(|body| {
+            body.id.geometry(data).is_none_or(|hull| {
+                !clear(body.pose.position, hull.player_clearance_radius() + travel)
+            })
+        }) {
             return false;
         }
         // Both ordinary traffic birth sites remain outside the sight corridor
         // even when an actor spawns between two one-second traffic witnesses.
         if matches!(observer.system, SystemId::AVENOR | SystemId::RENAS) {
+            let npc_radius = data.npc_geometry().player_clearance_radius() + travel;
             let Ok(launch) = data.npc_geometry().launch_start() else {
                 return false;
             };

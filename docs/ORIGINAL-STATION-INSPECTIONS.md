@@ -7,7 +7,7 @@ export. Inspection groups follow connected source vertices with 2 cm rounding.
 
 Each source receipt identifies the installed resource, original design, showroom
 archive and the scale used for inspection. Reproduce any row by running
-`python3 tools/prepare_registered_inspection.py integration/sh028-lion-citadel/SOURCE.json --check`
+`cargo run --locked --manifest-path tools/xtask/Cargo.toml -- inspection integration/sh028-lion-citadel/SOURCE.json --check`
 from the repository root.
 
 | ID | Catalogue name | Detailed faces | Installed native faces | Archived native matches installed | Source receipt |

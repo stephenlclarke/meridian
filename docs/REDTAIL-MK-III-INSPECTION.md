@@ -9,7 +9,7 @@ The MBA Studio export matched the checked-in definition except its final line fe
 ## Reproduce
 
 ```sh
-python3 tools/prepare_redtail_mk_iii.py --check
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- inspection sh103 --check
 cargo run --locked -p meridian-hull-tool -- validate \
   integration/sh103-redtail-mk-iii/REDTAIL-STUDIO.json --report /tmp/redtail-report.json
 ```

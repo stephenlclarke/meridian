@@ -91,8 +91,7 @@ impl World {
         (elapsed >= hours * 3600.0).then_some(target)
     }
     pub(in crate::flight) fn try_ark_arrival(&mut self) {
-        if !cfg!(c08_original_ark_pack)
-            || self.c08.leg().arrival.is_some()
+        if self.c08.leg().arrival.is_some()
             || self.c08.leg().motion.departed().is_none()
             || self.state.mode != FlightMode::Flight
             || !self.pulse.alive()

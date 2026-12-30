@@ -201,8 +201,9 @@ impl World {
                 .flat_map(|s| s.actors)
                 .filter(|a| a.phase != crate::traffic::NpcPhase::Complete)
             {
-                if data
-                    .npc_geometry()
+                if actor
+                    .id
+                    .geometry(data)?
                     .player_beam_distance(actor.pose, origin, dir, range)
                     .ok()?
                     .is_some()

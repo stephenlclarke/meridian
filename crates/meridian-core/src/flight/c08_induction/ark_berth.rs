@@ -14,27 +14,37 @@ const MAX_STEPS: usize = 32768;
 const MAX_RUNS: usize = 512;
 const DT: f64 = 1.0 / 60.0;
 #[derive(Debug, Clone, Copy)]
-pub(super) enum BerthingHull {
+pub(in crate::flight) enum BerthingHull {
     Ark,
     Rescue,
+    Clinic(u8),
 }
 impl BerthingHull {
     fn rates(self) -> (f64, f64, f64) {
         match self {
             Self::Ark => (9.2 * 18., 32.7 * 18., 0.76),
+            Self::Clinic(_) => (15.4 * 18., 44.5 * 18., 1.16),
             Self::Rescue => (10.6 * 18., 37.8 * 18., 0.84),
         }
     }
     fn pieces(self) -> Option<&'static [crate::mule::SmoothPiece]> {
         match self {
             Self::Ark => Some(geometry()?.pieces()),
+            Self::Clinic(_) => {
+                static HULL: OnceLock<Option<crate::harrier::HarrierHullSource>> = OnceLock::new();
+                Some(
+                    HULL.get_or_init(|| crate::harrier::HarrierHullSource::bundled().ok())
+                        .as_ref()?
+                        .pieces(),
+                )
+            }
             Self::Rescue => CevilisRole::Launch.pieces(),
         }
     }
 }
 
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Ship {
+pub(in crate::flight) struct Ship {
     y: f64,
     z: f64,
     vy: f64,
@@ -51,7 +61,16 @@ impl Ship {
             pitch: 0.0,
         }
     }
-    fn pose(self) -> RigidPose {
+    fn clinic(ordinal: u8) -> Self {
+        Self {
+            y: -5000.,
+            z: 20000. + if ordinal == 0 { 18. } else { -18. },
+            vy: 0.,
+            vz: 0.,
+            pitch: std::f64::consts::PI,
+        }
+    }
+    pub(in crate::flight) fn pose(self) -> RigidPose {
         let (sin, cos) = self.pitch.sin_cos();
         RigidPose {
             position: Vec3::new(0.0, self.y, self.z),
@@ -64,6 +83,17 @@ impl Ship {
     }
     fn step(self, port: Vec3, from_rest: bool, hull: BerthingHull) -> Self {
         let (accel, speed_limit, pitch_rate) = hull.rates();
+        if matches!(hull, BerthingHull::Clinic(_))
+            && self.pitch == std::f64::consts::PI
+            && self.z < 20150.
+        {
+            let vz = (self.vz + accel * DT).min(30.);
+            return Self {
+                vz,
+                z: self.z + vz * DT,
+                ..self
+            };
+        }
         let depth = self.z - port.z;
         let lateral = self.y - port.y;
         let near = depth <= 1100.0 && lateral.abs() < 80.0;
@@ -72,23 +102,26 @@ impl Ship {
         let goal_pitch = if near { 0.0 } else { dy.atan2(-dz) };
         let pitch = self.pitch + (goal_pitch - self.pitch).clamp(-pitch_rate * DT, pitch_rate * DT);
         let (sin, cos) = pitch.sin_cos();
-        let (want_y, want_z) = if near {
-            let entry = if cos > 0.999 && lateral.abs() < 3.0 {
-                30.0
+        let (want_y, want_z) =
+            if matches!(hull, BerthingHull::Clinic(_)) && (pitch - goal_pitch).abs() > 0.02 {
+                (0., 0.)
+            } else if near {
+                let entry = if cos > 0.999 && lateral.abs() < 3.0 {
+                    30.0
+                } else {
+                    0.0
+                };
+                limited(
+                    dy * 0.8,
+                    (depth.clamp(-10.0, 900.0) - depth) * 0.8 - entry,
+                    80.0,
+                )
             } else {
-                0.0
+                let speed = (2.0 * accel * (dy.hypot(dz) - 10.0).max(0.0))
+                    .sqrt()
+                    .min(speed_limit);
+                (sin * speed, -cos * speed)
             };
-            limited(
-                dy * 0.8,
-                (depth.clamp(-10.0, 900.0) - depth) * 0.8 - entry,
-                80.0,
-            )
-        } else {
-            let speed = (2.0 * accel * (dy.hypot(dz) - 10.0).max(0.0))
-                .sqrt()
-                .min(speed_limit);
-            (sin * speed, -cos * speed)
-        };
         let (vy, vz) = if from_rest {
             (0.0, 0.0)
         } else {
@@ -114,10 +147,12 @@ fn limited(y: f64, z: f64, max: f64) -> (f64, f64) {
 }
 fn centered_port(station: &OriginalStationData, hull: BerthingHull) -> Option<Vec3> {
     static ARK: OnceLock<Option<f64>> = OnceLock::new();
+    static CLINIC: OnceLock<Option<f64>> = OnceLock::new();
     static RESCUE: OnceLock<Option<f64>> = OnceLock::new();
     let cell = match hull {
         BerthingHull::Ark => &ARK,
         BerthingHull::Rescue => &RESCUE,
+        BerthingHull::Clinic(_) => &CLINIC,
     };
     let offset = (*cell.get_or_init(|| {
         let mut values = hull
@@ -143,13 +178,32 @@ pub(in crate::flight) struct Course {
     // Tick ranges are authoritative. The pose cache is reconstructed through the same finite controller.
     runs: Vec<Run>,
     samples: Vec<(u64, Ship)>,
-    pub(super) berth: Option<u64>,
+    pub(in crate::flight) berth: Option<u64>,
 }
 impl Course {
+    pub(in crate::flight) fn clinic_pose(&self, tick: u64, ordinal: u8) -> Option<RigidPose> {
+        if self.berth.is_some_and(|t| t <= tick) {
+            return None;
+        }
+        Some(
+            self.samples
+                .partition_point(|(t, _)| *t <= tick)
+                .checked_sub(1)
+                .map_or_else(|| Ship::clinic(ordinal), |i| self.samples[i].1)
+                .pose(),
+        )
+    }
+    pub(in crate::flight) fn last_step(&self) -> Option<u64> {
+        self.runs.last().map(|r| r.last)
+    }
+
+    pub(in crate::flight) fn moved_after(&self, tick: u64) -> bool {
+        self.runs.last().is_some_and(|r| r.last > tick)
+    }
     pub(in crate::flight) fn empty(&self) -> bool {
         self.runs.is_empty()
     }
-    pub(super) fn pose_at(&self, tick: u64) -> Option<RigidPose> {
+    pub(in crate::flight) fn pose_at(&self, tick: u64) -> Option<RigidPose> {
         if self.berth.is_some_and(|arrival| tick >= arrival) {
             return None;
         }
@@ -171,17 +225,22 @@ impl Course {
         if self.berth.is_some() || tick <= arrival || self.samples.len() >= MAX_STEPS {
             return None;
         }
-        let (previous, before) = self
-            .samples
-            .last()
-            .copied()
-            .unwrap_or((arrival, Ship::exit(speed)));
+        let (previous, before) = self.samples.last().copied().unwrap_or_else(|| {
+            (
+                arrival,
+                if let BerthingHull::Clinic(index) = hull {
+                    Ship::clinic(index)
+                } else {
+                    Ship::exit(speed)
+                },
+            )
+        });
         if tick <= previous || (tick != previous + 1 && self.runs.len() >= MAX_RUNS) {
             return None;
         }
         Some((before, before.step(port, tick != previous + 1, hull)))
     }
-    pub(super) fn accept(&mut self, tick: u64, next: Ship, berth: bool) {
+    pub(in crate::flight) fn accept(&mut self, tick: u64, next: Ship, berth: bool) {
         if let Some(run) = self.runs.last_mut()
             && run.last.checked_add(1) == Some(tick)
         {
@@ -211,7 +270,7 @@ impl Course {
         let speed = w.c08.leg().motion.exit_speed().ok_or(INVALID)?;
         Self::decode_for(r, w, arrival, speed, BerthingHull::Ark)
     }
-    pub(super) fn decode_for(
+    pub(in crate::flight) fn decode_for(
         r: &mut Reader<'_>,
         w: &World,
         arrival: u64,
@@ -317,7 +376,7 @@ impl World {
             self.c08.leg_mut().course.accept(tick, next, berth);
         }
     }
-    pub(super) fn custodian_berth_step(
+    pub(in crate::flight) fn custodian_berth_step(
         &self,
         course: &Course,
         arrival: u64,

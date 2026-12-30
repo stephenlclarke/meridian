@@ -17,7 +17,7 @@
     ],
     "removeChildWorkspaceTable": "The project uses the single root workspace. Both original vendored workspace tables are retained.",
     "hostDependency": "meridian-desktop uses meridian-missions. meridian-core remains independent of the host and Lua.",
-    "verifyMembership": "Run locked Cargo metadata and verify all seven names, root-relative manifests and default members with tools/verify_sources.py.",
+    "verifyMembership": "Run locked Cargo metadata and verify all seven names, root-relative manifests and default members with cargo run --locked --manifest-path tools/xtask/Cargo.toml -- mission verify.",
     "setWorkspaceMemberPatterns": [
       "crates/*"
     ],

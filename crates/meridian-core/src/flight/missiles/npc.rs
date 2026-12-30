@@ -75,13 +75,15 @@ impl World {
         let Some(body) = scene.target(id) else {
             return Ok(None);
         };
-        self.station_data
-            .as_ref()
-            .ok_or(StepError::NonFiniteState)?
-            .npc_geometry()
-            .player_missile_aimpoint(body.pose, origin)
-            .map(Some)
-            .map_err(|_| StepError::NonFiniteState)
+        id.geometry(
+            self.station_data
+                .as_ref()
+                .ok_or(StepError::NonFiniteState)?,
+        )
+        .ok_or(StepError::NonFiniteState)?
+        .player_missile_aimpoint(body.pose, origin)
+        .map(Some)
+        .map_err(|_| StepError::NonFiniteState)
     }
 
     pub fn request_npc_missile_lock(
@@ -396,8 +398,9 @@ impl State {
             .traffic
             .validate_missile_scene(scene, world.state.tick, data)?;
         let target = scene.target(id).ok_or(INVALID)?;
-        let aimpoint = data
-            .npc_geometry()
+        let aimpoint = id
+            .geometry(data)
+            .ok_or(INVALID)?
             .player_missile_aimpoint(target.pose, m.position)
             .map_err(|_| INVALID)?;
         let direction = unit(sub(aimpoint, m.position)).ok_or(INVALID)?;

@@ -14,6 +14,10 @@ pub(super) struct Receipt {
     pub(super) quantity: u16,
 }
 impl StationMarkets {
+    pub(crate) fn transactions_through(&self, revision: u64) -> u64 {
+        self.receipts.partition_point(|r| r.revision <= revision) as u64
+    }
+
     pub(crate) fn first_sale_revision(&self) -> Option<u64> {
         self.receipts.iter().find_map(|receipt| {
             matches!(

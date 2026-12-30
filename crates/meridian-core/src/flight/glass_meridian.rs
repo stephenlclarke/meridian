@@ -4,6 +4,8 @@ use std::sync::{Arc, Weak};
 use super::World;
 use crate::navigation::{DockContext, SystemId};
 use crate::save::{Reader, SaveError, Writer, checksum};
+pub(super) mod case;
+pub mod clocks;
 mod reservations;
 #[cfg(test)]
 mod tests;
@@ -22,6 +24,9 @@ pub(super) struct Permission {
 }
 
 impl Permission {
+    pub(super) fn revision(self) -> u64 {
+        self.account_revision
+    }
     fn original_case(
         dock: DockContext,
         tick: u64,

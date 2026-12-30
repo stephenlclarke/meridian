@@ -7,6 +7,7 @@ use meridian_import::{
 
 const HELP: &str = "meridian-import: pinned original SH025/SH028 offline conversion
 
+meridian-import dhole [--repository OBJECT_DATABASE] (--check REFERENCE_DIR | --output NEW_DIR)
 meridian-import ship --source SH025.toml (--check REFERENCE_DIR | --output NEW_DIR)
 meridian-import station --ship-source SH025.toml --station-source SH028.toml (--check REFERENCE_DIR | --output NEW_DIR)
 meridian-import all --ship-source SH025.toml --station-source SH028.toml (--check REFERENCE_DIR | --output NEW_DIR)
@@ -184,13 +185,34 @@ fn run(options: Options) -> Result<()> {
     Ok(())
 }
 
+fn execute(args: Vec<OsString>) -> Result<()> {
+    if args.first().is_none_or(|v| v != "dhole") {
+        return options(args.into_iter()).and_then(run);
+    }
+    let (repo, mode, path) = match args.as_slice() {
+        [_, mode, path] => (None, mode, path),
+        [_, opt, dir, mode, path] if opt == "--repository" => {
+            (Some(std::path::Path::new(dir)), mode, path)
+        }
+        _ => {
+            return Err(usage(
+                "dhole [--repository DIR] (--check DIR | --output NEW_DIR)",
+            ));
+        }
+    };
+    if mode != "--check" && mode != "--output" {
+        return Err(usage("select --check or --output"));
+    }
+    meridian_import::import_dhole(repo, std::path::Path::new(path), mode == "--check")
+}
+
 fn main() -> ExitCode {
     let arguments: Vec<_> = std::env::args_os().skip(1).collect();
     if arguments.len() == 1 && arguments[0] == "--help" {
         println!("{HELP}");
         return ExitCode::SUCCESS;
     }
-    match options(arguments.into_iter()).and_then(run) {
+    match execute(arguments) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{error}");

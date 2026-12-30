@@ -11,64 +11,21 @@ if [[ $# -gt 1 || "$(uname -s)" != Darwin || "$(uname -m)" != arm64 ]]; then
   exit 2
 fi
 
-# Include the actual bytes of changed tracked and untracked source files.
-# The Git status alone cannot distinguish two edits to an already-dirty file.
-source_fingerprint() {
-  python3 - <<'PYTHON'
-import hashlib
-import os
-from pathlib import Path
-import subprocess
-
-unstaged = subprocess.check_output([
-    "git", "ls-files", "-z", "--modified", "--deleted", "--others", "--exclude-standard",
-])
-staged = subprocess.check_output([
-    "git", "diff", "--cached", "--name-only", "--no-renames", "-z", "HEAD",
-])
-paths = sorted(set((unstaged + staged).split(b"\0")) - {b""})
-digest = hashlib.sha256()
-for name in paths:
-    path = Path(os.fsdecode(name))
-    digest.update(name + b"\0")
-    if path.is_symlink():
-        digest.update(b"link\0" + os.fsencode(os.readlink(path)) + b"\0")
-    elif path.is_file():
-        with path.open("rb") as source:
-            digest.update(b"file\0" + hashlib.file_digest(source, "sha256").digest())
-    elif path.exists():
-        raise ValueError(f"Unsupported Dev source path: {path}")
-    else:
-        digest.update(b"missing\0")
-state = "dirty" if paths else "clean"
-print(f"{state}:{digest.hexdigest()}")
-PYTHON
-}
-
-root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 cd "$root"
-target=$(python3 - "${CARGO_TARGET_DIR:-"$root/target"}" <<'PYTHON'
-from pathlib import Path
-import subprocess
-import sys
-
-target = Path(sys.argv[1]).resolve()
-root = Path.cwd()
-if target == root:
-    sys.exit("The Dev build output directory cannot be the checkout root.")
-if target.is_relative_to(root):
-    relative = target.relative_to(root).as_posix() + "/"
-    ignored = subprocess.run(["git", "check-ignore", "-q", "--no-index", "--", relative], check=False)
-    tracked = subprocess.check_output(["git", "--literal-pathspecs", "ls-files", "-z", "--", relative])
-    if ignored.returncode or tracked:
-        sys.exit("Use an ignored build output directory or one outside the checkout.")
-print(target)
-PYTHON
-)
+toolchain=$(awk -F'"' '/^channel *=/ {print $2}' rust-toolchain.toml)
+# shellcheck source=.github/scripts/macos_toolchain.sh
+source .github/scripts/macos_toolchain.sh
+pin_mac_rust "$toolchain"
+xtarget="$root/tools/xtask/target"
+cargo build --locked --manifest-path tools/xtask/Cargo.toml --target-dir "$xtarget"
+dev_tool() {
+  "$xtarget/debug/xtask" dev "$@"
+}
+target=$(dev_tool target "${CARGO_TARGET_DIR:-"$root/target"}")
 commit=$(git rev-parse HEAD)
-source_before=$(source_fingerprint)
-toolchain=$(python3 -c 'import tomllib; print(tomllib.load(open("rust-toolchain.toml", "rb"))["toolchain"]["channel"])')
-version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
+source_before=$(dev_tool fingerprint)
+version=$(dev_tool version)
 revision=$commit
 if [[ "$source_before" == dirty:* ]]; then
   revision="$revision (local changes SHA-256: ${source_before#dirty:})"
@@ -77,6 +34,19 @@ fi
 architecture=aarch64-apple-darwin
 checkout_key=$(printf '%s' "$root" | /usr/bin/shasum -a 256)
 build_target="$target/meridian-dev-cargo/${checkout_key%% *}"
+# Linked worktrees can disappear between builds. Keep the local dependency
+# cache across clean checkouts, with a separate lock through packaging.
+if [[ -z "${CI:-}" && -z "${CARGO_TARGET_DIR:-}" && "$source_before" == clean:* ]]; then
+  repository=$(git rev-parse --path-format=absolute --git-common-dir)
+  cache_key=$(printf '%s' "$repository" | /usr/bin/shasum -a 256)
+  build_target="$HOME/Library/Caches/Meridian/Dev/${cache_key%% *}/$toolchain/$architecture"
+  (umask 077 && mkdir -p "$build_target")
+  cache_lock="$build_target/.build.lock"
+  if [[ -L "$cache_lock" ]] || ! exec 7>> "$cache_lock" || ! /usr/bin/lockf -s -t 0 7; then
+    printf '%s\n' 'Another local Dev build holds the shared compiler cache.' >&2
+    exit 1
+  fi
+fi
 output="$target/meridian-dev"
 mkdir -p "$output" "$build_target"
 build_lock="$output/.package.lock"
@@ -106,8 +76,8 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$build_target/$architecture/release/meridian-desktop" "$app/Contents/MacOS/meridian-desktop"
 cp crates/meridian-desktop/assets/branding/meridian.icns "$app/Contents/Resources/"
 cp LICENSE "$app/Contents/Resources/"
-python3 -B tools/macos_dev_notices.py "$app/Contents/Resources/Notices"
-source_after=$(source_fingerprint)
+dev_tool notices "$app/Contents/Resources/Notices"
+source_after=$(dev_tool fingerprint)
 if [[ "$(git rev-parse HEAD)" != "$commit" || "$source_after" != "$source_before" ]]; then
   printf '%s\n' 'The source changed during the Dev build. Build again from a steady checkout.' >&2
   exit 1

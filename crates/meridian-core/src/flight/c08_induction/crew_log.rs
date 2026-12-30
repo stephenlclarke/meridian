@@ -1,4 +1,4 @@
-//! Source registration at the original Cevilis main orbital in an earned private career.
+//! Source registration at the original Cevilis main orbital in an earned career.
 use crate::{
     flight::World,
     navigation::SystemId,
@@ -77,8 +77,7 @@ impl Registration {
 
 impl World {
     pub(in crate::flight) fn observe_cevilis_custodian(&mut self) {
-        if !cfg!(c08_original_crew_log_pack)
-            || self.c08.crew_admission.is_some()
+        if self.c08.crew_admission.is_some()
             || self.state.mode != FlightMode::Flight
             || !self.pulse.alive()
             || self.wayfarer_ark_returned_escrow_tenths().is_none()
@@ -239,14 +238,19 @@ impl World {
             Some(CevilisActor {
                 owner,
                 role,
-                present: (role != CevilisRole::Recorder || self.c08.recorder.is_none())
+                present: (role != CevilisRole::Launch || !self.wayfarer_launch_lost())
+                    && (role != CevilisRole::Recorder || self.c08.recorder.is_none())
                     && self
                         .cevilis_actor_pose(role, system, data, self.state.tick)
                         .is_some(),
                 pose: self
                     .cevilis_actor_pose(role, system, data, self.state.tick)
                     .or_else(|| role.pose(data))?,
-                crew: if role == CevilisRole::Launch { 2 } else { 0 },
+                crew: if role == CevilisRole::Launch && !self.wayfarer_launch_lost() {
+                    2
+                } else {
+                    0
+                },
             })
         };
         Some([
@@ -267,13 +271,19 @@ impl World {
         after: RigidPose,
         angle: f64,
     ) -> bool {
-        if self.ark_blocks_motion(system, tick, data, before, after, angle) {
+        if self.glass_blocks_motion(data, before, after, angle)
+            || self.enron_blocks_motion(system, tick, data, before, after, angle)
+            || self.ark_blocks_motion(system, tick, data, before, after, angle)
+        {
             return true;
         }
         if self.c08.crew_admission.is_none_or(|a| tick <= a.tick) {
             return false;
         }
         CevilisRole::ALL.iter().any(|role| {
+            if *role == CevilisRole::Launch && self.launch_lost_before(tick) {
+                return false;
+            }
             if *role == CevilisRole::Recorder && self.c08.recorder.is_some_and(|r| tick > r.tick())
             {
                 return false;

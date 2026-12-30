@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
-PYTHON=${PYTHON:-python}
 
 mkdir -p coverage
+# Build the report reader before LLVM sets the workspace instrumentation flags.
+checker="$PWD/target/native-verifier"
+cargo build --locked --manifest-path tools/xtask/Cargo.toml --target-dir "$checker"
 coverage_env=$(cargo llvm-cov show-env --sh)
 eval "$coverage_env"
 cargo llvm-cov clean --workspace
@@ -11,14 +13,16 @@ cargo build --locked -p meridian-desktop --bin meridian-desktop --example inspec
 target_dir="$CARGO_LLVM_COV_TARGET_DIR"
 [[ "$target_dir" = "$PWD/target" ]]
 cargo build --locked -p meridian-hull-tool
-bash .github/scripts/collect_studio_coverage.sh "$target_dir/debug/meridian-hull-tool"
+if [[ "${COVERAGE_LANE:-full}" == linux ]]; then
+  bash .github/scripts/collect_studio_coverage.sh "$target_dir/debug/meridian-hull-tool"
+fi
 mapfile -t lavapipe < <(dpkg -L mesa-vulkan-drivers | grep -E '/lvp_icd(\.[^.]+)?\.json$')
 [[ "${#lavapipe[@]}" -eq 1 ]]
 [[ -f "${lavapipe[0]}" ]]
 VK_DRIVER_FILES="${lavapipe[0]}" VK_ICD_FILENAMES="${lavapipe[0]}" WINIT_X11_SCALE_FACTOR=1 \
   xvfb-run --auto-servernum --error-file=coverage/xvfb.log \
   --server-args="-screen 0 1600x900x24 -dpi 96 -nolisten tcp -noreset" \
-  "$PYTHON" -B .github/scripts/native_x11_session.py
+  "$checker/debug/xtask" native-x11
 llvm_bin="$(rustc --print target-libdir)/../bin"
 "$llvm_bin/llvm-profdata" merge -sparse coverage/native/desktop-[0-9]*.profraw \
   -o coverage/native/desktop.profdata
@@ -32,7 +36,7 @@ mule_profiles=(coverage/native/desktop-mule-*.profraw)
 "$llvm_bin/llvm-cov" export "$target_dir/debug/meridian-desktop" \
   -instr-profile=coverage/native/mule-desktop.profdata -format=lcov > coverage/native/mule-desktop.lcov
 set -o pipefail
-"$PYTHON" -B -m coverage run --parallel-mode .github/scripts/check_native_coverage.py \
+"$checker/debug/xtask" native-coverage \
   | tee coverage/native/native-line-gates.txt
 cp coverage/native/desktop-*.profraw "$(dirname "$LLVM_PROFILE_FILE")/"
 cargo llvm-cov report --workspace --lcov --output-path coverage/lcov.info

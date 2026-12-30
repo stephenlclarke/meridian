@@ -6,10 +6,20 @@ use super::{
 impl State {
     /// One local physical tick. Inactive systems and docked/paused player time do not simulate
     /// unobserved intersystem journeys. Completed/dead identities remain, with no respawn.
+    #[cfg(test)]
     pub(crate) fn prepare_step(
         &self,
         context: TickContext<'_>,
         markets: &StationMarkets,
+    ) -> Result<(Self, StationMarkets), TrafficError> {
+        self.prepare_local_step(context, markets, &crate::FleetAccess::starting, false)
+    }
+    pub(crate) fn prepare_local_step(
+        &self,
+        context: TickContext<'_>,
+        markets: &StationMarkets,
+        access: &dyn Fn() -> crate::FleetAccess,
+        external_offence: bool,
     ) -> Result<(Self, StationMarkets), TrafficError> {
         let TickContext {
             system,
@@ -24,14 +34,17 @@ impl State {
         let Some(i) = system_index(system).filter(|_| self.enabled) else {
             return Ok((next, market));
         };
-        if protected {
+        if protected
+            || (i == 2 && !external_offence && self.clocks[i] == 0 && !self.seed.is_multiple_of(2))
+        {
             return Ok((next, market));
         }
         next.clocks[i] = next.clocks[i]
             .checked_add(1)
             .ok_or(TrafficError::SequenceExhausted)?;
-        next.birth(&context, &mut market)?;
-        let opening = next.actors;
+        let response = next.dispatch(&context, i, access, external_offence)?;
+        next.birth(&context, &mut market, access)?;
+        let opening = *next.actors;
         for index in 0..MAX_TRAFFIC_ACTORS {
             let Some(actor) = opening[index].filter(|a| a.id.system == system && a.airborne())
             else {
@@ -43,16 +56,16 @@ impl State {
                 &context,
                 &next.shots,
                 next.clocks[i],
-                next.missile_hits.iter().any(|h| h.victim == actor.id),
+                if actor.id.police() {
+                    response.player
+                } else {
+                    next.missile_hits.iter().any(|h| h.victim == actor.id)
+                },
+                response.pirate,
             )?;
             next.actors[index] = Some(actor);
         }
-        resolve_peer_paths(
-            &opening,
-            &mut next.actors,
-            system,
-            data.npc_geometry().player_clearance_radius(),
-        );
+        resolve_peer_paths(&opening, &mut next.actors, system, data);
         for actor in
             next.actors.iter_mut().flatten().filter(|a| {
                 a.id.system == system && a.phase == NpcPhase::Inbound && a.berth.is_some()
@@ -66,7 +79,7 @@ impl State {
             context.player_after,
             world_tick,
             beam_clear,
-            context.player_target,
+            (context.player_target, response),
         )?;
         Ok((next, market))
     }
@@ -78,6 +91,7 @@ fn move_actor(
     shots: &[TrafficBeam],
     local_tick: u64,
     missile_aggression: bool,
+    pirate_offence: bool,
 ) -> Result<Actor, TrafficError> {
     let opening_actor = actor;
     let TickContext {
@@ -91,7 +105,7 @@ fn move_actor(
     actor.resources.advance()?;
     actor.resource_clock = local_tick;
     if !actor.resources.emp_disabled()
-        && actor.id.serial == 1
+        && actor.id.slot() == 1
         && (threat_position(
             actor,
             opening,
@@ -115,9 +129,17 @@ fn move_actor(
             missile_aggression,
         )
     });
+    let mut destinations = *opening;
+    if actor.id.police() && !pirate_offence {
+        for peer in &mut destinations {
+            if peer.is_some_and(|a| a.id.slot() == 2) {
+                *peer = None;
+            }
+        }
+    }
     let (goal, mut speed) = movement_goal(
         actor,
-        opening,
+        &destinations,
         context,
         shots,
         missile_aggression,
@@ -125,13 +147,11 @@ fn move_actor(
     )?;
     let delta = sub(goal, actor.position);
     let desired = delta.x.atan2(delta.z);
-    let error = (desired - actor.yaw)
-        .sin()
-        .atan2((desired - actor.yaw).cos());
+    let error = wrapped_yaw(desired - actor.yaw);
     if error.abs() > 0.25 {
         speed = speed.min(8.0);
     }
-    if !actor.resources.emp_disabled() && actor.id.serial == 1 && actor.phase != NpcPhase::Inbound {
+    if !actor.resources.emp_disabled() && actor.id.slot() == 1 && actor.phase != NpcPhase::Inbound {
         speed = speed.min(length(delta) * 0.65 / (18.0 * 4.0));
     }
     let turn = if actor.resources.emp_disabled() {
@@ -140,7 +160,7 @@ fn move_actor(
         error.clamp(-0.65 / 60.0, 0.65 / 60.0)
     };
     let yaw = actor.yaw + turn;
-    let yaw = yaw.sin().atan2(yaw.cos());
+    let yaw = wrapped_yaw(yaw);
     let rate = 9.1 / 60.0;
     let velocity = if actor.resources.emp_disabled() {
         actor.speed
@@ -158,21 +178,22 @@ fn move_actor(
         yaw,
     );
     let before = actor.pose();
-    let npc = data.npc_geometry();
+    let npc = actor.id.geometry(data).ok_or(TrafficError::InvalidState)?;
     let radius = npc.player_clearance_radius();
     let peers_clear = opening
         .iter()
         .flatten()
         .filter(|b| b.id != actor.id && b.id.system == system && b.solid())
         .all(|b| {
-            segment_distance(before.position, after.position, b.position) > radius * 2.0 + 1.0
+            segment_distance(before.position, after.position, b.position)
+                > radius + b.id.radius(data) + 1.0
         });
     let relative_clear = segment_distance(
         sub(before.position, player_before.position),
         sub(after.position, player_after.position),
         Vec3::new(0.0, 0.0, 0.0),
     ) > radius + data.player_clearance_radius() + 1.0;
-    let entry = actor.id.serial == 1
+    let entry = actor.id.slot() == 1
         && actor.phase == NpcPhase::Inbound
         && npc.crosses_aperture(before, after);
     let station_clear = if entry {
@@ -188,7 +209,10 @@ fn move_actor(
     if peers_clear
         && relative_clear
         && arrival_clear
-        && super::admission::lane_clear(before.position, after.position, context)
+        && ((actor.id.police()
+            && missile_aggression
+            && player_after.position.z >= player_before.position.z)
+            || super::admission::lane_clear(before.position, after.position, context))
         && station_clear
         && celestial_clear(before.position, after.position, radius)
     {
@@ -204,10 +228,15 @@ fn move_actor(
             });
         }
     } else {
+        // A patrol held at the lane boundary can still turn in place.
+        if actor.id.police() && npc.motion_clear(before, pose(before.position, yaw), turn.abs()) {
+            actor.yaw = yaw;
+        }
         actor.speed = 0.0;
     }
     if !actor.resources.emp_disabled() {
-        advance_route(&mut actor);
+        let depth = data.depth(actor.pose());
+        advance_route(&mut actor, depth);
     }
     Ok(actor)
 }
@@ -222,6 +251,11 @@ fn movement_goal(
     let TickContext {
         data, player_after, ..
     } = *context;
+    if actor.id.police() && actor.phase == NpcPhase::Departing && !actor.resources.emp_disabled() {
+        let mut exit = data.port().center();
+        exit.z += super::security::BAY_CLEAR;
+        return Ok((exit, 16.0));
+    }
     let (mut goal, mut speed) = if actor.resources.emp_disabled() {
         (
             add(actor.position, scale(actor.pose().orientation.z, 100000.0)),
@@ -250,22 +284,25 @@ fn movement_goal(
             },
         )
     };
-    let yielding = if actor.resources.emp_disabled() {
+    let yielding = if actor.resources.emp_disabled() || (actor.id.police() && missile_aggression) {
         None
     } else {
         super::admission::yield_goal(actor, goal, context)
     };
     if let Some(detour) = yielding {
         goal = detour;
+        if actor.id.police() {
+            speed = 24.0;
+        }
         speed = speed.min(length(sub(goal, actor.position)) * 0.65 / (18.0 * 4.0));
     } else if !actor.resources.emp_disabled()
-        && actor.id.serial == 2
+        && (actor.id.slot() == 2 || actor.id.police())
         && actor.resources.energy >= 9500
     {
         let target_pose = if player_goal.is_some() {
             Some((player_after, data))
         } else {
-            target(actor, opening).map(|actor| (actor.pose(), data.npc_geometry()))
+            target(actor, opening).and_then(|actor| Some((actor.pose(), actor.id.geometry(data)?)))
         };
         if let Some((target_pose, hull)) = target_pose
             && let Some(point) = hull
@@ -275,13 +312,54 @@ fn movement_goal(
             goal = point;
         }
     }
+    if actor.id.police()
+        && !actor.resources.emp_disabled()
+        && yielding.is_none()
+        && actor.resources.energy >= super::PIRATE_RETREAT_ENERGY
+        && (player_goal.is_some() || target(actor, opening).is_some())
+    {
+        // Break off the axis only after clearing the port. Separate the two
+        // attack lines so neither fighter sits behind the other or the trader.
+        let depth = data.depth(actor.pose());
+        let lead = actor.id.slot() == 3;
+        let range = length(sub(goal, actor.position));
+        if (super::security::BAY_CLEAR..340.0).contains(&depth)
+            && range > 600.0
+            && goal.z > actor.position.z
+        {
+            goal.x = if lead { -320.0 } else { 320.0 };
+            goal.z = data.port().center().z + 480.0;
+            speed = 16.0;
+        } else {
+            let wreck_nearby = opening.iter().flatten().any(|peer| {
+                peer.id.system == actor.id.system
+                    && peer.phase == NpcPhase::Destroyed
+                    && length(sub(peer.position, goal)) < 1500.0
+            });
+            // Leave a clear work area around a wreck. When covering a civilian,
+            // stay outside defensive EMP splash while following the raider.
+            let spacing = match (player_goal.is_some(), lead) {
+                (true, _) if wreck_nearby => 1500.0,
+                (true, true) => 320.0,
+                (true, false) => 500.0,
+                (false, true) => 3000.0,
+                (false, false) => 3500.0,
+            };
+            // Brake within the remaining gap, easing off over the final 1.5 seconds.
+            let gap = (range - spacing).max(0.0);
+            speed = (2.0 * 9.1 * gap / 18.0)
+                .sqrt()
+                .min(gap / (1.5 * 18.0))
+                .min(34.3);
+        }
+    }
     Ok((goal, speed))
 }
 fn resolve_peer_paths(
     opening: &[Option<Actor>; MAX_TRAFFIC_ACTORS],
     actors: &mut [Option<Actor>; MAX_TRAFFIC_ACTORS],
     system: SystemId,
-    radius: f64,
+    data: &super::OriginalStationData,
 ) {
     // Proposed peer paths may cross even when both endpoints clear the opening bodies.
     for a in 0..MAX_TRAFFIC_ACTORS {
@@ -298,7 +376,7 @@ fn resolve_peer_paths(
                     sub(oa.position, ob.position),
                     sub(na.position, nb.position),
                     Vec3::new(0.0, 0.0, 0.0),
-                ) <= radius * 2.0 + 1.0
+                ) <= oa.id.radius(data) + ob.id.radius(data) + 1.0
             {
                 let mut na = na;
                 let mut nb = nb;
@@ -325,7 +403,7 @@ fn intent(
     shots: &[TrafficBeam],
     missile_aggression: bool,
 ) -> (Vec3, f64) {
-    if a.id.serial == 1 {
+    if a.id.slot() == 1 {
         if let Some(threat) = threat_position(a, actors, player, shots, missile_aggression) {
             let away = unit(Vec3::new(
                 a.position.x - threat.x,
@@ -407,8 +485,11 @@ fn threat_position(
         })
         .map(|_| player)
 }
-fn advance_route(a: &mut Actor) {
-    if a.id.serial == 2 {
+fn advance_route(a: &mut Actor, depth: f64) {
+    if a.id.police() && a.phase == NpcPhase::Departing && depth < super::security::BAY_CLEAR {
+        return;
+    }
+    if a.id.slot() != 1 {
         a.phase = if a.resources.energy < super::PIRATE_RETREAT_ENERGY {
             NpcPhase::Retreating
         } else {
@@ -440,13 +521,22 @@ pub(super) fn target(a: Actor, actors: &[Option<Actor>; MAX_TRAFFIC_ACTORS]) -> 
         .filter(|b| {
             b.id != a.id
                 && b.id.system == a.id.system
-                && b.id.serial == 1
+                && ((a.id.slot() == 2 && b.id.slot() == 1 && !b.sold && b.units > 0)
+                    || (a.id.police() && b.id.slot() == 2))
                 && b.airborne()
                 && !b.resources.emp_disabled()
-                && !b.sold
-                && b.units > 0
                 && length(sub(b.position, a.position)) <= 12000.0
         })
         .min_by(|a, b| a.id.serial.cmp(&b.id.serial))
         .copied()
+}
+
+// Keep sine separate from cosine. On macOS an optimised sincos call can
+// shift the NPC heading by a few bits and change a later saved missile ray.
+#[inline(never)]
+fn scalar_sine(angle: f64) -> f64 {
+    angle.sin()
+}
+fn wrapped_yaw(angle: f64) -> f64 {
+    scalar_sine(angle).atan2(angle.cos())
 }

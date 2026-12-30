@@ -51,6 +51,120 @@ fn new_flight(seed: u64) -> World {
     aim_station(&mut world);
     world
 }
+#[test]
+fn station_police_launch_on_damage_and_return_fire_after_continue() {
+    let mut world = new_flight(1401);
+    assert!(
+        world
+            .traffic_snapshot()
+            .unwrap()
+            .actors
+            .iter()
+            .all(|a| a.hull_id != "SH031")
+    );
+    assert!(matches!(
+        shoot(&mut world).contact,
+        PulseContact::StationBlocked { .. }
+    ));
+    let mut world = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+    for _ in 0..1800 {
+        step(&mut world, 1);
+        let scene = world.traffic_snapshot().unwrap();
+        if let Some(ref hit) = scene.last_player_hit {
+            let kite = scene.actors.iter().find(|a| a.id == hit.attacker).unwrap();
+            assert_eq!(kite.hull_id, "SH031");
+            assert_eq!(kite.population, crate::traffic::Population::Police);
+            let cold = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+            assert_eq!(cold.traffic_snapshot(), Some(scene));
+            return;
+        }
+    }
+    panic!(
+        "No response at {:?}, {:?}",
+        world.snapshot().position,
+        world.traffic_snapshot().unwrap().actors
+    );
+}
+#[test]
+fn station_police_accelerate_through_the_bay_before_turning_and_closing() {
+    use crate::traffic::NpcPhase;
+    let mut w = new_flight(1401);
+    let port = w.station_port().unwrap().center();
+    let ship_z = f64::from(w.snapshot().position[2]);
+    assert!(matches!(
+        shoot(&mut w).contact,
+        PulseContact::StationBlocked { .. }
+    ));
+    let mut prior = None;
+    let mut cleared = false;
+    for tick in 1..=420 {
+        step(&mut w, 1);
+        let scene = w.traffic_snapshot().unwrap();
+        let fighter = scene.actors.iter().find(|a| a.hull_id == "SH031").unwrap();
+        let pos = fighter.pose.position;
+        if tick == 1 {
+            assert!(pos.z < port.z && (0.0..0.16).contains(&fighter.speed_units));
+            w = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();
+            assert_eq!(w.traffic_snapshot().as_ref(), Some(&scene));
+        }
+        if fighter.phase == NpcPhase::Departing {
+            assert!(!cleared && scene.last_player_hit.is_none());
+            assert_eq!((pos.x, pos.y), (port.x, port.y));
+            if let Some((z, speed)) = prior {
+                assert!(pos.z > z && fighter.speed_units > speed);
+            }
+            prior = Some((pos.z, fighter.speed_units));
+        } else if !cleared {
+            assert_eq!(fighter.phase, NpcPhase::Hunting);
+            assert!(pos.z > port.z + 100.0 && fighter.speed_units > 10.0);
+            cleared = true;
+        } else if (pos.z - ship_z).hypot(pos.x) < 450.0 && scene.last_player_hit.is_some() {
+            return;
+        }
+    }
+    panic!("Patrol failed to close on the attacker after leaving the bay");
+}
+
+#[test]
+fn defensive_acceptance_adds_one_reinforcement_and_the_pair_survives_reload() {
+    let mut w = World::new_commander(1401).unwrap();
+    let tick = w.snapshot().tick;
+    let review = w
+        .review_defensive(crate::DefensiveAction::Accept, tick)
+        .unwrap();
+    assert!(!w.fleet_access().contains("SH041"));
+    w.prepare_defensive(review, tick).unwrap().commit();
+    assert!(w.fleet_access().contains("SH041") && w.fleet_access().contains("SH030"));
+    launch(&mut w);
+    aim_station(&mut w);
+    assert!(matches!(
+        shoot(&mut w).contact,
+        PulseContact::StationBlocked { .. }
+    ));
+    step(&mut w, 20);
+    assert_eq!(
+        w.traffic_snapshot()
+            .unwrap()
+            .actors
+            .iter()
+            .filter(|a| a.population == crate::traffic::Population::Police)
+            .count(),
+        1
+    );
+    step(&mut w, 70);
+    let scene = w.traffic_snapshot().unwrap();
+    let patrol: Vec<_> = scene
+        .actors
+        .iter()
+        .filter(|a| a.population == crate::traffic::Population::Police)
+        .collect();
+    assert_eq!(patrol.len(), 2);
+    assert_eq!(patrol[0].hull_id, "SH031");
+    assert!(matches!(patrol[1].hull_id, "SH030" | "SH041"));
+    assert_ne!(patrol[0].pose, patrol[1].pose);
+    let cold = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();
+    assert_eq!(cold.traffic_snapshot(), Some(scene));
+}
 fn three_hits(seed: u64) -> World {
     let mut world = World::new_commander(seed).unwrap();
     consent(&mut world);

@@ -69,8 +69,8 @@ impl State {
     ) -> Result<(), SaveError> {
         if !self.enabled {
             return if self.seed == 0
-                && self.clocks == [0; 2]
-                && self.actors == [None; MAX_TRAFFIC_ACTORS]
+                && self.clocks == [0; 3]
+                && *self.actors == [None; MAX_TRAFFIC_ACTORS]
                 && self.shots.is_empty()
                 && self.player_hits.is_empty()
                 && self.missile_hits.is_empty()
@@ -83,7 +83,7 @@ impl State {
         }
         if self.seed != seed
             || seed == 0
-            || u128::from(self.clocks[0]) + u128::from(self.clocks[1]) > u128::from(world_tick)
+            || self.clocks.iter().copied().map(u128::from).sum::<u128>() > u128::from(world_tick)
             || self.receipt_count() > MAX_TRAFFIC_SHOTS
             || self.emp_events.len() > super::emp::MAX_EMP_EVENTS
         {
@@ -111,23 +111,29 @@ impl State {
         world_tick: u64,
         data: &OriginalStationData,
     ) -> Result<(), SaveError> {
-        let si = index / 2;
-        let serial = (index % 2 + 1) as u8;
-        let system = if si == 0 {
-            SystemId::AVENOR
-        } else {
-            SystemId::RENAS
+        let si = system_index(a.id.system).ok_or(INVALID)?;
+        let serial = a.id.slot();
+        let expected = match serial {
+            1 | 2 if si < 2 => si * 2 + usize::from(serial - 1),
+            3 => 4 + si,
+            4 => 7 + si,
+            5..=7 => 10 + si,
+            _ => return Err(INVALID),
         };
-        if a.id
-            != (NpcId {
-                profile: seed,
-                system,
-                serial,
-            })
+        let data = a.id.geometry(data).ok_or(INVALID)?;
+        if !a.id.valid()
+            || a.id.profile != seed
+            || index != expected
             || a.born_world_tick == 0
             || a.born_world_tick > world_tick
             || a.birth_clock > self.clocks[si]
-            || a.birth_clock < if serial == 1 { 480 } else { 900 }
+            || a.birth_clock
+                < match serial {
+                    1 => 480,
+                    2 => 900,
+                    5..=7 => 2700,
+                    _ => 1,
+                }
             || !finite(a.position)
             || [a.position.x, a.position.y, a.position.z]
                 .into_iter()
@@ -139,6 +145,17 @@ impl State {
             || !a.pose().orientation.is_valid_rotation()
         {
             return Err(INVALID);
+        }
+        if a.id.police() && a.phase == NpcPhase::Departing {
+            let start = NpcId::bay_start(data);
+            if a.position.x != start.x
+                || a.position.y != start.y
+                || a.position.z < start.z
+                || a.yaw != 0.0
+                || data.depth(a.pose()) >= super::security::BAY_CLEAR
+            {
+                return Err(INVALID);
+            }
         }
         if a.sold != a.berth.is_some() {
             return Err(INVALID);
@@ -176,7 +193,7 @@ impl State {
         world_tick: u64,
         markets: &StationMarkets,
     ) -> Result<(), SaveError> {
-        let serial = a.id.serial;
+        let serial = a.id.slot();
         let system = a.id.system;
         if serial == 1 {
             let (id, units) = manifest(seed, system);
@@ -203,16 +220,17 @@ impl State {
             {
                 return Err(INVALID);
             }
-        } else if !pirate_present(seed, system)
+        } else if (serial == 2 && !pirate_present(seed, system))
             || a.units != 0
             || a.wallet != 0
             || a.sold
             || a.sold_world_tick.is_some()
             || a.manifest != CommodityId::Minerals
-            || !matches!(
-                a.phase,
-                NpcPhase::Hunting | NpcPhase::Retreating | NpcPhase::Destroyed
-            )
+            || !(a.id.police() && a.phase == NpcPhase::Departing)
+                && !matches!(
+                    a.phase,
+                    NpcPhase::Hunting | NpcPhase::Retreating | NpcPhase::Destroyed
+                )
         {
             return Err(INVALID);
         }
@@ -323,7 +341,7 @@ impl State {
                 b.solid()
                     && b.id.system == a.id.system
                     && length(sub(a.position, b.position))
-                        <= data.player_clearance_radius() * 2.0 + 1.0
+                        <= a.id.radius(data) + b.id.radius(data) + 1.0
             }) {
                 return Err(INVALID);
             }
@@ -362,7 +380,10 @@ impl State {
                 return Err(INVALID);
             }
             prior_world = shot.world_tick;
-            let distance = data
+            let distance = shot
+                .victim
+                .geometry(data)
+                .ok_or(INVALID)?
                 .player_beam_distance(shot.victim_pose, shot.origin, shot.direction, 6000.0)
                 .map_err(|_| INVALID)?
                 .ok_or(INVALID)?;
@@ -395,8 +416,7 @@ impl State {
             match shot.source {
                 BeamSource::Npc(id) => {
                     let index = self.actor_index(id).ok_or(INVALID)?;
-                    if id.serial != 2
-                        || shot.victim.serial != 1
+                    if !matches!((id.slot(), shot.victim.slot()), (2, 1) | (3 | 4, 2))
                         || id.system != shot.victim.system
                         || shot.local_tick < self.actors[index].ok_or(INVALID)?.birth_clock
                         || last_npc[index].is_some_and(|tick: u64| {
@@ -429,12 +449,18 @@ impl State {
         Ok(())
     }
     pub(crate) fn encode(&self, w: &mut Writer) {
-        w.bool(self.enabled);
+        // Preserve the original two clocks and four peer slots until a new actor is needed.
+        let extended = self.enabled
+            && (self.clocks[2] != 0
+                || self.actors[4..].iter().any(Option::is_some)
+                || self.actors.iter().flatten().any(|a| a.id.entry_is_new()));
+        let slots = if extended { MAX_TRAFFIC_ACTORS } else { 4 };
+        w.u8(if extended { 2 } else { u8::from(self.enabled) });
         w.u64(self.seed);
-        for clock in self.clocks {
+        for clock in self.clocks.into_iter().take(if extended { 3 } else { 2 }) {
             w.u64(clock);
         }
-        for a in &self.actors {
+        for a in &self.actors[..slots] {
             w.option(a.as_ref(), |w, a| a.encode(w));
         }
         w.u16(self.shots.len() as u16);
@@ -443,7 +469,7 @@ impl State {
         }
         w.u16(self.player_hits.len() as u16);
         for hit in self.player_hits.iter() {
-            hit.encode(w);
+            hit.encode(w, slots);
         }
         w.u16(self.missile_hits.len() as u16);
         for hit in self.missile_hits.iter() {
@@ -459,10 +485,21 @@ impl State {
         Self::decode_version(r, crate::save::SAVE_VERSION)
     }
     pub(crate) fn decode_version(r: &mut Reader<'_>, version: u16) -> Result<Self, SaveError> {
-        let enabled = r.bool()?;
+        let tag = r.u8()?;
+        if tag > 2 {
+            return Err(INVALID);
+        }
+        let enabled = tag != 0;
+        let slots = if tag == 2 { MAX_TRAFFIC_ACTORS } else { 4 };
         let seed = r.u64()?;
-        let clocks = [r.u64()?, r.u64()?];
-        let actors = r.array(|r| r.option(Actor::decode))?;
+        let clocks = [r.u64()?, r.u64()?, if tag == 2 { r.u64()? } else { 0 }];
+        let mut actors = Box::new([None; MAX_TRAFFIC_ACTORS]);
+        for a in &mut actors[..slots] {
+            *a = r.option(Actor::decode)?;
+        }
+        if tag != 2 && actors.iter().flatten().any(|a| a.id.entry_is_new()) {
+            return Err(INVALID);
+        }
         let count = usize::from(r.u16()?);
         if count > MAX_TRAFFIC_SHOTS {
             return Err(INVALID);
@@ -477,7 +514,7 @@ impl State {
         }
         let mut player_hits = Vec::with_capacity(hits);
         for _ in 0..hits {
-            player_hits.push(NpcPlayerHit::decode(r)?);
+            player_hits.push(NpcPlayerHit::decode(r, slots)?);
         }
         let missile_count = usize::from(r.u16()?);
         if count + hits + missile_count > MAX_TRAFFIC_SHOTS {
@@ -749,7 +786,7 @@ impl TrafficBeam {
 }
 
 impl NpcPlayerHit {
-    fn encode(&self, w: &mut Writer) {
+    fn encode(&self, w: &mut Writer, slots: usize) {
         self.attacker.encode(w);
         for n in [
             self.player_hull,
@@ -764,7 +801,7 @@ impl NpcPlayerHit {
         rigid(w, self.player_pose);
         point(w, self.point);
         w.bool(self.front);
-        for peer in &self.peers {
+        for peer in &self.peers[..slots] {
             w.option(peer.as_ref(), |w, (id, pose)| {
                 id.encode(w);
                 rigid(w, *pose);
@@ -776,7 +813,7 @@ impl NpcPlayerHit {
             rigid(w, *pose);
         }
     }
-    fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
+    fn decode(r: &mut Reader<'_>, slots: usize) -> Result<Self, SaveError> {
         let mut hit = Self {
             attacker: NpcId::decode(r)?,
             player_hull: r.u64()?,
@@ -788,9 +825,12 @@ impl NpcPlayerHit {
             player_pose: read_rigid(r)?,
             point: read_point(r)?,
             front: r.bool()?,
-            peers: r.array(|r| r.option(|r| Ok((NpcId::decode(r)?, read_rigid(r)?))))?,
+            peers: Box::new([None; MAX_TRAFFIC_ACTORS]),
             missiles: Arc::new(Vec::new()),
         };
+        for peer in &mut hit.peers[..slots] {
+            *peer = r.option(|r| Ok((NpcId::decode(r)?, read_rigid(r)?)))?;
+        }
         let count = usize::from(r.u16()?);
         if count > 256 {
             return Err(INVALID);

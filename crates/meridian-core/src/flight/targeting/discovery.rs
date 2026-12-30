@@ -14,14 +14,14 @@ const PERCEPTION_RADIUS: f64 = 6000.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Ship {
-    Peregrine,
+    Traffic(&'static str),
     Mule,
 }
 
 impl Ship {
     fn of(actor: NpcSnapshot) -> Option<Self> {
         match actor.hull_id {
-            "SH025" => Some(Self::Peregrine),
+            hull if actor.admitted_traffic() => Some(Self::Traffic(hull)),
             "SH001" => Some(Self::Mule),
             _ => None,
         }
@@ -58,7 +58,8 @@ impl State {
         w.u8(self.0.len() as u8);
         for observation in &self.0 {
             let kind = match observation.ship {
-                Ship::Peregrine => 25,
+                Ship::Traffic("SH025") => 25,
+                Ship::Traffic(_) => 0, // Exact hull comes from the permanent actor identity.
                 Ship::Mule => 1,
             };
             w.u8(kind
@@ -88,11 +89,6 @@ impl State {
         let mut records = Vec::with_capacity(usize::from(count));
         for _ in 0..count {
             let kind = r.u8()?;
-            let ship = match kind & 0x7f {
-                25 => Ship::Peregrine,
-                1 => Ship::Mule,
-                _ => return Err(INVALID),
-            };
             let viewport = if kind & 0x80 != 0 {
                 if r.u8()? != 0 {
                     return Err(INVALID);
@@ -102,6 +98,14 @@ impl State {
                 None
             };
             let actor = NpcId::decode(r)?;
+            let ship = match kind & 0x7f {
+                25 if actor.hull() == "SH025" => Ship::Traffic("SH025"),
+                1 => Ship::Mule,
+                0 if viewport.is_some() && actor.model_name().is_some() => {
+                    Ship::Traffic(actor.hull())
+                }
+                _ => return Err(INVALID),
+            };
             records.push(Observation {
                 ship,
                 actor,
@@ -153,7 +157,7 @@ impl Observation {
             .historic_renas_mule_collider(system, self.visit)
             .map_err(|_| INVALID)?;
         let actor = match self.ship {
-            Ship::Peregrine => self.scene.target(self.actor).ok_or(INVALID)?.pose,
+            Ship::Traffic(_) => self.scene.target(self.actor).ok_or(INVALID)?.pose,
             Ship::Mule => {
                 let mule = collider.as_ref().ok_or(INVALID)?;
                 if crate::traffic::mule_validation::State::renas_id(owner.owner) != self.actor {
@@ -163,12 +167,21 @@ impl Observation {
             }
         };
         let camera = self.observer.checked_pose_at(tick, world.state)?;
-        if !crate::ship_visibility::ship_visible(
-            self.ship == Ship::Mule,
-            camera,
-            actor,
-            self.viewport,
-        ) {
+        let visible = match self.ship {
+            Ship::Traffic("SH025") | Ship::Mule => crate::ship_visibility::ship_visible(
+                self.ship == Ship::Mule,
+                camera,
+                actor,
+                self.viewport,
+            ),
+            Ship::Traffic(_) => crate::ship_visibility::traffic_visible(
+                self.actor,
+                camera,
+                actor,
+                self.viewport.ok_or(INVALID)?,
+            ),
+        };
+        if !visible {
             return Err(INVALID);
         }
         let origin = camera.position;
@@ -185,7 +198,7 @@ impl Observation {
             None => EnvelopeRayContact::Clear,
         };
         let distance = match self.ship {
-            Ship::Peregrine => {
+            Ship::Traffic(_) => {
                 npc.filter(|contact| {
                     contact.id == self.actor
                         && mule.lower_bound().is_none_or(|d| d > contact.distance)
@@ -297,7 +310,7 @@ impl World {
         let ray = sight_to(player.position, actor.pose.position)?;
         let (_, first, wall) = self.pulse_scene(ray).ok()?;
         let valid = match ship {
-            Ship::Peregrine => matches!(first, PulseContact::Npc { id, .. } if id == actor.id),
+            Ship::Traffic(_) => matches!(first, PulseContact::Npc { id, .. } if id == actor.id),
             Ship::Mule => {
                 let mule = self.active_renas_mule()?;
                 matches!(mule.source().ray_contact(mule.pose(), ray.position, ray.orientation.z, PERCEPTION_RADIUS).ok()?,

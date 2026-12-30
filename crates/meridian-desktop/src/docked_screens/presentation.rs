@@ -135,6 +135,7 @@ fn empty_frame(
 }
 
 pub(crate) enum CommanderDesk {
+    Glass(meridian_core::GlassDesk),
     Standard,
     Survey(meridian_core::SurveyReview),
     Contribution,
@@ -160,6 +161,10 @@ pub(crate) fn commander_frame(
         0,
     );
     let canvas = v.canvas();
+    if let CommanderDesk::Glass(action) = desk {
+        render_commander_review(&mut f, v, action.title(), action.terms(), notice);
+        return f;
+    }
     if matches!(desk, CommanderDesk::Venn) {
         render_venn_review(&mut f, v, canvas);
         return f;
@@ -448,6 +453,15 @@ fn render_commander_details(
 }
 
 fn commander_station_commands(world: &World, berth: Option<DockContext>) -> &'static str {
+    if berth.is_some_and(|dock| dock.system() == SystemId::ENMADAN)
+        && world.review_glass_desk().is_ok()
+    {
+        return if world.wayfarer_induction_offer().is_some() {
+            "W Wayfarer desk | V Sorel audit | L Launch | I Missions | 7 Trade goal"
+        } else {
+            "V Sorel audit | L Launch | I Missions | 7 Trade goal"
+        };
+    }
     if world.review_mutual_contribution().is_some() {
         return "R Cedamar relief (500 CR) | L Launch | I Missions | 7 Trade goal";
     }
@@ -457,6 +471,9 @@ fn commander_station_commands(world: &World, berth: Option<DockContext>) -> &'st
         } else {
             "V Captain Venn | L Launch | I Missions | 7 Trade goal"
         };
+    }
+    if world.wayfarer_induction_offer().is_some() {
+        return "W Wayfarer desk | L Launch | I Missions | 7 Trade goal";
     }
     "L Launch | I Mission details | 7 Trade goal | Ctrl+S Save | Ctrl+R Reload"
 }

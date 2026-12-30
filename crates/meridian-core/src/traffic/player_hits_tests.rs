@@ -72,7 +72,7 @@ fn fire(
         player,
         900,
         &|_, _, _| clear,
-        Some(target),
+        (Some(target), Default::default()),
     ));
 }
 #[test]

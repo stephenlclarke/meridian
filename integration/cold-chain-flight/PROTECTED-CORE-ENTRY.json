@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "cold-chain-flight",
+  "undoBefore": [
+    "xyzzy-maximum-medusa"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/cold-chain-flight/PROTECTED-CORE-INVERSE.json",
+  "base": "3d295ad44eb20bac68c664a2ec678bb6b251ba2d",
+  "sha256": "4bf352fccf707f146c493c8ba1af9913d0ecef3a3ea625fa104d3681c1de9e77",
+  "label": "Cold chain flight"
+}

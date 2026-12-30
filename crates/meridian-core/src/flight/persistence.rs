@@ -14,6 +14,7 @@ use crate::save::{
 };
 use crate::station_services::{SavedServiceSummary, StationMarkets};
 
+const INDUCTION_EXCHANGE: &[u8; 8] = b"MERIND21";
 const INDUCTION_UTILITY: &[u8; 8] = b"MERIND20";
 const INDUCTION_RESCUE_FLIGHT: &[u8; 8] = b"MERIND19";
 const INDUCTION_RESCUE: &[u8; 8] = b"MERIND18";
@@ -33,6 +34,7 @@ const INDUCTION_ARK: &[u8; 8] = b"MERIND05";
 const INDUCTION_KEY: &[u8; 8] = b"MERIND04";
 const INDUCTION_CASSETTE: &[u8; 8] = b"MERIND03";
 const INDUCTION_SAMPLE: &[u8; 8] = b"MERIND02";
+const INDUCTION_DAMAGE: &[u8; 8] = b"MERIND22";
 const INDUCTION_COMMISSION: &[u8; 8] = b"MERIND01";
 
 // Stage order follows the original save prefixes. A later stage contains the earlier records.
@@ -58,11 +60,14 @@ enum InductionStage {
     Rescue,
     RescueFlight,
     Utility,
+    Exchange,
+    Damage,
 }
 
 fn induction_stage(magic: &[u8; 8]) -> Option<InductionStage> {
     Some(match magic {
         INDUCTION_COMMISSION => InductionStage::Commission,
+        INDUCTION_DAMAGE => InductionStage::Damage,
         INDUCTION_SAMPLE => InductionStage::Sample,
         INDUCTION_CASSETTE => InductionStage::Cassette,
         INDUCTION_KEY => InductionStage::SeedKey,
@@ -81,6 +86,7 @@ fn induction_stage(magic: &[u8; 8]) -> Option<InductionStage> {
         INDUCTION_RECORDER => InductionStage::Recorder,
         INDUCTION_RESCUE => InductionStage::Rescue,
         INDUCTION_RESCUE_FLIGHT => InductionStage::RescueFlight,
+        INDUCTION_EXCHANGE => InductionStage::Exchange,
         INDUCTION_UTILITY => InductionStage::Utility,
         _ => return None,
     })
@@ -96,6 +102,8 @@ const BENCH_MAGIC: &[u8; 8] = b"MERC01B1";
 const OBSERVATION_MAGIC: &[u8; 8] = b"MERC01O1";
 const DEPLOYMENT_MAGIC: &[u8; 8] = b"MERC01F1";
 const CHARTER_MAGIC: &[u8; 8] = b"MERC01Q1";
+const CASE_EXTENSION: &[u8; 8] = b"MC01ARC1";
+const CLOCK_EXTENSION: &[u8; 8] = b"MC01CLK2";
 const GLASS_EXTENSION: &[u8; 8] = b"MC010001";
 const WARRANT_EXTENSION: &[u8; 8] = b"MG060001";
 const DISCOVERY_EXTENSION: &[u8; 8] = b"MFLD0001";
@@ -269,7 +277,7 @@ struct SavedLayout<'a> {
     induction: Option<InductionStage>,
     legacy_stop: super::solar::LegacyStop,
     has_discovery: bool,
-    has_glass: bool,
+    glass_tag: Option<[u8; 8]>,
     defensive: Option<[u8; 8]>,
     cut_expected: bool,
     ecm_version: Option<bool>,
@@ -385,7 +393,9 @@ fn decode_saved_layout(
     };
     let has_discovery = first.to_le_bytes() == *DISCOVERY_EXTENSION;
     let fingerprint = if has_discovery { header.u64()? } else { first };
-    let has_glass = fingerprint.to_le_bytes() == *GLASS_EXTENSION;
+    let tag = fingerprint.to_le_bytes();
+    let has_glass = tag == *GLASS_EXTENSION || tag == *CLOCK_EXTENSION || tag == *CASE_EXTENSION;
+    let glass_tag = has_glass.then_some(tag);
     let fingerprint = if has_glass {
         header.u64()?
     } else {
@@ -431,7 +441,7 @@ fn decode_saved_layout(
         induction,
         legacy_stop,
         has_discovery,
-        has_glass,
+        glass_tag,
         defensive: has_defensive.then_some(defensive_tag),
         cut_expected,
         ecm_version,
@@ -505,6 +515,15 @@ fn decode_charter(
 impl World {
     /// The ordinary domains retain their original independent byte ceiling. The
     /// separately bounded solar trailer never participates in per-step admission.
+    fn glass_save_tag(&self) -> &'static [u8; 8] {
+        if self.glass_case.has_evidence() {
+            CASE_EXTENSION
+        } else if self.glass_hits.is_empty() && self.glass_readings.is_empty() {
+            GLASS_EXTENSION
+        } else {
+            CLOCK_EXTENSION
+        }
+    }
     pub(super) fn encoded_current_size(&self) -> Result<usize, SaveError> {
         self.encode_saved_base(
             self.practice,
@@ -853,7 +872,7 @@ impl World {
         self.mining.encode(&mut w);
         self.jump_journal.encode(&mut w);
         self.encode_navigation_extensions(&mut w);
-        self.encode_charter_extensions(&mut w, paired);
+        self.encode_charter_extensions(&mut w, paired)?;
         self.encode_contract_extensions(&mut w)?;
         self.encode_induction(&mut w)?;
         // The checksum remains part of the original fixed ordinary budget.
@@ -863,8 +882,9 @@ impl World {
         Ok(w)
     }
 
-    fn encode_saved_header(&self, w: &mut Writer, paired: bool) {
-        let induction_stage = [
+    fn induction_tag(&self) -> &'static [u8; 8] {
+        [
+            (self.c08.exchange.started(), INDUCTION_EXCHANGE),
             (self.c08.utility.is_some(), INDUCTION_UTILITY),
             (self.c08.rescue_flight.started(), INDUCTION_RESCUE_FLIGHT),
             (self.c08.rescue.is_some(), INDUCTION_RESCUE),
@@ -888,7 +908,14 @@ impl World {
         ]
         .into_iter()
         .find_map(|(present, tag)| present.then_some(tag))
-        .unwrap_or(MAGIC);
+        .unwrap_or(MAGIC)
+    }
+    fn encode_saved_header(&self, w: &mut Writer, paired: bool) {
+        let induction_stage = if self.c08.losses.started() {
+            INDUCTION_DAMAGE
+        } else {
+            self.induction_tag()
+        };
         let primary = charter_tag(&self.charter_inquiry);
         w.bytes.extend(if paired {
             PORTFOLIO_MAGIC
@@ -908,7 +935,7 @@ impl World {
             w.bytes.extend(DISCOVERY_EXTENSION);
         }
         if self.glass_meridian.is_some() {
-            w.bytes.extend(GLASS_EXTENSION);
+            w.bytes.extend(self.glass_save_tag());
         }
         if !self.defensive.is_empty() {
             w.bytes.extend(DEFENSIVE_EXTENSION);
@@ -949,7 +976,7 @@ impl World {
         }
     }
 
-    fn encode_charter_extensions(&self, w: &mut Writer, paired: bool) {
+    fn encode_charter_extensions(&self, w: &mut Writer, paired: bool) -> Result<(), SaveError> {
         if paired {
             w.bytes.extend(PORTFOLIO_MAGIC);
             for case in [&self.charter_inquiry, &self.other_charter] {
@@ -964,8 +991,15 @@ impl World {
             self.discovery.encode(w);
         }
         if let Some(permission) = self.glass_meridian {
-            w.bytes.extend(GLASS_EXTENSION);
+            w.bytes.extend(self.glass_save_tag());
             permission.encode(w);
+            if self.glass_save_tag() != GLASS_EXTENSION {
+                self.glass_hits.encode(w);
+                self.glass_readings.encode(w);
+                if self.glass_case.has_evidence() {
+                    self.glass_case.encode(w)?;
+                }
+            }
         }
         if !self.utility_berths.is_empty() {
             w.bytes.extend(UTILITY_BERTH_EXTENSION);
@@ -979,6 +1013,7 @@ impl World {
             w.bytes.extend(UTILITY_HITS_EXTENSION);
             self.utility_condition.encode(w);
         }
+        Ok(())
     }
 
     fn encode_contract_extensions(&self, w: &mut Writer) -> Result<(), SaveError> {
@@ -1042,6 +1077,10 @@ impl World {
             return Ok(());
         };
         w.bytes.extend(INDUCTION_COMMISSION);
+        if self.c08.losses.started() {
+            w.bytes.extend(self.induction_tag());
+            self.c08.losses.encode(w)?;
+        }
         commission.encode(w);
         if let Some(sample) = self.c08.sample {
             sample.encode(w);
@@ -1052,6 +1091,15 @@ impl World {
         if let Some(key) = self.c08.seed_key {
             key.encode(w);
         }
+        self.encode_ark_history(w)
+    }
+    pub(super) fn archive_ark(&self) -> Result<Vec<u8>, SaveError> {
+        let mut w = Writer::new();
+        w.bytes.extend(self.induction_tag());
+        self.encode_ark_history(&mut w)?;
+        Ok(w.bytes)
+    }
+    fn encode_ark_history(&self, w: &mut Writer) -> Result<(), SaveError> {
         if let Some(ark) = &self.c08.ark {
             ark.encode(w);
         }
@@ -1121,6 +1169,9 @@ impl World {
             self.encode_rescue_journey(w)?;
             if let Some(auth) = self.c08.utility {
                 auth.encode(w);
+                if self.c08.exchange.started() {
+                    self.c08.exchange.encode(w);
+                }
             }
         }
         Ok(())
@@ -1241,6 +1292,10 @@ impl World {
             solar.initialize_legacy_origin(&candidate)?;
             candidate.solar = solar;
         }
+        // Historical fuel at the charter audit includes the restored solar receipts.
+        if candidate.c08.exchange.started() {
+            candidate.c08.exchange.validate(&candidate)?;
+        }
         if layout.base_end + 8 + candidate.ordinary_save_reserve() > MAX_SAVE_BYTES {
             return Err(SaveError::TooLarge);
         }
@@ -1308,6 +1363,9 @@ impl World {
             navigation: Some(navigation),
             contribution: super::mutual_contribution::State::default(),
             navigation_route: None,
+            glass_case: Default::default(),
+            glass_hits: Default::default(),
+            glass_readings: Default::default(),
             survey: None,
             jump_journal: crate::navigation::JumpJournal::default(),
             commander_account: Some(commander_account),
@@ -1414,11 +1472,22 @@ impl World {
             self.discovery = super::targeting::discovery::State::decode(r)?;
             tag = next_tag(r)?;
         }
-        if layout.has_glass {
-            if tag != Some(*GLASS_EXTENSION) {
+        if let Some(glass_tag) = layout.glass_tag {
+            if tag != Some(glass_tag) {
                 return Err(SaveError::InvalidEncoding);
             }
             self.glass_meridian = Some(super::glass_meridian::Permission::decode(r)?);
+            if glass_tag != *GLASS_EXTENSION {
+                self.glass_hits = super::glass_meridian::clocks::impacts::Hits::decode(r)?;
+                *self.glass_readings =
+                    super::glass_meridian::clocks::readings::Readings::decode(r)?;
+                if glass_tag == *CASE_EXTENSION {
+                    *self.glass_case = super::glass_meridian::case::Case::decode(r, self)?;
+                }
+                if *self.glass_save_tag() != glass_tag {
+                    return Err(SaveError::InvalidEncoding);
+                }
+            }
             tag = next_tag(r)?;
         }
         Ok(tag)
@@ -1535,6 +1604,15 @@ impl World {
     ) -> Result<(), SaveError> {
         use super::c08_induction as c08;
 
+        let stage = if stage == InductionStage::Damage {
+            let actual = induction_stage(&r.fixed::<8>()?)
+                .filter(|s| *s >= InductionStage::Ark && *s < InductionStage::Damage)
+                .ok_or(SaveError::InvalidState("C08 damage stage"))?;
+            self.c08.losses = c08::loss::Losses::decode(r)?;
+            actual
+        } else {
+            stage
+        };
         self.c08.commission = Some(c08::Commission::decode(r)?);
         if stage >= InductionStage::Sample {
             self.c08.sample = Some(c08::clinic::Consignment::decode(r)?);
@@ -1545,6 +1623,37 @@ impl World {
         if stage >= InductionStage::SeedKey {
             self.c08.seed_key = Some(c08::clinic::Consignment::decode(r)?);
         }
+        if self.c08.losses.reserve() {
+            let invalid = SaveError::InvalidState("C08 retired ark");
+            let mut active = std::mem::take(&mut self.c08);
+            let mut old = Reader::new(&active.losses.retired);
+            let previous = induction_stage(&old.fixed::<8>()?)
+                .filter(|s| *s >= InductionStage::ArkBody && *s <= InductionStage::Onward)
+                .ok_or(invalid)?;
+            self.c08.seed_key = active.seed_key;
+            self.c08.losses = active.losses.original();
+            self.decode_ark_history(&mut old, previous)?;
+            if !old.finished() || !self.wayfarer_ark_destroyed() {
+                return Err(invalid);
+            }
+            let ark = self.c08.ark.as_ref().ok_or(invalid)?;
+            ark.validate(active.seed_key.ok_or(invalid)?, self)?;
+            self.c08.ark_body.ok_or(invalid)?.validate(ark, self)?;
+            self.validate_active_ark_leg()?;
+            self.validate_induction_hits(true)?;
+            active.losses.refund = self
+                .wayfarer_ark_fuel_purchase()
+                .map_or(10_000, |p| p.escrow_after);
+            self.c08 = active;
+        }
+        self.decode_ark_history(r, stage)
+    }
+    fn decode_ark_history(
+        &mut self,
+        r: &mut Reader<'_>,
+        stage: InductionStage,
+    ) -> Result<(), SaveError> {
+        use super::c08_induction as c08;
         if stage >= InductionStage::Ark {
             self.c08.ark = Some(c08::ark::Registration::decode(r)?);
         }
@@ -1612,6 +1721,9 @@ impl World {
         }
         if stage >= InductionStage::Utility {
             self.c08.utility = Some(c08::utility::Authorization::decode(r, self)?);
+            if stage >= InductionStage::Exchange {
+                self.decode_exchange(r)?;
+            }
         }
         Ok(())
     }
@@ -1667,6 +1779,9 @@ impl World {
         let markets = commerce.markets.ok_or(SaveError::NoCommander)?;
         self.warrant.validate(self)?;
         self.discovery.validate(self)?;
+        self.glass_hits.validate(self)?;
+        self.glass_readings.validate(self)?;
+        self.glass_case.validate(self)?;
         if let Some(permission) = self.glass_meridian {
             permission.validate(self)?;
         }
@@ -1777,7 +1892,8 @@ impl World {
                 + self.extraction.as_ref().map_or(0, |s| s.tonnes())
                 + self.pell_tonnes()
                 + self.isolation_cargo()
-                + self.c08.active_tonnes(),
+                + self.c08.active_tonnes()
+                + self.glass_case.tonnes(),
         )?;
         self.validate_saved_traffic(nav, station, markets, commerce.modular)?;
         if markets
@@ -1867,14 +1983,19 @@ impl World {
                         )
                     })
                     .and_then(|revisions| {
-                        revisions.checked_add(self.c08.mass_events().count() as u64)
+                        revisions.checked_add(
+                            self.c08.account_events().count() as u64
+                                + self.glass_case.account_events().count() as u64,
+                        )
                     })
                     .ok_or(SaveError::SequenceExhausted)?,
                 modular
                     .passenger_totals()
                     .0
                     .checked_add(
-                        self.cold_chain.income()
+                        self.c08.exchange.reward()
+                            + self.glass_case.reward()
+                            + self.cold_chain.income()
                             + self.seeds.income()
                             + self.repair_loop.income()
                             + self.field_relief.income()
@@ -2082,6 +2203,10 @@ impl World {
             return Ok(());
         };
         ark.validate(key, self)?;
+        if self.c08.losses.reserve() {
+            self.validate_replacement()?;
+        }
+        self.validate_induction_hits(false)?;
         if let Some(body) = self.c08.ark_body {
             body.validate(ark, self)?;
             self.validate_active_ark_leg()?;

@@ -9,6 +9,11 @@ use crate::traffic::{self, BeamSource, TrafficContact, TrafficSnapshot};
 impl World {
     pub(super) fn validate_traffic_player_scenes(&self) -> Result<(), crate::save::SaveError> {
         let invalid = crate::save::SaveError::InvalidState("NPC player scene receipt");
+        if !self.traffic.fleet_valid(&self.fleet_access(), |system| {
+            self.combat.station_attacked(system) || self.occupied_salvage.crime_in(system)
+        }) {
+            return Err(invalid);
+        }
         for shot in self.traffic.beam_receipts() {
             match shot.source {
                 BeamSource::Npc(_) if shot.weapon != super::OrdinaryWeapon::FrontPulseLaser => {
@@ -117,7 +122,7 @@ impl World {
         snapshot.verified_crimes = snapshot
             .verified_crimes
             .saturating_add(self.occupied_salvage.crimes());
-        if self.occupied_salvage.crime_in(system) {
+        if self.occupied_salvage.crime_in(system) || self.combat.station_attacked(system) {
             snapshot.police_required_hull = Some("SH031");
         }
         Some(snapshot)
@@ -234,7 +239,7 @@ impl World {
             };
         let (mut traffic, markets) = prepared
             .traffic
-            .prepare_step(
+            .prepare_local_step(
                 traffic::TickContext {
                     system: current.system,
                     data,
@@ -262,6 +267,9 @@ impl World {
                     },
                 },
                 markets,
+                &|| self.fleet_access(),
+                prepared.combat.station_attacked(current.system)
+                    || self.occupied_salvage.crime_in(current.system),
             )
             .map_err(|_| StepError::NonFiniteState)?;
         if traffic.player_hits().len() > self.traffic.player_hits().len() {

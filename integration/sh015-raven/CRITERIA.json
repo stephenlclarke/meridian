@@ -19,12 +19,12 @@
     ]
   },
   "sourceOnly": {
-    "command": "python3 -B tools/prepare_raven.py --check",
+    "command": "cargo run --locked --manifest-path tools/xtask/Cargo.toml -- creator sh015 --check",
     "independent": "python3 -B tools/verify_raven_fit.py",
-    "surfaceAudit": "python3 -B tools/audit_raven_surface.py",
-    "negativeControls": "python3 -B -m unittest discover -s tools -p 'test_raven.py' -v",
+    "surfaceAudit": "cargo run --quiet --locked --release -p meridian-geometry --bin hull-measure -- --audit sh015",
+    "negativeControls": "cargo test --locked --manifest-path tools/xtask/Cargo.toml creator::tests::",
     "checks": "Run all source pins, fixture projection certificates and negative mutations.",
-    "surfaceReplay": "python3 -B -m unittest discover -s tools -p 'test_audit_raven_surface.py' -v"
+    "surfaceReplay": "cargo test --locked --release -p meridian-geometry --bin hull-measure onager::audit::tests::sh015"
   },
   "ownedTests": {
     "core": "cargo test --locked -p meridian-core raven::tests -- --nocapture",
@@ -45,7 +45,7 @@
   "reviewEvidence": {
     "originalContractSpeedUnits": 46,
     "compiledEngineering": "cargo test --locked -p meridian-core sh015_compiled_engineering_and_calibrated_source_match_independent_bits",
-    "sourceContractAndEngineeringWords": "python3 -B -m unittest discover -s tools -p 'test_raven.py' -v",
+    "sourceContractAndEngineeringWords": "cargo test --locked --manifest-path tools/xtask/Cargo.toml creator::tests::",
     "retainedSurfaceBoundsMillimetres": {
       "detailed": [
         864,
@@ -65,7 +65,7 @@
       {
         "directoryVariable": "MERIDIAN_SH015_EVIDENCE_DIR",
         "test": "mule_render::showroom::metal_qualification::metal_raven_same_pose_shimmer",
-        "verifier": "python3 -B tools/verify_goshawk_showroom_evidence.py <evidence-directory>"
+        "verifier": "cargo run --locked --manifest-path tools/xtask/Cargo.toml -- materials shimmer <evidence-directory>"
       },
       {
         "directoryVariable": "MERIDIAN_SH015_MINIMUM_DIR",

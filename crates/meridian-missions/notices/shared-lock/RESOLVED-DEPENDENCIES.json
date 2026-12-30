@@ -4,11 +4,11 @@
   "scope": "All 312 lock entries. 305 third-party packages and 7 workspace members. Target-filtered static reachability excludes development edges and does not measure linked binaries.",
   "binding": {
     "base": "0318a456290ad8b4c8e6b166f53759cb461da934",
-    "lockSHA256": "76936a4fa019a17b5ac8f1f31d9d7f8aa37e86173656378d7b1cdccc6a4577ad",
+    "lockSHA256": "c2fc5ae6288e8e77946ec9a0922abd2fe5ed21fd153843abd88e7a62cf4df555",
     "metadataSHA256": {
-      "aarch64-apple-darwin": "6d4f4cd799d5d489f852825fd2054710c0aa3b63691d1b91d23ed14b40982ba4",
-      "x86_64-unknown-linux-gnu": "200a064238a2f39849a14b175e1e221c87c2e64d719f820beb0e04cb6ab30901",
-      "x86_64-pc-windows-msvc": "480706bd68fdaf523cc96668e2f543bc306c62bcbf6c697ceab3b95499318cc5"
+      "aarch64-apple-darwin": "784e959463795a82b9c25cd8f01c1d759e70e976a8f3b15fbb275c86742f5255",
+      "x86_64-unknown-linux-gnu": "242eb0ac8b7a1454dc7deb1749b34662540557c25e485705286d798c0d86bc37",
+      "x86_64-pc-windows-msvc": "fa9a9f4972398db09f24226eca01fbdc39bc21a40b8f9d83d4312a5ccc531daf"
     }
   },
   "workspaceMembers": [
@@ -31,7 +31,7 @@
       "version": "0.1.0",
       "manifestPath": "crates/meridian-geometry/Cargo.toml",
       "licenseAsPublished": null,
-      "manifestSHA256": "a91f39ddf4c8e27f93a2fbdcd55f4a7342373c62249250f4ad359d94e2f242d4"
+      "manifestSHA256": "8b0a1b39f051a19fe1c40f4b006c536854dedf44fe5922dc07b2e0748010c18b"
     },
     {
       "name": "meridian-hull-tool",

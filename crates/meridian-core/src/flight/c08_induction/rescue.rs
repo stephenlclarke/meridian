@@ -107,6 +107,9 @@ impl World {
     }
     /// The separately budgeted replacement hull has no crew and is not available for flight.
     pub fn wayfarer_cevilis_rescue(&self) -> Option<CevilisRescue> {
+        if self.wayfarer_launch_lost() {
+            return None;
+        }
         Some(CevilisRescue {
             commander: self.commander_id()?.seed(),
             registration_tick: self.c08.crew_log?.tick,

@@ -78,7 +78,7 @@ Hull Studio schema 1 carries detailed face appearance. The original
 native appearance remains in the archive and packed stream.
 
 ```sh
-python3 tools/hull_studio/studio.py --definition integration/sh032-panther-explorer/PANTHER-EXPLORER-STUDIO.json
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- studio --definition integration/sh032-panther-explorer/PANTHER-EXPLORER-STUDIO.json
 ```
 
 The pinned Studio Python loader accepted the exact definition and
@@ -88,7 +88,7 @@ accepted all 36 support groups and all fourteen routes with no
 diagnostics. The exported JSON equals the input except for its final
 line feed. The authoring record preserves that export and the original positive report.
 
-Regenerate with `python3 -B tools/prepare_panther_explorer_studio.py`.
+Regenerate with `cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- early sh032`.
 The optional `--output` selects the canonical definition or an existing-directory JSON path beneath the system temporary directory. The generator refuses redirected destinations and paths outside those locations. `--check` compares an existing permitted file without writing it.
 Add `--check` for byte comparison.
 

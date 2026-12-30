@@ -8,8 +8,18 @@
   "originalNativeSourceSha256": "5d3e7b5da7bee8f62a47aeac58f13064e185d6dc49c842863da82e2a97679fa6",
   "sourceUnits": "metres",
   "metresPerUnit": 1,
-  "detailed": {"vertices": 2172, "faces": 4236, "components": 27},
-  "native": {"vertices": 128, "faces": 224, "components": 8, "faceCap": 512, "archivedOriginal": true},
+  "detailed": {
+    "vertices": 2172,
+    "faces": 4236,
+    "components": 27
+  },
+  "native": {
+    "vertices": 128,
+    "faces": 224,
+    "components": 8,
+    "faceCap": 512,
+    "archivedOriginal": true
+  },
   "supportGroups": 23,
   "roundingMetres": 0.02,
   "originalTextures": {
@@ -17,7 +27,15 @@
     "l337-strike-diffuse": "e56f149228caf90237a652d720ae549768bde1056af3d903dc8a5c243ad26e97",
     "l337-service-details": "35edd84f6ce527195dd8a9bcc039521a6efc5aa2333452bbbc30217b8372103d"
   },
-  "engineering": {"active": null, "authoredDryMassKg": 23775, "finiteDryReferenceOnly": true, "nativeEvidenceQualified": false, "operatingAuthority": false, "loadedState": "UNASSIGNED", "actualCampaignAcquisition": "UNASSIGNED"},
+  "engineering": {
+    "active": null,
+    "authoredDryMassKg": 23775,
+    "finiteDryReferenceOnly": true,
+    "nativeEvidenceQualified": false,
+    "operatingAuthority": false,
+    "loadedState": "UNASSIGNED",
+    "actualCampaignAcquisition": "UNASSIGNED"
+  },
   "rawFiles": {
     "integration/sh041-serval-fighter/SERVAL-STUDIO.json": "23fdf7db799e2a1e0212975cc9a430cec03cf3d89f0a2ff61fe54a1a1f72fa9e",
     "integration/sh041-serval-fighter/CONTACT-WITNESSES.json": "3ec32eb68392507a7824d305d359cbd6599bece46903f94196127c5d100221e8",
@@ -25,42 +43,157 @@
     "integration/sh041-serval-fighter/SURFACE-FIT.json": "896b0959bf3af2e59503a8c75e1205ac10e6789ec5f4c3a87b7696c5c17eccef",
     "integration/sh041-serval-fighter/ORIGINAL-DIFFERENCE.json": "067bd33b54612101a6a8a51611ad43399be61a12adcc9633816d17f93db7acb6",
     "assets/legacy/sh028.physics": "cd54d30cab638f6b33feacf1fa78c9136f8ce346e8cc6133259bfc0472c259d5",
-    "tools/prepare_serval_studio.py": "a74c34643e364289595d3d827b45012cc8f8795612f4aad889ee51a821ac21c0",
-    "tools/measure_serval_surface_fit.py": "5362709020162b2538209109759f024042d65db23f26fb097f7fe50c9c416133",
-    "tools/verify_serval_station.py": "395d8642015656dff0569d2939a40ea93b8f2655cf6fa7ff7c029131f79c9cd3",
-    "tools/verify_serval_studio.py": "b996248bad9633b44029d48599e317fced867a2e4f5a9acac2c2f680b56227a0",
-    "tools/measure_goshawk_surface_fit.py": "5407ef1e5fad41810aa95444ca1338fe33a91e5c9857dcb752b4e4cf2fca6d0b",
-    "tools/import_goshawk_envelope_source.py": "14b530725629ee3eaa5b3fd69f01fe00fe371564a1a52cb398d3969142db977e",
-    "tools/encode_goshawk_visual.py": "9e524e9a32a237d71d212c8b5c34ecf12cde5a8e08885b1d03991b95c278f61c"
+    "crates/meridian-geometry/src/bin/hull-measure/main.rs": "5acd259950b5aa0e955aa8e84c653b98c56679939bd1b1ba028a1f407edcb527",
+    "crates/meridian-geometry/src/bin/hull-measure/original.rs": "db9676182c075e6a8ea433307b2aead1c687d1b2c9df7f71e9ab7076f8ab823a",
+    "crates/meridian-geometry/src/bin/hull-measure/original/air.rs": "856c97ee3376a392c6b0f72ced526fca119fb077607b4f1a3a2dd843179d5973",
+    "crates/meridian-geometry/src/bin/hull-measure/inputs.rs": "6eda9ff9bfeeb1accea650685cca3181333ff7b84520a30064002dc4dd20dac7",
+    "crates/meridian-geometry/src/bin/hull-measure/mesh.rs": "02a573a4c0600d687cab67dbcd48dae25192bcd38d02f7db0b56a7f1b753ea72",
+    "crates/meridian-geometry/src/bin/hull-measure/surface.rs": "e894f0a01ba0fe9c3a2b9c32359870886ac53f0c0dc48a1b51f0b4a203398a33",
+    "crates/meridian-geometry/src/bin/hull-measure/onager/mod.rs": "2b3e5d3a2d3bf7ac3640f7c735f9693a133fd00c136cbbb227392377c5a76d64",
+    "crates/meridian-geometry/src/bin/hull-measure/onager/upper.rs": "55da0a25e830c9661258006e70ed22b20ad4b7d098c25f0d4bfe729510fab3f5",
+    "crates/meridian-geometry/src/bin/hull-measure/onager/search.rs": "d2e783fae4a00d93be63fdc9be1091881153f647db12739b51d9ce4d8fe76328",
+    "crates/meridian-geometry/src/bin/hull-measure/onager/audit.rs": "6439c7d74a94e323880475e810f22e7ddc70bc9878ce9efdd440c5fe37f246c2",
+    "crates/meridian-geometry/src/bin/hull-measure/onager/audit/input.rs": "92553292f9fd081b3ecc3b377fd9bb3ca1390a6e87a3003a3a314325e650d7d4",
+    "crates/meridian-geometry/src/bin/hull-measure/onager/audit/samples.rs": "9ff83da0e71bea6325159fd7fae6b0a30d2e2b177bb495dcfc681d8d75b07e48",
+    "crates/meridian-geometry/src/bin/hull-measure/onager/audit/air.rs": "21e934f0d969b380d6569b87490c7894df03a551b2e714e46fd3048f7d5d7c16",
+    "crates/meridian-geometry/src/bin/hull-measure/onager/audit/air/measure.rs": "7157426292359f73b21f4368e45271d6bea8212695fa4de59f09297a6e45ecbf",
+    "crates/meridian-geometry/src/bin/hull-measure/onager/audit/air/report.rs": "30d8b4b6d218e609fc786bf4d60578a19e0279e9badd17ee35e54ff2db5a2f7b",
+    "crates/meridian-geometry/src/bin/hull-measure/onager/audit/air/certified.rs": "e5c6f7600058e2b737496879b889414e104892bab4e00bf1d154e709fcca351f",
+    "crates/meridian-geometry/src/bin/hull-measure/onager/air/profiles.json": "08432d191c64e587d279a2b2676d981fe488a2232e36518fe07db2504879db4c",
+    "crates/meridian-geometry/src/bin/hull-measure/onager/air/sh041.json": "0e49a1570b3df77753c5d860ccd1c5c97da75e1015cc97025afd952331050d74"
   },
-  "surfaceFitMillimetres": {"detailed": [278,348], "native": [1317,1323], "lowerExposedUpperCompletePieceIncludingBuried": true, "refinementDepth": 8},
-  "sourceDifferenceStrictLowerMillimetres": {"nativeVertexToDetailed": 88, "detailedVertexToNative": 1301},
-  "originalOpeningsNetMillimetres": [79,79,179],
-  "station": {"alignedNetMillimetres": 45138, "offsetStartNetMillimetres": 1159, "nativeLocalVertex": 26, "nativeGlobalVertex": 2198, "sourceStationFace": 482, "pointMetres": [69.9,1.928,136.32], "actorCentreZMetres": 148.82, "realGame": false},
+  "surfaceFitMillimetres": {
+    "detailed": [
+      278,
+      348
+    ],
+    "native": [
+      1317,
+      1323
+    ],
+    "lowerExposedUpperCompletePieceIncludingBuried": true,
+    "refinementDepth": 8
+  },
+  "sourceDifferenceStrictLowerMillimetres": {
+    "nativeVertexToDetailed": 88,
+    "detailedVertexToNative": 1301
+  },
+  "originalOpeningsNetMillimetres": [
+    79,
+    79,
+    179
+  ],
+  "station": {
+    "alignedNetMillimetres": 45138,
+    "offsetStartNetMillimetres": 1159,
+    "nativeLocalVertex": 26,
+    "nativeGlobalVertex": 2198,
+    "sourceStationFace": 482,
+    "pointMetres": [
+      69.9,
+      1.928,
+      136.32
+    ],
+    "actorCentreZMetres": 148.82,
+    "realGame": false
+  },
   "installedStudio": {
-    "host": "StevesM5Pro", "utcDate": "2026-11-19", "signedBundleVerified": true,
+    "host": "StevesM5Pro",
+    "utcDate": "2026-11-19",
+    "signedBundleVerified": true,
     "launcherSha256": "ee1e6e307707a385c7ad24e00cbcce589f5ab0762e31b474720715f62c146f9f",
     "validatorSha256": "8800efb734ca5b8123ae88b1ab06aa62f1e22f37975cd6230f88581f69cf76e7",
-    "export": {"exit": 0, "bytes": 565867, "sha256": "890a515ebbf5e52aa7185eb34e7128b4cd94f41496f9bcb4e7fd6b4273f7afdf"},
-    "positiveReport": {"bytes": 75952, "sha256": "48048e5334873b8bef901025982144e9ba6552babaa5804dbbdd2ca7ef32651b"},
-    "negativeInput": {"bytes": 566153, "sha256": "f9451db6ccb1faaaf9b315569aee725ae8f663a33350038816cc0048ed4cd785"},
-    "negativeReport": {"exit": 1, "bytes": 187761, "sha256": "153f87d0cf4eb2c103f398bfd81903901626febf4b573a9329b6c54af2c08695"},
-    "openingProbesPassed": 3, "solidProbesRefused": 3, "orderedOriginalSourcePointCount": 2300, "byteReplay": true, "gameLaunch": false
+    "export": {
+      "exit": 0,
+      "bytes": 565867,
+      "sha256": "890a515ebbf5e52aa7185eb34e7128b4cd94f41496f9bcb4e7fd6b4273f7afdf"
+    },
+    "positiveReport": {
+      "bytes": 75952,
+      "sha256": "48048e5334873b8bef901025982144e9ba6552babaa5804dbbdd2ca7ef32651b"
+    },
+    "negativeInput": {
+      "bytes": 566153,
+      "sha256": "f9451db6ccb1faaaf9b315569aee725ae8f663a33350038816cc0048ed4cd785"
+    },
+    "negativeReport": {
+      "exit": 1,
+      "bytes": 187761,
+      "sha256": "153f87d0cf4eb2c103f398bfd81903901626febf4b573a9329b6c54af2c08695"
+    },
+    "openingProbesPassed": 3,
+    "solidProbesRefused": 3,
+    "orderedOriginalSourcePointCount": 2300,
+    "byteReplay": true,
+    "gameLaunch": false
   },
-  "measurement": {"host": "SteveMBA", "python": "3.14.3 (assertions enabled)", "numpy": "2.5.5", "scipy": "1.18.1", "trimesh": "5.2.1", "rtree": "1.4.1", "utcStarted": "2026-11-19T19:10:47Z", "utcCompleted": "2026-11-19T19:10:58Z", "surfaceAndDifferenceByteReplay": true, "stationByteReplay": true, "sourceTests": 7, "fitTests": 5},
-  "checkoutProtection": {"expectedRepositoryPins": 29, "rawAssetsAndReports": "-text", "sevenPinnedTools": "text eol=lf", "redirectedOutput": "canonical UTF-8/LF bytes"},
-  "execution": {"source": "python3 -B tools/prepare_serval_studio.py --check", "studio": "python3 -B tools/verify_serval_studio.py --studio <installed> --validator <bundled> --output <new-dir>", "fit": "python3 -B tools/measure_serval_surface_fit.py", "status": "Source and installed Studio acceptance only. Actual game rendering/acquisition/placement independent owned gates."},
+  "measurement": {
+    "host": "SteveMBA",
+    "python": "3.14.3 (assertions enabled)",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "trimesh": "5.2.1",
+    "rtree": "1.4.1",
+    "utcStarted": "2026-11-19T19:10:47Z",
+    "utcCompleted": "2026-11-19T19:10:58Z",
+    "surfaceAndDifferenceByteReplay": true,
+    "stationByteReplay": true,
+    "sourceTests": 7,
+    "fitTests": 5
+  },
+  "checkoutProtection": {
+    "expectedRepositoryPins": 29,
+    "rawAssetsAndReports": "-text",
+    "sevenPinnedTools": "text eol=lf",
+    "redirectedOutput": "canonical UTF-8/LF bytes"
+  },
+  "execution": {
+    "source": "cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- early sh041 --check",
+    "studio": "cargo run --quiet --locked --manifest-path tools/xtask/Cargo.toml -- early sh041 --studio <installed> --validator <bundled> --output <new-dir>",
+    "fit": "cargo run --quiet --locked --release -p meridian-geometry --bin hull-measure -- --air sh041",
+    "status": "Source and installed Studio acceptance only. Actual game rendering/acquisition/placement independent owned gates."
+  },
   "replayPins": {
     "integration/sh041-serval-fighter/CERTIFIED-FIT.json": "492c395fb33ee3fa517e163e11e4baa52db3b36657a38b5d9cb787904224cd2a",
     "integration/sh041-serval-fighter/CERTIFIED-DIFFERENCE.json": "ea9d2e2bcc481cd255d7dba9209bac9f2a9cd36ddd686d975a258a8ef54e496a",
     "integration/sh041-serval-fighter/SUPPORT-FAN.json": "a3e193873aea6d47d79d9285f2de657d3326e2d0214f1680db41d4eb0926204b",
-    "tools/measure_serval_fighter.py": "a2e603bd3c9788297efbdeada6ba953a98ccf012c4953bcf197e187f493e5356",
-    "tools/vulture_mk_i_exact_fit.py": "479b31f8714a198a82c0e2888b8d19efe46c7b4c43a576b83ab84c571ae738c6"
+    "crates/meridian-geometry/src/bin/hull-measure/main.rs": "5acd259950b5aa0e955aa8e84c653b98c56679939bd1b1ba028a1f407edcb527",
+    "crates/meridian-geometry/src/bin/hull-measure/original.rs": "db9676182c075e6a8ea433307b2aead1c687d1b2c9df7f71e9ab7076f8ab823a",
+    "crates/meridian-geometry/src/bin/hull-measure/original/air.rs": "856c97ee3376a392c6b0f72ced526fca119fb077607b4f1a3a2dd843179d5973",
+    "crates/meridian-geometry/src/bin/hull-measure/inputs.rs": "6eda9ff9bfeeb1accea650685cca3181333ff7b84520a30064002dc4dd20dac7",
+    "crates/meridian-geometry/src/bin/hull-measure/mesh.rs": "02a573a4c0600d687cab67dbcd48dae25192bcd38d02f7db0b56a7f1b753ea72",
+    "crates/meridian-geometry/src/bin/hull-measure/surface.rs": "e894f0a01ba0fe9c3a2b9c32359870886ac53f0c0dc48a1b51f0b4a203398a33",
+    "crates/meridian-geometry/src/bin/hull-measure/onager/mod.rs": "2b3e5d3a2d3bf7ac3640f7c735f9693a133fd00c136cbbb227392377c5a76d64",
+    "crates/meridian-geometry/src/bin/hull-measure/onager/upper.rs": "55da0a25e830c9661258006e70ed22b20ad4b7d098c25f0d4bfe729510fab3f5",
+    "crates/meridian-geometry/src/bin/hull-measure/onager/search.rs": "d2e783fae4a00d93be63fdc9be1091881153f647db12739b51d9ce4d8fe76328",
+    "crates/meridian-geometry/src/bin/hull-measure/onager/audit.rs": "6439c7d74a94e323880475e810f22e7ddc70bc9878ce9efdd440c5fe37f246c2",
+    "crates/meridian-geometry/src/bin/hull-measure/onager/audit/input.rs": "92553292f9fd081b3ecc3b377fd9bb3ca1390a6e87a3003a3a314325e650d7d4",
+    "crates/meridian-geometry/src/bin/hull-measure/onager/audit/samples.rs": "9ff83da0e71bea6325159fd7fae6b0a30d2e2b177bb495dcfc681d8d75b07e48",
+    "crates/meridian-geometry/src/bin/hull-measure/onager/audit/air.rs": "21e934f0d969b380d6569b87490c7894df03a551b2e714e46fd3048f7d5d7c16",
+    "crates/meridian-geometry/src/bin/hull-measure/onager/audit/air/measure.rs": "7157426292359f73b21f4368e45271d6bea8212695fa4de59f09297a6e45ecbf",
+    "crates/meridian-geometry/src/bin/hull-measure/onager/audit/air/report.rs": "30d8b4b6d218e609fc786bf4d60578a19e0279e9badd17ee35e54ff2db5a2f7b",
+    "crates/meridian-geometry/src/bin/hull-measure/onager/audit/air/certified.rs": "e5c6f7600058e2b737496879b889414e104892bab4e00bf1d154e709fcca351f",
+    "crates/meridian-geometry/src/bin/hull-measure/onager/air/profiles.json": "08432d191c64e587d279a2b2676d981fe488a2232e36518fe07db2504879db4c",
+    "crates/meridian-geometry/src/bin/hull-measure/onager/air/sh041.json": "0e49a1570b3df77753c5d860ccd1c5c97da75e1015cc97025afd952331050d74",
+    "tools/xtask/src/fleet/aperture.rs": "889e63c7e9d38e2d0ae4fc31d5d12bf41102b347f8571ee265e3257584962841",
+    "tools/xtask/src/fleet/aperture/archive.rs": "d0914145f0714c138285bb98fe19ef35beb8d90627565472bbb8bb40c312f968",
+    "tools/xtask/src/fleet/aperture/pair.rs": "bfa3ecc7c479ba200b609dcbc9ff4dbbf7e4de157a1339ba6a09e73afdb3b041",
+    "tools/xtask/src/fleet/aperture/pair/spec.json": "cb7a467e676fa1a71423966009a1bcab858b2065f72beea6fc0438e74eebd3f3",
+    "tools/xtask/src/fleet/aperture/pair/station.rs": "5fdfbfe05d2710fd0eaa8d59a3af30970117863ee7feed5fcc4afd8c7c48c447",
+    "tools/xtask/src/fleet/aperture/pair/studio.rs": "84065a0496f8dce0cf359de0ed3bbb9f2437b1f197d944a31f96a029b70d7101",
+    "tools/xtask/src/fleet/aperture/pair/tests.rs": "2c6767e3da52e0a3670a9714280b4fa66ab9c404ff99b1a0e515e9104516dd74",
+    "tools/xtask/src/fleet/prepare.rs": "33371324e778f95fd0accf1400b236ea695dc0eda1b79e2f407dbff7a028a97e",
+    "tools/xtask/src/fleet/prepare/early.rs": "f7467cff34d8652a573f46c74bc562188f80618c896063e71c66d67759f5d275",
+    "tools/xtask/src/fleet.rs": "150baccda3971d427a18d2770299c1036cab65e8e36f433a1e01762113bd1507",
+    "tools/xtask/src/fleet/prepare/early/vulture/routes.rs": "06bf47347aefbb51158987c11d0ab857a63f35452188198cf2b2b5e2fb805f70",
+    "tools/xtask/src/fleet/prepare/early/vulture/station.rs": "e037e90de090ce0b4d95fdbe1604dbcbe749275e72df6221790958da104bb73c",
+    "crates/meridian-geometry/src/bin/hull-measure/contact.rs": "a87b3ad43338eb220e3bd4da41c5260d9079496290d916fed6965994cf91d197",
+    "tools/xtask/src/studio/definition.rs": "dd12a81aa2c0aa35dea14ccfc6648200e140bcde35a7c840fb7fb2816eb9ef75"
   },
   "byteReplay": {
     "commands": [
-      "python3 -B tools/measure_serval_fighter.py | cmp - integration/sh041-serval-fighter/CERTIFIED-FIT.json",
-      "python3 -B tools/measure_serval_fighter.py --difference | cmp - integration/sh041-serval-fighter/CERTIFIED-DIFFERENCE.json"
+      "cargo run --quiet --locked --release -p meridian-geometry --bin hull-measure -- --air sh041 --certified-fit | cmp - integration/sh041-serval-fighter/CERTIFIED-FIT.json",
+      "cargo run --quiet --locked --release -p meridian-geometry --bin hull-measure -- --air sh041 --certified-difference | cmp - integration/sh041-serval-fighter/CERTIFIED-DIFFERENCE.json"
     ]
   },
   "runtimeScope": "Stock catalogue inspection and source-bound SH028 contact. Empty dry reference only."

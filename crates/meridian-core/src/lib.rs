@@ -137,6 +137,7 @@ pub mod tamaraw;
 pub mod tapir_mk_ii;
 pub mod tapir_shuttle;
 pub mod traffic;
+pub use flight::FleetAccess;
 pub mod unwritten_route;
 pub mod vulture_mk_i;
 pub mod vulture_raider;
@@ -169,7 +170,8 @@ pub use flight::record_recovery::geometry::Scene as CrewRecorderScene;
 pub use flight::record_recovery::{RecorderAction, RecorderLoss, RecorderReview};
 pub use flight::{
     ArkFuelPurchase, ArkIdentity, ArkManifest, ArkStock, CevilisActor, CevilisRescue, CevilisRole,
-    CustodianFuelPurchase, InductionAction, InductionReview,
+    CharterPolicy, CustodianFuelPurchase, ExchangeAction, InductionAction, InductionReview,
+    Operator,
 };
 pub use flight::{
     CharterApparatus, CharterAssignment, CharterChallenge, CharterDeskReview, CharterInquiryReview,
@@ -213,7 +215,10 @@ pub use flight::{
     PreparedPracticeConfirmation,
 };
 
-pub use flight::GlassMeridianReview;
+pub use flight::{
+    ClockBeacon, ClockId, ClockLineage, GlassBody, GlassDesk, GlassMeridianReview, GlassReview,
+    LedgerRelease,
+};
 pub use flight::{
     CombatIdentity, CombatSnapshot, OrdinaryImpact, OrdinaryTarget, OrdinaryWeapon, PlayerCondition,
 };

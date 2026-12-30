@@ -243,9 +243,12 @@ impl MarkerImpacts {
         Ok(Self(hits))
     }
     pub(in crate::flight) fn energy(&self, ordinal: usize) -> u16 {
+        self.energy_at(ordinal, u64::MAX)
+    }
+    pub(in crate::flight) fn energy_at(&self, ordinal: usize, emission: u64) -> u16 {
         self.0
             .iter()
-            .filter(|h| usize::from(h.marker) == ordinal)
+            .filter(|h| usize::from(h.marker) == ordinal && h.emission <= emission)
             .fold(MARKER_ENERGY, |remaining, h| {
                 remaining.saturating_sub(h.weapon.damage_hundredths())
             })
@@ -399,6 +402,30 @@ impl World {
             .then_some(event.revision)
     }
 
+    pub(in crate::flight) fn outlook_stock_at(
+        &self,
+        tick: u64,
+        visit: u64,
+        emission: u64,
+    ) -> Option<(u64, [u16; 3])> {
+        let event = self.modular.events.iter().rev().find(|e| {
+            e.tick <= tick
+                && e.dock.visit() < visit
+                && matches!(e.action, ModuleAction::OrbitalOutlook(_))
+        })?;
+        let count = self.jump_journal.visit_origin(visit).0;
+        let start = event.dock.visit().checked_sub(event.dock.sequence())?;
+        (event.action == ModuleAction::OrbitalOutlook(PassengerAction::Board)
+            && start.checked_add(1) == Some(count))
+        .then(|| {
+            (
+                event.revision,
+                std::array::from_fn(|ordinal| {
+                    self.modular.outlook.hits.energy_at(ordinal, emission)
+                }),
+            )
+        })
+    }
     pub fn outlook_markers(&self) -> Vec<Marker> {
         let Some(owner) = self.combat_identity() else {
             return Vec::new();

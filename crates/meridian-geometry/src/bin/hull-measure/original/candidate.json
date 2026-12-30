@@ -1,0 +1,535 @@
+{
+  "sh090": {
+    "dir": "sh090-elephant",
+    "targets": [
+      3120,
+      3120,
+      3000
+    ],
+    "fidelity": false,
+    "width": 1,
+    "membership": "source-piece-membership.bin",
+    "ownership": "c1f09fd15e1c40210228f693c34afccbb60908fd0af1071c4b57bf45d9c7d730",
+    "candidate": "26c3849433f3d5fd19e6d77a9a756acdf63a993665d60a210753a012017080d6"
+  },
+  "sh096": {
+    "dir": "sh096-wisent",
+    "targets": [
+      2600,
+      2600,
+      3000
+    ],
+    "fidelity": false,
+    "width": 1,
+    "membership": "source-piece-membership.bin",
+    "ownership": "ef87011c5f46f095e5083b5c19821cfff463b270a8688f86265576f72d3ca6d9",
+    "candidate": "5fcf159d6ef41f66178b1a7fc52d4e762f6b649d1826e03718c80b16e28a93ca"
+  },
+  "sh097": {
+    "dir": "sh097-wisent-mk-ii",
+    "targets": [
+      2600,
+      2600,
+      3000
+    ],
+    "fidelity": false,
+    "width": 1,
+    "membership": "source-piece-membership.bin",
+    "ownership": "40739377a932af8957c18604ce8beb630186be536198f3d1ed952e4a41b3bce0",
+    "candidate": "b16513cb15778ec007d86b95b0cf46862c9849002ea17257c802afe153d7480e"
+  },
+  "sh098": {
+    "dir": "sh098-anoa",
+    "targets": [
+      2600,
+      2600,
+      3000
+    ],
+    "fidelity": true,
+    "width": 2,
+    "membership": "collision-piece-membership.bin",
+    "ownership": "e5c790227927e5891c0d0fbcbc680b7a1dde99c2ac93060b0afa708cf6c792ba",
+    "candidate": "d150c102f20437c477023c9040841a8cc824fd56aa433bf2f25461503d214c81"
+  },
+  "sh105": {
+    "dir": "sh105-tapir-shuttle",
+    "targets": [
+      4750,
+      4750,
+      5000
+    ],
+    "fidelity": true,
+    "width": 2,
+    "membership": "collision-piece-membership.bin",
+    "ownership": "cf07abbc396a3d65644a1f231d467278057b97256ab114e41f4f1c652da85dcb",
+    "candidate": "eddf423a8a217d7866b33812e52124a6be5ae222d3fa7e20058ddded676ec95a"
+  },
+  "sh106": {
+    "dir": "sh106-tapir-mk-ii",
+    "targets": [
+      4750,
+      4750,
+      5000
+    ],
+    "fidelity": true,
+    "width": 2,
+    "membership": "collision-piece-membership.bin",
+    "ownership": "3720ad2f6ffc46ff1673f5649f0980101a33054dc87a8e3b271d5d0a1efc753a",
+    "candidate": "ecda9146a29c24d40b4211715c02a023bb6cf83bfdcd428dc50718330ef5c757"
+  },
+  "sh107": {
+    "dir": "sh107-magpie",
+    "targets": [
+      2000,
+      2800,
+      3300
+    ],
+    "fidelity": true,
+    "width": 1,
+    "membership": "source-piece-membership.bin",
+    "ownership": "c2450de4882a60d21d9c9738721485f71a3e4025a26f50b0d8d2943428f6a0ce",
+    "candidate": "939d1ef87003f2e4f9929d676b3cda6ba05eef50dde23bc8b0418a50156b845a"
+  },
+  "sh127": {
+    "dir": "sh127-gaur-trader",
+    "targets": [
+      2800,
+      3800,
+      4400
+    ],
+    "fidelity": true,
+    "width": 1,
+    "membership": "source-piece-membership.bin",
+    "ownership": "b95d3744b59656680581b45e1a95d00fca682676d2ee953b419d9a532369a5dc",
+    "candidate": "99084b39bc058e1e3d5b9a8e0b0d66790b21df883ec85f7c108d995878851d33"
+  },
+  "sh128": {
+    "dir": "sh128-boar-transport",
+    "targets": [
+      2800,
+      3800,
+      4400
+    ],
+    "fidelity": true,
+    "width": 1,
+    "membership": "source-piece-membership.bin",
+    "ownership": "aff16243e9a5bd78d2ed81a749d90e6449473772138499b8cd1a1356ed316760",
+    "candidate": "2014f28ee53192cb5a0b73113c175c8a744b2da650d7fa8014e01d767dad1359"
+  },
+  "sh136": {
+    "dir": "sh136-falcon-mk-i",
+    "targets": [
+      2800,
+      3800,
+      4400
+    ],
+    "fidelity": true,
+    "width": 1,
+    "membership": "source-piece-membership.bin",
+    "ownership": "bfdbaab06da4a0b1753e11d44b37f4cab49efe5fe94c80264b3a06015f88ab1a",
+    "candidate": "706e1ebe02491156d100e726e6bac1b9fdf00d834ff736d0b94073bfc3aa1dd7"
+  },
+  "sh137": {
+    "dir": "sh137-falcon-mk-ii",
+    "targets": [
+      2800,
+      3800,
+      4400
+    ],
+    "fidelity": true,
+    "width": 1,
+    "membership": "source-piece-membership.bin",
+    "ownership": "e0ac415148b796bb6a518438af613a20bcbc0dcd74037747914387121b760a52",
+    "candidate": "77c69d4d5c77ed1c0e44a75c57401d09eb1dd60d0869c7c9d536cf5d556f5fa2"
+  },
+  "sh138": {
+    "dir": "sh138-falcon-mk-iii",
+    "targets": [
+      2800,
+      3800,
+      4400
+    ],
+    "fidelity": true,
+    "width": 1,
+    "membership": "source-piece-membership.bin",
+    "ownership": "fef8c561e01c3bba9bbbfc006e1400d49d303b1e5d75392e0fc6525432f74e2b",
+    "candidate": "661c86f140ed5d2c7673666bd7d927440818edd766130e03521081c07ae6ba16"
+  },
+  "sh139": {
+    "dir": "sh139-falcon-mk-iv",
+    "targets": [
+      2800,
+      3800,
+      4400
+    ],
+    "fidelity": true,
+    "width": 1,
+    "membership": "source-piece-membership.bin",
+    "ownership": "eee93a9062468b5997d249585faa69ebcf4b6930b8b8278e3fae5f46e479f39e",
+    "candidate": "3476e5bf11e0806c16b0a32e2d70a788cb2d6e23a7598eaac69ce8ff0fbd2953"
+  },
+  "sh142": {
+    "dir": "sh142-buzzard-mk-ii",
+    "targets": [
+      2800,
+      3800,
+      4400
+    ],
+    "fidelity": true,
+    "width": 2,
+    "membership": "source-piece-membership.bin",
+    "ownership": "428f3dcd6fd770ba6f59e08a18edb69c7c62901f967078a839f0dab0a7662cd1",
+    "candidate": "979dfd06089f6fb9b8243c04f3b2e9c2bab40010984887fe43d913af9d311770"
+  },
+  "sh143": {
+    "dir": "sh143-aardvark-miner",
+    "targets": [
+      2800,
+      3800,
+      4400
+    ],
+    "fidelity": true,
+    "width": 1,
+    "membership": "source-piece-membership.bin",
+    "ownership": "3b7357a8207ecba600a003e08758f210b3585b9ca760ec233f2957d071181716",
+    "candidate": "81f7f30dcb6e3a397440abc4b09c0f5d7e7916efa5979c989ed3fce527c28c59"
+  },
+  "sh148": {
+    "dir": "sh148-morepork",
+    "targets": [
+      2800,
+      3800,
+      4400
+    ],
+    "fidelity": true,
+    "width": 1,
+    "membership": "source-piece-membership.bin",
+    "ownership": "7c794227681b584af47792f1ef0ef4b813a299272edf74fbb7f4b99749f175ef",
+    "candidate": "a3fd856206412030c87c2efabf37e8c968556bb1b020980a210c3341ac04c72d"
+  },
+  "sh149": {
+    "dir": "sh149-owlet-mk-ii",
+    "targets": [
+      2800,
+      3800,
+      4400
+    ],
+    "fidelity": true,
+    "width": 1,
+    "membership": "source-piece-membership.bin",
+    "ownership": "616c5035bb39f6ad3eb946d30a12f9db55731322256b04de15c6b7c779240058",
+    "candidate": "0f6c83a3a7878543d5015c2dceff5cf3604c5018a086bad84f50897c35091edd"
+  },
+  "sh150": {
+    "dir": "sh150-reindeer-freighter",
+    "targets": [
+      2800,
+      3800,
+      4400
+    ],
+    "fidelity": true,
+    "width": 1,
+    "membership": "source-piece-membership.bin",
+    "ownership": "272e0f7930db3fa26047b1d92db080e0b0df022e5f2c2d048887784f19c331c4",
+    "candidate": "5ab6621d5749ebf3caf26d4fd08d495ceaa151e845797112db1333eaf7a09862"
+  },
+  "sh151": {
+    "dir": "sh151-lynx-escort",
+    "targets": [
+      2800,
+      3800,
+      4400
+    ],
+    "fidelity": true,
+    "width": 1,
+    "membership": "source-piece-membership.bin",
+    "ownership": "109e3ac78e1a9119f4c3e1ff793408e22eaf3e137902d924028ed082af153b16",
+    "candidate": "5c77f1a76159fbbb35b273d83bb87a3fc85d4449b6c8da4cfcc300f41f67a00e"
+  },
+  "sh152": {
+    "dir": "sh152-osprey-scout",
+    "targets": [
+      2800,
+      3800,
+      4400
+    ],
+    "fidelity": true,
+    "width": 2,
+    "membership": "source-piece-membership.bin",
+    "ownership": "ab47e73342a7d64dd31ad34c6e3f979b52662e1d0795251e0ad88e3d54213f80",
+    "candidate": "ad8bbb09b3b2babfad56b39b34949730da0bb25b7a19419fede6ad87601ddf11"
+  },
+  "sh153": {
+    "dir": "sh153-osprey-strike",
+    "targets": [
+      2800,
+      3800,
+      4400
+    ],
+    "fidelity": true,
+    "width": 2,
+    "membership": "source-piece-membership.bin",
+    "ownership": "066e6397ae5ed1894f05f961d1afd7264b9c8dfcdb9934df19399859d8cc71e4",
+    "candidate": "3d7365ff9d636232791b54fc06dc325864bd3e4a1d28f7d4b58ebf08dd45d664"
+  },
+  "sh154": {
+    "dir": "sh154-osprey-patrol",
+    "targets": [
+      2800,
+      3800,
+      4400
+    ],
+    "fidelity": true,
+    "width": 2,
+    "membership": "source-piece-membership.bin",
+    "ownership": "43ad7ac0637be3af9fecd568f8359c2954ab134eb80be59912f908d7c8216dba",
+    "candidate": "74f00be676107f82a77402c5e8e14fa8387f34baf4d66b11a02833a636071486"
+  },
+  "sh155": {
+    "dir": "sh155-osprey-support",
+    "targets": [
+      2800,
+      3800,
+      4400
+    ],
+    "fidelity": true,
+    "width": 2,
+    "membership": "source-piece-membership.bin",
+    "ownership": "b7286cc9d3164bf00906c2eafa7ca19c62c7f7369ae34070bff399cefe880029",
+    "candidate": "369441cc14157dda44d4cf639a5bb09315c04f627bcc3fd63e914305b54b92eb"
+  },
+  "sh157": {
+    "dir": "sh157-wolf-scout",
+    "targets": [
+      2800,
+      3800,
+      4400
+    ],
+    "fidelity": true,
+    "width": 1,
+    "membership": "source-piece-membership.bin",
+    "ownership": "26ab255379875fe33fd05177a5612ebdfbcfbcb707062d015874431aff4d1ef4",
+    "candidate": "b2a67cc2ad5d85650dfe44d64ca23e1900ca11acce01bb939a8a4da4ba3aadbf"
+  },
+  "sh158": {
+    "dir": "sh158-wolf-mk-i",
+    "targets": [
+      2800,
+      3800,
+      4400
+    ],
+    "fidelity": true,
+    "width": 1,
+    "membership": "source-piece-membership.bin",
+    "ownership": "aa6c9aa1c92e32db8885595f6c3e105011aefb7185af3f468b82c3a49a68335a",
+    "candidate": "de01ea0693038b97fa3c60b31ca0986ff7920f2bae99f491dae7e9e48e1325a5"
+  },
+  "sh159": {
+    "dir": "sh159-wolf-mk-ii",
+    "targets": [
+      2800,
+      3800,
+      4400
+    ],
+    "fidelity": true,
+    "width": 1,
+    "membership": "source-piece-membership.bin",
+    "ownership": "7fc451d006028511315f2fd08bdf8f39074775f9354640c8676561e60dd25cf9",
+    "candidate": "79cdba0a1afb0eb8508639565b449e04c77f0c5112fd25f4de58ef3df882b77b"
+  },
+  "sh160": {
+    "dir": "sh160-wolf-cutter",
+    "targets": [
+      2800,
+      3800,
+      4400
+    ],
+    "fidelity": true,
+    "width": 1,
+    "membership": "source-piece-membership.bin",
+    "ownership": "580c981873eb79531763a9ff56adf31e0bdfe45299f5b559f5cb98d02b634d17",
+    "candidate": "d34c3b2fd901502fa52208123172fa7f687ce11b1d044a4fda847cc5a70ebe1c"
+  },
+  "sh163": {
+    "dir": "sh163-lammergeier",
+    "targets": [
+      2800,
+      3800,
+      4400
+    ],
+    "fidelity": true,
+    "width": 1,
+    "membership": "source-piece-membership.bin",
+    "ownership": "330ae598330573af4a103b054d55d8c3a0206c2a532f4c1fa399ecebf980865e",
+    "candidate": "e938192ca88b97d15f60f770946954d0bcf4ba728783ae39a5803f5ac10db026"
+  },
+  "sh165": {
+    "dir": "sh165-secretarybird",
+    "targets": [
+      2800,
+      3800,
+      4400
+    ],
+    "fidelity": true,
+    "width": 1,
+    "membership": "source-piece-membership.bin",
+    "ownership": "e691a00b2f49ca4a0ef44ef9ba5d423f967eb525e6da196161661e661f63212f",
+    "candidate": "1344c95d03fe3c6d3d5089c19acb5e0d268060b97bddf48f8563509f40342276"
+  },
+  "sh166": {
+    "dir": "sh166-camel-rescue",
+    "targets": [
+      2800,
+      3800,
+      4400
+    ],
+    "fidelity": true,
+    "width": 1,
+    "membership": "source-piece-membership.bin",
+    "ownership": "75d9262874760d662d35d0d1f69c5911be35e66a9cdf3967a15c6b4d98def806",
+    "candidate": "59cea679423096b0b98154afd1202a0f5f36e28ba57e222520ab2a7d178878fb"
+  },
+  "sh167": {
+    "dir": "sh167-secretarybird-survey",
+    "targets": [
+      2800,
+      3800,
+      4400
+    ],
+    "fidelity": true,
+    "width": 1,
+    "membership": "source-piece-membership.bin",
+    "ownership": "530b287994e3801e434a2bb1b67c6b0a4178382f061837ae4f69f6f1c2e8d891",
+    "candidate": "17ddad6a2ccb529dbc78db51b9b34b49934bb6f49ecb4275a275a990b42f049e"
+  },
+  "sh168": {
+    "dir": "sh168-armadillo-miner",
+    "targets": [
+      2800,
+      3800,
+      4400
+    ],
+    "fidelity": true,
+    "width": 2,
+    "membership": "source-piece-membership.bin",
+    "ownership": "cbf5207153b62975bd96aeafbafddb1ee03663f155c3fa4ce4241d6a7f29a81d",
+    "candidate": "024f58acb0151fbb9813148bdad5848635f863f2fb80dba2dc2204efed610a5f"
+  },
+  "sh169": {
+    "dir": "sh169-caracara-mk-i",
+    "targets": [
+      2800,
+      3800,
+      4400
+    ],
+    "fidelity": true,
+    "width": 2,
+    "membership": "source-piece-membership.bin",
+    "ownership": "d2a82a8c5a9ff54e8e8691da2e058f0f03d6e66d207f5d0ce854853c5240aad8",
+    "candidate": "1267caabaad060f4fa7b55c6da62d12d46a7afe5820de93c3e43e9c4520bf222"
+  },
+  "sh170": {
+    "dir": "sh170-caracara-mk-ii",
+    "targets": [
+      2800,
+      3800,
+      4400
+    ],
+    "fidelity": true,
+    "width": 2,
+    "membership": "source-piece-membership.bin",
+    "ownership": "3b56c9fb40c75f5adbaef38f793819d61d6c589abbab0e34f39d9071d4e45d77",
+    "candidate": "604f50fc337e414319b90f28ee22f7568e47dd88645bf01e795231036d508524"
+  },
+  "sh086": {
+    "dir": "sh086-alpaca",
+    "targets": [
+      2600,
+      2800,
+      3000
+    ],
+    "fidelity": false,
+    "width": 2,
+    "membership": "collision-piece-membership.bin",
+    "ownership": "13f19c3b39a7bb01f492c4509f58d4dff839f81f6146732a71120f73aaaeecff",
+    "candidate": "62baebb7eab59e34d554ec2be120008ba8c45d90cded4085abc79c18211ab3a8"
+  },
+  "sh087": {
+    "dir": "sh087-elk",
+    "targets": [
+      2600,
+      2600,
+      3000
+    ],
+    "fidelity": false,
+    "width": 1,
+    "membership": "source-piece-membership.bin",
+    "ownership": "457f64c0b7a70516e1269978b34a2e597bfcd474ee032b54a8dcf5a3b3f759b3",
+    "candidate": "6bb7fdd05c783fb7522e9bcec29132e04f1c51dc5ec7922006a1e65af3c4ae92"
+  },
+  "sh088": {
+    "dir": "sh088-springbok-starliner",
+    "targets": [
+      2600,
+      2840,
+      3000
+    ],
+    "fidelity": false,
+    "width": 2,
+    "membership": "collision-piece-membership.bin",
+    "ownership": "7d670474398ce0a9d7b1401f4bb46c502cdd418e1c3208b7f97556ca8a539904",
+    "candidate": "5e4dc38ce8569065b04e59be6333bf4e36817b530ebe7eababf6a3a78c699359"
+  },
+  "sh089": {
+    "dir": "sh089-antelope",
+    "targets": [
+      2600,
+      2840,
+      3000
+    ],
+    "fidelity": false,
+    "width": 2,
+    "membership": "collision-piece-membership.bin",
+    "ownership": "2b826987358e1d15e45b30915c76ae6d826c1d20f2fbe1a5e3ce0f2ea256581b",
+    "candidate": "5f729016e436c3b78571dbd677b326ba3e1877850abfb8ac5c432cb7ef54e156"
+  },
+  "sh092": {
+    "dir": "sh092-aurochs",
+    "targets": [
+      2600,
+      2600,
+      3000
+    ],
+    "fidelity": false,
+    "width": 1,
+    "membership": "source-piece-membership.bin",
+    "ownership": "0ec0447fe2ebee2a6e07623527d15149a7c4f5cd40818becccc7292a1429fc9a",
+    "candidate": "45edabcc0317e11a8b5e46176136e790536877ccdcd8ae0037fca6c9bf0cd256"
+  },
+  "sh094": {
+    "dir": "sh094-shikra",
+    "targets": [
+      2600,
+      2600,
+      3000
+    ],
+    "fidelity": true,
+    "width": 1,
+    "membership": "source-piece-membership.bin",
+    "ownership": "994a952631b79d91f284e7e2561555265c779f2f87c275f8f57fa19821b81b80",
+    "candidate": "f2e7df5acfd78cf223e6815dd71924630b1639a0531add97ca9cd84f68209706"
+  },
+  "sh095": {
+    "dir": "sh095-shikra-interdictor",
+    "targets": [
+      2600,
+      2600,
+      3000
+    ],
+    "fidelity": true,
+    "width": 1,
+    "membership": "source-piece-membership.bin",
+    "ownership": "76417085eb93689dd57337e32f531b5822a592500cc8bfbe7e1b72317333f174",
+    "candidate": "b496fb7e68fc80bc82e8d3a5cea433b86f0bf890877b38674149a85d75ac6e5b"
+  }
+}

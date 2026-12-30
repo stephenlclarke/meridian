@@ -48,7 +48,7 @@ Hosts must apply public `MAX_FLIGHT_PUBLICATION_BYTES` to both bounded reads and
 
 The immutable reference is L337 commit `a11fe16924d87d06021816f9037952afcbac08db`, tree `68fec574df12ddf74acb14747e0dd6839f478642`. `SOURCE.json` identifies the exact evaluator, C sandbox/allocator, value codec, pack/digest, event/controller/persistence and native-bridge references. Product content comes from the Researcher's sealed `17c88a81b5446ca512cc8b4167995b27b480dc91` packet. No human working checkout or live profile was read. Original notices are retained; no predecessor bitmap/mesh/font asset is introduced.
 
-`make -C crates/meridian-missions source-check` verifies the frozen corpus, source patch, retained notices and JSON/TOML without executing Lua or a compiler. `tools/verify_sources.py --reference /path/to/immutable/object/database` additionally authenticates all 18 original source blobs. `fmt-check` checks maintained Rust formatting. These checks do not turn authored runtime tests into passes.
+`make -C crates/meridian-missions source-check` verifies the frozen corpus, source patch, retained notices and JSON/TOML without executing Lua. `cargo run --locked --manifest-path tools/xtask/Cargo.toml -- mission verify --reference /path/to/immutable/object/database` additionally authenticates all 18 original source blobs. `fmt-check` checks maintained Rust formatting. These checks do not turn authored runtime tests into passes.
 
 The selected safe embedding is [mlua 0.12.2](https://docs.rs/mlua/0.12.2/mlua/struct.Lua.html), with Lua 5.5 and vendored-source features only. Official registry archives, manifests, checksums, licenses and the actual APIs were inspected. `VENDOR.json` and `vendor/meridian.patch` retain the exact upstream-to-dependency changes. All application/controller Rust forbids unsafe code. Existing third-party FFI/VM internals remain in the explicitly identified dependencies; no new unsafe block, pointer dereference or FFI operation was authored.
 
@@ -56,7 +56,7 @@ The small mlua dependency patch preserves the separate cumulative-request budget
 
 ## Serial integration and execution
 
-The workspace selects `crates/*` and excludes the vendored `mlua` and `mlua-sys` workspace roots. The default selection covers `meridian-core`, `meridian-desktop`, `meridian-geometry`, `meridian-hull-tool`, `meridian-import`, `meridian-mission-content` and `meridian-missions`. Use `cargo metadata --locked --no-deps --format-version 1` and pass its output to `tools/verify_sources.py --workspace-metadata` to check those paths and members.
+The workspace selects `crates/*` and excludes the vendored `mlua` and `mlua-sys` workspace roots. The default selection covers `meridian-core`, `meridian-desktop`, `meridian-geometry`, `meridian-hull-tool`, `meridian-import`, `meridian-mission-content` and `meridian-missions`. Use `cargo metadata --locked --no-deps --format-version 1` and pass its output to `cargo run --locked --manifest-path tools/xtask/Cargo.toml -- mission verify --workspace-metadata` to check those paths and members.
 
 Run `make fmt-check` at the root. Local and hosted formatting use the default workspace members and preserve the upstream byte evidence in the vendor directories. The maintained dependency patches stay in review, tests and coverage.
 

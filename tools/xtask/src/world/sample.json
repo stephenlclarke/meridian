@@ -1,0 +1,404 @@
+{
+  "equipment": {
+    "raw": {
+      "authoring": "version = \"l337-world-1\"\n[[equipment]]\nid = \"cargo-bay\"\nname = \"Large Cargo Bay\"\npriceCR = 2800.0\ntechnology = 4\n",
+      "worlds": "{\"version\": \"l337-world-1\", \"systems\": [{\"key\": \"G01-S007\", \"galaxy\": 0, \"system\": 7, \"name\": \"Avenor\", \"technology\": 12}, {\"key\": \"G01-S185\", \"galaxy\": 0, \"system\": 185, \"name\": \"Renas\", \"technology\": 13}, {\"key\": \"G01-S091\", \"galaxy\": 0, \"system\": 91, \"name\": \"Lareria\", \"technology\": 14}@systems@]}",
+      "ship": "id=\"SH025\"\n[game]\ncargo=92\ncargoExpansion=35\n[[profiles]]\ngroup=\"project-refit-v1\"\n[[profiles.fields]]\nkey=\"cargo_expansion_tonnes\"\nnumber=35\n[[profiles.fields]]\nkey=\"equipment_capacity_units\"\nnumber=24\n",
+      "r3": "id=\"SH025\"\nschema=\"l337.fleet-design/2\"\ndecisionStatus=\"source schema fixture, not gameplay acceptance\"\n[performance]\ncargoTonnes=92\ncargoExpansionTonnes=35\n[fitting]\nroleKitIncludedInBareHull=false\nutilityMounts=3\nequipmentBudgetUnits=24\n",
+      "game": "public var requiredTechnologyLevel: Int { technology + 1 }\nguard (checkedCargoTonnes.map { $0 <= capacity } ?? false) else { return false }\n.init(name: \"Large Cargo Bay\", price: 28000, technology: 3)",
+      "plugh": "item.requiredTechnologyLevel <= currentSystem.technology\nreturn atPlugh ? Plugh.discount(price) : item.price",
+      "runtime": "(\"Large Cargo Bay\", .cargoExpansion)\n.init(\"utility-\" + utility.rawValue)\ncase .utility(let utility): slot = \"utility.\" + utility.rawValue\nif utility == .cargoExpansion && performance.cargoExpansion == 0 { return nil }\nlimits[node.id.family] = 1",
+      "purchases": "boundHull: quote.location?.slot == .utility(.cargoExpansion) ? inventory.activeHull : nil\nhistory.paid.contains(where: { $0.node == node })\ninventory.items.contains(where: { $0.node == node })\nitems.append(item.moved(to: quote.location))\nif !candidate.unlimitedCash { candidate.credits -= application.requiredDebit }",
+      "progression": "guard snapshot.funds >= offer.price else {\nthrow EquipmentPurchaseError.replayedTransaction\npolicy: index == 0 && standard ? .standardFoundation : .shop,\n(\"Navigation: Basic\", \"Basic Navigation Computer\"),\n(\"Basic Energy System\", \"Basic Energy System\"),\n(\"Basic Shield\", \"Basic Shield\"),",
+      "commander": "try OriginalFleetR3Fitting.validateUtilities(\nstandard: laser == .pulse && mount == .front)\nfor pylon in 0..<missiles { try append(\"Missile\", at: .missilePylon(pylon)) }",
+      "mutations": "guard candidate.isValid() else { throw EquipmentRuntimeError.incompatibleFit }\ntry inventory.store(expected: item, expectedRevision: expectedRevision, context: context)\nguard docked, ownedEquipmentEventCapacityAvailable else {",
+      "inventory": "boundHull: boundHull, preferredSlot: preferredSlot, retainedLegacyState: retainedLegacyState,\nguard item.boundHull.map({ $0 == activeHull }) ?? true,\nitems[index] = item.moved(to: nil)\nguard let index = items.firstIndex(where: { $0.id == expected.id }), items[index] == expected",
+      "interaction": "![ComponentFittingSlot.shield, .energy, .navigation, .drive].contains {",
+      "performance": "performance.cargo + (equipment.contains(\"Large Cargo Bay\") ? performance.cargoExpansion : 0)",
+      "fleet": "private static let sh025: fixture\nsourceSHA256: \"38ba36855970dce91c5361af1c800f5f6f9765b4d3314e8bb90c76cb8fa741dd\"\ncargo: 92, cargoExpansion: 35, equipmentUnits: 24, utilityMounts: 3\nprivate static let sh026: next",
+      "fitting": "case .utility, .fuelStorage: return true\nguard ordinaryMountCount <= fitting.utilityMounts else {\ndefault: return fitting.equipmentUnits",
+      "stations": "docked && dockedAtMainStation && commander.nativeStationStateValid\n&& commander.nativeStations?.ledger.currentDock == nil\nvar stationAllowsEquipmentServices: Bool { stationAllowsMarketServices }",
+      "projection": "if node.family == EquipmentRuntimeCatalog.laserFamily\n|| node.family == EquipmentRuntimeCatalog.ammunitionFamily\nEquipmentIssueTransactions.isIntrinsicFoundation(item) || isLegacyDockingItem(item)\nreturn ShieldBooster.from(node.key) == nil ? 1 : 2",
+      "foundation": "guard item.provenance == .standard,\n$0.id == item.node && $0.policy == .standardFoundation\ncase (EquipmentPurchaseCatalog.shields, .shield),\n(EquipmentPurchaseCatalog.energy, .energy),\n(EquipmentPurchaseCatalog.navigation, .navigation),\n(HyperspaceDriveDefinition.purchaseFamily, .drive):",
+      "accommodation": "profile.equipmentUnits - otherFittedEquipmentUnits - cabins.count",
+      "passengers": "return allowsXYZzyMaximumOutfit || passengerFit?.allowed == true",
+      "drive": "case .basic: \"Basic Hyperspace Drive\"\npolicy: tier == .basic ? .standardFoundation : .shop,",
+      "shield": "public var equipmentName: String { label + \" Shield Booster\" }\nstatic func from(_ name: String) -> Self? { allCases.first { $0.equipmentName == name } }"
+    },
+    "outputs": {
+      "sh025-cargo-bay.equipment": "ed5d31b92dcee285be743e94ad7c95d686709b6a3388feb0ae79b4630ca48753",
+      "equipment-content-manifest.json": "c57c10ae1a8143ff57bb57b44d6b7f66d61c8e7c878ec2a8f97c974531179837"
+    }
+  },
+  "commodities": {
+    "raw": {
+      "authoring": "version = \"l337-world-1\"\n[[commodities]]\nindex = 9\nname = \"Alloys\"\nunit = \"t\"\nsector = \"industrial\"\nbasePriceCR = 64.0\ntargetStock = 98\ntechnology = 3\nvolatility = 0.07\n[[commodities]]\nindex = 8\nname = \"Machinery\"\nunit = \"t\"\nsector = \"industrial\"\nbasePriceCR = 118.0\ntargetStock = 58\ntechnology = 7\nvolatility = 0.09\n[[commodities]]\nindex = 10\nname = \"Weapons\"\nunit = \"t\"\nsector = \"industrial\"\nbasePriceCR = 310.0\ntargetStock = 24\ntechnology = 10\nvolatility = 0.15\n[[commodities]]\nindex = 2\nname = \"Radioactives\"\nunit = \"t\"\nsector = \"industrial\"\nbasePriceCR = 410.0\ntargetStock = 19\ntechnology = 12\nvolatility = 0.11\n[[commodities]]\nindex = 7\nname = \"Computers\"\nunit = \"t\"\nsector = \"industrial\"\nbasePriceCR = 265.0\ntargetStock = 37\ntechnology = 14\nvolatility = 0.1\n[[commodities]]\nindex = 12\nname = \"Minerals\"\nunit = \"t\"\nsector = \"extraction\"\nbasePriceCR = 28.0\ntargetStock = 145\ntechnology = 1\nvolatility = 0.08\n[[commodities]]\nindex = 13\nname = \"Gold\"\nunit = \"kg\"\nsector = \"extraction\"\nbasePriceCR = 390.0\ntargetStock = 42\ntechnology = 3\nvolatility = 0.12\n[[commodities]]\nindex = 15\nname = \"Gem-Stones\"\nunit = \"g\"\nsector = \"extraction\"\nbasePriceCR = 86.0\ntargetStock = 110\ntechnology = 5\nvolatility = 0.18\n[[commodities]]\nindex = 14\nname = \"Platinum\"\nunit = \"kg\"\nsector = \"extraction\"\nbasePriceCR = 620.0\ntargetStock = 26\ntechnology = 8\nvolatility = 0.14\n[[commodities]]\nindex = 1\nname = \"Textiles\"\nunit = \"t\"\nsector = \"consumer\"\nbasePriceCR = 36.0\ntargetStock = 116\ntechnology = 2\nvolatility = 0.06\n[[commodities]]\nindex = 4\nname = \"Liquor\"\nunit = \"t\"\nsector = \"consumer\"\nbasePriceCR = 72.0\ntargetStock = 71\ntechnology = 4\nvolatility = 0.1\n[[commodities]]\nindex = 5\nname = \"Luxuries\"\nunit = \"t\"\nsector = \"consumer\"\nbasePriceCR = 620.0\ntargetStock = 22\ntechnology = 13\nvolatility = 0.16\n[[commodities]]\nindex = 0\nname = \"Food\"\nunit = \"t\"\nsector = \"agricultural\"\nbasePriceCR = 17.0\ntargetStock = 180\ntechnology = 1\nvolatility = 0.07\n[[commodities]]\nindex = 11\nname = \"Furs\"\nunit = \"t\"\nsector = \"agricultural\"\nbasePriceCR = 84.0\ntargetStock = 54\ntechnology = 2\nvolatility = 0.13\n[[commodities]]\nindex = 6\nname = \"Narcotics\"\nunit = \"t\"\nsector = \"agricultural\"\nbasePriceCR = 360.0\ntargetStock = 17\ntechnology = 6\nvolatility = 0.23\n[[commodities]]\nindex = 3\nname = \"Slaves\"\nunit = \"t\"\nsector = \"special\"\nbasePriceCR = 240.0\ntargetStock = 12\ntechnology = 1\nvolatility = 0.19\n[[commodities]]\nindex = 16\nname = \"Alien Items\"\nunit = \"t\"\nsector = \"special\"\nbasePriceCR = 2100.0\ntargetStock = 4\ntechnology = 17\nvolatility = 0.26\n",
+      "markets": "{\"version\": \"l337-world-1\", \"markets\": [{\"key\": \"G01-S007\", \"galaxy\": 0, \"system\": 7, \"quotes\": [{\"askTenthsCR\": 226, \"bidTenthsCR\": 208, \"epoch\": 0, \"index\": 0, \"name\": \"Food\", \"stock\": 128, \"system\": 7, \"targetStock\": 126, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 347, \"bidTenthsCR\": 319, \"epoch\": 0, \"index\": 1, \"name\": \"Textiles\", \"stock\": 128, \"system\": 7, \"targetStock\": 157, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 5142, \"bidTenthsCR\": 4746, \"epoch\": 0, \"index\": 2, \"name\": \"Radioactives\", \"stock\": 12, \"system\": 7, \"targetStock\": 14, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 3811, \"bidTenthsCR\": 3517, \"epoch\": 0, \"index\": 3, \"name\": \"Slaves\", \"stock\": 4, \"system\": 7, \"targetStock\": 4, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 708, \"bidTenthsCR\": 652, \"epoch\": 0, \"index\": 4, \"name\": \"Liquor\", \"stock\": 72, \"system\": 7, \"targetStock\": 88, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 9145, \"bidTenthsCR\": 8441, \"epoch\": 0, \"index\": 5, \"name\": \"Luxuries\", \"stock\": 14, \"system\": 7, \"targetStock\": 16, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 5661, \"bidTenthsCR\": 5225, \"epoch\": 0, \"index\": 6, \"name\": \"Narcotics\", \"stock\": 9, \"system\": 7, \"targetStock\": 10, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 3613, \"bidTenthsCR\": 3335, \"epoch\": 0, \"index\": 7, \"name\": \"Computers\", \"stock\": 23, \"system\": 7, \"targetStock\": 23, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 1315, \"bidTenthsCR\": 1213, \"epoch\": 0, \"index\": 8, \"name\": \"Machinery\", \"stock\": 54, \"system\": 7, \"targetStock\": 56, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 747, \"bidTenthsCR\": 689, \"epoch\": 0, \"index\": 9, \"name\": \"Alloys\", \"stock\": 92, \"system\": 7, \"targetStock\": 114, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 4414, \"bidTenthsCR\": 4074, \"epoch\": 0, \"index\": 10, \"name\": \"Weapons\", \"stock\": 18, \"system\": 7, \"targetStock\": 20, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 1193, \"bidTenthsCR\": 1101, \"epoch\": 0, \"index\": 11, \"name\": \"Furs\", \"stock\": 35, \"system\": 7, \"targetStock\": 37, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 241, \"bidTenthsCR\": 221, \"epoch\": 0, \"index\": 12, \"name\": \"Minerals\", \"stock\": 217, \"system\": 7, \"targetStock\": 218, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 4345, \"bidTenthsCR\": 4009, \"epoch\": 0, \"index\": 13, \"name\": \"Gold\", \"stock\": 47, \"system\": 7, \"targetStock\": 58, \"unit\": \"kg\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 7605, \"bidTenthsCR\": 7019, \"epoch\": 0, \"index\": 14, \"name\": \"Platinum\", \"stock\": 21, \"system\": 7, \"targetStock\": 28, \"unit\": \"kg\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 894, \"bidTenthsCR\": 824, \"epoch\": 0, \"index\": 15, \"name\": \"Gem-Stones\", \"stock\": 106, \"system\": 7, \"targetStock\": 140, \"unit\": \"g\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 41338, \"bidTenthsCR\": 38158, \"epoch\": 0, \"index\": 16, \"name\": \"Alien Items\", \"stock\": 0, \"system\": 7, \"targetStock\": 0, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}]}, {\"key\": \"G01-S185\", \"galaxy\": 0, \"system\": 185, \"quotes\": [{\"askTenthsCR\": 216, \"bidTenthsCR\": 196, \"epoch\": 0, \"index\": 0, \"name\": \"Food\", \"stock\": 112, \"system\": 185, \"targetStock\": 143, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 346, \"bidTenthsCR\": 316, \"epoch\": 0, \"index\": 1, \"name\": \"Textiles\", \"stock\": 163, \"system\": 185, \"targetStock\": 150, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 5418, \"bidTenthsCR\": 4950, \"epoch\": 0, \"index\": 2, \"name\": \"Radioactives\", \"stock\": 15, \"system\": 185, \"targetStock\": 16, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 3866, \"bidTenthsCR\": 3532, \"epoch\": 0, \"index\": 3, \"name\": \"Slaves\", \"stock\": 5, \"system\": 185, \"targetStock\": 6, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 787, \"bidTenthsCR\": 719, \"epoch\": 0, \"index\": 4, \"name\": \"Liquor\", \"stock\": 64, \"system\": 185, \"targetStock\": 85, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 7879, \"bidTenthsCR\": 7199, \"epoch\": 0, \"index\": 5, \"name\": \"Luxuries\", \"stock\": 12, \"system\": 185, \"targetStock\": 16, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 5072, \"bidTenthsCR\": 4634, \"epoch\": 0, \"index\": 6, \"name\": \"Narcotics\", \"stock\": 12, \"system\": 185, \"targetStock\": 11, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 3438, \"bidTenthsCR\": 3140, \"epoch\": 0, \"index\": 7, \"name\": \"Computers\", \"stock\": 26, \"system\": 185, \"targetStock\": 27, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 1375, \"bidTenthsCR\": 1255, \"epoch\": 0, \"index\": 8, \"name\": \"Machinery\", \"stock\": 58, \"system\": 185, \"targetStock\": 65, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 593, \"bidTenthsCR\": 541, \"epoch\": 0, \"index\": 9, \"name\": \"Alloys\", \"stock\": 135, \"system\": 185, \"targetStock\": 130, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 4269, \"bidTenthsCR\": 3901, \"epoch\": 0, \"index\": 10, \"name\": \"Weapons\", \"stock\": 19, \"system\": 185, \"targetStock\": 23, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 1102, \"bidTenthsCR\": 1006, \"epoch\": 0, \"index\": 11, \"name\": \"Furs\", \"stock\": 38, \"system\": 185, \"targetStock\": 41, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 425, \"bidTenthsCR\": 387, \"epoch\": 0, \"index\": 12, \"name\": \"Minerals\", \"stock\": 47, \"system\": 185, \"targetStock\": 60, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 6192, \"bidTenthsCR\": 5658, \"epoch\": 0, \"index\": 13, \"name\": \"Gold\", \"stock\": 14, \"system\": 185, \"targetStock\": 16, \"unit\": \"kg\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 9032, \"bidTenthsCR\": 8254, \"epoch\": 0, \"index\": 14, \"name\": \"Platinum\", \"stock\": 8, \"system\": 185, \"targetStock\": 9, \"unit\": \"kg\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 1455, \"bidTenthsCR\": 1329, \"epoch\": 0, \"index\": 15, \"name\": \"Gem-Stones\", \"stock\": 32, \"system\": 185, \"targetStock\": 40, \"unit\": \"g\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 37041, \"bidTenthsCR\": 33849, \"epoch\": 0, \"index\": 16, \"name\": \"Alien Items\", \"stock\": 0, \"system\": 185, \"targetStock\": 0, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}]}, {\"key\": \"G01-S091\", \"galaxy\": 0, \"system\": 91, \"quotes\": [{\"askTenthsCR\": 202, \"bidTenthsCR\": 184, \"epoch\": 0, \"index\": 0, \"name\": \"Food\", \"stock\": 138, \"system\": 91, \"targetStock\": 148, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 356, \"bidTenthsCR\": 326, \"epoch\": 0, \"index\": 1, \"name\": \"Textiles\", \"stock\": 120, \"system\": 91, \"targetStock\": 124, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 4582, \"bidTenthsCR\": 4208, \"epoch\": 0, \"index\": 2, \"name\": \"Radioactives\", \"stock\": 13, \"system\": 91, \"targetStock\": 13, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 3047, \"bidTenthsCR\": 2797, \"epoch\": 0, \"index\": 3, \"name\": \"Slaves\", \"stock\": 5, \"system\": 91, \"targetStock\": 5, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 858, \"bidTenthsCR\": 788, \"epoch\": 0, \"index\": 4, \"name\": \"Liquor\", \"stock\": 51, \"system\": 91, \"targetStock\": 70, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 7008, \"bidTenthsCR\": 6436, \"epoch\": 0, \"index\": 5, \"name\": \"Luxuries\", \"stock\": 13, \"system\": 91, \"targetStock\": 14, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 4493, \"bidTenthsCR\": 4125, \"epoch\": 0, \"index\": 6, \"name\": \"Narcotics\", \"stock\": 10, \"system\": 91, \"targetStock\": 12, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 3288, \"bidTenthsCR\": 3018, \"epoch\": 0, \"index\": 7, \"name\": \"Computers\", \"stock\": 24, \"system\": 91, \"targetStock\": 23, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 1294, \"bidTenthsCR\": 1188, \"epoch\": 0, \"index\": 8, \"name\": \"Machinery\", \"stock\": 41, \"system\": 91, \"targetStock\": 51, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 662, \"bidTenthsCR\": 608, \"epoch\": 0, \"index\": 9, \"name\": \"Alloys\", \"stock\": 79, \"system\": 91, \"targetStock\": 103, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 3094, \"bidTenthsCR\": 2840, \"epoch\": 0, \"index\": 10, \"name\": \"Weapons\", \"stock\": 20, \"system\": 91, \"targetStock\": 18, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 1024, \"bidTenthsCR\": 940, \"epoch\": 0, \"index\": 11, \"name\": \"Furs\", \"stock\": 42, \"system\": 91, \"targetStock\": 43, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 359, \"bidTenthsCR\": 329, \"epoch\": 0, \"index\": 12, \"name\": \"Minerals\", \"stock\": 99, \"system\": 91, \"targetStock\": 99, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 4972, \"bidTenthsCR\": 4566, \"epoch\": 0, \"index\": 13, \"name\": \"Gold\", \"stock\": 22, \"system\": 91, \"targetStock\": 27, \"unit\": \"kg\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 8568, \"bidTenthsCR\": 7868, \"epoch\": 0, \"index\": 14, \"name\": \"Platinum\", \"stock\": 13, \"system\": 91, \"targetStock\": 14, \"unit\": \"kg\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 1062, \"bidTenthsCR\": 974, \"epoch\": 0, \"index\": 15, \"name\": \"Gem-Stones\", \"stock\": 72, \"system\": 91, \"targetStock\": 65, \"unit\": \"g\", \"worldVersion\": \"l337-world-1\"}, {\"askTenthsCR\": 40226, \"bidTenthsCR\": 36946, \"epoch\": 0, \"index\": 16, \"name\": \"Alien Items\", \"stock\": 0, \"system\": 91, \"targetStock\": 0, \"unit\": \"t\", \"worldVersion\": \"l337-world-1\"}]}@markets@]}",
+      "manifest": "{\"bytes\": 70682, \"sha256\": \"fcf560898edd0fe783b700cba6af429ce835cf36d467fe265c9ef8589c81d3d1\", \"sourceDescriptiveStatuses\": {\"markets-01.toml\": \"Private proposal only; not installed\", \"markets-02.toml\": \"Private proposal only; not installed\", \"markets-03.toml\": \"Private proposal only; not installed\", \"markets-04.toml\": \"Private proposal only; not installed\", \"markets-05.toml\": \"Private proposal only; not installed\", \"markets-06.toml\": \"Private proposal only; not installed\", \"markets-07.toml\": \"Private proposal only; not installed\", \"markets-08.toml\": \"Private proposal only; not installed\"}}",
+      "identities": "public enum CommodityIdentity: Int {\n  case food, textiles, radioactives, slaves, liquor, luxuries, narcotics, computers, machinery, alloys, firearms, furs, minerals, gold, platinum, gemstones, alienItems\n  public var unit: String\npublic var tonnes: Int { commodity.unit == \"t\" ? quantity : 0 }",
+      "cargo": "for (amount, commodity) in zip(cargo, Commodity.all) where commodity.unit == \"t\"",
+      "sellable": "cargo[index] - (index == 10 ? markedFirearms : 0) - (index == 3 ? nativeCaptiveCount : 0) - reservedNavigationTradeCargo(index)",
+      "display": "Universe.originalWorlds.authoring.commodities.map(\\.index)",
+      "game": "commander.legal |= commander.cargo[3] + 2 * commander.cargo[6] + commander.cargo[10]",
+      "universe": "isolated parsed schema fixture, not source provenance",
+      "reservations": "func reservedNavigationTradeCargo(_ commodity: Int) -> Int"
+    },
+    "outputs": {
+      "commodities.catalogue": "2dbfb9e0abc0a6c2bad3dbabd9a44942f41a86d55c5c44e885ea3dd2bfbca451",
+      "g01-commodities.markets": "571a46f88e03747732c91f94f1c98ac1aeeeda6c42fb62f45aaa8daae36885ac",
+      "commodity-content-manifest.json": "f1e2abef36c2a1bc03bd5daebee8da80a2a481e223bd9af40821d467acb24e96"
+    }
+  },
+  "names": [
+    "Food",
+    "Textiles",
+    "Radioactives",
+    "Slaves",
+    "Liquor",
+    "Luxuries",
+    "Narcotics",
+    "Computers",
+    "Machinery",
+    "Alloys",
+    "Weapons",
+    "Furs",
+    "Minerals",
+    "Gold",
+    "Platinum",
+    "Gem-Stones",
+    "Alien Items"
+  ],
+  "order": [
+    9,
+    8,
+    10,
+    2,
+    7,
+    12,
+    13,
+    15,
+    14,
+    1,
+    4,
+    5,
+    0,
+    11,
+    6,
+    3,
+    16
+  ],
+  "quotes": {
+    "7": [
+      [
+        226,
+        208,
+        128,
+        126
+      ],
+      [
+        347,
+        319,
+        128,
+        157
+      ],
+      [
+        5142,
+        4746,
+        12,
+        14
+      ],
+      [
+        3811,
+        3517,
+        4,
+        4
+      ],
+      [
+        708,
+        652,
+        72,
+        88
+      ],
+      [
+        9145,
+        8441,
+        14,
+        16
+      ],
+      [
+        5661,
+        5225,
+        9,
+        10
+      ],
+      [
+        3613,
+        3335,
+        23,
+        23
+      ],
+      [
+        1315,
+        1213,
+        54,
+        56
+      ],
+      [
+        747,
+        689,
+        92,
+        114
+      ],
+      [
+        4414,
+        4074,
+        18,
+        20
+      ],
+      [
+        1193,
+        1101,
+        35,
+        37
+      ],
+      [
+        241,
+        221,
+        217,
+        218
+      ],
+      [
+        4345,
+        4009,
+        47,
+        58
+      ],
+      [
+        7605,
+        7019,
+        21,
+        28
+      ],
+      [
+        894,
+        824,
+        106,
+        140
+      ],
+      [
+        41338,
+        38158,
+        0,
+        0
+      ]
+    ],
+    "185": [
+      [
+        216,
+        196,
+        112,
+        143
+      ],
+      [
+        346,
+        316,
+        163,
+        150
+      ],
+      [
+        5418,
+        4950,
+        15,
+        16
+      ],
+      [
+        3866,
+        3532,
+        5,
+        6
+      ],
+      [
+        787,
+        719,
+        64,
+        85
+      ],
+      [
+        7879,
+        7199,
+        12,
+        16
+      ],
+      [
+        5072,
+        4634,
+        12,
+        11
+      ],
+      [
+        3438,
+        3140,
+        26,
+        27
+      ],
+      [
+        1375,
+        1255,
+        58,
+        65
+      ],
+      [
+        593,
+        541,
+        135,
+        130
+      ],
+      [
+        4269,
+        3901,
+        19,
+        23
+      ],
+      [
+        1102,
+        1006,
+        38,
+        41
+      ],
+      [
+        425,
+        387,
+        47,
+        60
+      ],
+      [
+        6192,
+        5658,
+        14,
+        16
+      ],
+      [
+        9032,
+        8254,
+        8,
+        9
+      ],
+      [
+        1455,
+        1329,
+        32,
+        40
+      ],
+      [
+        37041,
+        33849,
+        0,
+        0
+      ]
+    ],
+    "91": [
+      [
+        202,
+        184,
+        138,
+        148
+      ],
+      [
+        356,
+        326,
+        120,
+        124
+      ],
+      [
+        4582,
+        4208,
+        13,
+        13
+      ],
+      [
+        3047,
+        2797,
+        5,
+        5
+      ],
+      [
+        858,
+        788,
+        51,
+        70
+      ],
+      [
+        7008,
+        6436,
+        13,
+        14
+      ],
+      [
+        4493,
+        4125,
+        10,
+        12
+      ],
+      [
+        3288,
+        3018,
+        24,
+        23
+      ],
+      [
+        1294,
+        1188,
+        41,
+        51
+      ],
+      [
+        662,
+        608,
+        79,
+        103
+      ],
+      [
+        3094,
+        2840,
+        20,
+        18
+      ],
+      [
+        1024,
+        940,
+        42,
+        43
+      ],
+      [
+        359,
+        329,
+        99,
+        99
+      ],
+      [
+        4972,
+        4566,
+        22,
+        27
+      ],
+      [
+        8568,
+        7868,
+        13,
+        14
+      ],
+      [
+        1062,
+        974,
+        72,
+        65
+      ],
+      [
+        40226,
+        36946,
+        0,
+        0
+      ]
+    ]
+  }
+}

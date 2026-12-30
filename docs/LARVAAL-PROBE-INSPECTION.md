@@ -7,7 +7,7 @@ The stock registry uses the schema-2 inspection loader. The 596-face original ex
 ## Reproduce
 
 ```sh
-python3 tools/catalogue_artwork.py integration/sh162-larvaal-probe/SOURCE.json --check
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- inspection integration/sh162-larvaal-probe/SOURCE.json --check
 ```
 
 The source manifest records the immutable L337 revision and individual input hashes. The imported MIT notice is in the source folder. [Original inputs](../assets/fleet/sh162) · [Inspection package](../integration/sh162-larvaal-probe/ORIGINAL-INSPECTION.json)

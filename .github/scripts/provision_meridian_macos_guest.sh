@@ -29,7 +29,7 @@ if ! id "$account" >/dev/null 2>&1; then
   sudo -n dscl . -create "/Users/$account" Password '*'
 fi
 sudo -n install -d -o "$account" -g staff -m 0700 "$home" "$home/actions-runner"
-sudo -n install -d -o root -m 0755 "$prefix" "$prefix/bin" "$prefix/python"
+sudo -n install -d -o root -m 0755 "$prefix" "$prefix/bin"
 # SonarScanner verifies its distribution with GnuPG. Install it inside the image.
 sudo -n -u admin env -i HOME=/Users/admin USER=admin LOGNAME=admin \
   PATH=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin HOMEBREW_NO_AUTO_UPDATE=1 \
@@ -61,17 +61,6 @@ download() {
   curl --proto '=https' -fLsS --retry 3 --max-time 300 "$url" -o "$output"
   printf '%s  %s\n' "$digest" "$output" | shasum -a 256 -c -
 }
-
-uv_release=https://github.com/astral-sh/uv/releases/download/0.14.0/uv-aarch64-apple-darwin.tar.gz
-download "$uv_release" "$scratch/uv.tar.gz" 9f29a3f22aff771cb5695eb5e3f77e359177e6d09ea0278b0aa3928ec6b63fb1
-tar -xf "$scratch/uv.tar.gz" -C "$scratch"
-sudo -n install -m 0555 "$scratch/uv-aarch64-apple-darwin/uv" "$prefix/bin/uv"
-sudo -n env UV_PYTHON_INSTALL_DIR="$prefix/python" "$prefix/bin/uv" python install --no-bin 3.13.18
-python=$(sudo -n env UV_PYTHON_INSTALL_DIR="$prefix/python" "$prefix/bin/uv" python find --managed-python 3.13.18)
-case "$python" in "$prefix"/python/*) ;; *) exit 1;; esac
-sudo -n ln -sfn "$python" "$prefix/bin/python3.13"
-sudo -n ln -sfn "$python" "$prefix/bin/python3"
-sudo -n ln -sfn "$python" "$prefix/bin/python"
 
 runner_release=https://github.com/actions/runner/releases/download/v2.338.2/actions-runner-osx-arm64-2.338.2.tar.gz
 download "$runner_release" "$scratch/runner.tar.gz" 25a065af409ffa317ab4d5a3b614dd15fc9c40f2172bc1b35a1b1258e919a388
@@ -125,16 +114,11 @@ if [[ "$event" == push ]]; then
   test "$GITHUB_REF" = refs/heads/main
   test "$GITHUB_SHA" = "$revision"
 else
-  /opt/meridian-ci/bin/python3.13 -I - "$revision" "$GITHUB_EVENT_PATH" <<'PY'
-import json
-import sys
-from pathlib import Path
-
-pull = json.loads(Path(sys.argv[2]).read_text())["pull_request"]
-if (pull["head"]["sha"] != sys.argv[1] or pull["head"]["repo"]["id"] != 1458978069
-        or pull["base"]["ref"] != "main" or pull["user"]["id"] != 22142777):
-    raise SystemExit("The pull request does not match the authorised Meridian revision.")
-PY
+  check_pull() { [[ "$(/usr/bin/plutil -extract "pull_request.$1" raw -expect "$2" -o - "$GITHUB_EVENT_PATH")" == "$3" ]]; }
+  check_pull head.sha string "$revision"
+  check_pull head.repo.id integer 1458978069
+  check_pull base.ref string main
+  check_pull user.id integer 22142777
 fi
 trap - EXIT
 echo 'Meridian guest verified the assigned job.'
@@ -166,7 +150,7 @@ prepare_guest() {
 }
 if [[ "$#" -eq 1 && "$1" == --prepare ]]; then
   prepare_guest
-  printf '%s\n' meridian-admission-v7
+  printf '%s\n' meridian-admission-v8
   exit 0
 fi
 test "$#" -eq 5
@@ -178,7 +162,7 @@ esac
 prepare_guest >/dev/null
 umask 022
 printf '%s %s %s %s %s\n' "$1" "$2" "$3" "$4" "$5" > /opt/meridian-ci/expected-job
-printf '%s\n' meridian-admission-v7
+printf '%s\n' meridian-admission-v8
 exec /usr/bin/sudo -n -u meridianci /usr/bin/env -i \
   HOME=/Users/meridianci USER=meridianci LOGNAME=meridianci \
   PATH=/Users/meridianci/.cargo/bin:/opt/meridian-ci/bin:/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin \
@@ -186,7 +170,6 @@ exec /usr/bin/sudo -n -u meridianci /usr/bin/env -i \
   /bin/bash -c 'set -eu; umask 077; cd "$HOME/actions-runner"; IFS= read -r registration; exec ./run.sh --jitconfig "$registration"'
 RUN
 sudo -n chmod 0555 "$prefix/bin/verify-job.sh" "$prefix/bin/run-job"
-sudo -n -u "$account" "$prefix/bin/python3.13" --version
 sudo -n -u "$account" "$prefix/bin/node" --version
 sudo -n -u "$account" env HOME="$home" "$home/.cargo/bin/rustc" +1.99.0 --version
 

@@ -80,7 +80,7 @@ Set `MERIDIAN_MULE_SOURCE_ROOT` to the approved directory containing the read-on
 
 ```sh
 MERIDIAN_MULE_SOURCE_ROOT=/path/to/approved-mule-sources \
-  python3 tools/import_mule_envelope_source.py \
+  cargo run --locked --manifest-path tools/xtask/Cargo.toml -- mule import \
   --snapshot snapshot --proposal proposal --archive fleet-design-r3.zip --check
 ```
 

@@ -1,0 +1,37 @@
+{
+  "GEOMETRY_PINS": {
+    "l337-consented-survey": "NativeOriginalSurvey.swift",
+    "l337-corridor-defence": "OriginalCorridorDefence.swift",
+    "l337-custody-rescue": "NativeOriginalRescueJourney.swift",
+    "l337-glass-meridian": "NativeGlassMeridian.swift",
+    "l337-identified-salvage": "NativeIdentifiedSalvage.swift",
+    "l337-induction-crew-log": "NativeWayfarerInductionCrewLogPack.swift",
+    "l337-induction-utility": "NativeWayfarerInductionUtilityPack.swift",
+    "l337-isolation-work-source": "NativeIsolationWorkSource.swift",
+    "l337-orbital-outlook": "NativeOrbitalOutlookJourney.swift",
+    "l337-record-recovery": "WayfarerRecordRecovery.swift",
+    "l337-verified-warrant": "OriginalVerifiedWarrant.swift",
+    "l337-wayfarer-seed-ark": "NativeWayfarerInductionArkPack.swift"
+  },
+  "REFERENCES": [
+    "Sources/L337Core/ScriptPack.swift",
+    "Sources/L337Core/ScriptValue.swift",
+    "Sources/L337Core/ScriptModules.swift",
+    "Sources/L337Core/ScriptNPCAssets.swift",
+    "Sources/L337Core/PackValidation.swift",
+    "Sources/L337Core/MissionPack.swift",
+    "Sources/L337Core/ScriptBundledPacks.swift",
+    "Sources/L337Core/NativeFlightReception.swift",
+    "Sources/L337Core/NativeSafeGunneryState.swift",
+    "Sources/L337Core/NativeC01Props.swift",
+    "Sources/L337Core/NativeC01ClinicCradle.swift"
+  ],
+  "eligibility": {
+    "canonicalOriginalPacks": 41,
+    "projectAuthoredOptionalPacks": 1,
+    "historicalReferenceOnlyPacks": 1,
+    "scope": "Counts are source content/provider entries, not playable missions or 64-mission completion. No native host, catalogue geometry or textures are granted."
+  },
+  "digestSemantics": "TextResources digests reproduce ScriptWire(name,length)+original bytes in original order. OriginalGeometryRequired values are exact Swift source pins; canonical original geometry must still be supplied and verified by the controller. Raw file hashes are never relabelled legacy pack digests.",
+  "rightsScope": "Exact original Stephen Clarke MIT pack bytes and project-authored model resources only. No predecessor/Elite/Oolite mesh, bitmap, Lua or pack import. Existing original author-file, attribution and Apple SDK obligations remain; this is not blanket commercial clearance."
+}

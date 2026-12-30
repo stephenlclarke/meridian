@@ -10,7 +10,7 @@ The desktop drops absent or stale publications. World owns the encounter identit
 
 ## Original visible hull
 
-`visual.bin` encodes all 7,236 original detailed triangles, in original corner order, at exactly 40000/3411 metres per source unit followed by f32 encoding. It retains every per-face material colour, emissive flag, texture index and UV, with derived flat normals. `tools/encode_mule_visual.py --check` reconstructs those fields from the authenticated resource. The detailed model is not replaced by its collision envelope.
+`visual.bin` encodes all 7,236 original detailed triangles, in original corner order, at exactly 40000/3411 metres per source unit followed by f32 encoding. It retains every per-face material colour, emissive flag, texture index and UV, with derived flat normals. `cargo run --locked --manifest-path tools/xtask/Cargo.toml -- early sh001 --check` reconstructs those fields from the authenticated resource. The detailed model is not replaced by its collision envelope.
 
 Only the three diffuse RGBA maps named by this Mule resource are added. Their bytes come from immutable revision `a11fe16924d87d06021816f9037952afcbac08db`, authenticated by the original texture manifest. `VISUAL-PROVENANCE.json`, `TEXTURE-SOURCE.json` and the existing MIT notice retain their provenance. No other hull, texture set, live checkout or player data is imported. Base pixels remain unchanged; repeated UVs, filtered sampling and linear-light box mips preserve the authored maps. Their baked relief is not lit a second time. Material tint is applied in linear light; opaque materials remain opaque.
 
@@ -44,7 +44,7 @@ The original resource retains the native texture coordinates. Studio refuses
 flight export for this read-only package. Its native mesh also exceeds the
 512-face flight limit.
 
-Run `python3 tools/prepare_mule_studio.py --check` to reproduce the checked-in
+Run `cargo run --locked --manifest-path tools/xtask/Cargo.toml -- early sh001 --check` to reproduce the checked-in
 package from the registered source. The desktop test
 `stock_mule_preserves_the_original_flight_renderer_corners` compares every
 station preview corner with the original flight renderer's vertex records.

@@ -80,13 +80,16 @@ impl State {
         shots: &[TrafficBeam],
         missile_aggression: bool,
     ) -> Option<Vec3> {
-        if actor.id.serial != 2
+        if (actor.id.slot() != 2 && !actor.id.police())
             || actor.phase != NpcPhase::Hunting
             || actor.resources.emp_disabled()
             || actor.resources.energy < 9500
             || length(sub(player, actor.position)) > 12000.0
         {
             return None;
+        }
+        if actor.id.police() {
+            return missile_aggression.then_some(player);
         }
         let retaliating = missile_aggression
             || shots.iter().any(|s| {
@@ -157,10 +160,10 @@ impl State {
             player_pose: player,
             point: add(ray.position, scale(ray.orientation.z, distance)),
             front: player.orientation.z.dot(sub(ray.position, player.position)) >= 0.0,
-            peers: self.actors.map(|a| {
+            peers: Box::new(self.actors.map(|a| {
                 a.filter(|a| a.solid() && a.id.system == actor.id.system && a.id != actor.id)
                     .map(|a| (a.id, a.pose()))
-            }),
+            })),
             missiles: Arc::new(Vec::new()),
         };
         actor.resources.fire()?;
@@ -182,7 +185,7 @@ impl State {
             let actor = self.actors[index].ok_or(INVALID)?;
             let si = system_index(hit.attacker.system).ok_or(INVALID)?;
             let ray = hit.source_pose;
-            if hit.attacker.serial != 2
+            if (hit.attacker.slot() != 2 && !hit.attacker.police())
                 || hit.player_hull != self.seed.checked_add(1).ok_or(INVALID)?
                 || hit.visit < 2
                 || hit.world_tick < actor.born_world_tick
@@ -242,8 +245,9 @@ impl State {
                         || self.actor_index(*id) != Some(slot)
                         || !finite(pose.position)
                         || !pose.orientation.is_valid_rotation()
-                        || scene
-                            .npc_geometry()
+                        || id
+                            .geometry(scene)
+                            .ok_or(INVALID)?
                             .player_beam_distance(*pose, ray.position, ray.orientation.z, 6000.0)
                             .map_err(|_| INVALID)?
                             .is_some_and(|d| d <= distance)

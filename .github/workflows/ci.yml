@@ -46,7 +46,7 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 -B .github/scripts/merged_pr_evidence.py select
+        run: cargo run --quiet --locked --manifest-path .github/scripts/evidence/Cargo.toml -- select
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         id: download
         if: steps.select.outcome == 'success' && steps.select.outputs.artifact != ''
@@ -64,10 +64,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PULL_REQUEST: ${{ steps.select.outputs.pull_request }}
           PR_HEAD: ${{ steps.select.outputs.head }}
-        run: python3 -B .github/scripts/merged_pr_evidence.py authenticate --head "$PR_HEAD" --pull-request "$PULL_REQUEST"
+        run: cargo run --quiet --locked --manifest-path .github/scripts/evidence/Cargo.toml -- authenticate --head "$PR_HEAD" --pull-request "$PULL_REQUEST"
 
   rust:
     name: Rust (macos-latest)
+    permissions:
+      contents: read
+      actions: read
     needs: reuse
     if: "!cancelled() && needs.reuse.outputs.artifact == ''"
     outputs:
@@ -126,27 +129,36 @@ jobs:
         if: steps.paths.outputs.docs_only != 'true'
         with:
           tool: cargo-llvm-cov@0.9.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        if: steps.paths.outputs.docs_only != 'true' && runner.environment != 'self-hosted'
+      - name: Find the successful geometry run on the exact main base
+        id: geometry
+        if: steps.paths.outputs.docs_only != 'true' && github.event_name == 'pull_request' && github.base_ref == 'main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: cargo run --quiet --locked --manifest-path .github/scripts/evidence/Cargo.toml -- geometry
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        id: restore
+        if: steps.geometry.outputs.run != ''
+        continue-on-error: true
         with:
-          python-version: '3.13'
-      - name: Use the disposable guest's pinned Python
-        if: steps.paths.outputs.docs_only != 'true' && runner.environment == 'self-hosted'
-        shell: bash
-        run: |
-          /opt/meridian-ci/bin/python3.13 -m venv "$RUNNER_TEMP/meridian-coverage"
-          printf '%s\n' "$RUNNER_TEMP/meridian-coverage/bin" >> "$GITHUB_PATH"
-      - name: Install pinned coverage dependencies
-        if: steps.paths.outputs.docs_only != 'true'
-        run: |
-          python -m pip install --require-hashes --only-binary :all: -r .github/requirements-coverage-ci.txt
+          name: macos-geometry-${{ steps.geometry.outputs.attempt }}
+          run-id: ${{ steps.geometry.outputs.run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/meridian-geometry
       - name: Measure all macOS coverage and record the source
         if: steps.paths.outputs.docs_only != 'true'
         env:
           PULL_REQUEST: ${{ github.event.pull_request.number || '0' }}
         run: |
-          PYTHON=python bash .github/scripts/macos_quality.sh ci
-          python -B .github/scripts/ci_coverage_evidence.py record "$GITHUB_SHA" --pull-request "$PULL_REQUEST"
+          mkdir -p coverage
+          for report in geometry.json rust-geometry.json fleet-cache.json; do
+            rm -f "coverage/$report"
+            if [[ "${{ steps.restore.outcome }}" == success && -f "$RUNNER_TEMP/meridian-geometry/$report" ]]; then
+              cp "$RUNNER_TEMP/meridian-geometry/$report" coverage/
+            fi
+          done
+          bash .github/scripts/macos_quality.sh ci
+          cargo run --quiet --locked --manifest-path .github/scripts/evidence/Cargo.toml -- record "$GITHUB_SHA" --pull-request "$PULL_REQUEST"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.paths.outputs.docs_only != 'true'
         id: reports
@@ -155,12 +167,13 @@ jobs:
           if-no-files-found: error
           path: |
             coverage/ci-evidence.json
+            coverage/geometry.json
+            coverage/rust-geometry.json
+            coverage/fleet-cache.json
             coverage/lcov.info
             coverage/clippy.json
-            coverage/python.xml
             coverage/hull-studio.lcov
             coverage/branding-sonar.xml
-            coverage/studio-smoke.xml
 
   docs:
     name: Documentation
@@ -235,7 +248,7 @@ jobs:
           path: coverage/
       - name: Verify measured coverage against this commit
         if: needs.rust.outputs.docs_only != 'true'
-        run: python3 -B .github/scripts/ci_coverage_evidence.py verify "$GITHUB_SHA"
+        run: cargo run --quiet --locked --manifest-path .github/scripts/evidence/Cargo.toml -- verify "$GITHUB_SHA"
 
   sonar:
     name: SonarQube (main)
@@ -267,22 +280,18 @@ jobs:
           path: coverage/
       - name: Install pinned Rust toolchain
         run: rustup toolchain install 1.99.0 --profile minimal
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        if: runner.environment != 'self-hosted'
-        with:
-          python-version: '3.13'
       - name: Bind coverage paths across Cargo analysis modules
         env:
           PULL_REQUEST: ${{ needs.reuse.outputs.pull_request || '0' }}
           SOURCE_REVISION: ${{ needs.reuse.outputs.source_revision }}
         run: |
-          python -B .github/scripts/ci_coverage_evidence.py rebind "$GITHUB_SHA" \
+          cargo run --quiet --locked --manifest-path .github/scripts/evidence/Cargo.toml -- rebind "$GITHUB_SHA" \
             --pull-request "$PULL_REQUEST" --source-revision "$SOURCE_REVISION"
-          python -B tools/coverage_paths.py --root . --input coverage/python.xml --output coverage/python-sonar.xml
+          cargo build --locked --manifest-path tools/xtask/Cargo.toml --target-dir tools/xtask/target
       - name: Verify effective Sonar new-code policy
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        run: python -B .github/scripts/verify_sonar_policy.py
+        run: tools/xtask/target/debug/xtask sonar-policy
       - uses: SonarSource/sonarqube-scan-action@59202af334b4ba7b5db01b701b8e79f8b3bef0f4 # v8.5.0
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -293,8 +302,16 @@ jobs:
             -Dsonar.qualitygate.wait=true
             -Dsonar.scanner.responseTimeout=300
             -Dsonar.scanner.socketTimeout=300
-            -Dsonar.python.coverage.reportPaths=${{ github.workspace }}/coverage/python-sonar.xml
             -Dsonar.javascript.lcov.reportPaths=${{ github.workspace }}/coverage/hull-studio.lcov
             -Dsonar.coverageReportPaths=${{ github.workspace }}/coverage/branding-sonar.xml
             -Dsonar.rust.lcov.reportPaths=${{ github.workspace }}/coverage/lcov.info
             -Dsonar.rust.clippyReport.reportPaths=${{ github.workspace }}/coverage/clippy.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'push'
+        with:
+          name: macos-geometry-${{ github.run_attempt }}
+          if-no-files-found: error
+          path: |
+            coverage/geometry.json
+            coverage/rust-geometry.json
+            coverage/fleet-cache.json

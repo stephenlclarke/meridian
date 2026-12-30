@@ -1,0 +1,774 @@
+{
+  "sh010": {
+    "slug": "goshawk_custom",
+    "name": "Goshawk Mk II Custom",
+    "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+    "geometry": "3e131707177a4b934ad969dc62da49963adf9aa6a71985e6dcf21c8ba9dd179c",
+    "manifest": "211b24b5c673607092be3d83c7868a6b423be2c463bb159c35b53c3422a460f7",
+    "pins": {
+      "resource.toml": [
+        "Sources/L337Core/Resources/Ships/SH010.toml",
+        "66f8a18a52854fad92f8c0b1cb76ef3d0b6f7405d6e8e66e944b1b9e63bb89d3"
+      ],
+      "contract.toml": [
+        "docs/fleet-design-v2/ships/SH010.toml",
+        "755f776227dcb1d7816b5e426fbe239a98f0f9d1df46fc1ebdbd90c5b15e5983"
+      ],
+      "native-source.json": [
+        "Sources/L337Core/Resources/OriginalFleetShowroomModels/SH010.json",
+        "6b2fcf012eaf7cea3bede3f95679c80dd74517f39cffc8a6356ea173070cfced"
+      ],
+      "native-export-manifest.json": [
+        "Sources/L337Core/Resources/OriginalFleetShowroomModels/manifest.json",
+        "118b05757dc54096faa15dd79801f38999b87fe9424f1b3513133ead94f71971"
+      ],
+      "physical.json": [
+        "Sources/L337Core/Resources/OriginalFleetPhysical/SH010.json",
+        "30aba17c31f65a5d1bcb9a29455f45bb876628ce5906d4af5cf16f249d2a79a6"
+      ],
+      "ownership.json": [
+        "docs/milestones/fleet-physical/creator-ownership-records/SH010.json",
+        "5b3b4ff988a01b91e592fd73b048b2af8712c40b071406402def30b62f312bf9"
+      ],
+      "LICENSE": [
+        "LICENSE",
+        "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766"
+      ]
+    },
+    "scale": [
+      15000000,
+      1644589
+    ],
+    "levels": [
+      [
+        2104,
+        3532,
+        169
+      ],
+      [
+        568,
+        1012,
+        31
+      ]
+    ],
+    "magic": "MSH010V1",
+    "visual": "SH010VZ1",
+    "speed": 40.0,
+    "palette": "forest-silver",
+    "length": 30,
+    "mass": 32411,
+    "order": [
+      "left-rail",
+      "left-drive-arm",
+      "left-detailed-well-0",
+      "left-detailed-well-1",
+      "left-detailed-well-2",
+      "left-detailed-well-3",
+      "left-detailed-well-4",
+      "left-detailed-well-5",
+      "left-detailed-well-6",
+      "left-detailed-well-7",
+      "left-detailed-well-8",
+      "left-detailed-well-9",
+      "left-detailed-well-10",
+      "left-detailed-well-11",
+      "left-candidate-well-0",
+      "left-candidate-well-1",
+      "left-candidate-well-2",
+      "left-candidate-well-3",
+      "left-strut-0",
+      "left-strut-1",
+      "right-rail",
+      "right-drive-arm",
+      "right-detailed-well-0",
+      "right-detailed-well-1",
+      "right-detailed-well-2",
+      "right-detailed-well-3",
+      "right-detailed-well-4",
+      "right-detailed-well-5",
+      "right-detailed-well-6",
+      "right-detailed-well-7",
+      "right-detailed-well-8",
+      "right-detailed-well-9",
+      "right-detailed-well-10",
+      "right-detailed-well-11",
+      "right-candidate-well-0",
+      "right-candidate-well-1",
+      "right-candidate-well-2",
+      "right-candidate-well-3",
+      "right-strut-0",
+      "right-strut-1",
+      "fore-crossbrace",
+      "aft-crossbrace",
+      "primary-body",
+      "detailed-body-well-0",
+      "detailed-body-well-1",
+      "detailed-body-well-2",
+      "detailed-body-well-3",
+      "detailed-body-well-4",
+      "detailed-body-well-5",
+      "detailed-body-well-6",
+      "detailed-body-well-7",
+      "detailed-body-well-8",
+      "detailed-body-well-9",
+      "detailed-body-well-10",
+      "detailed-body-well-11",
+      "candidate-body-well-0",
+      "candidate-body-well-1",
+      "candidate-body-well-2",
+      "candidate-body-well-3",
+      "upper-body-strut",
+      "lower-body-strut",
+      "cockpit",
+      "cockpit-crossmember",
+      "left-engine-support",
+      "left-engine-casing",
+      "left-engine-recess",
+      "right-engine-support",
+      "right-engine-casing",
+      "right-engine-recess",
+      "left-lower-mount-upright",
+      "left-lower-mount-longitudinal-member",
+      "right-lower-mount-upright",
+      "right-lower-mount-longitudinal-member"
+    ],
+    "ranges": [
+      [
+        [
+          0,
+          "left-rail"
+        ],
+        [
+          8,
+          "left-drive-arm"
+        ],
+        [
+          128,
+          "left-detailed-well-0"
+        ],
+        [
+          164,
+          "left-detailed-well-1"
+        ],
+        [
+          200,
+          "left-detailed-well-2"
+        ],
+        [
+          236,
+          "left-detailed-well-3"
+        ],
+        [
+          272,
+          "left-detailed-well-4"
+        ],
+        [
+          308,
+          "left-detailed-well-5"
+        ],
+        [
+          344,
+          "left-detailed-well-6"
+        ],
+        [
+          380,
+          "left-detailed-well-7"
+        ],
+        [
+          416,
+          "left-detailed-well-8"
+        ],
+        [
+          452,
+          "left-detailed-well-9"
+        ],
+        [
+          488,
+          "left-detailed-well-10"
+        ],
+        [
+          524,
+          "left-detailed-well-11"
+        ],
+        [
+          560,
+          "left-strut-0"
+        ],
+        [
+          568,
+          "left-strut-1"
+        ],
+        [
+          576,
+          "right-rail"
+        ],
+        [
+          584,
+          "right-drive-arm"
+        ],
+        [
+          704,
+          "right-detailed-well-0"
+        ],
+        [
+          740,
+          "right-detailed-well-1"
+        ],
+        [
+          776,
+          "right-detailed-well-2"
+        ],
+        [
+          812,
+          "right-detailed-well-3"
+        ],
+        [
+          848,
+          "right-detailed-well-4"
+        ],
+        [
+          884,
+          "right-detailed-well-5"
+        ],
+        [
+          920,
+          "right-detailed-well-6"
+        ],
+        [
+          956,
+          "right-detailed-well-7"
+        ],
+        [
+          992,
+          "right-detailed-well-8"
+        ],
+        [
+          1028,
+          "right-detailed-well-9"
+        ],
+        [
+          1064,
+          "right-detailed-well-10"
+        ],
+        [
+          1100,
+          "right-detailed-well-11"
+        ],
+        [
+          1136,
+          "right-strut-0"
+        ],
+        [
+          1144,
+          "right-strut-1"
+        ],
+        [
+          1152,
+          "fore-crossbrace"
+        ],
+        [
+          1160,
+          "aft-crossbrace"
+        ],
+        [
+          1168,
+          "primary-body"
+        ],
+        [
+          1288,
+          "detailed-body-well-0"
+        ],
+        [
+          1324,
+          "detailed-body-well-1"
+        ],
+        [
+          1360,
+          "detailed-body-well-2"
+        ],
+        [
+          1396,
+          "detailed-body-well-3"
+        ],
+        [
+          1432,
+          "detailed-body-well-4"
+        ],
+        [
+          1468,
+          "detailed-body-well-5"
+        ],
+        [
+          1504,
+          "detailed-body-well-6"
+        ],
+        [
+          1540,
+          "detailed-body-well-7"
+        ],
+        [
+          1576,
+          "detailed-body-well-8"
+        ],
+        [
+          1612,
+          "detailed-body-well-9"
+        ],
+        [
+          1648,
+          "detailed-body-well-10"
+        ],
+        [
+          1684,
+          "detailed-body-well-11"
+        ],
+        [
+          1720,
+          "upper-body-strut"
+        ],
+        [
+          1728,
+          "lower-body-strut"
+        ],
+        [
+          1736,
+          "cockpit"
+        ],
+        [
+          1856,
+          "cockpit-crossmember"
+        ],
+        [
+          1864,
+          "left-engine-support"
+        ],
+        [
+          1872,
+          "left-engine-casing"
+        ],
+        [
+          1920,
+          "left-engine-recess"
+        ],
+        [
+          1968,
+          "right-engine-support"
+        ],
+        [
+          1976,
+          "right-engine-casing"
+        ],
+        [
+          2024,
+          "right-engine-recess"
+        ],
+        [
+          2072,
+          "left-lower-mount-upright"
+        ],
+        [
+          2080,
+          "left-lower-mount-longitudinal-member"
+        ],
+        [
+          2088,
+          "right-lower-mount-upright"
+        ],
+        [
+          2096,
+          "right-lower-mount-longitudinal-member"
+        ]
+      ],
+      [
+        [
+          0,
+          "left-rail"
+        ],
+        [
+          8,
+          "left-drive-arm"
+        ],
+        [
+          68,
+          "left-candidate-well-0"
+        ],
+        [
+          80,
+          "left-candidate-well-1"
+        ],
+        [
+          92,
+          "left-candidate-well-2"
+        ],
+        [
+          104,
+          "left-candidate-well-3"
+        ],
+        [
+          116,
+          "right-rail"
+        ],
+        [
+          124,
+          "right-drive-arm"
+        ],
+        [
+          184,
+          "right-candidate-well-0"
+        ],
+        [
+          196,
+          "right-candidate-well-1"
+        ],
+        [
+          208,
+          "right-candidate-well-2"
+        ],
+        [
+          220,
+          "right-candidate-well-3"
+        ],
+        [
+          232,
+          "fore-crossbrace"
+        ],
+        [
+          240,
+          "aft-crossbrace"
+        ],
+        [
+          248,
+          "primary-body"
+        ],
+        [
+          308,
+          "candidate-body-well-0"
+        ],
+        [
+          320,
+          "candidate-body-well-1"
+        ],
+        [
+          332,
+          "candidate-body-well-2"
+        ],
+        [
+          344,
+          "candidate-body-well-3"
+        ],
+        [
+          356,
+          "cockpit"
+        ],
+        [
+          416,
+          "cockpit-crossmember"
+        ],
+        [
+          424,
+          "left-engine-support"
+        ],
+        [
+          432,
+          "left-engine-casing"
+        ],
+        [
+          456,
+          "left-engine-recess"
+        ],
+        [
+          480,
+          "right-engine-support"
+        ],
+        [
+          488,
+          "right-engine-casing"
+        ],
+        [
+          512,
+          "right-engine-recess"
+        ],
+        [
+          536,
+          "left-lower-mount-upright"
+        ],
+        [
+          544,
+          "left-lower-mount-longitudinal-member"
+        ],
+        [
+          552,
+          "right-lower-mount-upright"
+        ],
+        [
+          560,
+          "right-lower-mount-longitudinal-member"
+        ]
+      ]
+    ],
+    "pieces": 73
+  },
+  "sh015": {
+    "slug": "raven",
+    "name": "Raven",
+    "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+    "geometry": "e91491dc97b465dea7c09c06f0d0da96a50b8ab0155d3e2af22ed1f99a14e1ca",
+    "manifest": "b66cba3e414994f0c11317948ad23b31125a7d27c6fe10cf98395ab1e5f7f8f3",
+    "pins": {
+      "resource.toml": [
+        "Sources/L337Core/Resources/Ships/SH015.toml",
+        "2a1173b5437c16144bf46b921e8888b229685bc7d046b8fc8e4a14eb1702c412"
+      ],
+      "contract.toml": [
+        "docs/fleet-design-v2/ships/SH015.toml",
+        "9996fa6457ac946c7f01ed8dcab21275b17f260fd4f4cf106bd9d0fa1df71c66"
+      ],
+      "native-source.json": [
+        "Sources/L337Core/Resources/OriginalFleetShowroomModels/SH015.json",
+        "65e64ab37093999801a7267c7054ee3208b9b515a44169f26c46bfb02e419b66"
+      ],
+      "native-export-manifest.json": [
+        "Sources/L337Core/Resources/OriginalFleetShowroomModels/manifest.json",
+        "118b05757dc54096faa15dd79801f38999b87fe9424f1b3513133ead94f71971"
+      ],
+      "physical.json": [
+        "Sources/L337Core/Resources/OriginalFleetPhysical/SH015.json",
+        "1de6745b7b55bdd273ed863e5e714691fc78eb6a449af1a4af2007094d919952"
+      ],
+      "ownership.json": [
+        "docs/milestones/fleet-physical/creator-ownership-records/SH015.json",
+        "1649cdd7aa44135bc7dce9516da4b9d8112b2c9bf1953ff33806177ad2836846"
+      ],
+      "LICENSE": [
+        "LICENSE",
+        "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766"
+      ]
+    },
+    "scale": [
+      30000,
+      2521
+    ],
+    "levels": [
+      [
+        2080,
+        3496,
+        166
+      ],
+      [
+        544,
+        976,
+        28
+      ]
+    ],
+    "magic": "MSH015V1",
+    "visual": "SH015VZ1",
+    "speed": 46.0,
+    "palette": "rust-ivory",
+    "length": 30,
+    "mass": 57064,
+    "pieces": 70
+  },
+  "sh017": {
+    "slug": "mole_prospector",
+    "name": "Mole Prospector",
+    "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+    "geometry": "2a5efee25247b09a861d5112c7d070685b1f9aa2892143505fca28332fb2d4f3",
+    "manifest": "72ee0f8388143e63e8cec7d6ddaffae4cd4296240856cf891ecd2a3b115949c2",
+    "pins": {
+      "resource.toml": [
+        "Sources/L337Core/Resources/Ships/SH017.toml",
+        "1a31ae1c3827227f79d7fa826d69c6970d34806400d9ab642d0db0f1ddcd2fb6"
+      ],
+      "contract.toml": [
+        "docs/fleet-design-v2/ships/SH017.toml",
+        "c31408f9cbf0e76af47c583fcf084080addb1d8e84970cc0168d7c065bae385a"
+      ],
+      "native-source.json": [
+        "Sources/L337Core/Resources/OriginalFleetShowroomModels/SH017.json",
+        "fc85a8cf974366ce38285485feda72e6399eed36506e019e7341f8905188f622"
+      ],
+      "native-export-manifest.json": [
+        "Sources/L337Core/Resources/OriginalFleetShowroomModels/manifest.json",
+        "118b05757dc54096faa15dd79801f38999b87fe9424f1b3513133ead94f71971"
+      ],
+      "physical.json": [
+        "Sources/L337Core/Resources/OriginalFleetPhysical/SH017.json",
+        "1e63f301befca35e4b3a118075a247f6c9a228a623fb8b8a04b2043351a70e64"
+      ],
+      "ownership.json": [
+        "docs/milestones/fleet-physical/creator-ownership-records/SH017.json",
+        "f1f7dde5ea9df700c825b1ac9f1405eee63b02327225a12f0afab2350927d48b"
+      ],
+      "LICENSE": [
+        "LICENSE",
+        "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766"
+      ]
+    },
+    "scale": [
+      920000,
+      56367
+    ],
+    "levels": [
+      [
+        6760,
+        12836,
+        179
+      ],
+      [
+        616,
+        1100,
+        33
+      ]
+    ],
+    "magic": "MSH017V1",
+    "visual": "SH017VZ1",
+    "speed": 29.0,
+    "palette": "slate-orange",
+    "length": 46,
+    "mass": 116421,
+    "pieces": 83
+  },
+  "sh021": {
+    "slug": "zebra",
+    "name": "Zebra",
+    "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+    "geometry": "90942461424c81049c241869ac934058a53ae9f75cd494e9c50bebf10f6313e9",
+    "manifest": "4477d260f98b0e8eb8b584ae0d30698b795e21331a86a0898c5c9bcdc233b3d2",
+    "pins": {
+      "resource.toml": [
+        "Sources/L337Core/Resources/Ships/SH021.toml",
+        "78b8ba0570e4869297e8878c98df5f76503d20136da9e9636309de894ec2394b"
+      ],
+      "contract.toml": [
+        "docs/fleet-design-v2/ships/SH021.toml",
+        "49908a275fb7e5af7c0715b384e8dcc0a9072e453c94c73826d177fccf3a20ea"
+      ],
+      "native-source.json": [
+        "Sources/L337Core/Resources/OriginalFleetShowroomModels/SH021.json",
+        "200d313cb6b0a2c603ce9e51cb778117808f6ab514945cd94a40350c2e657199"
+      ],
+      "native-export-manifest.json": [
+        "Sources/L337Core/Resources/OriginalFleetShowroomModels/manifest.json",
+        "118b05757dc54096faa15dd79801f38999b87fe9424f1b3513133ead94f71971"
+      ],
+      "physical.json": [
+        "Sources/L337Core/Resources/OriginalFleetPhysical/SH021.json",
+        "8b912a525dc3c5545fed1d7d47caf40a98183e56388b237174fcbfa62db9b63a"
+      ],
+      "ownership.json": [
+        "docs/milestones/fleet-physical/creator-ownership-records/SH021.json",
+        "7cfd7a7ded55e219aecadf68c4f80118fd87ede55cccce35e3b3a0cbfedd73e6"
+      ],
+      "native-candidate-blueprint.json": [
+        "docs/milestones/fleet-physical/SH021-native-candidate-blueprint.json",
+        "7d5c74bb63417ef99bb5ac658d04b817f9d721ff3c04c875a0afaf895cd29b90"
+      ],
+      "native-candidate-recipe.py": [
+        "docs/milestones/fleet-physical/SH021-native-candidate-recipe.py",
+        "3904dab1b2a6c13c761591da04330248ee36bade478330ff5866e1f62e1c9e72"
+      ],
+      "native-candidate-tests.py": [
+        "docs/milestones/fleet-physical/SH021-native-candidate-tests.py",
+        "ab874d413bb815c09d93975abdc87c1755955802a53e9b02821a656e748895bf"
+      ],
+      "LICENSE": [
+        "LICENSE",
+        "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766"
+      ]
+    },
+    "scale": [
+      40,
+      3
+    ],
+    "levels": [
+      [
+        1488,
+        2528,
+        112
+      ],
+      [
+        412,
+        744,
+        20
+      ]
+    ],
+    "magic": "MSH021V1",
+    "visual": "SH021VZ1",
+    "speed": 34.0,
+    "palette": "ice-blue",
+    "length": 40,
+    "mass": 60108,
+    "pieces": 48
+  },
+  "sh022": {
+    "slug": "peregrine_mk_i",
+    "name": "Peregrine Mk I",
+    "revision": "a11fe16924d87d06021816f9037952afcbac08db",
+    "geometry": "60cd55b2c752e53200a950ad9481c6f49bd6e9eed228071abb2d8794ed0a6979",
+    "manifest": "b7c4ed44b129ec709ca79001f5b425daf1c98ddee0c13859a3a38f47bb791f6e",
+    "pins": {
+      "resource.toml": [
+        "Sources/L337Core/Resources/Ships/SH022.toml",
+        "a4e2830603cded5e8c2435819dcd554b1475096f0b519d2bdcdfd5da3473034d"
+      ],
+      "contract.toml": [
+        "docs/fleet-design-v2/ships/SH022.toml",
+        "f8502a924dca78b9274ae9ad282cb3d9636ce094087a2ab4365aae7f733a736d"
+      ],
+      "native-source.json": [
+        "Sources/L337Core/Resources/OriginalFleetShowroomModels/SH022.json",
+        "86a27d80227e5f6552439a0fa4956dd60b3322d6d8c84984dab3fd42d6de7d73"
+      ],
+      "native-export-manifest.json": [
+        "Sources/L337Core/Resources/OriginalFleetShowroomModels/manifest.json",
+        "118b05757dc54096faa15dd79801f38999b87fe9424f1b3513133ead94f71971"
+      ],
+      "physical.json": [
+        "Sources/L337Core/Resources/OriginalFleetPhysical/SH022.json",
+        "85b41b972c2c274bdcd2c822d5da04ff611c159b2576986196a6d1ff9e01f51e"
+      ],
+      "ownership.json": [
+        "docs/milestones/fleet-physical/creator-ownership-records/SH022.json",
+        "a538a93634755431ca49b780f8e7d5f6485c9cfb13786130aaf82cf19a1ed5c6"
+      ],
+      "LICENSE": [
+        "LICENSE",
+        "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766"
+      ]
+    },
+    "scale": [
+      800,
+      59
+    ],
+    "levels": [
+      [
+        2072,
+        3484,
+        165
+      ],
+      [
+        536,
+        964,
+        27
+      ]
+    ],
+    "magic": "MSH022V1",
+    "visual": "SH022VZ1",
+    "speed": 37.0,
+    "palette": "cobalt-cream",
+    "length": 40,
+    "mass": 103972,
+    "pieces": 69,
+    "candidate": {
+      "peerBlueprint": [
+        "docs/milestones/fleet-physical/peregrine-peer-native-candidate-blueprint.json",
+        "cb7fbb763eb56da8c7651b11b705759baea74eb4b94e1560d70fbaff86e0cc70"
+      ],
+      "qualificationInputs": [
+        "docs/milestones/fleet-physical/actual55-candidate-qualification-inputs.json",
+        "2847c68d4328956b776cf89217b8b42c35990b4b0fea87bac39247fafe3dc01f"
+      ]
+    },
+    "candidatePin": "08e50790a1e2673d536025f94fa129c7a769375f73b1b73604ae2ea2498c1615"
+  }
+}

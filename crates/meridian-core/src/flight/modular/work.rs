@@ -57,6 +57,14 @@ impl World {
             .collect()
     }
 
+    pub(in crate::flight) fn feeder_work_contacts(&self) -> impl Iterator<Item = WorkTarget> {
+        self.feeder_actors().into_iter().map(|a| WorkTarget {
+            id: WorkTargetId::Feeder(a.id),
+            role: WorkTargetRole::IsolationContact,
+            position: a.pose.position,
+        })
+    }
+
     pub(in crate::flight) fn available_work_contacts(
         &self,
         include_released_sources: bool,
@@ -103,11 +111,7 @@ impl World {
                 position: ore.position,
             }));
         }
-        targets.extend(self.feeder_actors().into_iter().map(|a| WorkTarget {
-            id: WorkTargetId::Feeder(a.id),
-            role: WorkTargetRole::IsolationContact,
-            position: a.pose.position,
-        }));
+        targets.extend(self.feeder_work_contacts());
         targets.extend(
             self.pell_actors()
                 .into_iter()

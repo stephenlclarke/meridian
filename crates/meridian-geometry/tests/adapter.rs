@@ -452,3 +452,54 @@ fn independently_verified_witness_reserves_aggregate_nested_storage() -> Result<
     assert_eq!(b.retained_memberships(), prior);
     Ok(())
 }
+
+#[test]
+fn archived_arrangements_replay_in_original_order() -> Result<(), Box<dyn std::error::Error>> {
+    #[derive(serde::Deserialize)]
+    struct Case {
+        id: String,
+        boxes: Vec<[i64; 6]>,
+        matrix: Option<[[i64; 3]; 3]>,
+        volume: i64,
+    }
+    #[derive(serde::Deserialize)]
+    struct Suite {
+        cases: Vec<Case>,
+    }
+    let suite: Suite = serde_json::from_str(include_str!("../fixtures/reference/CASES.json"))?;
+    assert_eq!(suite.cases.len(), 8);
+    for (c, expected) in suite
+        .cases
+        .into_iter()
+        .zip([108, 114, 96, 80, 160, 240, 264, 0])
+    {
+        let mut faces = Vec::new();
+        for (i, v) in c.boxes.into_iter().enumerate() {
+            faces.extend(cube(v, i.try_into()?)?)
+        }
+        if let Some(m) = c.matrix {
+            let transform = AffineTransform {
+                linear: m.map(|row| row.map(integer)),
+                translation: p3(0, 0, 0),
+            };
+            let mut b = budget()?;
+            faces = faces
+                .iter()
+                .map(|f| transform.apply(f, &mut b))
+                .collect::<Result<_, _>>()?;
+        }
+        let mut b = budget()?;
+        match reconstruct(&faces, &mut b) {
+            Ok(h) => {
+                assert_eq!(h.triangles().len(), expected, "{}", c.id);
+                assert_eq!(h.exact_volume(), &integer(c.volume));
+            }
+            Err(e) => {
+                assert_eq!(c.id, "dense_exposed_grid_4");
+                assert_eq!(e.kind, FailureKind::Storage);
+                assert_eq!(e.operations, 1_839_879);
+            }
+        }
+    }
+    Ok(())
+}

@@ -19,7 +19,7 @@ mod rescue;
 pub use rescue::{RescueAction, RescueActor, RescueReply, RescueSnapshot};
 mod fuel_history;
 mod history;
-mod laser_slots;
+pub(super) mod laser_slots;
 pub(super) mod outlook;
 mod passenger_loss;
 pub use evacuation::{EvacuationReply, EvacuationSnapshot, EvacuationTerminal};
@@ -708,15 +708,18 @@ impl Ledger {
             self.passage.events + self.outlook.events + self.evacuation.events + self.rescue.events,
         )
     }
+    fn birth_laser(owner: u64) -> Result<OwnedModule, SaveError> {
+        Ok(OwnedModule {
+            id: owner.checked_add(7).ok_or(INVALID)?,
+            kind: ModuleKind::PulseLaser,
+            slot: Some(ModuleSlot::FrontLaser),
+            provenance: ModuleProvenance::StandardBirth,
+        })
+    }
     fn born(owner: u64) -> Result<Self, SaveError> {
         Ok(Self {
             items: vec![
-                OwnedModule {
-                    id: owner.checked_add(7).ok_or(INVALID)?,
-                    kind: ModuleKind::PulseLaser,
-                    slot: Some(ModuleSlot::FrontLaser),
-                    provenance: ModuleProvenance::StandardBirth,
-                },
+                Self::birth_laser(owner)?,
                 OwnedModule {
                     id: owner.checked_add(5).ok_or(INVALID)?,
                     kind: ModuleKind::BasicEnergySystem,
@@ -1474,6 +1477,21 @@ impl State {
         }
         events.extend(self.cargo_account_events());
         Ok(events)
+    }
+
+    pub(super) fn fleet_records(&self) -> std::collections::BTreeSet<&'static str> {
+        self.events
+            .iter()
+            .filter_map(|e| match e.action {
+                ModuleAction::Dispatch(DispatchAction::Collect(_)) => Some("G01"),
+                ModuleAction::Bonded(BondedAction::Accept(_)) => Some("G03"),
+                ModuleAction::Passenger(PassengerAction::Board) => Some("G04"),
+                ModuleAction::OrbitalOutlook(PassengerAction::Board) => Some("G05"),
+                ModuleAction::Rescue(RescueAction::Accept) => Some("G08"),
+                ModuleAction::OrbitalEvacuation(PassengerAction::Board) => Some("G14"),
+                _ => None,
+            })
+            .collect()
     }
 
     pub(super) fn contract_occupancy(&self, carrier_destroyed: bool) -> (usize, usize) {
@@ -3429,6 +3447,10 @@ impl State {
         clock: u64,
         firing_emission: u64,
     ) -> Option<OwnedModule> {
+        // With no refits or mount issue every emission uses the original front laser.
+        if facing == FlightView::Front && self.events.is_empty() && self.mount_issue.is_none() {
+            return Ledger::birth_laser(world.combat_identity()?.owner).ok();
+        }
         if facing != FlightView::Front {
             let (dock, _, _) = self.mount_issue?;
             if clock <= world.damage.berth_clock(dock.sequence())? {

@@ -47,7 +47,7 @@
       {
         "directoryVariable": "MERIDIAN_SH023_EVIDENCE_DIR",
         "test": "mule_render::showroom::metal_qualification::metal_peregrine_mk_iii_same_pose_shimmer",
-        "verifier": "python3 -B tools/verify_goshawk_showroom_evidence.py <evidence-directory>"
+        "verifier": "cargo run --locked --manifest-path tools/xtask/Cargo.toml -- materials shimmer <evidence-directory>"
       },
       {
         "directoryVariable": "MERIDIAN_SH023_MINIMUM_DIR",

@@ -1,7 +1,7 @@
 # Hull Studio
 
 Hull Studio is a separate local ship editor. Open it with `make hull-studio`
-from the Meridian checkout using Python 3.11 or later. It starts with
+from the Meridian checkout with the pinned Rust toolchain. It starts with
 Peregrine Mk III, including both original meshes, its palette and its 69
 collision pieces. The browser connects only to the loopback server. Stop the
 server with Quit Studio or Ctrl+C in its terminal.
@@ -60,7 +60,7 @@ Paths are relative to the definition's directory. Saving from the editor or
 exporting in the terminal produces inline data. To export in the terminal:
 
 ```sh
-python3 tools/hull_studio/studio.py --definition ship.json --export ship.hull.json
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- studio --definition ship.json --export ship.hull.json
 ```
 
 Relative exports stay within the current directory. To export elsewhere, specify an absolute file path in an existing directory. Studio refuses parent traversal and symbolic links in output paths. It keeps the output directory open during validation and writes the result there only after validation passes.
@@ -73,15 +73,15 @@ To select an already built validator, pass `--validator PATH`.
 
 Build the validator for the host with `cargo build --release --locked -p meridian-hull-tool`.
 Build `meridian-desktop` in release mode as well to include the Showroom.
-In a Python environment with PyInstaller installed, run:
+Package the editor with the release build of xtask.
 
 ```sh
-python tools/hull_studio/package_app.py --validator target/release/meridian-hull-tool --game target/release/meridian-desktop --dist OUTPUT
+cargo run --release --locked --manifest-path tools/xtask/Cargo.toml -- package-studio --validator target/release/meridian-hull-tool --game target/release/meridian-desktop --dist OUTPUT
 ```
 
 On Windows use `meridian-hull-tool.exe`. On macOS pass an existing Developer ID
 Application identity with `--signing-identity` for a signed bundle. The output
-includes the Rust validator, Python runtime, editor assets, original reference
+includes the Rust validator, editor assets, original reference
 definition and notices. The installed app opens the editor in the default
 browser and can run without a checkout or an internet connection.
 
@@ -139,9 +139,9 @@ SHA-256 before decoding either copy.
 The package argument must select one of these two bundled archive files, not an external file or redirected path. Select the root of a local L337 clone or a bare Git repository as the second argument. The verifier rejects metadata and interior directories, ignores inherited Git environment overrides, and reads fixed Git objects without replacement refs or changes to either repository.
 
 ```sh
-python3 tools/verify_original_stock_inspection.py \
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- verify-stock \
   integration/sh038-vulture-mk-ii/ORIGINAL-INSPECTION.json /path/to/l337
-python3 tools/verify_original_stock_inspection.py \
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- verify-stock \
   integration/sh039-vulture-mk-iii/ORIGINAL-INSPECTION.json /path/to/l337
 ```
 

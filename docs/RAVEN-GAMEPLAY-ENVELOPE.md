@@ -89,13 +89,12 @@ such native or Rust run is claimed by this source candidate.
 GPU timing, native resizing, compositor output and ordinary gameplay
 admission are also open. No published preview is updated by this packet.
 
-Run the source importer and fit replay with assertions enabled and the
-pinned surface packages in `tools/requirements-goshawk-surface-fit.txt`:
+Run the Rust importer and the independent checks from the repository root.
 
 ```bash
-python3 -B tools/prepare_raven.py --check
-python3 -B tools/verify_raven_fit.py
-python3 -B -m unittest discover -s tools -p 'test_audit_raven_surface.py' -v
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- creator sh015 --check
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- station-fit SH015
+cargo test --locked --release -p meridian-geometry --bin hull-measure onager::audit::tests::sh015
 ```
 
 The exact owned Rust, Metal and source acceptance commands are in

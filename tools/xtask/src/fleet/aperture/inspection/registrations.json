@@ -1,0 +1,150 @@
+{
+  "SH002": {
+    "folder": "sh002-gyrfalcon-assault",
+    "name": "Gyrfalcon Assault",
+    "faces": [
+      4600,
+      340
+    ],
+    "archive": null
+  },
+  "SH003": {
+    "folder": "sh003-gyrfalcon-command",
+    "name": "Gyrfalcon Command",
+    "faces": [
+      7480,
+      364
+    ],
+    "archive": null
+  },
+  "SH004": {
+    "folder": "sh004-gyrfalcon-patrol",
+    "name": "Gyrfalcon Patrol",
+    "faces": [
+      3640,
+      252
+    ],
+    "archive": null
+  },
+  "SH005": {
+    "folder": "sh005-bison",
+    "name": "Bison",
+    "faces": [
+      2212,
+      492
+    ],
+    "archive": 876
+  },
+  "SH006": {
+    "folder": "sh006-bison-mk-ii",
+    "name": "Bison Mk II",
+    "faces": [
+      2212,
+      492
+    ],
+    "archive": 876
+  },
+  "SH007": {
+    "folder": "sh007-impala-voyager",
+    "name": "Impala Voyager",
+    "faces": [
+      5044,
+      264
+    ],
+    "archive": null
+  },
+  "SH011": {
+    "folder": "sh011-goshawk-scout",
+    "name": "Goshawk Scout",
+    "faces": [
+      3532,
+      1012
+    ],
+    "archive": null
+  },
+  "SH024": {
+    "folder": "sh024-peregrine-mk-iv",
+    "name": "Peregrine Mk IV",
+    "faces": [
+      3484,
+      964
+    ],
+    "archive": null
+  },
+  "SH028": {
+    "folder": "sh028-lion-citadel",
+    "name": "Lion Citadel",
+    "faces": [
+      10056,
+      488
+    ],
+    "archive": 2408
+  },
+  "SH034": {
+    "folder": "sh034-frog-station",
+    "name": "Frog Station",
+    "faces": [
+      6328,
+      512
+    ],
+    "archive": 1624
+  },
+  "SH102": {
+    "folder": "sh102-dhole-haven",
+    "name": "Dhole Haven",
+    "faces": [
+      6336,
+      512
+    ],
+    "archive": 1624
+  },
+  "SH141": {
+    "folder": "sh141-salamander-station",
+    "name": "Salamander Station",
+    "catalogue": true
+  },
+  "SH156": {
+    "folder": "sh156-lion-bastion",
+    "name": "Lion Bastion",
+    "catalogue": true
+  },
+  "SH161": {
+    "folder": "sh161-wolf-citadel",
+    "name": "Wolf Citadel",
+    "catalogue": true
+  },
+  "SH162": {
+    "folder": "sh162-larvaal-probe",
+    "name": "Larvaal Probe",
+    "catalogue": true
+  },
+  "SH164": {
+    "folder": "sh164-toad-drug-factory",
+    "name": "Toad Drug Factory",
+    "catalogue": true
+  },
+  "SH103": {
+    "folder": "sh103-redtail-mk-iii",
+    "name": "Redtail Mk III",
+    "pins": {
+      "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766",
+      "contract.toml": "a867f71cdc9693f245c54a8c63d15a657a00c6ba7db782cfa384b6f6ee41ccdf",
+      "native-export.json": "05285e9531db6baecaad91e33c73e5390ed2b2495d1d13ef10e2c6eeadb9289a",
+      "resource.toml": "146700ac1cd4d7990ba64a19399d0875af52d36545edd668431d9f81edd9c17e"
+    },
+    "revision": "d03f1b4ecfd7588bb6b27763e31c230ebe1fbf5a",
+    "output": "REDTAIL-STUDIO.json"
+  },
+  "SH108": {
+    "folder": "sh108-besra",
+    "name": "Besra",
+    "pins": {
+      "LICENSE": "033b7058d73f22c3c6b8a5825eb866ca2d67088f3ee94dd5f3e46da59d624766",
+      "contract.toml": "e6dd044e8985abfeb14b7a23296389c5acbb210e901bebe64aa4cbbdc49c4de8",
+      "native-export.json": "301a01431e934a51eec8ea7a7d8b48f82452093aebefd12ab46292a79edfc79a",
+      "resource.toml": "5975818748faca138454ab9f7d274034391bfbe4159729a9a738927405d26b7d"
+    },
+    "revision": "0d8cc9ebe0018bf74b0d9fa10ef23b70339dd6b0",
+    "output": "BESRA-STUDIO.json"
+  }
+}

@@ -104,13 +104,12 @@ See the [Zebra pull request](https://github.com/stephenlclarke/meridian/pull/83)
 for results by revision. Ordinary acquisition, qualification against
 the 512-face limit, GPU timing and live window resizing remain open.
 
-Run the importer and independent source checks with assertions and
-the existing pinned scientific dependencies:
+Run the Rust importer and the independent checks from the repository root.
 
 ```bash
-python3 -B tools/prepare_zebra.py --check
-python3 -B tools/verify_zebra_fit.py
-python3 -B -m unittest discover -s tools -p 'test_audit_zebra_surface.py' -v
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- creator sh021 --check
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- station-fit SH021
+cargo test --locked --release -p meridian-geometry --bin hull-measure onager::audit::tests::sh021
 ```
 
 [Source, owned Rust and Metal criteria](../integration/sh021-zebra/CRITERIA.json)

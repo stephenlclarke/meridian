@@ -359,3 +359,29 @@ fn physical_dock_restores_heat_and_energy_and_docked_steps_hold_cooldown() {
         world.pulse_laser_snapshot()
     );
 }
+
+#[test]
+fn full_energy_cools_without_resolving_the_fitted_recharge_rate() {
+    let capacity = ENERGY_CAPACITY_HUNDREDTHS;
+    let mut pulse = PulseResources {
+        energy: capacity,
+        heat: 3,
+        cooldown: 2,
+    };
+    let mut calls = 0;
+    let mut rate = || {
+        calls += 1;
+        7
+    };
+    pulse.advance(FlightMode::Flight, FlightMode::Flight, &mut rate, capacity);
+    assert_eq!((pulse.energy, pulse.heat, pulse.cooldown), (capacity, 2, 1));
+    pulse.damage_energy(10);
+    pulse.advance(FlightMode::Flight, FlightMode::Flight, &mut rate, capacity);
+    assert_eq!(
+        (pulse.energy, pulse.heat, pulse.cooldown),
+        (capacity - 3, 1, 0)
+    );
+    pulse.advance(FlightMode::Flight, FlightMode::Docked, rate, capacity);
+    assert_eq!((pulse.energy, pulse.heat, pulse.cooldown), (capacity, 0, 0));
+    assert_eq!(calls, 1);
+}

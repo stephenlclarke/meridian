@@ -264,6 +264,18 @@ fn one_click_authored_showroom_opens_actual_local_model_once_without_world_mutat
         Some(&first),
         &Ok(Presentation::Presented)
     ));
+    assert_eq!(ok(app.game.world.save_bytes()), initial);
+    assert!(!app.game.world.fleet_access().contains("SH023"));
+    let review = app
+        .game
+        .world
+        .review_warrant(meridian_core::WarrantAction::Accept)
+        .unwrap_or_else(|| panic!("warrant offer"));
+    ok(app
+        .game
+        .world
+        .publish_warrant(review, |_| Ok::<_, String>(())));
+    let initial = ok(app.game.world.save_bytes());
     for action in [
         Input::Key(Key::Search),
         Input::Text("SH023".into()),
@@ -332,6 +344,32 @@ fn assert_stock_navigation(queries: &[(&str, &str)]) {
         directory.0.join("profile"),
     )));
     assert!(app.authored_hulls.is_empty() && app.studio_ready.is_none());
+    use meridian_core::{
+        CabinGrade, DefensiveAction, ModuleAction, ModuleKind, PassengerAction, XyzzyAction,
+    };
+    let w = &mut app.game.world;
+    let tick = w.snapshot().tick;
+    assert!(!w.fleet_access().contains("SH030"));
+    let review = ok(w.review_defensive(DefensiveAction::Accept, tick));
+    ok(w.prepare_defensive(review, tick)).commit();
+    if queries.iter().any(|&(_, id)| id == "SH035") {
+        let review = ok(w.review_xyzzy(XyzzyAction::Enter, tick));
+        ok(w.prepare_xyzzy(review, tick)).commit();
+        let buy = ModuleAction::Purchase {
+            kind: ModuleKind::Cabin(CabinGrade::Economy),
+        };
+        for action in [
+            buy,
+            buy,
+            ModuleAction::Passenger(PassengerAction::RequestReplies),
+            ModuleAction::Passenger(PassengerAction::Board),
+        ] {
+            assert!(!w.fleet_access().contains("SH035"));
+            let review = ok(w.review_module(action, tick));
+            ok(w.prepare_module(review, tick)).commit();
+        }
+        assert!(w.fleet_access().contains("SH035"));
+    }
     assert!(app.commander_key(KeyCode::Digit3));
     let before = ok(app.game.world.save_bytes());
     let viewport = ui::Viewport::new(1280., 720.).unwrap_or_else(|| panic!("viewport"));

@@ -42,6 +42,9 @@ pub struct Catalogue {
     pub objects: Vec<ObjectRecord<'static>>,
     pub specifications: Vec<Specification>,
     authored: Vec<AuthoredRecord>,
+    fleet: Option<meridian_core::FleetAccess>,
+    #[cfg(test)]
+    qualify_all_models: bool,
 }
 
 /// Desktop-validated package display only; no exchange or flight authority.
@@ -94,6 +97,9 @@ impl Catalogue {
             objects: Vec::with_capacity(171),
             specifications: Vec::new(),
             authored: Vec::new(),
+            fleet: None,
+            #[cfg(test)]
+            qualify_all_models: false,
         };
         for (index, line) in worlds.lines().enumerate() {
             let c = columns(line, 16)?;
@@ -187,9 +193,26 @@ impl Catalogue {
         self.worlds
             .get(usize::from(id.galaxy) * 256 + usize::from(id.system))
     }
+    // Raw catalogues remain available for asset qualification. The live
+    // station always supplies the commander's projection before presentation.
+    pub(crate) fn set_fleet(&mut self, fleet: meridian_core::FleetAccess) {
+        #[cfg(test)]
+        if self.qualify_all_models {
+            return;
+        }
+        self.fleet = Some(fleet);
+    }
+    #[cfg(test)]
+    pub(crate) fn qualify_all_models(&mut self) {
+        self.qualify_all_models = true;
+        self.fleet = None;
+    }
+    fn visible(&self, id: &str) -> bool {
+        self.fleet.is_none_or(|fleet| fleet.contains(id))
+    }
     pub fn object(&self, id: &str) -> Option<ObjectRecord<'_>> {
         if let Some(original) = self.objects.iter().copied().find(|o| o.id == id) {
-            return Some(original);
+            return self.visible(id).then_some(original);
         }
         self.authored
             .iter()
@@ -222,10 +245,14 @@ impl Catalogue {
             .map(|o| o.specifications.as_slice())
     }
     pub(crate) fn object_count(&self) -> usize {
-        self.objects.len() + self.authored.len()
+        self.objects.iter().filter(|o| self.visible(o.id)).count() + self.authored.len()
     }
     pub(crate) fn ship_count(&self) -> usize {
-        self.objects.iter().filter(|o| o.kind == "ship").count() + self.authored.len()
+        self.objects
+            .iter()
+            .filter(|o| o.kind == "ship" && self.visible(o.id))
+            .count()
+            + self.authored.len()
     }
     pub fn distance(&self, from: SystemId, to: SystemId) -> Option<f64> {
         if from.galaxy != to.galaxy {
@@ -247,7 +274,12 @@ impl Catalogue {
     }
     pub fn search_showroom(&self, query: &str) -> Vec<ObjectRecord<'_>> {
         let q = query.to_lowercase();
-        let mut rows: Vec<ObjectRecord<'_>> = self.objects.to_vec();
+        let mut rows: Vec<ObjectRecord<'_>> = self
+            .objects
+            .iter()
+            .copied()
+            .filter(|o| self.visible(o.id))
+            .collect();
         rows.extend(self.authored.iter().map(AuthoredRecord::object));
         rows.retain(|o| {
             (matches!(o.kind, "ship" | "capsule")

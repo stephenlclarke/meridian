@@ -109,13 +109,13 @@ candidate. Native exact collision, ordinary actor placement, actual
 window resize/compositor, GPU timing, and acquisition remain open.
 No published preview is changed.
 
-Run the source importer and independent checks with assertions and
-the existing pinned scientific dependencies:
+Run the Rust importer and independent checks with
+the locked workspace dependencies.
 
 ```bash
-python3 -B tools/prepare_gazelle.py --check
-python3 -B tools/verify_gazelle_fit.py
-python3 -B -m unittest discover -s tools -p 'test_audit_gazelle_surface.py' -v
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- early sh019 --check
+cargo run --locked --manifest-path tools/xtask/Cargo.toml -- station-fit SH019
+cargo test --locked --release -p meridian-geometry --bin hull-measure onager::audit::tests::sh019
 ```
 
 The joined Sable/Gazelle renderer uses one shared material-only shader but separate authenticated format policies. Its all-face raw RGB proof and both actual pinned station comparison orders are described in [joined material qualification](SABLE-LINER-GAMEPLAY-ENVELOPE.md#joined-material-only-rendering-and-display-finishes). The display finish has a separate per-face and whole-hull Metal check. The raw test still checks all original source faces.

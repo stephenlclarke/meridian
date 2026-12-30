@@ -308,7 +308,7 @@ impl Reading {
     }
 }
 impl Sample {
-    fn encode(self, w: &mut Writer, version: u16) {
+    pub(in crate::flight) fn encode(self, w: &mut Writer, version: u16) {
         write_flight(w, &self.flight);
         w.u64(self.visit);
         w.u64(self.physical_tick);
@@ -325,7 +325,7 @@ impl Sample {
             });
         }
     }
-    fn decode(r: &mut Reader<'_>, version: u16) -> Result<Self, SaveError> {
+    pub(in crate::flight) fn decode(r: &mut Reader<'_>, version: u16) -> Result<Self, SaveError> {
         Ok(Self {
             flight: read_flight(r, version)?,
             visit: r.u64()?,
