@@ -464,7 +464,7 @@ mod tests {
         w.publish_warrant(issue, |_| Ok::<_, String>(())).unwrap();
         travel(&mut w, SystemId::RENAS);
         assert!(w.warrant_actor().is_some());
-        for tick in 0..(crate::save::MAX_SAVE_BYTES / 22 + 1) {
+        for tick in 0..(crate::save::MAX_MISSION_BYTES / 22 + 1) {
             w.step(crate::FlightInput {
                 roll: if tick % 2 == 0 { 0.002 } else { -0.002 },
                 ..Default::default()
@@ -476,7 +476,12 @@ mod tests {
         }
         assert!(w.warrant_actor().is_none());
         let remaining = crate::save::MAX_SAVE_BYTES - w.encoded_current_size().unwrap();
-        assert!((RETURN_SAVE_HEADROOM..RETURN_SAVE_HEADROOM + 22).contains(&remaining));
+        assert!(remaining > RETURN_SAVE_HEADROOM + 22);
+        assert!(!w.mission_has_room(crate::save::Mission::Warrant, 22));
+        assert!(w.mission_has_room(crate::save::Mission::Glass, 22));
+        let bytes = w.save_bytes().unwrap();
+        assert!(bytes.len() > crate::save::MAX_SAVE_BYTES);
+        w = World::from_save_bytes(&bytes).unwrap();
 
         super::super::missiles::tests::dock(&mut w);
         super::super::practice::tests::launch(&mut w);

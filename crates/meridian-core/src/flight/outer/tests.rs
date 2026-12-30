@@ -368,7 +368,17 @@ fn shared_expedition_career_retains_every_clue_and_rejects_missing_escort_proof(
     // claiming a second ordinary reservation for the same physical proof.
     let mut old = Writer::new();
     w.outer.encode(&mut old);
-    old.bytes.truncate(old.bytes.len() - 6);
+    for id in [
+        crate::save::Mission::C02,
+        crate::save::Mission::C03,
+        crate::save::Mission::C04,
+        crate::save::Mission::C05,
+        crate::save::Mission::C06,
+        crate::save::Mission::C07,
+    ] {
+        assert!(old.missions.remaining(id) < crate::save::MAX_MISSION_BYTES);
+    }
+    old.bytes[..8].copy_from_slice(b"MEROUT01");
     w.outer.encode_tracks(&mut old);
     let mut reader = Reader::new(&old.bytes);
     let migrated = Log::decode(&mut reader).unwrap();

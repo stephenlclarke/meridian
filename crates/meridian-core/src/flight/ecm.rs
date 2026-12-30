@@ -397,8 +397,9 @@ impl World {
             }
             w.bytes.len()
         };
-        let size = self
-            .encoded_current_size()?
+        let (ordinary, missions) = self.current_budgets()?;
+        missions.check(crate::save::Mission::Isolation, feeder_growth)?;
+        let size = ordinary
             .checked_sub(self.ecm.encoded_len())
             .and_then(|n| n.checked_add(candidate.encoded_len()))
             .and_then(|n| n.checked_sub(navigation_size(self.navigation)))
@@ -406,7 +407,6 @@ impl World {
             .and_then(|n| n.checked_sub(self.pending_arrival_reserve(self.navigation, &self.ecm)))
             .and_then(|n| n.checked_add(self.pending_arrival_reserve(navigation, candidate)))
             .and_then(|n| n.checked_add(extra_save_bytes))
-            .and_then(|n| n.checked_add(feeder_growth))
             .ok_or(SaveError::TooLarge)?;
         if size > crate::save::MAX_SAVE_BYTES {
             return Err(SaveError::TooLarge);

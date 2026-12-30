@@ -394,22 +394,25 @@ pub(super) struct RescueFlight {
 }
 impl RescueFlight {
     pub(super) fn write(&self, w: &mut Writer) {
+        w.u8(2); // Distinct from a padded record starting with a boolean.
         for capture in self.captures {
             w.bool(capture.is_some());
             if let Some(c) = capture {
                 c.write(w)
-            } else {
-                w.bytes.extend([0u8; 96]);
             }
         }
         self.damage.write(w);
     }
     pub(super) fn read(r: &mut Reader<'_>) -> Result<Self, SaveError> {
+        let compact = r.starts(&[2]);
+        if compact {
+            r.u8()?;
+        }
         let mut captures = [None; 3];
         for c in &mut captures {
             if r.bool()? {
                 *c = Some(Capture::read(r)?);
-            } else if r.fixed::<96>()? != [0; 96] {
+            } else if !compact && r.fixed::<96>()? != [0; 96] {
                 return Err(INVALID);
             }
         }

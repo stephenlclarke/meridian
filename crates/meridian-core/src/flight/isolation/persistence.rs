@@ -60,19 +60,22 @@ impl State {
         });
         w
     }
-    pub(in crate::flight) fn payload_len(&self) -> usize {
-        self.payload().bytes.len()
-    }
     pub(in crate::flight) fn write(
         &self,
         out: &mut Writer,
         nav: Option<crate::navigation::NavigationState>,
-    ) -> Result<usize, SaveError> {
+    ) -> Result<(), SaveError> {
         let w = self.payload();
         let used = w.bytes.len();
         if used > MAX_ISOLATION_BYTES {
             return Err(SaveError::TooLarge);
         }
+        // Reserve the worst case for both meters plus the next visit.
+        // Only the measured portion is actually published.
+        out.missions.reserve(
+            crate::save::Mission::Isolation,
+            MAX_ISOLATION_BYTES - used + VISIT_BYTES * usize::from(self.needs_slot(nav)),
+        )?;
         out.u16(used as u16);
         out.bytes.extend(w.bytes);
         out.u16(u16::try_from(self.visits.len()).map_err(|_| SaveError::TooLarge)?);
@@ -82,36 +85,22 @@ impl State {
             out.u64(v.last_tick);
             out.u64(v.ticks);
         }
-        if self.needs_slot(nav) {
-            out.bytes.extend([0u8; VISIT_BYTES]);
-        }
-
-        Ok(used)
+        Ok(())
     }
     pub(in crate::flight) fn read(
         input: &mut Reader<'_>,
-        archived_fixture: bool,
+        padded: bool,
         nav: Option<crate::navigation::NavigationState>,
     ) -> Result<Self, SaveError> {
-        let used = usize::from(input.u16()?);
-        if used > MAX_ISOLATION_BYTES {
-            return Err(INVALID);
-        }
-        let mut r = input.subreader(used)?;
-        // Original captured MG110001 fixtures include zero fill after the payload.
-        if archived_fixture {
-            let mut padding = input.subreader(MAX_ISOLATION_BYTES - used)?;
-            while !padding.finished() {
-                if padding.u8()? != 0 {
-                    return Err(INVALID);
-                }
-            }
-        }
+        let mut r = input.mission_payload(MAX_ISOLATION_BYTES, padded)?;
         let issue = Desk::decode(&mut r)?;
         let issue_clock = r.u64()?;
         let fuel = r.u16()?;
         let sequence = r.u64()?;
         let count = usize::from(input.u16()?);
+        if count > (crate::save::MAX_MISSION_BYTES - MAX_ISOLATION_BYTES - 12) / VISIT_BYTES {
+            return Err(SaveError::TooLarge);
+        }
         let mut visit_reader = input.subreader(count.checked_mul(VISIT_BYTES).ok_or(INVALID)?)?;
         let mut visits = Vec::with_capacity(count);
         for _ in 0..count {
@@ -148,7 +137,7 @@ impl State {
             lost_loan,
             returned,
         };
-        if state.needs_slot(nav) && input.fixed::<VISIT_BYTES>()? != [0; VISIT_BYTES] {
+        if padded && state.needs_slot(nav) && input.fixed::<VISIT_BYTES>()? != [0; VISIT_BYTES] {
             return Err(INVALID);
         }
         Ok(state)

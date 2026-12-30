@@ -639,7 +639,7 @@ impl World {
         {
             let growth =
                 3 * size_of::<u64>() + 2 * Sample::SAVE_BYTES + self.outlook_header_growth();
-            if self.ordinary_save_has_room(growth) {
+            if self.mission_has_room(crate::save::Mission::Outlook, growth) {
                 self.modular.outlook.readings.push(Reading {
                     revision: key.id.boarding_revision,
                     visit: key.visit,

@@ -2086,12 +2086,15 @@ fn planned_trade_reservation_blocks_tonne_ore_intake_across_continue() {
 fn external_isolation_saves_only_the_used_loan_and_rejects_bad_lengths() {
     let mut world = ok(World::new_commander(11105));
     let before = ok(world.save_bytes()).len();
+    let ordinary = ok(world.encoded_current_size());
     let action = some(world.review_isolation(crate::IsolationAction::Borrow));
     ok(world.publish_isolation(action, |_| Ok::<_, String>(())));
     let bytes = ok(world.save_bytes());
     let offset = some(bytes.windows(8).position(|p| p == b"MG110003")) + 8;
     let used = u16::from_le_bytes([bytes[offset], bytes[offset + 1]]);
     assert_eq!(used, 98);
+    assert_eq!(ok(world.encoded_current_size()), ordinary);
+    assert_eq!(bytes.len() - before, 8 + 2 + 98 + 2);
     assert!(bytes.len() < before + 512);
     assert_eq!(ok(World::from_save_bytes(&bytes)).isolation_cargo(), 1);
     for bad in [0, used - 1, used + 1, u16::MAX] {

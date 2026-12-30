@@ -20,9 +20,15 @@ The core has no filesystem, window, GPU, wall-clock, global identity allocator o
 
 ## Format and retained state
 
-The game commits the commander, ship, cargo and mission progress together. A failed write leaves the previous save intact. The ordinary data budget is 65,536 bytes. Solar history, escort tracks and the G11 programmer record each have separate limits inside the same file. G11 stores the actual loan, contact, meter and return data up to 32,800 bytes. The visit list still counts towards ordinary data. A new loan uses 98 bytes for the payload.
+The game commits the commander, ship, cargo and mission progress together. A failed write leaves the previous save intact. Each mission has a separate storage allowance in that file. A mission cannot use another mission’s space or the 65,536 bytes for shared commander and ship data.
 
-Pre-1.0 builds can change the save format. The new G11 record replaces the padded development format. A save containing an earlier development loan may require a fresh commander.
+The native save has 33 progress allowances of up to 65,536 bytes each. They cover the four training lessons, contracts, both charter cases and all eight campaigns. Shared records such as equipment ownership, physical berths and flight history remain with the ship. When mission events share an equipment or expedition log, they stay in chronological order and count against the mission that owns each event. Existing limits on active contracts, attempts and individual types of evidence still apply.
+
+The game checks the same limits before saving and when loading. It reserves space for required outcomes in memory. It writes only the data present for G08 captures, G09 salvage, G11 repairs and G12 extraction. For example, the initial G11 loan adds 110 bytes including its header and counts. Its two meters and related evidence can grow to 32,800 bytes. Visits count against G11 too.
+
+The native file limit is 10,659,330 bytes, including up to 8,388,608 bytes of solar history and 42,498 bytes of escort tracks. These are ceilings. An empty mission does not allocate a 65,536-byte block on disk.
+
+Pre-1.0 builds can change the save format and may require a fresh commander.
 
 The envelope carries the current version and exact compiled content identity. Any different version returns `UnsupportedVersion`. The bounded input, checksum, content and semantic validation still apply. The suffix stores traffic, damage, mining and the exact jump journal before its final checksum.
 

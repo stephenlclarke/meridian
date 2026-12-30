@@ -775,7 +775,7 @@ fn secret_navigation_travels_real_lareria_route_and_fuel_off_still_requires_paid
 
 // Negative-only component edit: decode does not confer World accounting validity.
 fn corrupt_cash(w: &mut World, cash: u32) {
-    let mut encoded = crate::save::Writer { bytes: Vec::new() };
+    let mut encoded = crate::save::Writer::new();
     w.commander_account
         .as_ref()
         .unwrap()
@@ -856,7 +856,7 @@ fn coordinated_refill_and_final_tank_edit_cannot_hide_an_incorrect_reset_quantit
     let mut live = World::from_save_bytes(&valid).unwrap();
     let before = live.save_bytes().unwrap();
     w.xyzzy.records[2].fuel_added = 33;
-    let mut encoded = crate::save::Writer { bytes: Vec::new() };
+    let mut encoded = crate::save::Writer::new();
     w.commander_account
         .as_ref()
         .unwrap()

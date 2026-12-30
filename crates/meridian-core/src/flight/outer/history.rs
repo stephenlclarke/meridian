@@ -1,5 +1,15 @@
 use super::*;
-const TAG: &[u8; 8] = b"MEROUT01";
+use crate::save::Mission;
+const CAMPAIGNS: [Mission; STORIES.len()] = [
+    Mission::C02,
+    Mission::C03,
+    Mission::C04,
+    Mission::C05,
+    Mission::C06,
+    Mission::C07,
+];
+const TAG: &[u8; 8] = b"MEROUT02";
+const INLINE: &[u8; 8] = b"MEROUT01";
 
 impl Log {
     pub(in crate::flight) fn encode(&self, w: &mut Writer) {
@@ -9,6 +19,7 @@ impl Log {
         w.bytes.extend(TAG);
         w.u16(self.entries.len() as u16);
         for e in &self.entries {
+            let start = w.bytes.len();
             w.u8(e.story);
             w.u8(e.index);
             w.u8(e.decision);
@@ -24,10 +35,11 @@ impl Log {
                     a.encode(w);
                 }
             }
+            // A drive purchase (GATE) is still shared ship history.
+            if let Some(&id) = CAMPAIGNS.get(usize::from(e.story)) {
+                w.record_mission(id, start);
+            }
         }
-        // Retain the original six length slots. Earlier expedition saves
-        // kept anchors inline here. New ones put them in physical history.
-        w.bytes.extend([0; 6]);
     }
     pub(in crate::flight) fn track_bytes(&self) -> usize {
         self.tracks.iter().map(Vec::len).sum::<usize>() * 59
@@ -41,7 +53,8 @@ impl Log {
         }
     }
     pub(in crate::flight) fn decode(r: &mut Reader<'_>) -> Result<Self, SaveError> {
-        if !r.starts(TAG) {
+        let inline = r.starts(INLINE);
+        if !inline && !r.starts(TAG) {
             return Ok(Self::default());
         }
         r.fixed::<8>()?;
@@ -68,7 +81,9 @@ impl Log {
             entries,
             ..Self::default()
         };
-        log.decode_tracks(r)?;
+        if inline {
+            log.decode_tracks(r)?;
+        }
         Ok(log)
     }
     pub(in crate::flight) fn decode_tracks(&mut self, r: &mut Reader<'_>) -> Result<(), SaveError> {

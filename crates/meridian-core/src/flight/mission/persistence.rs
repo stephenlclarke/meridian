@@ -16,7 +16,7 @@ impl StationNpc {
 
 impl FreightSession {
     pub(crate) fn encode_save(&self, w: &mut Writer) {
-        self.state.encode_save(w);
+        w.mission(crate::save::Mission::Freight, |w| self.state.encode_save(w));
         w.u64(self.epoch);
         w.bool(self.paused);
         w.option(self.roster.as_ref(), |w, npc| npc.encode(w));

@@ -668,8 +668,10 @@ impl World {
                 first,
                 last,
             };
-            if self.ordinary_save_has_room(7 * size_of::<u64>() + 1 + 2 * Sample::SAVE_BYTES)
-                && let Some(s) = self.survey.as_mut()
+            if self.mission_has_room(
+                crate::save::Mission::Survey,
+                7 * size_of::<u64>() + 1 + 2 * Sample::SAVE_BYTES,
+            ) && let Some(s) = self.survey.as_mut()
             {
                 s.readings.push(reading);
             }

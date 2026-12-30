@@ -115,7 +115,42 @@ fn checkpoint(name: &str, w: &World) {
     } else {
         earned_checkpoint(name)
     };
-    assert_eq!(w.save_bytes().unwrap().as_slice(), expected, "{name}");
+
+    let actual = w.save_bytes().unwrap();
+    if name == "cedamar-before-accept" {
+        assert_eq!(actual, expected, "{name}");
+        return;
+    }
+    // Reconstruct the exact original platform checkpoint. Only absent
+    // captures, the format marker, solar offset and checksum may differ.
+    let start = actual
+        .iter()
+        .zip(expected)
+        .position(|(a, b)| a != b)
+        .unwrap();
+    assert_eq!(actual[start], 2);
+    let mut original = actual[..start].to_vec();
+    let mut cursor = start + 1;
+    for _ in RescueBody::ALL {
+        original.push(actual[cursor]);
+        cursor += 1;
+        match actual[cursor - 1] {
+            0 => original.extend([0; 96]),
+            1 => {
+                original.extend(&actual[cursor..cursor + 96]);
+                cursor += 96;
+            }
+            _ => panic!("invalid rescue capture"),
+        }
+    }
+    let tail = actual.len() - 12;
+    let offset = u32::from_le_bytes(actual[tail..tail + 4].try_into().unwrap()) as usize;
+    let old_offset = original.len() + offset - cursor;
+    original.extend(&actual[cursor..tail]);
+    original.extend((old_offset as u32).to_le_bytes());
+    original.extend(crate::save::checksum(&original).to_le_bytes());
+    assert_eq!(original, expected, "{name}");
+    World::from_save_bytes(expected).unwrap();
 }
 #[test]
 fn earned_custody_rescue_delivers_two_people_and_original_record_once() {

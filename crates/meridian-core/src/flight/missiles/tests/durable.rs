@@ -411,15 +411,12 @@ fn actual_range_expiry_and_hyperspace_cull_keep_endpoints_and_cadence() {
     world
         .request_missile_lock(None, world.snapshot().tick)
         .unwrap();
-    // This actual last-tick launch adds exactly one arrival byte, the cull tag.
+    // The one-byte cull now fits inside the released spool space. The
+    // practice retirement is reserved separately, even on the last tick.
+    assert_eq!(world.missiles.cull_save_growth(), 1);
     assert_eq!(
         world.pending_arrival_reserve(world.navigation, &world.ecm),
-        world.pending_arrival_reserve_for(
-            world.navigation,
-            &world.ecm,
-            &world.mining,
-            &super::super::State::default(),
-        ) + 1
+        0
     );
     step(&mut world, 1);
     assert_eq!(
