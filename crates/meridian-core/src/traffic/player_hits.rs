@@ -277,5 +277,12 @@ fn first_lareria_clock_requires_new_save_budget() {
     let mut next = old.clone();
     next.clocks[2] = 1;
     assert!(next.proof_grows_from(&old));
+    let size = |s: &State| {
+        let mut w = crate::save::Writer::new();
+        s.encode(&mut w);
+        w.bytes.len()
+    };
+    assert_eq!(old.lareria_growth(), size(&next) - size(&old));
+    assert_eq!(next.lareria_growth(), 0);
     assert!(!next.proof_grows_from(&next));
 }

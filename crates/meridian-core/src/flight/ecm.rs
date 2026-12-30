@@ -137,6 +137,9 @@ impl State {
     pub(super) fn activations(&self) -> &[EcmActivation] {
         &self.activations
     }
+    pub(super) fn cancelled_spool(&self, visit: u64, tick: u64) -> bool {
+        self.local.cancelled_spool(visit, tick)
+    }
     pub(super) fn jump_arrival_save_bytes(&self, visit: u64) -> usize {
         self.local.jump_arrival_save_bytes(visit)
     }

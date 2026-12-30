@@ -23,7 +23,7 @@ impl Desk {
             .iter()
             .position(|p| p.target == nav.system)
             .unwrap_or(0);
-        (!ports.is_empty() && nav.travel.is_none()).then_some(Self {
+        nav.travel.is_none().then_some(Self {
             status: w.expedition_status(),
             history: None,
             here: nav.system,
@@ -89,7 +89,14 @@ impl Desk {
                     }
                 ));
             }
-            lines.push(self.ports[self.selected].objective.into());
+            lines.push(
+                self.ports
+                    .get(self.selected)
+                    .map_or("No reachable route. Check fuel and fitted range.", |p| {
+                        p.objective
+                    })
+                    .into(),
+            );
             // Always keep the active countdown visible on the route page.
             lines.extend(
                 self.status
@@ -148,7 +155,6 @@ impl App {
             }
         } else if !repeat && let Some(mut desk) = self.expedition.take() {
             use KeyCode::*;
-            let p = &desk.ports[desk.selected];
             desk.note.clear();
             let response = match code {
                 Escape | KeyB => {
@@ -185,14 +191,22 @@ impl App {
                     .as_ref()
                     .map(|r| self.game.accept_expedition(r, desk.choice)),
                 _ if desk.review.is_some() => None,
-                ArrowUp | ArrowDown => {
+                ArrowUp | ArrowDown if !desk.ports.is_empty() => {
                     let n = desk.ports.len();
                     desk.selected = (desk.selected + if code == ArrowUp { n - 1 } else { 1 }) % n;
                     None
                 }
                 KeyF if self.has_berth() => Some(self.game.command(Action::Refuel)),
-                Enter if p.target == desk.here => {
-                    match self.game.world.review_expedition(p.drive) {
+                Enter if desk.ports.is_empty() => {
+                    desk.note = "No route within current reach.".into();
+                    None
+                }
+                Enter if desk.ports[desk.selected].target == desk.here => {
+                    match self
+                        .game
+                        .world
+                        .review_expedition(desk.ports[desk.selected].drive)
+                    {
                         Ok(r) => desk.review = Some(r),
                         Err(e) => desk.note = e.into(),
                     }
@@ -202,7 +216,10 @@ impl App {
                     desk.note = "Launch or resume first, then use F6 in flight.".into();
                     None
                 }
-                Enter => Some(self.game.command(Action::JumpTo(p.target))),
+                Enter => Some(
+                    self.game
+                        .command(Action::JumpTo(desk.ports[desk.selected].target)),
+                ),
                 _ => None,
             };
             match response {
@@ -233,6 +250,13 @@ fn expedition_history_keeps_the_route_error_and_controls_visible() {
     assert!(p.lines.len() + 3 <= crate::help::MAX_LINES);
     assert!(p.lines.contains(&desk.note));
     assert!(p.footer.contains("S history"));
+    desk.ports.clear();
+    assert!(
+        desk.panel()
+            .lines
+            .iter()
+            .any(|s| s.contains("No reachable route"))
+    );
     desk.history = Some(2);
     let p = desk.panel();
     assert!(p.lines.len() + 3 <= crate::help::MAX_LINES);

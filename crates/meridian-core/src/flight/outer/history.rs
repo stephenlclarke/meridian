@@ -25,6 +25,14 @@ impl Log {
                 }
             }
         }
+        // Retain the original six length slots. Earlier expedition saves
+        // kept anchors inline here. New ones put them in physical history.
+        w.bytes.extend([0; 6]);
+    }
+    pub(in crate::flight) fn track_bytes(&self) -> usize {
+        self.tracks.iter().map(Vec::len).sum::<usize>() * 59
+    }
+    pub(in crate::flight) fn encode_tracks(&self, w: &mut Writer) {
         for track in &self.tracks {
             w.u8(track.len() as u8);
             for a in track {
@@ -60,7 +68,14 @@ impl Log {
             entries,
             ..Self::default()
         };
-        for track in &mut log.tracks {
+        log.decode_tracks(r)?;
+        Ok(log)
+    }
+    pub(in crate::flight) fn decode_tracks(&mut self, r: &mut Reader<'_>) -> Result<(), SaveError> {
+        if self.track_bytes() != 0 {
+            return Err(INVALID);
+        }
+        for track in &mut self.tracks {
             let count = r.u8()?;
             if count > 120 {
                 return Err(INVALID);
@@ -69,7 +84,7 @@ impl Log {
                 track.push(Anchor::decode(r)?);
             }
         }
-        Ok(log)
+        Ok(())
     }
     pub(in crate::flight) fn validate(&self, w: &World) -> Result<(), SaveError> {
         let mut past = Self::default();

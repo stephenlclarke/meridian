@@ -562,11 +562,12 @@ impl World {
         let reach = ledger.jump_reach_ly();
         let origin = navigation.snapshot(0).system;
         if target.galaxy != origin.galaxy
-            && (!self.galactic_drive_ready()
-                || self.navigation_trade.carries_lesson()
-                || target != origin.next_galaxy())
+            && (!self.galactic_drive_ready() || target != origin.next_galaxy())
         {
             return Err(NavigationError::UnknownSystem);
+        }
+        if target.galaxy != origin.galaxy && self.navigation_trade.carries_lesson() {
+            return Err(NavigationError::TradeLessonAboard);
         }
         navigation.begin_jump(
             catalogue,

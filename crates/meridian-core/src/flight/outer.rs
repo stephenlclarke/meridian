@@ -93,9 +93,13 @@ impl Log {
         self.entries.iter().copied().filter(move |e| e.story == id)
     }
     fn next(&self, id: u8) -> Option<(u8, Step)> {
-        let last = self.records(id).next_back();
-        let branch = self
-            .records(id)
+        self.next_at(id, u64::MAX)
+    }
+    fn next_at(&self, id: u8, tick: u64) -> Option<(u8, Step)> {
+        let entries = &self.entries[..self.entries.partition_point(|e| e.tick <= tick)];
+        let records = || entries.iter().filter(|e| e.story == id);
+        let last = records().next_back();
+        let branch = records()
             .rev()
             .find(|e| e.decision != 0)
             .map_or(0, |e| e.decision);
@@ -201,7 +205,14 @@ impl World {
             let target = if from.galaxy != to.galaxy {
                 to
             } else {
-                let Ok(path) = chart.route_via(from, to, reach, reach, fuel_stop) else {
+                let Ok(path) = chart.route_via(
+                    from,
+                    to,
+                    reach,
+                    nav.fuel_units,
+                    nav.fuel_capacity_units,
+                    fuel_stop,
+                ) else {
                     return;
                 };
                 path.get(1).copied().unwrap_or(from)

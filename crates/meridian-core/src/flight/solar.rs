@@ -650,7 +650,7 @@ impl World {
     }
     /// Storage exhaustion is a save refusal, never a flight-control condition.
     pub fn solar_save_limit_reached(&self, limit: usize) -> bool {
-        self.solar.encoded_len() > limit
+        self.physical_history_budget() > limit
     }
 }
 

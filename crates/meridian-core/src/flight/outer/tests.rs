@@ -182,7 +182,8 @@ fn visit(w: &mut World, target: SystemId) {
             }
         } else {
             let cat = crate::navigation::OriginalNavigation::for_galaxy(from.galaxy).unwrap();
-            cat.route_via(from, target, 13., 13., fuel_stop).unwrap()[1]
+            cat.route_via(from, target, 13., 130, 130, fuel_stop)
+                .unwrap()[1]
         };
         w.request_launch(w.snapshot().tick).unwrap();
         tick(w, 1);
@@ -340,6 +341,18 @@ fn shared_expedition_career_retains_every_clue_and_rejects_missing_escort_proof(
             1
         );
     }
+    // Replay the earlier inline layout. Its old bytes must load without
+    // claiming a second ordinary reservation for the same physical proof.
+    let mut old = Writer::new();
+    w.outer.encode(&mut old);
+    old.bytes.truncate(old.bytes.len() - 6);
+    w.outer.encode_tracks(&mut old);
+    let mut reader = Reader::new(&old.bytes);
+    let migrated = Log::decode(&mut reader).unwrap();
+    assert!(reader.finished());
+    assert_eq!(migrated.tracks, w.outer.tracks);
+    migrated.validate(&w).unwrap();
+    assert_eq!(w.physical_history_budget(), w.outer.track_bytes() + 18);
     w.outer.tracks[1].pop();
     assert!(w.save_bytes().is_err());
 }
@@ -358,7 +371,7 @@ fn natanas_return_has_a_fuel_vendor_on_each_leg() {
         system: 167,
     };
     let route = cat
-        .route_via(natanas, SystemId::AVENOR, 13., 13., fuel_stop)
+        .route_via(natanas, SystemId::AVENOR, 13., 130, 130, fuel_stop)
         .unwrap();
     assert!(route.len() > 2);
     assert!(route.iter().copied().all(fuel_stop));
@@ -386,10 +399,63 @@ fn crossing_cannot_invalidate_a_purchased_lesson() {
     assert!(w.navigation_trade.carries_lesson());
     w.request_launch(w.snapshot().tick).unwrap();
     tick(&mut w, 1);
-    assert!(
-        w.request_jump(SystemId::AVENOR.next_galaxy(), w.snapshot().tick)
-            .is_err()
+    assert_eq!(
+        w.request_jump(SystemId::AVENOR.next_galaxy(), w.snapshot().tick),
+        Err(crate::navigation::NavigationError::TradeLessonAboard)
     );
     cold(&mut w);
     assert!(w.galactic_drive_ready());
+}
+
+#[test]
+fn stock_reach_can_cross_a_dry_stop_but_cannot_refuel_there() {
+    let cat = crate::navigation::OriginalNavigation::bundled().unwrap();
+    let lasen = (0..256)
+        .map(|system| SystemId { galaxy: 0, system })
+        .find(|&id| cat.system(id).unwrap().name.eq_ignore_ascii_case("Lasen"))
+        .unwrap();
+    let navidor = SystemId {
+        galaxy: 0,
+        system: 164,
+    };
+    let path = cat
+        .route_via(lasen, navidor, 9., 130, 130, fuel_stop)
+        .unwrap();
+    assert_eq!(path.len(), 3);
+    assert!(!fuel_stop(path[1]));
+    assert!(
+        cat.route_via(lasen, navidor, 9., 1, 130, fuel_stop)
+            .is_err()
+    );
+}
+
+#[test]
+fn historical_contacts_hide_only_during_the_spool() {
+    let mut w = outbound();
+    w.request_launch(w.snapshot().tick).unwrap();
+    tick(&mut w, 2);
+    let sample = |w: &World| {
+        let n = w.snapshot().navigation.unwrap();
+        Solar::anchor(w.snapshot(), n.system, n.visit, w.combat.physical_tick())
+    };
+    let before = sample(&w);
+    tick(&mut w, 1);
+    let target = w.snapshot().navigation.unwrap().system.next_galaxy();
+    w.request_jump(target, w.snapshot().tick).unwrap();
+    let during = sample(&w);
+    cold(&mut w);
+    assert!(!before.spooling(&w).unwrap());
+    assert!(during.spooling(&w).unwrap());
+    let ticks = w
+        .snapshot()
+        .navigation
+        .unwrap()
+        .travel
+        .unwrap()
+        .remaining_ticks;
+    tick(&mut w, ticks as usize);
+    cold(&mut w);
+    assert!(!before.spooling(&w).unwrap());
+    assert!(during.spooling(&w).unwrap());
+    assert!(!sample(&w).spooling(&w).unwrap());
 }

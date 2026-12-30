@@ -57,11 +57,12 @@ impl World {
             .and_then(|n| n.checked_add(new))
             .and_then(|n| n.checked_sub(self.pending_arrival_reserve(self.navigation, &self.ecm)))
             .and_then(|n| {
-                n.checked_add(self.pending_arrival_reserve_for(
+                n.checked_add(self.arrival_budget(
                     self.navigation,
                     &self.ecm,
                     &self.mining,
                     missiles,
+                    traffic,
                 ))
             })
             .ok_or(SaveError::TooLarge)?;
@@ -170,11 +171,12 @@ impl World {
         total = total
             .checked_sub(self.pending_arrival_reserve(self.navigation, &self.ecm))
             .and_then(|n| {
-                n.checked_add(self.pending_arrival_reserve_for(
+                n.checked_add(self.arrival_budget(
                     navigation,
                     ecm,
                     mining,
                     &prepared.missiles,
+                    traffic,
                 ))
             })
             .and_then(|n| n.checked_add(feeder_growth))

@@ -118,6 +118,7 @@ const CLINIC_EXTENSION: &[u8; 8] = b"MCLN0001";
 const DEFENSIVE_V1: &[u8; 8] = b"MT030001";
 const DEFENSIVE_EXTENSION: &[u8; 8] = b"MT030002";
 const ROUTE_EXTENSION: &[u8; 8] = b"MRTE0001";
+const ESCORT_EXTENSION: &[u8; 8] = b"MERWAY01";
 const SOLAR_EXTENSION: &[u8; 8] = b"MSOL0003";
 const ECM_EXTENSION: &[u8; 8] = b"MECM0002";
 const ECM_FIELD_EXTENSION: &[u8; 8] = b"MECM0003";
@@ -536,7 +537,6 @@ impl World {
     }
     fn ordinary_save_reserve(&self) -> usize {
         self.defensive.remaining_bytes()
-            + self.outer.escort_reserve()
             + self.cold_chain.outcome_reserve_bytes()
             + self.seeds.outcome_reserve_bytes()
             + self.warrant.outcome_reserve_bytes()
@@ -560,10 +560,34 @@ impl World {
         mining: &crate::mining::State,
         missiles: &super::missiles::State,
     ) -> usize {
+        self.arrival_budget(navigation, ecm, mining, missiles, &self.traffic)
+    }
+
+    pub(super) fn arrival_budget(
+        &self,
+        navigation: Option<NavigationState>,
+        ecm: &super::ecm::State,
+        mining: &crate::mining::State,
+        missiles: &super::missiles::State,
+        projected: &crate::traffic::State,
+    ) -> usize {
         let Some(nav) = navigation.map(|n| n.snapshot(0)) else {
             return 0;
         };
-        let Some(travel) = nav.travel else { return 0 };
+        // Keep the space after arrival until activity expands the codec.
+        let local = if nav.system == crate::navigation::SystemId::LARERIA {
+            projected.lareria_growth()
+        } else {
+            0
+        };
+        let Some(travel) = nav.travel else {
+            return local;
+        };
+        let traffic = if travel.destination == crate::navigation::SystemId::LARERIA {
+            projected.lareria_growth()
+        } else {
+            0
+        };
         let utility = usize::from(
             travel.destination == crate::navigation::SystemId::MAMANAR
                 && self.utility_birth.is_none(),
@@ -576,11 +600,13 @@ impl World {
                 .practice
                 .map_or(0, practice::Practice::arrival_save_growth)
             + missiles.cull_save_growth()
+            + traffic
             + utility;
         // Arrival also clears the current visit's missile lock.
-        receipts.saturating_sub(
-            NavigationState::PENDING_PAYLOAD_BYTES + missiles.locked_payload_bytes(),
-        )
+        local
+            + receipts.saturating_sub(
+                NavigationState::PENDING_PAYLOAD_BYTES + missiles.locked_payload_bytes(),
+            )
     }
 
     pub(super) fn ordinary_save_has_room(&self, growth: usize) -> bool {
@@ -810,14 +836,31 @@ impl World {
         Ok(w.bytes)
     }
 
+    // Physical evidence shares the capped history section. Reserve the
+    // remaining track at dispatch so no sample can exhaust ordinary space.
+    pub(super) fn physical_history_budget(&self) -> usize {
+        let extra = self.outer.track_bytes() + self.outer.escort_reserve();
+        let solar = self.solar.encoded_len();
+        if extra == 0 {
+            return solar;
+        }
+        // Section tag, six lengths and a shared u32 base offset.
+        solar + extra + ESCORT_EXTENSION.len() + 6 + if solar == 0 { 4 } else { 0 }
+    }
     fn encode_solar_extension(&self, w: &mut Writer, limit: usize) -> Result<(), SaveError> {
-        if self.solar.encoded_len() > limit {
+        if self.physical_history_budget() > limit {
             return Err(SaveError::TooLarge);
         }
-        if !self.solar.is_empty() {
+        if !self.solar.is_empty() || self.outer.track_bytes() != 0 {
             let base_len = u32::try_from(w.bytes.len()).map_err(|_| SaveError::TooLarge)?;
-            w.bytes.extend(SOLAR_EXTENSION);
-            self.solar.encode(w)?;
+            if self.outer.track_bytes() != 0 {
+                w.bytes.extend(ESCORT_EXTENSION);
+                self.outer.encode_tracks(w);
+            }
+            if !self.solar.is_empty() {
+                w.bytes.extend(SOLAR_EXTENSION);
+                self.solar.encode(w)?;
+            }
             // Locate the bounded base before parsing any of its variable-length domains.
             w.u32(base_len);
         }
@@ -942,10 +985,10 @@ impl World {
         if !self.defensive.is_empty() {
             w.bytes.extend(DEFENSIVE_EXTENSION);
         }
-        let base_fingerprint = if self.solar.legacy_header() {
+        let base_fingerprint = if self.solar.legacy_header() && self.outer.track_bytes() == 0 {
             compiled_content_fingerprint(CONTENT)
         } else {
-            solar_content_fingerprint(!self.solar.is_empty())
+            solar_content_fingerprint(!self.solar.is_empty() || self.outer.track_bytes() != 0)
         };
         let fingerprint = if self.ecm.is_empty() {
             base_fingerprint
@@ -1281,10 +1324,19 @@ impl World {
         }
         if layout.solar_expected == Some(true) {
             let mut solar = Reader::new(&layout.body[layout.base_end..layout.solar_end]);
-            if solar.fixed::<8>()? != *SOLAR_EXTENSION {
-                return Err(SaveError::InvalidEncoding);
+            if solar.starts(ESCORT_EXTENSION) {
+                solar.fixed::<8>()?;
+                candidate.outer.decode_tracks(&mut solar)?;
+                if candidate.outer.track_bytes() == 0 {
+                    return Err(SaveError::InvalidEncoding);
+                }
             }
-            candidate.solar = super::solar::State::decode(&mut solar, layout.legacy_stop)?;
+            if !solar.finished() {
+                if solar.fixed::<8>()? != *SOLAR_EXTENSION {
+                    return Err(SaveError::InvalidEncoding);
+                }
+                candidate.solar = super::solar::State::decode(&mut solar, layout.legacy_stop)?;
+            }
             if !solar.finished() {
                 return Err(SaveError::InvalidEncoding);
             }
@@ -1771,7 +1823,7 @@ impl World {
         lesson: &flight_reception::State,
         commerce: &Commerce<'_>,
     ) -> Result<crate::navigation::SavedNavigationSummary, SaveError> {
-        if self.solar.encoded_len() > self.solar.file_limit() {
+        if self.physical_history_budget() > self.solar.file_limit() {
             return Err(SaveError::TooLarge);
         }
         let navigation = self.navigation.ok_or(SaveError::NoCommander)?;

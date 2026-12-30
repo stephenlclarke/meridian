@@ -25,8 +25,9 @@ impl Log {
             .map(|(_, track)| WAYPOINTS.saturating_sub(track.len()) * ANCHOR_BYTES)
             .sum()
     }
-    pub(super) fn elapsed(&self, id: u8, clock: u64) -> u64 {
+    pub(super) fn elapsed(&self, id: u8, clock: u64, tick: u64) -> u64 {
         let track = &self.tracks[usize::from(id)];
+        let track = &track[..track.partition_point(|a| a.tick <= tick)];
         let start = track
             .last()
             .map(|a| a.clock)
@@ -169,7 +170,7 @@ impl World {
         }
         let n = self.outer.tracks[usize::from(id)].len() + 1;
         if n <= WAYPOINTS
-            && self.outer.elapsed(id, a.clock) >= n as u64 * SECOND
+            && self.outer.elapsed(id, a.clock, a.tick) >= n as u64 * SECOND
             && accompanied(self, a, n) == Some(true)
         {
             self.outer.tracks[usize::from(id)].push(a);

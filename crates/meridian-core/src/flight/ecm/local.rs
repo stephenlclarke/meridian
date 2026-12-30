@@ -74,6 +74,10 @@ pub(super) struct Local {
     visits: Arc<Vec<Visit>>,
 }
 impl Local {
+    pub(super) fn cancelled_spool(&self, visit: u64, tick: u64) -> bool {
+        self.visits.iter().any(|v|v.owner.visit==visit && v.departure.is_some_and(|d|d.tick<=tick)
+            && matches!(v.closure,Some(Closure::Dock{tick:end,cancelled_jump:true,..}) if tick<end))
+    }
     pub(super) fn is_empty(&self) -> bool {
         self.visits.is_empty()
     }

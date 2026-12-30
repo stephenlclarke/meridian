@@ -228,6 +228,7 @@ pub enum NavigationError {
     ContentMismatch,
     InvalidCatalogue,
     UnknownSystem,
+    TradeLessonAboard,
     InvalidReach,
     InvalidDistance,
     NoRoute,
@@ -248,6 +249,9 @@ impl fmt::Display for NavigationError {
             Self::ContentMismatch => "navigation bytes differ from the original catalogue",
             Self::InvalidCatalogue => "invalid original galaxy catalogue",
             Self::UnknownSystem => "system is outside the selected original galaxy catalogue",
+            Self::TradeLessonAboard => {
+                "complete or cancel the trade lesson before changing galaxies"
+            }
             Self::InvalidReach => "jump reach must be finite and positive",
             Self::InvalidDistance => "jump distance must be finite and nonnegative",
             Self::NoRoute => "no route within the supplied reach",
@@ -387,16 +391,6 @@ impl OriginalNavigation {
         first_reach: f64,
         full_tank_reach: f64,
     ) -> Result<Vec<SystemId>, NavigationError> {
-        self.route_via(from, to, first_reach, full_tank_reach, |_| true)
-    }
-    pub(crate) fn route_via(
-        &self,
-        from: SystemId,
-        to: SystemId,
-        first_reach: f64,
-        full_tank_reach: f64,
-        stop: impl Fn(SystemId) -> bool,
-    ) -> Result<Vec<SystemId>, NavigationError> {
         self.system(from)?;
         self.system(to)?;
         if !first_reach.is_finite()
@@ -432,11 +426,6 @@ impl OriginalNavigation {
             };
             for next in 0..256u16 {
                 if !seen[usize::from(next)]
-                    && (next == to.system
-                        || stop(SystemId {
-                            galaxy: self.galaxy,
-                            system: next,
-                        }))
                     && self.distance_ly(
                         SystemId {
                             galaxy: self.galaxy,
@@ -453,6 +442,60 @@ impl OriginalNavigation {
                     queue.push_back(next);
                 }
             }
+        }
+        Err(NavigationError::NoRoute)
+    }
+
+    /// Search in hop order. A later path to a dry port is useful only if it
+    /// leaves more fuel. Each path keeps its own predecessor for that reason.
+    pub(crate) fn route_via(
+        &self,
+        from: SystemId,
+        to: SystemId,
+        reach: f64,
+        fuel: u16,
+        capacity: u16,
+        refuel: impl Fn(SystemId) -> bool,
+    ) -> Result<Vec<SystemId>, NavigationError> {
+        self.system(from)?;
+        self.system(to)?;
+        if !reach.is_finite() || reach <= 0. || fuel > capacity {
+            return Err(NavigationError::InvalidReach);
+        }
+        let mut best = [None; 256];
+        best[usize::from(from.system)] = Some(capacity);
+        let mut paths = vec![(from, fuel, None::<usize>)];
+        let mut cursor = 0;
+        while let Some(&(here, left, _)) = paths.get(cursor) {
+            if here == to {
+                let mut route = Vec::new();
+                loop {
+                    route.push(paths[cursor].0);
+                    let Some(parent) = paths[cursor].2 else { break };
+                    cursor = parent;
+                }
+                route.reverse();
+                return Ok(route);
+            }
+            for next in self.systems.iter().map(|s| s.id) {
+                let previous = &mut best[usize::from(next.system)];
+                if *previous == Some(capacity) {
+                    continue;
+                }
+                let distance = self.distance_ly(here, next)?;
+                if distance > reach || distance > f64::from(left) / 10. {
+                    continue;
+                }
+                let Some(remaining) = left.checked_sub(stock_jump_fuel_cost(distance)?) else {
+                    continue;
+                };
+                let available = if refuel(next) { capacity } else { remaining };
+                if previous.is_none_or(|prior| available > prior) {
+                    *previous = Some(available);
+                    paths.push((next, available, Some(cursor)));
+                }
+            }
+            cursor += 1;
         }
         Err(NavigationError::NoRoute)
     }
