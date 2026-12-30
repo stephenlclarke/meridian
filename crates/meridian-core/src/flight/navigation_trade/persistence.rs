@@ -332,7 +332,14 @@ impl Attempt {
         let Some(t) = self.terminal else {
             return Ok(());
         };
-        validate_dock(t.dock, c)?;
+        if t.outcome == Outcome::Abandoned {
+            // A detour can consume the last journey. The original carrier
+            // may release its own tonne at any actual main orbital.
+            validate_berth(t.dock, c)?;
+            c.world.jump_journal.validate_berth_at(t.dock, t.tick)?;
+        } else {
+            validate_dock(t.dock, c)?;
+        }
         if t.fuel.fuel > crate::navigation::MAX_FUEL_CAPACITY
             || t.fuel.jump > c.nav.jumps
             || t.fuel.refilled_units > c.commerce.markets.ok_or(INVALID)?.fuel_accounting().0
@@ -488,10 +495,15 @@ fn bounded<T>(
     Ok(v)
 }
 fn validate_dock(d: DockContext, c: &Context<'_>) -> Result<(), SaveError> {
+    if site(d.system()).is_none() {
+        return Err(INVALID);
+    }
+    validate_berth(d, c)
+}
+fn validate_berth(d: DockContext, c: &Context<'_>) -> Result<(), SaveError> {
     if d.owner().seed() != c.nav.owner
         || d.ship().owner() != d.owner()
         || d.ship().ordinal() != c.nav.hull
-        || site(d.system()).is_none()
         || d.sequence() == 0
         || d.sequence() > c.nav.dock_sequence
         || d.visit() < d.sequence()

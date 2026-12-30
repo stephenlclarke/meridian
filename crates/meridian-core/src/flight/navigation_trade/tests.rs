@@ -1134,3 +1134,27 @@ fn trade_budget_preserves_cancellation_and_consumes_each_pending_journey_once() 
     confirm(&mut w, Action::Cancel);
     assert_eq!(w.reserved_commodity_quantity(Id::Food), Some(0));
 }
+
+#[test]
+fn detour_allows_only_unpaid_cancellation_at_a_physical_non_market_berth() {
+    let mut w = commander(6902);
+    plan(&mut w, Id::Food);
+    service(&mut w, Command::BuyFood);
+    journey(&mut w, SystemId::NAVIDOR);
+    w = cold(&w);
+    let credits = w.credits_tenths();
+    assert_eq!(
+        w.review_navigation_trade(Action::Receive, w.snapshot().tick),
+        Err(Error::BerthRequired)
+    );
+    confirm(&mut w, Action::Cancel);
+    w = cold(&w);
+    assert_eq!(
+        w.review_navigation_trade(Action::Accept, w.snapshot().tick),
+        Err(Error::BerthRequired)
+    );
+    assert_eq!(w.credits_tenths(), credits);
+    assert_eq!(w.reserved_commodity_quantity(Id::Food), Some(0));
+    assert_eq!(w.commodity_quantity(Id::Food), Some(1));
+    assert_eq!(snap(&w).trace, None);
+}

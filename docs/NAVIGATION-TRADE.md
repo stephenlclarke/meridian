@@ -40,7 +40,7 @@ The first complete receipt records `l337.unwritten-route/clue/navigation-trade-f
 
 ## Cancellation, genuine loss and shared owners
 
-Cancel is separately reviewed at a supported actual main berth on the original carrier. It retains an Abandoned terminal and releases capacity or surviving identified cargo without refunding cash or recreating stock. Fresh acceptance/plan/purchase creates a different original transaction identity; it cannot revive the cancelled history.
+Review cancellation on the original carrier at any main berth, even after a detour to a station without a lesson market. Acceptance, planning and reception still require a supported market. It retains an Abandoned terminal and releases capacity or surviving identified cargo without refunding cash or recreating stock. Fresh acceptance/plan/purchase creates a different original transaction identity; it cannot revive the cancelled history.
 
 The original Swift loss path requires a real escape-pod event that removes the original tonne with the abandoned ship. The current Rust core has no escape-pod/cargo-loss transition. This slice adds no loss factory, invented fatal-loss receipt, replacement repair or acknowledge-loss button. Removing a held tonne from a checksummed save refuses; it never manufactures a loss or success. A future actual escape port must supply its genuine source event before that branch can be offered. This limit is explicit, not a fabricated native qualification.
 

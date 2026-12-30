@@ -950,4 +950,24 @@ fn patrol_at_save_capacity_keeps_flying_without_publishing_partial_hits() {
     let restored = World::from_save_bytes(&resumed.save_bytes().unwrap()).unwrap();
     assert_eq!(restored.traffic, resumed.traffic);
     assert_eq!(restored.damage, resumed.damage);
+    aim_at(&mut resumed, Vec3::new(0.0, 0.0, 5000.0));
+    let mut refused = false;
+    for _ in 0..60 {
+        step(&mut resumed, 90);
+        let before = resumed.save_bytes().unwrap();
+        match resumed.request_fire_front_laser(resumed.snapshot().tick) {
+            Ok(shot) => assert_eq!(shot.contact, PulseContact::Clear),
+            Err(FireError::SequenceExhausted) => {
+                assert_eq!(resumed.save_bytes().unwrap(), before);
+                refused = true;
+                break;
+            }
+            result => panic!("unexpected discharge {result:?}"),
+        }
+    }
+    assert!(refused);
+    assert!(resumed.encoded_current_size().unwrap() + reserve <= crate::save::MAX_SAVE_BYTES);
+    super::super::missiles::tests::dock(&mut resumed);
+    let berthed = World::from_save_bytes(&resumed.save_bytes().unwrap()).unwrap();
+    assert_eq!(berthed.snapshot().mode, FlightMode::Docked);
 }

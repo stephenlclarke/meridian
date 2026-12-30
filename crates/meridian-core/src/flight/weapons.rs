@@ -860,7 +860,7 @@ impl World {
             PulseContact::InductionHull { .. } => missions.remaining(Mission::Induction),
             PulseContact::RescueBody { .. } => missions.remaining(Mission::Rescue),
             PulseContact::RecoveryActor { .. } => missions.remaining(Mission::Recorder),
-            _ => ordinary,
+            _ => ordinary.saturating_sub(super::warrant::RETURN_SAVE_HEADROOM),
         };
         let clock_hit = if let PulseContact::GlassClock { id, .. } = contact {
             Some(self.prepare_glass_clock_hit(id, weapon, facing, impact.emission(), remaining)?)

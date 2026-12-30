@@ -71,9 +71,9 @@ impl World {
         let remaining = MAX_SAVE_BYTES
             .checked_sub(total)
             .ok_or(SaveError::TooLarge)?;
-        if traffic.added_beams_since(&self.traffic)
-            && remaining < crate::flight::warrant::RETURN_SAVE_HEADROOM
-        {
+        // A missed discharge also grows the damage journal. Protect the
+        // same return margin even when no traffic receipt was added.
+        if total > ordinary && remaining < crate::flight::warrant::RETURN_SAVE_HEADROOM {
             return Err(SaveError::TooLarge);
         }
         Ok((remaining, missions))

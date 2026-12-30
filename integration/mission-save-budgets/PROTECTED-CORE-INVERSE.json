@@ -17,6 +17,17 @@
         }
       ]
     },
+    "flight/combat/tests.rs": {
+      "beforeSHA256": "5888b73891e50a4442cc9c478d88c62f415d2a773f7f5664fafa59274130ba41",
+      "afterSHA256": "54c4fde6fc46c7608f27d3d901f11512e18fe133d26681062f75d7e0496d8042",
+      "hunks": [
+        {
+          "offset": 35237,
+          "before": "",
+          "after": "    aim_at(&mut resumed, Vec3::new(0.0, 0.0, 5000.0));\n    let mut refused = false;\n    for _ in 0..60 {\n        step(&mut resumed, 90);\n        let before = resumed.save_bytes().unwrap();\n        match resumed.request_fire_front_laser(resumed.snapshot().tick) {\n            Ok(shot) => assert_eq!(shot.contact, PulseContact::Clear),\n            Err(FireError::SequenceExhausted) => {\n                assert_eq!(resumed.save_bytes().unwrap(), before);\n                refused = true;\n                break;\n            }\n            result => panic!(\"unexpected discharge {result:?}\"),\n        }\n    }\n    assert!(refused);\n    assert!(resumed.encoded_current_size().unwrap() + reserve <= crate::save::MAX_SAVE_BYTES);\n    super::super::missiles::tests::dock(&mut resumed);\n    let berthed = World::from_save_bytes(&resumed.save_bytes().unwrap()).unwrap();\n    assert_eq!(berthed.snapshot().mode, FlightMode::Docked);\n"
+        }
+      ]
+    },
     "flight/damage.rs": {
       "beforeSHA256": "ade5ba119ee057a0770e081aacbf3add53cbba535566c446d9cfee325610fa0a",
       "afterSHA256": "765d03613b160601144d6ae5af252b0824ebf503cf2a98cf99b11d439f1e7841",
@@ -35,7 +46,7 @@
     },
     "flight/damage/capacity.rs": {
       "beforeSHA256": "510612fcb68cb6e0317ec47a9814bded08a0c7224f6ea313666cfb7ea9ab7b7c",
-      "afterSHA256": "19deeae513e8260a39f0369a2cbe0c6d7307cdf2c1c092fee9eb372acf0934e4",
+      "afterSHA256": "ce36b0e5a4ef210f6b8202040d2b114f49e729b99343bc62e9e8ad14ea1c8c93",
       "hunks": [
         {
           "offset": 0,
@@ -83,77 +94,82 @@
           "after": "        let new = parts(traffic, damage, combat, pulse, missiles);\n        let (ordinary, missions) =\n            self.projected_budgets(practice, &self.navigation_trade, self.navigation)?;\n        let total = ordinary\n"
         },
         {
-          "offset": 2589,
+          "offset": 2400,
+          "before": "        if traffic.added_beams_since(&self.traffic)\n            && remaining < crate::flight::warrant::RETURN_SAVE_HEADROOM\n        {\n",
+          "after": "        // A missed discharge also grows the damage journal. Protect the\n        // same return margin even when no traffic receipt was added.\n        if total > ordinary && remaining < crate::flight::warrant::RETURN_SAVE_HEADROOM {\n"
+        },
+        {
+          "offset": 2688,
           "before": "        Ok(remaining)\n",
           "after": "        Ok((remaining, missions))\n"
         },
         {
-          "offset": 3098,
+          "offset": 3197,
           "before": "    ) -> Result<(), SaveError> {\n",
           "after": "    ) -> Result<StepCapacity, SaveError> {\n"
         },
         {
-          "offset": 3282,
+          "offset": 3381,
           "before": "            return Ok(());\n",
           "after": "            return Ok(StepCapacity::Ready);\n"
         },
         {
-          "offset": 4747,
+          "offset": 4846,
           "before": "            return Ok(());\n",
           "after": "            return Ok(StepCapacity::Ready);\n"
         },
         {
-          "offset": 4958,
+          "offset": 5057,
           "before": "            self.practice,\n",
           "after": ""
         },
         {
-          "offset": 5126,
+          "offset": 5225,
           "before": "            prepared.practice,\n",
           "after": ""
         },
         {
-          "offset": 5248,
+          "offset": 5347,
           "before": "        let mut total = self\n            .encoded_current_size()?\n",
           "after": "        let (ordinary, missions) = self.projected_budgets(\n            prepared.practice,\n            trade.unwrap_or(&self.navigation_trade),\n            navigation,\n        )?;\n        missions.check(Mission::Isolation, feeder_growth)?;\n        let mut total = ordinary\n"
         },
         {
-          "offset": 6231,
+          "offset": 6330,
           "before": "            self.navigation_trade.encode(w);\n",
           "after": ""
         },
         {
-          "offset": 6449,
+          "offset": 6548,
           "before": "            trade.unwrap_or(&self.navigation_trade).encode(w);\n",
           "after": ""
         },
         {
-          "offset": 7011,
+          "offset": 7110,
           "before": "            .and_then(|n| n.checked_add(feeder_growth))\n            .and_then(|n| n.checked_add(warrant_growth))\n",
           "after": ""
         },
         {
-          "offset": 8554,
+          "offset": 8653,
           "before": "",
           "after": "        self.admit_combat_step(\n            total,\n            traffic.added_beams_since(&self.traffic),\n            &missions,\n            warrant_growth,\n        )\n    }\n\n    fn admit_combat_step(\n        &self,\n        total: usize,\n        new_beams: bool,\n        missions: &MissionBudget,\n        warrant_growth: usize,\n    ) -> Result<StepCapacity, SaveError> {\n"
         },
         {
-          "offset": 9001,
+          "offset": 9100,
           "before": "        let return_headroom = if warrant_growth > 0 || traffic.added_beams_since(&self.traffic) {\n",
           "after": "        let return_headroom = if new_beams {\n"
         },
         {
-          "offset": 9199,
+          "offset": 9298,
           "before": "",
           "after": "            // Every damage entry needs an emission, a launch or a berth.\n            // Reject an impossible journal without replaying every fitted\n            // weapon and spend on each saturated flight tick.\n            let dock = self\n                .navigation\n                .ok_or(SaveError::NoCommander)?\n                .dock_sequence();\n            let events = self.combat.emissions.saturating_add(dock.saturating_mul(2));\n            if self.damage.events.len() as u64 > events {\n                return Err(super::INVALID);\n            }\n            if new_beams {\n                return Ok(StepCapacity::RetryWithoutFire);\n            }\n"
         },
         {
-          "offset": 9907,
+          "offset": 10006,
           "before": "        Ok(())\n",
           "after": "        // An optional sighting cannot suppress an otherwise valid hit.\n        if missions.check(Mission::Warrant, warrant_growth).is_err() {\n            return Ok(StepCapacity::SkipWarrant);\n        }\n        Ok(StepCapacity::Ready)\n"
         },
         {
-          "offset": 10150,
+          "offset": 10249,
           "before": "",
           "after": "\n#[test]\nfn full_warrant_only_skips_the_sighting_unless_the_beam_itself_would_overflow()\n-> Result<(), SaveError> {\n    let world = World::new_commander(1403).map_err(|_| SaveError::NoCommander)?;\n    let mut missions = MissionBudget::default();\n    missions.reserve(Mission::Warrant, crate::save::MAX_MISSION_BYTES)?;\n    let limit = MAX_SAVE_BYTES - crate::flight::warrant::RETURN_SAVE_HEADROOM;\n    assert!(matches!(\n        world.admit_combat_step(limit, true, &missions, 1)?,\n        StepCapacity::SkipWarrant\n    ));\n    assert!(matches!(\n        world.admit_combat_step(limit + 1, true, &missions, 1)?,\n        StepCapacity::RetryWithoutFire\n    ));\n    assert!(matches!(\n        world.admit_combat_step(limit + 1, false, &missions, 0)?,\n        StepCapacity::Ready\n    ));\n    assert!(matches!(\n        world.admit_combat_step(MAX_SAVE_BYTES + 1, false, &missions, 0),\n        Err(SaveError::TooLarge)\n    ));\n    Ok(())\n}\n"
         }
@@ -202,6 +218,17 @@
           "offset": 22374,
           "before": "        world.check_fire_combat_capacity(\n            &world.traffic,\n            &damage,\n            &world.combat,\n            &world.pulse,\n            &missiles,\n            world.practice,\n        ),\n        Ok(4)\n",
           "after": "        world\n            .check_fire_combat_capacity(\n                &world.traffic,\n                &damage,\n                &world.combat,\n                &world.pulse,\n                &missiles,\n                world.practice,\n            )\n            .map(|(ordinary, _)| ordinary),\n        Ok(9)\n"
+        }
+      ]
+    },
+    "flight/mining/persistence.rs": {
+      "beforeSHA256": "4194428781bdce3423a74c087ccd92a8d5ce186b67fb3d98e5f2bba2d3f34059",
+      "afterSHA256": "82ca1213a2051a0c5dc803e7c06b27b26017353efa925903b1df45ff1c1ba820",
+      "hunks": [
+        {
+          "offset": 1171,
+          "before": "        if size > MAX_SAVE_BYTES {\n",
+          "after": "        let reserve = if damage != &self.damage {\n            super::super::warrant::RETURN_SAVE_HEADROOM\n        } else {\n            0\n        };\n        if size > MAX_SAVE_BYTES - reserve {\n"
         }
       ]
     },
@@ -300,14 +327,56 @@
         }
       ]
     },
+    "flight/navigation_trade/actions.rs": {
+      "beforeSHA256": "5bd261fa7d74442563ef0a268a20d9e735191ba4113fed5ed75c0f380b4ae601",
+      "afterSHA256": "59c901b159e3d80b8cef2d9c7a0142181a41bce5fceb5b2ec607c2c5d62e9bc7",
+      "hunks": [
+        {
+          "offset": 467,
+          "before": "    fn navigation_trade_berth(&self, tick: u64) -> Result<DockContext, Error> {\n",
+          "after": "    fn navigation_trade_berth(&self, tick: u64, action: Action) -> Result<DockContext, Error> {\n"
+        },
+        {
+          "offset": 893,
+          "before": "            .filter(|d| site(d.system()).is_some())\n",
+          "after": "            .filter(|d| {\n                site(d.system()).is_some()\n                    || (action == Action::Cancel\n                        && d.origin() == crate::navigation::DockOrigin::PhysicalEntry)\n            })\n"
+        },
+        {
+          "offset": 1892,
+          "before": "        let dock = self.navigation_trade_berth(tick)?;\n",
+          "after": "        let dock = self.navigation_trade_berth(tick, action)?;\n"
+        }
+      ]
+    },
+    "flight/navigation_trade/persistence.rs": {
+      "beforeSHA256": "79472678681b5eb6aa8ddb8a80b07d2c8beab23e7d49e8471bcb298227b368bb",
+      "afterSHA256": "40f298a1a377ea87edb12ea236feb9ce333c8079cc114b907271e9a4b789d666",
+      "hunks": [
+        {
+          "offset": 12028,
+          "before": "        validate_dock(t.dock, c)?;\n",
+          "after": "        if t.outcome == Outcome::Abandoned {\n            // A detour can consume the last journey. The original carrier\n            // may release its own tonne at any actual main orbital.\n            validate_berth(t.dock, c)?;\n            c.world.jump_journal.validate_berth_at(t.dock, t.tick)?;\n        } else {\n            validate_dock(t.dock, c)?;\n        }\n"
+        },
+        {
+          "offset": 17877,
+          "before": "",
+          "after": "    if site(d.system()).is_none() {\n        return Err(INVALID);\n    }\n    validate_berth(d, c)\n}\nfn validate_berth(d: DockContext, c: &Context<'_>) -> Result<(), SaveError> {\n"
+        },
+        {
+          "offset": 18177,
+          "before": "        || site(d.system()).is_none()\n",
+          "after": ""
+        }
+      ]
+    },
     "flight/navigation_trade/tests.rs": {
       "beforeSHA256": "3be9865a4d97db12364c19e2ddd530a37c8242b701b57420fc464840224e04ab",
-      "afterSHA256": "fe93d285dc6b476fb88cdfc0d921cdf4b131dfba8ea8205f5968d3cd334d6fe2",
+      "afterSHA256": "5cb86f3cfcdc91884d1ff58691e13e41670849f59220c184faf8698edd37f243",
       "hunks": [
         {
           "offset": 40201,
           "before": "",
-          "after": "\n#[test]\nfn trade_budget_preserves_cancellation_and_consumes_each_pending_journey_once() {\n    fn action(w: &mut World, command: Action) {\n        let tick = w.snapshot().tick;\n        let review = ok(w.review_navigation_trade(command, tick));\n        ok(w.prepare_navigation_trade(review, tick)).commit();\n    }\n    fn start(w: &mut World) {\n        action(w, Action::Accept);\n        action(\n            w,\n            Action::Plan {\n                destination: SystemId::RENAS,\n                commodity: Id::Food,\n            },\n        );\n    }\n    let mut w = commander(6901);\n    for _ in 0..126 {\n        start(&mut w);\n        service(&mut w, Command::BuyFood);\n        action(&mut w, Action::Cancel);\n        service(&mut w, Command::SellFood);\n    }\n    start(&mut w);\n    let mut last = cold(&w);\n    service(&mut last, Command::BuyFood);\n    action(&mut last, Action::Cancel);\n    service(&mut last, Command::SellFood);\n    start(&mut last);\n    let before = ok(last.save_bytes());\n    assert_eq!(\n        last.request_station_service(Command::BuyFood, last.snapshot().tick),\n        Err(MissionError::NavigationTrade(Error::Save(\n            crate::save::SaveError::TooLarge\n        )))\n    );\n    assert_eq!(ok(last.save_bytes()), before);\n    last = cold(&last);\n    confirm(&mut last, Action::Cancel);\n    assert_eq!(snap(&last).reserved_capacity_tonnes, 0);\n\n    // Omit one purchase to leave space for exactly three journeys.\n    action(&mut w, Action::Cancel);\n    start(&mut w);\n    service(&mut w, Command::BuyFood);\n    journey(&mut w, SystemId::RENAS);\n    journey(&mut w, SystemId::AVENOR);\n    ok(w.request_launch(w.snapshot().tick));\n    steps(&mut w, 1);\n    ok(w.request_jump(SystemId::RENAS, w.snapshot().tick));\n    w = cold(&w);\n    let ticks = some(some(w.snapshot().navigation).travel).remaining_ticks;\n    steps(&mut w, ticks as usize);\n    crate::flight::equipment::tests::dock_after_arrival(&mut w);\n    w = cold(&w);\n    assert_eq!(some(snap(&w).attempts.last()).journeys, 3);\n    confirm(&mut w, Action::Cancel);\n    assert_eq!(w.reserved_commodity_quantity(Id::Food), Some(0));\n}\n"
+          "after": "\n#[test]\nfn trade_budget_preserves_cancellation_and_consumes_each_pending_journey_once() {\n    fn action(w: &mut World, command: Action) {\n        let tick = w.snapshot().tick;\n        let review = ok(w.review_navigation_trade(command, tick));\n        ok(w.prepare_navigation_trade(review, tick)).commit();\n    }\n    fn start(w: &mut World) {\n        action(w, Action::Accept);\n        action(\n            w,\n            Action::Plan {\n                destination: SystemId::RENAS,\n                commodity: Id::Food,\n            },\n        );\n    }\n    let mut w = commander(6901);\n    for _ in 0..126 {\n        start(&mut w);\n        service(&mut w, Command::BuyFood);\n        action(&mut w, Action::Cancel);\n        service(&mut w, Command::SellFood);\n    }\n    start(&mut w);\n    let mut last = cold(&w);\n    service(&mut last, Command::BuyFood);\n    action(&mut last, Action::Cancel);\n    service(&mut last, Command::SellFood);\n    start(&mut last);\n    let before = ok(last.save_bytes());\n    assert_eq!(\n        last.request_station_service(Command::BuyFood, last.snapshot().tick),\n        Err(MissionError::NavigationTrade(Error::Save(\n            crate::save::SaveError::TooLarge\n        )))\n    );\n    assert_eq!(ok(last.save_bytes()), before);\n    last = cold(&last);\n    confirm(&mut last, Action::Cancel);\n    assert_eq!(snap(&last).reserved_capacity_tonnes, 0);\n\n    // Omit one purchase to leave space for exactly three journeys.\n    action(&mut w, Action::Cancel);\n    start(&mut w);\n    service(&mut w, Command::BuyFood);\n    journey(&mut w, SystemId::RENAS);\n    journey(&mut w, SystemId::AVENOR);\n    ok(w.request_launch(w.snapshot().tick));\n    steps(&mut w, 1);\n    ok(w.request_jump(SystemId::RENAS, w.snapshot().tick));\n    w = cold(&w);\n    let ticks = some(some(w.snapshot().navigation).travel).remaining_ticks;\n    steps(&mut w, ticks as usize);\n    crate::flight::equipment::tests::dock_after_arrival(&mut w);\n    w = cold(&w);\n    assert_eq!(some(snap(&w).attempts.last()).journeys, 3);\n    confirm(&mut w, Action::Cancel);\n    assert_eq!(w.reserved_commodity_quantity(Id::Food), Some(0));\n}\n\n#[test]\nfn detour_allows_only_unpaid_cancellation_at_a_physical_non_market_berth() {\n    let mut w = commander(6902);\n    plan(&mut w, Id::Food);\n    service(&mut w, Command::BuyFood);\n    journey(&mut w, SystemId::NAVIDOR);\n    w = cold(&w);\n    let credits = w.credits_tenths();\n    assert_eq!(\n        w.review_navigation_trade(Action::Receive, w.snapshot().tick),\n        Err(Error::BerthRequired)\n    );\n    confirm(&mut w, Action::Cancel);\n    w = cold(&w);\n    assert_eq!(\n        w.review_navigation_trade(Action::Accept, w.snapshot().tick),\n        Err(Error::BerthRequired)\n    );\n    assert_eq!(w.credits_tenths(), credits);\n    assert_eq!(w.reserved_commodity_quantity(Id::Food), Some(0));\n    assert_eq!(w.commodity_quantity(Id::Food), Some(1));\n    assert_eq!(snap(&w).trace, None);\n}\n"
         }
       ]
     },
@@ -559,7 +628,7 @@
     },
     "flight/weapons.rs": {
       "beforeSHA256": "219028831ad9f779e137b835cc9edd5d2cbe7df9d83c67651d228342fa5b4f93",
-      "afterSHA256": "1f175ae78440d1ed8997e3395707d673aea16ce5c9af8633a19f788c23897695",
+      "afterSHA256": "b3ec963f8b51a8c87a4ddb35af5c1f3f913d6755424e136e0c7db8f7778590ce",
       "hunks": [
         {
           "offset": 32362,
@@ -569,7 +638,7 @@
         {
           "offset": 32555,
           "before": "",
-          "after": "        // Weapon and damage events use shared storage. A struck mission\n        // object records its receipt against that mission alone.\n        use crate::save::Mission;\n        let remaining = match contact {\n            PulseContact::OutlookMarker { .. } => missions.remaining(Mission::Outlook),\n            PulseContact::SurveyMarker { .. } => missions.remaining(Mission::Survey),\n            PulseContact::Glass { .. } | PulseContact::GlassClock { .. } => {\n                missions.remaining(Mission::Glass)\n            }\n            PulseContact::InductionHull { .. } => missions.remaining(Mission::Induction),\n            PulseContact::RescueBody { .. } => missions.remaining(Mission::Rescue),\n            PulseContact::RecoveryActor { .. } => missions.remaining(Mission::Recorder),\n            _ => ordinary,\n        };\n"
+          "after": "        // Weapon and damage events use shared storage. A struck mission\n        // object records its receipt against that mission alone.\n        use crate::save::Mission;\n        let remaining = match contact {\n            PulseContact::OutlookMarker { .. } => missions.remaining(Mission::Outlook),\n            PulseContact::SurveyMarker { .. } => missions.remaining(Mission::Survey),\n            PulseContact::Glass { .. } | PulseContact::GlassClock { .. } => {\n                missions.remaining(Mission::Glass)\n            }\n            PulseContact::InductionHull { .. } => missions.remaining(Mission::Induction),\n            PulseContact::RescueBody { .. } => missions.remaining(Mission::Rescue),\n            PulseContact::RecoveryActor { .. } => missions.remaining(Mission::Recorder),\n            _ => ordinary.saturating_sub(super::warrant::RETURN_SAVE_HEADROOM),\n        };\n"
         }
       ]
     },

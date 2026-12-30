@@ -27,7 +27,12 @@ impl World {
                 ))
             })
             .ok_or(SaveError::TooLarge)?;
-        if size > MAX_SAVE_BYTES {
+        let reserve = if damage != &self.damage {
+            super::super::warrant::RETURN_SAVE_HEADROOM
+        } else {
+            0
+        };
+        if size > MAX_SAVE_BYTES - reserve {
             return Err(SaveError::TooLarge);
         }
         Ok(())
