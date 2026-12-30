@@ -581,7 +581,15 @@ pub(super) fn replay_motion<'a>(
     ) * f64::from(super::super::FIXED_DELTA_SECONDS);
     let next_tick = anchor.tick.checked_add(1).ok_or(INVALID)?;
     let ark_blocked = || {
-        world.induction_actor_blocks_motion(anchor.system, next_tick, data, before, after, angular)
+        world.glass_blocks_motion(Some(anchor), data, before, after, angular)
+            || world.induction_actor_blocks_motion(
+                anchor.system,
+                next_tick,
+                data,
+                before,
+                after,
+                angular,
+            )
     };
     let asteroid_clear = || {
         world.mining_motion_clear_at_step(data, anchor.system, next_tick, before, after, angular)

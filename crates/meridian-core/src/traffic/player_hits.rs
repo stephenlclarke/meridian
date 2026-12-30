@@ -48,7 +48,8 @@ impl State {
         self.shots.len() + self.player_hits.len() + self.missile_hits.len()
     }
     pub(crate) fn proof_grows_from(&self, old: &Self) -> bool {
-        self.receipt_count() > old.receipt_count()
+        (self.extended_encoding() && !old.extended_encoding())
+            || self.receipt_count() > old.receipt_count()
             || self.emp_events.len() > old.emp_events.len()
             || self.actors.iter().zip(&old.actors).any(|(a, b)| {
                 (a.is_some() && b.is_none())
@@ -268,4 +269,13 @@ impl State {
         }
         Ok(())
     }
+}
+
+#[test]
+fn first_lareria_clock_requires_new_save_budget() {
+    let old = State::fresh(2);
+    let mut next = old.clone();
+    next.clocks[2] = 1;
+    assert!(next.proof_grows_from(&old));
+    assert!(!next.proof_grows_from(&next));
 }

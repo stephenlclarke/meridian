@@ -19,6 +19,9 @@ fn outbound() -> World {
     }
     let r = w.review_xyzzy(XyzzyAction::Enter, 0).unwrap();
     w.prepare_xyzzy(r, 0).unwrap().commit();
+    let r = w.review_xyzzy(XyzzyAction::ToggleUnlimitedFuel, 0).unwrap();
+    w.prepare_xyzzy(r, 0).unwrap().commit();
+    assert!(!w.xyzzy_snapshot().unwrap().unlimited_fuel);
     let port = w.expedition_ports().pop().unwrap();
     assert_eq!(port.target.system, 164);
     journey(&mut w, port.target);
@@ -45,6 +48,20 @@ fn expedition_across_galaxies() {
         journey(&mut w, port.target);
         assert!(!w.galactic_drive_ready());
         cold(&mut w);
+        let account = w.commander_account.as_ref().unwrap();
+        assert_eq!(
+            w.xyzzy
+                .historical_fuel(
+                    &w,
+                    w.station_markets.as_ref().unwrap(),
+                    w.current_dock_context().unwrap(),
+                    w.snapshot().tick,
+                    account.revision()
+                )
+                .unwrap()
+                .1,
+            account.fuel_tenths()
+        );
         if galaxy == 8 {
             break;
         }
@@ -165,7 +182,7 @@ fn visit(w: &mut World, target: SystemId) {
             }
         } else {
             let cat = crate::navigation::OriginalNavigation::for_galaxy(from.galaxy).unwrap();
-            cat.fewest_jumps(from, target, 13., 13.).unwrap()[1]
+            cat.route_via(from, target, 13., 13., fuel_stop).unwrap()[1]
         };
         w.request_launch(w.snapshot().tick).unwrap();
         tick(w, 1);
@@ -204,6 +221,11 @@ fn journey_through(mut w: World, id: u8, right: bool, delay: usize) -> World {
         } else {
             berth(&mut w)
         }
+        let history = w.expedition_anchor().and_then(|mut a| {
+            a.tick -= 1;
+            a.clock -= 1;
+            Some((a, w.expedition_body_at(a)?))
+        });
         let review = w.review_expedition(false).unwrap();
         let cash = w.credits_tenths().unwrap();
         let choice = review.choices.map(|_| right);
@@ -226,6 +248,21 @@ fn journey_through(mut w: World, id: u8, right: bool, delay: usize) -> World {
         .unwrap();
         assert!(w.confirm_expedition(&review, choice, |_| Ok(())).is_err());
         cold(&mut w);
+        if let Some((a, actor)) = history {
+            assert_eq!(w.expedition_body_at(a), Some(actor));
+            if s.action == Kind::Escort {
+                assert!(w.glass_blocks_motion(
+                    Some(a),
+                    w.station_data.as_ref().unwrap(),
+                    actor.1,
+                    actor.1,
+                    0.0
+                ));
+            }
+        }
+        if s.action == Kind::Dispatch {
+            assert_eq!(w.outer.escort_reserve(), 120 * 59);
+        }
         assert_eq!(
             w.credits_tenths(),
             Some(
@@ -311,4 +348,48 @@ fn shared_expedition_career_retains_every_clue_and_rejects_missing_escort_proof(
 fn shattered_wake_lost_anchorage_partial_rescue() {
     let w = journey_through(outbound(), 3, true, 54000);
     assert_eq!(w.outer.spindle().1, 0);
+}
+
+#[test]
+fn natanas_return_has_a_fuel_vendor_on_each_leg() {
+    let cat = crate::navigation::OriginalNavigation::bundled().unwrap();
+    let natanas = SystemId {
+        galaxy: 0,
+        system: 167,
+    };
+    let route = cat
+        .route_via(natanas, SystemId::AVENOR, 13., 13., fuel_stop)
+        .unwrap();
+    assert!(route.len() > 2);
+    assert!(route.iter().copied().all(fuel_stop));
+}
+#[test]
+fn crossing_cannot_invalidate_a_purchased_lesson() {
+    use crate::NavigationTradeAction as Action;
+    let mut w = outbound();
+    w.request_refuel(w.snapshot().tick).unwrap();
+    journey(&mut w, SystemId::AVENOR);
+    w.request_refuel(w.snapshot().tick).unwrap();
+    for action in [
+        Action::Accept,
+        Action::Plan {
+            destination: SystemId::RENAS,
+            commodity: crate::station_services::CommodityId::Food,
+        },
+    ] {
+        let tick = w.snapshot().tick;
+        let r = w.review_navigation_trade(action, tick).unwrap();
+        w.prepare_navigation_trade(r, tick).unwrap().commit();
+    }
+    w.request_station_service(Command::BuyFood, w.snapshot().tick)
+        .unwrap();
+    assert!(w.navigation_trade.carries_lesson());
+    w.request_launch(w.snapshot().tick).unwrap();
+    tick(&mut w, 1);
+    assert!(
+        w.request_jump(SystemId::AVENOR.next_galaxy(), w.snapshot().tick)
+            .is_err()
+    );
+    cold(&mut w);
+    assert!(w.galactic_drive_ready());
 }

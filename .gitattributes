@@ -412,3 +412,16 @@ tools/xtask/src/fleet/aperture/goshawk/*.rs text eol=lf
 tools/xtask/src/fleet/aperture/goshawk/*.json text eol=lf
 crates/meridian-geometry/src/bin/hull-measure/onager/audit/air/*.json text eol=lf
 crates/meridian-geometry/src/bin/hull-measure/onager/air/sh008.json text eol=lf
+
+# Preserve the byte identity of replay inputs on every checkout.
+*.rs text eol=lf
+*.toml text eol=lf
+*.lock text eol=lf
+*.sh text eol=lf
+/tools/xtask/**/*.json text eol=lf
+/crates/meridian-geometry/** -text
+/tools/xtask/src/brand/bridge.cpp text eol=lf
+/assets/legacy/** -text
+/assets/fleet/** -text
+/integration/sh*/** -text
+/tools/fixtures/** -text

@@ -1,6 +1,6 @@
 # Expeditions in Galaxies 2 to 7
 
-Press **F6** at Commander Details or during flight. On some Mac keyboards, use **Fn+F6**. Use **Up** and **Down** to select an objective or the drive vendor. **Escape** closes the desk without committing the offer.
+Press **F6** at Commander Details or during flight. On some Mac keyboards, use **Fn+F6**. Use **Up** and **Down** to select an objective or the drive vendor. **S** toggles the paged expedition history. **Escape** closes the desk without committing the offer.
 
 ## Before you leave
 

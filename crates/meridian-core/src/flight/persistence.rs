@@ -536,6 +536,7 @@ impl World {
     }
     fn ordinary_save_reserve(&self) -> usize {
         self.defensive.remaining_bytes()
+            + self.outer.escort_reserve()
             + self.cold_chain.outcome_reserve_bytes()
             + self.seeds.outcome_reserve_bytes()
             + self.warrant.outcome_reserve_bytes()

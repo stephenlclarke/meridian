@@ -30,6 +30,7 @@ struct Job {
     tool: String,
     args: Vec<String>,
     digest: String,
+    measured: Option<String>,
 }
 impl Job {
     fn new(folder: &str, file: &str, recipe: &str, digest: &str) -> Result<Self> {
@@ -49,6 +50,7 @@ impl Job {
             tool: tool.to_owned(),
             args,
             digest: digest.to_owned(),
+            measured: None,
         })
     }
     fn declaration(&self) -> String {
@@ -93,7 +95,11 @@ impl Job {
                 )
                 .into());
             }
-            return legacy::audit(&out.stdout, &expected);
+            legacy::audit(&out.stdout, &expected)?;
+            if self.measured.as_ref() != Some(&sha(&out.stdout)) {
+                return Err(format!("{}: measured audit bytes changed", self.name).into());
+            }
+            return Ok(());
         }
         compare(
             &self.name,

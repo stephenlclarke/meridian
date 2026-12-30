@@ -12,6 +12,19 @@ fn accompanied(w: &World, observer: Anchor, n: usize) -> Option<bool> {
     Some(observer.pose()?.position.subtract(waypoint(w, n)?).length() <= 1500.)
 }
 impl Log {
+    pub(in crate::flight) fn escort_reserve(&self) -> usize {
+        // Encoded system, visit, two clocks, and eight f32 motion values.
+        const ANCHOR_BYTES: usize = 3 + 3 * 8 + 8 * 4;
+        self.tracks
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| {
+                self.next(*i as u8)
+                    .is_some_and(|(_, s)| s.action == Kind::Escort)
+            })
+            .map(|(_, track)| WAYPOINTS.saturating_sub(track.len()) * ANCHOR_BYTES)
+            .sum()
+    }
     pub(super) fn elapsed(&self, id: u8, clock: u64) -> u64 {
         let track = &self.tracks[usize::from(id)];
         let start = track

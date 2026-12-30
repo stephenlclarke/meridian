@@ -214,7 +214,13 @@ impl World {
         ))
     }
     pub fn glass_bodies(&self) -> Vec<(GlassBody, RigidPose)> {
-        if let Some(actor) = self.expedition_body() {
+        let Some(a) = self.expedition_anchor().or_else(|| self.glass_site()) else {
+            return vec![];
+        };
+        self.glass_bodies_at(a)
+    }
+    fn glass_bodies_at(&self, a: Anchor) -> Vec<(GlassBody, RigidPose)> {
+        if let Some(actor) = self.expedition_body_at(a) {
             if actor.0 == GlassBody::UnionBison {
                 let mut wing = actor.1;
                 wing.position = wing.position.add(Vec3::new(-450., 350., 400.));
@@ -222,46 +228,61 @@ impl World {
             }
             return vec![actor];
         }
-        let Some(a) = self.glass_site() else {
+        if a.system.galaxy != 0 || self.glass_meridian.is_none() {
             return vec![];
-        };
+        }
         let c = &self.glass_case;
         let mut live = match a.system {
-            Site::NAVIDOR if !c.started() && self.clocks_measured().is_some() => {
+            Site::NAVIDOR
+                if c.recorder.is_none_or(|r| r.site.tick > a.tick)
+                    && self.clocks_measured().is_some_and(|t| t <= a.tick) =>
+            {
                 pickup_bodies(self, a)
             }
-            Site::ENLIRIN if c.audit.is_some() && c.standard.is_none() => pickup_bodies(self, a),
-            Site::LARERIA if c.standard.is_some() && !c.delivered() => {
+            Site::ENLIRIN
+                if c.audit.is_some_and(|r| r.tick <= a.tick)
+                    && c.standard.is_none_or(|r| r.site.tick > a.tick) =>
+            {
+                pickup_bodies(self, a)
+            }
+            Site::LARERIA
+                if c.standard.is_some_and(|r| r.site.tick <= a.tick) && !c.delivered_at(a.tick) =>
+            {
                 let mut bodies: Vec<_> = RELAYS
                     .into_iter()
                     .enumerate()
                     .filter_map(|(i, id)| Some((id, relay(self, i)?)))
                     .collect();
-                if c.installed.is_some() {
-                    self.clinic_bodies(&mut bodies);
+                if c.installed.is_some() && c.repairs.iter().flatten().all(|r| r.end.tick <= a.tick)
+                {
+                    self.clinic_bodies(a.tick, &mut bodies);
                 }
                 bodies
             }
             _ => vec![],
         };
-        live.retain(|(id, _)| !c.destroyed(*id));
+        live.retain(|(id, _)| !c.destroyed_at(*id, a.tick));
         live
     }
     pub(in crate::flight) fn glass_blocks_motion(
         &self,
+        historical: Option<Anchor>,
         data: &OriginalStationData,
         before: RigidPose,
         after: RigidPose,
         angle: f64,
     ) -> bool {
-        self.glass_bodies().iter().any(|(body, p)| {
-            let near = p.position.subtract(before.position).length()
-                < 500. + after.position.subtract(before.position).length();
-            near && body
-                .model()
-                .mesh()
-                .is_none_or(|m| !m.flight_sweep_clear(data, *p, before, after, angle))
-        })
+        historical
+            .map_or_else(|| self.glass_bodies(), |a| self.glass_bodies_at(a))
+            .iter()
+            .any(|(body, p)| {
+                let near = p.position.subtract(before.position).length()
+                    < 500. + after.position.subtract(before.position).length();
+                near && body
+                    .model()
+                    .mesh()
+                    .is_none_or(|m| !m.flight_sweep_clear(data, *p, before, after, angle))
+            })
     }
     fn active_face(&self) -> Option<(usize, Anchor)> {
         if self.glass_case.failure().is_some()

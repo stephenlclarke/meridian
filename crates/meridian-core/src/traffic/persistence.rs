@@ -448,12 +448,14 @@ impl State {
         }
         Ok(())
     }
-    pub(crate) fn encode(&self, w: &mut Writer) {
-        // Preserve the original two clocks and four peer slots until a new actor is needed.
-        let extended = self.enabled
+    pub(super) fn extended_encoding(&self) -> bool {
+        self.enabled
             && (self.clocks[2] != 0
                 || self.actors[4..].iter().any(Option::is_some)
-                || self.actors.iter().flatten().any(|a| a.id.entry_is_new()));
+                || self.actors.iter().flatten().any(|a| a.id.entry_is_new()))
+    }
+    pub(crate) fn encode(&self, w: &mut Writer) {
+        let extended = self.extended_encoding();
         let slots = if extended { MAX_TRAFFIC_ACTORS } else { 4 };
         w.u8(if extended { 2 } else { u8::from(self.enabled) });
         w.u64(self.seed);

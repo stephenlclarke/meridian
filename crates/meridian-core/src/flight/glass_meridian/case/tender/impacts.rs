@@ -19,9 +19,19 @@ fn health(id: GlassBody) -> u32 {
 }
 impl Case {
     pub(super) fn parked_damage(&self, id: GlassBody) -> u32 {
+        self.damage_at(id, u64::MAX)
+    }
+    pub(in crate::flight::glass_meridian::case) fn destroyed_at(
+        &self,
+        id: GlassBody,
+        tick: u64,
+    ) -> bool {
+        self.damage_at(id, tick) >= health(id)
+    }
+    fn damage_at(&self, id: GlassBody, tick: u64) -> u32 {
         self.impacts
             .iter()
-            .filter(|(body, _)| *body == id)
+            .filter(|(body, h)| *body == id && h.site.tick <= tick)
             .map(|(_, h)| u32::from(h.weapon.damage_hundredths()))
             .sum()
     }

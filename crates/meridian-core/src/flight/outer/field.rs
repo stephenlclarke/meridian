@@ -104,7 +104,7 @@ impl Log {
     }
 }
 impl World {
-    pub(super) fn expedition_anchor(&self) -> Option<Anchor> {
+    pub(in crate::flight) fn expedition_anchor(&self) -> Option<Anchor> {
         let nav = self.navigation?.snapshot(0);
         (nav.system.galaxy != 0
             && self.state.mode == FlightMode::Flight
@@ -120,15 +120,49 @@ impl World {
         })
     }
     pub(super) fn field_step(&self, a: Anchor) -> Option<(u8, u8, Step)> {
+        self.outer.field_step(a)
+    }
+}
+impl Log {
+    fn field_step(&self, a: Anchor) -> Option<(u8, u8, Step)> {
         STORIES.iter().enumerate().find_map(|(i, mission)| {
-            let (index, s) = self.outer.next(i as u8)?;
+            let (index, s) = self.next(i as u8)?;
             (s.space() && mission.site(s) == a.system).then_some((i as u8, index, s))
         })
     }
+}
+impl World {
     pub(in crate::flight) fn expedition_body(&self) -> Option<(GlassBody, RigidPose)> {
-        let a = self.expedition_anchor()?;
-        let (id, index, s) = self.field_step(a)?;
-        Some((s.body, self.outer.location(self, id, index, s, a)?))
+        self.expedition_body_at(self.expedition_anchor()?)
+    }
+    pub(in crate::flight) fn expedition_body_at(
+        &self,
+        a: Anchor,
+    ) -> Option<(GlassBody, RigidPose)> {
+        if a.system.galaxy == 0 {
+            return None;
+        }
+        // On replay later confirmations and escort samples must not move or
+        // retire a contact that blocked this particular physical step.
+        let mut history;
+        let log = if self.outer.entries.last().is_some_and(|e| e.tick > a.tick)
+            || self
+                .outer
+                .tracks
+                .iter()
+                .any(|track| track.last().is_some_and(|p| p.tick > a.tick))
+        {
+            history = (*self.outer).clone();
+            history.entries.retain(|e| e.tick <= a.tick);
+            for track in &mut history.tracks {
+                track.retain(|p| p.tick <= a.tick)
+            }
+            &history
+        } else {
+            &self.outer
+        };
+        let (id, index, s) = log.field_step(a)?;
+        Some((s.body, log.location(self, id, index, s, a)?))
     }
     pub fn expedition_guidance(&self) -> Option<String> {
         let a = self.expedition_anchor()?;

@@ -160,6 +160,11 @@ impl Log {
     }
 }
 
+fn fuel_stop(id: SystemId) -> bool {
+    crate::station_services::fuels_without_market(id)
+        || [SystemId::AVENOR, SystemId::RENAS, SystemId::LARERIA].contains(&id)
+}
+
 impl World {
     pub fn campaign_obtained(&self, id: &str) -> bool {
         STORIES
@@ -196,7 +201,7 @@ impl World {
             let target = if from.galaxy != to.galaxy {
                 to
             } else {
-                let Ok(path) = chart.fewest_jumps(from, to, reach, reach) else {
+                let Ok(path) = chart.route_via(from, to, reach, reach, fuel_stop) else {
                     return;
                 };
                 path.get(1).copied().unwrap_or(from)

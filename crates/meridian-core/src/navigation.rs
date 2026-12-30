@@ -387,6 +387,16 @@ impl OriginalNavigation {
         first_reach: f64,
         full_tank_reach: f64,
     ) -> Result<Vec<SystemId>, NavigationError> {
+        self.route_via(from, to, first_reach, full_tank_reach, |_| true)
+    }
+    pub(crate) fn route_via(
+        &self,
+        from: SystemId,
+        to: SystemId,
+        first_reach: f64,
+        full_tank_reach: f64,
+        stop: impl Fn(SystemId) -> bool,
+    ) -> Result<Vec<SystemId>, NavigationError> {
         self.system(from)?;
         self.system(to)?;
         if !first_reach.is_finite()
@@ -422,6 +432,11 @@ impl OriginalNavigation {
             };
             for next in 0..256u16 {
                 if !seen[usize::from(next)]
+                    && (next == to.system
+                        || stop(SystemId {
+                            galaxy: self.galaxy,
+                            system: next,
+                        }))
                     && self.distance_ly(
                         SystemId {
                             galaxy: self.galaxy,

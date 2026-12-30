@@ -337,6 +337,7 @@ impl State {
         let spent = world.jump_journal.spent_at(dock, tick)?;
         let mut journal_spent = 0_u64;
         let mut jumps = 0_u64;
+        let mut last_crossing = None;
         for event in world
             .jump_journal
             .account_events()
@@ -345,12 +346,44 @@ impl State {
         {
             if let AccountEffect::Jump(debit) = event.effect {
                 journal_spent = journal_spent.checked_add(u64::from(debit)).ok_or(INVALID)?;
-                jumps = jumps.checked_add(1).ok_or(INVALID)?;
+            } else if matches!(event.effect, AccountEffect::Galactic) {
+                last_crossing = Some((event.revision, journal_spent));
+            } else {
+                return Err(INVALID);
             }
+            jumps = jumps.checked_add(1).ok_or(INVALID)?;
         }
         if journal_spent != spent || dock.visit().checked_sub(dock.sequence()) != Some(jumps) {
             return Err(INVALID);
         }
+        // A crossing replaces the tank contents. Count all paid refills for the
+        // historical receipt but apply only net transfers after that reset.
+        let (refilled, total) = self.fuel_supplies(world, markets, tick, revision, spent)?;
+        let (opening, before, debit) = if let Some((rev, debit)) = last_crossing {
+            let owner = world.combat_identity().ok_or(INVALID)?.owner;
+            let capacity = world.modular.fuel_capacity_at_revision(owner, rev)?;
+            (
+                capacity,
+                self.fuel_supplies(world, markets, tick, rev, debit)?.1,
+                debit,
+            )
+        } else {
+            (crate::navigation::FUEL_CAPACITY, 0, 0)
+        };
+        let fuel = u64::from(opening)
+            .checked_add(total.checked_sub(before).ok_or(INVALID)?)
+            .and_then(|n| n.checked_sub(spent.checked_sub(debit)?))
+            .ok_or(INVALID)?;
+        Ok((refilled, u16::try_from(fuel).map_err(|_| INVALID)?))
+    }
+    fn fuel_supplies(
+        &self,
+        world: &World,
+        markets: &crate::station_services::StationMarkets,
+        tick: u64,
+        revision: u64,
+        spent: u64,
+    ) -> Result<(u64, u64), SaveError> {
         let mut refilled = 0_u64;
         for event in markets
             .account_events()
@@ -395,9 +428,8 @@ impl State {
                 .checked_add(spent.checked_sub(prior.fuel_spent).ok_or(INVALID)?)
                 .ok_or(INVALID)?;
         }
-        let fuel = u64::from(crate::navigation::FUEL_CAPACITY)
-            .checked_add(refilled)
-            .and_then(|value| value.checked_add(supplied))
+        let total = refilled
+            .checked_add(supplied)
             .and_then(|value| {
                 value.checked_add(
                     world
@@ -408,9 +440,8 @@ impl State {
                         .sum(),
                 )
             })
-            .and_then(|value| value.checked_sub(spent))
             .ok_or(INVALID)?;
-        Ok((refilled, u16::try_from(fuel).map_err(|_| INVALID)?))
+        Ok((refilled, total))
     }
     pub(super) fn refills_after_terminal(
         &self,

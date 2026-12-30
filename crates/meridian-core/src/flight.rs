@@ -562,7 +562,9 @@ impl World {
         let reach = ledger.jump_reach_ly();
         let origin = navigation.snapshot(0).system;
         if target.galaxy != origin.galaxy
-            && (!self.galactic_drive_ready() || target != origin.next_galaxy())
+            && (!self.galactic_drive_ready()
+                || self.navigation_trade.carries_lesson()
+                || target != origin.next_galaxy())
         {
             return Err(NavigationError::UnknownSystem);
         }
@@ -924,16 +926,18 @@ impl World {
             };
             return Some((MotionRefusal::NpcContact, kind));
         }
-        if self.navigation.is_some_and(|nav| {
-            self.induction_actor_blocks_motion(
-                nav.snapshot(0).system,
-                tick,
-                data,
-                before,
-                after,
-                angular_travel,
-            )
-        }) {
+        if self.glass_blocks_motion(None, data, before, after, angular_travel)
+            || self.navigation.is_some_and(|nav| {
+                self.induction_actor_blocks_motion(
+                    nav.snapshot(0).system,
+                    tick,
+                    data,
+                    before,
+                    after,
+                    angular_travel,
+                )
+            })
+        {
             return Some((MotionRefusal::NpcContact, StopKind::Ark));
         }
         if !self.mining_motion_clear(before, after, angular_travel) {

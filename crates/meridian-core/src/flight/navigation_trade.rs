@@ -352,6 +352,9 @@ impl State {
         JOURNEY_BYTES * usize::from(self.active().is_some_and(|attempt| attempt.buy.is_some()))
     }
 
+    pub(super) fn carries_lesson(&self) -> bool {
+        self.active().is_some_and(|a| a.buy.is_some())
+    }
     pub(super) fn has_jump_receipt_room(&self) -> bool {
         self.active()
             .is_none_or(|attempt| attempt.buy.is_none() || attempt.journeys.len() < MAX_RECEIPTS)

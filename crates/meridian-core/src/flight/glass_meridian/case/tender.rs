@@ -38,6 +38,9 @@ pub(super) struct Trip {
     hits: Vec<Strike>,
 }
 impl Trip {
+    pub(super) fn received_at(&self, tick: u64) -> bool {
+        self.course.berth.is_some_and(|t| t <= tick)
+    }
     pub(super) fn received(&self) -> bool {
         self.course.berth.is_some()
     }
@@ -197,17 +200,17 @@ impl Case {
     }
 }
 impl World {
-    pub(super) fn clinic_bodies(&self, b: &mut Vec<(GlassBody, RigidPose)>) {
+    pub(super) fn clinic_bodies(&self, tick: u64, b: &mut Vec<(GlassBody, RigidPose)>) {
         b.push((GlassBody::Cradle, cradle()));
         for (i, id) in PAIRS.into_iter().enumerate() {
             if let Some(t) = self
                 .glass_case
                 .trips
                 .iter()
-                .find(|t| usize::from(t.ordinal) == i)
+                .find(|t| usize::from(t.ordinal) == i && t.start.tick <= tick)
             {
-                if !t.lost()
-                    && let Some(p) = t.course.clinic_pose(self.state.tick, t.ordinal)
+                if !(t.lost() && t.end().is_some_and(|a| a.tick <= tick))
+                    && let Some(p) = t.course.clinic_pose(tick, t.ordinal)
                 {
                     b.push((id, p))
                 }

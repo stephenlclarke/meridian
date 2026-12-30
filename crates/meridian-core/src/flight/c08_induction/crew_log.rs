@@ -271,8 +271,7 @@ impl World {
         after: RigidPose,
         angle: f64,
     ) -> bool {
-        if self.glass_blocks_motion(data, before, after, angle)
-            || self.enron_blocks_motion(system, tick, data, before, after, angle)
+        if self.enron_blocks_motion(system, tick, data, before, after, angle)
             || self.ark_blocks_motion(system, tick, data, before, after, angle)
         {
             return true;

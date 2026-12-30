@@ -148,7 +148,12 @@ fn record(keys: &Hashes, work: &Work) -> Result<Value> {
             if passed.get(&row.name).is_some() {
                 return Err("duplicate measurement".into());
             }
-            passed[&row.name] = json!({"inputs":inputs,"output":row.digest});
+            passed[&row.name] = match &row.measured {
+                Some(actual) => {
+                    json!({"inputs":inputs,"output":actual,"reference":row.digest,"comparison":"certified-bounds"})
+                }
+                None => json!({"inputs":inputs,"output":row.digest}),
+            };
         }
         records[id] = json!({"inputSHA256":input,"passed":passed});
     }

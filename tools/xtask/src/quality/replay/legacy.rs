@@ -90,8 +90,12 @@ pub(super) fn extend(work: &mut Work, files: &Hashes) -> Result<()> {
     let audit = parse(include_bytes!(
         "../../../../../crates/meridian-geometry/src/bin/hull-measure/onager/audit/profiles.json"
     ))?;
+    // These regenerated certificates have different witnesses from the archived
+    // reports. Preserve both pins and check the bounds independently.
+    let mut measured: BTreeMap<String, String> =
+        serde_json::from_slice(include_bytes!("measured.json"))?;
     for (id, spec) in audit.as_object().ok_or("no audit profiles")? {
-        let job = Job::new(
+        let mut job = Job::new(
             string(&spec["folder"])?,
             "SURFACE-FIT.json",
             "measure --audit {id}",
@@ -100,7 +104,11 @@ pub(super) fn extend(work: &mut Work, files: &Hashes) -> Result<()> {
         if files.get(&format!("integration/{}", job.name)) != Some(&job.digest) {
             return Err("changed audit reference".into());
         }
+        job.measured = Some(measured.remove(id).ok_or("missing measured audit pin")?);
         work.entry(id.clone()).or_default().push(job);
+    }
+    if !measured.is_empty() {
+        return Err("unexpected audit output pin".into());
     }
     let air = parse(include_bytes!(
         "../../../../../crates/meridian-geometry/src/bin/hull-measure/onager/air/profiles.json"

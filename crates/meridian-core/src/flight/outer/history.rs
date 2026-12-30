@@ -166,9 +166,10 @@ impl Log {
         }
         let nav = w.navigation.ok_or(INVALID)?.snapshot(0);
         if next.is_some()
-            || nav
-                .travel
-                .is_some_and(|p| p.destination.galaxy != nav.system.galaxy && last != u64::MAX)
+            || nav.travel.is_some_and(|p| {
+                p.destination.galaxy != nav.system.galaxy
+                    && (last != u64::MAX || w.navigation_trade.carries_lesson())
+            })
         {
             return Err(INVALID);
         }

@@ -137,6 +137,9 @@ impl Case {
             }),
         })
     }
+    fn delivered_at(&self, tick: u64) -> bool {
+        self.trips.iter().any(|t| t.received_at(tick))
+    }
     fn delivered(&self) -> bool {
         self.trips.last().is_some_and(Trip::received)
     }
