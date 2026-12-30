@@ -2,7 +2,7 @@
 use super::*;
 use crate::fleet::prepare::replace;
 use plist::Value as Plist;
-use std::io::Cursor;
+use std::io::{Cursor, Write};
 const ICON: &str = "meridian.icns";
 
 pub(crate) fn install(app: &Path) -> Result<()> {
@@ -58,13 +58,24 @@ fn stage(app: &Path, write: impl Fn(&Path, &[u8]) -> Result<()>) -> Result<()> {
     let pin = &manifest["outputs"][ICON];
     let payload = fs::read(root().join(string(&pin["path"])?))?;
     verify(&payload, pin, ICON)?;
-    fs::create_dir_all(resources)?;
-    write(&icon, &payload)?;
+    fs::create_dir_all(&resources)?;
+    if resources.canonicalize()? != resources || (icon.try_exists()? && !icon.is_file()) {
+        return Err("invalid app icon destination".into());
+    }
+    // Set access on the private file before publishing the icon. Only
+    // readers of the bundle metadata also need access to this resource.
+    let mut staged = tempfile::NamedTempFile::new_in(&resources)?;
+    staged.write_all(&payload)?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(icon, fs::Permissions::from_mode(0o644))?;
+        let readers = fs::metadata(&plist)?.permissions().mode() & 0o044;
+        staged
+            .as_file()
+            .set_permissions(fs::Permissions::from_mode(0o600 | readers))?;
     }
+    staged.as_file().sync_all()?;
+    staged.persist(icon)?;
     write(&plist, &data)
 }
 
@@ -113,6 +124,20 @@ mod tests {
         }
         Ok(())
     }
+    #[cfg(unix)]
+    #[test]
+    fn icon_limits_access_to_bundle_readers_even_on_replacement() -> Result<()> {
+        use std::os::unix::fs::PermissionsExt;
+        let (_tmp, app, dir, _) = bundle("meridian-desktop", false)?;
+        let path = dir.join("Resources").join(ICON);
+        for mode in [0o640, 0o600] {
+            fs::set_permissions(dir.join("Info.plist"), fs::Permissions::from_mode(mode))?;
+            install(&app)?;
+            assert_eq!(fs::metadata(&path)?.permissions().mode() & 0o7777, mode);
+        }
+        Ok(())
+    }
+
     #[test]
     fn refused_or_interrupted_bundle_preserves_plist() -> Result<()> {
         let (_tmp, app, dir, _) = bundle("meridian-desktop", false)?;
@@ -141,6 +166,12 @@ mod tests {
             .is_err()
         );
         assert_eq!(before, fs::read(&path)?);
+        let icon = dir.join("Resources").join(ICON);
+        fs::remove_file(&icon)?;
+        fs::create_dir(&icon)?;
+        assert!(install(&app).is_err());
+        assert_eq!(before, fs::read(&path)?);
+        fs::remove_dir(icon)?;
         install(&app)?;
         fs::remove_file(dir.join("MacOS/meridian-desktop"))?;
         assert!(install(&app).is_err());
