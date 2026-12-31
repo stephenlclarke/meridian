@@ -32,7 +32,14 @@ impl<T, const N: usize> ChunkLog<T, N> {
             .filter(|chunk| !chunk.is_empty())
     }
     pub(crate) fn iter(&self) -> impl DoubleEndedIterator<Item = &T> + ExactSizeIterator {
-        (0..self.len).map(|index| &self[index])
+        self.iter_from(0)
+    }
+    /// Start at the new records without visiting the prefix on every flight tick.
+    pub(crate) fn iter_from(
+        &self,
+        first: usize,
+    ) -> impl DoubleEndedIterator<Item = &T> + ExactSizeIterator {
+        (first..self.len).map(|index| &self[index])
     }
     pub(crate) fn last(&self) -> Option<&T> {
         self.tail.last()

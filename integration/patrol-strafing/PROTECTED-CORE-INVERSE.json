@@ -1,6 +1,17 @@
 {
   "base": "d0fc61a7708e600dc392cdf9b93a2a6510484085",
   "files": {
+    "flight.rs": {
+      "beforeSHA256": "fa9c8ea1ca64cba1571b0a301375032bf31f67a1445c19ccab4e163666df9688",
+      "afterSHA256": "a6c75ce85761a6d860bf7c24f922e7067956e2bfe630ff728fbe0696f12ad94e",
+      "hunks": [
+        {
+          "offset": 47180,
+          "before": "                .iter()\n                .skip(self.traffic.player_hits().len())\n",
+          "after": "                .iter_from(self.traffic.player_hits().len())\n"
+        }
+      ]
+    },
     "flight/ammunition/tests.rs": {
       "beforeSHA256": "cc0da0f94520a17eb031731546e488c1ab1372d13de04980a88908f59612d974",
       "afterSHA256": "01e3fda4a8b5b956187ba13f0dd40daaaf4cfc2eaa4884a075e4d201192121eb",
@@ -1024,7 +1035,7 @@
     },
     "traffic/player_hits_tests.rs": {
       "beforeSHA256": "7ad8ca711780502e8da52292e1c2fdc8199bf4443eaf05906c3eb00f78fdb18d",
-      "afterSHA256": "58c32dce49bf9adf4b94b934fd3cda09b4a5343624126a07c28f6cedc166c7cb",
+      "afterSHA256": "0ece5cceb54f232e5a15804e53f3f3fad133488e33bf3c1f2b1b50d9ee08ee2e",
       "hunks": [
         {
           "offset": 101,
@@ -1069,10 +1080,10 @@
         {
           "offset": 10626,
           "before": "    assert_eq!(state, before);\n    assert_eq!(state.receipt_count(), 128);\n",
-          "after": "    assert_eq!(state.receipt_count(), short + 1);\n    assert_eq!(original.player_hits.len(), short);\n    assert!(Arc::ptr_eq(\n        &state.player_hits.completed,\n        &original.player_hits.completed\n    ));\n    let after = state.actors[1]\n        .unwrap_or_else(|| panic!(\"pirate\"))\n        .resources;\n    assert_eq!(after.shots, before.shots + 1);\n    // Count-codec fixture only. Duplicated geometry is not an accepted career.\n    let mut w = crate::save::Writer::new();\n    state.encode(&mut w);\n    let mut r = crate::save::Reader::new(&w.bytes);\n    let restored = ok(State::decode(&mut r));\n    assert!(r.finished());\n    assert_eq!(restored.player_hits, state.player_hits);\n    assert_eq!(restored.actors, state.actors);\n    assert!(restored.validate_player_hits(900, &data, None).is_err());\n"
+          "after": "    assert_eq!(state.receipt_count(), short + 1);\n    assert_eq!(original.player_hits.len(), short);\n    let mut fresh = state.player_hits.iter_from(original.player_hits.len());\n    assert_eq!(fresh.next(), Some(&state.player_hits[short]));\n    assert_eq!(fresh.next(), None);\n    assert_eq!(state.player_hits.iter_from(short + 1).next(), None);\n    assert!(Arc::ptr_eq(\n        &state.player_hits.completed,\n        &original.player_hits.completed\n    ));\n    let after = state.actors[1]\n        .unwrap_or_else(|| panic!(\"pirate\"))\n        .resources;\n    assert_eq!(after.shots, before.shots + 1);\n    // Count-codec fixture only. Duplicated geometry is not an accepted career.\n    let mut w = crate::save::Writer::new();\n    state.encode(&mut w);\n    let mut r = crate::save::Reader::new(&w.bytes);\n    let restored = ok(State::decode(&mut r));\n    assert!(r.finished());\n    assert_eq!(restored.player_hits, state.player_hits);\n    assert_eq!(restored.actors, state.actors);\n    assert!(restored.validate_player_hits(900, &data, None).is_err());\n"
         },
         {
-          "offset": 13465,
+          "offset": 13710,
           "before": "    Arc::make_mut(&mut wrong.player_hits)[0].point.x += 1.0;\n",
           "after": "    wrong\n        .player_hits\n        .get_mut(0)\n        .unwrap_or_else(|| panic!(\"missing hit\"))\n        .point\n        .x += 1.0;\n"
         }

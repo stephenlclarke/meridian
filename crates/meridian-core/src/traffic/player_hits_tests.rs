@@ -292,6 +292,10 @@ fn npc_fire_crosses_compact_count_and_preserves_every_retained_hit() {
     fire(&mut state, &data, player, target, true);
     assert_eq!(state.receipt_count(), short + 1);
     assert_eq!(original.player_hits.len(), short);
+    let mut fresh = state.player_hits.iter_from(original.player_hits.len());
+    assert_eq!(fresh.next(), Some(&state.player_hits[short]));
+    assert_eq!(fresh.next(), None);
+    assert_eq!(state.player_hits.iter_from(short + 1).next(), None);
     assert!(Arc::ptr_eq(
         &state.player_hits.completed,
         &original.player_hits.completed
