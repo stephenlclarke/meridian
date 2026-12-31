@@ -188,7 +188,12 @@ fn genuine_paid_missile_locks_actual_npc_and_retains_native_contact_damage_cold(
         "highest pylon must spend the actually paid round"
     );
     let mut loaded = cold(&w);
+    // An admitted projectile must finish when only the home berth fits.
+    w.damage.combat_padding =
+        crate::save::MAX_COMBAT_HISTORY_BYTES - w.damage.combat_budget(&w.traffic) - 9;
     let a = finish_npc(&mut w, origin.projectile);
+    w.save_bytes().unwrap();
+    w.damage.combat_padding = 0;
     let b = finish_npc(&mut loaded, origin.projectile);
     assert_eq!(a, b);
     assert_eq!(a.contact, Some(MissileContact::Npc(trader(&w).id)));

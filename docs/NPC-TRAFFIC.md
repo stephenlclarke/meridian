@@ -8,7 +8,7 @@ For consecutive pulses between the same NPC ships on the same shield, the save k
 
 Traffic, damage and combat records have a separate allowance in the same atomic save. The former 128-contact limit no longer stops fire. The game extends the counters as the fight grows and checks the stored hits against the original geometry and resource costs on load.
 
-The 128 MiB combat allowance reserves space for all traffic slots, including police launches, and for two dockings with an ECM launch between them. The game also limits compressed NPC and player beam records against ships to 524,288 pulses after expansion. If an automatic salvo would exceed either limit, the game advances the same flight tick without that salvo. Neither side spends energy or takes damage from the discarded shots. When several patrol fighters fire together, the game checks whether the commander was alive at the start of the volley, after missile impacts.
+The 128 MiB combat allowance reserves space for all traffic slots, including police launches. It also reserves space for delayed missile hits, EMP recovery and two dockings with an ECM launch between them. The game also limits compressed NPC and player beam records against ships to 524,288 pulses after expansion. If an automatic salvo would exceed either limit, the game advances the same flight tick without that salvo. Neither side spends energy or takes damage from the discarded shots. When several patrol fighters fire together, the game checks whether the commander was alive at the start of the volley, after missile impacts.
 
 ## Local flights
 

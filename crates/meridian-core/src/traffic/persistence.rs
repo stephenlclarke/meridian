@@ -465,12 +465,16 @@ impl State {
         const BEAM: usize = 1 + 32 + 28 + 12 + 16 + 72 + 96 + 2;
         const HIT: usize = 12 + 40 + 192 + 24 + 1 + MAX_TRAFFIC_ACTORS + 2;
         const BODY: usize = 17 + 96; // projectile or shorter actor ID and rigid pose
+        // Reserve delayed impacts and recoveries before any optional fire.
+        // Every retained missile needs at least a 17-byte projectile ID in
+        // the ordinary save. EMP event storage has its own fixed bound.
+        const MISSILES: usize = crate::save::MAX_SAVE_BYTES / 17;
         TABLE
             + self.shots.len() * BEAM
             + self.player_hits.len() * HIT
             + self.scene_bodies * BODY
-            + self.missile_hits.len() * 384
-            + self.emp_events.len() * 80
+            + self.missile_hits.len().max(MISSILES) * 384
+            + super::emp::MAX_EMP_EVENTS * 80
     }
     pub(crate) fn replay_fits(&self) -> bool {
         self.expanded_pulses <= MAX_REPLAY_PULSES

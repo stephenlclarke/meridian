@@ -36,37 +36,37 @@ impl World {
         traffic: &traffic::State,
         damage: &State,
     ) -> Result<(), SaveError> {
-        let entries = self.return_entries(navigation, traffic, damage);
+        let entries = self.return_entries(navigation, damage);
+        // Beams consume bytes but never consume damage journal slots.
+        let byte_reserve = if traffic.added_beams_since(&self.traffic) {
+            super::RETURN_ENTRIES
+        } else {
+            entries
+        };
         let bytes = damage.combat_budget(traffic);
         #[cfg(test)]
         let bytes = bytes + damage.combat_padding;
         if !traffic.replay_fits()
             || damage.events.len() > super::MAX_EVENTS - entries
-            || bytes + 9 * entries > crate::save::MAX_COMBAT_HISTORY_BYTES
+            || bytes + 9 * byte_reserve > crate::save::MAX_COMBAT_HISTORY_BYTES
         {
             return Err(SaveError::TooLarge);
         }
         Ok(())
     }
 
-    fn return_entries(
-        &self,
-        navigation: Option<NavigationState>,
-        traffic: &traffic::State,
-        damage: &State,
-    ) -> usize {
+    fn return_entries(&self, navigation: Option<NavigationState>, damage: &State) -> usize {
         if !damage.enabled {
             return 0;
         }
         // Optional spends must leave the full return available. A berth or
         // relaunch is allowed to use the space that the last spend reserved.
         let appended = damage.events.len() > self.damage.events.len();
-        if traffic.reserved_bytes() > self.traffic.reserved_bytes()
-            || appended
-                && damage
-                    .events
-                    .last()
-                    .is_some_and(|e| !e.kind.is_berth() && e.kind != super::Kind::EcmLocalFlight)
+        if appended
+            && damage
+                .events
+                .last()
+                .is_some_and(|e| !e.kind.is_berth() && e.kind != super::Kind::EcmLocalFlight)
         {
             return super::RETURN_ENTRIES;
         }

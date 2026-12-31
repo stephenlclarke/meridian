@@ -8,6 +8,6 @@
   "kind": "inverse",
   "manifest": "integration/patrol-strafing/PROTECTED-CORE-INVERSE.json",
   "base": "d0fc61a7708e600dc392cdf9b93a2a6510484085",
-  "sha256": "426042e9a7e208628eb0a900a9357c9af60dc00da2b6b4dd16a4f1a67dc9d7d7",
+  "sha256": "d9512c1c323d3963924235ac8f128ad3eba9998f494844b23aaf8363e45d90ff",
   "label": "Station patrol attack runs and independent combat records"
 }

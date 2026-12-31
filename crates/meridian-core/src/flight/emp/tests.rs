@@ -898,7 +898,12 @@ fn actual_paid_upgraded_emp_disables_native_attacker_then_recovers_without_loot_
         assert!(w.emp.electrical_disabled());
         assert_eq!(w.emp.meter.main, 0);
     }
+    // Recovery is mandatory, even when only the return berth remains.
+    w.damage.combat_padding =
+        crate::save::MAX_COMBAT_HISTORY_BYTES - w.damage.combat_budget(&w.traffic) - 9;
     steps(&mut w, 1);
+    w.save_bytes().unwrap();
+    w.damage.combat_padding = 0;
     steps(&mut loaded, 1);
     assert!(!w.traffic.emp_resources(target).unwrap().3.unwrap().disabled);
     if player_disabled_at.is_some() {

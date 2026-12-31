@@ -392,7 +392,15 @@ fn airborne_paid_intermediate_route_reaches_lareria_and_requires_physical_dockin
     for _ in 0..BASIC_SPOOL_TICKS {
         airborne.step(FlightInput::default()).unwrap();
     }
+    assert_eq!(airborne.traffic.emp_clock(SystemId::LARERIA), Some(0));
+    airborne.step(FlightInput::default()).unwrap();
+    assert_eq!(airborne.traffic.emp_clock(SystemId::LARERIA), Some(1));
+    assert_eq!(
+        airborne.damage.combat_budget(&airborne.traffic),
+        before_jump
+    );
     let airborne = World::from_save_bytes(&airborne.save_bytes().unwrap()).unwrap();
+    assert_eq!(airborne.traffic.emp_clock(SystemId::LARERIA), Some(1));
     let arrival = airborne.snapshot().navigation.unwrap();
     assert_eq!(
         (arrival.system, arrival.fuel_units),

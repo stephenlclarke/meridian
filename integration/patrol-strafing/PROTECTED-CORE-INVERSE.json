@@ -166,7 +166,7 @@
     },
     "flight/damage/capacity.rs": {
       "beforeSHA256": "7eb173e33563d0c44282eac6d42573893d18951434bd57e936292c677bf7f090",
-      "afterSHA256": "9110c871263a644d0192a2681e535715aafcad21d9ffe3b3b9e03a6ce70ec4c3",
+      "afterSHA256": "d9781e82f72d7849f106e2ef6c55251f9f7691a16be37072ed2f615837db5cbc",
       "hunks": [
         {
           "offset": 83,
@@ -201,80 +201,80 @@
         {
           "offset": 1120,
           "before": "",
-          "after": "    pub(in crate::flight) fn check_combat_history(\n        &self,\n        navigation: Option<NavigationState>,\n        traffic: &traffic::State,\n        damage: &State,\n    ) -> Result<(), SaveError> {\n        let entries = self.return_entries(navigation, traffic, damage);\n        let bytes = damage.combat_budget(traffic);\n        #[cfg(test)]\n        let bytes = bytes + damage.combat_padding;\n        if !traffic.replay_fits()\n            || damage.events.len() > super::MAX_EVENTS - entries\n            || bytes + 9 * entries > crate::save::MAX_COMBAT_HISTORY_BYTES\n        {\n            return Err(SaveError::TooLarge);\n        }\n        Ok(())\n    }\n\n    fn return_entries(\n        &self,\n        navigation: Option<NavigationState>,\n        traffic: &traffic::State,\n        damage: &State,\n    ) -> usize {\n        if !damage.enabled {\n            return 0;\n        }\n        // Optional spends must leave the full return available. A berth or\n        // relaunch is allowed to use the space that the last spend reserved.\n        let appended = damage.events.len() > self.damage.events.len();\n        if traffic.reserved_bytes() > self.traffic.reserved_bytes()\n            || appended\n                && damage\n                    .events\n                    .last()\n                    .is_some_and(|e| !e.kind.is_berth() && e.kind != super::Kind::EcmLocalFlight)\n        {\n            return super::RETURN_ENTRIES;\n        }\n        if navigation.is_none_or(|nav| nav.dock().is_some()) {\n            return 0;\n        }\n        let launch = matches!(self.state.mode, FlightMode::Docked | FlightMode::Launching)\n            && self.fitted_ecm().is_some()\n            && !appended;\n        1 + usize::from(launch)\n    }\n\n"
+          "after": "    pub(in crate::flight) fn check_combat_history(\n        &self,\n        navigation: Option<NavigationState>,\n        traffic: &traffic::State,\n        damage: &State,\n    ) -> Result<(), SaveError> {\n        let entries = self.return_entries(navigation, damage);\n        // Beams consume bytes but never consume damage journal slots.\n        let byte_reserve = if traffic.added_beams_since(&self.traffic) {\n            super::RETURN_ENTRIES\n        } else {\n            entries\n        };\n        let bytes = damage.combat_budget(traffic);\n        #[cfg(test)]\n        let bytes = bytes + damage.combat_padding;\n        if !traffic.replay_fits()\n            || damage.events.len() > super::MAX_EVENTS - entries\n            || bytes + 9 * byte_reserve > crate::save::MAX_COMBAT_HISTORY_BYTES\n        {\n            return Err(SaveError::TooLarge);\n        }\n        Ok(())\n    }\n\n    fn return_entries(&self, navigation: Option<NavigationState>, damage: &State) -> usize {\n        if !damage.enabled {\n            return 0;\n        }\n        // Optional spends must leave the full return available. A berth or\n        // relaunch is allowed to use the space that the last spend reserved.\n        let appended = damage.events.len() > self.damage.events.len();\n        if appended\n            && damage\n                .events\n                .last()\n                .is_some_and(|e| !e.kind.is_berth() && e.kind != super::Kind::EcmLocalFlight)\n        {\n            return super::RETURN_ENTRIES;\n        }\n        if navigation.is_none_or(|nav| nav.dock().is_some()) {\n            return 0;\n        }\n        let launch = matches!(self.state.mode, FlightMode::Docked | FlightMode::Launching)\n            && self.fitted_ecm().is_some()\n            && !appended;\n        1 + usize::from(launch)\n    }\n\n"
         },
         {
-          "offset": 3302,
+          "offset": 3371,
           "before": "        let old = parts(\n            &self.traffic,\n            &self.damage,\n            &self.combat,\n            &self.pulse,\n            &self.missiles,\n        );\n        let new = parts(traffic, damage, combat, pulse, missiles);\n",
           "after": "        let old = size(|w| {\n            self.pulse.encode_save(w);\n            self.missiles.encode(w);\n        });\n        self.check_combat_history(self.navigation, traffic, damage)?;\n        let new = ordinary_parts(pulse, missiles);\n"
         },
         {
-          "offset": 3895,
+          "offset": 3964,
           "before": "                n.checked_add(self.arrival_budget(\n",
           "after": "                n.checked_add(self.pending_arrival_reserve_for(\n"
         },
         {
-          "offset": 4091,
+          "offset": 4160,
           "before": "                    traffic,\n                    combat,\n",
           "after": ""
         },
         {
-          "offset": 4280,
+          "offset": 4349,
           "before": "        // Even a clear shot adds a resource receipt. A peaceful local range\n",
           "after": "        // Only changes to ordinary sections need a berth reserve. A peaceful range\n"
         },
         {
-          "offset": 7252,
+          "offset": 7321,
           "before": "        let old = parts(\n            &self.traffic,\n            &self.damage,\n            &self.combat,\n            &self.pulse,\n            &self.missiles,\n        );\n        let new = parts(\n            traffic,\n            damage,\n            &prepared.combat,\n            &prepared.pulse,\n            &prepared.missiles,\n        );\n",
           "after": "        let old = size(|w| {\n            self.pulse.encode_save(w);\n            self.missiles.encode(w);\n        });\n        if let Err(error) = self.check_combat_history(navigation, traffic, damage) {\n            if traffic.added_beams_since(&self.traffic) {\n                return Ok(StepCapacity::RetryWithoutFire);\n            }\n            return Err(error);\n        }\n        let new = ordinary_parts(&prepared.pulse, &prepared.missiles);\n"
         },
         {
-          "offset": 9294,
+          "offset": 9363,
           "before": "                n.checked_add(self.arrival_budget(\n",
           "after": "                n.checked_add(self.pending_arrival_reserve_for(\n"
         },
         {
-          "offset": 9483,
+          "offset": 9552,
           "before": "                    traffic,\n                    &prepared.combat,\n",
           "after": ""
         },
         {
-          "offset": 11060,
+          "offset": 11129,
           "before": "        self.admit_combat_step(\n            total,\n            traffic.added_beams_since(&self.traffic),\n            &missions,\n            warrant_growth,\n        )\n",
           "after": "        self.admit_combat_step(total, &missions, warrant_growth)\n"
         },
         {
-          "offset": 11195,
+          "offset": 11264,
           "before": "        new_beams: bool,\n",
           "after": ""
         },
         {
-          "offset": 11303,
+          "offset": 11372,
           "before": "        // A firefight must leave room to record a physical return and berth.\n        let return_headroom = if new_beams {\n            crate::flight::warrant::RETURN_SAVE_HEADROOM\n        } else {\n            0\n        };\n        if total > MAX_SAVE_BYTES - return_headroom {\n            // Every damage entry needs an emission, a launch or a berth.\n            // Reject an impossible journal without replaying every fitted\n            // weapon and spend on each saturated flight tick.\n            let dock = self\n                .navigation\n                .ok_or(SaveError::NoCommander)?\n                .dock_sequence();\n            let events = self.combat.emissions.saturating_add(dock.saturating_mul(2));\n            if self.damage.events.len() as u64 > events {\n                return Err(super::INVALID);\n            }\n            if new_beams {\n                return Ok(StepCapacity::RetryWithoutFire);\n            }\n",
           "after": "        if total > MAX_SAVE_BYTES {\n"
         },
         {
-          "offset": 11646,
+          "offset": 11715,
           "before": "fn full_warrant_only_skips_the_sighting_unless_the_beam_itself_would_overflow()\n-> Result<(), SaveError> {\n",
           "after": "fn full_warrant_skips_the_sighting_without_suppressing_fire() -> Result<(), SaveError> {\n"
         },
         {
-          "offset": 11938,
+          "offset": 12007,
           "before": "    let limit = MAX_SAVE_BYTES - crate::flight::warrant::RETURN_SAVE_HEADROOM;\n",
           "after": ""
         },
         {
-          "offset": 11960,
+          "offset": 12029,
           "before": "        world.admit_combat_step(limit, true, &missions, 1)?,\n",
           "after": "        world.admit_combat_step(MAX_SAVE_BYTES, &missions, 1)?,\n"
         },
         {
-          "offset": 12088,
+          "offset": 12157,
           "before": "        world.admit_combat_step(limit + 1, true, &missions, 1)?,\n        StepCapacity::RetryWithoutFire\n    ));\n    assert!(matches!(\n        world.admit_combat_step(limit + 1, false, &missions, 0)?,\n",
           "after": "        world.admit_combat_step(MAX_SAVE_BYTES, &missions, 0)?,\n"
         },
         {
-          "offset": 12210,
+          "offset": 12279,
           "before": "        world.admit_combat_step(MAX_SAVE_BYTES + 1, false, &missions, 0),\n",
           "after": "        world.admit_combat_step(MAX_SAVE_BYTES + 1, &missions, 0),\n"
         }
@@ -433,10 +433,20 @@
     },
     "flight/emp/tests.rs": {
       "beforeSHA256": "bffe7bdcd00e9fe6739704dd6e899d5c6be2c4657c33ac7861d277a8986eef61",
-      "afterSHA256": "45d429ce61390d37d24d496d9e1b7700e4c5054de7d7bc1ce42891d4ad71e261",
+      "afterSHA256": "f28be2d18b21e4963c56bd06ec4e065d1c9e2c93a40e5dd4df846bc9a5e4e6cb",
       "hunks": [
         {
-          "offset": 50892,
+          "offset": 33838,
+          "before": "",
+          "after": "    // Recovery is mandatory, even when only the return berth remains.\n    w.damage.combat_padding =\n        crate::save::MAX_COMBAT_HISTORY_BYTES - w.damage.combat_budget(&w.traffic) - 9;\n"
+        },
+        {
+          "offset": 34049,
+          "before": "",
+          "after": "    w.save_bytes().unwrap();\n    w.damage.combat_padding = 0;\n"
+        },
+        {
+          "offset": 51143,
           "before": "                w.traffic.receipt_count() < crate::traffic::MAX_TRAFFIC_SHOTS - 7,\n",
           "after": "                w.current_budgets().is_ok() && w.traffic.receipt_count() > 0,\n"
         }
@@ -491,15 +501,25 @@
     },
     "flight/missiles/npc/tests.rs": {
       "beforeSHA256": "f48fe37701d2cbd4fd3f3db76fe15cf85c20dec5da8f32673c7e5ad5002acfb1",
-      "afterSHA256": "17b3d7cfb833c26f5ccd5a3d15f32c59ac08fc98da04bda9d28c9ca30274b200",
+      "afterSHA256": "8e664ae923b5672252cf5fe25ff28a8ecf2572e671c1b82cf5b756cf1cc1be49",
       "hunks": [
         {
-          "offset": 14665,
+          "offset": 7178,
+          "before": "",
+          "after": "    // An admitted projectile must finish when only the home berth fits.\n    w.damage.combat_padding =\n        crate::save::MAX_COMBAT_HISTORY_BYTES - w.damage.combat_budget(&w.traffic) - 9;\n"
+        },
+        {
+          "offset": 7420,
+          "before": "",
+          "after": "    w.save_bytes().unwrap();\n    w.damage.combat_padding = 0;\n"
+        },
+        {
+          "offset": 14918,
           "before": "fn full_combined_proof_budget_refuses_another_native_contact_before_mutating_traffic() {\n",
           "after": "fn full_missile_record_refuses_another_native_contact_before_mutating_traffic() {\n"
         },
         {
-          "offset": 15071,
+          "offset": 15324,
           "before": "        hits.resize(crate::traffic::MAX_TRAFFIC_SHOTS, h);\n",
           "after": "        hits.resize(crate::traffic::MAX_MISSILE_HITS, h);\n"
         }
@@ -780,7 +800,7 @@
     },
     "traffic/persistence.rs": {
       "beforeSHA256": "74bedb5f7a5a58f2cf04f606d0bdfd009daeca98aab0157265f30af6e90bb6ec",
-      "afterSHA256": "441a811d158e478dd0fc82157ced6dcca95ef1178cb79d4ff14c9b44fca3ed41",
+      "afterSHA256": "2f2e70a59437a78a17221e510cf43343564a52a5d5f136242b3399dc3a2cd82d",
       "hunks": [
         {
           "offset": 94,
@@ -800,70 +820,70 @@
         {
           "offset": 17322,
           "before": "    pub(crate) fn lareria_growth(&self, external_offence: bool) -> usize {\n        if self.enabled\n            && (self.seed.is_multiple_of(2) || external_offence)\n            && !self.extended_encoding()\n        {\n            // Third u64 clock, extra actor option tags and the matching\n            // peer slots in each existing player-hit receipt.\n            8 + (MAX_TRAFFIC_ACTORS - 4) * (1 + self.player_hits.len())\n        } else {\n            0\n        }\n",
-          "after": "    /// Upper bounds for the wire fields below. Charge the full actor table,\n    /// three clocks, wide counters and every peer tag even before dispatch.\n    /// A later birth, sale or change to extended encoding then costs nothing.\n    pub(crate) fn reserved_bytes(&self) -> usize {\n        const TABLE: usize = 64 + MAX_TRAFFIC_ACTORS * 320;\n        const BEAM: usize = 1 + 32 + 28 + 12 + 16 + 72 + 96 + 2;\n        const HIT: usize = 12 + 40 + 192 + 24 + 1 + MAX_TRAFFIC_ACTORS + 2;\n        const BODY: usize = 17 + 96; // projectile or shorter actor ID and rigid pose\n        TABLE\n            + self.shots.len() * BEAM\n            + self.player_hits.len() * HIT\n            + self.scene_bodies * BODY\n            + self.missile_hits.len() * 384\n            + self.emp_events.len() * 80\n    }\n    pub(crate) fn replay_fits(&self) -> bool {\n        self.expanded_pulses <= MAX_REPLAY_PULSES\n"
+          "after": "    /// Upper bounds for the wire fields below. Charge the full actor table,\n    /// three clocks, wide counters and every peer tag even before dispatch.\n    /// A later birth, sale or change to extended encoding then costs nothing.\n    pub(crate) fn reserved_bytes(&self) -> usize {\n        const TABLE: usize = 64 + MAX_TRAFFIC_ACTORS * 320;\n        const BEAM: usize = 1 + 32 + 28 + 12 + 16 + 72 + 96 + 2;\n        const HIT: usize = 12 + 40 + 192 + 24 + 1 + MAX_TRAFFIC_ACTORS + 2;\n        const BODY: usize = 17 + 96; // projectile or shorter actor ID and rigid pose\n        // Reserve delayed impacts and recoveries before any optional fire.\n        // Every retained missile needs at least a 17-byte projectile ID in\n        // the ordinary save. EMP event storage has its own fixed bound.\n        const MISSILES: usize = crate::save::MAX_SAVE_BYTES / 17;\n        TABLE\n            + self.shots.len() * BEAM\n            + self.player_hits.len() * HIT\n            + self.scene_bodies * BODY\n            + self.missile_hits.len().max(MISSILES) * 384\n            + super::emp::MAX_EMP_EVENTS * 80\n    }\n    pub(crate) fn replay_fits(&self) -> bool {\n        self.expanded_pulses <= MAX_REPLAY_PULSES\n"
         },
         {
-          "offset": 18959,
+          "offset": 19269,
           "before": "        w.u16(self.shots.len() as u16);\n",
           "after": "        write_count(w, self.shots.len() as u32);\n"
         },
         {
-          "offset": 19080,
+          "offset": 19390,
           "before": "        w.u16(self.player_hits.len() as u16);\n",
           "after": "        write_count(w, self.player_hits.len() as u32);\n"
         },
         {
-          "offset": 20318,
+          "offset": 20628,
           "before": "        let count = usize::from(r.u16()?);\n        if count > MAX_TRAFFIC_SHOTS {\n",
           "after": "        let count = read_count(r)? as usize;\n        if count > MAX_REPLAY_PULSES {\n"
         },
         {
-          "offset": 20445,
+          "offset": 20755,
           "before": "        let mut shots = Vec::with_capacity(count);\n",
           "after": "        let mut expanded_pulses = 0;\n        let mut shots = Vec::with_capacity(count.min(1024));\n"
         },
         {
-          "offset": 20571,
+          "offset": 20881,
           "before": "            shots.push(TrafficBeam::decode(r, version)?);\n",
           "after": "            let beam = TrafficBeam::decode(r, version)?;\n            expanded_pulses += beam.pulse_count();\n            if expanded_pulses > MAX_REPLAY_PULSES {\n                return Err(INVALID);\n            }\n            shots.push(beam);\n"
         },
         {
-          "offset": 20823,
+          "offset": 21133,
           "before": "        let count = shots.iter().map(TrafficBeam::pulse_count).sum::<usize>();\n        let hits = usize::from(r.u16()?);\n        if hits + count > MAX_TRAFFIC_SHOTS {\n            return Err(INVALID);\n        }\n        let mut player_hits = Vec::with_capacity(hits);\n",
           "after": "        let hits = read_count(r)? as usize;\n        let mut scene_bodies = 0;\n        let mut player_hits = Vec::with_capacity(hits.min(1024));\n"
         },
         {
-          "offset": 20994,
+          "offset": 21304,
           "before": "            player_hits.push(NpcPlayerHit::decode(r, slots)?);\n",
           "after": "            let hit = NpcPlayerHit::decode(r, slots)?;\n            scene_bodies += hit.peers.iter().flatten().count() + hit.missiles.len();\n            player_hits.push(hit);\n"
         },
         {
-          "offset": 21230,
+          "offset": 21540,
           "before": "        if count + hits + missile_count > MAX_TRAFFIC_SHOTS {\n            return Err(INVALID);\n        }\n        let mut missile_hits = Vec::with_capacity(missile_count);\n",
           "after": "        let mut missile_hits = Vec::with_capacity(missile_count.min(1024));\n"
         },
         {
-          "offset": 21817,
+          "offset": 22127,
           "before": "",
           "after": "            expanded_pulses,\n            scene_bodies,\n"
         },
         {
-          "offset": 25999,
+          "offset": 26309,
           "before": "",
           "after": "// Short journals use two bytes. The escape is followed by the full\n// counter, including when a single pilot crosses 65,535 shots.\nfn write_count(w: &mut Writer, n: u32) {\n    if n < u32::from(u16::MAX) {\n        w.u16(n as u16);\n    } else {\n        w.u16(u16::MAX);\n        w.u32(n);\n    }\n}\nfn read_count(r: &mut Reader<'_>) -> Result<u32, SaveError> {\n    let n = r.u16()?;\n    if n != u16::MAX {\n        return Ok(u32::from(n));\n    }\n    let extended = r.u32()?;\n    if extended < u32::from(n) {\n        return Err(INVALID);\n    }\n    Ok(extended)\n}\n\n"
         },
         {
-          "offset": 26740,
+          "offset": 27050,
           "before": "        w.u16(self.shots);\n        w.u16(self.incoming);\n",
           "after": "        write_count(w, self.shots);\n        write_count(w, self.incoming);\n"
         },
         {
-          "offset": 27496,
+          "offset": 27806,
           "before": "            shots: r.u16()?,\n            incoming: r.u16()?,\n",
           "after": "            shots: read_count(r)?,\n            incoming: read_count(r)?,\n"
         },
         {
-          "offset": 32012,
+          "offset": 32322,
           "before": "        let mut missiles = Vec::with_capacity(count);\n",
           "after": "        let mut missiles = Vec::with_capacity(count.min(1024));\n"
         }
