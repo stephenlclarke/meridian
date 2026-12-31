@@ -620,43 +620,11 @@ impl World {
         mining: &crate::mining::State,
         missiles: &super::missiles::State,
     ) -> usize {
-        self.arrival_budget(
-            navigation,
-            ecm,
-            mining,
-            missiles,
-            &self.traffic,
-            &self.combat,
-        )
-    }
-
-    pub(super) fn arrival_budget(
-        &self,
-        navigation: Option<NavigationState>,
-        ecm: &super::ecm::State,
-        mining: &crate::mining::State,
-        missiles: &super::missiles::State,
-        projected: &crate::traffic::State,
-        combat: &combat::State,
-    ) -> usize {
         let Some(nav) = navigation.map(|n| n.snapshot(0)) else {
             return 0;
         };
-        // Keep the space after arrival until activity expands the codec.
-        let local = if nav.system == crate::navigation::SystemId::LARERIA {
-            projected
-                .lareria_growth(self.traffic_offence(combat, crate::navigation::SystemId::LARERIA))
-        } else {
-            0
-        };
         let Some(travel) = nav.travel else {
-            return local;
-        };
-        let traffic = if travel.destination == crate::navigation::SystemId::LARERIA {
-            projected
-                .lareria_growth(self.traffic_offence(combat, crate::navigation::SystemId::LARERIA))
-        } else {
-            0
+            return 0;
         };
         let utility = usize::from(
             travel.destination == crate::navigation::SystemId::MAMANAR
@@ -666,13 +634,11 @@ impl World {
             + ecm.jump_arrival_save_bytes(nav.visit)
             + mining.departure_save_growth(nav.system, travel.destination)
             + missiles.cull_save_growth()
-            + traffic
             + utility;
         // Arrival also clears the current visit's missile lock.
-        local
-            + receipts.saturating_sub(
-                NavigationState::PENDING_PAYLOAD_BYTES + missiles.locked_payload_bytes(),
-            )
+        receipts.saturating_sub(
+            NavigationState::PENDING_PAYLOAD_BYTES + missiles.locked_payload_bytes(),
+        )
     }
 
     pub(super) fn ordinary_save_has_room(&self, growth: usize) -> bool {
@@ -988,9 +954,13 @@ impl World {
         self.traffic.encode(&mut w);
         self.damage.encode(&mut w);
         let combat_bytes = incident_bytes + (w.bytes.len() - history_start);
-        if combat_bytes > MAX_COMBAT_HISTORY_BYTES {
-            return Err(SaveError::TooLarge);
-        }
+        self.check_combat_bytes(
+            combat_bytes,
+            projected_navigation,
+            &self.traffic,
+            &self.damage,
+            &self.combat,
+        )?;
         #[cfg(test)]
         w.bytes
             .resize(w.bytes.len() + self.damage.ordinary_padding, 0);

@@ -110,6 +110,25 @@ fn npc_player_receipt_has_native_first_contact_facing_and_exact_attacker_resourc
     assert!(bad.validate(12001, 900, 0, &data, &market).is_err());
 }
 #[test]
+fn second_baseline_kite_needs_an_offence_even_during_a_raid() {
+    let (mut state, _, data, player, target) = scene();
+    fire(&mut state, &data, player, target, true);
+    assert_eq!(state.player_hits.len(), 1);
+    let access = crate::FleetAccess::starting();
+    let mut actor = state.actors[1].unwrap_or_else(|| panic!("pirate"));
+    actor.born_world_tick = 900;
+    actor.id =
+        super::NpcId::pick(12001, SystemId::AVENOR, 3, &access).unwrap_or_else(|| panic!("lead"));
+    state.actors[4] = Some(actor);
+    assert!(state.fleet_valid(&access, |_| false));
+    actor.id =
+        super::NpcId::pick(12001, SystemId::AVENOR, 4, &access).unwrap_or_else(|| panic!("wing"));
+    state.actors[7] = Some(actor);
+    assert!(!state.fleet_valid(&access, |_| false));
+    assert!(state.fleet_valid(&access, |system| system == SystemId::AVENOR));
+}
+
+#[test]
 fn empty_player_has_no_cargo_authority_and_backwards_or_blocked_beams_spend_nothing() {
     let (state, _, data, player, target) = scene();
     let mut empty = state.clone();

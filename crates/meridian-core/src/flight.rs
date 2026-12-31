@@ -1188,6 +1188,7 @@ impl World {
         next: Snapshot,
         navigation: Option<NavigationState>,
         prepared: &mut missiles::PreparedStep,
+        allow_npc_fire: bool,
     ) -> Result<
         Option<(
             crate::traffic::State,
@@ -1195,7 +1196,7 @@ impl World {
         )>,
         StepError,
     > {
-        let result = self.prepare_traffic_step(next, navigation, prepared)?;
+        let result = self.prepare_traffic_step(next, navigation, prepared, allow_npc_fire)?;
         if let Some((traffic, _)) = &result {
             prepared.traffic = traffic.clone();
             for hit in traffic
@@ -1238,9 +1239,19 @@ impl World {
 
     fn publish_station_step(
         &mut self,
+        next: Snapshot,
+        motion: Option<solar::Motion>,
+        entry_contact: Option<(crate::navigation::DockOrigin, remote_utility::Sweep)>,
+    ) -> Result<(), StepError> {
+        self.try_station_step(next, motion, entry_contact, true)
+    }
+
+    fn try_station_step(
+        &mut self,
         opening: Snapshot,
         motion: Option<solar::Motion>,
         entry_contact: Option<(crate::navigation::DockOrigin, remote_utility::Sweep)>,
+        allow_npc_fire: bool,
     ) -> Result<(), StepError> {
         let mut next = opening;
         let recorder_start = self.recorder_sample(false);
@@ -1265,7 +1276,8 @@ impl World {
             _ => self.mining.clone(),
         };
         let mut prepared = self.prepare_missile_step(next, navigation, &self.traffic)?;
-        let mut traffic = self.prepare_station_traffic(next, navigation, &mut prepared)?;
+        let mut traffic =
+            self.prepare_station_traffic(next, navigation, &mut prepared, allow_npc_fire)?;
         let cancelled_ecm_jump = entry
             && self
                 .navigation
@@ -1374,6 +1386,10 @@ impl World {
                 .step(previous_route, next_route, next, motion)
                 .map_err(|_| StepError::NonFiniteState)?,
             Ok(damage::StepCapacity::SkipWarrant) => {}
+            Ok(damage::StepCapacity::RetryWithoutFire) if allow_npc_fire => {
+                // Discard the unpublished hit and its damage together.
+                return self.try_station_step(opening, motion, entry_contact, false);
+            }
             _ => return Err(StepError::TickOverflow),
         }
         self.commit_station_account(planned_debit, solar_account, completed_leg)?;

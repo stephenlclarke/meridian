@@ -37,6 +37,11 @@ impl NpcId {
     }
 }
 
+impl Response {
+    fn permits(self, id: NpcId) -> bool {
+        self.player || (self.pirate && !(id.slot() == 4 && id.hull() == "SH031"))
+    }
+}
 impl State {
     fn response(&self, system: SystemId, through: u64, external: bool) -> Response {
         let innocent = |victim: NpcId| victim.system == system && victim.slot() != 2;
@@ -73,7 +78,7 @@ impl State {
                 return true;
             }
             let response = self.response(a.id.system, a.born_world_tick, external(a.id.system));
-            response.player || response.pirate
+            response.permits(a.id)
         }) && self
             .player_hits
             .iter()
@@ -134,7 +139,7 @@ impl State {
         };
         // A second baseline Kite answers an attack by the commander. Normal
         // pirate defence retains the earned reinforcement requirement.
-        if slot == 4 && !response.player && id.hull() == "SH031" {
+        if id.police() && !response.permits(id) {
             return Ok(response);
         }
         let data = id

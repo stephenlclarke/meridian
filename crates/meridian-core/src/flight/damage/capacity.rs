@@ -9,34 +9,74 @@ fn size(encode: impl FnOnce(&mut Writer)) -> usize {
     encode(&mut w);
     w.bytes.len()
 }
-fn parts(
-    traffic: &traffic::State,
-    damage: &State,
-    combat: &combat::State,
-    pulse: &PulseResources,
-    missiles: &missiles::State,
-) -> Result<usize, SaveError> {
-    // These three sections are also excluded by encode_saved_base. Check the
-    // candidate together before publishing any damage, spend or legal change.
-    if size(|w| {
-        traffic.encode(w);
-        damage.encode(w);
-        combat.encode(w);
-    }) > crate::save::MAX_COMBAT_HISTORY_BYTES
-    {
-        return Err(SaveError::TooLarge);
-    }
-    Ok(size(|w| {
+fn ordinary_parts(pulse: &PulseResources, missiles: &missiles::State) -> usize {
+    size(|w| {
         pulse.encode_save(w);
         missiles.encode(w);
-    }))
+    })
 }
 pub(in crate::flight) enum StepCapacity {
     Ready,
+    RetryWithoutFire,
     SkipWarrant,
 }
 
 impl World {
+    pub(in crate::flight) fn check_combat_history(
+        &self,
+        navigation: Option<NavigationState>,
+        traffic: &traffic::State,
+        damage: &State,
+        combat: &combat::State,
+    ) -> Result<(), SaveError> {
+        let bytes = size(|w| {
+            traffic.encode(w);
+            damage.encode(w);
+            combat.encode(w);
+        });
+        self.check_combat_bytes(bytes, navigation, traffic, damage, combat)
+    }
+
+    pub(in crate::flight) fn check_combat_bytes(
+        &self,
+        bytes: usize,
+        navigation: Option<NavigationState>,
+        traffic: &traffic::State,
+        damage: &State,
+        combat: &combat::State,
+    ) -> Result<(), SaveError> {
+        let mut reserved = 0;
+        if let Some(nav) = navigation {
+            let current = nav.snapshot(0);
+            let lareria = crate::navigation::SystemId::LARERIA;
+            if current.system == lareria || current.travel.is_some_and(|t| t.destination == lareria)
+            {
+                reserved += traffic.lareria_growth(self.traffic_offence(combat, lareria));
+            }
+            if damage.enabled && nav.dock().is_none() {
+                // A launch with ECM records its own marker before the return berth.
+                let launch = matches!(self.state.mode, FlightMode::Docked | FlightMode::Launching)
+                    && self.fitted_ecm().is_some()
+                    && damage.events.len() == self.damage.events.len();
+                let entries = 1 + usize::from(launch);
+                if damage.events.len() > super::MAX_EVENTS - entries {
+                    return Err(SaveError::TooLarge);
+                }
+                reserved += 9 * entries;
+                let compact = usize::from(super::EXTENDED_COUNT);
+                if damage.events.len() < compact && damage.events.len() + entries >= compact {
+                    reserved += 4;
+                }
+            }
+        }
+        #[cfg(test)]
+        let bytes = bytes + damage.combat_padding;
+        if bytes + reserved > crate::save::MAX_COMBAT_HISTORY_BYTES {
+            return Err(SaveError::TooLarge);
+        }
+        Ok(())
+    }
+
     pub(in crate::flight) fn check_fire_combat_capacity(
         &self,
         traffic: &traffic::State,
@@ -53,7 +93,8 @@ impl World {
             self.pulse.encode_save(w);
             self.missiles.encode(w);
         });
-        let new = parts(traffic, damage, combat, pulse, missiles)?;
+        self.check_combat_history(self.navigation, traffic, damage, combat)?;
+        let new = ordinary_parts(pulse, missiles);
         let (ordinary, missions) =
             self.projected_budgets(practice, &self.navigation_trade, self.navigation)?;
         let total = ordinary
@@ -61,13 +102,11 @@ impl World {
             .and_then(|n| n.checked_add(new))
             .and_then(|n| n.checked_sub(self.pending_arrival_reserve(self.navigation, &self.ecm)))
             .and_then(|n| {
-                n.checked_add(self.arrival_budget(
+                n.checked_add(self.pending_arrival_reserve_for(
                     self.navigation,
                     &self.ecm,
                     &self.mining,
                     missiles,
-                    traffic,
-                    combat,
                 ))
             })
             .ok_or(SaveError::TooLarge)?;
@@ -145,13 +184,14 @@ impl World {
             self.pulse.encode_save(w);
             self.missiles.encode(w);
         });
-        let new = parts(
-            traffic,
-            damage,
-            &prepared.combat,
-            &prepared.pulse,
-            &prepared.missiles,
-        )?;
+        if let Err(error) = self.check_combat_history(navigation, traffic, damage, &prepared.combat)
+        {
+            if traffic.added_beams_since(&self.traffic) {
+                return Ok(StepCapacity::RetryWithoutFire);
+            }
+            return Err(error);
+        }
+        let new = ordinary_parts(&prepared.pulse, &prepared.missiles);
         let old_mining = size(|w| self.mining.encode(w));
         let new_mining = size(|w| mining.encode(w));
         let (ordinary, missions) = self.projected_budgets(
@@ -193,13 +233,11 @@ impl World {
         total = total
             .checked_sub(self.pending_arrival_reserve(self.navigation, &self.ecm))
             .and_then(|n| {
-                n.checked_add(self.arrival_budget(
+                n.checked_add(self.pending_arrival_reserve_for(
                     navigation,
                     ecm,
                     mining,
                     &prepared.missiles,
-                    traffic,
-                    &prepared.combat,
                 ))
             })
             .ok_or(SaveError::TooLarge)?;

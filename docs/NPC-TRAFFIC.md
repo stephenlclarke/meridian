@@ -8,6 +8,8 @@ For consecutive pulses between the same NPC ships on the same shield, the save k
 
 Traffic, damage and combat records have a separate allowance in the same atomic save. The former 128-contact limit no longer stops fire. The game extends the counters as the fight grows and checks the stored hits against the original geometry and resource costs on load.
 
+The combat allowance reserves space for docking and for the extra traffic records at Lareria. If an automatic salvo would exceed the 128 MiB limit, the game advances the same flight tick without that salvo. Neither side spends energy or takes damage from the discarded shots. When several patrol fighters fire together, the game checks whether the commander was alive at the start of the volley, after missile impacts.
+
 ## Local flights
 
 | Pilot | Source | Behaviour |
@@ -67,7 +69,7 @@ Active T02 remains frozen/refused because its existing consenting-player inciden
 
 Two passing whole-join tests cover actual composed histories. One builds an actual paid cargo pilot history with incoming NPC Pulse, a player Pulse, five finite owned missiles against the real pirate and physical berth reset, retaining resources/receipts across public cold loads. The other grows a semantically valid journal through actual public discharges, then uses a cold copy and genuine practice launch to reach a launch-admitted but next-scene-refused whole-save boundary. It requires exact live-byte preservation on the expected capacity error, with no synthetic journal padding or invalid-save authority. Their automated success does not substitute for distinct native observations.
 
-The composed prospective capacity check includes encoded missile motion/loss/interception scene growth even when no new NPC hit or journal event appears. All retained histories share the unchanged 64 KiB envelope and 128 NPC proof bound. The joined review, automated gates and bounded native Save/Quit/cold Continue qualification passed; protected-main quality and release verification remain pending.
+The composed prospective capacity check includes encoded missile motion/loss/interception scene growth even when no new NPC hit or journal event appears. The original qualification used a shared 64 KiB envelope and a 128-contact limit. The current limits are in [Combat saves](#combat-saves). The joined review, automated gates and bounded native Save/Quit/cold Continue qualification passed; protected-main quality and release verification remain pending.
 
 ### Host continuity
 

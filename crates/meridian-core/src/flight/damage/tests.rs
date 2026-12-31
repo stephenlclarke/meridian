@@ -320,6 +320,33 @@ fn hull_overkill_is_saturating_and_npc_cannot_emit_a_new_hit_on_dead_player() {
     assert!(replay(&events, 1).is_err());
 }
 #[test]
+fn simultaneous_fatal_patrol_volley_is_one_firing_phase() {
+    let mut hits = vec![(
+        1,
+        1,
+        0,
+        Effect::Hit {
+            front: true,
+            damage: 65535,
+        },
+    )];
+    for index in 0..3 {
+        hits.push((
+            1,
+            2,
+            index,
+            Effect::Hit {
+                front: true,
+                damage: 1500,
+            },
+        ));
+    }
+    assert!(!ok(replay(&hits, 1)).pulse.alive());
+    hits.last_mut().unwrap_or_else(|| panic!("volley")).0 = 2;
+    assert_eq!(replay(&hits, 2), Err(INVALID));
+}
+
+#[test]
 fn solar_death_freezes_the_last_physical_tick() {
     let events = [(4, 4, 0, Effect::SolarFatal)];
     assert!(!ok(replay(&events, 4)).pulse.alive());
@@ -387,7 +414,7 @@ fn exact_byte_budget_refuses_coupled_fire_before_resources_receipts_or_legal_cha
             clock: 1,
             kind: Kind::Pulse
         };
-        MAX_EVENTS
+        MAX_EVENTS - 1
     ]);
     let resources = world.flight_resources_snapshot();
     let combat = world.combat;
@@ -403,6 +430,11 @@ fn exact_byte_budget_refuses_coupled_fire_before_resources_receipts_or_legal_cha
     assert_eq!(world.traffic, traffic);
     assert_eq!(world.service_snapshot(), markets);
     assert_eq!(world.legal_value(), legal);
+    let docked = ok(world
+        .damage
+        .step(FlightMode::Flight, FlightMode::Docked, 10, true, false));
+    assert_eq!(docked.events.len(), MAX_EVENTS);
+    assert_eq!(docked.berth_clock(2), Some(10));
 }
 #[test]
 fn trade_flight_preserves_all_return_space_when_firing() {
@@ -450,6 +482,23 @@ fn discharge_history_crosses_the_old_byte_and_compact_count_limits() {
         world.damage
     );
     assert!(r.finished());
+    let mined = ok(world.damage.mining(12345, 0));
+    ok(world.check_mining_capacity(&world.mining, &mined));
+    let mut full = mined.clone();
+    full.combat_padding = crate::save::MAX_COMBAT_HISTORY_BYTES;
+    assert_eq!(
+        world.check_mining_capacity(&world.mining, &full),
+        Err(SaveError::TooLarge)
+    );
+    let docked = ok(mined.append(23456, Kind::Berth));
+    let mut bytes = Writer::new();
+    docked.encode(&mut bytes);
+    let loaded = ok(State::decode(
+        &mut Reader::new(&bytes.bytes),
+        crate::save::SAVE_VERSION,
+    ));
+    assert_eq!(loaded.berth_clock(2), Some(23456));
+    assert_eq!(loaded.berth_clock(3), None);
     w.bytes[3..7].copy_from_slice(&u32::MAX.to_le_bytes());
     assert!(State::decode(&mut Reader::new(&w.bytes), crate::save::SAVE_VERSION).is_err());
 }
@@ -708,7 +757,38 @@ fn full_ordinary_record_allows_atomic_native_npc_fire() {
         }
     }
     assert!(contacted);
-    let _actual_valid_save = ok(world.save_bytes());
+    let actual_valid_save = ok(world.save_bytes());
+    // Model the last usable combat byte without allocating a 128 MiB fixture.
+    let mut full = ok(World::from_save_bytes(&actual_valid_save));
+    let mut used = Writer::new();
+    full.traffic.encode(&mut used);
+    full.combat.encode(&mut used);
+    full.damage.encode(&mut used);
+    full.damage.combat_padding = crate::save::MAX_COMBAT_HISTORY_BYTES - used.bytes.len() - 9;
+    let mut control = ok(World::from_save_bytes(&actual_valid_save));
+    let original = full.traffic.player_hits().len();
+    for _ in 0..180 {
+        ok(full.step(crate::FlightInput::default()));
+        ok(control.step(crate::FlightInput::default()));
+        if control.traffic.player_hits().len() > original {
+            break;
+        }
+    }
+    assert!(control.traffic.player_hits().len() > original);
+    assert_eq!(control.snapshot().tick, full.snapshot().tick);
+    assert_eq!(full.traffic.player_hits().len(), original);
+    assert_ne!(full.combat_snapshot(), control.combat_snapshot());
+    let shooter = control.traffic.player_hits()[original].attacker;
+    let energy = |w: &World| {
+        ok(w.traffic_snapshot().ok_or(()))
+            .actors
+            .into_iter()
+            .find(|a| a.id == shooter)
+            .map(|a| a.energy_hundredths)
+    };
+    assert!(energy(&full) > energy(&control));
+    full.damage.combat_padding = 0;
+    ok(World::from_save_bytes(&ok(full.save_bytes())));
     pad_shared_record(&mut world, 0);
     let count = world.traffic.player_hits().len();
     let credits = world.credits_tenths();
