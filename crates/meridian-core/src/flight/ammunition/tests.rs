@@ -407,7 +407,8 @@ fn actual_complete_save_byte_bound_refuses_next_free_fitting_action_without_muta
             Ok(_) => {}
             Err(AmmunitionError::Save(SaveError::TooLarge)) => {
                 assert_eq!(w.save_bytes().unwrap(), before);
-                assert!(before.len() <= 65_536);
+                assert!(w.encoded_current_size().unwrap() <= crate::save::MAX_SAVE_BYTES);
+                assert!(before.len() <= crate::save::MAX_SAVE_FILE_BYTES);
                 cold(&w);
                 return;
             }

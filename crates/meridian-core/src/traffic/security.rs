@@ -37,6 +37,11 @@ impl NpcId {
     }
 }
 
+impl Response {
+    fn permits(self, id: NpcId) -> bool {
+        self.player || (self.pirate && !(id.slot() == 4 && id.hull() == "SH031"))
+    }
+}
 impl State {
     fn response(&self, system: SystemId, through: u64, external: bool) -> Response {
         let innocent = |victim: NpcId| victim.system == system && victim.slot() != 2;
@@ -73,21 +78,33 @@ impl State {
                 return true;
             }
             let response = self.response(a.id.system, a.born_world_tick, external(a.id.system));
-            response.player || response.pirate
-        }) && self
+            response.permits(a.id)
+        }) && [SystemId::AVENOR, SystemId::RENAS, SystemId::LARERIA]
+            .into_iter()
+            .all(|system| self.police_fire_valid(system, external(system)))
+    }
+
+    // Authority persists once established. Test the first use against each
+    // target per system, not the entire incident history for every shot.
+    fn police_fire_valid(&self, system: SystemId, external: bool) -> bool {
+        let player = self
             .player_hits
             .iter()
-            .filter(|h| h.attacker.police())
-            .all(|h| {
-                self.response(h.attacker.system, h.world_tick, external(h.attacker.system))
-                    .player
+            .filter(|h| h.attacker.system == system && h.attacker.police())
+            .map(|h| h.world_tick)
+            .min();
+        let pirate = self
+            .shots
+            .iter()
+            .filter(|s| {
+                s.victim.system == system && matches!(s.source, BeamSource::Npc(id) if id.police())
             })
-            && self
-                .shots
-                .iter()
-                .filter(|s| matches!(s.source,BeamSource::Npc(id) if id.police()))
-                .all(|s| self.response(s.victim.system, s.world_tick, false).pirate)
+            .map(|s| s.world_tick)
+            .min();
+        player.is_none_or(|tick| external || self.response(system, tick, false).player)
+            && pirate.is_none_or(|tick| self.response(system, tick, false).pirate)
     }
+
     pub(super) fn dispatch(
         &mut self,
         context: &TickContext<'_>,
@@ -132,6 +149,11 @@ impl State {
         let Some(id) = NpcId::pick(self.seed, system, slot, &access()) else {
             return Ok(response);
         };
+        // A second baseline Kite answers an attack by the commander. Normal
+        // pirate defence retains the earned reinforcement requirement.
+        if id.police() && !response.permits(id) {
+            return Ok(response);
+        }
         let data = id
             .geometry(context.data)
             .ok_or(TrafficError::InvalidState)?;

@@ -188,7 +188,12 @@ fn genuine_paid_missile_locks_actual_npc_and_retains_native_contact_damage_cold(
         "highest pylon must spend the actually paid round"
     );
     let mut loaded = cold(&w);
+    // An admitted projectile must finish when only the home berth fits.
+    w.damage.combat_padding =
+        crate::save::MAX_COMBAT_HISTORY_BYTES - w.damage.combat_budget(&w.traffic) - 9;
     let a = finish_npc(&mut w, origin.projectile);
+    w.save_bytes().unwrap();
+    w.damage.combat_padding = 0;
     let b = finish_npc(&mut loaded, origin.projectile);
     assert_eq!(a, b);
     assert_eq!(a.contact, Some(MissileContact::Npc(trader(&w).id)));
@@ -404,14 +409,14 @@ fn draft14_and_public13_both_refuse_on_current_reader() {
 }
 
 #[test]
-fn full_combined_proof_budget_refuses_another_native_contact_before_mutating_traffic() {
+fn full_missile_record_refuses_another_native_contact_before_mutating_traffic() {
     // Capacity-negative component fixture: duplicate an actual receipt only to fill the
     // collection. This is deliberately not a loadable or accepted gameplay history.
     let mut w = impacted();
     let origin = w.traffic.missile_hits()[0].origin;
     w.traffic.corrupt_missile_hits(|hits| {
         let h = hits[0];
-        hits.resize(crate::traffic::MAX_TRAFFIC_SHOTS, h);
+        hits.resize(crate::traffic::MAX_MISSILE_HITS, h);
     });
     let actor = trader(&w);
     let scene = w.traffic.missile_scene(

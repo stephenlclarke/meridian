@@ -1,5 +1,6 @@
 //! Pure replay and whole World refusal cases. Authored UNRUN in the source-only lane.
 use super::*;
+use crate::save::MAX_SAVE_BYTES;
 
 #[test]
 fn wide_shield_grade_changes_replay_with_damage_recharge_and_berth_without_reset() {
@@ -319,6 +320,33 @@ fn hull_overkill_is_saturating_and_npc_cannot_emit_a_new_hit_on_dead_player() {
     assert!(replay(&events, 1).is_err());
 }
 #[test]
+fn simultaneous_fatal_patrol_volley_is_one_firing_phase() {
+    let mut hits = vec![(
+        1,
+        1,
+        0,
+        Effect::Hit {
+            front: true,
+            damage: 65535,
+        },
+    )];
+    for index in 0..3 {
+        hits.push((
+            1,
+            2,
+            index,
+            Effect::Hit {
+                front: true,
+                damage: 1500,
+            },
+        ));
+    }
+    assert!(!ok(replay(&hits, 1)).pulse.alive());
+    hits.last_mut().unwrap_or_else(|| panic!("volley")).0 = 2;
+    assert_eq!(replay(&hits, 2), Err(INVALID));
+}
+
+#[test]
 fn solar_death_freezes_the_last_physical_tick() {
     let events = [(4, 4, 0, Effect::SolarFatal)];
     assert!(!ok(replay(&events, 4)).pulse.alive());
@@ -386,7 +414,7 @@ fn exact_byte_budget_refuses_coupled_fire_before_resources_receipts_or_legal_cha
             clock: 1,
             kind: Kind::Pulse
         };
-        MAX_EVENTS
+        MAX_EVENTS - RETURN_ENTRIES
     ]);
     let resources = world.flight_resources_snapshot();
     let combat = world.combat;
@@ -402,9 +430,18 @@ fn exact_byte_budget_refuses_coupled_fire_before_resources_receipts_or_legal_cha
     assert_eq!(world.traffic, traffic);
     assert_eq!(world.service_snapshot(), markets);
     assert_eq!(world.legal_value(), legal);
+    let docked = ok(world
+        .damage
+        .step(FlightMode::Flight, FlightMode::Docked, 10, true, false));
+    assert_eq!(docked.events.len(), MAX_EVENTS - 2);
+    let launched = ok(docked.append(11, Kind::EcmLocalFlight));
+    let home = ok(launched.append(12, Kind::Berth));
+    assert_eq!(home.events.len(), MAX_EVENTS);
+    assert_eq!(home.berth_clock(3), Some(12));
+    assert_eq!(docked.berth_clock(2), Some(10));
 }
 #[test]
-fn trade_flight_preserves_return_space_when_a_clear_shot_would_consume_it() {
+fn trade_flight_preserves_all_return_space_when_firing() {
     let mut world = ok(World::new_commander(19004));
     let review = ok(world.review_navigation_trade(crate::NavigationTradeAction::Accept, 0));
     ok(world.prepare_navigation_trade(review, 0)).commit();
@@ -415,16 +452,13 @@ fn trade_flight_preserves_return_space_when_a_clear_shot_would_consume_it() {
         crate::docking::Vec3::new(0.0, 0.0, 20000.0),
     );
     pad_shared_record(&mut world, crate::flight::warrant::RETURN_SAVE_HEADROOM);
-    let before = ok(world.unchecked_test_save());
-    assert_eq!(
-        world.request_fire_front_pulse(world.snapshot().tick),
-        Err(FireError::SequenceExhausted)
-    );
-    assert_eq!(ok(world.unchecked_test_save()), before);
+    let before = ok(world.encoded_current_size());
+    ok(world.request_fire_front_pulse(world.snapshot().tick));
+    assert_eq!(ok(world.encoded_current_size()), before);
 }
 
 #[test]
-fn whole_save_byte_limit_refuses_a_real_discharge_before_the_decode_event_bound() {
+fn discharge_history_crosses_the_old_byte_and_compact_count_limits() {
     let mut world = ok(World::new_commander(19003));
     crate::flight::practice::tests::launch(&mut world);
     crate::flight::missiles::tests::stop(&mut world);
@@ -433,30 +467,44 @@ fn whole_save_byte_limit_refuses_a_real_discharge_before_the_decode_event_bound(
         crate::docking::Vec3::new(0.0, 0.0, 20000.0),
     );
     let base = ok(world.encoded_current_size());
-    let count = (MAX_SAVE_BYTES - base) / 9;
-    assert!(count < MAX_EVENTS);
-    // Negative boundary fixture only. The real whole-save encoder measures the envelope;
-    // the synthetic journal is deliberately not presented as a valid journey receipt.
+    // Codec boundary only. Long genuine firefights are covered by the patrol test.
     world.damage.events = Arc::new(vec![
         Event {
             clock: 1,
             kind: Kind::Pulse
         };
-        count
+        usize::from(EXTENDED_COUNT) - 1
     ]);
-    assert!(ok(world.encoded_current_size()) <= MAX_SAVE_BYTES);
-    let pulse = world.pulse;
-    let combat = world.combat;
-    let traffic = world.traffic.clone();
-    let damage = world.damage.clone();
+    ok(world.request_fire_front_pulse(world.snapshot().tick));
+    assert_eq!(ok(world.encoded_current_size()), base);
+    let mut w = Writer::new();
+    world.damage.encode(&mut w);
+    assert!(w.bytes.len() > MAX_SAVE_BYTES);
+    let mut r = Reader::new(&w.bytes);
     assert_eq!(
-        world.request_fire_front_pulse(world.snapshot().tick),
-        Err(FireError::SequenceExhausted)
+        ok(State::decode(&mut r, crate::save::SAVE_VERSION)),
+        world.damage
     );
-    assert_eq!(world.pulse, pulse);
-    assert_eq!(world.combat, combat);
-    assert_eq!(world.traffic, traffic);
-    assert_eq!(world.damage, damage);
+    assert!(r.finished());
+    let mined = ok(world.damage.mining(12345, 0));
+    ok(world.check_mining_capacity(&world.mining, &mined));
+    let mut full = mined.clone();
+    full.combat_padding = crate::save::MAX_COMBAT_HISTORY_BYTES;
+    assert_eq!(
+        world.check_mining_capacity(&world.mining, &full),
+        Err(SaveError::TooLarge)
+    );
+    let docked = ok(mined.append(23456, Kind::Berth));
+    let mut bytes = Writer::new();
+    docked.encode(&mut bytes);
+    let loaded = ok(State::decode(
+        &mut Reader::new(&bytes.bytes),
+        crate::save::SAVE_VERSION,
+    ));
+    assert_eq!(loaded.berth_clock(2), Some(23456));
+    assert_eq!(loaded.berth_clock(3), None);
+    w.bytes[3..7].copy_from_slice(&u32::MAX.to_le_bytes());
+    assert!(State::decode(&mut Reader::new(&w.bytes), crate::save::SAVE_VERSION).is_err());
 }
 #[test]
 fn near_capacity_off_route_jump_uses_the_space_from_its_cancelled_route() {
@@ -468,16 +516,7 @@ fn near_capacity_off_route_jump_uses_the_space_from_its_cancelled_route() {
     ok(world.prepare_navigation_route(Some(plan), 0)).commit();
     crate::flight::practice::tests::launch(&mut world);
     let tick = world.snapshot().tick;
-    let size = ok(world.encoded_current_size());
-    // Pad only the negative capacity fixture. This synthetic journal is never loaded as a save.
-    let count = (MAX_SAVE_BYTES - size - 20) / 9;
-    world.damage.events = Arc::new(vec![
-        Event {
-            clock: 1,
-            kind: Kind::Pulse
-        };
-        count
-    ]);
+    pad_shared_record(&mut world, 20);
     let remaining = MAX_SAVE_BYTES - ok(world.encoded_current_size());
     assert!((20..29).contains(&remaining));
 
@@ -501,29 +540,7 @@ fn near_capacity_off_route_jump_uses_the_space_from_its_cancelled_route() {
 
 pub(in crate::flight) fn pad_shared_record(world: &mut World, room: usize) {
     let padding = MAX_SAVE_BYTES - ok(world.encoded_current_size()) - room;
-    // The padding is synthetic. Wide contact rows add 28 bytes over a
-    // nine-byte pulse row, so they let this fixture hit the exact byte boundary.
-    let wide = padding % 9;
-    let narrow = (padding - 37 * wide) / 9;
-    let events = Arc::make_mut(&mut world.damage.events);
-    events.extend(std::iter::repeat_n(
-        Event {
-            clock: 1,
-            kind: Kind::MountedContact(
-                crate::FlightView::Front,
-                crate::OrdinaryWeapon::FrontPulseLaser,
-                [0; 7],
-            ),
-        },
-        wide,
-    ));
-    events.extend(std::iter::repeat_n(
-        Event {
-            clock: 1,
-            kind: Kind::Pulse,
-        },
-        narrow,
-    ));
+    world.damage.ordinary_padding += padding;
     assert_eq!(MAX_SAVE_BYTES - ok(world.encoded_current_size()), room);
 }
 
@@ -551,7 +568,7 @@ fn near_capacity_off_route_jump_preserves_the_route_if_the_spool_cannot_fit() {
     let alternatives = ok(world.route_alternatives(SystemId::RENAS));
     ok(world.prepare_navigation_route(Some(&alternatives[0].plan), tick)).commit();
     crate::flight::practice::tests::launch(&mut world);
-    let original = Arc::clone(&world.damage.events);
+    let original = world.damage.ordinary_padding;
     // Even cancelling the route cannot fit the pending jump at zero free bytes.
     pad_shared_record(&mut world, 0);
     let before = ok(world.unchecked_test_save());
@@ -564,7 +581,7 @@ fn near_capacity_off_route_jump_preserves_the_route_if_the_spool_cannot_fit() {
     assert_eq!(ok(world.unchecked_test_save()), before);
     // With twenty free bytes the cancelled route makes enough room for the
     // jump. The T04 journey receipt has its own reservation.
-    world.damage.events = original;
+    world.damage.ordinary_padding = original;
     pad_shared_record(&mut world, 20);
     ok(world.request_jump(SystemId::NAVIDOR, tick));
     assert!(world.active_route_progress().is_none());
@@ -590,16 +607,8 @@ fn near_capacity_jump_accounts_for_mining_expiry_and_practice_retirement() {
         } else {
             CompletedJump::ENCODED_SIZE + 2 * size_of::<u64>()
         };
-        let size = ok(world.encoded_current_size());
-        let original = Arc::clone(&world.damage.events);
-        let count = (MAX_SAVE_BYTES - size - growth) / 9 + 1;
-        Arc::make_mut(&mut world.damage.events).extend(std::iter::repeat_n(
-            Event {
-                clock: 1,
-                kind: Kind::Pulse,
-            },
-            count,
-        ));
+        let original = world.damage.ordinary_padding;
+        pad_shared_record(&mut world, growth - 1);
         let tick = world.snapshot().tick;
         let before = ok(world.unchecked_test_save());
         assert_eq!(
@@ -610,13 +619,13 @@ fn near_capacity_jump_accounts_for_mining_expiry_and_practice_retirement() {
 
         // Give this same boundary fixture room for the mandatory receipt. Its
         // synthetic padding is removed before checking the actual recorded arrival.
-        Arc::make_mut(&mut world.damage.events).pop();
+        world.damage.ordinary_padding -= 1;
         ok(world.request_jump(SystemId::RENAS, tick));
         for _ in 0..BASIC_SPOOL_TICKS {
             ok(world.step(crate::FlightInput::default()));
         }
         assert!(ok(world.encoded_current_size()) <= MAX_SAVE_BYTES);
-        world.damage.events = original;
+        world.damage.ordinary_padding = original;
         assert!(
             world.mining.expiry_receipts().next().is_some()
                 || world
@@ -643,7 +652,7 @@ fn near_capacity_jump_credits_the_beacon_lock_released_on_arrival() {
     let tick = world.snapshot().tick;
     ok(world.request_missile_lock(Some(target), tick));
 
-    let original = Arc::clone(&world.damage.events);
+    let original = world.damage.ordinary_padding;
     let room = crate::flight::NavigationState::PENDING_PAYLOAD_BYTES;
     pad_shared_record(&mut world, room);
 
@@ -651,7 +660,7 @@ fn near_capacity_jump_credits_the_beacon_lock_released_on_arrival() {
     assert_eq!(MAX_SAVE_BYTES - ok(world.encoded_current_size()), 0);
 
     // Preflight a discharge candidate that invalidates its lock. Removing the
-    // 18-byte lock leaves nine bytes after a pulse. T02 pays for its own retirement.
+    // 18-byte lock releases all 18 bytes even after a pulse. T02 pays for its own retirement.
     let mut damage = world.damage.clone();
     Arc::make_mut(&mut damage.events).push(Event {
         clock: 1,
@@ -670,14 +679,14 @@ fn near_capacity_jump_credits_the_beacon_lock_released_on_arrival() {
                 world.practice,
             )
             .map(|(ordinary, _)| ordinary),
-        Ok(9)
+        Ok(18)
     );
 
     for _ in 0..BASIC_SPOOL_TICKS {
         ok(world.step(crate::FlightInput::default()));
     }
     assert_eq!(world.missile_snapshot().and_then(|m| m.lock), None);
-    world.damage.events = original;
+    world.damage.ordinary_padding = original;
     assert_eq!(
         world
             .snapshot()
@@ -711,15 +720,8 @@ fn near_capacity_jump_refuses_a_new_npc_lock_without_spending_the_arrival_reserv
     };
     let tick = world.snapshot().tick;
     ok(world.request_jump(SystemId::RENAS, tick));
-    let count = (MAX_SAVE_BYTES - ok(world.encoded_current_size())) / 9;
-    let original = Arc::clone(&world.damage.events);
-    Arc::make_mut(&mut world.damage.events).extend(std::iter::repeat_n(
-        Event {
-            clock: 1,
-            kind: Kind::Pulse,
-        },
-        count,
-    ));
+    let original = world.damage.ordinary_padding;
+    pad_shared_record(&mut world, 0);
     let before = ok(world.unchecked_test_save());
     assert_eq!(
         world.request_npc_missile_lock(Some(trader), tick),
@@ -729,7 +731,7 @@ fn near_capacity_jump_refuses_a_new_npc_lock_without_spending_the_arrival_reserv
     for _ in 0..BASIC_SPOOL_TICKS {
         ok(world.step(crate::FlightInput::default()));
     }
-    world.damage.events = original;
+    world.damage.ordinary_padding = original;
     assert_eq!(
         world
             .snapshot()
@@ -741,7 +743,7 @@ fn near_capacity_jump_refuses_a_new_npc_lock_without_spending_the_arrival_reserv
 }
 
 #[test]
-fn byte_capacity_failed_native_npc_step_keeps_player_attacker_market_tick_and_receipts() {
+fn full_ordinary_record_allows_atomic_native_npc_fire() {
     let mut world = ok(World::new_commander(12001));
     ok(world.request_station_service(crate::station_services::Command::BuyFood, 0));
     crate::flight::practice::tests::launch(&mut world);
@@ -759,37 +761,51 @@ fn byte_capacity_failed_native_npc_step_keeps_player_attacker_market_tick_and_re
         }
     }
     assert!(contacted);
-    let _actual_valid_save = ok(world.save_bytes());
-    // Separate negative boundary fixture after real public contact, not a valid journey save.
-    let count = (MAX_SAVE_BYTES - ok(world.encoded_current_size())) / 9;
-    world.damage.events = Arc::new(vec![
-        Event {
-            clock: 1,
-            kind: Kind::Pulse
-        };
-        count
-    ]);
-    let mut refused = false;
+    let actual_valid_save = ok(world.save_bytes());
+    // Model the last usable combat byte without allocating a 128 MiB fixture.
+    let mut full = ok(World::from_save_bytes(&actual_valid_save));
+    full.damage.combat_padding =
+        crate::save::MAX_COMBAT_HISTORY_BYTES - full.damage.combat_budget(&full.traffic) - 9;
+    let mut control = ok(World::from_save_bytes(&actual_valid_save));
+    let original = full.traffic.player_hits().len();
     for _ in 0..180 {
-        let before = ok(world.unchecked_test_save());
-        let snapshot = world.snapshot();
-        let credits = world.credits_tenths();
-        match world.step(crate::FlightInput::default()) {
-            Ok(()) => {}
-            Err(StepError::TickOverflow) => {
-                assert_eq!(ok(world.unchecked_test_save()), before);
-                assert_eq!(world.snapshot(), snapshot);
-                assert_eq!(world.credits_tenths(), credits);
-                refused = true;
-                break;
-            }
-            Err(e) => panic!("unexpected step failure: {e:?}"),
+        ok(full.step(crate::FlightInput::default()));
+        ok(control.step(crate::FlightInput::default()));
+        if control.traffic.player_hits().len() > original {
+            break;
         }
     }
-    assert!(
-        refused,
-        "next native NPC beam did not reach the pre-publication byte gate"
-    );
+    assert!(control.traffic.player_hits().len() > original);
+    assert_eq!(control.snapshot().tick, full.snapshot().tick);
+    assert_eq!(full.traffic.player_hits().len(), original);
+    assert_ne!(full.combat_snapshot(), control.combat_snapshot());
+    let shooter = control.traffic.player_hits()[original].attacker;
+    let energy = |w: &World| {
+        ok(w.traffic_snapshot().ok_or(()))
+            .actors
+            .into_iter()
+            .find(|a| a.id == shooter)
+            .map(|a| a.energy_hundredths)
+    };
+    assert!(energy(&full) > energy(&control));
+    full.damage.combat_padding = 0;
+    ok(World::from_save_bytes(&ok(full.save_bytes())));
+    pad_shared_record(&mut world, 0);
+    let count = world.traffic.player_hits().len();
+    let credits = world.credits_tenths();
+    for _ in 0..180 {
+        ok(world.step(crate::FlightInput::default()));
+        if world.traffic.player_hits().len() > count {
+            break;
+        }
+    }
+    assert!(world.traffic.player_hits().len() > count);
+    assert_eq!(ok(world.encoded_current_size()), MAX_SAVE_BYTES);
+    assert_eq!(world.credits_tenths(), credits);
+    world.damage.ordinary_padding = 0;
+    let cold = ok(World::from_save_bytes(&ok(world.save_bytes())));
+    assert_eq!(cold.traffic, world.traffic);
+    assert_eq!(cold.damage, world.damage);
 }
 
 #[test]

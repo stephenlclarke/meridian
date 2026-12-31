@@ -1,12 +1,12 @@
 //! Source-defined solar collection and thermal exposure on the actual local flight scene.
 //! The retained trace is run-length encoded accepted motion, never a caller fuel grant.
 use super::{FlightInput, FlightMode, Snapshot, World};
+use crate::chunk_log::ChunkLog;
 use crate::{
     celestial::Body,
     navigation::SystemId,
     save::{Reader, SaveError, Writer},
 };
-use std::sync::Arc;
 
 mod history;
 pub(super) use history::{local_jump_in_travel_envelope, replay_launch_step};
@@ -28,78 +28,6 @@ const MAX_RUN_STEPS: u16 = 600;
 const RUNS_PER_CHUNK: usize = 64;
 const RECEIPTS_PER_CHUNK: usize = 256;
 const TRAFFIC_WITNESSES_PER_CHUNK: usize = 16;
-
-/// Immutable completed chunks are shared across prospective flight steps. Only the
-/// current, fixed-size tail is cloned for a normal append or held-control extension.
-#[derive(Debug, Clone, PartialEq)]
-struct ChunkLog<T, const N: usize> {
-    completed: Arc<Vec<Arc<Vec<T>>>>,
-    tail: Arc<Vec<T>>,
-    len: usize,
-}
-impl<T, const N: usize> Default for ChunkLog<T, N> {
-    fn default() -> Self {
-        Self {
-            completed: Arc::new(Vec::new()),
-            tail: Arc::new(Vec::new()),
-            len: 0,
-        }
-    }
-}
-impl<T, const N: usize> ChunkLog<T, N> {
-    fn len(&self) -> usize {
-        self.len
-    }
-    fn is_empty(&self) -> bool {
-        self.len == 0
-    }
-    fn chunks(&self) -> impl Iterator<Item = &[T]> {
-        self.completed
-            .iter()
-            .map(|chunk| chunk.as_slice())
-            .chain(std::iter::once(self.tail.as_slice()))
-            .filter(|chunk| !chunk.is_empty())
-    }
-    fn iter(&self) -> impl Iterator<Item = &T> {
-        self.chunks().flatten()
-    }
-    fn last(&self) -> Option<&T> {
-        self.tail.last()
-    }
-}
-impl<T: Clone, const N: usize> ChunkLog<T, N> {
-    fn push(&mut self, value: T) {
-        if self.tail.len() == N {
-            Arc::make_mut(&mut self.completed).push(self.tail.clone());
-            self.tail = Arc::new(Vec::new());
-        }
-        Arc::make_mut(&mut self.tail).push(value);
-        self.len += 1;
-    }
-    fn last_mut(&mut self) -> Option<&mut T> {
-        Arc::make_mut(&mut self.tail).last_mut()
-    }
-    #[cfg(test)]
-    fn get_mut(&mut self, index: usize) -> Option<&mut T> {
-        if index >= self.len {
-            return None;
-        }
-        if index / N < self.completed.len() {
-            let chunks = Arc::make_mut(&mut self.completed);
-            return Arc::make_mut(&mut chunks[index / N]).get_mut(index % N);
-        }
-        Arc::make_mut(&mut self.tail).get_mut(index % N)
-    }
-    #[cfg(test)]
-    fn remove(&mut self, index: usize) {
-        let mut records = self.iter().cloned().collect::<Vec<_>>();
-        records.remove(index);
-        *self = Self::default();
-        for record in records {
-            self.push(record);
-        }
-    }
-}
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum SolarScoopStatus {

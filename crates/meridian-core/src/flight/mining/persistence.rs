@@ -2,17 +2,17 @@
 use super::{FlightMode, MINING_RANGE, RigidPose, World, flight_pose};
 use crate::save::{MAX_SAVE_BYTES, SaveError, Writer};
 impl World {
-    pub(super) fn check_mining_capacity(
+    pub(in crate::flight) fn check_mining_capacity(
         &self,
         mining: &crate::mining::State,
         damage: &super::super::damage::State,
     ) -> Result<(), SaveError> {
         let mut old = Writer::new();
         self.mining.encode(&mut old);
-        self.damage.encode(&mut old);
+        self.check_combat_history(self.navigation, &self.traffic, damage)?;
         let mut new = Writer::new();
         mining.encode(&mut new);
-        damage.encode(&mut new);
+
         let size = self
             .encoded_current_size()?
             .checked_sub(old.bytes.len())

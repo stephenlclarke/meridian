@@ -1,7 +1,7 @@
 use super::{
-    Arc, BeamSource, INVALID, MAX_TRAFFIC_ACTORS, MAX_TRAFFIC_SHOTS, NpcPhase, OriginalStationData,
-    PlayerBeamInput, PlayerTarget, Resources, RigidPose, SaveError, State, SystemId, TrafficBeam,
-    TrafficError, Vec3, sub, system_index, unit,
+    Arc, BeamSource, INVALID, MAX_TRAFFIC_ACTORS, NpcPhase, OriginalStationData, PlayerBeamInput,
+    PlayerTarget, Resources, RigidPose, SaveError, State, SystemId, TrafficBeam, TrafficError,
+    Vec3, sub, system_index, unit,
 };
 const PULSE_INTERVAL: u64 = 18;
 const POLICE_INTERVAL: u64 = 180;
@@ -138,8 +138,8 @@ impl Resources {
             || self.rear > 30_000
             || self.heat > 1200
             || self.cooldown > 18
-            || usize::from(self.shots) != shots
-            || usize::from(self.incoming) != incoming
+            || self.shots as usize != shots
+            || self.incoming as usize != incoming
             || u128::from(self.energy) + u128::from(self.shots) * 100 + u128::from(self.hull_damage)
                 != 38_000 + u128::from(self.energy_regen)
             || u128::from(self.front) + u128::from(self.absorbed_front)
@@ -178,9 +178,6 @@ impl State {
             return Ok(());
         };
         for index in 0..MAX_TRAFFIC_ACTORS {
-            if self.receipt_count() >= MAX_TRAFFIC_SHOTS {
-                break;
-            }
             let Some(actor) = self.actors[index].filter(|a| {
                 a.id.system == system
                     && (a.id.slot() == 2 || a.id.police())
@@ -330,9 +327,6 @@ impl State {
         if !self.retains_player_hit(victim.id) {
             return Ok(next);
         }
-        if self.receipt_count() >= MAX_TRAFFIC_SHOTS {
-            return Err(TrafficError::ReceiptCapacity);
-        }
         if !weapon.is_laser()
             || !matches!(source, BeamSource::Player { .. })
             || contact.id.system != system
@@ -369,6 +363,7 @@ impl State {
         if let [.., first, last] = shots.as_mut_slice()
             && beam.follows(last)
             && last.follows(first)
+            && u16::from(last.prior_pulses) + u16::from(beam.prior_pulses) < 127
         {
             *last = TrafficBeam {
                 prior_pulses: last.prior_pulses + 1 + beam.prior_pulses,
@@ -392,9 +387,6 @@ impl State {
     }
 
     fn apply_hit(&mut self, beam: TrafficBeam) -> Result<(), TrafficError> {
-        if self.receipt_count() >= MAX_TRAFFIC_SHOTS {
-            return Err(TrafficError::ReceiptCapacity);
-        }
         let index = self
             .actor_index(beam.victim)
             .ok_or(TrafficError::InvalidState)?;
@@ -413,6 +405,7 @@ impl State {
             actor.speed = 0.0;
         }
         self.actors[index] = Some(actor);
+        self.expanded_pulses += beam.pulse_count();
         Self::record_pulse(Arc::make_mut(&mut self.shots), beam);
         // This is still the staged traffic turn; a death with paid goods needs its own
         // matching terminal contact before the outer World can publish it.

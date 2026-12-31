@@ -2,7 +2,7 @@
 use super::shield::{ShieldGrade, ShieldPools};
 use super::weapons::PulseResources;
 use super::{FireError, FlightMode, OrdinaryTarget, StepError, World};
-use crate::save::{MAX_SAVE_BYTES, Reader, SaveError, Writer};
+use crate::save::{Reader, SaveError, Writer};
 use std::{
     collections::{BTreeMap, BTreeSet},
     sync::Arc,
@@ -10,11 +10,13 @@ use std::{
 mod capacity;
 pub(super) use capacity::StepCapacity;
 const INVALID: SaveError = SaveError::InvalidState("player resource replay");
-// Nine encoded bytes per event, admitted against the existing whole-save budget.
-const MAX_EVENTS: usize = MAX_SAVE_BYTES / 9;
-// The event limit leaves this bit free. An extended count carries the
-// preserved prefix of earlier spends, before typed contact poses.
+// A compact count for short journals and a full-width count for long
+// engagements. Reserve the high bit for contact evidence as before.
+const MAX_EVENTS: usize = 1 << 20;
+// An away berth, ECM relaunch and home berth must still fit after firing.
+const RETURN_ENTRIES: usize = 3;
 const CONTACT_HISTORY: u16 = 1 << 15;
+const EXTENDED_COUNT: u16 = CONTACT_HISTORY - 1;
 // The original right Naval contact tag collided with the front Pulse tag.
 const RIGHT_NAVAL_CONTACT: u8 = 142;
 const ALIEN_DIRECTED: u8 = 152;
@@ -32,6 +34,9 @@ enum Kind {
     Mining(u8),
 }
 impl Kind {
+    fn retains_pose(self) -> bool {
+        matches!(self, Self::MountedContact(..) | Self::AlienDirected(..))
+    }
     fn records_laser(self) -> bool {
         matches!(
             self,
@@ -55,8 +60,15 @@ struct Event {
 pub(super) struct State {
     enabled: bool,
     events: Arc<Vec<Event>>,
+    // Derived on decode. Refits must not scan the complete firing history per shot.
+    berths: Arc<Vec<u64>>,
     legacy_contact_events: usize,
+    contact_poses: usize,
     contact_history: bool,
+    #[cfg(test)]
+    pub(super) ordinary_padding: usize,
+    #[cfg(test)]
+    pub(super) combat_padding: usize,
 }
 struct LaserSpend {
     utility: bool,
@@ -84,10 +96,19 @@ impl State {
         if !self.enabled {
             return Ok(self.clone());
         }
-        if self.events.len() >= MAX_EVENTS {
+        let reserve = match kind {
+            Kind::Berth | Kind::EcmCancelledBerth => 0,
+            Kind::EcmLocalFlight => 1,
+            _ => RETURN_ENTRIES,
+        };
+        if self.events.len() >= MAX_EVENTS - reserve {
             return Err(());
         }
         let mut next = self.clone();
+        if kind.is_berth() {
+            Arc::make_mut(&mut next.berths).push(clock);
+        }
+        next.contact_poses += usize::from(kind.retains_pose());
         next.contact_history |= kind.records_laser();
         Arc::make_mut(&mut next.events).push(Event { clock, kind });
         Ok(next)
@@ -196,11 +217,9 @@ impl State {
         if sequence == 1 {
             return Some(0);
         }
-        self.events
-            .iter()
-            .filter(|event| event.kind.is_berth())
-            .nth(usize::try_from(sequence.checked_sub(2)?).ok()?)
-            .map(|event| event.clock)
+        self.berths
+            .get(usize::try_from(sequence.checked_sub(2)?).ok()?)
+            .copied()
     }
     pub(super) fn cancelled_ecm_berths(&self) -> impl Iterator<Item = (u64, u64)> + '_ {
         self.events
@@ -267,7 +286,12 @@ impl State {
         } else {
             0
         };
-        w.u16(self.events.len() as u16 | flag);
+        if self.events.len() >= usize::from(EXTENDED_COUNT) {
+            w.u16(EXTENDED_COUNT | flag);
+            w.u32(self.events.len() as u32);
+        } else {
+            w.u16(self.events.len() as u16 | flag);
+        }
         if self.contact_history {
             w.u16(self.legacy_contact_events as u16);
         }
@@ -340,6 +364,15 @@ impl State {
         } else {
             encoded_count
         });
+        let count = if count == usize::from(EXTENDED_COUNT) {
+            let extended = r.u32()? as usize;
+            if extended < count {
+                return Err(INVALID);
+            }
+            extended
+        } else {
+            count
+        };
         let mut legacy_contact_events = if contact_history {
             usize::from(r.u16()?)
         } else {
@@ -351,7 +384,8 @@ impl State {
         if count > MAX_EVENTS {
             return Err(INVALID);
         }
-        let mut events = Vec::with_capacity(count);
+        let mut berths = Vec::new();
+        let mut events = Vec::with_capacity(count.min(1024));
         for index in 0..count {
             let clock = r.u64()?;
             let kind = match r.u8()? {
@@ -434,13 +468,22 @@ impl State {
             if !contact_history && kind.records_laser() {
                 legacy_contact_events = index + 1;
             }
+            if kind.is_berth() {
+                berths.push(clock);
+            }
             events.push(Event { clock, kind });
         }
         Ok(Self {
             enabled,
+            berths: Arc::new(berths),
+            contact_poses: events.iter().filter(|e| e.kind.retains_pose()).count(),
             events: Arc::new(events),
+            #[cfg(test)]
+            combat_padding: 0,
             legacy_contact_events,
             contact_history,
+            #[cfg(test)]
+            ordinary_padding: 0,
         })
     }
     /// Recover a right Naval contact written with the old front Pulse tag.
@@ -1262,6 +1305,7 @@ fn replay(events: &[ResourceEvent], end: u64) -> Result<Pools, SaveError> {
     let mut clock = 0;
     let mut recharge = 7;
     let mut capacity = super::weapons::ENERGY_CAPACITY_HUNDREDTHS;
+    let mut volley = None;
     for &(at, phase, _, effect) in events {
         advance_with_rate(
             &mut pools,
@@ -1307,8 +1351,12 @@ fn replay(events: &[ResourceEvent], end: u64) -> Result<Pools, SaveError> {
                 pools.pulse = pools.pulse.prepare_ecm_discharge().map_err(|_| INVALID)?
             }
             Effect::Hit { front, damage } => {
-                if phase == 2 && !pools.pulse.alive() {
-                    return Err(INVALID);
+                // All shooters acquire the live player together, after missile damage.
+                if phase == 2 && volley != Some(at) {
+                    if !pools.pulse.alive() {
+                        return Err(INVALID);
+                    }
+                    volley = Some(at);
                 }
                 let absorbed = pools.shields.absorb(front, damage);
                 pools.pulse.damage_energy(damage - absorbed);

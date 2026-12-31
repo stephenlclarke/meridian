@@ -506,6 +506,20 @@ fn npc_volley_keeps_the_current_hit_and_rejects_a_forged_cadence() {
             assert!(reader.finished());
             assert_eq!(restored, state);
             ok(restored.validate(12001, time, 0, &data, &market));
+            // The file is small, but each compressed entry asks replay
+            // to expand 128 contacts. Reject it before building any actions.
+            let mut oversized = state.clone();
+            let compressed = TrafficBeam {
+                prior_pulses: 127,
+                ..*last
+            };
+            oversized.shots = Arc::new(vec![compressed; (1 << 19) / 128 + 1]);
+            let mut encoded = crate::save::Writer::new();
+            oversized.encode(&mut encoded);
+            assert!(matches!(
+                State::decode(&mut crate::save::Reader::new(&encoded.bytes)),
+                Err(INVALID)
+            ));
             some(Arc::make_mut(&mut restored.shots).last_mut()).world_tick -= 1;
             assert!(restored.validate(12001, time, 0, &data, &market).is_err());
             return;

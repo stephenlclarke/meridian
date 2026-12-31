@@ -49,7 +49,7 @@ impl World {
                 return Err(invalid);
             }
         }
-        for hit in self.traffic.player_hits() {
+        for hit in self.traffic.player_hits().iter() {
             self.missiles.validate_npc_beam_scene(&self.ecm, hit)?;
             let system = self
                 .navigation_catalogue
@@ -128,7 +128,7 @@ impl World {
         let mut snapshot = self.traffic.snapshot(system)?;
         snapshot.verified_crimes = snapshot
             .verified_crimes
-            .saturating_add(self.occupied_salvage.crimes());
+            .saturating_add(u32::from(self.occupied_salvage.crimes()));
         if self.occupied_salvage.crime_in(system) || self.combat.station_attacked(system) {
             snapshot.police_required_hull = Some("SH031");
         }

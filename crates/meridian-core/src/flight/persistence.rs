@@ -9,9 +9,9 @@ use super::{
 };
 use crate::freight::g02::SavedDomainSummary;
 use crate::save::{
-    MAX_ESCORT_HISTORY_BYTES, MAX_MISSION_HISTORY_BYTES, MAX_SAVE_BYTES, MAX_SAVE_FILE_BYTES,
-    MAX_SOLAR_HISTORY_BYTES, Mission, MissionBudget, Reader, SAVE_VERSION, SaveError, Writer,
-    checksum,
+    MAX_COMBAT_HISTORY_BYTES, MAX_ESCORT_HISTORY_BYTES, MAX_MISSION_HISTORY_BYTES, MAX_SAVE_BYTES,
+    MAX_SAVE_FILE_BYTES, MAX_SOLAR_HISTORY_BYTES, Mission, MissionBudget, Reader, SAVE_VERSION,
+    SaveError, Writer, checksum,
 };
 use crate::station_services::{SavedServiceSummary, StationMarkets};
 
@@ -451,7 +451,7 @@ fn decode_saved_layout(
     } else {
         (body.len(), body.len())
     };
-    if base_end + 8 > MAX_SAVE_BYTES + MAX_MISSION_HISTORY_BYTES {
+    if base_end + 8 > MAX_SAVE_BYTES + MAX_MISSION_HISTORY_BYTES + MAX_COMBAT_HISTORY_BYTES {
         return Err(SaveError::TooLarge);
     }
     Ok(SavedLayout {
@@ -537,6 +537,11 @@ fn decode_charter(
     }
     Ok(tag)
 }
+enum SaveMode<'a> {
+    Project(&'a Option<NavigationState>),
+    Publish,
+}
+
 impl World {
     fn glass_save_tag(&self) -> &'static [u8; 8] {
         if self.glass_case.has_evidence() {
@@ -569,7 +574,7 @@ impl World {
                 lesson: trade,
                 ..Commerce::current(self)
             },
-            projected_navigation,
+            SaveMode::Project(&projected_navigation),
         )
         .map(|(w, ordinary)| (ordinary, w.missions))
     }
@@ -620,43 +625,11 @@ impl World {
         mining: &crate::mining::State,
         missiles: &super::missiles::State,
     ) -> usize {
-        self.arrival_budget(
-            navigation,
-            ecm,
-            mining,
-            missiles,
-            &self.traffic,
-            &self.combat,
-        )
-    }
-
-    pub(super) fn arrival_budget(
-        &self,
-        navigation: Option<NavigationState>,
-        ecm: &super::ecm::State,
-        mining: &crate::mining::State,
-        missiles: &super::missiles::State,
-        projected: &crate::traffic::State,
-        combat: &combat::State,
-    ) -> usize {
         let Some(nav) = navigation.map(|n| n.snapshot(0)) else {
             return 0;
         };
-        // Keep the space after arrival until activity expands the codec.
-        let local = if nav.system == crate::navigation::SystemId::LARERIA {
-            projected
-                .lareria_growth(self.traffic_offence(combat, crate::navigation::SystemId::LARERIA))
-        } else {
-            0
-        };
         let Some(travel) = nav.travel else {
-            return local;
-        };
-        let traffic = if travel.destination == crate::navigation::SystemId::LARERIA {
-            projected
-                .lareria_growth(self.traffic_offence(combat, crate::navigation::SystemId::LARERIA))
-        } else {
-            0
+            return 0;
         };
         let utility = usize::from(
             travel.destination == crate::navigation::SystemId::MAMANAR
@@ -666,13 +639,11 @@ impl World {
             + ecm.jump_arrival_save_bytes(nav.visit)
             + mining.departure_save_growth(nav.system, travel.destination)
             + missiles.cull_save_growth()
-            + traffic
             + utility;
         // Arrival also clears the current visit's missile lock.
-        local
-            + receipts.saturating_sub(
-                NavigationState::PENDING_PAYLOAD_BYTES + missiles.locked_payload_bytes(),
-            )
+        receipts.saturating_sub(
+            NavigationState::PENDING_PAYLOAD_BYTES + missiles.locked_payload_bytes(),
+        )
     }
 
     pub(super) fn ordinary_save_has_room(&self, growth: usize) -> bool {
@@ -892,8 +863,14 @@ impl World {
         lesson: &flight_reception::State,
         commerce: &Commerce<'_>,
     ) -> Result<Vec<u8>, SaveError> {
-        let (mut w, _) =
-            self.encode_saved_base(practice, history, trace, lesson, commerce, self.navigation)?;
+        let (mut w, _) = self.encode_saved_base(
+            practice,
+            history,
+            trace,
+            lesson,
+            commerce,
+            SaveMode::Publish,
+        )?;
         self.encode_solar_extension(&mut w, self.solar.file_limit())?;
         let digest = checksum(&w.bytes);
         w.u64(digest);
@@ -940,8 +917,12 @@ impl World {
         trace: Option<practice::PracticeAttemptId>,
         lesson: &flight_reception::State,
         commerce: &Commerce<'_>,
-        projected_navigation: Option<NavigationState>,
+        mode: SaveMode<'_>,
     ) -> Result<(Writer, usize), SaveError> {
+        let projected_navigation = match mode {
+            SaveMode::Project(nav) => *nav,
+            SaveMode::Publish => self.navigation,
+        };
         let mut w = Writer::new();
         let paired = self.other_charter.mandate.is_some();
         self.encode_saved_header(&mut w, paired);
@@ -975,15 +956,30 @@ impl World {
             });
             w.option(practice.as_ref(), |w, practice| practice.encode(w));
         });
+        let combat_start = w.bytes.len();
         self.combat.encode(&mut w);
+        let incident_bytes = w.bytes.len() - combat_start;
         w.mission(Mission::Practice, |w| {
             w.option(practice.and_then(|p| p.ordinary_hit).as_ref(), |w, hit| {
                 hit.encode(w)
             })
         });
         self.pulse.encode_save(&mut w);
-        self.traffic.encode(&mut w);
-        self.damage.encode(&mut w);
+        let history_start = w.bytes.len();
+        self.check_combat_history(projected_navigation, &self.traffic, &self.damage)?;
+        // Projections need only the ordinary and mission totals. Serialise
+        // the long journals once, when publishing the actual save.
+        if matches!(mode, SaveMode::Publish) {
+            self.traffic.encode(&mut w);
+            self.damage.encode(&mut w);
+        }
+        let combat_bytes = incident_bytes + (w.bytes.len() - history_start);
+        if combat_bytes > self.damage.combat_budget(&self.traffic) {
+            return Err(SaveError::TooLarge);
+        }
+        #[cfg(test)]
+        w.bytes
+            .resize(w.bytes.len() + self.damage.ordinary_padding, 0);
         self.mining.encode(&mut w);
         self.jump_journal.encode(&mut w);
         self.outer.encode(&mut w);
@@ -996,6 +992,7 @@ impl World {
             .bytes
             .len()
             .checked_sub(w.missions.encoded_bytes()?)
+            .and_then(|n| n.checked_sub(combat_bytes))
             .ok_or(SaveError::InvalidEncoding)?
             + 8
             + self.pending_arrival_reserve(self.navigation, &self.ecm);

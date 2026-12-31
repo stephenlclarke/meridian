@@ -1201,8 +1201,7 @@ impl World {
             prepared.traffic = traffic.clone();
             for hit in traffic
                 .player_hits()
-                .iter()
-                .skip(self.traffic.player_hits().len())
+                .iter_from(self.traffic.player_hits().len())
             {
                 prepared
                     .combat

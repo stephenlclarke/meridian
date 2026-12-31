@@ -76,6 +76,7 @@ models! {
     (192, 2, "SH072", "Griffon Mk II", "sh072", 30000000.0 / 3215237.0),
     (193, 2, "SH073", "Griffon Spectre", "sh073", 1200000.0 / 132799.0),
     (194, 2, "SH163", "Lammergeier", "sh163", 300.0 / 43.0),
+    (195, 4, "SH031", "Kite Interceptor", "sh031", 1.0),
 }
 impl Entry {
     fn load(&self) -> Option<&Model> {

@@ -1,7 +1,7 @@
 //! Actual NPC surfaces and distinct retained player-missile damage; no award path.
 use super::{
-    Actor, Arc, Basis3, BeamSource, INVALID, MAX_TRAFFIC_ACTORS, MAX_TRAFFIC_SHOTS, NpcId,
-    NpcPhase, OriginalStationData, Resources, RigidPose, SaveError, State, SystemId, TrafficBeam,
+    Actor, Arc, Basis3, BeamSource, INVALID, MAX_MISSILE_HITS, MAX_TRAFFIC_ACTORS, NpcId, NpcPhase,
+    OriginalStationData, Resources, RigidPose, SaveError, State, SystemId, TrafficBeam,
     TrafficContact, TrafficError, Vec3, add, finite, length, pose, scale, sub, system_index,
 };
 use crate::flight::MissileOrigin;
@@ -182,6 +182,7 @@ impl NpcMissileHit {
 }
 
 impl State {
+    #[cfg(test)]
     pub(crate) fn combat_proof_count(&self) -> usize {
         self.receipt_count()
     }
@@ -334,7 +335,7 @@ impl State {
         if !a.airborne() {
             return Err(TrafficError::InvalidState);
         }
-        if self.combat_proof_count() >= MAX_TRAFFIC_SHOTS {
+        if self.missile_hits.len() >= MAX_MISSILE_HITS {
             return Err(TrafficError::ReceiptCapacity);
         }
         let front = sub(c.point, a.position).dot(a.pose().orientation.z) >= 0.0;

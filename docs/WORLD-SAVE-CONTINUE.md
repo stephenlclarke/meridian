@@ -26,7 +26,7 @@ The native save has 33 progress allowances of up to 65,536 bytes each. They cove
 
 The game checks the same limits before saving and when loading. It reserves space for required outcomes in memory. It writes only the data present for G08 captures, G09 salvage, G11 repairs and G12 extraction. For example, the initial G11 loan adds 110 bytes including its header and counts. Its two meters and related evidence can grow to 32,800 bytes. Visits count against G11 too.
 
-The native file limit is 10,659,330 bytes, including up to 8,388,608 bytes of solar history and 42,498 bytes of escort tracks. These are ceilings. An empty mission does not allocate a 65,536-byte block on disk.
+The native file limit is 144,877,058 bytes. This includes up to 134,217,728 bytes of [combat history](NPC-TRAFFIC.md#combat-saves), 8,388,608 bytes of solar history and 42,498 bytes of escort tracks. Traffic, shield damage and laser records no longer use the ordinary storage needed for docking. These are ceilings. An empty mission does not allocate a 65,536-byte block on disk.
 
 Pre-1.0 builds can change the save format and may require a fresh commander.
 

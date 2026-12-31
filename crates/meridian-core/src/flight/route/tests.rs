@@ -375,9 +375,16 @@ fn airborne_paid_intermediate_route_reaches_lareria_and_requires_physical_dockin
         .next_system
         .unwrap();
     assert_eq!(next, SystemId::LARERIA);
+    let before_jump = airborne.damage.combat_budget(&airborne.traffic);
     airborne
         .request_jump(next, airborne.snapshot().tick)
         .unwrap();
+    // Opening the third traffic clock must fit even at the last usable byte.
+    airborne.damage.combat_padding = crate::save::MAX_COMBAT_HISTORY_BYTES - before_jump - 9;
+    airborne.save_bytes().unwrap();
+    airborne.damage.combat_padding += 1;
+    assert_eq!(airborne.save_bytes(), Err(SaveError::TooLarge));
+    airborne.damage.combat_padding -= 1;
     assert_eq!(
         airborne.flight_route_alternatives(),
         Err(crate::navigation::RouteError::FlightUnavailable)
@@ -385,7 +392,15 @@ fn airborne_paid_intermediate_route_reaches_lareria_and_requires_physical_dockin
     for _ in 0..BASIC_SPOOL_TICKS {
         airborne.step(FlightInput::default()).unwrap();
     }
+    assert_eq!(airborne.traffic.emp_clock(SystemId::LARERIA), Some(0));
+    airborne.step(FlightInput::default()).unwrap();
+    assert_eq!(airborne.traffic.emp_clock(SystemId::LARERIA), Some(1));
+    assert_eq!(
+        airborne.damage.combat_budget(&airborne.traffic),
+        before_jump
+    );
     let airborne = World::from_save_bytes(&airborne.save_bytes().unwrap()).unwrap();
+    assert_eq!(airborne.traffic.emp_clock(SystemId::LARERIA), Some(1));
     let arrival = airborne.snapshot().navigation.unwrap();
     assert_eq!(
         (arrival.system, arrival.fuel_units),
