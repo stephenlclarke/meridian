@@ -414,7 +414,7 @@ fn exact_byte_budget_refuses_coupled_fire_before_resources_receipts_or_legal_cha
             clock: 1,
             kind: Kind::Pulse
         };
-        MAX_EVENTS - 1
+        MAX_EVENTS - RETURN_ENTRIES
     ]);
     let resources = world.flight_resources_snapshot();
     let combat = world.combat;
@@ -433,7 +433,11 @@ fn exact_byte_budget_refuses_coupled_fire_before_resources_receipts_or_legal_cha
     let docked = ok(world
         .damage
         .step(FlightMode::Flight, FlightMode::Docked, 10, true, false));
-    assert_eq!(docked.events.len(), MAX_EVENTS);
+    assert_eq!(docked.events.len(), MAX_EVENTS - 2);
+    let launched = ok(docked.append(11, Kind::EcmLocalFlight));
+    let home = ok(launched.append(12, Kind::Berth));
+    assert_eq!(home.events.len(), MAX_EVENTS);
+    assert_eq!(home.berth_clock(3), Some(12));
     assert_eq!(docked.berth_clock(2), Some(10));
 }
 #[test]
@@ -760,11 +764,8 @@ fn full_ordinary_record_allows_atomic_native_npc_fire() {
     let actual_valid_save = ok(world.save_bytes());
     // Model the last usable combat byte without allocating a 128 MiB fixture.
     let mut full = ok(World::from_save_bytes(&actual_valid_save));
-    let mut used = Writer::new();
-    full.traffic.encode(&mut used);
-    full.combat.encode(&mut used);
-    full.damage.encode(&mut used);
-    full.damage.combat_padding = crate::save::MAX_COMBAT_HISTORY_BYTES - used.bytes.len() - 9;
+    full.damage.combat_padding =
+        crate::save::MAX_COMBAT_HISTORY_BYTES - full.damage.combat_budget(&full.traffic) - 9;
     let mut control = ok(World::from_save_bytes(&actual_valid_save));
     let original = full.traffic.player_hits().len();
     for _ in 0..180 {

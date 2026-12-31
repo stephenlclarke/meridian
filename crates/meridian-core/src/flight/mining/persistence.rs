@@ -9,7 +9,7 @@ impl World {
     ) -> Result<(), SaveError> {
         let mut old = Writer::new();
         self.mining.encode(&mut old);
-        self.check_combat_history(self.navigation, &self.traffic, damage, &self.combat)?;
+        self.check_combat_history(self.navigation, &self.traffic, damage)?;
         let mut new = Writer::new();
         mining.encode(&mut new);
 

@@ -41,16 +41,12 @@ impl State {
         }
         let missiles = Arc::new(missiles);
         for hit in Arc::make_mut(&mut self.player_hits).iter_mut().skip(first) {
+            self.scene_bodies = self.scene_bodies - hit.missiles.len() + missiles.len();
             hit.missiles = missiles.clone();
         }
     }
     pub(crate) fn receipt_count(&self) -> usize {
-        self.shots
-            .iter()
-            .map(TrafficBeam::pulse_count)
-            .sum::<usize>()
-            + self.player_hits.len()
-            + self.missile_hits.len()
+        self.expanded_pulses + self.player_hits.len() + self.missile_hits.len()
     }
     pub(crate) fn added_beams_since(&self, old: &Self) -> bool {
         self.shots.last() != old.shots.last() || self.player_hits.len() > old.player_hits.len()
@@ -178,6 +174,7 @@ impl State {
         };
         actor.resources.fire()?;
         self.actors[index] = Some(actor);
+        self.scene_bodies += hit.peers.iter().flatten().count();
         Arc::make_mut(&mut self.player_hits).push(hit);
         Ok(())
     }
@@ -195,7 +192,9 @@ impl State {
             let index = self.actor_index(hit.attacker).ok_or(INVALID)?;
             // Several fighters can hit on one tick, but a given laser can
             // contribute only one physical contact on that tick.
-            if last_emission[index].replace(hit.world_tick) == Some(hit.world_tick) {
+            if (hit.world_tick == prior_world) != (hit.physical_tick == prior_physical)
+                || last_emission[index].replace(hit.world_tick) == Some(hit.world_tick)
+            {
                 return Err(INVALID);
             }
             let actor = self.actors[index].ok_or(INVALID)?;
@@ -297,12 +296,8 @@ fn first_lareria_clock_requires_new_save_budget() {
         s.encode(&mut w);
         w.bytes.len()
     };
-    assert_eq!(old.lareria_growth(false), size(&next) - size(&old));
-    assert_eq!(next.lareria_growth(false), 0);
-    assert_eq!(State::fresh(3).lareria_growth(false), 0);
-    assert_eq!(
-        State::fresh(3).lareria_growth(true),
-        size(&next) - size(&old)
-    );
+    assert_eq!(size(&next) - size(&old), 8 + MAX_TRAFFIC_ACTORS - 4);
+    assert_eq!(next.reserved_bytes(), old.reserved_bytes());
+    assert!(size(&next) <= old.reserved_bytes());
     assert!(!next.proof_grows_from(&next));
 }

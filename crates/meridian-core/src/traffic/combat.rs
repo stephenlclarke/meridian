@@ -405,6 +405,7 @@ impl State {
             actor.speed = 0.0;
         }
         self.actors[index] = Some(actor);
+        self.expanded_pulses += beam.pulse_count();
         Self::record_pulse(Arc::make_mut(&mut self.shots), beam);
         // This is still the staged traffic turn; a death with paid goods needs its own
         // matching terminal contact before the outer World can publish it.

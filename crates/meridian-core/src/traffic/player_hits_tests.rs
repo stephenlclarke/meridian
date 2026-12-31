@@ -98,6 +98,11 @@ fn npc_player_receipt_has_native_first_contact_facing_and_exact_attacker_resourc
     assert_eq!(ok(State::decode(&mut r)), state);
     assert!(r.finished());
     let mut bad = state.clone();
+    let mut later = hit.clone();
+    later.world_tick += 1;
+    Arc::make_mut(&mut bad.player_hits).push(later);
+    assert!(bad.validate_player_hits(901, &data, None).is_err());
+    let mut bad = state.clone();
     Arc::make_mut(&mut bad.player_hits)[0].front = false;
     assert!(bad.validate(12001, 900, 0, &data, &market).is_err());
     let mut bad = state.clone();

@@ -375,31 +375,16 @@ fn airborne_paid_intermediate_route_reaches_lareria_and_requires_physical_dockin
         .next_system
         .unwrap();
     assert_eq!(next, SystemId::LARERIA);
-    let before_jump = airborne.navigation;
+    let before_jump = airborne.damage.combat_budget(&airborne.traffic);
     airborne
         .request_jump(next, airborne.snapshot().tick)
         .unwrap();
-    // A compact traffic record needs extra slots at Lareria. Only the
-    // combat allowance must cover that growth, even while spooling.
-    let compact = crate::traffic::State::fresh(15804);
-    let growth = compact.lareria_growth(false);
-    assert!(growth > 0);
-    let check = |navigation, bytes| {
-        airborne.check_combat_bytes(
-            bytes,
-            navigation,
-            &compact,
-            &airborne.damage,
-            &airborne.combat,
-        )
-    };
-    let available = crate::save::MAX_COMBAT_HISTORY_BYTES - 9;
-    assert!(check(before_jump, available).is_ok());
-    assert!(check(airborne.navigation, available - growth).is_ok());
-    assert_eq!(
-        check(airborne.navigation, available - growth + 1),
-        Err(SaveError::TooLarge)
-    );
+    // Opening the third traffic clock must fit even at the last usable byte.
+    airborne.damage.combat_padding = crate::save::MAX_COMBAT_HISTORY_BYTES - before_jump - 9;
+    airborne.save_bytes().unwrap();
+    airborne.damage.combat_padding += 1;
+    assert_eq!(airborne.save_bytes(), Err(SaveError::TooLarge));
+    airborne.damage.combat_padding -= 1;
     assert_eq!(
         airborne.flight_route_alternatives(),
         Err(crate::navigation::RouteError::FlightUnavailable)

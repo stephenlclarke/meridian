@@ -13,6 +13,8 @@ const INVALID: SaveError = SaveError::InvalidState("player resource replay");
 // A compact count for short journals and a full-width count for long
 // engagements. Reserve the high bit for contact evidence as before.
 const MAX_EVENTS: usize = 1 << 20;
+// An away berth, ECM relaunch and home berth must still fit after firing.
+const RETURN_ENTRIES: usize = 3;
 const CONTACT_HISTORY: u16 = 1 << 15;
 const EXTENDED_COUNT: u16 = CONTACT_HISTORY - 1;
 // The original right Naval contact tag collided with the front Pulse tag.
@@ -32,6 +34,9 @@ enum Kind {
     Mining(u8),
 }
 impl Kind {
+    fn retains_pose(self) -> bool {
+        matches!(self, Self::MountedContact(..) | Self::AlienDirected(..))
+    }
     fn records_laser(self) -> bool {
         matches!(
             self,
@@ -58,6 +63,7 @@ pub(super) struct State {
     // Derived on decode. Refits must not scan the complete firing history per shot.
     berths: Arc<Vec<u64>>,
     legacy_contact_events: usize,
+    contact_poses: usize,
     contact_history: bool,
     #[cfg(test)]
     pub(super) ordinary_padding: usize,
@@ -90,13 +96,19 @@ impl State {
         if !self.enabled {
             return Ok(self.clone());
         }
-        if self.events.len() >= MAX_EVENTS - usize::from(!kind.is_berth()) {
+        let reserve = match kind {
+            Kind::Berth | Kind::EcmCancelledBerth => 0,
+            Kind::EcmLocalFlight => 1,
+            _ => RETURN_ENTRIES,
+        };
+        if self.events.len() >= MAX_EVENTS - reserve {
             return Err(());
         }
         let mut next = self.clone();
         if kind.is_berth() {
             Arc::make_mut(&mut next.berths).push(clock);
         }
+        next.contact_poses += usize::from(kind.retains_pose());
         next.contact_history |= kind.records_laser();
         Arc::make_mut(&mut next.events).push(Event { clock, kind });
         Ok(next)
@@ -464,6 +476,7 @@ impl State {
         Ok(Self {
             enabled,
             berths: Arc::new(berths),
+            contact_poses: events.iter().filter(|e| e.kind.retains_pose()).count(),
             events: Arc::new(events),
             #[cfg(test)]
             combat_padding: 0,

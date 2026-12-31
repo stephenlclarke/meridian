@@ -5,6 +5,8 @@ use super::{
     finite, length, manifest, pirate_present, pose, scale, site, sub, system_index,
 };
 use crate::save::{Reader, Writer};
+// Bound allocation for resource replay independently of the compressed file length.
+const MAX_REPLAY_PULSES: usize = 1 << 19;
 impl State {
     /// Failure-only evidence from the same read-only guards as validate; never repairs state.
     #[cfg(test)]
@@ -455,17 +457,23 @@ impl State {
         }
         Ok(())
     }
-    pub(crate) fn lareria_growth(&self, external_offence: bool) -> usize {
-        if self.enabled
-            && (self.seed.is_multiple_of(2) || external_offence)
-            && !self.extended_encoding()
-        {
-            // Third u64 clock, extra actor option tags and the matching
-            // peer slots in each existing player-hit receipt.
-            8 + (MAX_TRAFFIC_ACTORS - 4) * (1 + self.player_hits.len())
-        } else {
-            0
-        }
+    /// Upper bounds for the wire fields below. Charge the full actor table,
+    /// three clocks, wide counters and every peer tag even before dispatch.
+    /// A later birth, sale or change to extended encoding then costs nothing.
+    pub(crate) fn reserved_bytes(&self) -> usize {
+        const TABLE: usize = 64 + MAX_TRAFFIC_ACTORS * 320;
+        const BEAM: usize = 1 + 32 + 28 + 12 + 16 + 72 + 96 + 2;
+        const HIT: usize = 12 + 40 + 192 + 24 + 1 + MAX_TRAFFIC_ACTORS + 2;
+        const BODY: usize = 17 + 96; // projectile or shorter actor ID and rigid pose
+        TABLE
+            + self.shots.len() * BEAM
+            + self.player_hits.len() * HIT
+            + self.scene_bodies * BODY
+            + self.missile_hits.len() * 384
+            + self.emp_events.len() * 80
+    }
+    pub(crate) fn replay_fits(&self) -> bool {
+        self.expanded_pulses <= MAX_REPLAY_PULSES
     }
     pub(super) fn extended_encoding(&self) -> bool {
         self.enabled
@@ -522,14 +530,26 @@ impl State {
             return Err(INVALID);
         }
         let count = read_count(r)? as usize;
+        if count > MAX_REPLAY_PULSES {
+            return Err(INVALID);
+        }
+        let mut expanded_pulses = 0;
         let mut shots = Vec::with_capacity(count.min(1024));
         for _ in 0..count {
-            shots.push(TrafficBeam::decode(r, version)?);
+            let beam = TrafficBeam::decode(r, version)?;
+            expanded_pulses += beam.pulse_count();
+            if expanded_pulses > MAX_REPLAY_PULSES {
+                return Err(INVALID);
+            }
+            shots.push(beam);
         }
         let hits = read_count(r)? as usize;
+        let mut scene_bodies = 0;
         let mut player_hits = Vec::with_capacity(hits.min(1024));
         for _ in 0..hits {
-            player_hits.push(NpcPlayerHit::decode(r, slots)?);
+            let hit = NpcPlayerHit::decode(r, slots)?;
+            scene_bodies += hit.peers.iter().flatten().count() + hit.missiles.len();
+            player_hits.push(hit);
         }
         let missile_count = usize::from(r.u16()?);
         let mut missile_hits = Vec::with_capacity(missile_count.min(1024));
@@ -549,6 +569,8 @@ impl State {
             seed,
             clocks,
             actors,
+            expanded_pulses,
+            scene_bodies,
             shots: Arc::new(shots),
             player_hits: Arc::new(player_hits),
             missile_hits: Arc::new(missile_hits),

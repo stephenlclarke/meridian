@@ -21,60 +21,62 @@ pub(in crate::flight) enum StepCapacity {
     SkipWarrant,
 }
 
+impl State {
+    // Charge the widest incident/shield layout and the wide event counter
+    // up front. Each berth or ECM marker then needs exactly nine bytes.
+    pub(in crate::flight) fn combat_budget(&self, traffic: &traffic::State) -> usize {
+        512 + traffic.reserved_bytes() + 9 + 9 * self.events.len() + 28 * self.contact_poses
+    }
+}
+
 impl World {
     pub(in crate::flight) fn check_combat_history(
         &self,
         navigation: Option<NavigationState>,
         traffic: &traffic::State,
         damage: &State,
-        combat: &combat::State,
     ) -> Result<(), SaveError> {
-        let bytes = size(|w| {
-            traffic.encode(w);
-            damage.encode(w);
-            combat.encode(w);
-        });
-        self.check_combat_bytes(bytes, navigation, traffic, damage, combat)
-    }
-
-    pub(in crate::flight) fn check_combat_bytes(
-        &self,
-        bytes: usize,
-        navigation: Option<NavigationState>,
-        traffic: &traffic::State,
-        damage: &State,
-        combat: &combat::State,
-    ) -> Result<(), SaveError> {
-        let mut reserved = 0;
-        if let Some(nav) = navigation {
-            let current = nav.snapshot(0);
-            let lareria = crate::navigation::SystemId::LARERIA;
-            if current.system == lareria || current.travel.is_some_and(|t| t.destination == lareria)
-            {
-                reserved += traffic.lareria_growth(self.traffic_offence(combat, lareria));
-            }
-            if damage.enabled && nav.dock().is_none() {
-                // A launch with ECM records its own marker before the return berth.
-                let launch = matches!(self.state.mode, FlightMode::Docked | FlightMode::Launching)
-                    && self.fitted_ecm().is_some()
-                    && damage.events.len() == self.damage.events.len();
-                let entries = 1 + usize::from(launch);
-                if damage.events.len() > super::MAX_EVENTS - entries {
-                    return Err(SaveError::TooLarge);
-                }
-                reserved += 9 * entries;
-                let compact = usize::from(super::EXTENDED_COUNT);
-                if damage.events.len() < compact && damage.events.len() + entries >= compact {
-                    reserved += 4;
-                }
-            }
-        }
+        let entries = self.return_entries(navigation, traffic, damage);
+        let bytes = damage.combat_budget(traffic);
         #[cfg(test)]
         let bytes = bytes + damage.combat_padding;
-        if bytes + reserved > crate::save::MAX_COMBAT_HISTORY_BYTES {
+        if !traffic.replay_fits()
+            || damage.events.len() > super::MAX_EVENTS - entries
+            || bytes + 9 * entries > crate::save::MAX_COMBAT_HISTORY_BYTES
+        {
             return Err(SaveError::TooLarge);
         }
         Ok(())
+    }
+
+    fn return_entries(
+        &self,
+        navigation: Option<NavigationState>,
+        traffic: &traffic::State,
+        damage: &State,
+    ) -> usize {
+        if !damage.enabled {
+            return 0;
+        }
+        // Optional spends must leave the full return available. A berth or
+        // relaunch is allowed to use the space that the last spend reserved.
+        let appended = damage.events.len() > self.damage.events.len();
+        if traffic.reserved_bytes() > self.traffic.reserved_bytes()
+            || appended
+                && damage
+                    .events
+                    .last()
+                    .is_some_and(|e| !e.kind.is_berth() && e.kind != super::Kind::EcmLocalFlight)
+        {
+            return super::RETURN_ENTRIES;
+        }
+        if navigation.is_none_or(|nav| nav.dock().is_some()) {
+            return 0;
+        }
+        let launch = matches!(self.state.mode, FlightMode::Docked | FlightMode::Launching)
+            && self.fitted_ecm().is_some()
+            && !appended;
+        1 + usize::from(launch)
     }
 
     pub(in crate::flight) fn check_fire_combat_capacity(
@@ -93,7 +95,7 @@ impl World {
             self.pulse.encode_save(w);
             self.missiles.encode(w);
         });
-        self.check_combat_history(self.navigation, traffic, damage, combat)?;
+        self.check_combat_history(self.navigation, traffic, damage)?;
         let new = ordinary_parts(pulse, missiles);
         let (ordinary, missions) =
             self.projected_budgets(practice, &self.navigation_trade, self.navigation)?;
@@ -184,8 +186,7 @@ impl World {
             self.pulse.encode_save(w);
             self.missiles.encode(w);
         });
-        if let Err(error) = self.check_combat_history(navigation, traffic, damage, &prepared.combat)
-        {
+        if let Err(error) = self.check_combat_history(navigation, traffic, damage) {
             if traffic.added_beams_since(&self.traffic) {
                 return Ok(StepCapacity::RetryWithoutFire);
             }

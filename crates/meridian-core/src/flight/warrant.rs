@@ -484,7 +484,9 @@ mod tests {
         let bytes = w.save_bytes().unwrap();
         assert!(bytes.len() > crate::save::MAX_SAVE_BYTES);
         w = World::from_save_bytes(&bytes).unwrap();
-
+        // Exactly two berths and the intervening fitted ECM launch remain.
+        w.damage.combat_padding =
+            crate::save::MAX_COMBAT_HISTORY_BYTES - w.damage.combat_budget(&w.traffic) - 27;
         super::super::missiles::tests::dock(&mut w);
         super::super::practice::tests::launch(&mut w);
         let owner = w.combat_identity().unwrap();
@@ -509,6 +511,7 @@ mod tests {
             w.step(crate::FlightInput::default()).unwrap();
         }
         super::super::missiles::tests::dock(&mut w);
+        w.damage.combat_padding = 0;
         let withdraw = w.review_warrant(WarrantAction::Withdraw).unwrap();
         w.publish_warrant(withdraw, |_| Ok::<_, String>(()))
             .unwrap();

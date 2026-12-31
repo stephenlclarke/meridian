@@ -354,6 +354,9 @@ pub(crate) struct State {
     seed: u64,
     clocks: [u64; 3],
     actors: Box<[Option<Actor>; MAX_TRAFFIC_ACTORS]>,
+    // Derived from the retained receipts, never trusted from the save.
+    expanded_pulses: usize,
+    scene_bodies: usize,
     shots: Arc<Vec<TrafficBeam>>,
     player_hits: Arc<Vec<NpcPlayerHit>>,
     missile_hits: Arc<Vec<NpcMissileHit>>,
@@ -366,6 +369,8 @@ impl Default for State {
             seed: 0,
             clocks: [0; 3],
             actors: Box::new([None; MAX_TRAFFIC_ACTORS]),
+            expanded_pulses: 0,
+            scene_bodies: 0,
             shots: Arc::new(Vec::new()),
             player_hits: Arc::new(Vec::new()),
             missile_hits: Arc::new(Vec::new()),

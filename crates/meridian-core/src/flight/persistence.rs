@@ -537,6 +537,11 @@ fn decode_charter(
     }
     Ok(tag)
 }
+enum SaveMode<'a> {
+    Project(&'a Option<NavigationState>),
+    Publish,
+}
+
 impl World {
     fn glass_save_tag(&self) -> &'static [u8; 8] {
         if self.glass_case.has_evidence() {
@@ -569,7 +574,7 @@ impl World {
                 lesson: trade,
                 ..Commerce::current(self)
             },
-            projected_navigation,
+            SaveMode::Project(&projected_navigation),
         )
         .map(|(w, ordinary)| (ordinary, w.missions))
     }
@@ -858,8 +863,14 @@ impl World {
         lesson: &flight_reception::State,
         commerce: &Commerce<'_>,
     ) -> Result<Vec<u8>, SaveError> {
-        let (mut w, _) =
-            self.encode_saved_base(practice, history, trace, lesson, commerce, self.navigation)?;
+        let (mut w, _) = self.encode_saved_base(
+            practice,
+            history,
+            trace,
+            lesson,
+            commerce,
+            SaveMode::Publish,
+        )?;
         self.encode_solar_extension(&mut w, self.solar.file_limit())?;
         let digest = checksum(&w.bytes);
         w.u64(digest);
@@ -906,8 +917,12 @@ impl World {
         trace: Option<practice::PracticeAttemptId>,
         lesson: &flight_reception::State,
         commerce: &Commerce<'_>,
-        projected_navigation: Option<NavigationState>,
+        mode: SaveMode<'_>,
     ) -> Result<(Writer, usize), SaveError> {
+        let projected_navigation = match mode {
+            SaveMode::Project(nav) => *nav,
+            SaveMode::Publish => self.navigation,
+        };
         let mut w = Writer::new();
         let paired = self.other_charter.mandate.is_some();
         self.encode_saved_header(&mut w, paired);
@@ -951,16 +966,17 @@ impl World {
         });
         self.pulse.encode_save(&mut w);
         let history_start = w.bytes.len();
-        self.traffic.encode(&mut w);
-        self.damage.encode(&mut w);
+        self.check_combat_history(projected_navigation, &self.traffic, &self.damage)?;
+        // Projections need only the ordinary and mission totals. Serialise
+        // the long journals once, when publishing the actual save.
+        if matches!(mode, SaveMode::Publish) {
+            self.traffic.encode(&mut w);
+            self.damage.encode(&mut w);
+        }
         let combat_bytes = incident_bytes + (w.bytes.len() - history_start);
-        self.check_combat_bytes(
-            combat_bytes,
-            projected_navigation,
-            &self.traffic,
-            &self.damage,
-            &self.combat,
-        )?;
+        if combat_bytes > self.damage.combat_budget(&self.traffic) {
+            return Err(SaveError::TooLarge);
+        }
         #[cfg(test)]
         w.bytes
             .resize(w.bytes.len() + self.damage.ordinary_padding, 0);
