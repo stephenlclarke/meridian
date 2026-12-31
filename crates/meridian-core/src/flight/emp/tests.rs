@@ -1342,7 +1342,7 @@ fn disabled_native_target_with_fit(
             assert_eq!(w.snapshot().speed, 0.0);
             assert!(native_facing_budget(&w, target).is_some());
             assert!(
-                w.traffic.receipt_count() < crate::traffic::MAX_TRAFFIC_SHOTS - 7,
+                w.current_budgets().is_ok() && w.traffic.receipt_count() > 0,
                 "retain real ordinary proof capacity for preparation and fatal command"
             );
             return (w, target);

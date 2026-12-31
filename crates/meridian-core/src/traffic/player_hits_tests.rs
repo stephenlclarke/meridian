@@ -1,7 +1,7 @@
 //! Explicit component scenes; these fixtures are not public/native journey acceptance.
 use super::{
-    Arc, BeamSource, MAX_TRAFFIC_SHOTS, OriginalStationData, PlayerBeamInput, PlayerTarget,
-    RigidPose, State, StationMarkets, SystemId, TickContext, Vec3, add, pose, scale, sub, unit,
+    Arc, BeamSource, OriginalStationData, PlayerBeamInput, PlayerTarget, RigidPose, State,
+    StationMarkets, SystemId, TickContext, Vec3, add, pose, scale, sub, unit,
 };
 fn ok<T, E: core::fmt::Debug>(value: Result<T, E>) -> T {
     value.unwrap_or_else(|e| panic!("unexpected refusal: {e:?}"))
@@ -181,20 +181,40 @@ fn actual_peer_mesh_occludes_and_missing_peer_or_changed_contact_cannot_load() {
     assert!(bad.validate_player_hits(900, &data, None).is_err());
 }
 #[test]
-fn full_shared_beam_receipt_bound_refuses_npc_emission_without_spending_or_dropping() {
+fn npc_fire_crosses_compact_count_and_preserves_every_retained_hit() {
     let (mut state, _, data, player, target) = scene();
     fire(&mut state, &data, player, target, true);
     let hit = state.player_hits[0].clone();
-    state.player_hits = Arc::new(vec![hit; MAX_TRAFFIC_SHOTS]);
+    let short = usize::from(u16::MAX);
+    state.player_hits = Arc::new(vec![hit; short]);
     state.actors[1]
         .as_mut()
         .unwrap_or_else(|| panic!("pirate"))
         .resources
         .cooldown = 0;
-    let before = state.clone();
+    state.actors[1]
+        .as_mut()
+        .unwrap_or_else(|| panic!("pirate"))
+        .resources
+        .shots = u32::from(u16::MAX);
+    let before = state.actors[1]
+        .unwrap_or_else(|| panic!("pirate"))
+        .resources;
     fire(&mut state, &data, player, target, true);
-    assert_eq!(state, before);
-    assert_eq!(state.receipt_count(), 128);
+    assert_eq!(state.receipt_count(), short + 1);
+    let after = state.actors[1]
+        .unwrap_or_else(|| panic!("pirate"))
+        .resources;
+    assert_eq!(after.shots, before.shots + 1);
+    // Count-codec fixture only. Duplicated geometry is not an accepted career.
+    let mut w = crate::save::Writer::new();
+    state.encode(&mut w);
+    let mut r = crate::save::Reader::new(&w.bytes);
+    let restored = ok(State::decode(&mut r));
+    assert!(r.finished());
+    assert_eq!(restored.player_hits, state.player_hits);
+    assert_eq!(restored.actors, state.actors);
+    assert!(restored.validate_player_hits(900, &data, None).is_err());
 }
 #[test]
 fn actual_native_player_hit_admits_pirate_retaliation_without_claiming_player_cargo() {

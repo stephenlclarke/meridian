@@ -2,7 +2,7 @@
 use super::shield::{ShieldGrade, ShieldPools};
 use super::weapons::PulseResources;
 use super::{FireError, FlightMode, OrdinaryTarget, StepError, World};
-use crate::save::{MAX_SAVE_BYTES, Reader, SaveError, Writer};
+use crate::save::{Reader, SaveError, Writer};
 use std::{
     collections::{BTreeMap, BTreeSet},
     sync::Arc,
@@ -10,11 +10,11 @@ use std::{
 mod capacity;
 pub(super) use capacity::StepCapacity;
 const INVALID: SaveError = SaveError::InvalidState("player resource replay");
-// Nine encoded bytes per event, admitted against the existing whole-save budget.
-const MAX_EVENTS: usize = MAX_SAVE_BYTES / 9;
-// The event limit leaves this bit free. An extended count carries the
-// preserved prefix of earlier spends, before typed contact poses.
+// A compact count for short journals and a full-width count for long
+// engagements. Reserve the high bit for contact evidence as before.
+const MAX_EVENTS: usize = 1 << 20;
 const CONTACT_HISTORY: u16 = 1 << 15;
+const EXTENDED_COUNT: u16 = CONTACT_HISTORY - 1;
 // The original right Naval contact tag collided with the front Pulse tag.
 const RIGHT_NAVAL_CONTACT: u8 = 142;
 const ALIEN_DIRECTED: u8 = 152;
@@ -57,6 +57,8 @@ pub(super) struct State {
     events: Arc<Vec<Event>>,
     legacy_contact_events: usize,
     contact_history: bool,
+    #[cfg(test)]
+    pub(super) ordinary_padding: usize,
 }
 struct LaserSpend {
     utility: bool,
@@ -267,7 +269,12 @@ impl State {
         } else {
             0
         };
-        w.u16(self.events.len() as u16 | flag);
+        if self.events.len() >= usize::from(EXTENDED_COUNT) {
+            w.u16(EXTENDED_COUNT | flag);
+            w.u32(self.events.len() as u32);
+        } else {
+            w.u16(self.events.len() as u16 | flag);
+        }
         if self.contact_history {
             w.u16(self.legacy_contact_events as u16);
         }
@@ -340,6 +347,15 @@ impl State {
         } else {
             encoded_count
         });
+        let count = if count == usize::from(EXTENDED_COUNT) {
+            let extended = r.u32()? as usize;
+            if extended < count {
+                return Err(INVALID);
+            }
+            extended
+        } else {
+            count
+        };
         let mut legacy_contact_events = if contact_history {
             usize::from(r.u16()?)
         } else {
@@ -351,7 +367,7 @@ impl State {
         if count > MAX_EVENTS {
             return Err(INVALID);
         }
-        let mut events = Vec::with_capacity(count);
+        let mut events = Vec::with_capacity(count.min(1024));
         for index in 0..count {
             let clock = r.u64()?;
             let kind = match r.u8()? {
@@ -441,6 +457,8 @@ impl State {
             events: Arc::new(events),
             legacy_contact_events,
             contact_history,
+            #[cfg(test)]
+            ordinary_padding: 0,
         })
     }
     /// Recover a right Naval contact written with the old front Pulse tag.

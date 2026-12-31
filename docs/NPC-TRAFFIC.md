@@ -6,7 +6,7 @@ The [shipyard catalogue](FLEET-PROGRESSION.md) groups designs by mission. A ship
 
 For consecutive pulses between the same NPC ships on the same shield, the save keeps the first and latest contacts and a count of intervening hits. Both simulation clocks must advance at the exact firing interval. The game still checks each collision during flight. On load, it checks the retained contact geometry and uses the pulse times to validate energy, heat and damage. Player hits, missile evidence and wreck contacts retain their own records.
 
-Each pulse counts towards the 128-contact limit. If a new automatic shot would use the space needed to return and dock, the simulation discards that proposed tick and tries it once without automatic fire. The rejected shot spends no energy and does no damage.
+Traffic, damage and combat records have a separate allowance in the same atomic save. The former 128-contact limit no longer stops fire. The game extends the counters as the fight grows and checks the stored hits against the original geometry and resource costs on load.
 
 ## Local flights
 
@@ -14,7 +14,7 @@ Each pulse counts towards the 128-contact limit. If a new automatic shot would u
 | --- | --- | --- |
 | Trader | Peregrine Mk V, Okapi, Wisent, Tapir Shuttle or an eligible mission design | Buys a finite manifest and flies a local circuit. A sale needs physical station entry. |
 | Pirate | Peregrine Mk V, Jackal or an eligible raider | Pursues cargo, fires at exposed targets and retreats when badly damaged. |
-| Police | Kite Interceptor, with Sparrowhawk or Serval Fighter support after T03 | Responds to recorded attacks using normal movement, beam, damage and save rules. |
+| Police | Two Kite Interceptors for a player attack. T03 unlocks a Sparrowhawk or Serval Fighter on the wing. | Responds to recorded attacks using normal movement, beam, damage and save rules. |
 | Visitor | Miner, bounty hunter or civilian | Flies a separate route. Mining work and bounty settlement remain pending. |
 
 Alien and AI construct populations still require their own controllers. See [traffic sources](TRAFFIC-SOURCES.json) for the original role definitions.
@@ -23,9 +23,9 @@ Avenor and Renas can each admit one trader after 480 active ticks and one pirate
 
 ## Station defence
 
-An attack on a station or innocent traffic, or a recorded occupied-salvage crime, can send a Kite after the commander. Police respond to local pirate attacks when the commander is within 6 km of the station and the raider is within 10 km. An engagement outside the area can come into range later. A blocked exit delays launch. Course protection can suspend traffic.
+An attack on a station or innocent traffic, or a recorded occupied-salvage crime, can send two fighters after the commander. A pirate raid alone calls for one Kite unless the commander has unlocked reinforcements. Police respond to local pirate attacks when the commander is within 6 km of the station and the raider is within 10 km. An engagement outside the area can come into range later. A blocked exit delays launch. Course protection can suspend traffic.
 
-Police accelerate from rest inside the docking bay. Each fighter flies straight through the opening before it turns or fires. A reinforcement waits for space to launch. The fighters spread out, pursue the attacker and brake at combat range. They leave extra space around wrecks and when covering a civilian against a pirate. They need a clear shot within 6 km. A hit consumes energy and can damage shields or hull. Sightings alone never authorise fire. There is no automatic fine or kill award.
+Police accelerate from rest inside the docking bay. Each fighter flies straight through the opening before it turns or fires. A reinforcement waits for space to launch. The fighters split left and right. Each lines up its nose laser, fires when the path is clear, banks past the ship and turns for another run. They turn away from each other on crossing paths and fly wider passes around wrecks. A fighter protecting a civilian keeps its distance from the pirate. They need a clear shot within 6 km. A hit consumes energy and can damage shields or hull. Sightings alone never authorise fire. There is no automatic fine or kill award.
 
 World retains the hull selected at birth. The scanner, camera, collision and beam tests use the same identity and pose. New hulls use their native triangles and colours. The save keeps the original traffic layout until it needs extra slots, a new hull or the third station clock. Continue restores the patrol and its damage records.
 
@@ -45,7 +45,7 @@ Birth and completed-sale world ticks retain flow prefixes. T04 stock validation 
 
 Pirates pursue actual live cargo carriers, flee at less than one-quarter hull energy and never derive contact from an AI intent or UI target. Civilian flight reacts to actual recorded aggression. NPCs have explicitly generated standard front Pulse stock and their own SH025 energy/shields/heat/cooldown. The reference capacities are 380 energy and 300 per shield, with 4.2/1.8 recharge per second. Actual fire spends one energy/ten heat, requires opening heat at most 230 and 18 ticks between discharges. A Pulse hit deals 15 units through the actual struck facing before hull energy. These are project simulation units, not asserted SI calibration or newly qualified mass properties.
 
-Each actor’s native mesh supplies first-contact rays. Station, player, peers and current missile/celestial occlusion can suppress an NPC shot. A shot is retained only after its actual surface query succeeds, with typed source/victim IDs, world/local ticks, origin, direction, struck pose, point and facing. Shield absorption, energy spending/recharge, heat/cooling and overkill conserve against the bounded hit history. Up to 128 beam receipts are retained; proof is not dropped or rewritten. Automatic NPC fire stops at that bound, and a new player NPC hit refuses before a discharge when no receipt can be retained.
+Each actor’s native mesh supplies first-contact rays. Station, player, peers and current missile/celestial occlusion can suppress an NPC shot. A shot is retained only after its actual surface query succeeds, with typed source/victim IDs, world/local ticks, origin, direction, struck pose, point and facing. Shield absorption, energy spending/recharge, heat/cooling and overkill conserve against the bounded hit history. Multiple fighters may hit on the same tick. A second contact from the same attacker on that tick is invalid.
 
 The player's real fitted front Pulse can hit the actual nearest NPC surface through the existing World first-contact/resource path. Its actual item/emission is bound before candidate NPC damage commits with the discharge. Stale, paused, invalid-input and failed admission paths preserve live bytes. Active T02 NPC firing is explicitly refused until its ordinary-actor incident receipt is integrated; NPCs are never relabelled as a station to fabricate that proof.
 

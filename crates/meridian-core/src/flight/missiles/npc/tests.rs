@@ -404,14 +404,14 @@ fn draft14_and_public13_both_refuse_on_current_reader() {
 }
 
 #[test]
-fn full_combined_proof_budget_refuses_another_native_contact_before_mutating_traffic() {
+fn full_missile_record_refuses_another_native_contact_before_mutating_traffic() {
     // Capacity-negative component fixture: duplicate an actual receipt only to fill the
     // collection. This is deliberately not a loadable or accepted gameplay history.
     let mut w = impacted();
     let origin = w.traffic.missile_hits()[0].origin;
     w.traffic.corrupt_missile_hits(|hits| {
         let h = hits[0];
-        hits.resize(crate::traffic::MAX_TRAFFIC_SHOTS, h);
+        hits.resize(crate::traffic::MAX_MISSILE_HITS, h);
     });
     let actor = trader(&w);
     let scene = w.traffic.missile_scene(

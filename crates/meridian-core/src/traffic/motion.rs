@@ -12,7 +12,7 @@ impl State {
         context: TickContext<'_>,
         markets: &StationMarkets,
     ) -> Result<(Self, StationMarkets), TrafficError> {
-        self.prepare_local_step(context, markets, &crate::FleetAccess::starting, false, true)
+        self.prepare_local_step(context, markets, &crate::FleetAccess::starting, false)
     }
     pub(crate) fn prepare_local_step(
         &self,
@@ -20,7 +20,6 @@ impl State {
         markets: &StationMarkets,
         access: &dyn Fn() -> crate::FleetAccess,
         external_offence: bool,
-        allow_npc_fire: bool,
     ) -> Result<(Self, StationMarkets), TrafficError> {
         let TickContext {
             system,
@@ -74,16 +73,14 @@ impl State {
         {
             State::finish_trade(actor, &mut market, world_tick)?;
         }
-        if allow_npc_fire {
-            next.fire_npc_beams(
-                system,
-                data,
-                context.player_after,
-                world_tick,
-                beam_clear,
-                (context.player_target, response),
-            )?;
-        }
+        next.fire_npc_beams(
+            system,
+            data,
+            context.player_after,
+            world_tick,
+            beam_clear,
+            (context.player_target, response),
+        )?;
         Ok((next, market))
     }
 }
@@ -243,6 +240,32 @@ fn move_actor(
     }
     Ok(actor)
 }
+// Use the radial velocity to distinguish the outward leg from the next
+// approach. Position and heading already survive Continue.
+fn strafe(actor: Actor, centre: Vec3, aim: Vec3, lead: bool, wreck: bool) -> (Vec3, f64) {
+    let to_ship = sub(centre, actor.position);
+    let distance = to_ship.x.hypot(to_ship.z);
+    let bearing = to_ship.x.atan2(to_ship.z);
+    let forward = actor.pose().orientation.z;
+    let wing = if lead { 1.0 } else { -1.0 };
+    let (break_range, turnaround) = match (wreck, lead) {
+        (true, true) => (1750.0, 2220.0),
+        (true, false) => (1960.0, 2500.0),
+        (false, true) => (320.0, 650.0),
+        (false, false) => (385.0, 760.0),
+    };
+    if distance < break_range {
+        // Bank past the hull, crossing the beam on opposite sides.
+        let escape = pose(actor.position, bearing + wing * 2.1).orientation.z;
+        return (add(actor.position, scale(escape, 500.0)), 8.0);
+    }
+    if distance < turnaround && forward.dot(to_ship) < 0.0 {
+        return (add(actor.position, scale(forward, 500.0)), 10.0);
+    }
+    // Align the actual forward laser with a visible point on the hull.
+    (aim, ((distance - break_range) / 65.0).clamp(11.0, 34.3))
+}
+
 fn movement_goal(
     actor: Actor,
     opening: &[Option<Actor>; MAX_TRAFFIC_ACTORS],
@@ -287,7 +310,11 @@ fn movement_goal(
             },
         )
     };
-    let yielding = if actor.resources.emp_disabled() || (actor.id.police() && missile_aggression) {
+    let yielding = if actor.resources.emp_disabled()
+        || (actor.id.police()
+            && missile_aggression
+            && player_after.position.z >= context.player_before.position.z)
+    {
         None
     } else {
         super::admission::yield_goal(actor, goal, context)
@@ -326,7 +353,8 @@ fn movement_goal(
         let depth = data.depth(actor.pose());
         let lead = actor.id.slot() == 3;
         let range = length(sub(goal, actor.position));
-        if (super::security::BAY_CLEAR..340.0).contains(&depth)
+        if actor.resource_clock.saturating_sub(actor.birth_clock) < 240
+            && (super::security::BAY_CLEAR..340.0).contains(&depth)
             && range > 600.0
             && goal.z > actor.position.z
         {
@@ -334,20 +362,37 @@ fn movement_goal(
             goal.z = data.port().center().z + 480.0;
             speed = 16.0;
         } else {
-            let wreck_nearby = opening.iter().flatten().any(|peer| {
-                peer.id.system == actor.id.system
-                    && peer.phase == NpcPhase::Destroyed
-                    && length(sub(peer.position, goal)) < 1500.0
-            });
-            // Leave a clear work area around a wreck. When covering a civilian,
-            // stay outside defensive EMP splash while following the raider.
-            let spacing = match (player_goal.is_some(), lead) {
-                (true, _) if wreck_nearby => 1500.0,
-                (true, true) => 320.0,
-                (true, false) => 500.0,
-                (false, true) => 3000.0,
-                (false, false) => 3500.0,
-            };
+            if let Some(centre) = player_goal {
+                // Allow room for the turn (at eight units the radius is 222 m).
+                // A return pass must not fly back into the station's hull.
+                if length(actor.position) < 540.0
+                    && actor.position.dot(actor.pose().orientation.z) < 0.0
+                {
+                    return Ok((scale(actor.position, 2.0), 8.0));
+                }
+                // Turn out of a crossing path before the swept collision guard
+                // stops both ships nose to nose. Include disabled hulls and wrecks.
+                for peer in opening
+                    .iter()
+                    .flatten()
+                    .filter(|p| p.id != actor.id && p.id.system == actor.id.system && p.solid())
+                {
+                    let away = sub(actor.position, peer.position);
+                    let gap = length(away) - actor.id.radius(data) - peer.id.radius(data);
+                    if gap < 95.0 {
+                        return Ok((add(actor.position, away), 8.0));
+                    }
+                }
+                // Leave a clear salvage area around a recent wreck.
+                let wreck = opening.iter().flatten().any(|p| {
+                    p.id.system == actor.id.system
+                        && p.phase == NpcPhase::Destroyed
+                        && length(sub(p.position, centre)) < 1500.0
+                });
+                return Ok(strafe(actor, centre, goal, lead, wreck));
+            }
+            // When covering a civilian, stay outside defensive EMP splash.
+            let spacing = if lead { 3000.0 } else { 3500.0 };
             // Brake within the remaining gap, easing off over the final 1.5 seconds.
             let gap = (range - spacing).max(0.0);
             speed = (2.0 * 9.1 * gap / 18.0)
@@ -357,6 +402,22 @@ fn movement_goal(
         }
     }
     Ok((goal, speed))
+}
+// A blocked patrol can still bank out. Reverting both headings as well
+// as their translations would trap a pair nose to nose indefinitely.
+fn blocked_translation(old: Actor, mut new: Actor, data: &super::OriginalStationData) -> Actor {
+    new.phase = old.phase;
+    new.berth = old.berth;
+    new.position = old.position;
+    new.speed = 0.0;
+    if !old.id.police()
+        || !old.id.geometry(data).is_some_and(|hull| {
+            hull.motion_clear(old.pose(), new.pose(), wrapped_yaw(new.yaw - old.yaw).abs())
+        })
+    {
+        new.yaw = old.yaw;
+    }
+    new
 }
 fn resolve_peer_paths(
     opening: &[Option<Actor>; MAX_TRAFFIC_ACTORS],
@@ -381,20 +442,8 @@ fn resolve_peer_paths(
                     Vec3::new(0.0, 0.0, 0.0),
                 ) <= oa.id.radius(data) + ob.id.radius(data) + 1.0
             {
-                let mut na = na;
-                let mut nb = nb;
-                na.phase = oa.phase;
-                na.berth = oa.berth;
-                na.position = oa.position;
-                na.yaw = oa.yaw;
-                na.speed = 0.0;
-                nb.phase = ob.phase;
-                nb.berth = ob.berth;
-                nb.position = ob.position;
-                nb.yaw = ob.yaw;
-                nb.speed = 0.0;
-                actors[a] = Some(na);
-                actors[b] = Some(nb);
+                actors[a] = Some(blocked_translation(oa, na, data));
+                actors[b] = Some(blocked_translation(ob, nb, data));
             }
         }
     }

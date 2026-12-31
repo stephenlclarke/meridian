@@ -28,9 +28,10 @@ use crate::station_services::{CommodityId, MarketSite, StationMarkets};
 use std::sync::Arc;
 
 pub const MAX_TRAFFIC_ACTORS: usize = 13;
-pub const MAX_TRAFFIC_SHOTS: usize = 128;
+pub(crate) const MAX_MISSILE_HITS: usize = u16::MAX as usize;
 const CAPITAL: u32 = 120_000;
 const PIRATE_RETREAT_ENERGY: u16 = 9500;
+// Original content fingerprint. Save budgets are enforced by the codec.
 pub(crate) const CONTENT_RULES:&[u8]=b"local-traffic-v4;SH025-trader-pirate;no-SH031-substitution;finite-capital120000;manifest-native1to12;local-birth480-pirate900;2systems2actors;maxshots128;pulse15-energy1-heat10-cool18;SH025-energy380-shield300;speed34.3-accel9.1-yaw.65;NPC-bank-and-player-custody-separate;historical-flow-world-ticks;waypoints-3500-2400x9000-0x9000-0x3500-doorMinus300;final-align;native-entry-before-after-receipt;no-respawn;npc-player-native-contact;exact-resource-events;source-resource-clock;npc-missile-native16000;combined-128beam-player-missile-proof;one-player-resource-replay;step-missiles-before-npc;local-world-phase-sequence;native-triangle-aim;station-approach-right-of-way;physical-lateral-yield1200;distinct-EMP-electrical-no-hull-damage;separate128EMP-receipts;disabled-coast-preserve-cargo-crew;";
 const INVALID: SaveError = SaveError::InvalidState("traffic identity, resources or finite custody");
 const SH025_ID: &str = "SH025";
@@ -205,7 +206,7 @@ pub struct TrafficSnapshot {
     pub actors: Vec<NpcSnapshot>,
     pub last_beam: Option<TrafficBeam>,
     pub last_player_hit: Option<NpcPlayerHit>,
-    pub verified_crimes: u16,
+    pub verified_crimes: u32,
     pub police_required_hull: Option<&'static str>,
     pub populations: [PopulationScope; 7],
 }
@@ -229,8 +230,8 @@ struct Resources {
     rear: u16,
     heat: u16,
     cooldown: u8,
-    shots: u16,
-    incoming: u16,
+    shots: u32,
+    incoming: u32,
     incoming_missiles: u16,
     energy_regen: u64,
     front_regen: u64,
@@ -415,7 +416,7 @@ impl State {
                     .missile_hits
                     .iter()
                     .filter(|h| h.victim.slot() == 1)
-                    .count()) as u16,
+                    .count()) as u32,
             police_required_hull: self
                 .actors
                 .iter()

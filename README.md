@@ -55,7 +55,7 @@ The current desktop source opens **Commander details** on startup. An empty slot
 
 H or ? opens a dismissible help popup for the current screen, including station details and transaction reviews. Every station popup lists 1 Galaxy, 2 System, 3 Showroom, 4 Market, 5 Equipment, Tab/Shift+Tab and Escape/back. Escape, H or ? closes help and retains the screen, selection, search and review. Help pauses the game. During galaxy text search, H remains a typed letter and ? opens help.
 
-Press **3** at a berth to inspect the nine starting designs. Saved mission acceptances expand the [Showroom fleet](docs/FLEET-PROGRESSION.md). Station police fly the Kite Interceptor.
+Press **3** at a berth to inspect the nine starting designs. Saved mission acceptances expand the [Showroom fleet](docs/FLEET-PROGRESSION.md). If you attack a station or a trader, [station police](docs/NPC-TRAFFIC.md#station-defence) launch in pairs and fire on each clear pass.
 
 ### Controls
 
@@ -63,7 +63,7 @@ These controls describe the current source build. In a downloaded preview, press
 
 #### Help and saves
 
-One [commander save](docs/WORLD-SAVE-CONTINUE.md) keeps your ship, credits, cargo and mission progress together. Each mission has its own storage allowance. Before v1.0.0, a new build may require a fresh commander.
+One [commander save](docs/WORLD-SAVE-CONTINUE.md) keeps your ship, credits, cargo and mission progress together. Each mission and the combat history have separate storage allowances. Before v1.0.0, a new build may require a fresh commander.
 
 | Key | Action |
 | --- | --- |

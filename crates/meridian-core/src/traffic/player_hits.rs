@@ -52,9 +52,6 @@ impl State {
             + self.player_hits.len()
             + self.missile_hits.len()
     }
-    pub(crate) fn added_beams_since(&self, old: &Self) -> bool {
-        self.shots.last() != old.shots.last() || self.player_hits.len() > old.player_hits.len()
-    }
     pub(crate) fn proof_grows_from(&self, old: &Self) -> bool {
         (self.extended_encoding() && !old.extended_encoding())
             || self.shots.len() > old.shots.len()
@@ -190,9 +187,15 @@ impl State {
     ) -> Result<(), SaveError> {
         let mut prior_world = 0;
         let mut prior_physical = 0;
+        let mut last_emission = [None; MAX_TRAFFIC_ACTORS];
         for hit in self.player_hits.iter() {
             let data = scene.player_geometry_at(hit.visit, issue_berth);
             let index = self.actor_index(hit.attacker).ok_or(INVALID)?;
+            // Several fighters can hit on one tick, but a given laser can
+            // contribute only one physical contact on that tick.
+            if last_emission[index].replace(hit.world_tick) == Some(hit.world_tick) {
+                return Err(INVALID);
+            }
             let actor = self.actors[index].ok_or(INVALID)?;
             let si = system_index(hit.attacker.system).ok_or(INVALID)?;
             let ray = hit.source_pose;

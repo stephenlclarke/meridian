@@ -13,9 +13,15 @@ pub const MAX_SOLAR_HISTORY_BYTES: usize = 8 * 1024 * 1024;
 pub const MAX_ESCORT_HISTORY_BYTES: usize = 6 * (120 * 59 + 1) + 8 + 4;
 /// Two G11 meters of up to 256 segments each, contacts, loan and settlement.
 pub const MAX_ISOLATION_BYTES: usize = 32_800;
+/// Bound untrusted files before allocation. Combat has its own allowance so
+/// a long engagement cannot take the commander's return or mission space.
+pub const MAX_COMBAT_HISTORY_BYTES: usize = 128 * 1024 * 1024;
 /// The save budgets are independent. Unused history cannot enlarge the base.
-pub const MAX_SAVE_FILE_BYTES: usize =
-    MAX_SAVE_BYTES + MAX_SOLAR_HISTORY_BYTES + MAX_ESCORT_HISTORY_BYTES + MAX_MISSION_HISTORY_BYTES;
+pub const MAX_SAVE_FILE_BYTES: usize = MAX_SAVE_BYTES
+    + MAX_SOLAR_HISTORY_BYTES
+    + MAX_ESCORT_HISTORY_BYTES
+    + MAX_MISSION_HISTORY_BYTES
+    + MAX_COMBAT_HISTORY_BYTES;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {

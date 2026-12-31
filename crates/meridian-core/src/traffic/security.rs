@@ -132,6 +132,11 @@ impl State {
         let Some(id) = NpcId::pick(self.seed, system, slot, &access()) else {
             return Ok(response);
         };
+        // A second baseline Kite answers an attack by the commander. Normal
+        // pirate defence retains the earned reinforcement requirement.
+        if slot == 4 && !response.player && id.hull() == "SH031" {
+            return Ok(response);
+        }
         let data = id
             .geometry(context.data)
             .ok_or(TrafficError::InvalidState)?;

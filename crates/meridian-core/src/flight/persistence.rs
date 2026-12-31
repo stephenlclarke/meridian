@@ -9,9 +9,9 @@ use super::{
 };
 use crate::freight::g02::SavedDomainSummary;
 use crate::save::{
-    MAX_ESCORT_HISTORY_BYTES, MAX_MISSION_HISTORY_BYTES, MAX_SAVE_BYTES, MAX_SAVE_FILE_BYTES,
-    MAX_SOLAR_HISTORY_BYTES, Mission, MissionBudget, Reader, SAVE_VERSION, SaveError, Writer,
-    checksum,
+    MAX_COMBAT_HISTORY_BYTES, MAX_ESCORT_HISTORY_BYTES, MAX_MISSION_HISTORY_BYTES, MAX_SAVE_BYTES,
+    MAX_SAVE_FILE_BYTES, MAX_SOLAR_HISTORY_BYTES, Mission, MissionBudget, Reader, SAVE_VERSION,
+    SaveError, Writer, checksum,
 };
 use crate::station_services::{SavedServiceSummary, StationMarkets};
 
@@ -451,7 +451,7 @@ fn decode_saved_layout(
     } else {
         (body.len(), body.len())
     };
-    if base_end + 8 > MAX_SAVE_BYTES + MAX_MISSION_HISTORY_BYTES {
+    if base_end + 8 > MAX_SAVE_BYTES + MAX_MISSION_HISTORY_BYTES + MAX_COMBAT_HISTORY_BYTES {
         return Err(SaveError::TooLarge);
     }
     Ok(SavedLayout {
@@ -975,15 +975,25 @@ impl World {
             });
             w.option(practice.as_ref(), |w, practice| practice.encode(w));
         });
+        let combat_start = w.bytes.len();
         self.combat.encode(&mut w);
+        let incident_bytes = w.bytes.len() - combat_start;
         w.mission(Mission::Practice, |w| {
             w.option(practice.and_then(|p| p.ordinary_hit).as_ref(), |w, hit| {
                 hit.encode(w)
             })
         });
         self.pulse.encode_save(&mut w);
+        let history_start = w.bytes.len();
         self.traffic.encode(&mut w);
         self.damage.encode(&mut w);
+        let combat_bytes = incident_bytes + (w.bytes.len() - history_start);
+        if combat_bytes > MAX_COMBAT_HISTORY_BYTES {
+            return Err(SaveError::TooLarge);
+        }
+        #[cfg(test)]
+        w.bytes
+            .resize(w.bytes.len() + self.damage.ordinary_padding, 0);
         self.mining.encode(&mut w);
         self.jump_journal.encode(&mut w);
         self.outer.encode(&mut w);
@@ -996,6 +1006,7 @@ impl World {
             .bytes
             .len()
             .checked_sub(w.missions.encoded_bytes()?)
+            .and_then(|n| n.checked_sub(combat_bytes))
             .ok_or(SaveError::InvalidEncoding)?
             + 8
             + self.pending_arrival_reserve(self.navigation, &self.ecm);

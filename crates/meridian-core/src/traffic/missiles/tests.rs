@@ -98,15 +98,15 @@ fn native_scene_codec_retains_exact_stage_identity_pose_and_all_actors() {
     assert!(state.validate_missile_scene(&tilted, 900, &data).is_err());
 }
 #[test]
-fn proof_budget_counts_distinct_missile_hits_without_raising_or_truncating_128() {
-    assert_eq!(MAX_TRAFFIC_SHOTS, 128);
+fn proof_budget_counts_distinct_missile_hits_without_truncating() {
+    assert_eq!(MAX_MISSILE_HITS, usize::from(u16::MAX));
     assert_eq!(crate::save::MAX_SAVE_BYTES, 65536);
     let (state, _) = born();
     assert_eq!(
         state.combat_proof_count(),
         state.shots.len() + state.missile_hits.len()
     );
-    // A corrupt over-budget collection is refused by the decoder before any candidate publication.
+    // A truncated collection is refused by the decoder before any candidate publication.
     let mut w = Writer::new();
     w.u8(2);
     w.u64(12001);
@@ -116,6 +116,7 @@ fn proof_budget_counts_distinct_missile_hits_without_raising_or_truncating_128()
     for _ in 0..MAX_TRAFFIC_ACTORS {
         w.bool(false);
     }
-    w.u16(129);
+    w.u16(0);
+    w.u16(1); // one truncated player hit
     assert!(State::decode(&mut Reader::new(&w.bytes)).is_err());
 }

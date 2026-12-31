@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "patrol-strafing",
+  "undoBefore": [
+    "mission-save-budgets"
+  ],
+  "undoAfter": [],
+  "kind": "inverse",
+  "manifest": "integration/patrol-strafing/PROTECTED-CORE-INVERSE.json",
+  "base": "d0fc61a7708e600dc392cdf9b93a2a6510484085",
+  "sha256": "00b19017b421b4988fbad8da5129261e994d336ab418fa72220507b83f30f5ae",
+  "label": "Station patrol attack runs and independent combat records"
+}

@@ -1,4 +1,4 @@
-//! Combined public histories, not synthetic journal padding or substituted contact receipts.
+//! Combined public histories. One separate negative control fills ordinary storage.
 use super::super::{
     FlightMode, MissileContact, MissileOrigin, ProjectileId, ProjectileSnapshot, StepError, Vec3,
     World, add, length, scale, sub, unit,
@@ -369,46 +369,51 @@ fn mixed_real_npc_pulse_owned_missiles_player_pulse_and_berth_replay_cold_once()
     assert_eq!(after.credits_tenths(), cash);
 }
 #[test]
-fn genuinely_earned_near_full_journal_refuses_next_growing_missile_scene_atomically() {
+fn long_laser_history_allows_missile_motion_and_real_ordinary_overflow_is_atomic() {
     let mut world = ok(World::new_commander(12005));
     consent(&mut world);
     launch(&mut world);
     stop(&mut world);
     aim_at(&mut world, Vec3::new(0.0, 0.0, 20000.0));
-    for _ in 0..(crate::save::MAX_SAVE_BYTES / 9) {
-        let bytes = ok(world.save_bytes());
-        if bytes.len() > crate::save::MAX_SAVE_BYTES - 2048 {
-            // This is a cold continuation of an entirely public-command history.
-            let mut trial = ok(World::from_save_bytes(&bytes));
-            let beacon = trial
-                .practice_snapshot()
-                .and_then(|p| p.beacons)
-                .unwrap_or_else(|| panic!("beacons"))[0];
-            aim_at(&mut trial, beacon.pose.position);
-            let tick = trial.snapshot().tick;
-            ok(trial.request_missile_lock(Some(beacon.id), tick));
-            ok(trial.request_missile_arm(true, tick));
-            let origin = ok(trial.request_fire_missile(tick));
-            let before = ok(trial.save_bytes());
-            let result = trial.step(FlightInput::default());
-            if matches!(result, Err(StepError::TickOverflow)) {
-                assert_eq!(ok(trial.save_bytes()), before);
-                assert_eq!(trial.snapshot().tick, tick);
-                assert!(
-                    trial
-                        .missile_projectiles()
-                        .any(|p| p.origin == origin && p.age_ticks == 0)
-                );
-                same_cold(&trial);
-                return;
-            }
-            ok(result);
-        }
+    for _ in 0..=crate::save::MAX_SAVE_BYTES / 9 {
         let tick = world.snapshot().tick;
         ok(world.request_fire_front_pulse(tick));
         step(&mut world, 50);
     }
-    panic!(
-        "valid public journal never reached a launch-admitted, motion-refused whole-save boundary"
+    let bytes = ok(world.save_bytes());
+    assert!(bytes.len() > crate::save::MAX_SAVE_BYTES);
+    let mut trial = ok(World::from_save_bytes(&bytes));
+    let beacon = trial
+        .practice_snapshot()
+        .and_then(|p| p.beacons)
+        .unwrap_or_else(|| panic!("beacons"))[0];
+    aim_at(&mut trial, beacon.pose.position);
+    let tick = trial.snapshot().tick;
+    ok(trial.request_missile_lock(Some(beacon.id), tick));
+    ok(trial.request_missile_arm(true, tick));
+    let origin = ok(trial.request_fire_missile(tick));
+    let mut limited = same_cold(&trial);
+    ok(trial.step(FlightInput::default()));
+    assert!(
+        trial
+            .missile_projectiles()
+            .any(|p| p.origin == origin && p.age_ticks == 1)
+    );
+    same_cold(&trial);
+
+    // Saturate only ordinary storage to check a rejected scene never leaves
+    // a partial projectile movement. The long laser history remains intact.
+    crate::flight::damage::tests::pad_shared_record(&mut limited, 0);
+    let before = ok(limited.unchecked_test_save());
+    assert_eq!(
+        limited.step(FlightInput::default()),
+        Err(StepError::TickOverflow)
+    );
+    assert_eq!(ok(limited.unchecked_test_save()), before);
+    assert_eq!(limited.snapshot().tick, tick);
+    assert!(
+        limited
+            .missile_projectiles()
+            .any(|p| p.origin == origin && p.age_ticks == 0)
     );
 }

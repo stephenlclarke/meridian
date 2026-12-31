@@ -126,6 +126,58 @@ fn station_police_accelerate_through_the_bay_before_turning_and_closing() {
 }
 
 #[test]
+fn fresh_commander_faces_two_kites_firing_on_repeated_passes() {
+    let mut world = new_flight(1402);
+    assert!(matches!(
+        shoot(&mut world).contact,
+        PulseContact::StationBlocked { .. }
+    ));
+    let mut passes = [0; 2];
+    let mut closing = [true; 2];
+    let mut fired = [false; 2];
+    let mut sides = [0u8; 2];
+    for tick in 1..=2500 {
+        step(&mut world, 1);
+        let scene = world.traffic_snapshot().unwrap();
+        for actor in scene
+            .actors
+            .iter()
+            .filter(|a| a.population == crate::traffic::Population::Police)
+        {
+            assert_eq!(actor.hull_id, "SH031");
+            let i = usize::from(actor.id.serial() - 3);
+            let p = actor.pose.position;
+            let dz = p.z - f64::from(world.snapshot().position[2]);
+            let range = p.x.hypot(dz);
+            if scene.last_player_hit.as_ref().is_some_and(|hit| {
+                hit.attacker == actor.id && hit.world_tick == world.snapshot().tick
+            }) {
+                fired[i] = true;
+            }
+            if range > 600.0 && !closing[i] {
+                closing[i] = true;
+                fired[i] = false;
+            } else if range < 300.0 && closing[i] {
+                assert!(
+                    fired[i],
+                    "Kite {i} failed to fire on pass {} at {tick}",
+                    passes[i]
+                );
+                assert!(actor.speed_units > 0.0);
+                sides[i] |= if dz < 0.0 { 1 } else { 2 };
+                passes[i] += 1;
+                closing[i] = false;
+            }
+        }
+        if tick == 500 {
+            world = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
+        }
+    }
+    assert_eq!(sides, [3, 3]);
+    assert!(passes.iter().all(|n| *n >= 3), "{passes:?}");
+}
+
+#[test]
 fn defensive_acceptance_adds_one_reinforcement_and_the_pair_survives_reload() {
     let mut w = World::new_commander(1401).unwrap();
     let tick = w.snapshot().tick;
@@ -905,7 +957,7 @@ fn missile_station_reducer_and_codec_keep_three_independent_attack_windows() {
 }
 
 #[test]
-fn patrol_at_save_capacity_keeps_flying_without_publishing_partial_hits() {
+fn patrol_keeps_firing_across_old_save_and_receipt_limits() {
     let mut w = World::new_commander(1402).unwrap();
     for act in [
         crate::XyzzyAction::Enter,
@@ -926,47 +978,44 @@ fn patrol_at_save_capacity_keeps_flying_without_publishing_partial_hits() {
             .contact,
         PulseContact::StationBlocked { .. }
     ));
-    for _ in 0..10_800 {
+    for _ in 0..60_000 {
         w.step(FlightInput::default()).unwrap();
+        if w.traffic.player_hits().len() >= 132 {
+            break;
+        }
     }
-    let hits = w.traffic.receipt_count();
-    let remaining = crate::save::MAX_SAVE_BYTES - w.encoded_current_size().unwrap();
-    let reserve = super::super::warrant::RETURN_SAVE_HEADROOM;
+    let hits = w.traffic.player_hits().len();
+    let before = w.save_bytes().unwrap();
     assert!(
-        (100..crate::traffic::MAX_TRAFFIC_SHOTS).contains(&hits),
-        "{hits}"
+        hits >= 132 && before.len() > crate::save::MAX_SAVE_BYTES,
+        "{hits} hits, {} bytes",
+        before.len()
     );
-    assert!(
-        (reserve..reserve + 500).contains(&remaining),
-        "{remaining} remaining"
-    );
-    let tick = w.snapshot().tick;
-    let mut resumed = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();
-    for _ in 0..240 {
-        resumed.step(FlightInput::default()).unwrap();
+    let mut resumed = World::from_save_bytes(&before).unwrap();
+    assert_eq!(resumed.traffic, w.traffic);
+    assert_eq!(resumed.damage, w.damage);
+    let tick = resumed.snapshot().tick;
+    for _ in 0..900 {
+        resumed.step(Default::default()).unwrap();
     }
-    assert_eq!(resumed.snapshot().tick, tick + 240);
-    assert_eq!(resumed.traffic.receipt_count(), hits);
+    assert_eq!(resumed.snapshot().tick, tick + 900);
+    assert!(resumed.traffic.player_hits().len() > hits);
+    aim_at(&mut resumed, Vec3::new(0.0, 0.0, 5000.0));
+    let emissions = resumed.combat.emissions;
+    for _ in 0..60 {
+        step(&mut resumed, 90);
+        resumed
+            .request_fire_front_laser(resumed.snapshot().tick)
+            .unwrap();
+    }
+    assert_eq!(resumed.combat.emissions, emissions + 60);
     let restored = World::from_save_bytes(&resumed.save_bytes().unwrap()).unwrap();
     assert_eq!(restored.traffic, resumed.traffic);
     assert_eq!(restored.damage, resumed.damage);
-    aim_at(&mut resumed, Vec3::new(0.0, 0.0, 5000.0));
-    let mut refused = false;
-    for _ in 0..60 {
-        step(&mut resumed, 90);
-        let before = resumed.save_bytes().unwrap();
-        match resumed.request_fire_front_laser(resumed.snapshot().tick) {
-            Ok(shot) => assert_eq!(shot.contact, PulseContact::Clear),
-            Err(FireError::SequenceExhausted) => {
-                assert_eq!(resumed.save_bytes().unwrap(), before);
-                refused = true;
-                break;
-            }
-            result => panic!("unexpected discharge {result:?}"),
-        }
-    }
-    assert!(refused);
-    assert!(resumed.encoded_current_size().unwrap() + reserve <= crate::save::MAX_SAVE_BYTES);
+    assert!(
+        resumed.encoded_current_size().unwrap() + super::super::warrant::RETURN_SAVE_HEADROOM
+            <= crate::save::MAX_SAVE_BYTES
+    );
     super::super::missiles::tests::dock(&mut resumed);
     let berthed = World::from_save_bytes(&resumed.save_bytes().unwrap()).unwrap();
     assert_eq!(berthed.snapshot().mode, FlightMode::Docked);
