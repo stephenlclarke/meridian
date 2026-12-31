@@ -79,20 +79,32 @@ impl State {
             }
             let response = self.response(a.id.system, a.born_world_tick, external(a.id.system));
             response.permits(a.id)
-        }) && self
+        }) && [SystemId::AVENOR, SystemId::RENAS, SystemId::LARERIA]
+            .into_iter()
+            .all(|system| self.police_fire_valid(system, external(system)))
+    }
+
+    // Authority persists once established. Test the first use against each
+    // target per system, not the entire incident history for every shot.
+    fn police_fire_valid(&self, system: SystemId, external: bool) -> bool {
+        let player = self
             .player_hits
             .iter()
-            .filter(|h| h.attacker.police())
-            .all(|h| {
-                self.response(h.attacker.system, h.world_tick, external(h.attacker.system))
-                    .player
+            .filter(|h| h.attacker.system == system && h.attacker.police())
+            .map(|h| h.world_tick)
+            .min();
+        let pirate = self
+            .shots
+            .iter()
+            .filter(|s| {
+                s.victim.system == system && matches!(s.source, BeamSource::Npc(id) if id.police())
             })
-            && self
-                .shots
-                .iter()
-                .filter(|s| matches!(s.source,BeamSource::Npc(id) if id.police()))
-                .all(|s| self.response(s.victim.system, s.world_tick, false).pirate)
+            .map(|s| s.world_tick)
+            .min();
+        player.is_none_or(|tick| external || self.response(system, tick, false).player)
+            && pirate.is_none_or(|tick| self.response(system, tick, false).pirate)
     }
+
     pub(super) fn dispatch(
         &mut self,
         context: &TickContext<'_>,

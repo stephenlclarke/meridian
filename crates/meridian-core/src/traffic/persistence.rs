@@ -549,7 +549,7 @@ impl State {
         }
         let hits = read_count(r)? as usize;
         let mut scene_bodies = 0;
-        let mut player_hits = Vec::with_capacity(hits.min(1024));
+        let mut player_hits = super::PlayerHits::default();
         for _ in 0..hits {
             let hit = NpcPlayerHit::decode(r, slots)?;
             scene_bodies += hit.peers.iter().flatten().count() + hit.missiles.len();
@@ -576,7 +576,7 @@ impl State {
             expanded_pulses,
             scene_bodies,
             shots: Arc::new(shots),
-            player_hits: Arc::new(player_hits),
+            player_hits,
             missile_hits: Arc::new(missile_hits),
             emp_events: Arc::new(emp_events),
         })

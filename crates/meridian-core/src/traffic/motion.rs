@@ -143,6 +143,7 @@ fn move_actor(
     let (goal, mut speed) = movement_goal(
         actor,
         &destinations,
+        opening,
         context,
         shots,
         missile_aggression,
@@ -271,6 +272,7 @@ fn strafe(actor: Actor, centre: Vec3, aim: Vec3, lead: bool, wreck: bool) -> (Ve
 
 fn movement_goal(
     actor: Actor,
+    destinations: &[Option<Actor>; MAX_TRAFFIC_ACTORS],
     opening: &[Option<Actor>; MAX_TRAFFIC_ACTORS],
     context: &TickContext<'_>,
     shots: &[TrafficBeam],
@@ -295,7 +297,7 @@ fn movement_goal(
             || {
                 intent(
                     actor,
-                    opening,
+                    destinations,
                     player_after.position,
                     shots,
                     missile_aggression,
@@ -335,7 +337,8 @@ fn movement_goal(
         let target_pose = if player_goal.is_some() {
             Some((player_after, data))
         } else {
-            target(actor, opening).and_then(|actor| Some((actor.pose(), actor.id.geometry(data)?)))
+            target(actor, destinations)
+                .and_then(|actor| Some((actor.pose(), actor.id.geometry(data)?)))
         };
         if let Some((target_pose, hull)) = target_pose
             && let Some(point) = hull
@@ -349,7 +352,7 @@ fn movement_goal(
         && !actor.resources.emp_disabled()
         && yielding.is_none()
         && actor.resources.energy >= super::PIRATE_RETREAT_ENERGY
-        && (player_goal.is_some() || target(actor, opening).is_some())
+        && (player_goal.is_some() || target(actor, destinations).is_some())
     {
         // Break off the axis only after clearing the port. Separate the two
         // attack lines so neither fighter sits behind the other or the trader.

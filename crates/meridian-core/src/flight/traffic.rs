@@ -49,7 +49,7 @@ impl World {
                 return Err(invalid);
             }
         }
-        for hit in self.traffic.player_hits() {
+        for hit in self.traffic.player_hits().iter() {
             self.missiles.validate_npc_beam_scene(&self.ecm, hit)?;
             let system = self
                 .navigation_catalogue

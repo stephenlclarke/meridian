@@ -28,6 +28,7 @@ use crate::station_services::{CommodityId, MarketSite, StationMarkets};
 use std::sync::Arc;
 
 pub const MAX_TRAFFIC_ACTORS: usize = 13;
+type PlayerHits = crate::chunk_log::ChunkLog<NpcPlayerHit, 32>;
 pub(crate) const MAX_MISSILE_HITS: usize = u16::MAX as usize;
 const CAPITAL: u32 = 120_000;
 const PIRATE_RETREAT_ENERGY: u16 = 9500;
@@ -358,7 +359,7 @@ pub(crate) struct State {
     expanded_pulses: usize,
     scene_bodies: usize,
     shots: Arc<Vec<TrafficBeam>>,
-    player_hits: Arc<Vec<NpcPlayerHit>>,
+    player_hits: PlayerHits,
     missile_hits: Arc<Vec<NpcMissileHit>>,
     emp_events: Arc<Vec<EmpResourceEvent>>,
 }
@@ -372,7 +373,7 @@ impl Default for State {
             expanded_pulses: 0,
             scene_bodies: 0,
             shots: Arc::new(Vec::new()),
-            player_hits: Arc::new(Vec::new()),
+            player_hits: PlayerHits::default(),
             missile_hits: Arc::new(Vec::new()),
             emp_events: Arc::new(Vec::new()),
         }

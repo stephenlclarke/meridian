@@ -177,7 +177,13 @@ fn pirate_hit_on_the_peregrine_survives_a_real_medusa_exchange_and_continue() {
     crate::flight::missiles::tests::issue_medusa_at_renas(&mut world);
     let loaded = cold(&world);
     assert_eq!(loaded.player_hull_kind(), crate::PlayerHullKind::Medusa);
-    assert!(loaded.traffic.player_hits().contains(&hit));
+    assert!(
+        loaded
+            .traffic
+            .player_hits()
+            .iter()
+            .any(|actual| actual == &hit)
+    );
 }
 #[test]
 fn sustained_actual_npc_pulses_reach_real_hull_energy_and_exact_cold_replay_rejects_extra_damage() {

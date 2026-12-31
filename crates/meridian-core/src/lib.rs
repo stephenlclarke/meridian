@@ -28,6 +28,7 @@ pub mod caracara_mk_ii;
 pub mod cavy_racer;
 pub mod celestial;
 pub mod chimango;
+mod chunk_log;
 pub mod condor;
 pub mod crow_prototype;
 pub mod docking;

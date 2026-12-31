@@ -12,6 +12,20 @@ pub(super) struct PlayerEmission<'a> {
     pub(super) beam_clear: &'a dyn Fn(Vec3, Vec3, f64) -> bool,
 }
 
+impl NpcPlayerHit {
+    pub(super) fn ordered_after(&self, prior: &Self) -> bool {
+        if self.world_tick != prior.world_tick {
+            return self.world_tick > prior.world_tick && self.physical_tick > prior.physical_tick;
+        }
+        self.physical_tick == prior.physical_tick
+            && self.visit == prior.visit
+            && self.player_hull == prior.player_hull
+            && self.attacker.system == prior.attacker.system
+            && self.local_tick == prior.local_tick
+            && self.player_pose == prior.player_pose
+            && self.missiles == prior.missiles
+    }
+}
 impl State {
     pub(super) fn validate_resource_replay(&self, actor: Actor) -> Result<(), SaveError> {
         let expected = self.resources_at(
@@ -28,7 +42,7 @@ impl State {
     pub(crate) fn beam_receipts(&self) -> &[TrafficBeam] {
         &self.shots
     }
-    pub(crate) fn player_hits(&self) -> &[NpcPlayerHit] {
+    pub(crate) fn player_hits(&self) -> &super::PlayerHits {
         &self.player_hits
     }
     pub(crate) fn bind_player_hit_scene(
@@ -40,7 +54,10 @@ impl State {
             return;
         }
         let missiles = Arc::new(missiles);
-        for hit in Arc::make_mut(&mut self.player_hits).iter_mut().skip(first) {
+        for index in first..self.player_hits.len() {
+            let Some(hit) = self.player_hits.get_mut(index) else {
+                break;
+            };
             self.scene_bodies = self.scene_bodies - hit.missiles.len() + missiles.len();
             hit.missiles = missiles.clone();
         }
@@ -175,7 +192,7 @@ impl State {
         actor.resources.fire()?;
         self.actors[index] = Some(actor);
         self.scene_bodies += hit.peers.iter().flatten().count();
-        Arc::make_mut(&mut self.player_hits).push(hit);
+        self.player_hits.push(hit);
         Ok(())
     }
     pub(super) fn validate_player_hits(
@@ -184,15 +201,14 @@ impl State {
         scene: &OriginalStationData,
         issue_berth: Option<u64>,
     ) -> Result<(), SaveError> {
-        let mut prior_world = 0;
-        let mut prior_physical = 0;
+        let mut previous = None;
         let mut last_emission = [None; MAX_TRAFFIC_ACTORS];
         for hit in self.player_hits.iter() {
             let data = scene.player_geometry_at(hit.visit, issue_berth);
             let index = self.actor_index(hit.attacker).ok_or(INVALID)?;
             // Several fighters can hit on one tick, but a given laser can
             // contribute only one physical contact on that tick.
-            if (hit.world_tick == prior_world) != (hit.physical_tick == prior_physical)
+            if previous.is_some_and(|prior| !hit.ordered_after(prior))
                 || last_emission[index].replace(hit.world_tick) == Some(hit.world_tick)
             {
                 return Err(INVALID);
@@ -205,9 +221,7 @@ impl State {
                 || hit.visit < 2
                 || hit.world_tick < actor.born_world_tick
                 || hit.world_tick > world_tick
-                || hit.world_tick < prior_world
                 || hit.physical_tick == 0
-                || hit.physical_tick < prior_physical
                 || hit.physical_tick > hit.world_tick
                 || hit.local_tick < actor.birth_clock
                 || hit.local_tick > self.clocks[si]
@@ -278,8 +292,7 @@ impl State {
                     return Err(INVALID);
                 }
             }
-            prior_world = hit.world_tick;
-            prior_physical = hit.physical_tick;
+            previous = Some(hit);
         }
         Ok(())
     }

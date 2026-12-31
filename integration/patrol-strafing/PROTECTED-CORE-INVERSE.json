@@ -613,12 +613,39 @@
     },
     "flight/traffic.rs": {
       "beforeSHA256": "463959fea9e9293ae8df925fab50c4e3acebd04622f530a666002fd9514f34bf",
-      "afterSHA256": "b9f8eca9488e30aa2b4e3799cba94292306a78f12beb42b1f9679760f93dbfb2",
+      "afterSHA256": "2f11c1e30ebb77fe71462fb2320d0e746c46834760b46c610a0a6e35cb7958a8",
       "hunks": [
         {
-          "offset": 5282,
+          "offset": 1969,
+          "before": "        for hit in self.traffic.player_hits() {\n",
+          "after": "        for hit in self.traffic.player_hits().iter() {\n"
+        },
+        {
+          "offset": 5289,
           "before": "            .saturating_add(self.occupied_salvage.crimes());\n",
           "after": "            .saturating_add(u32::from(self.occupied_salvage.crimes()));\n"
+        }
+      ]
+    },
+    "flight/traffic/tests.rs": {
+      "beforeSHA256": "d515033e4b5ae9e5ef92ff08760c68442e3a8105b7e9e154f6fef1f4454938cf",
+      "afterSHA256": "158b02c3164f8aa6a42d67e818317e6b51aeb0d04c41d942f441d814a5467206",
+      "hunks": [
+        {
+          "offset": 6562,
+          "before": "    assert!(loaded.traffic.player_hits().contains(&hit));\n",
+          "after": "    assert!(\n        loaded\n            .traffic\n            .player_hits()\n            .iter()\n            .any(|actual| actual == &hit)\n    );\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "683bcfd96013efd7a714775dc461bef8a55287aaad911e1d7da92303c4e640df",
+      "afterSHA256": "e74b17b93f666cda5e309b815c340affaf14ffd78c6b39161387bda251e38744",
+      "hunks": [
+        {
+          "offset": 665,
+          "before": "",
+          "after": "mod chunk_log;\n"
         }
       ]
     },
@@ -640,40 +667,50 @@
     },
     "traffic.rs": {
       "beforeSHA256": "d52957eefddb3b35257a7da64995dd55fdbf94843a1dc5f0f11b2890ba8df729",
-      "afterSHA256": "8cc134e296c0a490aab9eb83efde304c0efe8960f570649bed0da3f4776dc422",
+      "afterSHA256": "cd93e33d3465b032ee80bbb5f48aafee5567ce4580f038acd745f3ba98308355",
       "hunks": [
         {
           "offset": 974,
           "before": "pub const MAX_TRAFFIC_SHOTS: usize = 128;\n",
-          "after": "pub(crate) const MAX_MISSILE_HITS: usize = u16::MAX as usize;\n"
+          "after": "type PlayerHits = crate::chunk_log::ChunkLog<NpcPlayerHit, 32>;\npub(crate) const MAX_MISSILE_HITS: usize = u16::MAX as usize;\n"
         },
         {
-          "offset": 1107,
+          "offset": 1171,
           "before": "",
           "after": "// Original content fingerprint. Save budgets are enforced by the codec.\n"
         },
         {
-          "offset": 7004,
+          "offset": 7068,
           "before": "    pub verified_crimes: u16,\n",
           "after": "    pub verified_crimes: u32,\n"
         },
         {
-          "offset": 7635,
+          "offset": 7699,
           "before": "    shots: u16,\n    incoming: u16,\n",
           "after": "    shots: u32,\n    incoming: u32,\n"
         },
         {
-          "offset": 11308,
+          "offset": 11372,
           "before": "",
           "after": "    // Derived from the retained receipts, never trusted from the save.\n    expanded_pulses: usize,\n    scene_bodies: usize,\n"
         },
         {
-          "offset": 11799,
+          "offset": 11531,
+          "before": "    player_hits: Arc<Vec<NpcPlayerHit>>,\n",
+          "after": "    player_hits: PlayerHits,\n"
+        },
+        {
+          "offset": 11851,
           "before": "",
           "after": "            expanded_pulses: 0,\n            scene_bodies: 0,\n"
         },
         {
-          "offset": 13364,
+          "offset": 11953,
+          "before": "            player_hits: Arc::new(Vec::new()),\n",
+          "after": "            player_hits: PlayerHits::default(),\n"
+        },
+        {
+          "offset": 13417,
           "before": "                    .count()) as u16,\n",
           "after": "                    .count()) as u32,\n"
         }
@@ -764,35 +801,60 @@
     },
     "traffic/motion.rs": {
       "beforeSHA256": "7e89a8b6bc24609f6b7d0ead627664f53de8d7c62f9ca0d3feac91d4bf82b7c3",
-      "afterSHA256": "4585ee61f5210555cbc35d033963092e3cb187bc52d49b9177df3fdc161dcac3",
+      "afterSHA256": "4613d3869682d5db541e4ac75ec530425c0843354e2d02c5b2cc7393ee103349",
       "hunks": [
         {
-          "offset": 8105,
+          "offset": 4731,
+          "before": "",
+          "after": "        opening,\n"
+        },
+        {
+          "offset": 8122,
           "before": "",
           "after": "// Use the radial velocity to distinguish the outward leg from the next\n// approach. Position and heading already survive Continue.\nfn strafe(actor: Actor, centre: Vec3, aim: Vec3, lead: bool, wreck: bool) -> (Vec3, f64) {\n    let to_ship = sub(centre, actor.position);\n    let distance = to_ship.x.hypot(to_ship.z);\n    let bearing = to_ship.x.atan2(to_ship.z);\n    let forward = actor.pose().orientation.z;\n    let wing = if lead { 1.0 } else { -1.0 };\n    let (break_range, turnaround) = match (wreck, lead) {\n        (true, true) => (1750.0, 2220.0),\n        (true, false) => (1960.0, 2500.0),\n        (false, true) => (320.0, 650.0),\n        (false, false) => (385.0, 760.0),\n    };\n    if distance < break_range {\n        // Bank past the hull, crossing the beam on opposite sides.\n        let escape = pose(actor.position, bearing + wing * 2.1).orientation.z;\n        return (add(actor.position, scale(escape, 500.0)), 8.0);\n    }\n    if distance < turnaround && forward.dot(to_ship) < 0.0 {\n        return (add(actor.position, scale(forward, 500.0)), 10.0);\n    }\n    // Align the actual forward laser with a visible point on the hull.\n    (aim, ((distance - break_range) / 65.0).clamp(11.0, 34.3))\n}\n\n"
         },
         {
-          "offset": 10631,
+          "offset": 9368,
+          "before": "",
+          "after": "    destinations: &[Option<Actor>; MAX_TRAFFIC_ACTORS],\n"
+        },
+        {
+          "offset": 10241,
+          "before": "                    opening,\n",
+          "after": "                    destinations,\n"
+        },
+        {
+          "offset": 10709,
           "before": "    let yielding = if actor.resources.emp_disabled() || (actor.id.police() && missile_aggression) {\n",
           "after": "    let yielding = if actor.resources.emp_disabled()\n        || (actor.id.police()\n            && missile_aggression\n            && player_after.position.z >= context.player_before.position.z)\n    {\n"
         },
         {
-          "offset": 12314,
+          "offset": 11469,
+          "before": "            target(actor, opening).and_then(|actor| Some((actor.pose(), actor.id.geometry(data)?)))\n",
+          "after": "            target(actor, destinations)\n                .and_then(|actor| Some((actor.pose(), actor.id.geometry(data)?)))\n"
+        },
+        {
+          "offset": 12038,
+          "before": "        && (player_goal.is_some() || target(actor, opening).is_some())\n",
+          "after": "        && (player_goal.is_some() || target(actor, destinations).is_some())\n"
+        },
+        {
+          "offset": 12419,
           "before": "        if (super::security::BAY_CLEAR..340.0).contains(&depth)\n",
           "after": "        if actor.resource_clock.saturating_sub(actor.birth_clock) < 240\n            && (super::security::BAY_CLEAR..340.0).contains(&depth)\n"
         },
         {
-          "offset": 12686,
+          "offset": 12791,
           "before": "            let wreck_nearby = opening.iter().flatten().any(|peer| {\n                peer.id.system == actor.id.system\n                    && peer.phase == NpcPhase::Destroyed\n                    && length(sub(peer.position, goal)) < 1500.0\n            });\n            // Leave a clear work area around a wreck. When covering a civilian,\n            // stay outside defensive EMP splash while following the raider.\n            let spacing = match (player_goal.is_some(), lead) {\n                (true, _) if wreck_nearby => 1500.0,\n                (true, true) => 320.0,\n                (true, false) => 500.0,\n                (false, true) => 3000.0,\n                (false, false) => 3500.0,\n            };\n",
           "after": "            if let Some(centre) = player_goal {\n                // Allow room for the turn (at eight units the radius is 222 m).\n                // A return pass must not fly back into the station's hull.\n                if length(actor.position) < 540.0\n                    && actor.position.dot(actor.pose().orientation.z) < 0.0\n                {\n                    return Ok((scale(actor.position, 2.0), 8.0));\n                }\n                // Turn out of a crossing path before the swept collision guard\n                // stops both ships nose to nose. Include disabled hulls and wrecks.\n                for peer in opening\n                    .iter()\n                    .flatten()\n                    .filter(|p| p.id != actor.id && p.id.system == actor.id.system && p.solid())\n                {\n                    let away = sub(actor.position, peer.position);\n                    let gap = length(away) - actor.id.radius(data) - peer.id.radius(data);\n                    if gap < 95.0 {\n                        return Ok((add(actor.position, away), 8.0));\n                    }\n                }\n                // Leave a clear salvage area around a recent wreck.\n                let wreck = opening.iter().flatten().any(|p| {\n                    p.id.system == actor.id.system\n                        && p.phase == NpcPhase::Destroyed\n                        && length(sub(p.position, centre)) < 1500.0\n                });\n                return Ok(strafe(actor, centre, goal, lead, wreck));\n            }\n            // When covering a civilian, stay outside defensive EMP splash.\n            let spacing = if lead { 3000.0 } else { 3500.0 };\n"
         },
         {
-          "offset": 14659,
+          "offset": 14764,
           "before": "",
           "after": "}\n// A blocked patrol can still bank out. Reverting both headings as well\n// as their translations would trap a pair nose to nose indefinitely.\nfn blocked_translation(old: Actor, mut new: Actor, data: &super::OriginalStationData) -> Actor {\n    new.phase = old.phase;\n    new.berth = old.berth;\n    new.position = old.position;\n    new.speed = 0.0;\n    if !old.id.police()\n        || !old.id.geometry(data).is_some_and(|hull| {\n            hull.motion_clear(old.pose(), new.pose(), wrapped_yaw(new.yaw - old.yaw).abs())\n        })\n    {\n        new.yaw = old.yaw;\n    }\n    new\n"
         },
         {
-          "offset": 16209,
+          "offset": 16314,
           "before": "                let mut na = na;\n                let mut nb = nb;\n                na.phase = oa.phase;\n                na.berth = oa.berth;\n                na.position = oa.position;\n                na.yaw = oa.yaw;\n                na.speed = 0.0;\n                nb.phase = ob.phase;\n                nb.berth = ob.berth;\n                nb.position = ob.position;\n                nb.yaw = ob.yaw;\n                nb.speed = 0.0;\n                actors[a] = Some(na);\n                actors[b] = Some(nb);\n",
           "after": "                actors[a] = Some(blocked_translation(oa, na, data));\n                actors[b] = Some(blocked_translation(ob, nb, data));\n"
         }
@@ -800,7 +862,7 @@
     },
     "traffic/persistence.rs": {
       "beforeSHA256": "74bedb5f7a5a58f2cf04f606d0bdfd009daeca98aab0157265f30af6e90bb6ec",
-      "afterSHA256": "2f2e70a59437a78a17221e510cf43343564a52a5d5f136242b3399dc3a2cd82d",
+      "afterSHA256": "d90bd14a69d751bf97f35fc720fd0ca3766cc58195fe05e1cf5f6acd2374bb9b",
       "hunks": [
         {
           "offset": 94,
@@ -850,40 +912,45 @@
         {
           "offset": 21133,
           "before": "        let count = shots.iter().map(TrafficBeam::pulse_count).sum::<usize>();\n        let hits = usize::from(r.u16()?);\n        if hits + count > MAX_TRAFFIC_SHOTS {\n            return Err(INVALID);\n        }\n        let mut player_hits = Vec::with_capacity(hits);\n",
-          "after": "        let hits = read_count(r)? as usize;\n        let mut scene_bodies = 0;\n        let mut player_hits = Vec::with_capacity(hits.min(1024));\n"
+          "after": "        let hits = read_count(r)? as usize;\n        let mut scene_bodies = 0;\n        let mut player_hits = super::PlayerHits::default();\n"
         },
         {
-          "offset": 21304,
+          "offset": 21298,
           "before": "            player_hits.push(NpcPlayerHit::decode(r, slots)?);\n",
           "after": "            let hit = NpcPlayerHit::decode(r, slots)?;\n            scene_bodies += hit.peers.iter().flatten().count() + hit.missiles.len();\n            player_hits.push(hit);\n"
         },
         {
-          "offset": 21540,
+          "offset": 21534,
           "before": "        if count + hits + missile_count > MAX_TRAFFIC_SHOTS {\n            return Err(INVALID);\n        }\n        let mut missile_hits = Vec::with_capacity(missile_count);\n",
           "after": "        let mut missile_hits = Vec::with_capacity(missile_count.min(1024));\n"
         },
         {
-          "offset": 22127,
+          "offset": 22121,
           "before": "",
           "after": "            expanded_pulses,\n            scene_bodies,\n"
         },
         {
-          "offset": 26309,
+          "offset": 22212,
+          "before": "            player_hits: Arc::new(player_hits),\n",
+          "after": "            player_hits,\n"
+        },
+        {
+          "offset": 26280,
           "before": "",
           "after": "// Short journals use two bytes. The escape is followed by the full\n// counter, including when a single pilot crosses 65,535 shots.\nfn write_count(w: &mut Writer, n: u32) {\n    if n < u32::from(u16::MAX) {\n        w.u16(n as u16);\n    } else {\n        w.u16(u16::MAX);\n        w.u32(n);\n    }\n}\nfn read_count(r: &mut Reader<'_>) -> Result<u32, SaveError> {\n    let n = r.u16()?;\n    if n != u16::MAX {\n        return Ok(u32::from(n));\n    }\n    let extended = r.u32()?;\n    if extended < u32::from(n) {\n        return Err(INVALID);\n    }\n    Ok(extended)\n}\n\n"
         },
         {
-          "offset": 27050,
+          "offset": 27021,
           "before": "        w.u16(self.shots);\n        w.u16(self.incoming);\n",
           "after": "        write_count(w, self.shots);\n        write_count(w, self.incoming);\n"
         },
         {
-          "offset": 27806,
+          "offset": 27777,
           "before": "            shots: r.u16()?,\n            incoming: r.u16()?,\n",
           "after": "            shots: read_count(r)?,\n            incoming: read_count(r)?,\n"
         },
         {
-          "offset": 32322,
+          "offset": 32293,
           "before": "        let mut missiles = Vec::with_capacity(count);\n",
           "after": "        let mut missiles = Vec::with_capacity(count.min(1024));\n"
         }
@@ -891,40 +958,65 @@
     },
     "traffic/player_hits.rs": {
       "beforeSHA256": "109eabf03e3c5b8a7373d502205c5944d81e3a433f2330e2f6fbeeb6807091fe",
-      "afterSHA256": "a0c49b659c146ba069a9aa1bb06ebe23136e4e85b83a7d8c66e8d11950e1762f",
+      "afterSHA256": "2a7c13d07687cc4f686951be0c75516c0b6aa98f67f75aae870e41a085848051",
       "hunks": [
         {
-          "offset": 1505,
+          "offset": 603,
           "before": "",
-          "after": "            self.scene_bodies = self.scene_bodies - hit.missiles.len() + missiles.len();\n"
+          "after": "impl NpcPlayerHit {\n    pub(super) fn ordered_after(&self, prior: &Self) -> bool {\n        if self.world_tick != prior.world_tick {\n            return self.world_tick > prior.world_tick && self.physical_tick > prior.physical_tick;\n        }\n        self.physical_tick == prior.physical_tick\n            && self.visit == prior.visit\n            && self.player_hull == prior.player_hull\n            && self.attacker.system == prior.attacker.system\n            && self.local_tick == prior.local_tick\n            && self.player_pose == prior.player_pose\n            && self.missiles == prior.missiles\n    }\n}\n"
         },
         {
-          "offset": 1705,
+          "offset": 1674,
+          "before": "    pub(crate) fn player_hits(&self) -> &[NpcPlayerHit] {\n",
+          "after": "    pub(crate) fn player_hits(&self) -> &super::PlayerHits {\n"
+        },
+        {
+          "offset": 2032,
+          "before": "        for hit in Arc::make_mut(&mut self.player_hits).iter_mut().skip(first) {\n",
+          "after": "        for index in first..self.player_hits.len() {\n            let Some(hit) = self.player_hits.get_mut(index) else {\n                break;\n            };\n            self.scene_bodies = self.scene_bodies - hit.missiles.len() + missiles.len();\n"
+        },
+        {
+          "offset": 2390,
           "before": "        self.shots\n            .iter()\n            .map(TrafficBeam::pulse_count)\n            .sum::<usize>()\n            + self.player_hits.len()\n            + self.missile_hits.len()\n",
           "after": "        self.expanded_pulses + self.player_hits.len() + self.missile_hits.len()\n"
         },
         {
-          "offset": 2085,
+          "offset": 2770,
           "before": "            || self.shots.len() > old.shots.len()\n            || self.player_hits.len() > old.player_hits.len()\n",
           "after": "            || self.added_beams_since(old)\n"
         },
         {
-          "offset": 6530,
-          "before": "",
-          "after": "        self.scene_bodies += hit.peers.iter().flatten().count();\n"
+          "offset": 7215,
+          "before": "        Arc::make_mut(&mut self.player_hits).push(hit);\n",
+          "after": "        self.scene_bodies += hit.peers.iter().flatten().count();\n        self.player_hits.push(hit);\n"
         },
         {
-          "offset": 6925,
-          "before": "",
-          "after": "        let mut last_emission = [None; MAX_TRAFFIC_ACTORS];\n"
+          "offset": 7521,
+          "before": "        let mut prior_world = 0;\n        let mut prior_physical = 0;\n",
+          "after": "        let mut previous = None;\n        let mut last_emission = [None; MAX_TRAFFIC_ACTORS];\n"
         },
         {
-          "offset": 7175,
+          "offset": 7804,
           "before": "",
-          "after": "            // Several fighters can hit on one tick, but a given laser can\n            // contribute only one physical contact on that tick.\n            if (hit.world_tick == prior_world) != (hit.physical_tick == prior_physical)\n                || last_emission[index].replace(hit.world_tick) == Some(hit.world_tick)\n            {\n                return Err(INVALID);\n            }\n"
+          "after": "            // Several fighters can hit on one tick, but a given laser can\n            // contribute only one physical contact on that tick.\n            if previous.is_some_and(|prior| !hit.ordered_after(prior))\n                || last_emission[index].replace(hit.world_tick) == Some(hit.world_tick)\n            {\n                return Err(INVALID);\n            }\n"
         },
         {
-          "offset": 11739,
+          "offset": 8625,
+          "before": "                || hit.world_tick < prior_world\n",
+          "after": ""
+        },
+        {
+          "offset": 8667,
+          "before": "                || hit.physical_tick < prior_physical\n",
+          "after": ""
+        },
+        {
+          "offset": 11804,
+          "before": "            prior_world = hit.world_tick;\n            prior_physical = hit.physical_tick;\n",
+          "after": "            previous = Some(hit);\n"
+        },
+        {
+          "offset": 12193,
           "before": "    assert_eq!(old.lareria_growth(false), size(&next) - size(&old));\n    assert_eq!(next.lareria_growth(false), 0);\n    assert_eq!(State::fresh(3).lareria_growth(false), 0);\n    assert_eq!(\n        State::fresh(3).lareria_growth(true),\n        size(&next) - size(&old)\n    );\n",
           "after": "    assert_eq!(size(&next) - size(&old), 8 + MAX_TRAFFIC_ACTORS - 4);\n    assert_eq!(next.reserved_bytes(), old.reserved_bytes());\n    assert!(size(&next) <= old.reserved_bytes());\n"
         }
@@ -932,7 +1024,7 @@
     },
     "traffic/player_hits_tests.rs": {
       "beforeSHA256": "7ad8ca711780502e8da52292e1c2fdc8199bf4443eaf05906c3eb00f78fdb18d",
-      "afterSHA256": "8ceb2b3899fc25b6fb292afba401d5819742a53851aa454410b79f484bd57435",
+      "afterSHA256": "58c32dce49bf9adf4b94b934fd3cda09b4a5343624126a07c28f6cedc166c7cb",
       "hunks": [
         {
           "offset": 101,
@@ -941,33 +1033,48 @@
         },
         {
           "offset": 3537,
-          "before": "",
-          "after": "    let mut later = hit.clone();\n    later.world_tick += 1;\n    Arc::make_mut(&mut bad.player_hits).push(later);\n    assert!(bad.validate_player_hits(901, &data, None).is_err());\n    let mut bad = state.clone();\n"
+          "before": "    Arc::make_mut(&mut bad.player_hits)[0].front = false;\n",
+          "after": "    let mut sibling = hit.clone();\n    sibling.attacker =\n        super::NpcId::pick(12001, SystemId::AVENOR, 3, &crate::FleetAccess::starting())\n            .unwrap_or_else(|| panic!(\"missing patrol\"));\n    assert!(sibling.ordered_after(&hit));\n    sibling.visit += 1;\n    assert!(!sibling.ordered_after(&hit));\n    sibling.visit = hit.visit;\n    sibling.player_pose.position.x += 1.0;\n    assert!(!sibling.ordered_after(&hit));\n    let mut later = hit.clone();\n    later.world_tick += 1;\n    bad.player_hits.push(later);\n    assert!(bad.validate_player_hits(901, &data, None).is_err());\n    let mut bad = state.clone();\n    bad.player_hits\n        .get_mut(0)\n        .unwrap_or_else(|| panic!(\"missing hit\"))\n        .front = false;\n"
         },
         {
-          "offset": 4208,
+          "offset": 4674,
           "before": "",
-          "after": "#[test]\nfn second_baseline_kite_needs_an_offence_even_during_a_raid() {\n    let (mut state, _, data, player, target) = scene();\n    fire(&mut state, &data, player, target, true);\n    assert_eq!(state.player_hits.len(), 1);\n    let access = crate::FleetAccess::starting();\n    let mut actor = state.actors[1].unwrap_or_else(|| panic!(\"pirate\"));\n    actor.born_world_tick = 900;\n    actor.id =\n        super::NpcId::pick(12001, SystemId::AVENOR, 3, &access).unwrap_or_else(|| panic!(\"lead\"));\n    state.actors[4] = Some(actor);\n    assert!(state.fleet_valid(&access, |_| false));\n    actor.id =\n        super::NpcId::pick(12001, SystemId::AVENOR, 4, &access).unwrap_or_else(|| panic!(\"wing\"));\n    state.actors[7] = Some(actor);\n    assert!(!state.fleet_valid(&access, |_| false));\n    assert!(state.fleet_valid(&access, |system| system == SystemId::AVENOR));\n}\n\n"
+          "after": "#[test]\nfn patrol_avoids_a_pirate_wreck_even_without_a_pirate_offence() {\n    let (mut state, market, data, _, target) = scene();\n    let mut lead = state.actors[1].unwrap_or_else(|| panic!(\"pirate\"));\n    lead.id = super::NpcId::pick(12001, SystemId::AVENOR, 3, &crate::FleetAccess::starting())\n        .unwrap_or_else(|| panic!(\"lead\"));\n    lead.yaw = 0.0;\n    lead.phase = super::NpcPhase::Hunting;\n    state.actors[4] = Some(lead);\n    let player = pose(Vec3::new(1000.0, 0.0, 9000.0), core::f64::consts::PI);\n    let heading = |mut scene: State, offset| {\n        let wreck = scene.actors[1]\n            .as_mut()\n            .unwrap_or_else(|| panic!(\"missing pirate\"));\n        wreck.position.x = offset;\n        wreck.phase = super::NpcPhase::Destroyed;\n        let (next, _) = ok(scene.prepare_local_step(\n            TickContext {\n                system: SystemId::AVENOR,\n                data: &data,\n                player_before: player,\n                player_after: player,\n                world_tick: 901,\n                protected: false,\n                celestial_clear: &|_, _, _| true,\n                beam_clear: &|_, _, _| true,\n                player_target: Some(target),\n            },\n            &market,\n            &crate::FleetAccess::starting,\n            true,\n            false,\n        ));\n        next.actors[4]\n            .unwrap_or_else(|| panic!(\"missing patrol\"))\n            .yaw\n    };\n    assert!(heading(state.clone(), 1000.0) > 0.0);\n    assert!(heading(state, 75.0) < 0.0);\n}\n\n#[test]\nfn second_baseline_kite_needs_an_offence_even_during_a_raid() {\n    let (mut state, _, data, player, target) = scene();\n    fire(&mut state, &data, player, target, true);\n    assert_eq!(state.player_hits.len(), 1);\n    let access = crate::FleetAccess::starting();\n    let mut actor = state.actors[1].unwrap_or_else(|| panic!(\"pirate\"));\n    actor.born_world_tick = 900;\n    actor.id =\n        super::NpcId::pick(12001, SystemId::AVENOR, 3, &access).unwrap_or_else(|| panic!(\"lead\"));\n    state.actors[4] = Some(actor);\n    assert!(state.fleet_valid(&access, |_| false));\n    actor.id =\n        super::NpcId::pick(12001, SystemId::AVENOR, 4, &access).unwrap_or_else(|| panic!(\"wing\"));\n    state.actors[7] = Some(actor);\n    assert!(!state.fleet_valid(&access, |_| false));\n    assert!(state.fleet_valid(&access, |system| system == SystemId::AVENOR));\n}\n\n"
         },
         {
-          "offset": 7722,
+          "offset": 9397,
+          "before": "    Arc::make_mut(&mut missing.player_hits)[0].peers[0] = None;\n",
+          "after": "    missing\n        .player_hits\n        .get_mut(0)\n        .unwrap_or_else(|| panic!(\"missing hit\"))\n        .peers[0] = None;\n"
+        },
+        {
+          "offset": 9629,
+          "before": "    Arc::make_mut(&mut bad.player_hits)[0].point.x = hit.point.x + 1.0;\n",
+          "after": "    bad.player_hits\n        .get_mut(0)\n        .unwrap_or_else(|| panic!(\"missing hit\"))\n        .point\n        .x = hit.point.x + 1.0;\n"
+        },
+        {
+          "offset": 9842,
           "before": "fn full_shared_beam_receipt_bound_refuses_npc_emission_without_spending_or_dropping() {\n",
           "after": "fn npc_fire_crosses_compact_count_and_preserves_every_retained_hit() {\n"
         },
         {
-          "offset": 7944,
+          "offset": 10064,
           "before": "    state.player_hits = Arc::new(vec![hit; MAX_TRAFFIC_SHOTS]);\n",
-          "after": "    let short = usize::from(u16::MAX);\n    state.player_hits = Arc::new(vec![hit; short]);\n"
+          "after": "    let short = usize::from(u16::MAX);\n    for _ in 1..short {\n        state.player_hits.push(hit.clone());\n    }\n    let original = state.clone();\n"
         },
         {
-          "offset": 8160,
+          "offset": 10337,
           "before": "    let before = state.clone();\n",
           "after": "    state.actors[1]\n        .as_mut()\n        .unwrap_or_else(|| panic!(\"pirate\"))\n        .resources\n        .shots = u32::from(u16::MAX);\n    let before = state.actors[1]\n        .unwrap_or_else(|| panic!(\"pirate\"))\n        .resources;\n"
         },
         {
-          "offset": 8449,
+          "offset": 10626,
           "before": "    assert_eq!(state, before);\n    assert_eq!(state.receipt_count(), 128);\n",
-          "after": "    assert_eq!(state.receipt_count(), short + 1);\n    let after = state.actors[1]\n        .unwrap_or_else(|| panic!(\"pirate\"))\n        .resources;\n    assert_eq!(after.shots, before.shots + 1);\n    // Count-codec fixture only. Duplicated geometry is not an accepted career.\n    let mut w = crate::save::Writer::new();\n    state.encode(&mut w);\n    let mut r = crate::save::Reader::new(&w.bytes);\n    let restored = ok(State::decode(&mut r));\n    assert!(r.finished());\n    assert_eq!(restored.player_hits, state.player_hits);\n    assert_eq!(restored.actors, state.actors);\n    assert!(restored.validate_player_hits(900, &data, None).is_err());\n"
+          "after": "    assert_eq!(state.receipt_count(), short + 1);\n    assert_eq!(original.player_hits.len(), short);\n    assert!(Arc::ptr_eq(\n        &state.player_hits.completed,\n        &original.player_hits.completed\n    ));\n    let after = state.actors[1]\n        .unwrap_or_else(|| panic!(\"pirate\"))\n        .resources;\n    assert_eq!(after.shots, before.shots + 1);\n    // Count-codec fixture only. Duplicated geometry is not an accepted career.\n    let mut w = crate::save::Writer::new();\n    state.encode(&mut w);\n    let mut r = crate::save::Reader::new(&w.bytes);\n    let restored = ok(State::decode(&mut r));\n    assert!(r.finished());\n    assert_eq!(restored.player_hits, state.player_hits);\n    assert_eq!(restored.actors, state.actors);\n    assert!(restored.validate_player_hits(900, &data, None).is_err());\n"
+        },
+        {
+          "offset": 13465,
+          "before": "    Arc::make_mut(&mut wrong.player_hits)[0].point.x += 1.0;\n",
+          "after": "    wrong\n        .player_hits\n        .get_mut(0)\n        .unwrap_or_else(|| panic!(\"missing hit\"))\n        .point\n        .x += 1.0;\n"
         }
       ]
     },

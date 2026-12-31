@@ -98,12 +98,25 @@ fn npc_player_receipt_has_native_first_contact_facing_and_exact_attacker_resourc
     assert_eq!(ok(State::decode(&mut r)), state);
     assert!(r.finished());
     let mut bad = state.clone();
+    let mut sibling = hit.clone();
+    sibling.attacker =
+        super::NpcId::pick(12001, SystemId::AVENOR, 3, &crate::FleetAccess::starting())
+            .unwrap_or_else(|| panic!("missing patrol"));
+    assert!(sibling.ordered_after(&hit));
+    sibling.visit += 1;
+    assert!(!sibling.ordered_after(&hit));
+    sibling.visit = hit.visit;
+    sibling.player_pose.position.x += 1.0;
+    assert!(!sibling.ordered_after(&hit));
     let mut later = hit.clone();
     later.world_tick += 1;
-    Arc::make_mut(&mut bad.player_hits).push(later);
+    bad.player_hits.push(later);
     assert!(bad.validate_player_hits(901, &data, None).is_err());
     let mut bad = state.clone();
-    Arc::make_mut(&mut bad.player_hits)[0].front = false;
+    bad.player_hits
+        .get_mut(0)
+        .unwrap_or_else(|| panic!("missing hit"))
+        .front = false;
     assert!(bad.validate(12001, 900, 0, &data, &market).is_err());
     let mut bad = state.clone();
     let resources = &mut bad.actors[1]
@@ -114,6 +127,47 @@ fn npc_player_receipt_has_native_first_contact_facing_and_exact_attacker_resourc
     resources.energy_regen += 1; // aggregate conservation alone would accept this
     assert!(bad.validate(12001, 900, 0, &data, &market).is_err());
 }
+#[test]
+fn patrol_avoids_a_pirate_wreck_even_without_a_pirate_offence() {
+    let (mut state, market, data, _, target) = scene();
+    let mut lead = state.actors[1].unwrap_or_else(|| panic!("pirate"));
+    lead.id = super::NpcId::pick(12001, SystemId::AVENOR, 3, &crate::FleetAccess::starting())
+        .unwrap_or_else(|| panic!("lead"));
+    lead.yaw = 0.0;
+    lead.phase = super::NpcPhase::Hunting;
+    state.actors[4] = Some(lead);
+    let player = pose(Vec3::new(1000.0, 0.0, 9000.0), core::f64::consts::PI);
+    let heading = |mut scene: State, offset| {
+        let wreck = scene.actors[1]
+            .as_mut()
+            .unwrap_or_else(|| panic!("missing pirate"));
+        wreck.position.x = offset;
+        wreck.phase = super::NpcPhase::Destroyed;
+        let (next, _) = ok(scene.prepare_local_step(
+            TickContext {
+                system: SystemId::AVENOR,
+                data: &data,
+                player_before: player,
+                player_after: player,
+                world_tick: 901,
+                protected: false,
+                celestial_clear: &|_, _, _| true,
+                beam_clear: &|_, _, _| true,
+                player_target: Some(target),
+            },
+            &market,
+            &crate::FleetAccess::starting,
+            true,
+            false,
+        ));
+        next.actors[4]
+            .unwrap_or_else(|| panic!("missing patrol"))
+            .yaw
+    };
+    assert!(heading(state.clone(), 1000.0) > 0.0);
+    assert!(heading(state, 75.0) < 0.0);
+}
+
 #[test]
 fn second_baseline_kite_needs_an_offence_even_during_a_raid() {
     let (mut state, _, data, player, target) = scene();
@@ -198,10 +252,18 @@ fn actual_peer_mesh_occludes_and_missing_peer_or_changed_contact_cannot_load() {
     fire(&mut state, &data, player, target, true);
     let hit = state.player_hits[0].clone();
     let mut missing = state.clone();
-    Arc::make_mut(&mut missing.player_hits)[0].peers[0] = None;
+    missing
+        .player_hits
+        .get_mut(0)
+        .unwrap_or_else(|| panic!("missing hit"))
+        .peers[0] = None;
     assert!(missing.validate_player_hits(900, &data, None).is_err());
     let mut bad = state.clone();
-    Arc::make_mut(&mut bad.player_hits)[0].point.x = hit.point.x + 1.0;
+    bad.player_hits
+        .get_mut(0)
+        .unwrap_or_else(|| panic!("missing hit"))
+        .point
+        .x = hit.point.x + 1.0;
     assert!(bad.validate_player_hits(900, &data, None).is_err());
 }
 #[test]
@@ -210,7 +272,10 @@ fn npc_fire_crosses_compact_count_and_preserves_every_retained_hit() {
     fire(&mut state, &data, player, target, true);
     let hit = state.player_hits[0].clone();
     let short = usize::from(u16::MAX);
-    state.player_hits = Arc::new(vec![hit; short]);
+    for _ in 1..short {
+        state.player_hits.push(hit.clone());
+    }
+    let original = state.clone();
     state.actors[1]
         .as_mut()
         .unwrap_or_else(|| panic!("pirate"))
@@ -226,6 +291,11 @@ fn npc_fire_crosses_compact_count_and_preserves_every_retained_hit() {
         .resources;
     fire(&mut state, &data, player, target, true);
     assert_eq!(state.receipt_count(), short + 1);
+    assert_eq!(original.player_hits.len(), short);
+    assert!(Arc::ptr_eq(
+        &state.player_hits.completed,
+        &original.player_hits.completed
+    ));
     let after = state.actors[1]
         .unwrap_or_else(|| panic!("pirate"))
         .resources;
@@ -296,7 +366,12 @@ fn a_peregrine_hit_before_medusa_issue_replays_against_the_earlier_player_mesh()
             .is_err()
     );
     let mut wrong = state.clone();
-    Arc::make_mut(&mut wrong.player_hits)[0].point.x += 1.0;
+    wrong
+        .player_hits
+        .get_mut(0)
+        .unwrap_or_else(|| panic!("missing hit"))
+        .point
+        .x += 1.0;
     assert!(
         wrong
             .validate_player_hits(900, &medusa, Some(target.visit))
