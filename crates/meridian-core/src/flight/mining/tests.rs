@@ -1488,6 +1488,21 @@ fn measured_extraction_partial_departure_preserves_raw_for_unpaid_return() {
 }
 
 #[test]
+fn ordinary_work_on_the_original_rock_closes_the_extraction_offer() {
+    let (mut w, _) = paid(12005);
+    launch(&mut w);
+    stop(&mut w);
+    let source = some(w.mining_belt_snapshot()).bodies[4];
+    measured_approach(&mut w, |_| source.position, false);
+    assert_eq!(w.manager_entry("G12").state, crate::MissionState::Guide);
+    work(&mut w);
+    assert_eq!(
+        cold(&w).manager_entry("G12").state,
+        crate::MissionState::Closed
+    );
+}
+
+#[test]
 fn measured_extraction_unselected_terminal_work_releases_the_permit_without_goods() {
     let mut w = measured_permit(12005, false);
     let reserved = some(w.service_snapshot()).used_tonnes;

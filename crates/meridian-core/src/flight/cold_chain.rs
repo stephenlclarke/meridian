@@ -8,7 +8,7 @@ use crate::freight::g02::CommanderAccount;
 use crate::navigation::{DockContext, DockOrigin, SystemId};
 use crate::save::SaveError;
 
-const STOCK: usize = 6;
+pub(super) const STOCK: usize = 6;
 const BUDGET: u64 = 2700 * 60;
 const REWARD: u32 = 4050;
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

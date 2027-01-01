@@ -30,7 +30,7 @@
     },
     "flight/mining/tests.rs": {
       "beforeSHA256": "c1487454aca8ab275fb43b54b78e882de6d59dd9e5c8865c917539a57205ae6d",
-      "afterSHA256": "4699bc53813a41349aebca6ff11ef4ff5601527a9d4a45c87224b40d68e846f3",
+      "afterSHA256": "4d0ce0c7fc1cd17afb97bfe24c5abad7b1cc52482b6d326a9e530b4bf2d8f897",
       "hunks": [
         {
           "offset": 44608,
@@ -48,19 +48,46 @@
           "after": "    assert!(w.extraction_return_due());\n    assert!(w.manager_entry(\"G12\").objective.contains(\"without payment\"));\n"
         },
         {
-          "offset": 65282,
+          "offset": 55538,
+          "before": "",
+          "after": "}\n\n#[test]\nfn ordinary_work_on_the_original_rock_closes_the_extraction_offer() {\n    let (mut w, _) = paid(12005);\n    launch(&mut w);\n    stop(&mut w);\n    let source = some(w.mining_belt_snapshot()).bodies[4];\n    measured_approach(&mut w, |_| source.position, false);\n    assert_eq!(w.manager_entry(\"G12\").state, crate::MissionState::Guide);\n    work(&mut w);\n    assert_eq!(\n        cold(&w).manager_entry(\"G12\").state,\n        crate::MissionState::Closed\n    );\n"
+        },
+        {
+          "offset": 65749,
           "before": "",
           "after": "    assert!(w.manager_entry(\"G09\").objective.contains(\"without payment\"));\n"
         },
         {
-          "offset": 65840,
+          "offset": 66307,
           "before": "",
           "after": "    assert_eq!(w.manager_entry(\"G09\").state, crate::MissionState::Closed);\n"
         },
         {
-          "offset": 77531,
+          "offset": 77998,
           "before": "",
           "after": "    assert!(w.manager_entry(\"G11\").objective.contains(\"without payment\"));\n"
+        }
+      ]
+    },
+    "flight/modular.rs": {
+      "beforeSHA256": "0e4a56af66e58d37e0dea9f9b4da8121226bb318cccd2385dbba979a3fef52d4",
+      "afterSHA256": "f9362ad0610774d6784530b99756f0df8de494220893f523d5857b5a331ce0e1",
+      "hunks": [
+        {
+          "offset": 55451,
+          "before": "",
+          "after": "    }\n\n    pub(super) fn boarding_jump_count(&self, action: ModuleAction) -> Option<u64> {\n        let dock = self.events.iter().find(|e| e.action == action)?.dock;\n        dock.visit().checked_sub(dock.sequence())\n"
+        }
+      ]
+    },
+    "flight/navigation_trade/tests.rs": {
+      "beforeSHA256": "1e488fd10c1f7ff640e8b4a28ead21169caa8a4d5526ace5fb9d810fa07419d6",
+      "afterSHA256": "26f30eed37915dfc99589cac1b2f79cf30a8bd0d03af8ba1752d576ff6f2805f",
+      "hunks": [
+        {
+          "offset": 3271,
+          "before": "",
+          "after": "    assert!(\n        detour\n            .manager_entry(\"T04\")\n            .objective\n            .contains(\"Return to AVENOR, then fly directly to LARERIA\")\n    );\n"
         }
       ]
     },

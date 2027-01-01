@@ -189,6 +189,8 @@ impl PreparedDefensive<'_> {
     }
 }
 
+pub(super) const ATTEMPT_LIMIT: usize = 16;
+
 impl World {
     fn defensive_reception_ready(&self, attempt: &Attempt, dock: DockContext) -> bool {
         self.commander_account.as_ref().is_some_and(|account| {
@@ -264,7 +266,7 @@ impl World {
             }) {
                 return Err(DefensiveError::LiveProjectile);
             }
-            if self.defensive.attempts.len() >= 16 {
+            if self.defensive.attempts.len() >= ATTEMPT_LIMIT {
                 return Err(DefensiveError::FullBoard);
             }
             if !self.original_service_has_capacity() {

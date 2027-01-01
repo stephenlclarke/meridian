@@ -431,13 +431,23 @@ impl World {
             let id = id as u8;
             let last = self.outer.records(id).next_back();
             let done = last.is_some_and(Entry::final_claim);
-            let next = if let Some((_, step)) = self.outer.next(id) {
+            let next = if let Some((index, step)) = self.outer.next(id) {
                 let port = self
                     .navigation_catalogue
                     .as_ref()
                     .and_then(|c| c.system(story.site(step)).ok())
                     .map_or("Unknown", |s| s.name);
-                let mut line = format!("Galaxy {} {} | {}", story.galaxy + 1, port, step.text);
+                let mut line = if let Some(seconds) =
+                    self.outer.tender_wait(id, index, self.state.tick)
+                {
+                    format!(
+                        "Galaxy {} {port} | Resume flight. Wait {seconds} s for the final impact before the next step. {}",
+                        story.galaxy + 1,
+                        step.text
+                    )
+                } else {
+                    format!("Galaxy {} {} | {}", story.galaxy + 1, port, step.text)
+                };
                 if step.action == Kind::Escort {
                     line.push_str(&format!(
                         " | Approach {}/120",

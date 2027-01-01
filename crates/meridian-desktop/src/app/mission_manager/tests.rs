@@ -263,6 +263,9 @@ fn desk_keeps_the_mining_cue_and_refusals_do_not_echo_a_save_notice() {
         "../../../../../integration/g08-custody-rescue/cedamar-before-accept.meridian"
     ))
     .unwrap();
+    select(&mut a, "T03");
+    assert!(a.manager.as_ref().unwrap().message.is_some() && a.commander_open);
+    press(&mut a, Escape);
     a.notice.set("Saved".into());
     select(&mut a, "G11");
     assert!(
@@ -275,4 +278,20 @@ fn desk_keeps_the_mining_cue_and_refusals_do_not_echo_a_save_notice() {
             .contains("No review")
     );
     assert_eq!(a.notice.text.as_deref(), Some("Saved"));
+}
+
+#[test]
+fn gunnery_offers_end_after_the_last_closed_attempt() {
+    let dir = TestDirectory::new();
+    let mut a = fresh(&dir);
+    for _ in 0..meridian_core::PRACTICE_MAX_OFFERS {
+        a.game.command(Action::ReviewPractice).unwrap();
+        a.game.command(Action::Confirm).unwrap();
+        a.game.command(Action::ReviewPracticeClosure).unwrap();
+        a.game.command(Action::Confirm).unwrap();
+    }
+    select(&mut a, "T02");
+    let m = a.manager.as_ref().unwrap();
+    assert_eq!(m.selection().unwrap().state, MissionState::Closed);
+    assert!(m.message.as_ref().unwrap().contains("closed"));
 }

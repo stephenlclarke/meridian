@@ -366,3 +366,17 @@ fn original_passenger_hull_loss_projects_the_same_g04_custody_after_continue() {
     assert_eq!(cold.credits_tenths(), world.credits_tenths());
     assert!(cold.passenger_journey_snapshot().unwrap().clue.is_none());
 }
+
+#[test]
+fn early_outlook_return_requires_unpaid_care() {
+    let mut world = fitted_and_boarded();
+    jump_from_current_mode(&mut world, SystemId::RENAS);
+    assert!(world.manager_entry("G05").objective.contains("0/3"));
+    return_to_care(&mut world);
+    assert!(world.manager_entry("G05").objective.contains("unpaid care"));
+    command(&mut world, PassengerAction::Cancel);
+    assert_eq!(
+        world.manager_entry("G05").state,
+        crate::MissionState::Closed
+    );
+}

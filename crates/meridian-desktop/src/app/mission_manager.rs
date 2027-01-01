@@ -94,7 +94,7 @@ fn controls(id: &str) -> &'static str {
         "T03" => "Shift+6 Review or debrief | Shift+7 Close | Shift+8 Instruments",
         "T04" => "7 on Chart and Market | R Review the trade plan",
         "G02" => "I Details | T Contact | R Review | V Deliver | X Abandon",
-        "G09" => "Commander J Review | K Return unpaid",
+        "G09" => "Commander J Review or receive | K Cancel",
         "G10" => "Commander Y Review | X Cancel",
         "G11" => "Commander Shift+V Review | Shift+Y End unpaid",
         "G12" => "Commander M Review | U Return unpaid",
@@ -385,12 +385,12 @@ impl App {
             "T04" => Action::TradeLessonDetails,
             _ => return self.open_commander_mission(id),
         };
+        let message = self.game.command(action)?;
         if let Some(menu) = self.docked.as_mut() {
             menu.close();
         }
         self.commander_open = false;
-        self.notice
-            .set(self.game.command(action).unwrap_or_else(|e| e));
+        self.notice.set(message);
         Ok(())
     }
 

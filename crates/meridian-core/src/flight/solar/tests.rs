@@ -1613,6 +1613,9 @@ fn destruction_of_the_original_haven_ends_station_receiving_and_preserves_the_he
         }
     }
     assert_eq!(world.remote_utility_energy_hundredths(), Some(0));
+    let row = world.manager_entry("W04");
+    assert_eq!(row.state, crate::MissionState::Active);
+    assert!(row.objective.contains("Avenor without payment"));
     let saved = world.save_bytes().unwrap();
     let mut cold = World::from_save_bytes(&saved).unwrap();
     let shot = cold.request_fire_front_pulse(cold.snapshot().tick).unwrap();

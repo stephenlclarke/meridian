@@ -700,6 +700,30 @@ mod tests {
     use crate::flight::{FlightMode, World};
 
     #[test]
+    fn leaving_cedamar_before_the_record_requires_safe_return() {
+        let mut world = World::from_save_bytes(include_bytes!(
+            "../../../../../integration/g08-custody-rescue/record-approach.meridian"
+        ))
+        .unwrap_or_else(|e| panic!("{e}"));
+        assert!(
+            world
+                .manager_entry("G08")
+                .objective
+                .contains("Recover the emergency record")
+        );
+        crate::flight::modular::outlook::tests::jump_from_current_mode(
+            &mut world,
+            SystemId::CELALEN,
+        );
+        assert!(
+            world
+                .manager_entry("G08")
+                .objective
+                .contains("unpaid closure")
+        );
+    }
+
+    #[test]
     fn custody_rescue_rejects_substituted_people_captures_tool_and_receiver() {
         let bytes = include_bytes!(
             "../../../../../integration/g08-custody-rescue/celalen-before-reception.meridian"

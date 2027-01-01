@@ -1,6 +1,7 @@
 //! A read-only index of playable missions. Only the owning ledger can report a
 //! completion. A repeat assignment can be active after the first success.
-use super::{PassageStatus, PracticeStatus, World};
+mod trade;
+use super::{ModuleAction, PassageStatus, PassengerAction, PracticeStatus, RescueAction, World};
 use crate::freight::g02::presentation::{self, ObjectiveKind};
 use crate::{ClockLineage, navigation::SystemId};
 
@@ -63,6 +64,15 @@ impl MissionEntry {
             objective
         };
         Self::new(id, title, outstanding, paid, objective).closed(settled)
+    }
+
+    fn finite_stock(mut self, exhausted: bool) -> Self {
+        if exhausted && self.state != MissionState::Active {
+            self.objective = "No more original units remain in stock.".into();
+            self.closed(true)
+        } else {
+            self
+        }
     }
 
     fn closed(mut self, closed: bool) -> Self {
@@ -266,56 +276,61 @@ impl World {
                         .into()
                 }
             };
-            rows.push(MissionEntry::new(
-                "T02",
-                "Safe gunnery",
-                s.active.is_some(),
-                s.trace.is_some(),
-                objective,
-            ));
+            let exhausted = s.active.is_none() && s.offers_remaining == 0;
+            rows.push(
+                MissionEntry::new(
+                    "T02",
+                    "Safe gunnery",
+                    s.active.is_some(),
+                    s.trace.is_some(),
+                    if exhausted {
+                        "No gunnery attempts remain.".into()
+                    } else {
+                        objective
+                    },
+                )
+                .closed(exhausted),
+            );
         }
         let s = self.defensive_snapshot();
-        rows.push(MissionEntry::new(
-            "T03",
-            "Defensive flight",
-            s.active,
-            s.first_success.is_some(),
-            if s.failure.is_some() {
-                "The last attempt failed. Request fresh consent to retry.".into()
-            } else if s.ready {
-                "Review your debrief at the issuing berth.".into()
-            } else {
-                format!(
-                    "{}/4 phases. Acquire the course, pass both gates and withdraw.",
-                    s.completed_phases
-                )
-            },
-        ));
+        let exhausted = !s.active && s.attempts >= super::defensive::ATTEMPT_LIMIT;
+        rows.push(
+            MissionEntry::new(
+                "T03",
+                "Defensive flight",
+                s.active,
+                s.first_success.is_some(),
+                if exhausted {
+                    "No defensive flight attempts remain.".into()
+                } else if s.failure.is_some() {
+                    "The last attempt failed. Request fresh consent at Avenor.".into()
+                } else if s.ready {
+                    "Avenor | Review your debrief.".into()
+                } else if s.active && s.completed_phases == 4 {
+                    "Return through Avenor's doorway for reception.".into()
+                } else if !s.active {
+                    "Avenor | Review the four-phase flight exercise.".into()
+                } else {
+                    format!(
+                        "{}/4 phases. Acquire the course, pass both gates and withdraw.",
+                        s.completed_phases
+                    )
+                },
+            )
+            .closed(exhausted),
+        );
         if let Some(s) = self.navigation_trade_snapshot() {
             rows.push(MissionEntry::new(
                 "T04",
                 "Navigation and trade",
                 s.active.is_some(),
                 s.trace.is_some(),
-                if s.ready {
-                    "Review your debrief at the issuing berth.".into()
-                } else if let Some(a) = s.attempts.last().filter(|a| Some(a.id) == s.active) {
-                    match a.plan {
-                        _ if a.sale.is_some() => format!(
-                            "Return to {} for debrief.",
-                            self.destination(&[a.issuing_dock.system()])
-                        ),
-                        Some(p) if a.buy.is_some() => format!(
-                            "Sell the original tonne at {}.",
-                            self.destination(&[p.destination])
-                        ),
-                        Some(_) => "Buy the planned tonne at the issuing market.".into(),
-                        None => "Choose the destination and commodity, then review the trade plan."
-                            .into(),
-                    }
-                } else {
-                    "Choose a destination on the chart and a commodity at the market.".into()
-                },
+                s.trade_objective(
+                    self.current_dock_context().map(|d| d.system()),
+                    self.snapshot().navigation.map(|n| n.system),
+                    None,
+                    None,
+                ),
             ));
         }
     }
@@ -393,6 +408,16 @@ impl World {
         ));
     }
 
+    // Exact itineraries allow no unquoted jumps. Before the last item is
+    // recovered, even an otherwise correct final leg rules out payment.
+    fn itinerary_possible(&self, action: ModuleAction, route: &[SystemId], ready: bool) -> bool {
+        let Some(start) = self.modular.boarding_jump_count(action) else {
+            return false;
+        };
+        (1..route.len() + usize::from(ready))
+            .any(|n| self.jump_journal.matches_route_prefix(start, &route[..n]))
+    }
+
     fn append_passages(&self, rows: &mut Vec<MissionEntry>, earned: &impl Fn(&str) -> bool) {
         // A reply binds one berth and equipment revision. Expired offers need fresh replies.
         let current = |status, valid: bool| match status {
@@ -434,6 +459,16 @@ impl World {
                 }
                 Some(PassageStatus::Aboard) if id == "G05" && self.outlook_unread_marker_lost() => {
                     "Marker lost. Return to Avenor for unpaid care.".into()
+                }
+                Some(PassageStatus::Aboard)
+                    if id == "G05"
+                        && !self.itinerary_possible(
+                            ModuleAction::OrbitalOutlook(PassengerAction::Board),
+                            &[SystemId::AVENOR, SystemId::RENAS, SystemId::AVENOR],
+                            self.outlook_reading_count() == 3,
+                        ) =>
+                {
+                    "Itinerary broken. Return to Avenor for unpaid care.".into()
                 }
                 Some(PassageStatus::Aboard) if id == "G05" && self.outlook_reading_count() < 3 => {
                     format!(
@@ -479,6 +514,9 @@ impl World {
                     Some(r) if r.closed => "Rescue closed without reception.".into(),
                     Some(r) if r.destroyed.iter().any(|&lost| lost) =>
                         "Original rescue material lost. Return to Cedamar for safe closure without payment.".into(),
+                    Some(r) if r.aboard && !self.itinerary_possible(
+                        ModuleAction::Rescue(RescueAction::BoardBoth),&[SystemId::CEDAMAR,SystemId::CELALEN],r.captured[2]) =>
+                        "Itinerary broken. Return safely to Cedamar for unpaid closure.".into(),
                     Some(r) if r.aboard && r.captured[2] =>
                         "Fly directly from Cedamar to Celalen. Receive both survivors and the record.".into(),
                     Some(r) if r.aboard =>
@@ -515,7 +553,7 @@ impl World {
             active > 0 || salvaged > 0,
             self.pell_clue(),
             if active == 0 && salvaged > 0 {
-                "Avenor | Hand over the surviving PELL salvage without payment.".into()
+                "Avenor | Press J to hand over the surviving PELL salvage without payment.".into()
             } else {
                 format!(
                     "Avenor permit | {salvaged}/2 PELL items recovered at Renas. Return to Avenor."
@@ -561,18 +599,30 @@ impl World {
         ));
         let (count, graded) = self.measured_extraction_counts().unwrap_or_default();
         let (issued, active) = self.extraction_occupancy();
-        rows.push(MissionEntry::field_work(
-            "G12","Measured extraction",issued>0,active>0 || self.extraction_return_due(), self.extraction_clue(),
-            if active==0 && issued>0 {
-                format!("Avenor | Return {count} fragments without payment using U.")
-            } else if graded > 0 {
-                "Renas | Receive the twelve graded fragments.".into()
-            } else if count == 12 {
-                "Renas | Grade the twelve fragments, then review delivery.".into()
-            } else {
-                format!("Avenor | {count}/12 fragments from field 5, rock 0. Grade and deliver at Renas.")
-            },
-        ));
+        let worked = issued == 0 && self.extraction_source_worked();
+        let extraction = if worked {
+            MissionEntry::new("G12","Measured extraction",false,false,"Avenor field 5, rock 0 has already been worked. The permit requires an untouched source.").closed(true)
+        } else {
+            MissionEntry::field_work(
+                "G12",
+                "Measured extraction",
+                issued > 0,
+                active > 0 || self.extraction_return_due(),
+                self.extraction_clue(),
+                if active == 0 && issued > 0 {
+                    format!("Avenor | Return {count} fragments without payment using U.")
+                } else if graded > 0 {
+                    "Renas | Receive the twelve graded fragments.".into()
+                } else if count == 12 {
+                    "Renas | Grade the twelve fragments, then review delivery.".into()
+                } else {
+                    format!(
+                        "Avenor | {count}/12 fragments from field 5, rock 0. Grade and deliver at Renas."
+                    )
+                },
+            )
+        };
+        rows.push(extraction);
         rows.push(MissionEntry::new(
             "G13",
             "Mutual relief",
@@ -591,20 +641,23 @@ impl World {
             self.oldest_clinic_sample().map_or_else(
                 ||"Cedamar to Celalen | Keep the sample cold. Verify arrival before handover.".into(),
                 |(id,ticks)|format!("Celalen | Sample {id} has {} s of cooling left. Verify arrival and hand over.", ticks.div_ceil(60))),
-        ));
-        rows.push(MissionEntry::new(
-            "W02",
-            "Closed repair exchange",
-            self.repair_loop.active() > 0,
-            self.repair_loop_completed(),
-            if self.held_repair_units().any(|(_, r)| r.is_some()) {
-                "Cedamar | Return the repaired controller."
-            } else if self.repair_loop.active() > 0 {
-                "Celalen | Take the failed controller to the workshop."
-            } else {
-                "Cedamar | Collect the controller and repair it at Celalen."
-            },
-        ));
+        ).finite_stock(self.cold_chain.issued() >= super::cold_chain::STOCK));
+        rows.push(
+            MissionEntry::new(
+                "W02",
+                "Closed repair exchange",
+                self.repair_loop.active() > 0,
+                self.repair_loop_completed(),
+                if self.held_repair_units().any(|(_, r)| r.is_some()) {
+                    "Cedamar | Return the repaired controller."
+                } else if self.repair_loop.active() > 0 {
+                    "Celalen | Take the failed controller to the workshop."
+                } else {
+                    "Cedamar | Collect the controller and repair it at Celalen."
+                },
+            )
+            .finite_stock(self.repair_loop.issued() >= super::repair_loop::STOCK),
+        );
         rows.push(MissionEntry::new(
             "W03",
             "Seed-bank transfer",
@@ -613,20 +666,31 @@ impl World {
             self.oldest_seed_lot().map_or_else(
                 ||"Celalen to Cedamar | Reserve three tonnes. Verify arrival before handover.".into(),
                 |(id,ticks)|format!("Cedamar | Seed lot {id} has {} s of cooling left. Verify arrival and hand over.", ticks.div_ceil(60))),
-        ));
-        let objective =
-            if self.active_relief_missions() > 0 && self.held_relief_materials().is_none() {
+        ).finite_stock(self.seeds.issued() >= super::cold_chain::STOCK));
+        let held = self.held_relief_materials().is_some();
+        let lost = self.utility_energy_at(self.combat.physical_tick()) == 0;
+        let active = self.active_relief_missions() > 0;
+        let objective = match (lost, held, active) {
+            (true, true, _) => {
+                "Dhole Haven lost. Return all four components to Avenor without payment."
+            }
+            (true, false, _) => "Dhole Haven lost. No further field relief is possible.",
+            (false, false, true) => {
                 "Dhole Haven | Ask the engineer to inspect the four installed components."
-            } else {
-                "Avenor to Dhole Haven at Mamanar | Install the four original components."
-            };
-        rows.push(MissionEntry::new(
-            "W04",
-            "Remote utility relief",
-            self.active_relief_missions() > 0,
-            self.field_relief_completed(),
-            objective,
-        ));
+            }
+            _ => "Avenor to Dhole Haven at Mamanar | Install the four original components.",
+        };
+        rows.push(
+            MissionEntry::new(
+                "W04",
+                "Remote utility relief",
+                held || active,
+                self.field_relief_completed(),
+                objective,
+            )
+            .closed(lost && !held)
+            .finite_stock(!lost && self.field_relief.issued() >= super::field_relief::CAPACITY),
+        );
         let issued = self.record_recovery.issued() > 0;
         let active = self.recorder_permitted();
         rows.push(
@@ -661,5 +725,20 @@ impl World {
             .into_iter()
             .find(|r| r.id == id)
             .unwrap_or_else(|| panic!("missing mission {id}"))
+    }
+}
+
+#[test]
+fn last_unit_keeps_an_outstanding_handover_and_a_previous_success_visible() {
+    for (active, paid, expected) in [
+        (true, false, MissionState::Active),
+        (false, true, MissionState::Complete),
+        (false, false, MissionState::Closed),
+    ] {
+        let row =
+            MissionEntry::new("W01", "Clinic", active, paid, "Receive sample").finite_stock(true);
+        assert_eq!(row.state, expected);
+        assert_eq!(row.completed_before, paid);
+        assert_eq!(row.objective == "Receive sample", active);
     }
 }

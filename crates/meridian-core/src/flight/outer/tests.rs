@@ -245,7 +245,9 @@ fn journey_through(mut w: World, id: u8, right: bool, delay: usize) -> World {
         }
         if id == 3 && index == 15 && delay == 0 {
             assert!(w.review_expedition(false).is_err());
+            assert!(w.manager_entry("C05").objective.contains("Resume flight"));
             tick(&mut w, 54000);
+            assert!(!w.manager_entry("C05").objective.contains("Resume flight"));
         }
         if s.space() {
             aim(&mut w, s)

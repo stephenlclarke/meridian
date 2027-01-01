@@ -10,7 +10,7 @@ pub(super) use identity::Birth;
 use identity::{EngineerInspection, Materials};
 
 const INVALID: SaveError = SaveError::InvalidState("field relief custody");
-const CAPACITY: usize = 2;
+pub(super) const CAPACITY: usize = 2;
 const TONNES: u16 = 4;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

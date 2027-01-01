@@ -1,6 +1,6 @@
 //! Presentation of opaque T04 reviews and immutable World snapshots.
 use meridian_core::{
-    NavigationTradeAction, NavigationTradeReview, NavigationTradeSnapshot, World,
+    NavigationTradeAction, NavigationTradeReview, World,
     navigation::{OriginalNavigation, ROUTE_SYSTEMS, RouteError, SystemId, stock_jump_fuel_cost},
     station_services::CommodityId,
 };
@@ -62,103 +62,6 @@ pub fn append_review(review: NavigationTradeReview, lines: &mut Vec<String>) {
         ));
     }
     lines.push("ENTER CONFIRM AND SAVE | B BACK | 7 DETAILS".into());
-}
-
-fn objective(
-    state: &NavigationTradeSnapshot,
-    berth: Option<SystemId>,
-    current: Option<SystemId>,
-    selected: CommodityId,
-    destination: Option<SystemId>,
-) -> String {
-    let Some(attempt) = state
-        .attempts
-        .last()
-        .filter(|attempt| Some(attempt.id) == state.active)
-    else {
-        return if berth.is_some() {
-            "At Avenor, Renas or Lareria main orbital, press R to review trade practice."
-        } else {
-            "Dock at Avenor, Renas or Lareria main orbital for trade practice."
-        }
-        .into();
-    };
-    let issuer = attempt.issuing_dock.system();
-    let home = system_name(issuer);
-    let name = |id: CommodityId| id.definition().map_or("UNAVAILABLE", |d| d.name);
-    if berth.is_none() {
-        if attempt.sale.is_some() && current == Some(issuer) && !state.return_arrival_current {
-            return format!(
-                "Jump to another system, then return and dock at {home} for the debrief."
-            );
-        }
-        return match attempt.plan {
-            Some(plan) if attempt.held_tonne.is_some() => {
-                let destination = system_name(plan.destination);
-                if state.sale_arrival_current {
-                    format!("Dock at {destination} main orbital with the original tonne.")
-                } else if attempt.outbound_leg_recorded && current == Some(plan.destination) {
-                    format!(
-                        "Jump to another system, then return and dock at {destination} to sell."
-                    )
-                } else if attempt.outbound_leg_recorded {
-                    format!("Return to {destination} and dock there with the original tonne.")
-                } else if current == Some(issuer) {
-                    format!("Fly directly to {destination} and dock at its main orbital.")
-                } else {
-                    format!(
-                        "Return to {home}, then fly directly to {destination} with the original tonne."
-                    )
-                }
-            }
-            _ => format!("Dock at {home} main orbital to continue the trade lesson."),
-        };
-    }
-    if state.ready {
-        return "Press R for the debrief. Enter confirms the trade and saves.".into();
-    }
-    let Some(plan) = attempt.plan else {
-        if berth != Some(issuer) {
-            return format!("Return to {home} to review the trade plan.");
-        }
-        return format!(
-            "At {home}, select a legal tonne with [ / ]. R reviews the plan for {} to {}.",
-            name(selected),
-            destination.map_or("UNAVAILABLE", system_name)
-        );
-    };
-    let goods = name(plan.commodity);
-    if attempt.buy.is_none() {
-        return format!("At {home}, select {goods} and buy one tonne with G.");
-    }
-    if attempt.sale.is_some() {
-        return if berth == Some(issuer) {
-            format!(
-                "Fly to another system and return to {home} main orbital for the trade debrief."
-            )
-        } else {
-            format!("Return to {home} main orbital for the trade debrief.")
-        };
-    }
-    if state.sale_berth_ready {
-        format!("Use Shift+G to sell the original tonne of {goods} here.")
-    } else if attempt.outbound_leg_recorded && berth == Some(plan.destination) {
-        let target = system_name(plan.destination);
-        format!("Jump to another system, then return and dock at {target} to sell.")
-    } else if attempt.outbound_leg_recorded {
-        let target = system_name(plan.destination);
-        format!("Return to {target} and dock there with the original tonne.")
-    } else if berth.is_some_and(|current| current != issuer) {
-        format!(
-            "The original tonne needs the planned direct trip. Return to {home}, then fly directly to {}.",
-            system_name(plan.destination)
-        )
-    } else {
-        format!(
-            "Deliver the original tonne of {goods} to {} main orbital.",
-            system_name(plan.destination)
-        )
-    }
 }
 
 pub fn confirmed_commodity(world: &World) -> Option<CommodityId> {
@@ -283,7 +186,7 @@ pub fn append_details(
         .map(|navigation| navigation.system);
     crate::session::append_paragraph(
         lines,
-        &objective(&state, berth, current, selected, destination),
+        &state.trade_objective(berth, current, Some(selected), destination),
     );
     if berth.is_some() && state.active.is_none() {
         let goods = selected.definition().map_or("UNAVAILABLE", |d| d.name);
