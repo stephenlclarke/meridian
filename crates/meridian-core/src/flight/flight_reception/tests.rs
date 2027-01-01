@@ -113,6 +113,13 @@ fn public_launch_closing_swept_return_separate_reception_zero_cash_and_once_trac
     approach(&mut world);
     let reading = snapshot(&world).attempts[0];
     let [first, last] = some(reading.measured_ticks);
+    assert!(
+        world
+            .manager_entry("T01")
+            .objective
+            .contains("Measurement recorded")
+    );
+    assert!(world.manager_entry("T01").objective.contains("Avenor"));
     assert_eq!(last - first, 1);
     let ranges = some(reading.measured_ranges);
     assert!((1000.0..=1500.0).contains(&ranges[0]) && ranges[1] < ranges[0]);

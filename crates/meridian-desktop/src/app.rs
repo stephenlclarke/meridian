@@ -3,6 +3,7 @@ mod emp;
 mod expedition;
 mod flight_routes;
 mod manual_work;
+mod mission_manager;
 pub(crate) use manual_work::FlightTrigger;
 #[cfg(feature = "medusa-contact-validation")]
 mod medusa_validation;
@@ -301,6 +302,8 @@ struct App {
     charter_review: Option<meridian_core::CharterInquiryReview>,
     occupied_cut: Option<meridian_core::OccupiedCutReview>,
     expedition: Option<expedition::Desk>,
+    manager: Option<mission_manager::Manager>,
+    tracked: Option<mission_manager::Tracking>,
     flight_routes: Option<flight_routes::Planner>,
     xyzzy: Option<crate::xyzzy::Menu>,
     focused: bool,
@@ -434,6 +437,8 @@ impl App {
             charter_reception: None,
             occupied_cut: None,
             expedition: None,
+            manager: None,
+            tracked: None,
             flight_routes: None,
             xyzzy: None,
             focused: true,
@@ -523,6 +528,7 @@ impl App {
             || self.help.is_some()
             || self.xyzzy.is_some()
             || self.occupied_cut.is_some()
+            || self.manager.is_some()
             || self.expedition.is_some()
             || self.flight_routes.is_some()
     }
@@ -922,6 +928,7 @@ impl App {
         if !self.focused || self.occluded {
             self.flight_routes = None;
             self.expedition = None;
+            self.manager = None;
         }
         if (!self.focused || self.occluded)
             && self.cancel_occupied_cut("Occupied contact cancelled on focus loss")
@@ -1459,6 +1466,8 @@ impl App {
     }
 
     fn sync_profile_controls(&mut self) {
+        self.manager = None;
+        self.tracked = None;
         self.last_flight_notice = None;
         self.paused = self.game.world.mission_snapshot().is_some_and(|m| m.paused);
         self.quit_failed = false;
@@ -2197,7 +2206,8 @@ impl App {
         if !self.focused || self.occluded {
             return None;
         }
-        if self.route_occupied_cut(code, repeat)
+        if self.mission_manager_key(code, repeat)
+            || self.route_occupied_cut(code, repeat)
             || self.expedition_key(code, repeat)
             || self.flight_route_key(code, repeat)
             || self.route_audio_toggle(code, repeat)
@@ -2505,7 +2515,10 @@ impl App {
                     ui::commander_frame(
                         &self.game,
                         viewport,
-                        self.notice.text.as_deref(),
+                        self.notice
+                            .text
+                            .as_deref()
+                            .or_else(|| self.tracking_label()),
                         if let Some(review) = self.glass_review {
                             ui::CommanderDesk::Glass(review.action())
                         } else if self.venn_review.is_some() {
@@ -2562,7 +2575,12 @@ impl App {
         } else {
             None
         };
-        let hud_lines = self.game.lines(active, notice.or(mining_cue.as_deref()));
+        let hud_lines = self.game.lines(
+            active,
+            notice
+                .or(mining_cue.as_deref())
+                .or_else(|| self.tracking_label()),
+        );
         if self
             .help
             .as_ref()
@@ -2878,7 +2896,12 @@ impl App {
             .flight_routes
             .as_ref()
             .map(flight_routes::Planner::panel)
-            .or_else(|| self.expedition.as_ref().map(expedition::Desk::panel));
+            .or_else(|| self.expedition.as_ref().map(expedition::Desk::panel))
+            .or_else(|| {
+                self.manager
+                    .as_ref()
+                    .map(|m| m.panel(self.tracked.as_ref()))
+            });
         let quit_panel = self
             .quit_confirmation
             .then(|| crate::help::Panel::quit_confirmation(player_destroyed(&self.game.world)));

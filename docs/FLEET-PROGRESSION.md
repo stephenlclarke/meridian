@@ -67,12 +67,12 @@ The Kite Interceptor is the standard station fighter. Defensive flight training 
 | ID | Mission | Group | New shipyard designs | Route in local build |
 | --- | --- | --- | --- | --- |
 | C01 | The Glass Meridian | Harrier, investigation and survey | SH026 Harrier · SH024 Peregrine Mk IV · SH167 Secretarybird Survey | [Nine stages through archive receiving](GLASS-MERIDIAN.md) |
-| C02 | A Choir Beneath the Static | Larvaal signal contacts | SH124 Larvaal Warship · SH125 Larvaal Drone | No completed stage |
-| C03 | The Hollow Manifest | Cargo raiders | SH015 Raven · SH065 Vulture Raider · SH072 Griffon Mk II | No completed stage |
-| C04 | The Borrowed Voice | Raider identification | SH049 Hyena · SH073 Griffon Spectre | No completed stage |
-| C05 | The Shattered Wake | Salvage and wreck recovery | SH071 Griffon · SH142 Buzzard Mk II · SH163 Lammergeier | No completed stage |
-| C06 | The Tithe of Worlds | Armoured supply and strike support | SH067 Rhinoceros Trader · SH100 Ox Mk II · SH153 Osprey Strike | No completed stage |
-| C07 | The Still Current | Fighter and electronic support | SH009 Goshawk Mk II · SH010 Goshawk Mk II Custom | No completed stage |
+| C02 | A Choir Beneath the Static | Larvaal signal contacts | SH124 Larvaal Warship · SH125 Larvaal Drone | [Expedition through settlement](EXPEDITIONS.md) |
+| C03 | The Hollow Manifest | Cargo raiders | SH015 Raven · SH065 Vulture Raider · SH072 Griffon Mk II | [Expedition through settlement](EXPEDITIONS.md) |
+| C04 | The Borrowed Voice | Raider identification | SH049 Hyena · SH073 Griffon Spectre | [Expedition through settlement](EXPEDITIONS.md) |
+| C05 | The Shattered Wake | Salvage and wreck recovery | SH071 Griffon · SH142 Buzzard Mk II · SH163 Lammergeier | [Expedition through settlement](EXPEDITIONS.md) |
+| C06 | The Tithe of Worlds | Armoured supply and strike support | SH067 Rhinoceros Trader · SH100 Ox Mk II · SH153 Osprey Strike | [Expedition through settlement](EXPEDITIONS.md) |
+| C07 | The Still Current | Fighter and electronic support | SH009 Goshawk Mk II · SH010 Goshawk Mk II Custom | [Expedition through settlement](EXPEDITIONS.md) |
 | C08 | Wayfarer Exchange | Highliners and fleet logistics | SH080 Carabao Highliner · SH134 Warthog Heavy · SH155 Osprey Support | [14 stages through accreditation in every build](WAYFARER-INDUCTION-PORTS.md) |
 | C09 | The Quiet Nursery | Site protection and patrol | SH059 Barbary · SH165 Secretarybird | No completed stage |
 | C10 | Borrowed Dawn | Rapid orbital response | SH042 Saker · SH145 Kestrel | No completed stage |

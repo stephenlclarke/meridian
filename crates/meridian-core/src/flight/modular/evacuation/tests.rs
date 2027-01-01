@@ -263,6 +263,7 @@ fn withdrawal_reoffers_at_current_avenor_and_revokes_each_person_without_boardin
     let cold = reload(&world);
     let status = cold.evacuation_passengers().unwrap();
     assert_eq!(status.status, PassageStatus::Cancelled);
+    assert_eq!(cold.manager_entry("G14").state, crate::MissionState::Closed);
     assert!(
         status
             .replies

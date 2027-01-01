@@ -1522,6 +1522,11 @@ impl State {
             .unwrap_or(false)
     }
 
+    pub(super) fn boarding_jump_count(&self, action: ModuleAction) -> Option<u64> {
+        let dock = self.events.iter().find(|e| e.action == action)?.dock;
+        dock.visit().checked_sub(dock.sequence())
+    }
+
     pub(super) fn passenger_aboard_at(&self, revision: u64) -> bool {
         self.passenger_counts_at(revision).1 > 0
     }

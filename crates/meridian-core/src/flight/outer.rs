@@ -65,6 +65,7 @@ pub struct CampaignReview {
 }
 #[derive(Clone, Debug)]
 pub struct ExpeditionPort {
+    pub campaign: Option<&'static str>,
     pub drive: bool,
     pub reachable: bool,
     pub target: SystemId,
@@ -202,7 +203,7 @@ impl World {
             .jump_reach_ly()
             .unwrap_or(0.)
             .min(f64::from(nav.fuel_capacity_units) / 10.);
-        let mut plan = |to: SystemId, objective, drive| {
+        let mut plan = |to: SystemId, objective, drive, campaign| {
             let (target, reachable) = if from.galaxy != to.galaxy {
                 (to, true)
             } else {
@@ -226,6 +227,7 @@ impl World {
                 cat.travel_distance(from, target),
             ) {
                 result.push(ExpeditionPort {
+                    campaign,
                     drive,
                     reachable,
                     target,
@@ -242,7 +244,7 @@ impl World {
             .filter(|(_, s)| s.galaxy == from.galaxy)
         {
             if let Some((_, step)) = self.outer.next(id as u8) {
-                plan(story.site(step), step.text, false)
+                plan(story.site(step), step.text, false, Some(story.id))
             }
         }
         if from.galaxy == 0 {
@@ -250,6 +252,7 @@ impl World {
                 SystemId::AVENOR,
                 "Return to Avenor for trade and outfitting",
                 false,
+                None,
             );
         }
         if self.galactic_drive_ready() {
@@ -257,6 +260,7 @@ impl World {
                 from.next_galaxy(),
                 "Consume drive on arrival. Advances one galaxy and fills the tank.",
                 true,
+                None,
             )
         } else {
             plan(
@@ -266,6 +270,7 @@ impl World {
                 },
                 "Buy a single-use galactic drive at the main berth for 28,500 CR.",
                 true,
+                None,
             )
         }
         result
@@ -419,5 +424,62 @@ impl World {
         Ok(result)
     }
 }
+
+impl World {
+    pub(super) fn append_expeditions(&self, rows: &mut Vec<super::MissionEntry>) {
+        for (id, story) in STORIES.iter().enumerate() {
+            let id = id as u8;
+            let last = self.outer.records(id).next_back();
+            let done = last.is_some_and(Entry::final_claim);
+            let next = if let Some((index, step)) = self.outer.next(id) {
+                let port = self
+                    .navigation_catalogue
+                    .as_ref()
+                    .and_then(|c| c.system(story.site(step)).ok())
+                    .map_or("Unknown", |s| s.name);
+                let mut line = if let Some(seconds) =
+                    self.outer.tender_wait(id, index, self.state.tick)
+                {
+                    format!(
+                        "Galaxy {} {port} | Resume flight. Wait {seconds} s for the final impact before the next step. {}",
+                        story.galaxy + 1,
+                        step.text
+                    )
+                } else {
+                    format!("Galaxy {} {} | {}", story.galaxy + 1, port, step.text)
+                };
+                if step.action == Kind::Escort {
+                    line.push_str(&format!(
+                        " | Approach {}/120",
+                        self.outer.tracks[id as usize].len()
+                    ));
+                } else if last.is_none() {
+                    if story.visits > 1 {
+                        line.push_str(&format!(" Visit {} systems.", story.visits));
+                    }
+                    match story.sales {
+                        0 => (),
+                        1 => line.push_str(" Make one sale in Galaxy 1."),
+                        n => line.push_str(&format!(" Make {n} sales in Galaxy 1.")),
+                    }
+                }
+                line
+            } else {
+                format!(
+                    "Settlement received | {} CR",
+                    last.map_or(0, |e| self.outer.fee(e) / 10)
+                )
+            };
+            rows.push(super::MissionEntry::new(
+                story.id,
+                story.title,
+                last.is_some() && !done,
+                done,
+                next,
+            ));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests;

@@ -76,13 +76,16 @@ impl Log {
         self.records(3)
             .find(|e| e.step().is_some_and(|s| s.action == Kind::Ready))
     }
+    pub(super) fn tender_wait(&self, id: u8, index: u8, tick: u64) -> Option<u64> {
+        if id != 3 || index != 15 {
+            return None;
+        }
+        let elapsed = self.ready().map_or(0, |e| tick.saturating_sub(e.tick));
+        let seconds = PASSAGE.saturating_sub(elapsed).div_ceil(SECOND);
+        (seconds > 0).then_some(seconds)
+    }
     pub(super) fn authorise(&self, id: u8, index: u8, tick: u64) -> Result<(), &'static str> {
-        if id == 3
-            && index == 15
-            && self
-                .ready()
-                .is_none_or(|e| tick.saturating_sub(e.tick) < PASSAGE)
-        {
+        if self.tender_wait(id, index, tick).is_some() {
             return Err("Wait for the final impact before collecting the survivors.");
         }
         Ok(())

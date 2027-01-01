@@ -304,6 +304,24 @@ impl Docked {
         self.open = true;
         Ok(())
     }
+    pub(crate) fn copy_navigation_from(&mut self, previous: &Self) {
+        self.route = previous.route;
+        self.local_cue = previous.local_cue;
+    }
+
+    pub(crate) fn open_mission_desk(
+        &mut self,
+        profile: &mut Profile,
+        request: ui::Request,
+    ) -> Result<(), String> {
+        let screen = if matches!(request, ui::Request::InspectEquipmentSlot(_)) {
+            ui::Screen::Equipment
+        } else {
+            ui::Screen::System
+        };
+        self.open(&profile.world, screen)?;
+        self.request(profile, request)
+    }
     pub(crate) fn open_for_profile(
         &mut self,
         profile: &mut Profile,

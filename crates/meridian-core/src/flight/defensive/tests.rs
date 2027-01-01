@@ -168,6 +168,11 @@ fn manual_signed_gates_withdrawal_and_later_avenor_reception_earn_one_clue() {
     assert!(World::from_save_bytes(&forged.unchecked_test_save().unwrap()).is_err());
     fly_to(&mut w, target(-180.0, -1270.0), 22.0, 5.0);
     assert_eq!(w.defensive_snapshot().completed_phases, 4);
+    assert!(
+        w.manager_entry("T03")
+            .objective
+            .contains("Return through Avenor")
+    );
     assert!(w.defensive_beacons().is_none());
     assert_eq!(w.defensive_snapshot().first_success, None);
     w = cold(&w);

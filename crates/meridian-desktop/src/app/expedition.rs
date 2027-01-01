@@ -35,6 +35,22 @@ impl Desk {
             note: String::new(),
         })
     }
+    pub(super) fn for_campaign(w: &World, row: &meridian_core::MissionEntry) -> Option<Self> {
+        let mut desk = Self::open(w)?;
+        if row.completed_before {
+            desk.history = Some(0);
+            return Some(desk);
+        }
+        if let Some(i) = desk
+            .ports
+            .iter()
+            .position(|p| p.campaign == Some(row.id))
+            .or_else(|| desk.ports.iter().position(|p| p.drive))
+        {
+            desk.selected = i;
+        }
+        Some(desk)
+    }
     fn history_panel(&self) -> Panel {
         let mut panel = Panel {
             title: "Expedition history".into(),

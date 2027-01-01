@@ -1210,6 +1210,7 @@ fn measured_permit(seed: u64, fill_unreserved_hold: bool) -> World {
 fn measured_extraction_reserved_permit_can_be_returned_unpaid_after_cold_continue() {
     use crate::ExtractionAction;
     let mut w = measured_permit(12005, false);
+    assert!(w.manager_entry("G12").objective.contains("field 5, rock 0"));
     let cash = w.credits_tenths();
     let held = some(w.service_snapshot()).used_tonnes;
     assert!(
@@ -1221,6 +1222,7 @@ fn measured_extraction_reserved_permit_can_be_returned_unpaid_after_cold_continu
     let w = cold(&w);
     assert_eq!(w.credits_tenths(), cash);
     assert_eq!(some(w.service_snapshot()).used_tonnes + 12, held);
+    assert_eq!(w.manager_entry("G12").state, crate::MissionState::Closed);
     assert!(!w.extraction_clue());
     assert!(
         w.review_measured_extraction(ExtractionAction::Return)
@@ -1469,6 +1471,8 @@ fn measured_extraction_partial_departure_preserves_raw_for_unpaid_return() {
     dock(&mut w);
     let mut w = cold(&w);
     assert_eq!(some(w.service_snapshot()).used_tonnes + 11, full);
+    assert!(w.extraction_return_due());
+    assert!(w.manager_entry("G12").objective.contains("without payment"));
     assert!(
         w.review_measured_extraction(ExtractionAction::Process)
             .is_none()
@@ -1481,6 +1485,21 @@ fn measured_extraction_partial_departure_preserves_raw_for_unpaid_return() {
     assert_eq!(some(w.service_snapshot()).used_tonnes + 12, full);
     assert_eq!(w.credits_tenths(), cash);
     assert!(!w.extraction_clue());
+}
+
+#[test]
+fn ordinary_work_on_the_original_rock_closes_the_extraction_offer() {
+    let (mut w, _) = paid(12005);
+    launch(&mut w);
+    stop(&mut w);
+    let source = some(w.mining_belt_snapshot()).bodies[4];
+    measured_approach(&mut w, |_| source.position, false);
+    assert_eq!(w.manager_entry("G12").state, crate::MissionState::Guide);
+    work(&mut w);
+    assert_eq!(
+        cold(&w).manager_entry("G12").state,
+        crate::MissionState::Closed
+    );
 }
 
 #[test]
@@ -1724,6 +1743,7 @@ fn identified_salvage_failed_batch_returns_surviving_original_without_payment() 
     }
     assert!(!w.pell_actors().iter().any(|a| a.id == actor.id));
     ok(crate::flight::identified_salvage::assert_loss_history_is_authenticated(&w));
+    assert!(w.manager_entry("G09").objective.contains("without payment"));
     let mut w = cold(&w);
     ok(w.request_jump(SystemId::AVENOR, w.snapshot().tick));
     let ticks = some(some(w.snapshot().navigation).travel).remaining_ticks;
@@ -1735,6 +1755,7 @@ fn identified_salvage_failed_batch_returns_surviving_original_without_payment() 
     assert_eq!(w.credits_tenths(), cash);
     assert!(!w.pell_clue());
     assert!(w.review_pell(PellAction::Accept).is_none());
+    assert_eq!(w.manager_entry("G09").state, crate::MissionState::Closed);
 }
 
 #[test]
@@ -2018,6 +2039,7 @@ fn external_isolation_ending_away_preserves_the_named_loan_until_lerr_receives_i
     let credits = w.credits_tenths();
     let end = some(w.review_isolation(IsolationAction::EndUnpaid));
     ok(w.publish_isolation(end, |_| Ok::<_, String>(())));
+    assert!(w.manager_entry("G11").objective.contains("without payment"));
     let mut w = cold(&w);
     assert_eq!(w.isolation_programmer(), Some(loan));
     assert!(w.review_isolation(IsolationAction::Return).is_none());

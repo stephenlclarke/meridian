@@ -1,0 +1,133 @@
+{
+  "base": "8e91c3b171f4ae6eeb01dd808ac575d40b424342",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "a6c75ce85761a6d860bf7c24f922e7067956e2bfe630ff728fbe0696f12ad94e",
+      "afterSHA256": "a9f2fa6f50c92f57a99bde2dd1fe3145eb04ffab6ef7c6841a7c1d83bb088c6f",
+      "hunks": [
+        {
+          "offset": 454,
+          "before": "",
+          "after": "mod mission_manager;\n"
+        },
+        {
+          "offset": 539,
+          "before": "",
+          "after": "pub use mission_manager::{MissionEntry, MissionState};\n"
+        }
+      ]
+    },
+    "flight/flight_reception/tests.rs": {
+      "beforeSHA256": "c18b172a10a51330a5b53d985636a34cd7c023f2ffc30415fe3403dea83e7cc9",
+      "afterSHA256": "9952d17cb4d94fc067fb3d84d1cb780bacbafb175d9b65da98275738cd46165f",
+      "hunks": [
+        {
+          "offset": 4186,
+          "before": "",
+          "after": "    assert!(\n        world\n            .manager_entry(\"T01\")\n            .objective\n            .contains(\"Measurement recorded\")\n    );\n    assert!(world.manager_entry(\"T01\").objective.contains(\"Avenor\"));\n"
+        }
+      ]
+    },
+    "flight/mining/tests.rs": {
+      "beforeSHA256": "c1487454aca8ab275fb43b54b78e882de6d59dd9e5c8865c917539a57205ae6d",
+      "afterSHA256": "4d0ce0c7fc1cd17afb97bfe24c5abad7b1cc52482b6d326a9e530b4bf2d8f897",
+      "hunks": [
+        {
+          "offset": 44608,
+          "before": "",
+          "after": "    assert!(w.manager_entry(\"G12\").objective.contains(\"field 5, rock 0\"));\n"
+        },
+        {
+          "offset": 45162,
+          "before": "",
+          "after": "    assert_eq!(w.manager_entry(\"G12\").state, crate::MissionState::Closed);\n"
+        },
+        {
+          "offset": 54892,
+          "before": "",
+          "after": "    assert!(w.extraction_return_due());\n    assert!(w.manager_entry(\"G12\").objective.contains(\"without payment\"));\n"
+        },
+        {
+          "offset": 55538,
+          "before": "",
+          "after": "}\n\n#[test]\nfn ordinary_work_on_the_original_rock_closes_the_extraction_offer() {\n    let (mut w, _) = paid(12005);\n    launch(&mut w);\n    stop(&mut w);\n    let source = some(w.mining_belt_snapshot()).bodies[4];\n    measured_approach(&mut w, |_| source.position, false);\n    assert_eq!(w.manager_entry(\"G12\").state, crate::MissionState::Guide);\n    work(&mut w);\n    assert_eq!(\n        cold(&w).manager_entry(\"G12\").state,\n        crate::MissionState::Closed\n    );\n"
+        },
+        {
+          "offset": 65749,
+          "before": "",
+          "after": "    assert!(w.manager_entry(\"G09\").objective.contains(\"without payment\"));\n"
+        },
+        {
+          "offset": 66307,
+          "before": "",
+          "after": "    assert_eq!(w.manager_entry(\"G09\").state, crate::MissionState::Closed);\n"
+        },
+        {
+          "offset": 77998,
+          "before": "",
+          "after": "    assert!(w.manager_entry(\"G11\").objective.contains(\"without payment\"));\n"
+        }
+      ]
+    },
+    "flight/modular.rs": {
+      "beforeSHA256": "0e4a56af66e58d37e0dea9f9b4da8121226bb318cccd2385dbba979a3fef52d4",
+      "afterSHA256": "f9362ad0610774d6784530b99756f0df8de494220893f523d5857b5a331ce0e1",
+      "hunks": [
+        {
+          "offset": 55451,
+          "before": "",
+          "after": "    }\n\n    pub(super) fn boarding_jump_count(&self, action: ModuleAction) -> Option<u64> {\n        let dock = self.events.iter().find(|e| e.action == action)?.dock;\n        dock.visit().checked_sub(dock.sequence())\n"
+        }
+      ]
+    },
+    "flight/navigation_trade/tests.rs": {
+      "beforeSHA256": "1e488fd10c1f7ff640e8b4a28ead21169caa8a4d5526ace5fb9d810fa07419d6",
+      "afterSHA256": "26f30eed37915dfc99589cac1b2f79cf30a8bd0d03af8ba1752d576ff6f2805f",
+      "hunks": [
+        {
+          "offset": 3271,
+          "before": "",
+          "after": "    assert!(\n        detour\n            .manager_entry(\"T04\")\n            .objective\n            .contains(\"Return to AVENOR, then fly directly to LARERIA\")\n    );\n"
+        }
+      ]
+    },
+    "flight/persistence/tests.rs": {
+      "beforeSHA256": "7b0059bdbe2443a62c50df01a5f470e1875e20c875acfff2a3cc31e9aee9ccdf",
+      "afterSHA256": "9401c60ad1fbecf120d76cef9c87e9bb692313f592a9fc413e1fac605a202be7",
+      "hunks": [
+        {
+          "offset": 17988,
+          "before": "",
+          "after": "    assert_eq!(world.manager_entry(\"G02\").state, crate::MissionState::Guide);\n"
+        },
+        {
+          "offset": 18687,
+          "before": "",
+          "after": "    );\n    assert_eq!(\n        world.manager_entry(\"G02\").state,\n        crate::MissionState::Closed\n"
+        }
+      ]
+    },
+    "flight/practice/tests.rs": {
+      "beforeSHA256": "fab5e2c32d6a30551c52e2a17cbb239bb6fc63683be129e4675f8878fa37a03f",
+      "afterSHA256": "3e7446e51896a7ba2736b8d7ec50bb04e384cc3003a6fecf4e7ce1a6f8038265",
+      "hunks": [
+        {
+          "offset": 7398,
+          "before": "",
+          "after": "    assert!(world.practice_needs_closure());\n    assert!(\n        world\n            .manager_entry(\"T02\")\n            .objective\n            .contains(\"Close the attempt\")\n    );\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "e74b17b93f666cda5e309b815c340affaf14ffd78c6b39161387bda251e38744",
+      "afterSHA256": "38ec1cca47134da7047875926514736276a95b40a35fc694b1340238c7c70ff9",
+      "hunks": [
+        {
+          "offset": 3034,
+          "before": "pub use flight::{CampaignReview, ExpeditionPort, FleetAccess};\n",
+          "after": "pub use flight::{CampaignReview, ExpeditionPort, FleetAccess, MissionEntry, MissionState};\n"
+        }
+      ]
+    }
+  }
+}

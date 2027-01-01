@@ -8,7 +8,7 @@ use crate::{
     save::{Reader, SaveError, Writer},
 };
 
-const STOCK: usize = 6;
+pub(super) const STOCK: usize = 6;
 const TONNES: u16 = 2;
 const FEE: u32 = 6100;
 const INVALID: SaveError = SaveError::InvalidState("repair unit custody");

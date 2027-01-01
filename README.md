@@ -126,6 +126,7 @@ One [commander save](docs/WORLD-SAVE-CONTINUE.md) keeps your ship, credits, carg
 
 | Key | Action |
 | --- | --- |
+| `F5` | Open the [mission manager](docs/MISSION-MANAGER.md) from Commander Details or in flight. Left and Right filter the list. Up and Down select a mission. Press `T` to track it, `Enter` to open its desk or `Esc` to return. |
 | `F6` | Open [Expeditions](docs/EXPEDITIONS.md) for galactic travel and C02 to C07. Select with the arrows and confirm with `Enter`. |
 | `Shift+J` | Open the Unwritten Route clue journal. |
 | `W` in Commander Details | Review the [Wayfarer Exchange](docs/WAYFARER-INDUCTION-PORTS.md) at the current berth. Use Left or Right to choose a charter and `Enter` to confirm. |

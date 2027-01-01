@@ -94,6 +94,12 @@ fn lareria_trade_uses_paid_navigation_reach_and_replays_its_historical_fit() {
     assert!(!snap(&detour).sale_berth_ready);
     assert!(!snap(&detour).sale_arrival_current);
     assert!(!snap(&detour).attempts[0].outbound_leg_recorded);
+    assert!(
+        detour
+            .manager_entry("T04")
+            .objective
+            .contains("Return to AVENOR, then fly directly to LARERIA")
+    );
     let detour_before = ok(detour.save_bytes());
     assert_eq!(
         detour.request_station_service(Command::SellCommodity(Id::Food), detour.snapshot().tick),

@@ -209,6 +209,13 @@ fn arrival_retires_the_original_range_and_away_berth_cannot_offer_it() {
         step(&mut world, 1);
     }
     let retired = world.practice_snapshot().unwrap();
+    assert!(world.practice_needs_closure());
+    assert!(
+        world
+            .manager_entry("T02")
+            .objective
+            .contains("Close the attempt")
+    );
     assert_eq!(
         retired,
         PracticeSnapshot {

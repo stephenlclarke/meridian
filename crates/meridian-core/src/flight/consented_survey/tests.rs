@@ -252,6 +252,12 @@ fn first_consent_wins_shared_surface_and_destroyed_unread_target_stays_lost() {
     }
     world = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
     assert_eq!(world.survey_unread_loss(), Some("calibration-a"));
+    assert!(
+        world
+            .manager_entry("G10")
+            .objective
+            .contains("Avenor and cancel")
+    );
     assert_eq!(
         world.nearest_orbital_marker(ray, 1500.).unwrap().0,
         TargetIdentity::Outlook(outlook.id)
@@ -263,4 +269,8 @@ fn first_consent_wins_shared_surface_and_destroyed_unread_target_stays_lost() {
             .is_none()
     );
     settle(&mut world, SurveyAction::Cancel);
+    assert_eq!(
+        world.manager_entry("G10").state,
+        crate::MissionState::Closed
+    );
 }

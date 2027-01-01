@@ -348,6 +348,12 @@ impl State {
 }
 
 impl World {
+    pub(super) fn extraction_source_worked(&self) -> bool {
+        self.mining
+            .bodies()
+            .into_iter()
+            .any(|b| original_rock(b.id) && b.remaining_energy != b.energy)
+    }
     pub(crate) fn extraction_clue(&self) -> bool {
         self.extraction.as_ref().is_some_and(State::paid)
     }

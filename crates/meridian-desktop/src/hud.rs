@@ -280,6 +280,13 @@ pub fn append_help(panel: &crate::help::Panel, width: u32, height: u32, output: 
         size,
     );
     for (row, line) in layout.lines(panel).enumerate() {
+        let colour = if line.starts_with("> ") {
+            [1.0, 0.85, 0.22]
+        } else if row == 0 || row + 1 == count {
+            [0.18, 0.95, 1.0]
+        } else {
+            [0.75, 0.94, 0.96]
+        };
         for (column, character) in line.chars().take(columns).enumerate() {
             for (y, bits) in glyph(character).into_iter().enumerate() {
                 for x in 0..5 {
@@ -288,12 +295,7 @@ pub fn append_help(panel: &crate::help::Panel, width: u32, height: u32, output: 
                     }
                     let px = left + (8 + column * 6 + x) as f32 * scale;
                     let py = top + (8 + row * 9 + y) as f32 * scale;
-                    quad(
-                        output,
-                        [px, py, px + scale, py + scale],
-                        [0.75, 0.94, 0.96],
-                        size,
-                    );
+                    quad(output, [px, py, px + scale, py + scale], colour, size);
                 }
             }
         }

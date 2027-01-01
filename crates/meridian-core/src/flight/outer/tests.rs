@@ -231,6 +231,13 @@ fn journey_through(mut w: World, id: u8, right: bool, delay: usize) -> World {
     let story = &STORIES[id as usize];
     while let Some((index, s)) = w.outer.next(id) {
         eprintln!("{} {index} {}", story.id, s.text);
+        let entry = w
+            .mission_manager()
+            .into_iter()
+            .find(|r| r.id == story.id)
+            .unwrap();
+        assert!(entry.objective.contains(s.text));
+        assert_eq!(entry.state == crate::MissionState::Active, index != 0);
         visit(&mut w, story.site(s));
         if id == 3 && index == 14 && delay > 0 {
             tick(&mut w, delay);
@@ -238,7 +245,9 @@ fn journey_through(mut w: World, id: u8, right: bool, delay: usize) -> World {
         }
         if id == 3 && index == 15 && delay == 0 {
             assert!(w.review_expedition(false).is_err());
+            assert!(w.manager_entry("C05").objective.contains("Resume flight"));
             tick(&mut w, 54000);
+            assert!(!w.manager_entry("C05").objective.contains("Resume flight"));
         }
         if s.space() {
             aim(&mut w, s)
@@ -354,6 +363,13 @@ fn shared_expedition_career_retains_every_clue_and_rejects_missing_escort_proof(
     cold(&mut w);
     for story in STORIES {
         assert!(w.campaign_obtained(story.id));
+        let entry = w
+            .mission_manager()
+            .into_iter()
+            .find(|r| r.id == story.id)
+            .unwrap();
+        assert_eq!(entry.state, crate::MissionState::Complete);
+        assert!(entry.completed_before);
         assert_eq!(
             w.unwritten_route_clue_progress()
                 .unwrap()

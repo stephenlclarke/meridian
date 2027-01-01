@@ -164,6 +164,9 @@ impl World {
                 .max(self.glass_readings.read_tick(ClockLineage::Freight)?),
         )
     }
+    pub(in crate::flight) fn glass_case_closed(&self) -> bool {
+        self.glass_case.failure().is_some() || self.glass_case.exhausted()
+    }
     pub fn glass_next_step(&self) -> Option<&'static str> {
         self.glass_meridian?;
         self.clocks_measured()?;
