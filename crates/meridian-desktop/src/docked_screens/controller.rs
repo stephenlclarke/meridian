@@ -101,7 +101,10 @@ impl DockedScreens {
         self.commodity
     }
     pub fn reset_equipment_selection(&mut self) {
-        self.equipment_index = 0;
+        self.select_equipment_row(0);
+    }
+    pub fn select_equipment_row(&mut self, index: usize) {
+        self.equipment_index = index;
         self.option_index = 0;
         self.scroll = 0;
         self.detail = false;

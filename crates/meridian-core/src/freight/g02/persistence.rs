@@ -410,6 +410,15 @@ fn read_job(r: &mut Reader<'_>) -> Result<Job, SaveError> {
     })
 }
 impl State {
+    /// Only an in-process transaction may reuse the live review. Continue always drops it.
+    pub(crate) fn stage_pending_review(&mut self, live: &Self) -> Result<(), SaveError> {
+        if self.data != live.data || self.ui_sequence != live.ui_sequence {
+            return Err(SaveError::InvalidState("freight review changed"));
+        }
+        self.pending = live.pending;
+        Ok(())
+    }
+
     pub(crate) fn encode_save(&self, w: &mut Writer) {
         w.u64(self.data.owner);
         w.u64(self.data.revision);

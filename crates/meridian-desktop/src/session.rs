@@ -171,6 +171,24 @@ impl Session {
         let event = world
             .request_freight(command, world.snapshot().tick)
             .map_err(|e| e.to_string())?;
+        self.freight_event(command, event)
+    }
+
+    pub(crate) fn confirm_freight<T, E: core::fmt::Display>(
+        &mut self,
+        world: &mut World,
+        writer: impl FnOnce(&[u8]) -> Result<T, E>,
+    ) -> Result<Option<(String, T)>, String> {
+        let Some((review, choice)) = self.pending else {
+            return Ok(None);
+        };
+        let (event, published) = world.publish_freight(review, choice, writer)?;
+        self.pending = None;
+        let message = self.freight_event(Command::Confirm { review, choice }, event)?;
+        Ok(Some((message, published)))
+    }
+
+    fn freight_event(&mut self, command: Command, event: Event) -> Result<String, String> {
         match event {
             Event::Reviewed(review) => {
                 let choice = match command {
@@ -1689,6 +1707,61 @@ mod tests {
         ui.command(&mut world, Action::Contact)
             .unwrap_or_else(|e| panic!("{e}"));
         (world, ui)
+    }
+
+    #[test]
+    fn freight_refused_save_keeps_review_and_custody_until_one_successful_retry() {
+        let (mut world, mut ui) = arrive_with_identified_freight();
+        ui.command(&mut world, Action::ReviewAll)
+            .unwrap_or_else(|e| panic!("{e}"));
+        let before = world.save_bytes().unwrap_or_else(|e| panic!("{e}"));
+        let refused = ui.confirm_freight(&mut world, |_| Err::<(), _>("disk full"));
+        assert!(matches!(refused, Err(reason) if reason.contains("disk full")));
+        assert_eq!(world.save_bytes().unwrap_or_else(|e| panic!("{e}")), before);
+        assert!(ui.job.is_some());
+        let Some((_, bytes)) = ui
+            .confirm_freight(&mut world, |bytes| Ok::<_, String>(bytes.to_vec()))
+            .unwrap_or_else(|e| panic!("{e}"))
+        else {
+            panic!("lost review")
+        };
+        assert!(ui.job.is_none());
+        assert_eq!(world.save_bytes().unwrap_or_else(|e| panic!("{e}")), bytes);
+        let reopened = World::from_save_bytes(&bytes).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(reopened.credits_tenths(), Some(14500));
+        assert!(
+            reopened
+                .mission_snapshot()
+                .is_some_and(|m| m.freight.clue.is_some() && m.freight.held_tonnes == 0)
+        );
+        assert!(matches!(
+            ui.confirm_freight(&mut world, |_| -> Result<(), String> {
+                panic!("second payment")
+            }),
+            Ok(None)
+        ));
+    }
+
+    #[test]
+    fn stale_freight_review_cannot_publish_after_pause() {
+        let mut world = world();
+        let mut ui = Session::default();
+        for action in [Action::Contact, Action::Review] {
+            ui.command(&mut world, action)
+                .unwrap_or_else(|e| panic!("{e}"));
+        }
+        for paused in [true, false] {
+            world
+                .request_pause(paused, world.snapshot().tick)
+                .unwrap_or_else(|e| panic!("{e}"));
+        }
+        assert!(
+            ui.confirm_freight(&mut world, |_| -> Result<(), String> {
+                panic!("stale review written")
+            })
+            .is_err()
+        );
+        assert!(world.active_freight_job().is_none());
     }
 
     #[test]

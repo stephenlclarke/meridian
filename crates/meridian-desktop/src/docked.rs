@@ -661,12 +661,13 @@ impl Docked {
                 quantity,
             } => self.review_commodity(world, commodity, buy, quantity)?,
             ui::Request::InspectEquipmentSlot(slot) => {
-                let panel = equipment_panel(world, &self.slot, &self.feedback)?;
+                let panel = equipment_panel(world, &slot, &self.feedback)?;
                 if !panel.slots.iter().any(|s| s.id == slot && s.available) {
                     return Err("Slot not available".into());
                 }
                 self.slot = slot;
-                self.screens.reset_equipment_selection();
+                self.screens
+                    .select_equipment_row(initial_equipment_row(&panel.rows));
                 self.pending = None;
                 self.open_freight_board(profile, false)?;
             }
@@ -2005,6 +2006,18 @@ fn append_pylon_slots(
         });
     }
 }
+fn initial_equipment_row(rows: &[ui::EquipmentRow]) -> usize {
+    rows.iter()
+        .position(|row| {
+            row.can_buy
+                && matches!(
+                    row.node.as_str(),
+                    "g04-receive" | "g05-receive" | "g08-receive" | "g14-receive"
+                )
+        })
+        .unwrap_or(0)
+}
+
 fn equipment_panel(
     world: &World,
     selected: &str,
@@ -2576,6 +2589,22 @@ mod tests {
         let mut menu = ok(Docked::new(&profile.world));
         ok(menu.open(&profile.world, ui::Screen::Trading));
         (directory, profile, menu)
+    }
+
+    #[test]
+    fn passenger_boards_only_focus_authorised_receptions() {
+        for node in ["g04-receive", "g05-receive", "g08-receive", "g14-receive"] {
+            let mut rows = [
+                base_row("request", "", ""),
+                base_row("cancel", "", ""),
+                base_row(node, "", ""),
+            ];
+            rows[1].can_buy = true;
+            assert_eq!(initial_equipment_row(&rows), 0);
+            rows[2].can_buy = true;
+            assert_eq!(initial_equipment_row(&rows), 2);
+        }
+        assert_eq!(initial_equipment_row(&[]), 0);
     }
 
     #[test]

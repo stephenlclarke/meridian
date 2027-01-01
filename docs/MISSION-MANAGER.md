@@ -27,3 +27,7 @@ The manager covers all eight campaigns, twelve contracts, four training lessons 
 Dock to start a lesson or open a station desk. You can also open [Expeditions](EXPEDITIONS.md) during ordinary flight to plan a leg for C02 to C07. Finish any jump first.
 
 Browsing and tracking leave the save unchanged. Opening a freight board can record its first set of offers. You still review and confirm each acceptance, handover or payment through the usual controls. The [existing shortcuts](../README.md#missions-and-training) remain available.
+
+For G02 at Renas, select the utility crew with **T**. Press **R** to review one tonne or **V** to review the remaining load. **Enter** confirms and saves the transfer. If the save fails, the cargo and balance stay unchanged. Retry the review after you resolve the save error.
+
+For G04, G05, G08 and G14, the passenger desk highlights **Receive** when the crew can complete the handover at this berth. Press **G** to review it and **Enter** to confirm.

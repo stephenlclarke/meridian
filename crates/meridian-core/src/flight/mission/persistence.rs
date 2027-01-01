@@ -1,6 +1,41 @@
 use super::{ActorId, ContactDefinition, DockContext, FreightSession, StationNpc, SystemId, g02};
 use crate::save::{Reader, SaveError, Writer};
 
+impl super::World {
+    /// Save custody, the account and the cargo journal together before publishing any of them.
+    pub fn publish_freight<T, E: core::fmt::Display>(
+        &mut self,
+        review: g02::Review,
+        choice: g02::Choice,
+        writer: impl FnOnce(&[u8]) -> Result<T, E>,
+    ) -> Result<(g02::Event, T), String> {
+        let live = self.freight_session.as_ref().ok_or("No freight session")?;
+        let mut candidate =
+            Self::decode_saved_world(&self.save_bytes().map_err(|e| e.to_string())?)
+                .map_err(|e| e.to_string())?;
+        // Neither a selected NPC nor permission to confirm a review survives a cold load.
+        let staged = candidate
+            .freight_session
+            .as_mut()
+            .ok_or("No freight session")?;
+        staged.contact = live.contact;
+        staged
+            .state
+            .stage_pending_review(&live.state)
+            .map_err(|e| e.to_string())?;
+        let event = candidate
+            .request_freight(g02::Command::Confirm { review, choice }, self.state.tick)
+            .map_err(|e| e.to_string())?;
+        let bytes = candidate.save_bytes().map_err(|e| e.to_string())?;
+        let published =
+            writer(&bytes).map_err(|e| format!("Freight change could not be saved: {e}"))?;
+        self.freight_session = candidate.freight_session;
+        self.commander_account = candidate.commander_account;
+        self.modular = candidate.modular;
+        Ok((event, published))
+    }
+}
+
 impl StationNpc {
     pub(super) fn encode(&self, w: &mut Writer) {
         self.dock.encode_save(w);
