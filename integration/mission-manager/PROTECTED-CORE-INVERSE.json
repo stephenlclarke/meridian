@@ -1,0 +1,32 @@
+{
+  "base": "8e91c3b171f4ae6eeb01dd808ac575d40b424342",
+  "files": {
+    "flight.rs": {
+      "beforeSHA256": "a6c75ce85761a6d860bf7c24f922e7067956e2bfe630ff728fbe0696f12ad94e",
+      "afterSHA256": "a9f2fa6f50c92f57a99bde2dd1fe3145eb04ffab6ef7c6841a7c1d83bb088c6f",
+      "hunks": [
+        {
+          "offset": 454,
+          "before": "",
+          "after": "mod mission_manager;\n"
+        },
+        {
+          "offset": 539,
+          "before": "",
+          "after": "pub use mission_manager::{MissionEntry, MissionState};\n"
+        }
+      ]
+    },
+    "lib.rs": {
+      "beforeSHA256": "e74b17b93f666cda5e309b815c340affaf14ffd78c6b39161387bda251e38744",
+      "afterSHA256": "38ec1cca47134da7047875926514736276a95b40a35fc694b1340238c7c70ff9",
+      "hunks": [
+        {
+          "offset": 3034,
+          "before": "pub use flight::{CampaignReview, ExpeditionPort, FleetAccess};\n",
+          "after": "pub use flight::{CampaignReview, ExpeditionPort, FleetAccess, MissionEntry, MissionState};\n"
+        }
+      ]
+    }
+  }
+}

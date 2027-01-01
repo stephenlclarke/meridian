@@ -204,7 +204,15 @@ fn work(w: &mut World, b: Body) {
 #[test]
 fn glass_meridian_both_archives_pay_once_and_retain_the_original_chain() {
     let mut w = start();
+    let row = |w: &World| {
+        w.mission_manager()
+            .into_iter()
+            .find(|r| r.id == "C01")
+            .unwrap()
+    };
+    assert_eq!(row(&w).state, crate::MissionState::Active);
     to_lareria(&mut w);
+    assert!(row(&w).objective.contains("Lareria"));
     for b in [Body::Inner, Body::Middle, Body::Outer] {
         work(&mut w, b);
         if b == Body::Inner {
@@ -247,6 +255,8 @@ fn glass_meridian_both_archives_pay_once_and_retain_the_original_chain() {
         assert_eq!(w.glass_protected_kg(), 8);
         desk(&mut w, None);
         assert_eq!(w.glass_archive(), Some(choice));
+        assert_eq!(row(&w).state, crate::MissionState::Complete);
+        assert!(row(&w).objective.contains("4,800 CR"));
         assert_eq!(
             w.unwritten_route_clue_progress()
                 .unwrap()

@@ -3262,6 +3262,13 @@ fn c08_enron_crew_authorises_a_single_set_of_local_kits_after_original_receiving
     certify_exchange(pilot);
 }
 fn certify_exchange(mut pilot: World) {
+    let row = pilot
+        .mission_manager()
+        .into_iter()
+        .find(|r| r.id == "C08")
+        .unwrap();
+    assert_eq!(row.state, crate::MissionState::Active);
+    assert!(row.objective.contains("Enron"));
     use crate::InductionAction;
     journey_by_clinic_corridor(&mut pilot, SystemId::ENRON);
     let offer = pilot.review_wayfarer_induction().unwrap();
@@ -3444,6 +3451,13 @@ fn finish_charter(mut w: World, policy: crate::CharterPolicy) {
         .unwrap();
     w = World::from_save_bytes(&w.save_bytes().unwrap()).unwrap();
     assert_eq!(w.wayfarer_accreditation(), Some(policy));
+    let row = w
+        .mission_manager()
+        .into_iter()
+        .find(|r| r.id == "C08")
+        .unwrap();
+    assert_eq!(row.state, crate::MissionState::Complete);
+    assert!(row.objective.contains("7,600 CR"));
     assert_eq!(
         w.unwritten_route_clue_progress()
             .unwrap()
@@ -3626,6 +3640,11 @@ fn c08_lost_ark_requires_new_berth_and_one_separate_reserve() {
         last.review_wayfarer_induction()
             .unwrap_err()
             .contains("Both seed arks")
+    );
+    assert!(
+        last.mission_manager()
+            .iter()
+            .any(|entry| entry.id == "C08" && entry.state == crate::MissionState::Closed)
     );
     let delivered = receive_at_lareria(active, distance);
     assert!(delivered.wayfarer_registered_ark().unwrap().ark.reserve);

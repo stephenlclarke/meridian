@@ -216,7 +216,7 @@ pub(crate) fn commander_frame(
     label(
         &mut f,
         if profile.playing() {
-            "H / ? HELP | ESC QUIT MENU"
+            "F5 MISSION MANAGER | H / ? HELP | ESC QUIT MENU"
         } else {
             "H / ? HELP | ESC QUIT"
         },
