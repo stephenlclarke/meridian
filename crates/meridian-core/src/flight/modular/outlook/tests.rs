@@ -243,6 +243,10 @@ fn orbital_outlook_destroyed_unread_marker_requires_unpaid_return_care() {
         PassageStatus::Cancelled
     );
     assert!(world.outlook_passengers().unwrap().clue.is_none());
+    assert_eq!(
+        world.manager_entry("G05").state,
+        crate::MissionState::Closed
+    );
 }
 
 #[test]

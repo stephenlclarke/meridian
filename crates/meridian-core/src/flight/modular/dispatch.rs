@@ -495,6 +495,12 @@ mod tests {
             .credits_tenths()
             .unwrap_or_else(|| panic!("missing credits_tenths"));
         confirm(&mut world, DispatchAction::Collect(5));
+        assert!(
+            world
+                .manager_entry("G01")
+                .objective
+                .contains("Avenor > Renas > Lareria")
+        );
         let held = world.dispatch_records();
         assert_eq!(world.credits_tenths(), Some(cash));
         assert_eq!(

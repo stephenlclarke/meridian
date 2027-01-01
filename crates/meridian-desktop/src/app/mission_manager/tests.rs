@@ -215,3 +215,64 @@ fn rescue_opens_at_the_issuing_and_receiving_stations() {
         assert!(before == a.game.world.save_bytes().unwrap());
     }
 }
+
+#[test]
+fn recover_the_record_before_leaving_cedamar() {
+    let w = World::from_save_bytes(include_bytes!(
+        "../../../../../integration/g08-custody-rescue/record-approach.meridian"
+    ))
+    .unwrap();
+    let r = w.custody_rescue().unwrap();
+    assert!(r.aboard && !r.captured[2]);
+    let row = w
+        .mission_manager()
+        .into_iter()
+        .find(|r| r.id == "G08")
+        .unwrap();
+    assert!(
+        row.objective
+            .starts_with("Cedamar | Recover the emergency record")
+    );
+}
+
+#[test]
+fn desk_keeps_the_mining_cue_and_refusals_do_not_echo_a_save_notice() {
+    let dir = TestDirectory::new();
+    let mut a = fresh(&dir);
+    let mut menu = a.new_docked_menu().unwrap();
+    menu.open(&a.game.world, ui::Screen::System).unwrap();
+    for key in [ui::Key::NextBody, ui::Key::BodyRoute] {
+        let frame = menu
+            .build_frame(&a.game.world, ui::Viewport::new(1280., 720.).unwrap(), 0.)
+            .unwrap();
+        menu.presented(frame);
+        menu.input(&mut a.game, ui::Input::Key(key)).unwrap();
+    }
+    let cue = menu.mining_cue(&a.game.world).unwrap();
+    menu.close();
+    a.docked = Some(menu);
+    select(&mut a, "G04");
+    assert_eq!(
+        a.docked.as_ref().unwrap().mining_cue(&a.game.world),
+        Some(cue)
+    );
+
+    let dir = TestDirectory::new();
+    let mut a = fresh(&dir);
+    a.game.world = World::from_save_bytes(include_bytes!(
+        "../../../../../integration/g08-custody-rescue/cedamar-before-accept.meridian"
+    ))
+    .unwrap();
+    a.notice.set("Saved".into());
+    select(&mut a, "G11");
+    assert!(
+        a.manager
+            .as_ref()
+            .unwrap()
+            .message
+            .as_ref()
+            .unwrap()
+            .contains("No review")
+    );
+    assert_eq!(a.notice.text.as_deref(), Some("Saved"));
+}

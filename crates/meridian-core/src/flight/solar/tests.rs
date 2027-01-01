@@ -1730,6 +1730,7 @@ fn senn_permit_binds_paid_fit_and_reserves_one_tonne_across_continue() {
         Some(crate::RecorderLoss::Destroyed)
     );
     assert!(!lost.recorder_complete());
+    assert_eq!(lost.manager_entry("W05").state, crate::MissionState::Closed);
     assert_eq!(lost.credits_tenths(), cash_before_loss);
     assert_eq!(lost.service_snapshot().unwrap().used_tonnes, before);
     let scene = lost.recorder_encounter().unwrap();
@@ -2455,6 +2456,7 @@ fn c08_ark_registers_one_separate_crew_seed_stock_and_escrow_at_enlirin() {
     assert_eq!(cold.service_snapshot().unwrap().used_tonnes, hold);
     assert!(cold.review_wayfarer_induction().is_err());
     assert_eq!(w.wayfarer_registered_ark(), Some(manifest));
+    assert!(w.manager_entry("C08").objective.contains("Resaria"));
 }
 
 #[test]
@@ -3046,6 +3048,7 @@ fn c08_original_rescue_launch_leaves_the_tender_and_enters_its_quoted_verasel_ex
     receive_at_enmadan(World::from_save_bytes(&bytes).unwrap());
 }
 fn receive_at_enmadan(mut pilot: World) -> World {
+    assert!(pilot.manager_entry("C08").objective.contains("Verasel"));
     assert_eq!(
         pilot
             .wayfarer_cevilis_rescue()

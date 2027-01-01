@@ -6,6 +6,6 @@
   "kind": "inverse",
   "manifest": "integration/mission-manager/PROTECTED-CORE-INVERSE.json",
   "base": "8e91c3b171f4ae6eeb01dd808ac575d40b424342",
-  "sha256": "9d2d4b6c1ed3abcdccb11cbdd3af0e0ef5c89661da4268539036d737c77806c1",
+  "sha256": "b50aeca8c8242701b28263644cab5ca992c0aadba25de8835130fccf78c668a0",
   "label": "Read-only mission manager snapshot"
 }

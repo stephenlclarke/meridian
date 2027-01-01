@@ -665,6 +665,10 @@ fn safe_cancellation_releases_both_and_closes_finite_source() {
     world = World::from_save_bytes(&world.save_bytes().unwrap()).unwrap();
     let state = world.passenger_journey_snapshot().unwrap();
     assert_eq!(state.status, PassageStatus::Cancelled);
+    assert_eq!(
+        world.manager_entry("G04").state,
+        crate::MissionState::Closed
+    );
     assert_eq!(state.clue, None);
     assert!(
         world

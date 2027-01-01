@@ -17,6 +17,80 @@
         }
       ]
     },
+    "flight/flight_reception/tests.rs": {
+      "beforeSHA256": "c18b172a10a51330a5b53d985636a34cd7c023f2ffc30415fe3403dea83e7cc9",
+      "afterSHA256": "9952d17cb4d94fc067fb3d84d1cb780bacbafb175d9b65da98275738cd46165f",
+      "hunks": [
+        {
+          "offset": 4186,
+          "before": "",
+          "after": "    assert!(\n        world\n            .manager_entry(\"T01\")\n            .objective\n            .contains(\"Measurement recorded\")\n    );\n    assert!(world.manager_entry(\"T01\").objective.contains(\"Avenor\"));\n"
+        }
+      ]
+    },
+    "flight/mining/tests.rs": {
+      "beforeSHA256": "c1487454aca8ab275fb43b54b78e882de6d59dd9e5c8865c917539a57205ae6d",
+      "afterSHA256": "4699bc53813a41349aebca6ff11ef4ff5601527a9d4a45c87224b40d68e846f3",
+      "hunks": [
+        {
+          "offset": 44608,
+          "before": "",
+          "after": "    assert!(w.manager_entry(\"G12\").objective.contains(\"field 5, rock 0\"));\n"
+        },
+        {
+          "offset": 45162,
+          "before": "",
+          "after": "    assert_eq!(w.manager_entry(\"G12\").state, crate::MissionState::Closed);\n"
+        },
+        {
+          "offset": 54892,
+          "before": "",
+          "after": "    assert!(w.extraction_return_due());\n    assert!(w.manager_entry(\"G12\").objective.contains(\"without payment\"));\n"
+        },
+        {
+          "offset": 65282,
+          "before": "",
+          "after": "    assert!(w.manager_entry(\"G09\").objective.contains(\"without payment\"));\n"
+        },
+        {
+          "offset": 65840,
+          "before": "",
+          "after": "    assert_eq!(w.manager_entry(\"G09\").state, crate::MissionState::Closed);\n"
+        },
+        {
+          "offset": 77531,
+          "before": "",
+          "after": "    assert!(w.manager_entry(\"G11\").objective.contains(\"without payment\"));\n"
+        }
+      ]
+    },
+    "flight/persistence/tests.rs": {
+      "beforeSHA256": "7b0059bdbe2443a62c50df01a5f470e1875e20c875acfff2a3cc31e9aee9ccdf",
+      "afterSHA256": "9401c60ad1fbecf120d76cef9c87e9bb692313f592a9fc413e1fac605a202be7",
+      "hunks": [
+        {
+          "offset": 17988,
+          "before": "",
+          "after": "    assert_eq!(world.manager_entry(\"G02\").state, crate::MissionState::Guide);\n"
+        },
+        {
+          "offset": 18687,
+          "before": "",
+          "after": "    );\n    assert_eq!(\n        world.manager_entry(\"G02\").state,\n        crate::MissionState::Closed\n"
+        }
+      ]
+    },
+    "flight/practice/tests.rs": {
+      "beforeSHA256": "fab5e2c32d6a30551c52e2a17cbb239bb6fc63683be129e4675f8878fa37a03f",
+      "afterSHA256": "3e7446e51896a7ba2736b8d7ec50bb04e384cc3003a6fecf4e7ce1a6f8038265",
+      "hunks": [
+        {
+          "offset": 7398,
+          "before": "",
+          "after": "    assert!(world.practice_needs_closure());\n    assert!(\n        world\n            .manager_entry(\"T02\")\n            .objective\n            .contains(\"Close the attempt\")\n    );\n"
+        }
+      ]
+    },
     "lib.rs": {
       "beforeSHA256": "e74b17b93f666cda5e309b815c340affaf14ffd78c6b39161387bda251e38744",
       "afterSHA256": "38ec1cca47134da7047875926514736276a95b40a35fc694b1340238c7c70ff9",

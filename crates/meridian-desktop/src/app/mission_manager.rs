@@ -325,6 +325,9 @@ impl App {
 
     fn open_mission(&mut self, row: &MissionEntry) -> Result<(), String> {
         let id = row.id;
+        if row.state == MissionState::Closed {
+            return Err("This assignment is closed.".into());
+        }
         if is_expedition(id) {
             if self.paused
                 || self
@@ -354,7 +357,9 @@ impl App {
         }
         if let Some(request) = station_desk(id) {
             let mut menu = self.new_docked_menu()?;
-            menu.route = self.docked.as_ref().and_then(|d| d.route);
+            if let Some(previous) = &self.docked {
+                menu.copy_navigation_from(previous);
+            }
             menu.open_mission_desk(&mut self.game, request)?;
             self.docked = Some(menu);
             self.commander_open = false;
@@ -363,7 +368,18 @@ impl App {
         let action = match id {
             "G02" => Action::MissionDetails,
             "T01" => Action::ReviewFlightLesson,
-            "T02" if row.state == MissionState::Active => Action::ReviewPracticeReception,
+            "T02" if self.game.world.practice_needs_closure() => Action::ReviewPracticeClosure,
+            "T02" if row.state == MissionState::Active => {
+                if !self
+                    .game
+                    .world
+                    .practice_reception_snapshot()
+                    .is_some_and(|r| r.ready)
+                {
+                    return Err("Launch to fly the course or use Shift+5 to review closure.".into());
+                }
+                Action::ReviewPracticeReception
+            }
             "T02" => Action::ReviewPractice,
             "T03" => Action::DefensiveReview,
             "T04" => Action::TradeLessonDetails,
@@ -386,7 +402,7 @@ impl App {
             self.open_wayfarer_induction_review();
             return Ok(());
         }
-        let previous = self.notice.clone();
+        let previous = std::mem::take(&mut self.notice);
         if id == "G11" {
             self.isolation_review = self
                 .game
@@ -397,12 +413,16 @@ impl App {
             let key = match id {
                 "C01" => KeyV,
                 "G09" => KeyJ,
+                "G10" if self.game.world.survey_unread_loss().is_some() => KeyX,
                 "G10" => KeyY,
+                "G12" if self.game.world.extraction_return_due() => KeyU,
                 "G12" => KeyM,
                 "G13" => KeyR,
-                _ => return Err("No local review.".into()),
+                _ => {
+                    self.notice = previous;
+                    return Err("No local review.".into());
+                }
             };
-            self.notice = Notice::default();
             self.commander_key(key);
         }
         if !self.commander_review_open() {

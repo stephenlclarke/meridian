@@ -488,6 +488,7 @@ fn abandoned_allocations_stay_exhausted_after_continue_without_replacement_stock
             .available_source_units,
         8
     );
+    assert_eq!(world.manager_entry("G02").state, crate::MissionState::Guide);
     let (second, b) = accept(&mut world);
     assert!(a.iter().all(|unit| !b.contains(unit)));
     let actor = world.station_contacts()[0].actor();
@@ -508,6 +509,10 @@ fn abandoned_allocations_stay_exhausted_after_continue_without_replacement_stock
     assert_eq!(
         action(&mut world, Command::ReviewOffer { actor }),
         Err(MissionError::Freight(g02::Error::SourceExhausted))
+    );
+    assert_eq!(
+        world.manager_entry("G02").state,
+        crate::MissionState::Closed
     );
     assert_eq!(
         world

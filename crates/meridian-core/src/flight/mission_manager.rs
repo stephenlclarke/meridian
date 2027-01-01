@@ -1,6 +1,7 @@
 //! A read-only index of playable missions. Only the owning ledger can report a
 //! completion. A repeat assignment can be active after the first success.
-use super::{PassageStatus, World};
+use super::{PassageStatus, PracticeStatus, World};
+use crate::freight::g02::presentation::{self, ObjectiveKind};
 use crate::{ClockLineage, navigation::SystemId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,6 +42,27 @@ impl MissionEntry {
             objective: objective.into(),
             completed_before: completed,
         }
+    }
+
+    // A failed job can leave original property aboard. Keep it in Active
+    // until its unpaid handover, even if the service slot is already free.
+    fn field_work(
+        id: &'static str,
+        title: &'static str,
+        issued: bool,
+        outstanding: bool,
+        paid: bool,
+        objective: String,
+    ) -> Self {
+        let settled = issued && !outstanding;
+        let objective = if paid {
+            "Received and paid.".into()
+        } else if settled {
+            "Closed without payment. No further permit is available.".into()
+        } else {
+            objective
+        };
+        Self::new(id, title, outstanding, paid, objective).closed(settled)
     }
 
     fn closed(mut self, closed: bool) -> Self {
@@ -135,7 +157,13 @@ impl World {
             return "Enron | Review the three external controls with the utility crew.";
         }
         if c.rescue.is_some() {
-            return "Escort the rescue launch to Enmadan. Receive the crew and recorder.";
+            return if c.rescue_relaunch.is_some() {
+                "Escort the rescue launch to Enmadan. Receive the crew and recorder."
+            } else if self.wayfarer_rescue_berth().is_some() {
+                "Verasel | Stay for the rescue launch to refuel and depart for Enmadan."
+            } else {
+                "Escort the rescue launch to Verasel for refuelling before Enmadan."
+            };
         }
         if c.recorder.is_some() {
             return "Cevilis | Review the rescue launch escort.";
@@ -153,7 +181,13 @@ impl World {
             return "Cevilis | Review the crew log at the main orbital.";
         }
         if c.ark.is_some() {
-            return "Escort the ark to Lareria and return the original vault key.";
+            return if c.ark_relaunch.is_some() {
+                "Escort the ark to Lareria and return the original vault key."
+            } else if self.wayfarer_ark_berth().is_some() {
+                "Resaria | Stay for the ark to refuel and depart for Lareria."
+            } else {
+                "Escort the ark to Resaria for refuelling before Lareria."
+            };
         }
         if c.seed_key.is_some() {
             return "Enlirin | Review the ark escort with the custodian.";
@@ -173,26 +207,64 @@ impl World {
         "Avenor | Sell a commodity or complete a freight job. Leave one tonne free for Senn."
     }
 
+    /// A retired course cannot acquire more hits or quiet time.
+    pub fn practice_needs_closure(&self) -> bool {
+        self.practice_snapshot().is_some_and(|p| match p.status {
+            PracticeStatus::Failed => true,
+            PracticeStatus::Retired => !self.practice_reception_snapshot().is_some_and(|r| r.ready),
+            _ => false,
+        }) && self
+            .practice_ledger_snapshot()
+            .is_some_and(|s| s.active.is_some())
+    }
+
     fn append_training(&self, rows: &mut Vec<MissionEntry>) {
         if let Some(s) = self.flight_reception_snapshot() {
+            let objective = if let Some(a) = s.attempts.last().filter(|a| Some(a.id) == s.active) {
+                let system = self.destination(&[a.issuing_dock.system()]);
+                if s.ready {
+                    format!("{system} | Review your debrief at the issuing berth.")
+                } else if a.measured_ticks.is_some() {
+                    format!(
+                        "Measurement recorded. Return to the issuing berth at {system} for debrief."
+                    )
+                } else {
+                    format!(
+                        "{system} | Face the station in front view at 1000-1500 m. Move closer, then dock."
+                    )
+                }
+            } else {
+                "Review the approach lesson at a main berth.".into()
+            };
             rows.push(MissionEntry::new(
                 "T01",
                 "Flight and reception",
                 s.active.is_some(),
                 s.trace.is_some(),
-                if s.ready {
-                    "Review your debrief at the issuing berth."
-                } else {
-                    "Face the station in front view at 1000-1500 m. Move closer, then dock."
-                },
+                objective,
             ));
         }
         if let Some(s) = self.practice_ledger_snapshot() {
             let objective = match s.attempts.last().filter(|a| Some(a.id) == s.active) {
-                Some(a) if a.ordinary_hit.is_some() =>
-                    "Ordinary contact hit. Review the attempt and close it.".into(),
-                Some(a) => format!("{}/3 beacons hit. Complete the course and return to the issuing berth.",a.first_hits),
-                None => "Practise on the course beacons, then return to the issuing berth for reception.".into(),
+                Some(a) if a.ordinary_hit.is_some() => {
+                    "Ordinary contact hit. Return to Avenor and close the attempt.".into()
+                }
+                Some(_) if self.practice_needs_closure() => {
+                    "Course retired before all hits and ceasefire. Close the attempt at Avenor."
+                        .into()
+                }
+                Some(a) if a.first_hits < 3 => format!(
+                    "Avenor | {}/3 beacons hit. Hit all three, then cease fire.",
+                    a.first_hits
+                ),
+                Some(_) if self.practice_reception_snapshot().is_some_and(|r| r.ready) => {
+                    "Ceasefire complete. Return to Avenor for reception.".into()
+                }
+                Some(_) => "Keep fire released until ceasefire is complete before docking.".into(),
+                None => {
+                    "Avenor | Review the course, hit three beacons and cease fire before docking."
+                        .into()
+                }
             };
             rows.push(MissionEntry::new(
                 "T02",
@@ -254,6 +326,13 @@ impl World {
             .map_or("the quoted receiver", |s| s.name)
     }
 
+    fn quoted_route(&self, path: &[SystemId]) -> String {
+        path.iter()
+            .map(|&id| self.destination(&[id]))
+            .collect::<Vec<_>>()
+            .join(" > ")
+    }
+
     fn append_freight(&self, rows: &mut Vec<MissionEntry>, earned: &impl Fn(&str) -> bool) {
         let dispatch = self.dispatch_records();
         let held = dispatch.last().filter(|r| r.terminal.is_none());
@@ -266,28 +345,33 @@ impl World {
                 || "Choose a one-tonne delivery at a dispatch board.".into(),
                 |r| {
                     format!(
-                        "Deliver the sealed record to {} for {} CR.",
-                        self.destination(&r.offer.path),
+                        "Follow {} in order. Deliver the sealed record for {} CR.",
+                        self.quoted_route(&r.offer.path),
                         r.offer.fee_tenths / 10
                     )
                 },
             ),
         ));
-        if let Some(s) = self.mission_snapshot() {
-            rows.push(MissionEntry::new(
-                "G02",
-                "Consented freight supply",
-                self.active_freight_job().is_some(),
-                s.freight.completed_jobs > 0,
-                if self.active_freight_job().is_some() {
-                    format!(
-                        "Renas | {} of 8 tonnes still held. Review each handover.",
-                        s.freight.held_tonnes
-                    )
-                } else {
-                    "Avenor | Ask for freight for Renas. Leave eight tonnes free.".into()
-                },
-            ));
+        if let Some(goal) = presentation::objective(self) {
+            let active = goal.kind == ObjectiveKind::DeliverOriginals;
+            let next = if active {
+                format!(
+                    "Renas | {} of 8 tonnes still held. Review each handover.",
+                    goal.held_original_tonnes
+                )
+            } else {
+                goal.description.into()
+            };
+            rows.push(
+                MissionEntry::new(
+                    "G02",
+                    "Consented freight supply",
+                    active,
+                    goal.completed_jobs > 0,
+                    next,
+                )
+                .closed(goal.kind == ObjectiveKind::SupplierExhausted),
+            );
         }
         let bonded = self.bonded_records();
         let held = bonded.last().filter(|r| r.remaining() > 0);
@@ -301,7 +385,7 @@ impl World {
                 |r| {
                     format!(
                         "{} | {} of 3 tonnes left. The final handover returns the bond.",
-                        self.destination(&r.offer.path),
+                        self.quoted_route(&r.offer.path),
                         r.remaining()
                     )
                 },
@@ -360,6 +444,8 @@ impl World {
                 Some(PassageStatus::Aboard) => {
                     format!("Deliver the passengers to {destination} for care.")
                 }
+                Some(PassageStatus::Cancelled) => "Journey cancelled without payment.".into(),
+                Some(PassageStatus::Delivered) => "Passengers delivered into care.".into(),
                 Some(PassageStatus::Lost) => "Carrier lost with passengers aboard.".into(),
                 _ => format!("Avenor | Fit {places} separate awake cabins and request replies."),
             };
@@ -374,7 +460,10 @@ impl World {
                     earned(source),
                     next,
                 )
-                .closed(status == Some(PassageStatus::Lost)),
+                .closed(matches!(
+                    status,
+                    Some(PassageStatus::Lost | PassageStatus::Cancelled)
+                )),
             );
         }
         let rescue = self.custody_rescue();
@@ -386,21 +475,29 @@ impl World {
                 s.is_some_and(|r| !r.closed),
                 earned("l337.contract/custody-rescue"),
                 match s {
-                    Some(r) if r.closed && !earned("l337.contract/custody-rescue") => {
-                        "Rescue closed without reception.".into()
-                    }
-                    Some(r) if r.aboard && !r.closed => {
-                        "Celalen | Receive both survivors and the record.".into()
-                    }
-                    Some(r) if !r.closed => format!(
-                        "Cedamar | {}/3 recovered. Arrange care and board both survivors.",
-                        r.captured.iter().filter(|&&v| v).count()
+                    Some(r) if r.paid => "Celalen | Both survivors and the emergency record received.".into(),
+                    Some(r) if r.closed => "Rescue closed without reception.".into(),
+                    Some(r) if r.destroyed.iter().any(|&lost| lost) =>
+                        "Original rescue material lost. Return to Cedamar for safe closure without payment.".into(),
+                    Some(r) if r.aboard && r.captured[2] =>
+                        "Fly directly from Cedamar to Celalen. Receive both survivors and the record.".into(),
+                    Some(r) if r.aboard =>
+                        "Cedamar | Recover the emergency record before jumping directly to Celalen.".into(),
+                    Some(r) => format!(
+                        "Cedamar | {}/2 capsules recovered. Arrange care and board both survivors.",
+                        r.captured[..2].iter().filter(|&&v| v).count()
                     ),
                     _ => "Cedamar | Review the rescue and prepare two private cabins.".into(),
                 },
             )
             .closed(s.is_some_and(|r| r.closed)),
         );
+    }
+
+    pub fn extraction_return_due(&self) -> bool {
+        self.extraction
+            .as_ref()
+            .is_some_and(|s| !s.active() && s.tonnes() > 0)
     }
 
     fn append_field_work(&self, rows: &mut Vec<MissionEntry>) {
@@ -410,57 +507,70 @@ impl World {
             .into_iter()
             .filter(|v| *v)
             .count();
-        rows.push(MissionEntry::new(
+        let (issued, active) = self.pell_occupancy();
+        rows.push(MissionEntry::field_work(
             "G09",
             "Identified salvage",
-            self.pell_occupancy().1 > 0,
+            issued > 0,
+            active > 0 || salvaged > 0,
             self.pell_clue(),
-            format!(
-                "Avenor permit | {salvaged}/2 PELL items recovered at Renas. Return to Avenor."
-            ),
+            if active == 0 && salvaged > 0 {
+                "Avenor | Hand over the surviving PELL salvage without payment.".into()
+            } else {
+                format!(
+                    "Avenor permit | {salvaged}/2 PELL items recovered at Renas. Return to Avenor."
+                )
+            },
         ));
-        rows.push(MissionEntry::new(
+        let survey = if let Some(marker) = self.survey_unread_loss() {
+            format!("{marker} lost. Return to Avenor and cancel the survey with X.")
+        } else if let Some(hint) = self.survey_permission_hint() {
+            hint.into()
+        } else {
+            format!(
+                "Avenor permit | {}/3 Renas calibrations. Read A, B, C then return.",
+                self.survey_readings()
+            )
+        };
+        rows.push(MissionEntry::field_work(
             "G10",
             "Orbital survey",
+            self.survey.is_some(),
             self.survey.as_ref().is_some_and(|s| s.active()),
             self.survey_receipt_earned(),
-            self.survey_unread_loss()
-                .or_else(|| self.survey_permission_hint())
-                .map_or_else(
-                    || {
-                        format!(
-                            "Avenor permit | {}/3 Renas calibrations. Read A, B, C then return.",
-                            self.survey_readings()
-                        )
-                    },
-                    String::from,
-                ),
+            survey,
         ));
-        rows.push(MissionEntry::new(
+        let (issued, active) = self.isolation_occupancy();
+        rows.push(MissionEntry::field_work(
             "G11",
             "External isolation",
-            self.isolation_occupancy().1 > 0,
+            issued > 0,
+            self.isolation_programmer().is_some(),
             self.isolation_clue(),
-            if self.isolation_programmer().is_some() {
+            if active > 0 {
                 let verified = [super::Feeder::Primary, super::Feeder::Reserve]
                     .into_iter()
                     .filter(|&f| self.feeder_meter(f).is_some_and(|m| m.verified))
                     .count();
                 format!("Renas | {verified}/2 feeders verified. Return the programmer to Avenor.")
+            } else if issued > 0 {
+                "Avenor | Return the programmer without payment.".into()
             } else {
                 "Avenor | Borrow the programmer for the two Renas feeders.".into()
             },
         ));
         let (count, graded) = self.measured_extraction_counts().unwrap_or_default();
-        rows.push(MissionEntry::new(
-            "G12",
-            "Measured extraction",
-            self.extraction_occupancy().1 > 0,
-            self.extraction_clue(),
-            if graded > 0 {
+        let (issued, active) = self.extraction_occupancy();
+        rows.push(MissionEntry::field_work(
+            "G12","Measured extraction",issued>0,active>0 || self.extraction_return_due(), self.extraction_clue(),
+            if active==0 && issued>0 {
+                format!("Avenor | Return {count} fragments without payment using U.")
+            } else if graded > 0 {
                 "Renas | Receive the twelve graded fragments.".into()
+            } else if count == 12 {
+                "Renas | Grade the twelve fragments, then review delivery.".into()
             } else {
-                format!("Avenor | {count}/12 fragments from rock 5. Grade and deliver at Renas.")
+                format!("Avenor | {count}/12 fragments from field 5, rock 0. Grade and deliver at Renas.")
             },
         ));
         rows.push(MissionEntry::new(
@@ -517,16 +627,39 @@ impl World {
             self.field_relief_completed(),
             objective,
         ));
-        rows.push(MissionEntry::new(
-            "W05",
-            "Crew record recovery",
-            self.recorder_permitted(),
-            self.recorder_complete(),
-            if self.recorder_aboard() {
-                "Cedamar | Return CDR-001."
-            } else {
-                "Cedamar permit | Identify and scoop CDR-001 at Celalen."
-            },
-        ));
+        let issued = self.record_recovery.issued() > 0;
+        let active = self.recorder_permitted();
+        rows.push(
+            MissionEntry::new(
+                "W05",
+                "Crew record recovery",
+                active,
+                self.recorder_complete(),
+                if self.recorder_complete() {
+                    "Cedamar | CDR-001 received."
+                } else if self.recorder_source_loss().is_some() {
+                    "The original CDR-001 was lost. No replacement is available."
+                } else if issued && !active {
+                    "Recorder permit cancelled without payment."
+                } else if self.recorder_aboard() {
+                    "Cedamar | Return CDR-001."
+                } else if active {
+                    "Celalen | Identify and scoop CDR-001."
+                } else {
+                    "Cedamar permit | Identify and scoop CDR-001 at Celalen."
+                },
+            )
+            .closed(issued && !active),
+        );
+    }
+}
+
+#[cfg(test)]
+impl World {
+    pub(crate) fn manager_entry(&self, id: &str) -> MissionEntry {
+        self.mission_manager()
+            .into_iter()
+            .find(|r| r.id == id)
+            .unwrap_or_else(|| panic!("missing mission {id}"))
     }
 }
