@@ -1,6 +1,59 @@
 use super::{ActorId, ContactDefinition, DockContext, FreightSession, StationNpc, SystemId, g02};
 use crate::save::{Reader, SaveError, Writer};
 
+// The capacity checks read these three owners through World. Stage them under
+// its exclusive borrow so a single save validates a consistent cargo history.
+struct FreightWrite<'a> {
+    world: &'a mut super::World,
+    rollback: Option<(
+        FreightSession,
+        g02::CommanderAccount,
+        crate::flight::modular::State,
+    )>,
+}
+
+impl Drop for FreightWrite<'_> {
+    fn drop(&mut self) {
+        if let Some((session, account, modular)) = self.rollback.take() {
+            self.world.freight_session = Some(session);
+            self.world.commander_account = Some(account);
+            self.world.modular = modular;
+        }
+    }
+}
+
+impl super::World {
+    /// Save custody, the account and the cargo journal together before publishing any of them.
+    pub fn publish_freight<T, E: core::fmt::Display>(
+        &mut self,
+        review: g02::Review,
+        choice: g02::Choice,
+        writer: impl FnOnce(&[u8]) -> Result<T, E>,
+    ) -> Result<(g02::Event, T), String> {
+        let live = self.freight_session.as_ref().ok_or("No freight session")?;
+        let account = self
+            .commander_account
+            .as_ref()
+            .ok_or("No commander account")?;
+        let (state, account) = live.state.checkpoint(account);
+        let original = FreightSession { state, ..*live };
+        let mut staged = FreightWrite {
+            rollback: Some((original, account, self.modular.clone())),
+            world: self,
+        };
+        let tick = staged.world.state.tick;
+        let event = staged
+            .world
+            .request_freight(g02::Command::Confirm { review, choice }, tick)
+            .map_err(|e| e.to_string())?;
+        let bytes = staged.world.save_bytes().map_err(|e| e.to_string())?;
+        let published =
+            writer(&bytes).map_err(|e| format!("Freight change could not be saved: {e}"))?;
+        staged.rollback = None;
+        Ok((event, published))
+    }
+}
+
 impl StationNpc {
     pub(super) fn encode(&self, w: &mut Writer) {
         self.dock.encode_save(w);

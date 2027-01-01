@@ -955,10 +955,22 @@ meridian_core::InductionAction::RegisterArk => {
             self.has_save = true;
             return publication_message(published, message);
         }
-        if matches!(action, Action::Confirm)
-            && let Some(message) = self.confirm_lesson()?
-        {
-            return Ok(message);
+        if matches!(action, Action::Confirm) {
+            if let Some(message) = self.confirm_lesson()? {
+                return Ok(message);
+            }
+            let store = self.store.as_ref();
+            if let Some((message, published)) =
+                self.session.confirm_freight(&mut self.world, |bytes| {
+                    store
+                        .ok_or("Internal validation has no profile storage")?
+                        .save(bytes, MAX_SAVE_FILE_BYTES)
+                        .map_err(|e| e.to_string())
+                })?
+            {
+                self.has_save = true;
+                return Ok(freight_publication_message(published, &message));
+            }
         }
         self.session.command(&mut self.world, action)
     }
@@ -2202,7 +2214,7 @@ pub(crate) mod tests {
                 .and_then(|m| m.freight.clue)
                 .is_some()
         );
-        profile.prepare_quit().unwrap_or_else(|e| panic!("{e}"));
+        // The parent must see the settled payment even if this process never saves on quit.
     }
     #[test]
     fn real_process_cold_continue_completes_eighth_unit_once_and_survives_another_continue() {
@@ -2227,7 +2239,7 @@ pub(crate) mod tests {
             action(&mut profile, Action::Review);
             action(&mut profile, Action::Confirm);
         }
-        profile.save().unwrap_or_else(|e| panic!("{e}"));
+        // Each partial reception must already be durable without a manual save.
         drop(profile);
         let executable = std::env::current_exe().unwrap_or_else(|e| panic!("{e}"));
         let status = Command::new(executable)

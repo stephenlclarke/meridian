@@ -410,6 +410,18 @@ fn read_job(r: &mut Reader<'_>) -> Result<Job, SaveError> {
     })
 }
 impl State {
+    /// A private rollback point includes the pending review, unlike an on-disk save.
+    pub(crate) fn checkpoint(&self, account: &CommanderAccount) -> (Self, CommanderAccount) {
+        (
+            Self {
+                data: self.data,
+                ui_sequence: self.ui_sequence,
+                pending: self.pending,
+            },
+            CommanderAccount { data: account.data },
+        )
+    }
+
     pub(crate) fn encode_save(&self, w: &mut Writer) {
         w.u64(self.data.owner);
         w.u64(self.data.revision);

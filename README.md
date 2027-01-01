@@ -131,7 +131,7 @@ One [commander save](docs/WORLD-SAVE-CONTINUE.md) keeps your ship, credits, carg
 | `Shift+J` | Open the Unwritten Route clue journal. |
 | `W` in Commander Details | Review the [Wayfarer Exchange](docs/WAYFARER-INDUCTION-PORTS.md) at the current berth. Use Left or Right to choose a charter and `Enter` to confirm. |
 | `V` in Commander Details | Review [The Glass Meridian](docs/GLASS-MERIDIAN.md) with Venn at Avenor or Sorel at Enmadan. Use `Enter` to confirm. |
-| `I` / `V` / `X` | Open mission details / review held freight deliveries / review abandonment. |
+| `I` / `V` / `X` | Open mission details / review all remaining freight / review abandonment. At Renas, use `T` then `R` for one tonne. `Enter` confirms and saves the transfer. |
 | `Shift+1` / `Shift+2` / `C` | Review Flight and Reception consent or debrief / review cancellation / open lesson details. |
 | `Shift+3` / `Shift+4` / `Shift+5` | Review fresh consent / reception / attempt closure. |
 | `Shift+6` / `Shift+7` / `Shift+8` | Review [Defensive Flight](docs/DEFENSIVE-FLIGHT.md) consent or debrief / review closure / show course instruments. |

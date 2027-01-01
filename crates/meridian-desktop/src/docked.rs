@@ -358,6 +358,9 @@ impl Docked {
         let berth = profile.world.current_dock_context();
         if matches!(self.slot.as_str(), dispatch::BOARD | bonded::BOARD) {
             self.screens.reset_equipment_selection();
+        } else if let Some(rows) = passenger_board_rows(&profile.world, &self.slot)? {
+            self.screens
+                .select_equipment_row(initial_equipment_row(&rows));
         }
         self.freight_berth = berth;
         let action = if self.slot == dispatch::BOARD && profile.world.dispatch_board_needs_opening()
@@ -2005,6 +2008,31 @@ fn append_pylon_slots(
         });
     }
 }
+fn passenger_board_rows(
+    world: &World,
+    slot: &str,
+) -> Result<Option<Vec<ui::EquipmentRow>>, String> {
+    Ok(Some(match slot {
+        "passenger-service" => passenger_service_rows(world)?,
+        "custody-rescue" => rescue_rows(world),
+        "orbital-evacuation" => evacuation_rows(world)?,
+        "orbital-outlook" => orbital_outlook_rows(world)?,
+        _ => return Ok(None),
+    }))
+}
+
+fn initial_equipment_row(rows: &[ui::EquipmentRow]) -> usize {
+    rows.iter()
+        .position(|row| {
+            row.can_buy
+                && matches!(
+                    row.node.as_str(),
+                    "g04-receive" | "g05-receive" | "g08-receive" | "g14-receive"
+                )
+        })
+        .unwrap_or(0)
+}
+
 fn equipment_panel(
     world: &World,
     selected: &str,
@@ -2254,13 +2282,12 @@ fn selected_equipment_rows(
         }
         return Ok(rows);
     }
+    if let Some(rows) = passenger_board_rows(world, selected)? {
+        return Ok(rows);
+    }
     let rows = match selected {
         bonded::BOARD => bonded::rows(world),
         dispatch::BOARD => dispatch::rows(world),
-        "passenger-service" => passenger_service_rows(world)?,
-        "custody-rescue" => rescue_rows(world),
-        "orbital-evacuation" => evacuation_rows(world)?,
-        "orbital-outlook" => orbital_outlook_rows(world)?,
         ui::emp::SLOT => ui::emp::rows(world),
         ui::fuel_scoops::SLOT => scoop_service_rows(world)?,
         "cargo-expansion" => vec![cargo_expansion_row(world, equipment)],
@@ -2576,6 +2603,22 @@ mod tests {
         let mut menu = ok(Docked::new(&profile.world));
         ok(menu.open(&profile.world, ui::Screen::Trading));
         (directory, profile, menu)
+    }
+
+    #[test]
+    fn passenger_boards_only_focus_authorised_receptions() {
+        for node in ["g04-receive", "g05-receive", "g08-receive", "g14-receive"] {
+            let mut rows = [
+                base_row("request", "", ""),
+                base_row("cancel", "", ""),
+                base_row(node, "", ""),
+            ];
+            rows[1].can_buy = true;
+            assert_eq!(initial_equipment_row(&rows), 0);
+            rows[2].can_buy = true;
+            assert_eq!(initial_equipment_row(&rows), 2);
+        }
+        assert_eq!(initial_equipment_row(&[]), 0);
     }
 
     #[test]
@@ -3481,6 +3524,39 @@ mod tests {
         assert_eq!(profile.world.credits_tenths(), cash);
         let cold = ok(World::from_save_bytes(&ok(std::fs::read(&path))));
         assert_eq!(cold.custody_rescue(), Some(accepted));
+    }
+
+    #[test]
+    fn retained_rescue_desk_selects_reception_on_reopen_and_resume() {
+        for paused in [false, true] {
+            let (_directory, mut profile, mut menu) = start();
+            profile.world = ok(World::from_save_bytes(include_bytes!(
+                "../../../integration/g08-custody-rescue/cedamar-before-accept.meridian"
+            )));
+            ok(menu.open_mission_desk(
+                &mut profile,
+                ui::Request::InspectEquipmentSlot("custody-rescue".into()),
+            ));
+            menu.close();
+            profile.world = ok(World::from_save_bytes(include_bytes!(
+                "../../../integration/g08-custody-rescue/celalen-before-reception.meridian"
+            )));
+            let tick = profile.world.snapshot().tick;
+            if paused {
+                ok(profile.world.request_pause(true, tick));
+            }
+            ok(menu.open_for_profile(&mut profile, ui::Screen::Equipment));
+            if paused {
+                ok(profile.world.request_pause(false, tick));
+                ok(menu.refresh_freight_berth(&mut profile));
+            }
+            let before = ok(profile.world.save_bytes());
+            present(&mut menu, &profile);
+            ok(menu.input(&mut profile, ui::Input::Key(ui::Key::Confirm)));
+            assert!(menu.review_pending());
+            assert_visible_feedback(&mut menu, &profile, "Celalen / receive both");
+            assert_eq!(ok(profile.world.save_bytes()), before);
+        }
     }
 
     #[test]
