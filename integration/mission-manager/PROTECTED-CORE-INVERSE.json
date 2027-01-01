@@ -71,12 +71,12 @@
     },
     "flight/mission/persistence.rs": {
       "beforeSHA256": "e1619f89f46d1d847915c9bed221b79266ee8d24c7c9cc559d8267279cdfcb74",
-      "afterSHA256": "22a225c01966bfe8b1c1b8626a8b3b52c0fbb16b72d0f41d5ce80d4673294309",
+      "afterSHA256": "477302aff4ddc8d161672b8136885c30a24549ff9296403db4c358305db63923",
       "hunks": [
         {
           "offset": 143,
           "before": "",
-          "after": "\nimpl super::World {\n    /// Save custody, the account and the cargo journal together before publishing any of them.\n    pub fn publish_freight<T, E: core::fmt::Display>(\n        &mut self,\n        review: g02::Review,\n        choice: g02::Choice,\n        writer: impl FnOnce(&[u8]) -> Result<T, E>,\n    ) -> Result<(g02::Event, T), String> {\n        let live = self.freight_session.as_ref().ok_or(\"No freight session\")?;\n        let mut candidate =\n            Self::decode_saved_world(&self.save_bytes().map_err(|e| e.to_string())?)\n                .map_err(|e| e.to_string())?;\n        // Neither a selected NPC nor permission to confirm a review survives a cold load.\n        let staged = candidate\n            .freight_session\n            .as_mut()\n            .ok_or(\"No freight session\")?;\n        staged.contact = live.contact;\n        staged\n            .state\n            .stage_pending_review(&live.state)\n            .map_err(|e| e.to_string())?;\n        let event = candidate\n            .request_freight(g02::Command::Confirm { review, choice }, self.state.tick)\n            .map_err(|e| e.to_string())?;\n        let bytes = candidate.save_bytes().map_err(|e| e.to_string())?;\n        let published =\n            writer(&bytes).map_err(|e| format!(\"Freight change could not be saved: {e}\"))?;\n        self.freight_session = candidate.freight_session;\n        self.commander_account = candidate.commander_account;\n        self.modular = candidate.modular;\n        Ok((event, published))\n    }\n}\n"
+          "after": "\n// The capacity checks read these three owners through World. Stage them under\n// its exclusive borrow so a single save validates a consistent cargo history.\nstruct FreightWrite<'a> {\n    world: &'a mut super::World,\n    rollback: Option<(\n        FreightSession,\n        g02::CommanderAccount,\n        crate::flight::modular::State,\n    )>,\n}\n\nimpl Drop for FreightWrite<'_> {\n    fn drop(&mut self) {\n        if let Some((session, account, modular)) = self.rollback.take() {\n            self.world.freight_session = Some(session);\n            self.world.commander_account = Some(account);\n            self.world.modular = modular;\n        }\n    }\n}\n\nimpl super::World {\n    /// Save custody, the account and the cargo journal together before publishing any of them.\n    pub fn publish_freight<T, E: core::fmt::Display>(\n        &mut self,\n        review: g02::Review,\n        choice: g02::Choice,\n        writer: impl FnOnce(&[u8]) -> Result<T, E>,\n    ) -> Result<(g02::Event, T), String> {\n        let live = self.freight_session.as_ref().ok_or(\"No freight session\")?;\n        let account = self\n            .commander_account\n            .as_ref()\n            .ok_or(\"No commander account\")?;\n        let (state, account) = live.state.checkpoint(account);\n        let original = FreightSession { state, ..*live };\n        let mut staged = FreightWrite {\n            rollback: Some((original, account, self.modular.clone())),\n            world: self,\n        };\n        let tick = staged.world.state.tick;\n        let event = staged\n            .world\n            .request_freight(g02::Command::Confirm { review, choice }, tick)\n            .map_err(|e| e.to_string())?;\n        let bytes = staged.world.save_bytes().map_err(|e| e.to_string())?;\n        let published =\n            writer(&bytes).map_err(|e| format!(\"Freight change could not be saved: {e}\"))?;\n        staged.rollback = None;\n        Ok((event, published))\n    }\n}\n"
         }
       ]
     },
@@ -131,12 +131,12 @@
     },
     "freight/g02/persistence.rs": {
       "beforeSHA256": "5949ddae5d71b90755b25cdf4c18a33a747740722baffe2b43106424fcfb3b94",
-      "afterSHA256": "28e580cf4c57ff1fc27fdf3d766cb3304640d4a7b83c0bf3ab5d0d5ed7b321c6",
+      "afterSHA256": "d36825bab12040c025b49a78ff8d286d475830db24c971ba660d1279df312024",
       "hunks": [
         {
           "offset": 14134,
           "before": "",
-          "after": "    /// Only an in-process transaction may reuse the live review. Continue always drops it.\n    pub(crate) fn stage_pending_review(&mut self, live: &Self) -> Result<(), SaveError> {\n        if self.data != live.data || self.ui_sequence != live.ui_sequence {\n            return Err(SaveError::InvalidState(\"freight review changed\"));\n        }\n        self.pending = live.pending;\n        Ok(())\n    }\n\n"
+          "after": "    /// A private rollback point includes the pending review, unlike an on-disk save.\n    pub(crate) fn checkpoint(&self, account: &CommanderAccount) -> (Self, CommanderAccount) {\n        (\n            Self {\n                data: self.data,\n                ui_sequence: self.ui_sequence,\n                pending: self.pending,\n            },\n            CommanderAccount { data: account.data },\n        )\n    }\n\n"
         }
       ]
     },

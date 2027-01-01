@@ -1,6 +1,27 @@
 use super::{ActorId, ContactDefinition, DockContext, FreightSession, StationNpc, SystemId, g02};
 use crate::save::{Reader, SaveError, Writer};
 
+// The capacity checks read these three owners through World. Stage them under
+// its exclusive borrow so a single save validates a consistent cargo history.
+struct FreightWrite<'a> {
+    world: &'a mut super::World,
+    rollback: Option<(
+        FreightSession,
+        g02::CommanderAccount,
+        crate::flight::modular::State,
+    )>,
+}
+
+impl Drop for FreightWrite<'_> {
+    fn drop(&mut self) {
+        if let Some((session, account, modular)) = self.rollback.take() {
+            self.world.freight_session = Some(session);
+            self.world.commander_account = Some(account);
+            self.world.modular = modular;
+        }
+    }
+}
+
 impl super::World {
     /// Save custody, the account and the cargo journal together before publishing any of them.
     pub fn publish_freight<T, E: core::fmt::Display>(
@@ -10,28 +31,25 @@ impl super::World {
         writer: impl FnOnce(&[u8]) -> Result<T, E>,
     ) -> Result<(g02::Event, T), String> {
         let live = self.freight_session.as_ref().ok_or("No freight session")?;
-        let mut candidate =
-            Self::decode_saved_world(&self.save_bytes().map_err(|e| e.to_string())?)
-                .map_err(|e| e.to_string())?;
-        // Neither a selected NPC nor permission to confirm a review survives a cold load.
-        let staged = candidate
-            .freight_session
-            .as_mut()
-            .ok_or("No freight session")?;
-        staged.contact = live.contact;
-        staged
-            .state
-            .stage_pending_review(&live.state)
+        let account = self
+            .commander_account
+            .as_ref()
+            .ok_or("No commander account")?;
+        let (state, account) = live.state.checkpoint(account);
+        let original = FreightSession { state, ..*live };
+        let mut staged = FreightWrite {
+            rollback: Some((original, account, self.modular.clone())),
+            world: self,
+        };
+        let tick = staged.world.state.tick;
+        let event = staged
+            .world
+            .request_freight(g02::Command::Confirm { review, choice }, tick)
             .map_err(|e| e.to_string())?;
-        let event = candidate
-            .request_freight(g02::Command::Confirm { review, choice }, self.state.tick)
-            .map_err(|e| e.to_string())?;
-        let bytes = candidate.save_bytes().map_err(|e| e.to_string())?;
+        let bytes = staged.world.save_bytes().map_err(|e| e.to_string())?;
         let published =
             writer(&bytes).map_err(|e| format!("Freight change could not be saved: {e}"))?;
-        self.freight_session = candidate.freight_session;
-        self.commander_account = candidate.commander_account;
-        self.modular = candidate.modular;
+        staged.rollback = None;
         Ok((event, published))
     }
 }

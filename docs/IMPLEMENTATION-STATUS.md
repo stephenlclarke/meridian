@@ -1,6 +1,6 @@
 # Implementation and validation status
 
-The [mission manager](MISSION-MANAGER.md) reads the current objectives and completion records for eight campaigns, twelve contracts, five services and four lessons. It uses the existing mission desks for decisions. The tracking selection belongs to the current session.
+The [mission manager](MISSION-MANAGER.md) reads the current objectives and completion records for eight campaigns, twelve contracts, five services and four lessons. It uses the existing mission desks for decisions. The tracking selection belongs to the current session. G02 saves each confirmed cargo transfer with the account and journal. G04, G05, G08 and G14 select an eligible handover when the passenger desk opens or resumes at a new berth.
 
 The [commander save](WORLD-SAVE-CONTINUE.md) keeps mission progress in 33 independently bounded records. All eight campaigns share the same atomic save operation with the ship and account. G08, G09, G11 and G12 omit unused capture and work data. [Station patrols](NPC-TRAFFIC.md#station-defence) make repeated attack runs. Their combat records have a separate allowance. Local tests cover two Kites firing on three successive passes, a cold restart during the turn, more than 128 physical hits, further fire by both sides and a return to port. The G11 and warrant checks still cover invalid lengths and settlement after a full mission record.
 

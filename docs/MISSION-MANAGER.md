@@ -30,4 +30,4 @@ Browsing and tracking leave the save unchanged. Opening a freight board can reco
 
 For G02 at Renas, select the utility crew with **T**. Press **R** to review one tonne or **V** to review the remaining load. **Enter** confirms and saves the transfer. If the save fails, the cargo and balance stay unchanged. Retry the review after you resolve the save error.
 
-For G04, G05, G08 and G14, the passenger desk highlights **Receive** when the crew can complete the handover at this berth. Press **G** to review it and **Enter** to confirm.
+For G04, G05, G08 and G14, the passenger desk highlights **Receive** when the crew can complete the handover at this berth. Press **Enter** or **G** to review it, then **Enter** to confirm. Reopening Equipment with **5** also selects an available handover on the retained passenger desk.
